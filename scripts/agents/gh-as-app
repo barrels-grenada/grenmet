@@ -5,9 +5,10 @@
 #   scripts/agents/gh-as-app pr merge <n> --repo barrels-grenada/grenmet --merge --match-head-commit <sha>
 #
 # It mints (or reuses a cached) installation token with app-token.mjs and runs
-# gh with it. When there is no App key, the App is suspended, or
-# GRENMET_FACTORY_APP=off, it warns on stderr and runs plain gh, which uses the
-# gh login or GH_TOKEN already in the environment (the rollback path).
+# gh with it. When there is no App key, or GRENMET_FACTORY_APP=off, it warns on
+# stderr and runs plain gh, which uses the gh login or GH_TOKEN already in the
+# environment (the rollback path). On every other result (App suspended, refused,
+# ids missing, folder unreadable) it stops with exit 3 and gh never runs.
 set -u
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [ "${GRENMET_FACTORY_APP:-on}" = "off" ]; then
@@ -15,11 +16,16 @@ if [ "${GRENMET_FACTORY_APP:-on}" = "off" ]; then
   exec gh "$@"
 fi
 errfile="$(mktemp)"
-if token="$(node "$here/app-token.mjs" 2>"$errfile")" && [ -n "$token" ]; then
-  rm -f "$errfile"
-  GH_TOKEN="$token" exec gh "$@"
-fi
+token="$(node "$here/app-token.mjs" 2>"$errfile")"
+status=$?
 reason="$(cat "$errfile" 2>/dev/null)"
 rm -f "$errfile"
+if [ "$status" -eq 0 ] && [ -n "$token" ]; then
+  GH_TOKEN="$token" exec gh "$@"
+fi
+if [ "$status" -ne 20 ]; then # 20: app-token.mjs is certain that there is no key
+  echo "gh-as-app: stopped, no App token, gh was not run; see docs/agents/workflow.md (Rollback): ${reason:-unknown reason}" >&2
+  exit 3
+fi
 echo "gh-as-app: WARNING no App token, running gh with the owner's login (${reason:-unknown reason})" >&2
 exec gh "$@"

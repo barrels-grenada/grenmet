@@ -37,6 +37,9 @@ export const ROUTE_MOVES: readonly (readonly [from: string, to: string])[] = [
   ["/resources/hurricane", "/alerts/prepare/hurricane"],
   ["/resources/flood", "/alerts/prepare/flood"],
   ["/resources/warnings-guide", "/alerts/understanding"],
+  // Recover links if a browser cached the old 308 with /status appended.
+  ["/alerts/get-alerts/status", "/alerts/get-alerts"],
+  ["/subscribe/status", "/alerts/get-alerts"],
   ["/subscribe", "/alerts/get-alerts"],
   // Marine
   ["/sectors/marine", "/marine"],

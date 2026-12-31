@@ -21,7 +21,7 @@ export function WarningLegend() {
   return (
     <aside
       aria-labelledby="warning-legend-title"
-      className="rounded-gm-card border-gm-border bg-background flex flex-col gap-3 self-start border p-4 lg:p-5"
+      className="ui-card flex flex-col gap-3 self-start p-4 lg:p-5"
     >
       <h2
         className="text-body-base text-gm-heading leading-body-base font-bold"
@@ -46,7 +46,7 @@ export function WarningLegend() {
         ))}
       </ul>
       <Link
-        className="text-body text-gm-blue-ink leading-body flex items-center gap-1 font-semibold hover:underline"
+        className="ui-tap text-body text-gm-blue-ink leading-body flex items-center gap-1 font-semibold hover:underline"
         href="/alerts/levels"
       >
         How alerts work

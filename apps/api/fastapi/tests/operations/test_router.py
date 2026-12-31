@@ -18,6 +18,7 @@ async def test_health_check_async(async_client: httpx.AsyncClient) -> None:
     assert response.json() is True
 
 
+@pytest.mark.usefixtures("production_delivery")
 @patch("src.operations.router.send_email")
 async def test_test_email(
     mock_send_email,

@@ -713,6 +713,30 @@ async def test_deduction_types_follow_the_same_gate_and_confirmers_can_read(
     assert done.json()["rule_state"] == "CONFIRMED"
 
 
+@pytest.mark.usefixtures("totp_keys")
+async def test_confirming_tables_does_not_open_what_each_person_pays(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    ops, _, _ = await departments(db_async)
+    answers = {}
+    for key in (
+        "hr.payroll.tables.confirm",
+        "hr.payroll.read.amounts",
+        "hr.payroll.rates.manage",
+    ):
+        reader = await payroll_user(db_async, key, department_id=ops.id)
+        listed = await async_client.get(
+            f"{API}/employee-deductions?organisation_id=gaa",
+            headers=await headers_for(db_async, reader, mfa=True),
+        )
+        answers[key] = listed.status_code
+    assert answers == {
+        "hr.payroll.tables.confirm": 403,
+        "hr.payroll.read.amounts": 200,
+        "hr.payroll.rates.manage": 200,
+    }
+
+
 async def test_approvers_are_counted_across_every_workflow_instance(
     db_async: AsyncSession,
 ) -> None:

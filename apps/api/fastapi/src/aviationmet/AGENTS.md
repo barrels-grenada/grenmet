@@ -70,6 +70,10 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   only, kept two years (`retain_until`, 731 days after the event); triggers refuse
   UPDATE, and DELETE until `retain_until`. The event time may not be in the future.
   `recipient_name` is personal data GMS owns (ADR-0033).
+- **Met Office shift** (handover, sent reports, duties; release switch `MET_SHIFT_PAGE`): nothing here
+  sends a report, and facts change only to remove names (731 days) or words about a person.
+  Null is "could not be read", never "nothing".
+  Read `docs/api/aviationmet-reference.md`, "Met Office shift", before you change it.
 
 ## TAF lifecycle (#4101)
 
@@ -82,13 +86,24 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   `tafs.issue` also holds `amend` and `cancel`; a bundle holding `check` never holds `issue`
   (a test enforces both).
 - **Routine validity** (`taf_schedule.py`, owner 16 Dec): the check refuses a TAF that is not valid
-  for exactly 24 h from 00, 06, 12 or 18Z (issue times 22, 04, 10, 16Z, two hours before). An AMD
+  for exactly 24 h from 00, 06, 12 or 18Z (when it goes out: see Earliest issue). An AMD
   keeps the original's validity end and never starts before it (it starts mid-period, so the start
-  rule does not apply). `GET /aviationmet/org/tafs/next-window` gives the next issue time and validity.
+  rule does not apply). `GET /aviationmet/org/tafs/next-window` gives the next validity, from when and by when to issue it.
 - Issue records `issued_at` and `lead_time_minutes` (valid start minus issue; negative when late).
   Issuing an AMD supersedes the old TAF and records `delta`. Cancelling sets the TAF `cancelled`
-  and archives the CNL row. No expiry job, no integration events.
-- **IWXXM** (`GET /aviationmet/org/tafs/{id}/iwxxm`, key `aviationmet.tafs.read`): the IWXXM 2025-2 document of an issued TAF, AMD or CNL, built on request from `issued_text` with the platform module `src/iwxxm` (`service_taf.iwxxm_record`; never stored, never sent). A draft or checked TAF is 409; an encoder failure is an invalid record, not a 500. The desk's `TAF CNL <icao>` header is mapped to `TAF AMD <icao> ... CNL` for the encoder only (`iwxxm_source_text`). Tests `tests/aviationmet/test_taf_iwxxm.py`.
+  and archives the CNL row. A cancelled TAF that has not ended can be amended, only with
+  `amends_cancelled`: the AMD supersedes the CNL and has no `delta`. No expiry job, no integration events.
+- Discard: a draft, or a checked AMD that is `overtaken` (can no longer be issued), by its drafter only.
+- **Never past a newer TAF** (`taf_in_force.stands`): issuing an AMD, amending and cancelling are 409
+  once a later message for that aerodrome and end of validity was issued, or once a TAF that ends later
+  has begun, cancelled or not. They and discard take one advisory lock per organisation before any row
+  (`_one_at_a_time`); keep that order.
+- **In force** (`taf_in_force.py`, the only place that decides it): the begun TAF that ends last, in the version issued last; a CNL there means none. Every `TafPublic` carries its `place`; pages show it and work out nothing. Change `tests/fixtures/taf_in_force.json` first.
+- **Coding findings and earliest issue** (`service_taf.findings_of`, `taf_schedule._LEADS`, switch `met-taf-code-rules`): an `error` in `findings` stops the check and the issue (422), a `warning` never, and saving a draft is never stopped. A routine TAF is not issued before `issue_from` (setting `taf_issue_time`).
+- **Watch on the TAF in force** (`service_taf_watch.py`, #4102): reads carry `report_check` for the TAF whose `place` is `in_force`: how the newest METAR or SPECI of the last 90 minutes (`src.aerodrome_reports`, never a new fetch) differs from it, by `iwxxm/taf_watch.py`. Advice only: it sends and stores nothing. No answer within 2.5 s reads as "no report", what cannot be read as `not_compared`, never as a failed request.
+- **Verification** (`verification_source.py`, #4102): gives issued original TAFs (time and text only, one organisation) to forecast_verification; no author, checker or issuer leaves the module.
+- **IWXXM** (`GET /aviationmet/org/tafs/{id}/iwxxm`): built on request from `issued_text` with `src/iwxxm`; never stored, never sent.
+- How amendments (what they take over: `taf_remaining.py`), the text form and IWXXM work: `docs/api/aviationmet-reference.md`, "TAF desk".
 
 ## GMS Pro read (slice 2, owner decision 16 Dec)
 
@@ -96,16 +111,16 @@ processes it. Module notes and what is not built yet: `__init__.py`.
   Gate is `src.gmspro.access.GmsProReader` (restates the models-guidance rule; ADR-0077 forbids the import) (entitled `gmsdash` organisation
   member, or GMS staff with `gmsdash.guidance.view`); no `aviationmet.*` key.
 - Returns ISSUED TAFs only: status `issued`, type `TAF` or `AMD` (never CNL, draft, checked,
-  cancelled, superseded, discarded), the current one per aerodrome (valid_to in the future; a newer CNL hides the aerodrome), from the one organisation named by
-  `AVIATIONMET_ISSUER_ORGANISATION_ID` (default `gaa`; empty returns nothing, never another tenant's TAFs). Body `GmsProTaf` carries no user ids or notes; keep it narrow.
+  cancelled, superseded, discarded), the one in force per aerodrome (`taf_in_force.py`: a TAF issued ahead appears when it begins), from the one organisation named by
+  `AVIATIONMET_ISSUER_ORGANISATION_ID` (default `gaa`; empty returns nothing). Body `GmsProTaf` carries no user ids or notes; keep it narrow.
   Warnings, briefings and METAR are not exposed.
 
 ## Plain-language summary (public, off by default; owner 19 Dec)
 
-- `GET /aviationmet/public/aerodrome-weather` (`summary_router.py`, zone `public`, 600/min per IP; the second non-`org` route): the current TGPY TAF (`service_taf`, same issuer rule as GMS Pro) and METAR (`src.aerodrome_reports`, never a new fetch) as issued, plus `summary_status` and `summary` (`summary.py`). The page `/services/aviation/metar-taf` always shows the official reports beside it.
+- `GET /aviationmet/public/aerodrome-weather` (`summary_router.py`, zone `public`, 600/min per IP; the second non-`org` route): the current TGPY TAF (`service_taf`, same issuer rule as GMS Pro) and METAR (`src.aerodrome_reports`, never a new fetch) as issued, plus `summary_status` and `summary` (`summary.py`).
 - **Off unless** flag `aviationmet-plain-summary` is on AND `AVIATIONMET_ANTHROPIC_API_KEY` is set; otherwise `summary` is null and nothing is called. Never a summary of a missing or expired report (METAR current 90 min, TAF to `valid_to`).
-- **A read never calls the model:** it returns stored or `pending` and queues the pair in Redis; the worker job `generate_summaries` (15 s) writes it. One billed attempt per distinct pair: cache by sha256 of the normalised texts (TTL to the earlier expiry, at most 12 h, at least 1 s), a Redis lock, a daily cap of attempts (`AVIATIONMET_SUMMARY_DAILY_CALL_CAP`, 200; the client makes no retries) and a short memory of a refused or rejected pair. No Redis means no call. A fault never hides the reports.
-- `summary_client.py` is the only Anthropic caller (`claude-opus-5-5`, effort low, structured output, refusal fallback, `stop_reason` checked first; errors give no summary). `summary_check.py` rejects any number not in the reports, any advice wording, and (`summary_phenomena.py`, #4492) a hazard word the reports do not state or a significant phenomenon they state that the summary omits (TS, CB, SQ, GR, FC, VA, WS, `+` groups, visibility under 1000 m, ceiling under 500 ft; a negated mention counts as neither). Tests mock the client; never run `scripts/eval_taf_summary.py` without the owner (billed).
+- **A read never calls the model:** it returns stored or `pending` and queues the pair in Redis; the worker job `generate_summaries` writes it. One billed attempt per distinct pair, under a daily cap (`AVIATIONMET_SUMMARY_DAILY_CALL_CAP`); no Redis means no call. A fault never hides the reports.
+- `summary_client.py` is the only Anthropic caller. `summary_check.py` and `summary_phenomena.py` (#4492) reject a summary with a number or hazard the reports do not state, a significant one it omits, or advice. Tests mock the client; never run `scripts/eval_taf_summary.py` without the owner (billed).
 - Owner runbook and cost: `docs/operations/aviation-plain-summary.md`; reference: `docs/api/aviationmet-reference.md`.
 
 ## Tests

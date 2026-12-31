@@ -44,9 +44,8 @@ describe("catalogue-driven rules", () => {
     expect(colourLabel(gmsCatalogueFixture, "orange")).toBe("Orange");
     expect(needsColour(gmsCatalogueFixture, "Outlook")).toBe(false);
     expect(needsColour(gmsCatalogueFixture, "Warning")).toBe(true);
-    expect(productLabel(gmsCatalogueFixture, "Advisory")).toBe(
-      "Small Craft Advisory"
-    );
+    // A record saved before Advisory was retired still shows its product.
+    expect(productLabel(gmsCatalogueFixture, "Advisory")).toBe("Advisory");
   });
 });
 

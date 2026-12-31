@@ -74,6 +74,10 @@ const VALIDATED_STRINGS = {
     ".github/workflows/staging-smoke.yml",
     /grep -Eq '\^\[0-9a-f\]\{40\}\$'/u,
   ],
+  "staging-promotion-check.yml:now": [
+    "scripts/ops/staging-promotion-check.mjs",
+    /!\(ISO_TIME\.test\(now\) && Number\.isFinite\(time\)\)/u,
+  ],
   "draft-release.yml:tag": [
     ".github/workflows/draft-release.yml",
     /next-release-tag\.mjs --validate "\$TAG_OVERRIDE"/u,

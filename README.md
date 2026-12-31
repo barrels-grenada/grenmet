@@ -29,17 +29,21 @@ barrelsgd/
 │   │   ├── docs/               # Public Barrels documentation (static MDX)
 │   │   ├── elections/          # Elections Grenada coverage and civic education (static)
 │   │   ├── events/             # Barrels Events: discovery, community and organiser console
+│   │   ├── gaa/                # GAA corporate website (static)
 │   │   ├── gaa-admin/          # GMS/GAA staff portal
 │   │   ├── games/              # Barrels Games: small browser games (static)
 │   │   ├── gms/                # Public GMS weather website (design system reference app)
 │   │   ├── gmsdash/            # GMS Pro client service
 │   │   ├── hr/                 # Barrels HR (multi-organisation; scaffold)
+│   │   ├── learn/              # Barrels Learn: free short courses (static)
 │   │   ├── mbia/               # Maurice Bishop International Airport public site
 │   │   ├── ops/                # Operations Center: one organisation's operations picture
 │   │   └── signal/             # Grenada Signal news and entertainment (MDX)
 │   └── pwa/                    # Installable phone apps on packages/pwa-kit
+│       ├── bus/                # Staff bus, for drivers and riders
 │       ├── janitor/            # Janitor
-│       ├── printix/            # Ticket scanner (becoming the Barrels Events Scanner)
+│       ├── carpark/            # Barrels Parking
+│       ├── printix/            # Scanner (ticket scanner)
 │       ├── salesbus/           # Salesbus point of sale
 │       └── shopkeeper/         # Shop Keeper
 ├── packages/
@@ -139,7 +143,7 @@ From repo root, `pnpm dev:web:<app>` starts one web app and
 `gms`, `gmsdash`, `mbia`, `signal`; phone apps `janitor`, `printix`,
 `salesbus`, `shopkeeper`. Each app's rules and commands are in its
 `AGENTS.md` (for example [apps/web/gms/AGENTS.md](apps/web/gms/AGENTS.md)).
-`games`, `hr` and `ops` have no root script yet; run
+`games`, `hr`, `learn` and `ops` have no root script yet; run
 `pnpm --filter @barrelsgd/web-<app> dev`.
 
 The [Barrels hub](apps/web/barrels/README.md) is a separate static site:
@@ -154,7 +158,7 @@ select a member with `--package`, similar to pnpm's `--filter`:
 
 ```bash
 uv sync --frozen --package fast-back
-uv run --frozen --package fast-back pytest
+(cd apps/api/fastapi && uv run --frozen --package fast-back pytest tests/<domain>)
 
 uv sync --frozen --package wxwatch
 uv run --frozen --package wxwatch python scripts/scrapy-wxwatch/run_crawlers.py goes19

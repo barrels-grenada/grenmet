@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { File as NodeFile } from "node:buffer";
 import { createWorkOutbox } from "@barrelsgd/pwa-kit/lib/work-outbox";
 import {
   cleanup,
@@ -8,11 +9,11 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TodayTab } from "@/components/today-tab";
+import { CleanerWork } from "@/components/cleaner-work";
 import { MAX_WAITING_PHOTOS, memoryPhotos } from "@/lib/photo-store";
 import { JanitorSession, parseLogin } from "@/lib/session";
 import type { WorkPayload } from "@/lib/work-queue";
-import { clearQueuedWork, workSender, workStore } from "@/lib/work-queue";
+import { deleteJobs, workSender, workStore } from "@/lib/work-queue";
 import type { Handler } from "@/test/janitor-fetch";
 import {
   countCalls,
@@ -42,7 +43,8 @@ const SHIFT_ID = "99999999-2222-4333-8444-555555555555";
 const OWNER = "7b8c9d0e-1f2a-4b3c-8d4e-5f6a7b8c9d0e";
 const NOW = () => new Date("2026-12-10T16:00:00Z");
 
-const RE_KEPT = /Photo kept/u;
+const RE_KEPT = /photos? kept/u;
+const RE_IN_AREA = /You are in Washroom 1/u;
 const RE_FULL = /Photo storage on this phone is full/u;
 const RE_SAVING = /Saving the photo/u;
 const RE_LIMIT = /at most 5 photos/u;
@@ -121,7 +123,7 @@ function setup() {
     store: workStore(OWNER),
   });
   render(
-    <TodayTab
+    <CleanerWork
       now={NOW}
       ownerId={OWNER}
       photos={photos}
@@ -136,8 +138,14 @@ function setup() {
 const PHOTO_BYTES = "photo-bytes-xyz";
 
 function pick(label: string) {
-  const file = new File([PHOTO_BYTES], "p.jpg", { type: "image/jpeg" });
+  const file = new NodeFile([PHOTO_BYTES], "p.jpg", { type: "image/jpeg" });
   fireEvent.change(screen.getByLabelText(label), { target: { files: [file] } });
+}
+
+/** Opens the area being cleaned from Today; that is where its photos are taken. */
+async function openArea() {
+  fireEvent.click(await screen.findByRole("button", { name: RE_IN_AREA }));
+  await screen.findByRole("button", { name: "Take a photo" });
 }
 
 function setOnline(value: boolean) {
@@ -145,6 +153,8 @@ function setOnline(value: boolean) {
 }
 
 beforeEach(() => {
+  // Node's Request uses its own signal and file implementations in this test.
+  vi.stubGlobal("AbortSignal", new Request(ORIGIN).signal.constructor);
   window.localStorage.clear();
 });
 afterEach(() => {
@@ -162,16 +172,19 @@ describe("photo proof", () => {
     );
     setup();
     await screen.findByText("Washroom 1");
-    expect(screen.queryByLabelText("Add a photo, Washroom 1")).toBeNull();
-    expect(screen.getByText("Mark Washroom 1 done")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: RE_IN_AREA }));
+    expect(screen.queryByLabelText("Take a photo")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Done here" })
+    ).toBeInTheDocument();
   });
 
   it("keeps a photo offline in the phone's store and sends it once on reconnect", async () => {
     const spy = routeFetch(routes());
     const { photos, queue } = setup();
-    await screen.findByLabelText("Add a photo, Washroom 1");
+    await openArea();
     setOnline(false);
-    pick("Add a photo, Washroom 1");
+    pick("Take a photo");
     expect(await screen.findByText(RE_KEPT)).toBeInTheDocument();
     expect((await photos.all()).length).toBe(1);
     // The bytes are in the photo store, not in localStorage.
@@ -185,6 +198,10 @@ describe("photo proof", () => {
     await queue.flush();
     expect(countCalls(spy, CREATE)).toBe(1);
     expect(countCalls(spy, PUT)).toBe(1);
+    const put = spy.mock.calls.find(
+      ([request]) => request.method === "PUT"
+    )?.[0];
+    expect(await put?.text()).toBe(PHOTO_BYTES);
     expect(countCalls(spy, COMPLETE)).toBe(1);
     expect(countCalls(spy, ATTACH)).toBe(1);
     expect((await photos.all()).length).toBe(0);
@@ -207,9 +224,9 @@ describe("photo proof", () => {
       })
     );
     const { photos, queue } = setup();
-    await screen.findByLabelText("Add a photo, Washroom 1");
+    await openArea();
     setOnline(false);
-    pick("Add a photo, Washroom 1");
+    pick("Take a photo");
     await screen.findByText(RE_KEPT);
     setOnline(true);
     await queue.flush();
@@ -238,8 +255,8 @@ describe("photo proof", () => {
       })
     );
     const { photos, queue } = setup();
-    await screen.findByLabelText("Add a photo, Washroom 1");
-    pick("Add a photo, Washroom 1");
+    await openArea();
+    pick("Take a photo");
     await screen.findByText(RE_KEPT);
     await queue.flush();
     expect(queue.list()).toEqual([]);
@@ -256,8 +273,8 @@ describe("photo proof", () => {
       })
     );
     const { photos, queue } = setup();
-    await screen.findByLabelText("Add a photo, Washroom 1");
-    pick("Add a photo, Washroom 1");
+    await openArea();
+    pick("Take a photo");
     await screen.findByText(RE_KEPT);
     await queue.flush();
     expect(queue.list()[0]).toMatchObject({
@@ -270,7 +287,7 @@ describe("photo proof", () => {
   it("says so when the phone's photo storage is full, and keeps nothing", async () => {
     routeFetch(routes());
     const { photos } = setup();
-    await screen.findByLabelText("Add a photo, Washroom 1");
+    await openArea();
     for (let i = 0; i < MAX_WAITING_PHOTOS; i += 1) {
       await photos.put({
         blob: new Blob(["x"]),
@@ -279,7 +296,7 @@ describe("photo proof", () => {
         storedAt: "2026-12-10T10:00:00Z",
       });
     }
-    pick("Add a photo, Washroom 1");
+    pick("Take a photo");
     expect(await screen.findByText(RE_FULL)).toBeInTheDocument();
     expect((await photos.all()).length).toBe(MAX_WAITING_PHOTOS);
   });
@@ -287,17 +304,23 @@ describe("photo proof", () => {
   it("allows at most five photos for one visit", async () => {
     routeFetch(routes());
     const { queue } = setup();
-    await screen.findByLabelText("Add a photo, Washroom 1");
+    await openArea();
     setOnline(false);
     for (let i = 0; i < 5; i += 1) {
-      pick("Add a photo, Washroom 1");
+      pick("Take a photo");
       await waitFor(() =>
         expect(queue.list().filter((j) => j.kind === "photo")).toHaveLength(
           i + 1
         )
       );
+      // The photo is in the queue a moment before the next one can be taken.
+      await waitFor(() =>
+        expect(
+          screen.getByRole("button", { name: "Take a photo" })
+        ).toBeEnabled()
+      );
     }
-    pick("Add a photo, Washroom 1");
+    pick("Take a photo");
     expect(await screen.findByText(RE_LIMIT)).toBeInTheDocument();
   });
 
@@ -307,9 +330,9 @@ describe("photo proof", () => {
       routes({ [PUT]: () => new Response(null, { status: 500 }) })
     );
     const { photos, queue } = setup();
-    await screen.findByLabelText("Add a photo, Washroom 1");
+    await openArea();
     setOnline(false);
-    pick("Add a photo, Washroom 1");
+    pick("Take a photo");
     await screen.findByText(RE_KEPT);
     // Behind the photo: a job that must still go out.
     await queue.enqueue("complete", {
@@ -342,8 +365,8 @@ describe("photo proof", () => {
       routes({ [PUT]: () => new Response(null, { status: 500 }) })
     );
     const { queue } = setup();
-    await screen.findByLabelText("Add a photo, Washroom 1");
-    pick("Add a photo, Washroom 1");
+    await openArea();
+    pick("Take a photo");
     await screen.findByText(RE_KEPT);
     await queue.flush();
     await queue.flush();
@@ -353,15 +376,15 @@ describe("photo proof", () => {
   it("keeps no photo that finishes after sign-out", async () => {
     routeFetch(routes());
     const { photos, queue } = setup();
-    await screen.findByLabelText("Add a photo, Washroom 1");
+    await openArea();
     queue.clear();
-    pick("Add a photo, Washroom 1");
+    pick("Take a photo");
     await waitFor(() => expect(screen.queryByText(RE_SAVING)).toBeNull());
     expect(await photos.all()).toEqual([]);
     expect(queue.list()).toEqual([]);
   });
 
-  it("deletes every waiting photo with the queue on sign-out", async () => {
+  it("deletes the photos of the counted jobs, and no others", async () => {
     const photos = memoryPhotos();
     await photos.put({
       blob: new Blob(["x"]),
@@ -375,12 +398,40 @@ describe("photo proof", () => {
       ownerId: "someone-else",
       storedAt: "2026-12-10T10:00:00Z",
     });
-    clearQueuedWork(undefined, OWNER, photos);
-    await waitFor(async () =>
-      expect((await photos.all()).map((p) => p.id)).toEqual(["a"])
+    const left = async () => (await photos.all()).map((photo) => photo.id);
+    const storedAt = new Date().toISOString();
+    const jobOf = (blobId: string, ownerId: string) => ({
+      key: `job-${blobId}`,
+      kind: "photo",
+      ownerId,
+      payload: {
+        areaName: "Lobby",
+        blobId,
+        organisationId: "org",
+        target: { id: "v", kind: "visit" },
+        type: "photo",
+      },
+      status: "pending",
+      storedAt,
+    });
+    window.localStorage.setItem(
+      `janitor.work.${OWNER}`,
+      JSON.stringify([jobOf("a", OWNER)])
     );
-    clearQueuedWork(undefined, undefined, photos);
-    await waitFor(async () => expect(await photos.all()).toEqual([]));
+    window.localStorage.setItem(
+      "janitor.work.someone-else",
+      JSON.stringify([jobOf("b", "someone-else")])
+    );
+    deleteJobs(
+      [{ key: "job-a", ownerId: OWNER, refused: false }],
+      undefined,
+      photos
+    );
+    await waitFor(async () => expect(await left()).toEqual(["b"]));
+    expect(window.localStorage.getItem(`janitor.work.${OWNER}`)).toBeNull();
+    expect(window.localStorage.getItem("janitor.work.someone-else")).toContain(
+      "job-b"
+    );
   });
 });
 

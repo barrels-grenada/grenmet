@@ -2,9 +2,21 @@
 //
 // Node, not jsdom: walks the app directory to prove the IA migration left no
 // old route behind and that every redirect lands on a real page.
-import { describe, expect, it } from "vitest";
+import {
+  getRedirectUrl,
+  unstable_getResponseFromNextConfig,
+} from "next/experimental/testing/server";
+import { describe, expect, it, vi } from "vitest";
+import { env } from "@/lib/env";
 import { movedPath, ROUTE_MOVES, routeMoveRedirects } from "@/lib/route-moves";
 import { APP_DIR, routesOnDisk, serves } from "@/test/routes";
+import nextConfig from "../../next.config";
+
+// Next's config tester expects the global its own server sets up first.
+await vi.hoisted(async () => {
+  const { AsyncLocalStorage } = await import("node:async_hooks");
+  Object.assign(globalThis, { AsyncLocalStorage });
+});
 
 const routes = [...routesOnDisk(APP_DIR), "/"];
 // `/alerts/[identifier]` matches any one-segment address, but next.config
@@ -55,6 +67,7 @@ describe("movedPath", () => {
     ["/alerts/cyclone/archive", "/explore/history/hurricanes"],
     ["/alerts/marine", "/alerts/bulletins/marine"],
     ["/alerts/advisories", "/alerts"],
+    ["/alerts/get-alerts/status", "/alerts/get-alerts"],
     ["/climate/archive", "/weather/archive"],
     ["/about/services", "/services"],
     ["/services/media", "/about/media"],
@@ -72,7 +85,36 @@ describe("movedPath", () => {
   });
 });
 
+function responseFor(path: string) {
+  return unstable_getResponseFromNextConfig({
+    nextConfig,
+    url: new URL(path, env.NEXT_PUBLIC_SITE_URL).href,
+  });
+}
+
 describe("routeMoveRedirects", () => {
+  it.each(["confirmed", "unsubscribed", "expired", "invalid"])(
+    "keeps result=%s on the way from the email link to the sign-up page",
+    async (result) => {
+      const path = "/subscribe/status";
+      const query = `?result=${result}`;
+      const response = await responseFor(`${path}${query}`);
+      const target = movedPath(path);
+      expect(isServed(target)).toBe(true);
+      expect(target).toBe("/alerts/get-alerts");
+      expect(getRedirectUrl(response)).toBe(
+        new URL(`${target}${query}`, env.NEXT_PUBLIC_SITE_URL).href
+      );
+    }
+  );
+
+  it("keeps the result out of search while the sign-up page stays public", async () => {
+    const page = await responseFor("/alerts/get-alerts");
+    expect(page.headers.has("X-Robots-Tag")).toBe(false);
+    const result = await responseFor("/alerts/get-alerts?result=confirmed");
+    expect(result.headers.get("X-Robots-Tag")).toContain("noindex");
+  });
+
   it("redirects the bare prefix and everything under it, permanently", () => {
     expect(routeMoveRedirects()).toContainEqual({
       source: "/sectors/:path*",

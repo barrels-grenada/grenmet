@@ -448,7 +448,7 @@ def test_the_handler_stamps_the_business_on_the_delivery_log_row() -> None:
         dedupe_key="k",
         attempts=0,
     )
-    row = outbox_handlers._log_row(message)
+    row = outbox_handlers._log_row(message.payload, message.organisation_id)
     assert row.organisation_id == "org-test-1"
     assert row.to_email == "a@example.com"
 
@@ -462,4 +462,5 @@ def test_a_message_without_an_organisation_logs_none() -> None:
         dedupe_key="k2",
         attempts=0,
     )
-    assert outbox_handlers._log_row(message).organisation_id is None
+    row = outbox_handlers._log_row(message.payload, message.organisation_id)
+    assert row.organisation_id is None

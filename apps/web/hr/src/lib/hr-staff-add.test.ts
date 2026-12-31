@@ -81,6 +81,17 @@ describe("addStaffMember", () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
+  it("never sends roles, even when given some: they need a code prompt HR does not have", async () => {
+    // Giving roles asks an administrator for a recent code (ADR-0070). Before this app
+    // sends any, build the prompt the staff portal has (`useStepUpRetry` in gaa-admin).
+    const roles = ["33333333-3333-4333-8333-333333333333"];
+    reply(() => HttpResponse.json(RESULT));
+    const withRoles = { ...FIELDS, role_ids: roles, roleIds: roles, roles };
+    await addStaffMember("tok-1", withRoles);
+
+    expect((bodies[0] as { role_ids?: string[] }).role_ids ?? []).toEqual([]);
+  });
+
   it.each([
     [403, "Permission denied"],
     [404, "Department, grade or role not found"],

@@ -9,4 +9,8 @@
  */
 export type OpsLogFollowUpUpdate = {
   open: boolean;
+  /**
+   * @description Echo the updated_at you read exactly; 409 with the current one when it was changed since. Omit for an unconditional write.
+   */
+  expected_updated_at?: string | null;
 };

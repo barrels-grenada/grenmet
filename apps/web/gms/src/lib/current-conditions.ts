@@ -27,6 +27,9 @@ export interface CurrentConditions {
   weather: string | null;
 }
 
+/** Marks a tile whose value comes from an hour that is not accepted yet. */
+export const PROVISIONAL = "provisional";
+
 const TREND: Record<string, string> = {
   rising: "Rising",
   steady: "Steady",
@@ -40,6 +43,24 @@ function measured(
 ): Condition | null {
   const value = formatMeasure(measure, DEFAULT_UNITS);
   return value === null ? null : { ...tile, measure, value };
+}
+
+/** The day's highest or lowest, or when its first reading is while that is to come. */
+function dayExtreme(
+  tile: Pick<Condition, "icon" | "label">,
+  celsius: number | null | undefined,
+  provisional: boolean | undefined,
+  dueAt: string | null | undefined
+): Condition | null {
+  if (celsius != null) {
+    return measured(
+      { ...tile, detail: provisional ? PROVISIONAL : undefined },
+      { quantity: "temperature", low: celsius, places: 0 }
+    );
+  }
+  return dueAt
+    ? { ...tile, value: `first reading at ${localTime(dueAt)}` }
+    : null;
 }
 
 function wind(o: PublicObservation): Condition | null {
@@ -143,18 +164,18 @@ export function currentConditions(o: PublicObservation): CurrentConditions {
           { quantity: "distance", low: o.visibility_km }
         ),
     cloudBase(o),
-    o.max_temperature_c == null
-      ? null
-      : measured(
-          { icon: "thermometer-sun", label: "Highest today" },
-          { quantity: "temperature", low: o.max_temperature_c, places: 0 }
-        ),
-    o.min_temperature_c == null
-      ? null
-      : measured(
-          { icon: "thermometer-snowflake", label: "Lowest today" },
-          { quantity: "temperature", low: o.min_temperature_c, places: 0 }
-        ),
+    dayExtreme(
+      { icon: "thermometer-sun", label: "Highest today" },
+      o.max_temperature_c,
+      o.max_temperature_provisional,
+      o.max_temperature_due_at
+    ),
+    dayExtreme(
+      { icon: "thermometer-snowflake", label: "Lowest today" },
+      o.min_temperature_c,
+      o.min_temperature_provisional,
+      o.min_temperature_due_at
+    ),
   ])
     if (tile) extra.push(tile);
   return {

@@ -50,6 +50,7 @@ async def headers_for(
     mfa: bool = False,
     step_up: bool | None = None,
     step_up_age: timedelta = timedelta(0),
+    app_name: str | None = None,
 ) -> dict[str, str]:
     """A bearer token for ``user``; with ``mfa`` an enrolled, verified session.
 
@@ -64,7 +65,7 @@ async def headers_for(
     stored, _ = await auth_service.create_session(
         session=db,
         user=user,
-        app_name=None,
+        app_name=app_name,
         enforce_approval=False,
         # The columns are timestamptz: write aware UTC, since a naive value is read in
         # the database session's zone and lands in the future on a non-UTC host.

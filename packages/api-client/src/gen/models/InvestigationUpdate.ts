@@ -10,6 +10,10 @@ import type { WhyStep } from "./WhyStep.js";
  * replace the whole list when sent. Only a draft changes.
  */
 export type InvestigationUpdate = {
+  /**
+   * @description Echo the row's updated_at exactly. Omit for an unconditional write. Null expects no stored row.
+   */
+  expected_updated_at?: string | null;
   what_happened?: string | null;
   unsafe_acts?: string | null;
   unsafe_conditions?: string | null;

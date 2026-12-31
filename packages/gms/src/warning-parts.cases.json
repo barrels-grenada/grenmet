@@ -1,0 +1,311 @@
+{
+  "about": "One table for the API (src/cap/leading.py, tests/cap/test_leading.py) and the web apps (warning-parts.ts, warning-parts.test.ts). Times are UTC on one day. `inEffect`: what the lists show. `toTell`: what a message that is sent once says. `withdrawn`: what a Cancel at that moment ended. `others`: the parts beside `toTell`.",
+  "cases": [
+    {
+      "name": "the strongest of the parts in effect",
+      "now": "14:00",
+      "parts": [
+        {
+          "id": "yellow",
+          "severity": "Moderate",
+          "from": "12:00",
+          "until": "18:00",
+          "areas": ["North"]
+        },
+        {
+          "id": "red",
+          "severity": "Extreme",
+          "from": "12:00",
+          "until": "18:00",
+          "areas": ["South"]
+        }
+      ],
+      "inEffect": "red",
+      "toTell": "red",
+      "withdrawn": "red",
+      "others": ["yellow"]
+    },
+    {
+      "name": "a stronger part that is over",
+      "now": "14:00",
+      "parts": [
+        {
+          "id": "red",
+          "severity": "Extreme",
+          "from": "10:00",
+          "until": "13:00",
+          "areas": ["North"]
+        },
+        {
+          "id": "yellow",
+          "severity": "Moderate",
+          "from": "12:00",
+          "until": "18:00",
+          "areas": ["North"]
+        }
+      ],
+      "inEffect": "yellow",
+      "toTell": "yellow",
+      "withdrawn": "yellow",
+      "others": []
+    },
+    {
+      "name": "a stronger part that starts later",
+      "now": "14:00",
+      "parts": [
+        {
+          "id": "north",
+          "severity": "Moderate",
+          "from": "12:00",
+          "until": "20:00",
+          "areas": ["North"]
+        },
+        {
+          "id": "south",
+          "severity": "Extreme",
+          "from": "18:00",
+          "until": "23:00",
+          "areas": ["South"]
+        }
+      ],
+      "inEffect": "north",
+      "toTell": "south",
+      "withdrawn": "north",
+      "others": ["north"]
+    },
+    {
+      "name": "an All Clear in effect before a later warning",
+      "now": "14:00",
+      "parts": [
+        {
+          "id": "clear",
+          "severity": "Minor",
+          "from": "12:00",
+          "until": "20:00",
+          "areas": ["North"],
+          "responses": ["AllClear"]
+        },
+        {
+          "id": "south",
+          "severity": "Severe",
+          "from": "18:00",
+          "until": "23:00",
+          "areas": ["South"]
+        }
+      ],
+      "inEffect": "clear",
+      "toTell": "south",
+      "withdrawn": "south",
+      "others": ["clear"]
+    },
+    {
+      "name": "an All Clear with a high level beside a weaker warning",
+      "now": "14:00",
+      "parts": [
+        {
+          "id": "clear",
+          "severity": "Extreme",
+          "from": "12:00",
+          "until": "20:00",
+          "areas": ["North"],
+          "responses": ["AllClear"]
+        },
+        {
+          "id": "yellow",
+          "severity": "Moderate",
+          "from": "12:00",
+          "until": "20:00",
+          "areas": ["South"]
+        }
+      ],
+      "inEffect": "yellow",
+      "toTell": "yellow",
+      "withdrawn": "yellow",
+      "others": ["clear"]
+    },
+    {
+      "name": "an All Clear when nothing else is left",
+      "now": "14:00",
+      "parts": [
+        {
+          "id": "over",
+          "severity": "Severe",
+          "from": "08:00",
+          "until": "12:00",
+          "areas": ["South"]
+        },
+        {
+          "id": "clear",
+          "severity": "Minor",
+          "from": "12:00",
+          "until": "20:00",
+          "areas": ["North"],
+          "responses": ["AllClear"]
+        }
+      ],
+      "inEffect": "clear",
+      "toTell": "clear",
+      "withdrawn": "clear",
+      "others": []
+    },
+    {
+      "name": "only a part that starts later",
+      "now": "14:00",
+      "parts": [
+        {
+          "id": "later",
+          "severity": "Severe",
+          "from": "18:00",
+          "until": "23:00",
+          "areas": ["North"]
+        }
+      ],
+      "inEffect": null,
+      "toTell": "later",
+      "withdrawn": "later",
+      "others": []
+    },
+    {
+      "name": "a warning that is over",
+      "now": "14:00",
+      "parts": [
+        {
+          "id": "yellow",
+          "severity": "Moderate",
+          "from": "08:00",
+          "until": "13:00",
+          "areas": ["North"]
+        },
+        {
+          "id": "red",
+          "severity": "Extreme",
+          "from": "08:00",
+          "until": "12:00",
+          "areas": ["South"]
+        }
+      ],
+      "inEffect": null,
+      "toTell": "red",
+      "withdrawn": "red",
+      "others": []
+    },
+    {
+      "name": "the minute of a start and of an end",
+      "now": "14:00",
+      "parts": [
+        {
+          "id": "ends",
+          "severity": "Extreme",
+          "from": "12:00",
+          "until": "14:00",
+          "areas": ["North"]
+        },
+        {
+          "id": "starts",
+          "severity": "Moderate",
+          "from": "14:00",
+          "until": "16:00",
+          "areas": ["North"]
+        }
+      ],
+      "inEffect": "starts",
+      "toTell": "starts",
+      "withdrawn": "starts",
+      "others": []
+    },
+    {
+      "name": "a part without a start or an end",
+      "now": "14:00",
+      "parts": [
+        {
+          "id": "open",
+          "severity": "Severe",
+          "areas": ["North"],
+          "responses": null
+        }
+      ],
+      "inEffect": "open",
+      "toTell": "open",
+      "withdrawn": "open",
+      "others": []
+    },
+    {
+      "name": "a translation is not another part",
+      "now": "14:00",
+      "parts": [
+        {
+          "id": "fr",
+          "language": "fr",
+          "severity": "Severe",
+          "from": "12:00",
+          "until": "18:00",
+          "areas": ["Carriacou", " grenada"]
+        },
+        {
+          "id": "en",
+          "language": "en-GD",
+          "severity": "Severe",
+          "from": "12:00",
+          "until": "18:00",
+          "areas": ["Grenada", "Carriacou"]
+        }
+      ],
+      "inEffect": "en",
+      "toTell": "en",
+      "withdrawn": "en",
+      "others": []
+    },
+    {
+      "name": "another language with other areas is another warning",
+      "now": "14:00",
+      "parts": [
+        {
+          "id": "fr",
+          "language": "fr",
+          "severity": "Severe",
+          "from": "12:00",
+          "until": "18:00",
+          "areas": ["South"]
+        },
+        {
+          "id": "en",
+          "language": "en-GD",
+          "severity": "Severe",
+          "from": "12:00",
+          "until": "18:00",
+          "areas": ["North"]
+        }
+      ],
+      "inEffect": "en",
+      "toTell": "en",
+      "withdrawn": "en",
+      "others": ["fr"]
+    },
+    {
+      "name": "a warning that exists in another language only",
+      "now": "14:00",
+      "parts": [
+        {
+          "id": "fr",
+          "language": "fr",
+          "severity": "Extreme",
+          "from": "12:00",
+          "until": "18:00",
+          "areas": ["Sud"]
+        },
+        {
+          "id": "en",
+          "language": "en",
+          "severity": "Moderate",
+          "from": "12:00",
+          "until": "18:00",
+          "areas": ["North"]
+        }
+      ],
+      "inEffect": "en",
+      "toTell": "en",
+      "withdrawn": "en",
+      "others": ["fr"]
+    }
+  ]
+}

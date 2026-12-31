@@ -16,6 +16,8 @@ vi.mock("@/lib/session", () => ({ getSession: vi.fn() }));
 vi.mock("@/lib/hr-organisations", () => ({ loadMyOrganisations: vi.fn() }));
 vi.mock("@/lib/hr-access", () => ({ loadMyPermissionKeys: vi.fn() }));
 
+import { AccountForm } from "@/components/account-form";
+import { OrganisationPage } from "@/components/organisation-page";
 import { loadMyPermissionKeys } from "@/lib/hr-access";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
 import { HR_DEFAULTS } from "@/lib/hr-theme-defaults";
@@ -72,10 +74,49 @@ describe("organisation layout (admin shell)", () => {
     );
     expect(screen.getAllByText("Grenada Airports Authority").length).toBe(1);
     expect(
-      screen.getByRole("button", { name: "Account menu for Sam Staff" })
+      screen.getByRole("button", {
+        name: "Account menu for SS Sam Staff staff@example.com",
+      })
     ).toBeInTheDocument();
     // One skip link, from the shell.
     expect(screen.getAllByRole("link", { name: SKIP_LINK })).toHaveLength(1);
+  });
+
+  it("has the forms of its pages name the person it was read for", async () => {
+    const { container } = render(
+      await OrganisationLayout({
+        children: (
+          <OrganisationPage account="22222222-2222-4222-8222-222222222222">
+            <AccountForm state={{ message: "", status: "idle" }}>
+              Form
+            </AccountForm>
+          </OrganisationPage>
+        ),
+        params: params("gaa"),
+      })
+    );
+    expect(container.querySelector('input[name="page_account"]')).toHaveValue(
+      "22222222-2222-4222-8222-222222222222"
+    );
+  });
+
+  it("has a form in the plain frame name that person too", async () => {
+    vi.mocked(loadMyOrganisations).mockResolvedValue({ ok: false });
+    const { container } = render(
+      await OrganisationLayout({
+        children: (
+          <OrganisationPage account="22222222-2222-4222-8222-222222222222">
+            <AccountForm state={{ message: "", status: "idle" }}>
+              Form
+            </AccountForm>
+          </OrganisationPage>
+        ),
+        params: params("gaa"),
+      })
+    );
+    expect(container.querySelector('input[name="page_account"]')).toHaveValue(
+      "22222222-2222-4222-8222-222222222222"
+    );
   });
 
   it("puts the organisation slug in every link", async () => {

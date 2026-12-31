@@ -52,6 +52,10 @@ def sensitivity_for(category: DocumentCategory) -> DocumentSensitivity:
 class EmployeeDocument(Base):
     """A stored file belonging to a person, optionally attached to an HR record.
 
+    ``user_id`` is empty for a file that belongs to the organisation, not to one
+    person (a document put out to read and sign). The routes of this package never
+    show such a row: the module named in ``entity_type`` decides who may read it.
+
     The file itself lives in object storage under ``object_key``; this row is the
     only index of it. Rows are archived, never deleted — an HR document is
     evidence, and its disappearance is itself a fact worth keeping.
@@ -70,8 +74,8 @@ class EmployeeDocument(Base):
     organisation_id: Mapped[str] = mapped_column(
         String(100), ForeignKey("hr.organisation.id"), index=True
     )
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("user.id", ondelete="CASCADE"), index=True
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("user.id", ondelete="CASCADE"), nullable=True, index=True
     )
     category: Mapped[DocumentCategory] = mapped_column(default=DocumentCategory.OTHER)
     sensitivity: Mapped[DocumentSensitivity] = mapped_column(

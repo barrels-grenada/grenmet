@@ -167,4 +167,14 @@ describe("coverToday", () => {
       },
     ]);
   });
+
+  it("counts a published shift once beside a draft of the same shift", () => {
+    const rows = coverToday([
+      {
+        department: "Operations",
+        entries: [entry({}), entry({ is_draft: true, availability: "LEAVE" })],
+      },
+    ]);
+    expect(rows).toMatchObject([{ rostered: 1, away: 0 }]);
+  });
 });

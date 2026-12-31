@@ -47,7 +47,8 @@ class DocumentAccess:
 
     def can_read(self, document: EmployeeDocument) -> bool:
         if (
-            document.organisation_id != self.organisation_id
+            document.user_id is None
+            or document.organisation_id != self.organisation_id
             or document.category not in LAUNCH_CATEGORIES
             or document.sensitivity != DocumentSensitivity.STANDARD
         ):
@@ -92,17 +93,16 @@ async def resolve_access(
         .scalars()
         .all()
     }
-    historical_subjects = set(
-        (
-            await session.execute(
-                select(EmployeeDocument.user_id).where(
-                    EmployeeDocument.organisation_id == organisation_id
-                )
+    # A file of the organisation (read and sign) has no person.
+    historical_subjects = {
+        user_id
+        for user_id in await session.scalars(
+            select(EmployeeDocument.user_id).where(
+                EmployeeDocument.organisation_id == organisation_id
             )
         )
-        .scalars()
-        .all()
-    )
+        if user_id is not None
+    }
     assignments = [
         assignment
         for assignment in await _active_assignments(session=session, user_id=actor.id)

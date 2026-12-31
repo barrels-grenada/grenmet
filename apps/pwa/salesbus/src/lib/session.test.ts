@@ -1,416 +1,76 @@
 // @vitest-environment jsdom
+// What this app adds to the shared session. The session's own rules, a second sign-in
+// on a shared phone included, are tested in the kit's phone-session.test.ts.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { EndReason, SessionStorageLike } from "@/lib/session";
 import {
   BUSINESS_STORAGE_KEY,
-  browserLocalStorage,
   FRESH_SIGN_IN_KEY,
   parseLogin,
   SESSION_STORAGE_KEY,
   VanSession,
 } from "@/lib/session";
-import {
-  countCalls,
-  json,
-  loginBody,
-  ORIGIN,
-  routeFetch,
-} from "@/test/van-fetch";
+import { json, loginBody, ORIGIN, routeFetch } from "@/test/van-fetch";
 
 const REFRESH = "POST /api/v1/auth/sessions/refresh";
 const LOGOUT = "POST /api/v1/auth/sessions/logout";
 
-/** A Map-backed sessionStorage stand-in. */
-function fakeStorage(): SessionStorageLike & {
-  readonly map: Map<string, string>;
-} {
-  const map = new Map<string, string>();
-  return {
-    map,
-    getItem: (key) => map.get(key) ?? null,
-    removeItem: (key) => {
-      map.delete(key);
-    },
-    setItem: (key, value) => {
-      map.set(key, value);
-    },
-  };
-}
-
-function sessionWith(storage: SessionStorageLike | null) {
-  return new VanSession({ origin: ORIGIN, storage, now: () => Date.now() });
-}
-
 afterEach(() => {
   vi.unstubAllGlobals();
-  vi.restoreAllMocks();
+  window.localStorage.clear();
 });
 
-describe("VanSession storage", () => {
-  it("keeps the session token in the injected storage (localStorage in the browser)", () => {
-    const storage = fakeStorage();
-    const session = sessionWith(storage);
+const session = () =>
+  new VanSession({ origin: ORIGIN, storage: window.localStorage });
 
-    session.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
-    session.chooseBusiness("biz-1");
-
-    expect(storage.map.get(SESSION_STORAGE_KEY)).toBe("s-1");
-    expect(storage.map.get(BUSINESS_STORAGE_KEY)).toBe("biz-1");
-    expect(session.personEmail()).toBe("organiser@example.test");
-    expect(window.sessionStorage.length).toBe(0);
+describe("VanSession", () => {
+  it("keeps its names on the phone: another one signs everybody out", () => {
+    expect([
+      SESSION_STORAGE_KEY,
+      BUSINESS_STORAGE_KEY,
+      FRESH_SIGN_IN_KEY,
+    ]).toEqual([
+      "salesbus.session",
+      "salesbus.business",
+      "salesbus.fresh-sign-in",
+    ]);
   });
 
-  it("reads a session token left by an earlier load of this tab", () => {
-    const storage = fakeStorage();
-    storage.setItem(SESSION_STORAGE_KEY, "kept");
-
-    expect(sessionWith(storage).hasSession()).toBe(true);
-    expect(sessionWith(null).hasSession()).toBe(false);
-  });
-
-  it("uses the browser's localStorage, so the session outlives the tab (ADR-0086)", () => {
-    expect(browserLocalStorage()).toBe(window.localStorage);
-  });
-});
-
-describe("parseLogin", () => {
-  it("refuses an answer that does not match the schema", () => {
-    expect(() => parseLogin({ nope: true })).toThrow();
-  });
-});
-
-describe("VanSession refresh", () => {
-  it("replaces the stored token and shares one request between callers", async () => {
-    const storage = fakeStorage();
-    const session = sessionWith(storage);
-    session.adopt(
-      parseLogin(loginBody({ sessionToken: "old", accessExpiresInMs: 1000 }))
-    );
-    const spy = routeFetch({
-      [REFRESH]: () =>
-        json(200, loginBody({ sessionToken: "new", accessToken: "access-2" })),
-    });
-
-    await Promise.all([session.refresh(null), session.refresh(null)]);
-
-    expect(countCalls(spy, REFRESH)).toBe(1);
-    expect(storage.map.get(SESSION_STORAGE_KEY)).toBe("new");
-  });
-
-  it("returns to sign-in when the server refuses the session", async () => {
-    const storage = fakeStorage();
-    const session = sessionWith(storage);
-    session.adopt(parseLogin(loginBody({ sessionToken: "gone" })));
-    routeFetch({ [REFRESH]: () => json(401, { detail: "no" }) });
-    const reasons: EndReason[] = [];
-    session.onEnded((reason) => reasons.push(reason));
-
-    await expect(session.refresh(null)).rejects.toThrow();
-
-    expect(session.hasSession()).toBe(false);
-    expect(storage.map.has(SESSION_STORAGE_KEY)).toBe(false);
-    expect(reasons).toEqual(["expired"]);
-  });
-
-  it("keeps the session when there is no signal, then ends it as dropped", async () => {
-    const storage = fakeStorage();
-    const session = sessionWith(storage);
-    session.adopt(parseLogin(loginBody({ sessionToken: "maybe" })));
-    const reasons: EndReason[] = [];
-    session.onEnded((reason) => reasons.push(reason));
-    routeFetch({ [REFRESH]: () => Promise.reject(new TypeError("offline")) });
-
-    await expect(session.refresh(null)).rejects.toThrow();
-    expect(session.hasSession()).toBe(true);
-
-    routeFetch({ [REFRESH]: () => json(401, {}) });
-    await expect(session.refresh(null)).rejects.toThrow();
-    expect(reasons).toEqual(["dropped"]);
-  });
-});
-
-describe("VanSession sign-out", () => {
-  it("revokes on the server and clears the tab even when that call fails", async () => {
-    const storage = fakeStorage();
-    const session = sessionWith(storage);
-    session.adopt(parseLogin(loginBody({ sessionToken: "bye" })));
-    session.chooseBusiness("biz-1");
-    routeFetch({ [LOGOUT]: () => json(500, {}) });
-
-    await session.signOut();
-
-    expect(session.hasSession()).toBe(false);
-    expect(storage.map.has(SESSION_STORAGE_KEY)).toBe(false);
-    expect(storage.map.has(BUSINESS_STORAGE_KEY)).toBe(false);
-    // Only the not-a-secret flag stays: the next sign-in asks for a fresh credential.
-    expect([...storage.map.keys()]).toEqual([FRESH_SIGN_IN_KEY]);
-    expect(session.needsFreshCredential()).toBe(true);
-  });
-
-  it("clears the fresh-credential flag once a sign-in is adopted", async () => {
-    const storage = fakeStorage();
-    const session = sessionWith(storage);
-    session.adopt(parseLogin(loginBody({ sessionToken: "one" })));
-    routeFetch({ [LOGOUT]: () => json(200, {}) });
-    await session.signOut();
-    expect(session.needsFreshCredential()).toBe(true);
-
-    session.adopt(parseLogin(loginBody({ sessionToken: "two" })));
-    expect(session.needsFreshCredential()).toBe(false);
-  });
-
-  it("does not ask for a fresh credential on a first sign-in", () => {
-    expect(sessionWith(fakeStorage()).needsFreshCredential()).toBe(false);
-  });
-});
-
-describe("VanSession with two instances on one phone", () => {
-  it("refreshes with the token another instance stored, not its own stale copy", async () => {
-    const storage = fakeStorage();
-    const first = sessionWith(storage);
-    first.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
-    // The second instance (another tab) rotated the token.
-    storage.map.set(SESSION_STORAGE_KEY, "s-2");
-    const sent: string[] = [];
+  it("renews and signs out with the stored token", async () => {
+    window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
+    const sent: unknown[] = [];
     routeFetch({
       [REFRESH]: async (request) => {
-        sent.push(
-          ((await request.json()) as { session_token: string }).session_token
-        );
-        return json(200, loginBody({ sessionToken: "s-3" }));
-      },
-    });
-
-    await first.refresh(null);
-
-    expect(sent).toEqual(["s-2"]);
-    expect(storage.map.get(SESSION_STORAGE_KEY)).toBe("s-3");
-  });
-
-  it("adopts a new token on a storage event, and ends when another instance signed out", () => {
-    const storage = fakeStorage();
-    const session = sessionWith(storage);
-    session.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
-    const reasons: EndReason[] = [];
-    session.onEnded((reason) => reasons.push(reason));
-    const stop = session.watchStorage(window);
-
-    storage.map.set(SESSION_STORAGE_KEY, "s-2");
-    window.dispatchEvent(
-      new StorageEvent("storage", { key: SESSION_STORAGE_KEY })
-    );
-    expect(session.hasSession()).toBe(true);
-    expect(reasons).toEqual([]);
-
-    storage.map.delete(SESSION_STORAGE_KEY);
-    window.dispatchEvent(
-      new StorageEvent("storage", { key: SESSION_STORAGE_KEY })
-    );
-    expect(session.hasSession()).toBe(false);
-    expect(reasons).toEqual(["expired"]);
-    stop();
-  });
-
-  it("ignores storage events for other keys and after it stops watching", () => {
-    const storage = fakeStorage();
-    const session = sessionWith(storage);
-    session.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
-    const stop = session.watchStorage(window);
-    storage.map.delete(SESSION_STORAGE_KEY);
-    window.dispatchEvent(
-      new StorageEvent("storage", { key: "something-else" })
-    );
-    expect(session.hasSession()).toBe(true);
-    stop();
-    window.dispatchEvent(
-      new StorageEvent("storage", { key: SESSION_STORAGE_KEY })
-    );
-    expect(session.hasSession()).toBe(true);
-  });
-});
-
-describe("VanSession after another instance signed out", () => {
-  it("does not refresh a session whose stored token was removed", async () => {
-    const storage = fakeStorage();
-    const session = sessionWith(storage);
-    session.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
-    const reasons: EndReason[] = [];
-    session.onEnded((reason) => reasons.push(reason));
-    storage.map.delete(SESSION_STORAGE_KEY);
-    const spy = routeFetch({
-      [REFRESH]: () => json(200, loginBody({ sessionToken: "s-2" })),
-    });
-
-    await expect(session.refresh(null)).rejects.toThrow();
-
-    expect(countCalls(spy, REFRESH)).toBe(0);
-    expect(session.hasSession()).toBe(false);
-    expect(storage.map.has(SESSION_STORAGE_KEY)).toBe(false);
-    expect(reasons).toEqual(["expired"]);
-  });
-
-  it("does not refresh a session restored on load once its token is removed", async () => {
-    const storage = fakeStorage();
-    storage.map.set(SESSION_STORAGE_KEY, "s-1");
-    const session = sessionWith(storage);
-    storage.map.delete(SESSION_STORAGE_KEY);
-    const spy = routeFetch({
-      [REFRESH]: () => json(200, loginBody({ sessionToken: "s-2" })),
-    });
-
-    await expect(session.refresh(null)).rejects.toThrow();
-
-    expect(countCalls(spy, REFRESH)).toBe(0);
-    expect(session.hasSession()).toBe(false);
-  });
-
-  it("still refreshes from memory where storage is blocked", async () => {
-    const session = sessionWith(null);
-    session.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
-    const spy = routeFetch({
-      [REFRESH]: () => json(200, loginBody({ sessionToken: "s-2" })),
-    });
-
-    await session.refresh(null);
-
-    expect(countCalls(spy, REFRESH)).toBe(1);
-    expect(session.hasSession()).toBe(true);
-  });
-
-  it("still refreshes from memory after a sign-out when the next sign-in cannot be stored", async () => {
-    const storage = fakeStorage();
-    const session = sessionWith(storage);
-    session.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
-    routeFetch({ [LOGOUT]: () => json(200, {}) });
-    await session.signOut();
-    storage.setItem = () => {
-      throw new Error("quota");
-    };
-    session.adopt(parseLogin(loginBody({ sessionToken: "s-2" })));
-    const spy = routeFetch({
-      [REFRESH]: () => json(200, loginBody({ sessionToken: "s-3" })),
-    });
-
-    await session.refresh(null);
-
-    expect(countCalls(spy, REFRESH)).toBe(1);
-    expect(session.hasSession()).toBe(true);
-  });
-});
-
-describe("VanSession sign-out racing a refresh in another instance (#3780)", () => {
-  function gate() {
-    let open: () => void = () => undefined;
-    const opened = new Promise<void>((resolve) => {
-      open = resolve;
-    });
-    return { opened, open };
-  }
-
-  it("revokes the new token and ends instead of reviving a signed-out session", async () => {
-    const storage = fakeStorage();
-    const first = sessionWith(storage);
-    first.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
-    const second = sessionWith(storage);
-    const reasons: EndReason[] = [];
-    first.onEnded((reason) => reasons.push(reason));
-    const refreshing = gate();
-    const revoked: string[] = [];
-    routeFetch({
-      [REFRESH]: async () => {
-        await refreshing.opened;
+        sent.push(await request.json());
         return json(200, loginBody({ sessionToken: "s-2" }));
       },
       [LOGOUT]: async (request) => {
-        revoked.push(
-          ((await request.json()) as { session_token: string }).session_token
-        );
+        sent.push(await request.json());
         return json(200, {});
       },
     });
+    const phone = session();
 
-    const refresh = first.refresh(null);
-    await second.signOut();
-    refreshing.open();
-    await expect(refresh).rejects.toThrow();
-    await vi.waitFor(() => expect(revoked).toContain("s-2"));
+    const person = await phone.whoIsSignedIn();
+    expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBe("s-2");
+    expect(await phone.signOut(person?.id ?? null)).toBe("signed-out");
 
-    expect(first.hasSession()).toBe(false);
-    expect(storage.map.has(SESSION_STORAGE_KEY)).toBe(false);
-    expect(reasons).toHaveLength(1);
+    expect(sent).toEqual([{ session_token: "s-1" }, { session_token: "s-2" }]);
+    expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
   });
 
-  it("waits for the refresh lock and revokes the token the refresh stored", async () => {
-    const storage = fakeStorage();
-    const first = sessionWith(storage);
-    first.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
-    const second = sessionWith(storage);
-    // A one-lock stand-in for navigator.locks.
-    let tail: Promise<unknown> = Promise.resolve();
-    vi.stubGlobal("navigator", {
-      locks: {
-        request: (_name: string, task: () => Promise<unknown>) => {
-          const run = tail.then(task);
-          tail = run.catch(() => undefined);
-          return run;
-        },
-      },
-    });
-    const refreshing = gate();
-    const revoked: string[] = [];
-    routeFetch({
-      [REFRESH]: async () => {
-        await refreshing.opened;
-        return json(200, loginBody({ sessionToken: "s-2" }));
-      },
-      [LOGOUT]: async (request) => {
-        revoked.push(
-          ((await request.json()) as { session_token: string }).session_token
-        );
-        return json(200, {});
-      },
-    });
-
-    const refresh = first.refresh(null);
-    const signedOut = second.signOut();
-    refreshing.open();
-    await Promise.all([refresh, signedOut]);
-
-    expect(revoked).toEqual(["s-2"]);
-    expect(second.hasSession()).toBe(false);
-    expect(storage.map.has(SESSION_STORAGE_KEY)).toBe(false);
+  it("ends when the server refuses the session", async () => {
+    window.localStorage.setItem(SESSION_STORAGE_KEY, "gone");
+    routeFetch({ [REFRESH]: () => json(401, { detail: "no" }) });
+    const phone = session();
+    await expect(phone.refresh(null)).rejects.toThrow();
+    expect(phone.hasSession()).toBe(false);
   });
 
-  it("revokes the new token when the refresh answers while the sign-out is still waiting on its logout", async () => {
-    const storage = fakeStorage();
-    const first = sessionWith(storage);
-    first.adopt(parseLogin(loginBody({ sessionToken: "s-1" })));
-    const second = sessionWith(storage);
-    const refreshing = gate();
-    const loggingOut = gate();
-    const revoked: string[] = [];
-    routeFetch({
-      [REFRESH]: async () => {
-        await refreshing.opened;
-        return json(200, loginBody({ sessionToken: "s-2" }));
-      },
-      [LOGOUT]: async (request) => {
-        revoked.push(
-          ((await request.json()) as { session_token: string }).session_token
-        );
-        await loggingOut.opened;
-        return json(200, {});
-      },
-    });
-
-    const refresh = first.refresh(null);
-    const signedOut = second.signOut();
-    refreshing.open();
-    await expect(refresh).rejects.toThrow();
-    loggingOut.open();
-    await signedOut;
-
-    await vi.waitFor(() => expect(revoked).toEqual(["s-1", "s-2"]));
-    expect(storage.map.has(SESSION_STORAGE_KEY)).toBe(false);
+  it("refuses an answer that does not match the schema", async () => {
+    expect(() => parseLogin({ nope: true })).toThrow();
+    window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
+    routeFetch({ [REFRESH]: () => json(200, { nope: true }) });
+    await expect(session().refresh(null)).rejects.toThrow();
+    expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBe("s-1");
   });
 });

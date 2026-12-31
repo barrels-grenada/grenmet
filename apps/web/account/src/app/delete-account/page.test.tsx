@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { useState } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
+const requireSession = vi.hoisted(() => vi.fn());
 vi.mock("@/components/account-page", () => ({
   AccountPage: ({
     children,
@@ -17,10 +19,18 @@ vi.mock("@/components/account-page", () => ({
   ),
 }));
 vi.mock("@/lib/session", () => ({
-  requireSession: vi.fn(async () => ({ accessToken: "token" })),
+  requireSession,
 }));
 vi.mock("./delete-account-form", () => ({
-  DeleteAccountForm: () => <form aria-label="Delete form" />,
+  // Keeps what it was first given, as the typed word is kept.
+  DeleteAccountForm: (props: { account: string; email: string }) => {
+    const [first] = useState(props);
+    return (
+      <form aria-label="Delete form">
+        {first.account} {first.email}
+      </form>
+    );
+  },
 }));
 
 import { ReauthNotice } from "@/components/reauth-notice";
@@ -29,8 +39,28 @@ import DeleteAccountPage from "./page";
 const EVERY_SIGN_IN = /Every sign-in on every device/u;
 const ANONYMOUS_RECORD = /anonymous record/u;
 const UNLESS_ERASED = /unless you ask below/u;
+const OFFERS_COPY = /Want a copy first\?/u;
+
+const signedIn = (name: string) =>
+  requireSession.mockResolvedValue({
+    accessToken: "token",
+    email: `${name}@example.com`,
+    userId: `${name}-id`,
+  });
+
+beforeEach(() => signedIn("ann"));
 
 describe("DeleteAccountPage", () => {
+  it("gives each account a form of its own", async () => {
+    const page = () => DeleteAccountPage({ searchParams: Promise.resolve({}) });
+    const { rerender } = render(await page());
+    const form = () => screen.getByRole("form", { name: "Delete form" });
+    expect(form()).toHaveTextContent("ann-id ann@example.com");
+    signedIn("ben");
+    rerender(await page());
+    expect(form()).toHaveTextContent("ben-id ben@example.com");
+  });
+
   it("explains what is removed and what is kept before the form", async () => {
     render(await DeleteAccountPage({ searchParams: Promise.resolve({}) }));
     expect(
@@ -80,5 +110,13 @@ describe("DeleteAccountPage", () => {
       })
     );
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("offers a copy first, from above the form (#2921)", async () => {
+    render(await DeleteAccountPage({ searchParams: Promise.resolve({}) }));
+    expect(
+      screen.getByRole("link", { name: "Download your data" })
+    ).toHaveAttribute("href", "/your-data");
+    expect(screen.getByText(OFFERS_COPY)).toBeInTheDocument();
   });
 });

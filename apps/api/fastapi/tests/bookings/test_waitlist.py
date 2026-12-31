@@ -34,6 +34,8 @@ from src.bookings.models import (
 from src.bookings.schemas import BookingWaitlistWindow
 from src.bookings.waitlist_transitions import WaitlistMoveError, move_entry
 from src.contacts import references as contact_references
+from src.contacts import service as contacts_service
+from src.contacts.models import Contact
 from src.database import async_session_factory
 from src.notifications.outbox_handlers import EMAIL_SEND
 from src.outbox import Outbox, OutboxMessage, OutboxStatus
@@ -49,6 +51,7 @@ from tests.bookings.test_public_bookings import (
     _studio,
 )
 from tests.email_payload import payload_html
+from tests.events.test_paid_orders import sent_emails  # noqa: F401  (fixture)
 from tests.factories import make_user
 from tests.naive_time import naive_utc
 from tests.organisations.support import headers_for
@@ -398,6 +401,32 @@ async def test_a_failed_turnstile_check_joins_nothing(
 
 
 # --- notices when time frees up -------------------------------------------------------
+
+
+@pytest.mark.usefixtures("code_store", "production_delivery")
+async def test_a_queued_notice_is_not_sent_after_the_entry_expires(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    sent_emails: list[dict[str, Any]],  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    email = _email("late-notice")
+    assert (await _join(db_async, async_client, studio, email)).status_code == 201
+    await _open_day(db_async, async_client, studio)
+    await _drain_slots(db_async)
+    [notice] = await _notices(db_async, studio)
+    subject = notice.payload["subject"]
+    [entry] = await _entries(db_async, studio)
+    assert entry.status == WaitlistStatus.ACTIVE.value
+    expires = entry.expires_at
+    monkeypatch.setattr(waitlist, "utc_now", lambda: expires)
+
+    await outbox.drain(db_async, only_topics=[EMAIL_SEND])
+
+    assert not any(mail["subject"] == subject for mail in sent_emails)
+    assert await _notices(db_async, studio) == []
 
 
 @pytest.mark.usefixtures("code_store")
@@ -1484,3 +1513,32 @@ async def test_the_contact_merge_locks_entries_in_join_order(
     order = locking[0].split("ORDER BY", 1)[1].split("FOR UPDATE", 1)[0]
     columns = [part.strip().split(".")[-1] for part in order.split(",")]
     assert columns == ["wanted_on", "service_id", "created_at", "id"]
+
+
+async def test_a_signed_in_person_waits_under_a_contact_of_their_own(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """The contact under their address is another account's. The notice of a free time goes
+    to the person who waits."""
+    studio = await _studio(db_async, async_client)
+    await _waitlist_on(async_client, studio)
+    email = _email("own")
+    earlier = await contacts_service.upsert_contact(
+        db_async, studio.org_id, email=email, source="bookings"
+    )
+    earlier.former_user_id = uuid.uuid4()
+    person = await make_user(db_async, email=email)
+    await db_async.commit()
+    earlier_id = earlier.id
+
+    joined = await async_client.post(
+        f"{API}/public/{studio.slug}/waitlist",
+        json=_join_body(studio, email, None),
+        headers=headers_for(person),
+    )
+
+    assert joined.status_code == 201, joined.text
+    [entry] = await _entries(db_async, studio)
+    assert entry.contact_id != earlier_id
+    contact = await db_async.get_one(Contact, entry.contact_id)
+    assert contact.mail_address == email

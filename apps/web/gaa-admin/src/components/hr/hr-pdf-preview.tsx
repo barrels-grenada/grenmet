@@ -1,8 +1,24 @@
 "use client";
 
 import { downloadBlob, PdfPreview } from "@/components/document/pdf-preview";
+import { accountHeaders } from "@/lib/api";
 import { pdfFilename } from "@/lib/pdf-filename";
 import { hrApiErrorMessage } from "./api-error";
+
+/**
+ * The answer goes with the error, because `hrApiErrorMessage` reads the reason from it, and
+ * `reading` tells it that nothing can have been saved.
+ */
+function pdfError(
+  answer: { data?: unknown; status?: number },
+  cause?: unknown
+): Error {
+  const failure = { ...answer, reading: true };
+  return Object.assign(
+    new Error(hrApiErrorMessage(failure), { cause }),
+    failure
+  );
+}
 
 export async function fetchHrPdf({
   payload,
@@ -22,27 +38,34 @@ export async function fetchHrPdf({
     {
       method: signedDocumentId ? "GET" : "POST",
       body: signedDocumentId ? undefined : payload,
-      headers: signedDocumentId
-        ? undefined
-        : { "Content-Type": "application/json" },
+      headers: {
+        ...(signedDocumentId ? {} : { "Content-Type": "application/json" }),
+        ...accountHeaders(),
+      },
       credentials: "same-origin",
       cache: "no-store",
       signal,
     }
-  );
+  ).catch((caught: unknown) => {
+    // An abort is the caller's own doing. Anything else is a reading without an answer.
+    if (signal?.aborted) throw caught;
+    throw pdfError({}, caught);
+  });
   if (!response.ok) {
-    const detail: unknown = await response.json().catch(() => null);
-    throw Object.assign(
-      new Error(
-        detail
-          ? hrApiErrorMessage(detail)
-          : "The PDF could not be rendered. Check the form fields and try again."
-      ),
-      { status: response.status }
-    );
+    const answer: unknown = await response.json().catch(() => null);
+    throw pdfError({
+      data: answer ?? {
+        detail:
+          "The PDF could not be rendered. Check the form fields and try again.",
+      },
+      status: response.status,
+    });
   }
   if (!response.headers.get("content-type")?.startsWith("application/pdf")) {
-    throw new Error("The server returned an invalid PDF response.");
+    throw pdfError({
+      data: { detail: "The server returned an invalid PDF response." },
+      status: response.status,
+    });
   }
   return response.blob();
 }

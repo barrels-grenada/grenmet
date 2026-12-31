@@ -7,6 +7,7 @@ import Link from "next/link";
 import type { FormEvent } from "react";
 import { useActionState, useId, useState } from "react";
 import { fileAbsenteeReportAction } from "@/app/[orgSlug]/forms/absentee/actions";
+import { AccountForm } from "@/components/account-form";
 import type { AbsenteeReportState } from "@/lib/absentee-report-state";
 import {
   ABSENTEE_NOTES_MAX_LENGTH,
@@ -38,7 +39,7 @@ export function AbsenteeReportForm({
   departmentName: string;
   orgSlug: string;
   signature: SignatureChoice;
-  /** The portal screen where a signature is saved; absent when not configured. */
+  /** The screen where the person saves a signature. */
   signatureHref?: string;
 }) {
   const id = useId();
@@ -81,11 +82,12 @@ export function AbsenteeReportForm({
   const message = problem ?? (state.status === "error" ? state.message : "");
 
   return (
-    <form
+    <AccountForm
       action={action}
       aria-describedby={message ? `${id}-message` : undefined}
       className="grid max-w-md gap-4"
       onSubmit={check}
+      state={state}
     >
       <div className="space-y-1">
         <p className="text-sm font-medium">Department</p>
@@ -187,6 +189,6 @@ export function AbsenteeReportForm({
           {message}
         </p>
       ) : null}
-    </form>
+    </AccountForm>
   );
 }

@@ -170,21 +170,24 @@ export function TicketsSection({
   const load = useCallback(() => {
     latest.current += 1;
     const request = latest.current;
-    listTickets(session, organisation.id, eventId, page).then((outcome) => {
-      if (request !== latest.current) {
-        return;
+    // listTickets never rejects: a failure is an outcome, shown below.
+    void listTickets(session, organisation.id, eventId, page).then(
+      (outcome) => {
+        if (request !== latest.current) {
+          return;
+        }
+        setList(
+          outcome.ok
+            ? {
+                kind: "list",
+                items: outcome.value.items,
+                total: outcome.value.total,
+                page,
+              }
+            : { kind: "problem", problem: outcome.problem }
+        );
       }
-      setList(
-        outcome.ok
-          ? {
-              kind: "list",
-              items: outcome.value.items,
-              total: outcome.value.total,
-              page,
-            }
-          : { kind: "problem", problem: outcome.problem }
-      );
-    });
+    );
   }, [session, organisation.id, eventId, page]);
 
   useEffect(() => {

@@ -34,6 +34,7 @@ from src.cap.picture import (
     characters_that_fit,
     clean,
     font,
+    in_force,
     other_lines,
     severity_rank,
     summarise,
@@ -52,9 +53,10 @@ def render_social_image(
     message_type: str,
     parts: Sequence[Part],
     standing: Standing = "current",
+    now: datetime,
 ) -> bytes:
     """1200x630 card in the warning's colour, for social sharing."""
-    said = summarise(parts, message_type, standing)
+    said = summarise(parts, message_type, standing, now=now)
     width = _CARD_WIDTH - 2 * _CARD_PAD
     img = Image.new("RGB", (_CARD_WIDTH, _CARD_HEIGHT), said.color)
     draw = ImageDraw.Draw(img)
@@ -88,9 +90,9 @@ Bounds = tuple[float, float, float, float]  # min_lon, min_lat, max_lon, max_lat
 Color = tuple[int, int, int]
 Project = Callable[[float, float], tuple[float, float]]
 
-MAP_CREDIT = (
-    "Map adapted from geoBoundaries, © OpenStreetMap contributors, "
-    "creativecommons.org/licenses/by-sa/2.0"
+MAP_CREDIT = (  # two lines; every source in basemap/NOTICE.md
+    "Map adapted from geoBoundaries, © OpenStreetMap contributors and Wikipedia,",
+    "CC BY-SA 2.0: creativecommons.org/licenses/by-sa/2.0",
 )
 BASEMAP = Path(__file__).parent / "basemap" / "grenada_parishes.geojson"
 PARISH_GEOCODE = "ISO3166-2:GD"  # as catalogue.GEOCODE_NAME
@@ -126,7 +128,6 @@ _SCALE = 2  # the map is drawn larger and scaled down to smooth its edges
 _MARGIN_DEG = 0.02
 # A shape further than this from the islands does not stretch the map.
 _REACH_DEG = 0.6
-_KM_PER_DEGREE = 111.32
 # About a square metre: rounding gives points in a straight line a tiny area.
 _MIN_AREA_DEG2 = 1e-10
 
@@ -207,6 +208,7 @@ def render_area_map(
     message_type: str,
     blocks: Sequence[InfoBlock],
     standing: Standing = "current",
+    now: datetime,
 ) -> bytes | None:
     """The warning areas over a map of Grenada, Carriacou and Petite Martinique.
 
@@ -216,6 +218,13 @@ def render_area_map(
     """
     if not any(block.areas for block in blocks):
         return None
+    if standing == "current" and message_type != "Cancel":
+        # Parts that have ended are not drawn; with none left it has ended.
+        remaining = [block for block in blocks if in_force(block.expires, now)]
+        if remaining:
+            blocks = remaining
+        else:
+            standing = "ended"
     parts = [
         Part(
             severity=block.severity,
@@ -226,7 +235,7 @@ def render_area_map(
         )
         for block in blocks
     ]
-    said = summarise(parts, message_type, standing)
+    said = summarise(parts, message_type, standing, now=now)
     withdrawn = message_type == "Cancel" or standing != "current"
     try:
         summary = _summary(identifier, sent, said, blocks, withdrawn=withdrawn)
@@ -236,7 +245,7 @@ def render_area_map(
             extra={"error_type": type(exc).__name__},
         )
         summary = _Summary(
-            identifier=str(identifier)[:80],
+            identifier=clean(identifier, 80)[0],
             title=said.title,
             color=said.color,
             hazards=(),
@@ -257,7 +266,14 @@ def render_area_map(
             "Warning map drawing failed; using the text picture",
             extra={"error_type": type(exc).__name__},
         )
-    return _render_text(summary)
+    try:
+        return _render_text(summary)
+    except Exception as exc:  # no picture is better than a failed job
+        logger.exception(
+            "Warning text picture failed",
+            extra={"error_type": type(exc).__name__},
+        )
+        return None
 
 
 def _utc(moment: datetime) -> datetime:
@@ -357,6 +373,15 @@ def _ring(ring: Any) -> Points:
     return points
 
 
+def _km_per_degree(lat: float) -> tuple[float, float]:
+    """One degree of latitude and of longitude at ``lat``, on the WGS 84 ellipsoid."""
+    phi = math.radians(lat)
+    north_south = 111.132954 - 0.559822 * math.cos(2 * phi)
+    north_south += 0.001175 * math.cos(4 * phi)
+    east_west = 111.41284 * math.cos(phi) - 0.0935 * math.cos(3 * phi)
+    return north_south, east_west + 0.000118 * math.cos(5 * phi)
+
+
 def _circle(circle: Any) -> Points:
     # As the XML publishes it: either field name, and no radius means a point.
     stored_lat, stored_lon, stored_radius = circle_values(circle)
@@ -366,8 +391,8 @@ def _circle(circle: Any) -> Points:
     radius = float(stored_radius or 0)
     if not (-180 <= lon <= 180 and -89 <= lat <= 89 and 0 <= radius <= MAX_RADIUS_KM):
         raise _NotDrawable("a circle is out of range")
-    d_lat = radius / _KM_PER_DEGREE
-    d_lon = d_lat / math.cos(math.radians(lat))
+    north_south, east_west = _km_per_degree(lat)
+    d_lat, d_lon = radius / north_south, radius / east_west
     return [
         (
             lon + d_lon * math.cos(math.tau * step / 90),
@@ -498,7 +523,7 @@ def _render_on_map(shapes: list[_Shape], summary: _Summary) -> bytes | None:
     times = _time_lines(summary.times)
     top = 100 + 40 * len(summary.hazards)
     notes = _notes(summary, 26, 1)
-    bottom = 170 + (40 if outside else 0) + 36 * max(len(times) - 1, 0)
+    bottom = 206 + (40 if outside else 0) + 36 * max(len(times) - 1, 0)
     bottom += 36 * len(notes)
     lon_scale = math.cos(math.radians((south + north) / 2))
     map_height = _HEIGHT - top - bottom
@@ -851,13 +876,15 @@ def _draw_bands(
     for line in times:
         _write(draw, (20, y), line, 26)
         y += 36
-    draw.text(
-        (_WIDTH - 20, _HEIGHT - 16),
-        MAP_CREDIT,
-        fill=_INK,
-        font=font(16),
-        anchor="rm",
-    )
+    # The licence requires it: it stays on the picture wherever it is used.
+    for row, line in enumerate(MAP_CREDIT):
+        draw.text(
+            (_WIDTH - 20, _HEIGHT - 44 + 28 * row),
+            line,
+            fill=_INK,
+            font=font(22),
+            anchor="rm",
+        )
 
 
 def _render_text(summary: _Summary) -> bytes:

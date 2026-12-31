@@ -87,12 +87,21 @@ async def test_email_backlog_counts_pending_stale_and_dead_email_rows(
         .where(Outbox.dedupe_key == "c")
         .values(status=OutboxStatus.DEAD.value)
     )
+    await db_async.execute(
+        update(Outbox)
+        .where(Outbox.dedupe_key == "a")
+        .values(
+            last_error="ResendError",
+            created_at=now - timedelta(hours=2),
+            next_attempt_at=now + timedelta(minutes=1),
+        )
+    )
     await db_async.commit()
 
     backlog = await service.email_backlog(db_async, now=utc_now())
 
     assert backlog.pending == 2
-    assert backlog.stale_pending == 1
+    assert backlog.stale_pending == 2
     assert backlog.dead_last_window == 1
 
 
@@ -131,8 +140,42 @@ async def test_report_is_unhealthy_when_a_feed_is_stale(
     assert report.healthy is False
 
 
-async def test_report_is_unhealthy_when_the_email_outbox_has_dead_rows(
-    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+async def _lose(
+    db: AsyncSession, count: int, *, ago: timedelta, **payload: Any
+) -> None:
+    for number in range(count):
+        key = f"lost-{ago}-{number}"
+        await outbox.enqueue(db, topic="email.send", payload=payload, dedupe_key=key)
+        await db.execute(
+            update(Outbox)
+            .where(Outbox.dedupe_key == key)
+            .values(status=OutboxStatus.DEAD.value, updated_at=utc_now() - ago)
+        )
+    await db.commit()
+
+
+MINUTES = timedelta(minutes=10)
+HOURS = timedelta(hours=5)
+
+
+@pytest.mark.parametrize(
+    ("losses", "payload", "failing"),
+    [
+        ([(4, MINUTES)], {}, []),
+        ([(5, MINUTES)], {}, ["dead_last_hour"]),
+        # A slow leak: never five in one hour.
+        ([(4, MINUTES), (5, HOURS)], {}, []),
+        ([(4, MINUTES), (6, HOURS)], {}, ["dead_last_window"]),
+        ([(1, HOURS)], {"template": "cap-alert"}, ["lost_warnings"]),
+        ([(10, timedelta(hours=25))], {"template": "cap-alert"}, []),
+    ],
+)
+async def test_how_many_lost_emails_turn_the_report_red(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    losses: list[tuple[int, timedelta]],
+    payload: dict[str, str],
+    failing: list[str],
 ) -> None:
     now = utc_now()
 
@@ -140,18 +183,14 @@ async def test_report_is_unhealthy_when_the_email_outbox_has_dead_rows(
         return dict.fromkeys(operational_metrics.FEEDS, now)
 
     monkeypatch.setattr(operational_metrics, "feed_successes", fresh)
-    await outbox.enqueue(db_async, topic="email.send", payload={}, dedupe_key="dead")
-    await db_async.execute(
-        update(Outbox)
-        .where(Outbox.dedupe_key == "dead")
-        .values(status=OutboxStatus.DEAD.value)
-    )
-    await db_async.commit()
+    for count, ago in losses:
+        await _lose(db_async, count, ago=ago, **payload)
 
     report = await service.freshness_report(db_async, now=utc_now())
 
-    assert report.email_outbox.dead_last_window == 1
-    assert report.healthy is False
+    names = [f"email_outbox.{name}" for name in failing]
+    assert service.failing_checks(report) == names
+    assert report.healthy is not bool(failing)
 
 
 async def test_without_telemetry_every_enabled_feed_is_unknown(
@@ -251,6 +290,8 @@ async def test_superuser_reads_every_feed_with_plain_counts(
         "pending",
         "stale_pending",
         "dead_last_window",
+        "dead_last_hour",
+        "lost_warnings",
         "dead_window_hours",
         "stale_after_minutes",
     }

@@ -50,7 +50,7 @@ export default async function EventPage({
       </PageSection>
       <PageSection heading="Decision thresholds">
         <InfoTable
-          caption="Agreed with the organiser — the forecast is written against these"
+          caption="Examples; the forecast is written against the thresholds agreed with each organiser"
           headers={["If this happens", "The organiser"]}
           rows={event.thresholds.map((threshold) => [
             threshold.condition,

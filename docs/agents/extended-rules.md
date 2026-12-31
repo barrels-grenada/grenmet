@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-11-14
+**Last updated:** 2026-12-22
 
 Detail moved out of the root `AGENTS.md` to keep it short. The rules are
 unchanged; `AGENTS.md` links here. Read the relevant section before touching
@@ -10,8 +10,7 @@ design tokens, branding, telemetry, monitoring or CI workflows.
 
 ## Design details
 
-- Loop: `docs/design-workflow.md`. Token contract: `docs/design-system.md`. Before building UI, read the app's lane spec `docs/design/<lane>.md` where it has one (`ls docs/design`; DESIGN.md format; drift-tested by `pnpm test:docs`).
-- **Figma is not linked to this repo.** Ignore Figma tools and node URLs; design intent arrives via Claude Design or a supplied screenshot. Never ask for a Figma frame URL.
+- Loop, and why Figma is not used: `docs/design-workflow.md`. Token contract: `docs/design-system.md`. Before building UI, read the app's lane spec `docs/design/<lane>.md` where it has one (`ls docs/design`; DESIGN.md format; drift-tested by `pnpm test:docs`).
 - Style only with `--gm-*` tokens / Tailwind aliases / shadcn semantics — never hardcode color/spacing/radius or add design values to Tailwind config. The owner delegated design: an agent may add or change a `--gm-*` token when the design-system rules (`docs/design-system.md`) call for one, and names each token in the PR body. Tokens land in `packages/gms/src/styles/foundation.css`, **not** `packages/ui`. Run `pnpm design-system:sync` after editing the canonical block in `packages/ui/src/styles/globals.css`.
 - Brand: navy `#0b132b`, blue `#2878f5`, sky `#37a3ef`, lime `#b9ee63`. Kit hues fail AA as small text — use `--gm-*-ink` for text under 24px regular / 18.66px bold, icons under ~24px, and fills behind small white text.
 - Logo: `@barrelsgd/gms/components/logo`; never hardcode a path or set `width`/`height` (use `className`). Retired: `--gm-sun`, the orange wordmark.
@@ -55,4 +54,3 @@ first, and cite the file you checked:
 - Pin all GitHub Actions to SHAs, not tags.
 - After modifying Biome config, verify both `assist` and `formatter` override keys; Linux CI formatting can differ from macOS.
 - `outputFileTracingRoot` in Next.js config must be top-level, not inside `experimental`.
-- `packages/api-client/src/gen/` must stay in sync with `apps/api/fastapi/openapi.json`; drift fails CI.

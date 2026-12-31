@@ -19,6 +19,7 @@ DOMAIN = Domain(
             "baseline.governance_catalogue",
             "src.baseline.governance_router:catalogue_router",
         ),
+        Mount("baseline.job_roles", "src.baseline.job_roles_router:router"),
     ),
     permissions=(
         # HR setup (baseline routes). Held by an organisation's HR admins, and used for

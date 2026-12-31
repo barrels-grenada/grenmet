@@ -1,3 +1,4 @@
+import { INVITE, SUPERUSERS } from "./app-words";
 import {
   appUrl,
   expect,
@@ -15,8 +16,6 @@ import {
  * control is rendered. No account is needed, so this journey always runs.
  */
 
-const INVITE = /invite/iu;
-const SUPERUSERS = /superusers/iu;
 const AUTH_HOST_URL = appUrl("auth");
 
 test.describe("Admin console, superusers denied", {

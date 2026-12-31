@@ -3,10 +3,10 @@ from typing import Annotated
 from fastapi import APIRouter, Query, Response
 
 from src.alert_sources import WeatherSessionDep
+from src.iwxxm import aviation_rules
 from src.models import AuthoringError
 from src.utils.query_types import SqlDatetime, SqlText
 
-from . import aviation_rules
 from .dependencies import AviationAuthorDep, ProductAuthorDep
 from .observation_service import list_observations
 from .observations import ObservationKind, ObservationList

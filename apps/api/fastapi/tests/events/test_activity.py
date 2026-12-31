@@ -118,6 +118,25 @@ async def test_history_endpoint_is_scoped_and_names_the_actor(
 
 
 @pytest.mark.asyncio
+async def test_history_leaves_out_a_name_the_shared_rule_hides(
+    events_db: SessionFactory, db_async: AsyncSession
+):
+    organiser = await _organiser(events_db, db_async)
+    async with events_db() as db:
+        db.add(
+            MemberProfile(
+                user_id=organiser.id, handle="harbour-host", display_name="harbour.host"
+            )
+        )
+        await db.commit()
+    async with client_with_real_roles(organiser) as client:
+        listing_id = (await client.post(MANAGE, json=_payload())).json()["id"]
+        history = await client.get(f"{BASE}/manage/{listing_id}/activity")
+    assert history.status_code == 200, history.text
+    assert {entry["actor_name"] for entry in history.json()} == {None}
+
+
+@pytest.mark.asyncio
 async def test_history_needs_organiser_access(
     events_db: SessionFactory, db_async: AsyncSession
 ):

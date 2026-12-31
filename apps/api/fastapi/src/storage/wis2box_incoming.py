@@ -1,8 +1,7 @@
 """The wis2box incoming storage as a write target: settings and a bytes sink.
 
-Settings use the same ``WIS2BOX_*`` names as eRegister's ``Wis2boxConfig`` so one
-setting serves every product. Products add their own key prefix and key rules; this
-module knows no product. eRegister still carries its own copy until it switches over.
+One set of ``WIS2BOX_*`` settings serves every product. Products add their own key
+prefix and key rules; this module knows no product.
 """
 
 from __future__ import annotations
@@ -14,6 +13,7 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from src import recipients
 from src.storage.config import StorageConfig
 from src.storage.service import StorageService
 
@@ -35,13 +35,17 @@ class Wis2boxIncomingConfig(BaseSettings):
 
     @property
     def sink(self) -> str | None:
-        """Return "dir", "s3" or None when no wis2box storage is configured."""
+        """Return "dir", "s3" or None when no wis2box storage is configured.
+
+        A bucket can belong to the wis2box that publishes to the world, so only
+        production writes to one. A test environment has the directory."""
         if self.WIS2BOX_INCOMING_DIR:
             return "dir"
         if (
             self.WIS2BOX_S3_ENDPOINT_URL
             and self.WIS2BOX_S3_ACCESS_KEY_ID
             and self.WIS2BOX_S3_SECRET_ACCESS_KEY
+            and not recipients.held("wis2")
         ):
             return "s3"
         return None
@@ -72,17 +76,14 @@ def directory_sink(config: Wis2boxIncomingConfig) -> Sink:
 
 
 def s3_sink(config: Wis2boxIncomingConfig) -> Sink:
-    # ``StorageService.put_object`` also records a failure against the platform
-    # ``storage`` provider (src/storage/service.py), so a wis2box outage shows there
-    # too until the service can take a provider name; that change belongs with
-    # eRegister's switch-over.
     service = StorageService(
         StorageConfig(
             STORAGE_ENDPOINT_URL=config.WIS2BOX_S3_ENDPOINT_URL,
             STORAGE_BUCKET=config.WIS2BOX_S3_BUCKET,
             STORAGE_ACCESS_KEY_ID=config.WIS2BOX_S3_ACCESS_KEY_ID,
             STORAGE_SECRET_ACCESS_KEY=config.WIS2BOX_S3_SECRET_ACCESS_KEY,
-        )
+        ),
+        provider="wis2box",  # an outage there is not one of the platform's storage
     )
 
     def put(key: str, content: bytes, content_type: str) -> None:

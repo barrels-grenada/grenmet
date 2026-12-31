@@ -4,6 +4,17 @@ import { processEnv } from "../kit/env";
 import { claimTotp } from "../kit/totp";
 import type { CloudflareAccessCredentials } from "./access-headers";
 import { accessHeadersFor, accessRouteHandler } from "./access-headers";
+import {
+  AGREE_BUTTON,
+  AUTHENTICATOR_CODE,
+  EMAIL,
+  MORE_WAYS,
+  PASSWORD,
+  PASSWORD_HEADING,
+  SIGN_IN_BUTTON,
+  VERIFY_AND_SIGN_IN,
+  WITH_PASSWORD,
+} from "./app-words";
 import type { NetworkProfileName } from "./network-profile";
 import {
   conditionsFor,
@@ -393,13 +404,6 @@ export function brokenImages(page: Page): Promise<string[]> {
   );
 }
 
-const MORE_WAYS = /more ways to sign in/iu;
-const WITH_PASSWORD = /sign in with a password/iu;
-const PASSWORD_HEADING = /^sign in to /iu;
-const EMAIL = /email/iu;
-const PASSWORD = /password/iu;
-const SIGN_IN = /^sign in$/iu;
-
 /**
  * Opens the password form from the one-screen sign-in. For about 150 ms after
  * the "Sign in with a password" link, text typed into Email is lost (#2796), so
@@ -477,7 +481,7 @@ export async function signInWithPassword(
   );
   // Retries, so a late reset of the form is caught before submitting.
   await expectFieldHolds(email, account.email);
-  await page.getByRole("button", { name: SIGN_IN }).click();
+  await page.getByRole("button", { name: SIGN_IN_BUTTON }).click();
   if (account.totpSecret) {
     await enterAuthenticatorCode(page, account.totpSecret);
   }
@@ -485,7 +489,6 @@ export async function signInWithPassword(
 }
 
 const AGREE_PAGE = /\/agree(\?|$)/u;
-const AGREE_BUTTON = /^agree$/iu;
 
 /**
  * An account that has not agreed to the current Terms lands on the auth host's
@@ -534,8 +537,6 @@ async function enterAuthenticatorCode(
   await page.getByRole("button", { name: VERIFY_AND_SIGN_IN }).click();
 }
 
-const AUTHENTICATOR_CODE = /^authenticator code$/iu;
-const VERIFY_AND_SIGN_IN = /^verify and sign in$/iu;
 const STEP_TIMEOUT_MS = 15_000;
 
 const AUTH_HOST_URL = appUrl("auth");

@@ -208,24 +208,25 @@ describe("image uploads", () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
-  it("says to wait a minute on a per-minute 429, which carries no detail", async () => {
-    createUpload.mockImplementation(() => {
-      throw responseError(429, {
-        error: "Rate limit exceeded: 30 per 1 minute",
+  it.each(["30 per 1 minute", "60 per 1 hour"])(
+    "names no waiting time on a 429 for %s, which carries no detail",
+    async (limit) => {
+      createUpload.mockImplementation(() => {
+        throw responseError(429, { error: `Rate limit exceeded: ${limit}` });
       });
-    });
-    expect(
-      await startUpload("org_1", {
-        contentType: "image/png",
-        purpose: "listing-image",
-        sizeBytes: 10,
-      })
-    ).toEqual({
-      ok: false,
-      error: "Too many tries in a short time. Wait a minute and try again.",
-    });
-    expect(reportError).not.toHaveBeenCalled();
-  });
+      expect(
+        await startUpload("org_1", {
+          contentType: "image/png",
+          purpose: "listing-image",
+          sizeBytes: 10,
+        })
+      ).toEqual({
+        ok: false,
+        error: "Too many tries in a short time. Try again later.",
+      });
+      expect(reportError).not.toHaveBeenCalled();
+    }
+  );
 
   it("still hides and reports other 5xx failures", async () => {
     createUpload.mockImplementation(() => {

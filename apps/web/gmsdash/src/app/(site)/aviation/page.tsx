@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PageAge } from "@/components/page-age";
 import { TafList } from "@/components/taf-list";
 import {
   GuidanceApiError,
@@ -11,7 +12,7 @@ import { requireSession } from "@/lib/session";
 
 export const metadata: Metadata = {
   title: "Aviation",
-  description: "Latest issued TAF for each aerodrome, as issued by GMS.",
+  description: "TAF in force at each aerodrome, as issued by GMS.",
 };
 
 export const dynamic = "force-dynamic";
@@ -52,6 +53,7 @@ export default async function AviationPage({ searchParams }: PageProps) {
     );
   }
 
+  const readAt = Date.now();
   let body: React.ReactNode;
   try {
     const { data } = await getLatestTafs(session.accessToken, organisation.id);
@@ -70,10 +72,11 @@ export default async function AviationPage({ searchParams }: PageProps) {
     <div className="space-y-4">
       <h1 className="text-2xl font-semibold">Aviation</h1>
       <p className="text-muted-foreground max-w-2xl text-sm">
-        The latest issued TAF for each aerodrome. Drafts and amendments still
-        being prepared are never shown.
+        The TAF in force at each aerodrome. Drafts and amendments still being
+        prepared are never shown.
       </p>
       {body}
+      <PageAge readAt={readAt} />
     </div>
   );
 }

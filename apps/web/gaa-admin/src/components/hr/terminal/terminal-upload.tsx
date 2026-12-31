@@ -16,6 +16,7 @@ import { Upload } from "lucide-react";
 import type { FormEvent } from "react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { pageAccountReason } from "@/lib/page-account";
 import { reportError } from "@/lib/report-error";
 import { hrApiErrorMessage } from "../api-error";
 import {
@@ -30,6 +31,8 @@ const MAX_BYTES = 1024 * 1024;
 const EXPECTED_STATUSES = [400, 403, 409, 413, 422];
 
 function uploadError(error: unknown): string {
+  const reason = pageAccountReason(error);
+  if (reason) return reason;
   const status = errorStatus(error);
   if (status === 403)
     return "You cannot import punches for this department. You need roster management in it.";

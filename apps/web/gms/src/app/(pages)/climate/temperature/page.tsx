@@ -15,7 +15,7 @@ export default function TemperaturePage() {
         description="Highs, lows and averages by station."
         title="Temperature data"
       />
-      <PlaceholderNotice product="The temperature figures on this page" />
+      <PlaceholderNotice product="The temperature figures" />
       <PageSection heading="Why Grand Etang reads so much cooler">
         <Prose
           paragraphs={[

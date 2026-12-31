@@ -7,7 +7,7 @@ from pydantic.networks import EmailStr
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from src import turnstile
+from src import recipients, turnstile
 from src.auth.lockout import LoginLockout, normalised_address
 from src.config import settings
 from src.dependencies import SessionDep
@@ -147,11 +147,15 @@ async def test_email(
     mailbox = hash_email(normalised_address(str(email_to)))
     if not await TEST_EMAIL_MAILBOX_LIMIT.allow(mailbox):
         raise AppException(ERROR_MAILBOX_CAPPED, status.HTTP_429_TOO_MANY_REQUESTS)
+    if recipients.held("broadcast", email=email_to):
+        logger.info(recipients.HELD, extra={"actor_id": str(sender.id)})
+        return Message(message=recipients.HELD)
     email_data = generate_test_email(email_to=email_to)
     # The logs name the account, never the address: it can be anyone's.
     try:
         await run_send(
             send_email,
+            kind="broadcast",
             email_to=email_to,
             subject=email_data.subject,
             html_content=email_data.html_content,

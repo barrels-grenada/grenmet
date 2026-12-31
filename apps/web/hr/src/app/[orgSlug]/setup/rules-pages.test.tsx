@@ -27,7 +27,10 @@ vi.mock("@/lib/hr-staff", () => ({ loadOrganisationGrades: vi.fn() }));
 vi.mock("@/lib/hr-setup-holidays", () => ({ loadHolidays: vi.fn() }));
 vi.mock("@/lib/hr-setup-shifts", () => ({ loadShiftTypes: vi.fn() }));
 vi.mock("./grades/actions", () => ({ saveGradeAction: vi.fn() }));
-vi.mock("./holidays/actions", () => ({ saveHolidayAction: vi.fn() }));
+vi.mock("./holidays/actions", () => ({
+  removeHolidayAction: vi.fn(),
+  saveHolidayAction: vi.fn(),
+}));
 vi.mock("./shifts/actions", () => ({ saveShiftAction: vi.fn() }));
 
 const GAA = {
@@ -160,7 +163,9 @@ describe("grades", () => {
 describe("shift types", () => {
   it("lists shift types with the add form and says the catalogue is shared", async () => {
     render(await SetupShiftsPage(p({ orgSlug: "gaa" })));
-    expect(screen.getByText(SHARED)).toBeInTheDocument();
+    expect(screen.getByText(SHARED)).toHaveTextContent(
+      "roster.shift_types.manage"
+    );
     expect(screen.getByRole("link", { name: RE_3 })).toHaveAttribute(
       "href",
       "/gaa/setup/shifts/D1"
@@ -228,7 +233,9 @@ describe("malformed route values", () => {
 describe("holidays", () => {
   it("lists the year's holidays with the add form and says the calendar is shared", async () => {
     render(await SetupHolidaysPage(p({ orgSlug: "gaa" })));
-    expect(screen.getByText(SHARED)).toBeInTheDocument();
+    expect(screen.getByText(SHARED)).toHaveTextContent(
+      "roster.holidays.manage"
+    );
     expect(screen.getByRole("link", { name: RE_5 })).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Add holiday" })

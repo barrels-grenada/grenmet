@@ -106,7 +106,7 @@
     },
     "typescript-ls": {
       // Same TypeScript as the pnpm catalog (pnpm-workspace.yaml).
-      "settings": { "package_version": "7.0.2" }
+      "settings": { "package_version": "7.1.2" }
     },
     "basedpyright": {
       // mypy --strict is the Python type gate (CI). Keep basedpyright for

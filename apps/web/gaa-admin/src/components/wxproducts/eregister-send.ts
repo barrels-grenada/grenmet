@@ -5,7 +5,9 @@ import {
   eregisterListObservationSends,
   eregisterPublishRegisterObservation,
 } from "@barrelsgd/api-client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { PAGE_ACCOUNT_STATUS } from "@/lib/page-account";
+import { useAccountClient } from "@/lib/page-account-client";
 
 export type SendTarget = "email" | "wis2";
 
@@ -85,6 +87,9 @@ export function failedReason(sends: ObservationSend[]): string | null {
 }
 
 function errorDetail(error: unknown, status: number | undefined): string {
+  if (status === PAGE_ACCOUNT_STATUS) {
+    return "Not sent: another person is signed in now. The observation was saved. Sign in again in a new tab, then press again.";
+  }
   if (error && typeof error === "object" && "detail" in error) {
     const { detail } = error as { detail: unknown };
     if (typeof detail === "string") return detail;
@@ -96,30 +101,49 @@ function errorDetail(error: unknown, status: number | undefined): string {
 /**
  * Email and WIS2 actions for the observation being keyed. `ensureSaved`
  * validates and saves the workbook (when it changed) and resolves its id, or
- * null when it cannot be saved.
+ * null when saving failed, or undefined while the observer decides whether
+ * to replace an entry. A replacement needs a new send request.
  */
 export function useObservationSends(
-  ensureSaved: () => Promise<string | null>
+  ensureSaved: () => Promise<string | null | undefined>
 ): SendController & {
   observationId: string | null;
+  /** Forget the observation followed so far: a new one is being keyed. */
+  reset: () => void;
   track: (id: string) => Promise<ObservationSend[] | null>;
 } {
+  const client = useAccountClient();
   const [observationId, setObservationId] = useState<string | null>(null);
-  const [history, setHistory] = useState<ObservationSend[]>([]);
+  // The sends found, with the observation they belong to: an answer that comes late
+  // never shows under another observation.
+  const [found, setFound] = useState<{
+    id: string;
+    sends: ObservationSend[];
+  } | null>(null);
+  const history = found && found.id === observationId ? found.sends : [];
   const [confirming, setConfirming] = useState<SendTarget | null>(null);
   const [repeat, setRepeat] = useState(false);
   const [pending, setPending] = useState<SendTarget | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Answers can come in another order than they were asked: an older one is not shown.
+  const asked = useRef(0);
+  const shown = useRef(0);
+
   // `background` marks the timer's own poll, which nobody asked for, so it does not
   // count as activity for the session's idle timeout (#2915).
   const refresh = useCallback(async (id: string, background = false) => {
+    asked.current += 1;
+    const turn = asked.current;
     const result = await eregisterListObservationSends({
       ...(background ? { client: backgroundClient } : {}),
       path: { observation_id: id },
       throwOnError: false,
     });
-    if (result.data) setHistory(result.data.sends);
+    if (result.data && turn > shown.current) {
+      shown.current = turn;
+      setFound({ id, sends: result.data.sends });
+    }
     return result.data?.sends ?? null;
   }, []);
 
@@ -127,7 +151,6 @@ export function useObservationSends(
   const track = useCallback(
     async (id: string) => {
       setObservationId(id);
-      setHistory([]);
       return await refresh(id);
     },
     [refresh]
@@ -153,6 +176,12 @@ export function useObservationSends(
     setRepeat(false);
   };
 
+  const reset = () => {
+    setObservationId(null);
+    setError(null);
+    cancel();
+  };
+
   const confirm = () => {
     if (!confirming || pending) return;
     const target = confirming;
@@ -163,12 +192,12 @@ export function useObservationSends(
         const id = await ensureSaved();
         if (!id) {
           setConfirming(null);
+          if (id === undefined) return;
           setError(
             "Fix the errors above, or check the approval above, then try again. Nothing was sent: the observation is not saved."
           );
           return;
         }
-        if (id !== observationId) setHistory([]);
         setObservationId(id);
         const send =
           target === "email"
@@ -176,6 +205,7 @@ export function useObservationSends(
             : eregisterPublishRegisterObservation;
         const result = await send({
           body: { resend: repeat },
+          client,
           path: { observation_id: id },
           throwOnError: false,
         });
@@ -212,6 +242,7 @@ export function useObservationSends(
     pending,
     repeat,
     request,
+    reset,
     track,
   };
 }

@@ -161,7 +161,7 @@ Claude fixes findings; the auditor does not implement automatic repairs.
 
 The command output and detailed reports stay under
 `~/.local/state/grenmet-factory/audit/runs/` with private permissions.
-Each command log is capped at one megabyte plus a bounded final tail. Recognized owned run evidence is retained for 14 days or the newest 100 runs; unfamiliar files are preserved. New issues are limited to ten per run, with severe findings first; deferred findings remain private and are reconsidered next run. Existing updates and closures still run. Public issue bodies never contain raw logs, event details, secrets or personal
+Each command log is capped at one megabyte plus a bounded final tail. Recognized owned run evidence is retained for 14 days or the newest 100 runs; unfamiliar files are preserved. The packages the daily check installs in its run folder (`.venv` and `home`) are removed as soon as its last source has finished; if that fails, they go with the run after its retention time, whatever they hold. The marker `owned-run.json` goes last, so a removal that stops halfway is finished by the next audit; a file that arrives at the last moment is kept, and the marker is put back. A receipt that was cut off while it was written goes with its run. New issues are limited to ten per run, with severe findings first; deferred findings remain private and are reconsidered next run. Existing updates and closures still run. Public issue bodies never contain raw logs, event details, secrets or personal
 data. Blockers also go to the main checkout's `SESSION_LOG.md`.
 
 The publisher verifies the authenticated GitHub identity and modifies only generated issues authored by that identity or by `github-actions[bot]` (the runner workflow). The runner workflow cannot read its own identity, so it names `github-actions[bot]` explicitly and also trusts the repository owner, who authored the existing issues. Public marker text alone is not trusted. Dependency advisories and repeated code-scanning locations are grouped into root-cause keys. If investigation
@@ -191,9 +191,11 @@ credential values belong in the example, issues or repository.
 
 Job and sweep collectors read the previous, fully elapsed UTC day
 (`python -m src.metrics_report --complete-day`, or one `HGETALL` of that day's
-job hash on the runner). The report is `complete` only when every tracked job
-(`process_cap_jobs`, `ingest_cap_feeds`, `send_notification_emails`,
-`run_notification_sweeps`, `purge_scan_log`) recorded an outcome that day. A rolling "today"
+job hash on the runner). Failures count for every job the worker counts. On the
+runner the report is `complete` when the four tracked jobs (`process_cap_jobs`,
+`ingest_cap_feeds`, `send_notification_emails`, `run_notification_sweeps`)
+recorded an outcome that day. `metrics_report --complete-day` is stricter: it needs
+an outcome of every job in `operational_metrics.JOBS`. A rolling "today"
 window is never complete, because the daily sweep runs at 10:00 UTC, after the
 audit. Empty or disabled telemetry stays unknown, never zero.
 ## Security issue consolidation
@@ -223,7 +225,7 @@ reporting. New-issue intake remains capped at ten per run.
 Systemd starts a WSL login shell to select the host Node runtime. Isolated checks
 invoke pnpm through corepack in that runtime, avoiding a home-dependent wrapper
 hidden by `ProtectHome`. Separate HOME/cache and credential isolation remain.
-Runner changes get a clean `security-reviewer` pass before an agent merges them; any that touch enforcement files (hooks, settings, CI) are owner-merge. Host validation does not merge the PR.
+Runner changes get a clean `security-reviewer` pass before an agent merges them; any that touch enforcement files (hooks, settings, rulesets) are owner-merge. Host validation does not merge the PR.
 
 Turbo checks explicitly select the disposable checkout and its `.turbo/cache`.
 Git worktree discovery can otherwise resolve the main checkout as the cache

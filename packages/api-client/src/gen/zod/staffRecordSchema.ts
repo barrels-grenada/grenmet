@@ -108,6 +108,14 @@ export const staffRecordSchema = z.object({
    */
   status: z.string(),
   /**
+   * Version
+   * Opaque version of the stored state this row shows. Send it back as expected_version; a save made on an older state is refused with 409.
+   */
+  version: z.union([z.string(), z.null().nullable()]).optional(),
+  employment_status: z
+    .union([employmentStatusSchema, z.null().nullable()])
+    .optional(),
+  /**
    * Department Name
    */
   department_name: z.union([z.string(), z.null().nullable()]).optional(),
@@ -123,7 +131,4 @@ export const staffRecordSchema = z.object({
    * End Date
    */
   end_date: z.union([z.iso.date(), z.null().nullable()]).optional(),
-  employment_status: z
-    .union([employmentStatusSchema, z.null().nullable()])
-    .optional(),
 });

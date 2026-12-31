@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import User
 from src.auth.policy import require_permission
 from src.exceptions import AppValidationError, AuthorizationError, NotFoundError
-from src.janitorial import access, history
+from src.janitorial import access, history, rhythm
 from src.janitorial.exceptions import JanitorialConflict
 from src.janitorial.models import (
     Area,
@@ -45,6 +45,10 @@ NOT_STAFF = "You are not on the active cleaning staff list"
 NOT_ON_SHIFT = "This area is not on one of your shifts"
 NOT_ON_SHIFT_NOW = "This shift is not on now"
 BAD_CODE = "This QR code is not valid"
+SCAN_TOO_OLD = "This scan is too old to send"
+LATE_SEND_AFTER = timedelta(minutes=5)
+# The Janitor app gives up on a waiting scan after 12 hours.
+LATE_SEND_LIMIT = timedelta(hours=12)
 
 
 def _now() -> datetime:
@@ -55,19 +59,62 @@ def _today() -> date:
     return _now().date()
 
 
+def shift_times(work_date: date, pattern: ShiftPattern) -> tuple[datetime, datetime]:
+    """Grenada start and end of the shift that begins on ``work_date``.
+
+    A shift that ends at or before its start crosses midnight and ends the next day.
+    """
+    start = datetime.combine(work_date, pattern.starts_at, tzinfo=SITE_ZONE)
+    end = datetime.combine(work_date, pattern.ends_at, tzinfo=SITE_ZONE)
+    if pattern.ends_at <= pattern.starts_at:
+        end += timedelta(days=1)
+    return start, end
+
+
+def now() -> datetime:
+    return _now()
+
+
 def _shift_is_on(
     assignment: ShiftAssignment, pattern: ShiftPattern, now: datetime
 ) -> bool:
-    """Grenada time: from the start less a grace to the end plus a grace.
-
-    A shift that ends at or before its start crosses midnight and ends the
-    next day, so its window follows from the two datetimes.
-    """
-    start = datetime.combine(assignment.work_date, pattern.starts_at, tzinfo=SITE_ZONE)
-    end = datetime.combine(assignment.work_date, pattern.ends_at, tzinfo=SITE_ZONE)
-    if pattern.ends_at <= pattern.starts_at:
-        end += timedelta(days=1)
+    """From the start less a grace to the end plus a grace."""
+    start, end = shift_times(assignment.work_date, pattern)
     return start - GRACE_BEFORE <= now <= end + GRACE_AFTER
+
+
+def _nearness(
+    assignment: ShiftAssignment, pattern: ShiftPattern, at: datetime
+) -> tuple[bool, timedelta, float, UUID]:
+    """Which of two shifts that are on a scan belongs to: the smallest wins.
+
+    The shift whose own hours hold the scan, else the nearest one, else the one
+    that starts later. The phone chooses the same way (``day.ts``).
+    """
+    start, end = shift_times(assignment.work_date, pattern)
+    away = max(start - at, at - end, timedelta(0))
+    return not start <= at < end, away, -start.timestamp(), assignment.id
+
+
+def scan_time(scanned_at: datetime | None) -> datetime:
+    """When the label was scanned, for choosing the shift.
+
+    A phone sends a time only with work that waited for signal. A time ahead of the
+    server's is not believed: the server's counts.
+    """
+    current = _now()
+    if scanned_at is None or scanned_at >= current:
+        return current
+    if current - scanned_at > LATE_SEND_LIMIT:
+        raise AppValidationError(SCAN_TOO_OLD)
+    return scanned_at.astimezone(SITE_ZONE)
+
+
+def sent_late(scanned: datetime) -> dict[str, list[str | None]]:
+    """The change-event entry of a scan that waited long enough to show as late."""
+    if _now() - scanned <= LATE_SEND_AFTER:
+        return {}
+    return {"scannedAt": [None, scanned.isoformat()]}
 
 
 def _clock(value: time) -> str:
@@ -114,7 +161,7 @@ async def my_shifts(
             .order_by(ShiftAssignment.work_date, ShiftPattern.starts_at)
         )
     ).all()
-    areas: dict[int, list[schemas.CleanerArea]] = {}
+    areas: dict[int, list[Area]] = {}
     zone_ids = {zone.id for _, _, zone in rows}
     if zone_ids:
         for zone_id, area in await session.execute(
@@ -123,14 +170,31 @@ async def my_shifts(
             .where(ZoneArea.zone_id.in_(zone_ids), Area.active.is_(True))
             .order_by(Area.sort_order, Area.id)
         ):
-            areas.setdefault(zone_id, []).append(
-                schemas.CleanerArea(
-                    id=area.id,
-                    code=area.code,
-                    name=area.name,
-                    buildingId=area.building_id,
-                )
-            )
+            areas.setdefault(zone_id, []).append(area)
+    area_ids = {area.id for listed in areas.values() for area in listed}
+    every = await rhythm.rhythms(session, list(area_ids))
+    rounds = await rhythm.last_rounds(
+        session,
+        {(a.work_date, pattern.id) for a, pattern, _ in rows},
+        set(every),
+    )
+
+    def shown(
+        assignment: ShiftAssignment, pattern: ShiftPattern, area: Area
+    ) -> schemas.CleanerArea:
+        minutes = every.get(area.id)
+        begins, ends = shift_times(assignment.work_date, pattern)
+        last = rounds.get((assignment.work_date, pattern.id, area.id))
+        return schemas.CleanerArea(
+            id=area.id,
+            code=area.code,
+            name=area.name,
+            buildingId=area.building_id,
+            dueAt=None
+            if minutes is None
+            else rhythm.due_at(last, minutes, begins, ends),
+        )
+
     return [
         schemas.CleanerShift(
             id=assignment.id,
@@ -141,7 +205,7 @@ async def my_shifts(
             zoneId=zone.id,
             zoneName=zone.name,
             note=assignment.note,
-            areas=areas.get(zone.id, []),
+            areas=[shown(assignment, pattern, area) for area in areas.get(zone.id, [])],
         )
         for assignment, pattern, zone in rows
     ]
@@ -159,16 +223,39 @@ def _visit(visit: Visit, area: Area) -> schemas.CleanerVisit:
     )
 
 
-async def current_assignment(
-    session: AsyncSession, user: User, staff: Staff, area_id: int
+async def assignment_for(
+    session: AsyncSession,
+    user: User,
+    staff: Staff,
+    area_id: int,
+    scanned: datetime,
 ) -> ShiftAssignment:
-    """The caller's scheduled shift that is on now and covers this area, else 403.
+    """The caller's shift that covers this area at ``scanned``, else 403.
 
-    Shared by visits and problem reports: an area off the cleaner's current shift
-    window (another zone, another site, outside the grace) is refused.
+    Shared by visits and problem reports: an area off the cleaner's shift window
+    (another zone, another site, outside the grace) is refused. A scan of the last
+    few minutes may also use the shift that is on now: the phone's clock can be a
+    little slow, and the cleaner could simply scan again.
     """
-    now = _now()
-    today = now.date()
+    found = await _assignment_at(session, staff, area_id, scanned)
+    current = _now()
+    if found is None and current - scanned <= LATE_SEND_AFTER:
+        found = await _assignment_at(session, staff, area_id, current)
+    if found is None:
+        logger.warning(
+            "Refused work outside the cleaner's shifts",
+            extra={"user_id": str(user.id)},
+        )
+        raise AuthorizationError(NOT_ON_SHIFT)
+    return found
+
+
+async def _assignment_at(
+    session: AsyncSession, staff: Staff, area_id: int, at: datetime
+) -> ShiftAssignment | None:
+    # A shift belongs to the date it starts on: last night's may still be on, and
+    # one that starts at midnight opens the evening before.
+    days = [at.date() + timedelta(days=days) for days in (-1, 0, 1)]
     candidates = (
         await session.execute(
             select(ShiftAssignment, ShiftPattern)
@@ -178,23 +265,21 @@ async def current_assignment(
             .where(
                 ShiftAssignment.staff_id == staff.id,
                 ShiftAssignment.status == "scheduled",
-                ShiftAssignment.work_date.in_([today, today - timedelta(days=1)]),
+                ShiftAssignment.work_date.in_(days),
                 Zone.active.is_(True),
                 ZoneArea.area_id == area_id,
             )
-            .order_by(ShiftAssignment.work_date.desc())
+            .order_by(ShiftAssignment.id)
+            # A supervisor cannot move the shift while work is being filed on it.
+            .with_for_update(read=True, key_share=True, of=ShiftAssignment)
         )
     ).all()
-    assignment: ShiftAssignment | None = next(
-        (a for a, pattern in candidates if _shift_is_on(a, pattern, now)), None
-    )
-    if assignment is None:
-        logger.warning(
-            "Refused work outside the cleaner's shifts",
-            extra={"user_id": str(user.id)},
-        )
-        raise AuthorizationError(NOT_ON_SHIFT)
-    return assignment
+    on: list[tuple[ShiftAssignment, ShiftPattern]] = [
+        (a, pattern) for a, pattern in candidates if _shift_is_on(a, pattern, at)
+    ]
+    if not on:
+        return None
+    return min(on, key=lambda pair: _nearness(pair[0], pair[1], at))[0]
 
 
 def _clock_in(row: ShiftClockIn, duplicate: bool) -> schemas.CleanerClockIn:
@@ -319,7 +404,8 @@ async def start_visit(
         replay = await _replay_visit(session, staff_id, area_id, key)
         if replay is not None:
             return replay
-    assignment = await current_assignment(session, user, staff, area.id)
+    scanned = scan_time(payload.scannedAt)
+    assignment = await assignment_for(session, user, staff, area.id, scanned)
     open_visit = await session.scalar(
         select(Visit.id).where(
             Visit.staff_id == staff.id,
@@ -359,7 +445,8 @@ async def start_visit(
         revision=1,
         action="started",
         actor_id=user.id,
-        changes={"areaId": [None, area.id]},
+        # The visit's own times stay the server's; a late send's is kept here.
+        changes={"areaId": [None, area.id], **sent_late(scanned)},
     )
     await history.commit(session, "You already have an open visit at this area")
     return _visit(visit, area)

@@ -214,6 +214,10 @@ ignore = [
 # Tests: hardcoded test secrets/URLs are expected.
 "tests/*.py" = ["S105", "S106", "S107", "S108"]
 
+[tool.ruff.lint.isort]
+# The HTTP library, not our domain `src/requests`: that one is imported as `src.requests`.
+known-third-party = ["requests"]
+
 [tool.ruff.lint.pyupgrade]
 # Preserve types, even if a file imports `from __future__ import annotations`.
 keep-runtime-typing = true
@@ -239,11 +243,14 @@ asyncio_mode = "auto"
 asyncio_default_test_loop_scope = "function"
 asyncio_default_fixture_loop_scope = "function"
 xfail_strict = true
+# A test that stands still for five minutes prints where it hangs; it is not stopped.
+faulthandler_timeout = 300
 markers = [
     "unit: no database required",
     "integration: requires Postgres",
     "real_step_up: keep the real step-up gate (ADR-0070); tests/conftest.py opens it by default",
     "real_terms_gate: keep the real terms-acceptance gate on the handoff (#3661); tests/conftest.py opens it by default",
+    "real_daily_start: keep the real first day of the daily weather register; tests/conftest.py sets an early one by default",
     "real_payment_confirmation: keep the real \"Confirm it's you\" check on Bookings payment fields and the WiPay account (tests/conftest.py opens it by default)",
     "mfa_step_up_gate: open only the step-up stamp check; keep the MFA session check (tests/conftest.py)",
     "allow_network: let this test reach real hosts (default: only the test database, Redis and loopback; #2603)",

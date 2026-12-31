@@ -6,14 +6,25 @@ from typing import Any
 from uuid import UUID
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import recipients
+from src.auth.models import RoleAssignmentScope
+from src.email_config import email_settings
 from src.events import outbox, tickets
 from src.events.exceptions import EventsConflict
 from src.events.models import Listing, Order, Organiser, Ticket, TicketTier
-from src.notifications.models import Notification
+from src.notifications import dispatch
+from src.notifications import service as notification_service
+from src.notifications.config import notification_settings
+from src.notifications.models import (
+    Notification,
+    NotificationDelivery,
+    NotificationSetting,
+)
 from src.utils.datetime import utc_now
+from tests import factories
 from tests.events.roles import user_with_role
 from tests.events.support import (
     BASE,
@@ -335,3 +346,95 @@ async def test_ticket_issued_notification_goes_through_the_outbox(
     assert [(row.recipient_user_id, "Free Night" in row.title) for row in sent] == [
         (user.id, True)
     ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("environment", ["staging", "production"])
+async def test_only_the_member_whose_order_it_is_asked_for_the_ticket_mail(
+    events_db: SessionFactory,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    environment: str,
+):
+    """A role that the organisation added hears of the ticket too. Outside production its
+    mail follows the list as it is when the mail leaves, also one queued before."""
+    monkeypatch.setattr(email_settings, "EMAILS_FROM_EMAIL", "noreply@example.com")
+    monkeypatch.setattr(email_settings, "SMTP_HOST", "mail.example.test")
+    monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", None)
+    monkeypatch.setattr(
+        notification_settings, "NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS", ""
+    )
+    member = await user_with_role(db_async, None)
+    assert (await _claim(member, await _event(events_db), 1)).status_code == 201
+    async with events_db() as db:
+        order = await db.scalar(select(Order))
+    assert order is not None
+    await factories.make_department(db_async, "dept_ticket_mail")
+    role, _ = await factories.make_role_with_permission(
+        db_async, "workflow.instance.view"
+    )
+    listed, older = [await factories.make_user(db_async) for _ in range(2)]
+    for person in (listed, older):
+        await factories.assign_role(
+            db_async, user=person, role=role, scope=RoleAssignmentScope.ALL
+        )
+    db_async.add(
+        NotificationSetting(
+            organisation_id="gaa",
+            event_key="events.ticket_issued",
+            enabled=True,
+            email_enabled=True,
+            recipient_roles=[role.name],
+            params={},
+        )
+    )
+    await db_async.commit()
+    monkeypatch.setattr(recipients.settings, "ENVIRONMENT", environment)
+    monkeypatch.setattr(email_settings, "NON_PRODUCTION_RECIPIENTS", listed.email)
+
+    told = await notification_service.notify(
+        db_async,
+        event_key="events.ticket_issued",
+        organisation_id="gaa",
+        recipients=[member.id],
+        context={"title": "Free Night", "count": "1", "starts": "Friday"},
+        entity_type="order",
+        entity_id=str(order.id),
+    )
+    await db_async.commit()
+    assert told == 3
+
+    async def outcomes() -> dict[UUID, tuple[str, str | None]]:
+        rows = await db_async.execute(
+            select(
+                Notification.recipient_user_id,
+                NotificationDelivery.status,
+                NotificationDelivery.last_error,
+            ).join(
+                NotificationDelivery,
+                NotificationDelivery.notification_id == Notification.id,
+            )
+        )
+        return {row[0]: (row[1], row[2]) for row in rows}
+
+    waiting, sent = ("pending", None), ("sent", None)
+    held = ("skipped", recipients.HELD)
+    production = environment == "production"
+    assert await outcomes() == {
+        member.id: waiting,
+        listed.id: waiting,
+        older.id: waiting if production else held,
+    }
+    # The list changes, and one copy is from before the list was asked at queueing.
+    monkeypatch.setattr(email_settings, "NON_PRODUCTION_RECIPIENTS", "")
+    await db_async.execute(
+        update(NotificationDelivery).values(status="pending", last_error=None)
+    )
+    await db_async.commit()
+    await dispatch.process_due_deliveries(session=db_async)
+
+    assert await outcomes() == {
+        member.id: sent,
+        listed.id: sent if production else held,
+        older.id: sent if production else held,
+    }

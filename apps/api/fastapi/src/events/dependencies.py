@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,6 +18,7 @@ from src.organisations.dependencies import (
     require_staff_session_mfa,
     resolve_org_caller,
 )
+from src.rate_limit import remember_account
 
 from .exceptions import EventsForbidden
 
@@ -37,6 +38,24 @@ optional_member = optional_app_user("events")
 EventsSession = Annotated[AsyncSession, Depends(get_session)]
 EventsMember = Annotated[User, Depends(require_member)]
 EventsViewer = Annotated[User | None, Depends(optional_member)]
+
+
+async def remember_member(request: Request, user: EventsMember) -> User:
+    """``EventsMember`` that also keys the route's rate limit on the account
+    (``rate_limit.account_address``). Use with a limiter whose key_func is that."""
+    remember_account(request, user.id)
+    return user
+
+
+async def remember_viewer(request: Request, user: EventsViewer) -> User | None:
+    """``EventsViewer`` that keys the limit on the account, when there is one."""
+    if user is not None:
+        remember_account(request, user.id)
+    return user
+
+
+LimitedMember = Annotated[User, Depends(remember_member)]
+LimitedViewer = Annotated[User | None, Depends(remember_viewer)]
 
 
 async def _require_superuser_mfa(

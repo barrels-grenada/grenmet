@@ -1,13 +1,14 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { deskAlert, deskInfo } from "@/test/desk-alert.fixture";
 import { staffGate } from "@/test/desk-gate.fixture";
 
 const gate = vi.hoisted(() => ({ requireDeskGate: vi.fn() }));
 const api = vi.hoisted(() => ({
-  countReviewPending: vi.fn(),
   getIntegrations: vi.fn(),
   listAlerts: vi.fn(),
+  listInForce: vi.fn(),
+  listReviewPending: vi.fn(),
 }));
 const report = vi.hoisted(() => ({ reportError: vi.fn() }));
 vi.mock("@/lib/desk/gate", () => gate);
@@ -30,7 +31,8 @@ beforeEach(() => {
   api.listAlerts.mockImplementation(async (_token: string, state: string) => ({
     data: state === "PUBLISHED" ? [LIVE] : [],
   }));
-  api.countReviewPending.mockResolvedValue(3);
+  api.listInForce.mockResolvedValue({ count: 1, data: [LIVE] });
+  api.listReviewPending.mockResolvedValue({ count: 3, data: [] });
   api.getIntegrations.mockResolvedValue({
     job_events: [],
     webhooks: [{ name: "Radio", status: "ACTIVE" }],
@@ -56,6 +58,23 @@ describe("/desk (board)", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows a warning in force that the newest published messages left out", async () => {
+    api.listAlerts.mockResolvedValue({ data: [] });
+    render(await DeskBoard());
+    expect(screen.getByText("Strong wind for St David")).toBeInTheDocument();
+  });
+
+  it("never says none is in force when not all of them were loaded", async () => {
+    api.listInForce.mockResolvedValue({ count: 3, data: [] });
+    render(await DeskBoard());
+    expect(
+      screen.queryByText("No published alerts are in force.")
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Showing 0 of 3 published alerts in force.")
+    ).toBeInTheDocument();
+  });
+
   it("takes the Review pending count from the server, not the loaded cards", async () => {
     render(await DeskBoard());
     expect(
@@ -63,8 +82,28 @@ describe("/desk (board)", () => {
     ).toBeInTheDocument();
   });
 
+  it("shows a Cancel message awaiting review that the published list left out", async () => {
+    const cancel = deskAlert({
+      id: "dddddddd-2222-4333-8444-555555555555",
+      info: [],
+      lifecycle_state: "PUBLISHED",
+      msg_type: "Cancel",
+      references: [],
+      review_pending: true,
+    });
+    api.listReviewPending.mockResolvedValue({ count: 3, data: [cancel] });
+    render(await DeskBoard());
+    fireEvent.click(screen.getByRole("button", { name: "Review pending (3)" }));
+    expect(
+      screen.getByRole("link", { name: "Cancel message without its warning" })
+    ).toHaveAttribute("href", `/desk/alerts/${cancel.id}`);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "2 more could not be shown on this board."
+    );
+  });
+
   it("falls back to the loaded cards when the count cannot be read", async () => {
-    api.countReviewPending.mockRejectedValue(new Error("down"));
+    api.listReviewPending.mockRejectedValue(new Error("down"));
     render(await DeskBoard());
     expect(
       screen.getByRole("button", { name: "Review pending (0)" })

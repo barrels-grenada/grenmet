@@ -1,14 +1,20 @@
 import "server-only";
 
 import type {
+  AnswerPublic,
+  CaseRiskGridPublic,
+  IncidentCheckUpdate,
   IncidentDetail,
+  IncidentNoteCreate,
   IncidentPage,
+  IncidentReopen,
   OpsLogEntryDetail,
   OpsLogEntryPage,
 } from "@barrelsgd/api-client";
 import {
   closeIncident,
   createIncident,
+  createIncidentNote,
   createLogComment,
   createLogEntry,
   createTimelineEntry,
@@ -21,18 +27,39 @@ import {
   listMyMemberships,
   OpsApiError,
   openIncident,
+  reopenIncident,
+  updateIncidentCheck,
 } from "@/lib/api";
 import { findMembership } from "@/lib/organisations";
 
+export interface Again {
+  /** The answer that a point of an inspection has now. */
+  answer?: AnswerPublic;
+  /** The risk grid as it is now, when that is what changed. */
+  grid?: CaseRiskGridPublic;
+  now?: { label: string; text: string }[];
+  /** The print of what `now` says: sent with the form, it allows the save. */
+  seen?: string;
+}
+
 export type ActionResult =
-  | { kind: "ok"; message: string }
+  /** `to` is the page to show next, when it is not the form's own (encoded). */
+  | { kind: "ok"; message: string; to?: string }
   | { kind: "partial"; message: string }
   | { kind: "signed-out" }
   | { kind: "not-found" }
   | { kind: "forbidden"; message: string }
-  | { kind: "conflict"; message: string }
+  /** Another person signed in since the form was opened. */
+  | { kind: "other-person"; message: string }
+  /** The form did not say who opened it, as on a page from before an update. */
+  | { kind: "out-of-date"; message: string }
+  /** `again` helps the person decide: what the record says now, and how to save over it. */
+  | { again?: Again; kind: "conflict"; message: string }
   | { kind: "no-log"; message: string }
-  | { kind: "failed"; message: string };
+  /** No clear answer came back: it may be saved. */
+  | { kind: "unsure"; message: string }
+  /** `refused`: the post was wrong, so sending it again as it is cannot help. */
+  | { kind: "failed"; message: string; refused?: true };
 
 export interface EntryInput {
   location?: string;
@@ -53,13 +80,24 @@ const FORBIDDEN =
 const CONFLICT =
   "The incident cannot do that now: it may be closed already, or a required checklist item is not done.";
 
+/** The API answered no. Anything else (no answer, a broken one) is a fault. */
+export function isRefusal(error: unknown): boolean {
+  return (
+    error instanceof OpsApiError && error.status >= 400 && error.status < 500
+  );
+}
+
 export function failure(error: unknown): ActionResult {
   if (error instanceof OpsApiError) {
     if (error.status === 401) return { kind: "signed-out" };
     if (error.status === 403) return { kind: "forbidden", message: FORBIDDEN };
     if (error.status === 409) return { kind: "conflict", message: CONFLICT };
   }
-  return { kind: "failed", message: "That did not go through. Try again." };
+  const failed = {
+    kind: "failed",
+    message: "That did not go through. Try again.",
+  } as const;
+  return isRefusal(error) ? { ...failed, refused: true } : failed;
 }
 
 export async function organisationId(accessToken: string, slug: string) {
@@ -237,6 +275,58 @@ export async function recordIncidentAction(
   } catch (error) {
     return failure(error);
   }
+}
+
+async function writeIncident(
+  accessToken: string,
+  slug: string,
+  run: (orgId: string) => Promise<string>
+): Promise<ActionResult> {
+  try {
+    const orgId = await organisationId(accessToken, slug);
+    if (!orgId) return { kind: "not-found" };
+    return { kind: "ok", message: await run(orgId) };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export function setIncidentCheck(
+  accessToken: string,
+  slug: string,
+  incidentId: string,
+  input: IncidentCheckUpdate & { check_id: string }
+) {
+  return writeIncident(accessToken, slug, async (orgId) => {
+    await updateIncidentCheck(accessToken, orgId, incidentId, input.check_id, {
+      done: input.done,
+    });
+    return "Checklist updated.";
+  });
+}
+
+export function addIncidentNote(
+  accessToken: string,
+  slug: string,
+  incidentId: string,
+  input: IncidentNoteCreate
+) {
+  return writeIncident(accessToken, slug, async (orgId) => {
+    await createIncidentNote(accessToken, orgId, incidentId, input);
+    return "Note added.";
+  });
+}
+
+export function reopenIncidentById(
+  accessToken: string,
+  slug: string,
+  incidentId: string,
+  input: IncidentReopen
+) {
+  return writeIncident(accessToken, slug, async (orgId) => {
+    await reopenIncident(accessToken, orgId, incidentId, input);
+    return "Incident reopened.";
+  });
 }
 
 /** Close an incident; FastAPI decides the permission and the checklist rule. */

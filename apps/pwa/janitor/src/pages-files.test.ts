@@ -7,7 +7,7 @@ const read = (file: string) => readFileSync(path.join(root, file), "utf8");
 
 const COMMENT = /^\s*#/u;
 const BUILD_ENDS_WITH_HEADERS =
-  /next build && pwa-kit-pages-headers && pwa-kit-staging-gate$/u;
+  /next build && pwa-kit-pages-headers && pwa-kit-staging-gate && pwa-kit-service-worker$/u;
 
 /** The `Name: value` lines under one path of a `_headers` file. */
 function rule(headers: string, pattern: string): Map<string, string> {
@@ -45,6 +45,7 @@ describe("Cloudflare Pages files", () => {
     const policy = rule(headers, "/*").get("Content-Security-Policy") ?? "";
     const directives = policy.split(";").map((part) => part.trim());
     expect(directives).toContain("default-src 'self'");
+    expect(directives).toContain("worker-src 'self'");
     expect(directives).toContain(
       "connect-src 'self' https://api.barrels.gd https://nyc3.digitaloceanspaces.com"
     );
@@ -61,13 +62,14 @@ describe("Cloudflare Pages files", () => {
     ]);
   });
 
-  it("lets hashed files be kept and has the manifest checked every visit", () => {
+  it("keeps hashed files and rechecks the manifest and worker", () => {
     expect(rule(headers, "/_next/static/*").get("Cache-Control")).toBe(
       "public, max-age=31536000, immutable"
     );
     expect(rule(headers, "/manifest.webmanifest").get("Cache-Control")).toBe(
       "no-cache"
     );
+    expect(rule(headers, "/sw.js").get("Cache-Control")).toBe("no-cache");
     // The page itself gets no long cache from this file.
     expect(rule(headers, "/*").has("Cache-Control")).toBe(false);
   });

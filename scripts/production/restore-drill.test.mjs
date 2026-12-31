@@ -1,40 +1,22 @@
-import { execFileSync, spawnSync } from "node:child_process";
-import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  utimesSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { AGE_STUB } from "./age-stub.mjs";
-
-// Runs a Python snippet against the drill module's pure functions.
-function python(body) {
-  execFileSync("python3", [
-    "-c",
-    `
-import datetime
-import importlib.util
-spec = importlib.util.spec_from_file_location("drill", "scripts/production/restore-drill.py")
-drill = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(drill)
-now = datetime.datetime.now(datetime.timezone.utc)
-def raises(call):
-    try:
-        call()
-    except ValueError:
-        return True
-    return False
-${body}
-`,
-  ]);
-}
+import {
+  DATABASES,
+  DAY_MS,
+  daysSince,
+  drillRun,
+  fail,
+  HEADS,
+  HOUR,
+  PLAIN,
+  python,
+  removedDatabase,
+  SEALED,
+  writeCore,
+  writeDay,
+} from "./restore-drill-kit.mjs";
 
 test("manifest accepts a fresh complete marker and rejects unsafe ones", () => {
   python(`
@@ -276,290 +258,29 @@ assert "no Alembic version table" in drill.check_database(**(args | {"version_ta
 `);
 });
 
-// A fake `docker` on PATH lets the real drill script run end to end. It records every
-// command line (and the value of every `-e NAME` pass-through) and answers from env.
-const FAKE_DOCKER = `#!/usr/bin/env python3
-import json, os, sys, time
-args = sys.argv[1:]
-log = os.environ["FAKE_LOG"]
-def record(kind, value):
-    with open(log, "a") as out:
-        out.write(json.dumps([kind, value]) + "\\n")
-record("argv", args)
-for i, a in enumerate(args):
-    if a == "-e" and i + 1 < len(args) and "=" not in args[i + 1]:
-        record("env", {args[i + 1]: os.environ.get(args[i + 1], "")})
-head = args[0]
-joined = " ".join(args)
-if head == "image" and "inspect" in args:
-    print(os.environ.get("FAKE_IMAGE_VOLUMES", '{"/var/lib/postgresql/data":{}}'))
-elif head == "inspect" and ".Mounts" in joined:
-    print(os.environ.get("FAKE_MOUNTS", "[]"))
-elif head == "run" and any(a.startswith("/var/lib/postgresql") for a in args):
-    print("pgid")
-elif head == "run":
-    if os.environ.get("FAKE_RUN_FAILS"):
-        print("docker: boom " + os.environ["FAKE_RUN_FAILS"], file=sys.stderr)
-        sys.exit(125)
-    print("apiid")
-elif head == "exec" and "pg_restore" in args:
-    sys.stdin.buffer.read()
-    time.sleep(float(os.environ.get("FAKE_SLOW_RESTORE", "0")))
-elif head == "exec" and "psql" in args:
-    sql = args[-1]
-    if "is_superuser" in sql:
-        if os.environ.get("FAKE_SUPERUSER", "yes") == "yes":
-            print("11111111-2222-3333-4444-555555555555")
-    elif "information_schema.tables" in sql:
-        print("alembic_version")
-    elif "pg_stat_user_tables" in sql:
-        print("public.staff|5")
-    elif "version_num" in sql:
-        print(os.environ.get("FAKE_REVISION", "h1"))
-elif head == "inspect":
-    print("false" if os.environ.get("FAKE_EXITED") else "true")
-elif head == "exec" and "curl" in args:
-    if os.environ.get("FAKE_HEALTH", "ok") == "ok":
-        print("true")
-    else:
-        sys.exit(7)
-elif head == "exec" and "DRILL_USER_ID" in args:
-    print("fake.jwt.value")
-elif head == "exec" and "DRILL_TOKEN" in args:
-    bad = os.environ.get("FAKE_BAD_PATH")
-    for path in json.loads(os.environ["DRILL_PATHS"]):
-        status = 500 if bad and path.startswith(bad) else 200
-        print(json.dumps({"path": path, "status": status}))
-`;
-
-// A fake `aws` on PATH serves the same folder as a bucket, so the real command lines
-// run. FAKE_SIZES maps part of a key to the size the bucket reports for it, FAKE_CHANGED
-// names an object that is uploaded again just before it is downloaded, and FAKE_WAIT a
-// command that hangs.
-const FAKE_AWS = `#!/usr/bin/env python3
-import json, os, shutil, sys, time
-from pathlib import Path
-args = sys.argv[1:]
-root = Path(os.environ["FAKE_BUCKET"])
-with open(os.environ["FAKE_AWS_LOG"], "a") as out:
-    out.write(json.dumps(args) + "\\n")
-def option(name):
-    return args[args.index(name) + 1] if name in args else None
-if args[1] == os.environ.get("FAKE_WAIT"):
-    time.sleep(10)
-if args[:2] == ["s3api", "list-objects-v2"]:
-    keys = sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file())
-    keys = [k for k in keys if k.startswith(option("--prefix"))]
-    if option("--delimiter"):
-        rest = len(option("--prefix"))
-        keys = sorted({k[:rest] + k[rest:].split("/")[0] + "/" for k in keys if "/" in k[rest:]})
-    print(json.dumps(keys or None))
-elif args[:2] == ["s3api", "head-object"]:
-    path = root / option("--key")
-    if not path.is_file():
-        sys.exit(254)
-    if option("--query") == "LastModified":
-        # AWS CLI 2 prints the ISO form, version 1 the HTTP form.
-        style = os.environ.get("FAKE_DATES", "%Y-%m-%dT%H:%M:%S+00:00")
-        print(time.strftime(style, time.gmtime(path.stat().st_mtime)))
-        sys.exit(0)
-    sizes = json.loads(os.environ.get("FAKE_SIZES", "{}"))
-    print(next((v for k, v in sizes.items() if k in option("--key")), path.stat().st_size))
-elif args[:2] == ["s3", "cp"]:
-    source = root / args[2].removeprefix("s3://drill-bucket/")
-    if os.environ.get("FAKE_CHANGED", "/") in source.name:
-        os.utime(source)
-    shutil.copyfile(source, args[3])
-else:
-    sys.exit(2)
-`;
-
-const HEADS = {
-  alembic_version: "h1",
-  eregister_alembic_version: "h1",
-  wxwatch_alembic_version: "h1",
-};
-const DATABASES = ["app_prod", "eregister", "wxwatch"];
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-// What the age stand-in accepts and turns back into "x".
-const SEALED = "age-encryption.org/v1\n-> X25519 stub\nx";
-// An object in the fake bucket; its file time is the bucket's upload time.
-function upload(path, content, uploaded) {
-  writeFileSync(path, content);
-  utimesSync(path, uploaded, uploaded);
-}
-
-// One scheduled backup day in the fake bucket, `daysAgo` days back.
-function writeDay(
-  root,
-  daysAgo,
-  databases = DATABASES,
-  { suffix = ".age", content = SEALED, uploaded } = {}
-) {
-  const when = new Date(Date.now() - daysAgo * DAY_MS);
-  const day = when.toISOString().slice(0, 10).replaceAll("-", "/");
-  const stamp = when
-    .toISOString()
-    .replace(/[-:]/gu, "")
-    .replace("T", "_")
-    .slice(0, 15);
-  const folder = join(root, "production", day);
-  mkdirSync(folder, { recursive: true });
-  for (const name of databases) {
-    const file = join(folder, `${name}_${stamp}.dump${suffix}`);
-    upload(file, content, uploaded ?? when);
-  }
-}
-
-// One backup-core.py set in the fake bucket, with the latest-success marker the drill
-// reads. `change` returns an altered marker (or a string, written as it is).
-function writeCore(
-  root,
-  daysAgo,
-  {
-    environment = "production",
-    change = (marker) => marker,
-    suffix = ".age",
-    uploaded,
-  } = {}
-) {
-  const core = join(root, environment, "core");
-  const when = new Date(Date.now() - daysAgo * DAY_MS);
-  const name = `${when.toISOString().replace(/[-:]/gu, "").slice(0, 15)}Z-aaaaaaaa`;
-  mkdirSync(join(core, name), { recursive: true });
-  for (const database of DATABASES) {
-    const file = join(core, name, `${database}.dump${suffix}`);
-    upload(file, SEALED, uploaded ?? when);
-  }
-  const marker = change({
-    environment,
-    completed_at: when.toISOString(),
-    databases: DATABASES.map((database) => ({
-      database,
-      key: `${environment}/core/${name}/${database}.dump${suffix}`,
-    })),
-    absent_before_provisioning: [],
+for (const [name, env, error] of [
+  ["step summary", { GITHUB_STEP_SUMMARY: "." }, "IsADirectoryError"],
+  ["stdout", { FAKE_RESTORE_STDOUT_FAILURE: "1" }, "BrokenPipeError"],
+]) {
+  test(`structured restore result survives a failing ${name}`, () => {
+    const run = drillRun({
+      environment: "staging",
+      env,
+      limits: {},
+      populate: (root) => writeCore(root, 0, { environment: "staging" }),
+    });
+    if (run.code !== 1 || !run.stderr.includes(error)) {
+      fail(run.stdout + run.stderr);
+    }
+    if (!(run.result.passed && removedDatabase(run))) {
+      fail("the completed restore and cleanup were not recorded");
+    }
+    const survivingSummary = name === "stdout" ? run.summary : run.stdout;
+    if (!survivingSummary.includes("Backup picked: newest")) {
+      fail("the available summary output was not written");
+    }
   });
-  const text = typeof marker === "string" ? marker : JSON.stringify(marker);
-  writeFileSync(join(core, name, "success.json"), text);
-  writeFileSync(join(core, "latest-success.json"), text);
 }
-
-const WITH_LIMITS = `
-import importlib.util, json, sys
-spec = importlib.util.spec_from_file_location("drill", "scripts/production/restore-drill.py")
-drill = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(drill)
-vars(drill).update(json.loads(sys.argv[1]))
-sys.exit(drill.main(sys.argv[2:]))
-`;
-
-// Runs restore-drill.py against a fake bucket and fake docker; returns what it left.
-// `key: false` runs it as the scheduled job does, without the private key. `aws: true`
-// reads the bucket through the fake `aws` instead of --source-dir. `limits` replaces
-// constants of the script.
-function drillRun({
-  flags = [],
-  env = {},
-  heads = HEADS,
-  environment = "production",
-  populate = (root) => writeDay(root, 0),
-  key = true,
-  aws = false,
-  limits = null,
-} = {}) {
-  const work = mkdtempSync(join(tmpdir(), "drill-test-"));
-  try {
-    const bin = join(work, "bin");
-    mkdirSync(bin);
-    writeFileSync(join(bin, "docker"), FAKE_DOCKER);
-    chmodSync(join(bin, "docker"), 0o755);
-    writeFileSync(join(bin, "age"), AGE_STUB, { mode: 0o755 });
-    writeFileSync(join(bin, "aws"), FAKE_AWS, { mode: 0o755 });
-    const identity = join(work, "identity.txt");
-    writeFileSync(identity, "stub identity\n");
-    const awsLog = join(work, "aws.log");
-    writeFileSync(awsLog, "");
-    mkdirSync(join(work, "bucket"));
-    populate(join(work, "bucket"));
-    writeFileSync(join(work, "heads.json"), JSON.stringify(heads));
-    const result = join(work, "result.json");
-    const log = join(work, "docker.log");
-    const run = spawnSync(
-      "python3",
-      [
-        ...(limits
-          ? ["-c", WITH_LIMITS, JSON.stringify(limits)]
-          : ["scripts/production/restore-drill.py"]),
-        environment,
-        "--heads",
-        join(work, "heads.json"),
-        ...(aws ? [] : ["--source-dir", join(work, "bucket")]),
-        ...(key ? ["--age-identity", identity] : []),
-        "--required",
-        DATABASES.join(","),
-        "--result-file",
-        result,
-        ...flags,
-      ],
-      {
-        encoding: "utf8",
-        env: {
-          ...process.env,
-          PATH: `${bin}:${process.env.PATH}`,
-          FAKE_LOG: log,
-          FAKE_BUCKET: join(work, "bucket"),
-          FAKE_AWS_LOG: awsLog,
-          DO_SPACES_BUCKET: "drill-bucket",
-          DO_SPACES_ENDPOINT: "https://example.invalid",
-          AWS_ACCESS_KEY_ID: "x",
-          GITHUB_STEP_SUMMARY: "",
-          ...env,
-        },
-      }
-    );
-    const lines = readFileSync(log, "utf8")
-      .split("\n")
-      .filter(Boolean)
-      .map((line) => JSON.parse(line));
-    return {
-      code: run.status,
-      stdout: run.stdout,
-      stderr: run.stderr,
-      result: JSON.parse(readFileSync(result, "utf8")),
-      argv: lines.filter(([kind]) => kind === "argv").map(([, v]) => v),
-      aws: readFileSync(awsLog, "utf8")
-        .split("\n")
-        .filter(Boolean)
-        .map((line) => JSON.parse(line)),
-      passedEnv: Object.assign(
-        {},
-        ...lines.filter(([kind]) => kind === "env").map(([, v]) => v)
-      ),
-    };
-  } finally {
-    rmSync(work, { recursive: true, force: true });
-  }
-}
-
-const API = ["--api-check", "--api-image", "ghcr.io/x/y:production-sha-1"];
-const apiRunCommand = (run) =>
-  run.argv.find((a) => a[0] === "run" && a.includes("--network"));
-const removedApi = (run) =>
-  run.argv.some(
-    (a) => a[0] === "rm" && a.some((x) => x.startsWith("restore-drill-api-"))
-  );
-const removedNetwork = (run) =>
-  run.argv.some(
-    (a) =>
-      a[0] === "network" &&
-      a[1] === "rm" &&
-      a[2].startsWith("restore-drill-net-")
-  );
-const fail = (message) => {
-  throw new Error(message);
-};
 
 test("the default pick is still the newest backup", () => {
   const run = drillRun();
@@ -571,9 +292,6 @@ test("the default pick is still the newest backup", () => {
   }
 });
 
-// The hand-run core backup and the nightly dumps are both kept: newest means the newer
-// of the two, never the core set just because its marker exists (#3403).
-const HOUR = 1 / 24;
 const NEWEST = {
   "a core marker that is only too old gives way to fresh nightly dumps": {
     populate: (root) => {
@@ -848,8 +566,6 @@ test("newest on production fails when an old set is given a new completion time"
   }
 });
 
-// Both backup jobs have uploaded only encrypted dumps since #2356.
-const PLAIN = { suffix: "", content: "x" };
 const NOT_ENCRYPTED = {
   "every nightly dump": (root) => writeDay(root, 2 * HOUR, DATABASES, PLAIN),
   "the newest dump of one database": (root) => {
@@ -896,9 +612,6 @@ test("newest on staging refuses an unencrypted core set", () => {
   }
 });
 
-// The last unencrypted nightly dump is from 12 December 2026 and the last hand-run core
-// set that can be is from 13 December; both expire after 30 days.
-const daysSince = (iso) => (Date.now() - Date.parse(iso)) / DAY_MS;
 const OLDEST_PLAINTEXT = {
   "nightly dumps from before encryption are restored": {
     populate: (root) =>
@@ -1009,198 +722,6 @@ test("--pick oldest refuses an unencrypted dump that changes before it is downlo
   }
 });
 
-test("choosing and downloading the backup stops at a time limit", () => {
-  for (const [pick, waits] of [
-    ["newest", "list-objects-v2"],
-    ["oldest", "head-object"],
-    ["newest", "cp"],
-  ]) {
-    const started = Date.now();
-    const run = drillRun({
-      aws: true,
-      env: { FAKE_WAIT: waits },
-      flags: ["--pick", pick],
-      limits: { DOWNLOAD_SECONDS: 1 },
-    });
-    if (
-      run.code === 0 ||
-      !run.stdout.includes("Choosing and downloading the backup took longer") ||
-      run.argv.some((a) => a[0] === "run") ||
-      Date.now() - started > 9000
-    ) {
-      fail(run.stdout + run.stderr);
-    }
-  }
-  python("assert drill.DOWNLOAD_SECONDS == 15 * 60");
-});
-
-test("the time limit ends with the download", () => {
-  const run = drillRun({
-    aws: true,
-    limits: { DOWNLOAD_SECONDS: 5 },
-    env: { FAKE_SLOW_RESTORE: "2" },
-  });
-  if (run.code !== 0) {
-    fail(run.stdout + run.stderr);
-  }
-});
-
-test("a migration revision that is not a plain name fails the drill and is not shown", () => {
-  for (const revision of ["h1 | **PASSED**", "<b>h1</b>", "h1`"]) {
-    for (const pick of ["newest", "oldest"]) {
-      const run = drillRun({
-        env: { FAKE_REVISION: revision },
-        flags: ["--pick", pick],
-      });
-      if (
-        run.code === 0 ||
-        !run.stdout.includes(
-          "has a migration revision that is not a plain name"
-        )
-      ) {
-        fail(run.stdout + run.stderr);
-      }
-      if ((run.stdout + JSON.stringify(run.result)).includes(revision)) {
-        fail("the revision may not be shown");
-      }
-    }
-  }
-});
-
-const HALF_MIB = SEALED + "x".repeat(512 * 1024);
-const threeHalves = (root) =>
-  writeDay(root, 0, DATABASES, { suffix: ".age", content: HALF_MIB });
-
-test("the size of the whole set is reported and limited", () => {
-  const under = drillRun({
-    populate: threeHalves,
-    flags: ["--max-download-mib", "2"],
-  });
-  if (
-    under.code !== 0 ||
-    under.result.backup.download_bytes !== 3 * HALF_MIB.length ||
-    !under.stdout.includes("Download: 1.5 MiB of the 2 MiB limit")
-  ) {
-    fail(under.stdout + under.stderr);
-  }
-  const over = drillRun({
-    populate: threeHalves,
-    flags: ["--max-download-mib", "1"],
-  });
-  if (
-    over.code === 0 ||
-    !over.stdout.includes("over the 1 MiB download limit") ||
-    !over.stdout.includes("docs/operations/restore-drill.md")
-  ) {
-    fail(over.stdout + over.stderr);
-  }
-});
-
-const copied = (run) => run.aws.filter((a) => a[1] === "cp").map((a) => a[2]);
-
-test("through the bucket commands, every size is read before the first dump is downloaded", () => {
-  const populate = (root) => {
-    writeCore(root, 19);
-    writeDay(root, 2 * HOUR);
-  };
-  const run = drillRun({ aws: true, populate });
-  if (run.code !== 0 || run.result.backup.source !== "daily") {
-    fail(run.stdout + run.stderr);
-  }
-  const steps = run.aws.map((a) => (a[1] === "cp" ? a[2] : a[1]));
-  const firstDump = steps.findIndex((step) => step.endsWith(".dump.age"));
-  if (
-    copied(run).length !== 1 + DATABASES.length ||
-    steps.slice(firstDump).some((step) => step === "head-object")
-  ) {
-    fail(steps.join("\n"));
-  }
-  // The default limit leaves room to grow: about 3 MiB in December 2026.
-  const size = (mib) => ({
-    FAKE_SIZES: JSON.stringify({ app_prod: mib * 1024 * 1024 }),
-  });
-  const large = drillRun({ aws: true, populate, env: size(500) });
-  if (large.code !== 0) {
-    fail(large.stdout + large.stderr);
-  }
-  const tooLarge = drillRun({ aws: true, populate, env: size(513) });
-  if (
-    tooLarge.code === 0 ||
-    !tooLarge.stdout.includes("over the 512 MiB download limit") ||
-    copied(tooLarge).some((key) => key.endsWith(".dump.age"))
-  ) {
-    fail(tooLarge.stdout + copied(tooLarge).join("\n"));
-  }
-});
-
-test("a download cannot grow past the size that was read", () => {
-  const large = SEALED + "x".repeat(3 * 1024 * 1024);
-  const run = drillRun({
-    aws: true,
-    populate: (root) =>
-      writeDay(root, 2 * HOUR, DATABASES, { suffix: ".age", content: large }),
-    env: { FAKE_SIZES: JSON.stringify({ app_prod: 100 }) },
-  });
-  if (run.code === 0 || !run.stdout.includes("aws exited with")) {
-    fail(run.stdout + run.stderr);
-  }
-  if (run.argv.some((a) => a[0] === "run")) {
-    fail("nothing may be restored");
-  }
-});
-
-test("a set with far more databases than exist is refused before any size is read", () => {
-  const extra = Array.from({ length: 48 }, (_, i) => `extra_${i}`);
-  const run = drillRun({
-    aws: true,
-    populate: (root) => writeDay(root, 2 * HOUR, [...DATABASES, ...extra]),
-  });
-  if (run.code === 0 || !run.stdout.includes("lists 51 databases")) {
-    fail(run.stdout + run.stderr);
-  }
-  if (run.aws.some((a) => a[1] === "head-object" || a[1] === "cp")) {
-    fail("nothing may be measured or downloaded");
-  }
-  const oldest = drillRun({
-    aws: true,
-    flags: ["--pick", "oldest"],
-    populate: (root) =>
-      writeDay(
-        root,
-        daysSince("2026-12-12T16:08:05Z"),
-        [...DATABASES, ...extra],
-        PLAIN
-      ),
-  });
-  if (
-    !oldest.stdout.includes("lists 51 databases") ||
-    oldest.aws.some((a) => a[1] === "head-object" || a[1] === "cp")
-  ) {
-    fail(oldest.stdout + oldest.stderr);
-  }
-});
-
-test("a marker far larger than any real one is refused before it is downloaded", () => {
-  for (const flags of [[], ["--pick", "oldest"]]) {
-    const run = drillRun({
-      aws: true,
-      flags,
-      populate: (root) => {
-        writeCore(root, 1 * HOUR);
-        writeDay(root, 2 * HOUR);
-      },
-      env: { FAKE_SIZES: JSON.stringify({ "success.json": 2 * 1024 * 1024 }) },
-    });
-    if (
-      run.code === 0 ||
-      !run.stdout.includes("marker is larger than") ||
-      copied(run).length
-    ) {
-      fail(run.stdout + run.stderr);
-    }
-  }
-});
-
 test("newest on production says when there is no core marker", () => {
   const run = drillRun();
   if (!run.stdout.includes("Not used: core backup, no marker found")) {
@@ -1246,11 +767,11 @@ os.environ |= {"DO_SPACES_BUCKET": "b", "DO_SPACES_ENDPOINT": "https://example.i
 source = drill.Source("production")
 key = "production/core/latest-success.json"
 def answer(code, stdout):
-    def fake(args, check=False, **kwargs):
+    def fake(args, check=True, **kwargs):
         if code and check:
             raise subprocess.CalledProcessError(code, args)
         return subprocess.CompletedProcess(args, code, stdout, "")
-    drill.subprocess.run = fake
+    drill.run = fake
 answer(0, '["production/core/latest-success.json"]')
 assert source.exists(key)
 for listing in ("null", "", '["production/core/latest-success.json.bak"]'):
@@ -1443,274 +964,6 @@ test("--pick oldest refuses the API check and unknown picks are refused", () => 
   }
 });
 
-test("without --api-check the drill never touches an API container", () => {
-  const run = drillRun();
-  if (run.code !== 0) {
-    fail(run.stdout + run.stderr);
-  }
-  if (apiRunCommand(run) || run.argv.some((a) => a[0] === "network")) {
-    fail("API check ran without the flag");
-  }
-  if (!run.stdout.includes("Not yet verified: starting the API")) {
-    fail("summary changed");
-  }
-  if ("api_checks" in run.result || "health" in run.result.timings) {
-    fail("result file changed");
-  }
-});
-
-const databaseRun = (run) =>
-  run.argv.find((a) => a[0] === "run" && a.includes("POSTGRES_PASSWORD"));
-const tmpfsTargets = (command) =>
-  command
-    .map((value, index) => (command[index - 1] === "--tmpfs" ? value : null))
-    .filter(Boolean)
-    .map((value) => value.split(":")[0]);
-
-test("the throwaway database gets tmpfs at every path its image declares as a volume", () => {
-  // postgres:17 declares .../data and postgres:18 declares the parent. A fixed path is
-  // wrong for one of them: 17 would keep restored data in a disk-backed anonymous volume
-  // and 18 refuses to start with a volume at the old path.
-  for (const volumes of [
-    '{"/var/lib/postgresql/data":{}}',
-    '{"/var/lib/postgresql":{}}',
-  ]) {
-    const run = drillRun({ env: { FAKE_IMAGE_VOLUMES: volumes } });
-    if (run.code !== 0) {
-      fail(run.stdout + run.stderr);
-    }
-    const start = databaseRun(run);
-    if (!start) {
-      fail("the throwaway database was never started");
-    }
-    const wanted = Object.keys(JSON.parse(volumes));
-    if (JSON.stringify(tmpfsTargets(start)) !== JSON.stringify(wanted)) {
-      fail(`expected tmpfs at ${wanted}, got ${tmpfsTargets(start)}`);
-    }
-    if (start.some((x) => x.startsWith("PGDATA"))) {
-      fail("a PGDATA override came back");
-    }
-  }
-});
-
-test("a disk-backed mount on the throwaway database fails the drill and is removed with its volume", () => {
-  const run = drillRun({
-    env: {
-      FAKE_MOUNTS:
-        '[{"Type":"volume","Destination":"/var/lib/postgresql/data"}]',
-    },
-  });
-  if (run.code === 0) {
-    fail("a disk-backed mount passed");
-  }
-  if (!`${run.stdout}${run.stderr}`.includes("disk-backed storage")) {
-    fail("the failure did not say why");
-  }
-  const removed = run.argv.find(
-    (a) => a[0] === "rm" && a.includes("-f") && a.includes("-v")
-  );
-  if (!removed) {
-    fail("the container was not removed together with its volumes");
-  }
-});
-
-test("an image that declares no data volume fails the drill", () => {
-  const run = drillRun({ env: { FAKE_IMAGE_VOLUMES: "null" } });
-  if (run.code === 0) {
-    fail("an image with no data volume passed");
-  }
-});
-
-test("--api-check requires an image", () => {
-  const run = spawnSync(
-    "python3",
-    [
-      "scripts/production/restore-drill.py",
-      "production",
-      "--heads",
-      "x",
-      "--api-check",
-    ],
-    { encoding: "utf8" }
-  );
-  if (run.status === 0 || !run.stderr.includes("--api-image")) {
-    fail("flag accepted without an image");
-  }
-});
-
-test("a healthy API passes, records phase timings and is removed", () => {
-  const run = drillRun({ flags: API });
-  if (run.code !== 0) {
-    fail(run.stdout + run.stderr);
-  }
-  for (const phase of ["api_start", "health", "authenticated_reads"]) {
-    if (!(phase in run.result.timings)) {
-      fail(`missing timing ${phase}`);
-    }
-  }
-  const statuses = run.result.api_checks.map((c) => c.status);
-  if (!statuses.length || statuses.some((s) => s !== "pass")) {
-    fail(JSON.stringify(run.result.api_checks));
-  }
-  if (!(removedApi(run) && removedNetwork(run))) {
-    fail("API container or network left behind");
-  }
-  const api = apiRunCommand(run);
-  if (!(api.includes("--pull") && api.includes("never"))) {
-    fail("API image must never be pulled by the drill");
-  }
-  if (!run.argv.some((a) => a[0] === "network" && a.includes("--internal"))) {
-    fail("network must be internal");
-  }
-  if (api.some((x) => ["-v", "--volume", "-p", "--mount"].includes(x))) {
-    fail("API must not mount volumes or publish ports");
-  }
-  for (const variable of [
-    "SECRET_KEY",
-    "EREGISTER_DATABASE_URL",
-    "WXWATCH_DATABASE_URL",
-  ]) {
-    if (!(variable in run.passedEnv)) {
-      fail(`API missing ${variable}`);
-    }
-  }
-  if ("WXPRODUCTS_DATABASE_URL" in run.passedEnv) {
-    fail("a database that was not restored was configured");
-  }
-});
-
-test("an unhealthy API fails the drill and still removes everything", () => {
-  const run = drillRun({
-    flags: [...API, "--api-timeout", "1"],
-    env: { FAKE_HEALTH: "never" },
-  });
-  if (run.code === 0 || !run.stdout.includes("API check health")) {
-    fail("unhealthy API passed");
-  }
-  if (!(removedApi(run) && removedNetwork(run))) {
-    fail("cleanup skipped on failure");
-  }
-  if ("authenticated_reads" in run.result.timings) {
-    fail("reads ran against an unhealthy API");
-  }
-});
-
-test("an exited container fails fast and a refused start is redacted", () => {
-  const exited = drillRun({ flags: API, env: { FAKE_EXITED: "1" } });
-  if (exited.code === 0 || !exited.stdout.includes("exited before")) {
-    fail("exited API passed");
-  }
-  const refused = drillRun({ flags: API, env: { FAKE_RUN_FAILS: "hunter2" } });
-  if (
-    refused.code === 0 ||
-    !refused.stdout.includes("docker exited with 125")
-  ) {
-    fail(refused.stdout);
-  }
-  if ((refused.stdout + refused.stderr).includes("hunter2")) {
-    fail("start failure leaked tool output");
-  }
-  if (!(removedApi(refused) && removedNetwork(refused))) {
-    fail("cleanup skipped after a failed start");
-  }
-});
-
-test("no superuser to authenticate as is a failure", () => {
-  const run = drillRun({ flags: API, env: { FAKE_SUPERUSER: "no" } });
-  if (run.code === 0 || !run.stdout.includes("no active superuser")) {
-    fail("missing superuser passed");
-  }
-  if (!removedApi(run)) {
-    fail("API left behind");
-  }
-});
-
-test("a non-200 read fails and names only the path and code", () => {
-  const run = drillRun({
-    flags: API,
-    env: { FAKE_BAD_PATH: "/api/v1/events" },
-  });
-  if (
-    run.code === 0 ||
-    !run.stdout.includes("GET /api/v1/events/listings?limit=1") ||
-    !run.stdout.includes("expected 200, got 500")
-  ) {
-    fail(run.stdout);
-  }
-  const failed = run.result.api_checks.filter((c) => c.status === "fail");
-  if (failed.length !== 1) {
-    fail("only the bad endpoint should fail");
-  }
-});
-
-test("no secret, token or user email reaches output, results or a command line", () => {
-  const run = drillRun({ flags: API });
-  const everything = run.stdout + run.stderr + JSON.stringify(run.result);
-  const commandLines = JSON.stringify(run.argv);
-  const secretValues = Object.values(run.passedEnv).filter(
-    (value) => value.length > 8
-  );
-  if (secretValues.length < 4) {
-    fail("fake docker saw no secrets");
-  }
-  for (const value of [...secretValues, "fake.jwt.value"]) {
-    if (everything.includes(value)) {
-      fail("a secret or token reached the output");
-    }
-    if (commandLines.includes(value)) {
-      fail("a secret or token reached a command line");
-    }
-  }
-  if (everything.includes("restore-drill@example.com")) {
-    fail("an email address reached the output");
-  }
-});
-
-test("every API check path is a documented authenticated GET", () => {
-  python(`
-import json
-paths = json.load(open("apps/api/fastapi/openapi.json"))["paths"]
-for item in drill.API_READ_PATHS:
-    path = item.split("?")[0]
-    assert "get" in paths[path], path
-    assert paths[path]["get"].get("security"), path
-    assert not any(p.get("required") for p in paths[path]["get"].get("parameters", [])), path
-assert set(drill.API_DATABASE_VARIABLES.values()) == {
-    "wxproducts", "wxwatch", "eregister", "janitorial", "transport"}
-`);
-});
-
-test("the read script prints only paths and status codes", () => {
-  python(`
-import http.server, json, os, subprocess, threading
-class Handler(http.server.BaseHTTPRequestHandler):
-    def do_GET(self):
-        ok = self.headers.get("Authorization") == "Bearer secret-token" and "bad" not in self.path
-        self.send_response(200 if ok else 403)
-        self.end_headers()
-        self.wfile.write(b"private row contents")
-    def log_message(self, *args): pass
-server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
-threading.Thread(target=server.serve_forever, daemon=True).start()
-script = drill.API_READ_SCRIPT.replace(str(drill.API_PORT), str(server.server_port))
-out = subprocess.run(["python3", "-c", script], capture_output=True, text=True, check=True,
-    env={**os.environ, "DRILL_TOKEN": "secret-token", "DRILL_PATHS": json.dumps(["/ok?x=1", "/bad"])}).stdout
-rows = [json.loads(line) for line in out.splitlines()]
-assert rows == [{"path": "/ok?x=1", "status": 200}, {"path": "/bad", "status": 403}], rows
-assert "secret-token" not in out and "private" not in out
-`);
-});
-
-test("the summary lists each API check and drops the not-verified note", () => {
-  python(`
-checks = [{"name": "health", "status": "pass", "detail": "ok"},
-          {"name": "GET /x", "status": "fail", "detail": "expected 200, got 500"}]
-text, passed = drill.render_summary("production", {}, {"api_start": 1.0}, 7200, ["p"], checks)
-assert "| health | pass | ok |" in text and "expected 200, got 500" in text
-assert "Not yet verified" not in text and not passed
-`);
-});
-
 // The 15th-of-the-month schedule picks oldest; everything else falls back to newest.
 const DRILL_PICK =
   /DRILL_PICK: \$\{\{ github\.event\.schedule == '30 5 15 \* \*' && 'oldest' \|\| inputs\.pick \|\| 'newest' \}\}/u;
@@ -1728,108 +981,5 @@ test("the workflow schedules an oldest-set drill and keeps newest as the default
   }
   if (!workflow.includes('--pick "$DRILL_PICK"')) {
     fail("the pick is not passed to the drill");
-  }
-});
-
-test("an image outside the pinned allowlist is refused before any docker command", () => {
-  const work = mkdtempSync(join(tmpdir(), "drill-image-"));
-  try {
-    const bin = join(work, "bin");
-    mkdirSync(bin);
-    writeFileSync(
-      join(bin, "docker"),
-      `#!/bin/sh\necho ran >> "${join(work, "docker.log")}"\n`
-    );
-    chmodSync(join(bin, "docker"), 0o755);
-    for (const image of [
-      "postgres:18",
-      "evil/postgres:18",
-      `postgres:18@sha256:${"0".repeat(64)}`,
-      "postgres:18 --privileged",
-    ]) {
-      const run = spawnSync(
-        "python3",
-        [
-          "scripts/production/restore-drill.py",
-          "production",
-          "--heads",
-          "x",
-          "--image",
-          image,
-        ],
-        {
-          encoding: "utf8",
-          env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
-        }
-      );
-      if (run.status === 0 || !run.stderr.includes("--image")) {
-        fail(`accepted ${image}`);
-      }
-    }
-    if (existsSync(join(work, "docker.log"))) {
-      fail("docker ran for a refused image");
-    }
-  } finally {
-    rmSync(work, { recursive: true, force: true });
-  }
-});
-
-// Encrypted off-site backups (#2356).
-const AGE_HEADER = "age-encryption.org/v1\n-> X25519 ZmFrZS1lcGhlbWVyYWw\nbody";
-
-test("encrypted backups: the age header is checked and nothing is restored without the key", () => {
-  const populate = (root) =>
-    writeDay(root, 0, DATABASES, { suffix: ".age", content: AGE_HEADER });
-  const run = drillRun({ populate, key: false });
-  if (run.code !== 0) {
-    fail(run.stdout + run.stderr);
-  }
-  if (
-    JSON.stringify(run.result.backup.encrypted_only) !==
-    JSON.stringify(DATABASES)
-  ) {
-    fail(JSON.stringify(run.result.backup));
-  }
-  if (
-    !(
-      run.stdout.includes("Encrypted, not restored") &&
-      run.stdout.includes("ENCRYPTED, NOT RESTORED")
-    )
-  ) {
-    fail("summary must say the restore was not exercised");
-  }
-  if (run.argv.some((a) => a[0] === "run")) {
-    fail("no throwaway database may start when nothing can be restored");
-  }
-});
-
-test("a plaintext dump stored under a .age name fails the drill", () => {
-  const populate = (root) =>
-    writeDay(root, 0, DATABASES, { suffix: ".age", content: "PGDMP plain" });
-  const run = drillRun({ populate });
-  if (run.code === 0 || !run.stdout.includes("not an age file")) {
-    fail(run.stdout + run.stderr);
-  }
-});
-
-test("the encrypted daily names count as fresh dumps for discovery", () => {
-  python(`
-keys = ["production/2026/01/01/app_prod_20260101_000000.dump.age"]
-assert drill.parse_daily_key(keys[0])[0] == "app_prod"
-assert drill.parse_daily_key("production/2026/01/01/app_prod_20260101_000000.dump.age.partial") is None
-assert drill.parse_daily_key("production/2026/01/01/app_prod_20260101_000000.dump")[0] == "app_prod"
-`);
-});
-
-test("with the owner's key file the drill decrypts and restores", () => {
-  const run = drillRun();
-  if (run.code !== 0 || run.result.backup.encrypted_only) {
-    fail(run.stdout + run.stderr);
-  }
-  if (!run.argv.some((a) => a[0] === "run")) {
-    fail("decrypted dumps must be restored");
-  }
-  if (run.stdout.includes("ENCRYPTED, NOT RESTORED")) {
-    fail("a restored set must not carry the not-restored headline");
   }
 });

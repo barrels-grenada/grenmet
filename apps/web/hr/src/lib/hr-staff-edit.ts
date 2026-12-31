@@ -18,7 +18,8 @@ export type StaffEditOutcome =
 
 const STEP_UP = /two-step verification|authenticator/iu;
 
-async function guarded(
+/** One write on a staff record; a 403 that asks for a fresh code is told apart. */
+export async function guarded(
   scope: string,
   call: () => Promise<unknown>,
   message: string
@@ -69,8 +70,7 @@ export function changeEmploymentStatus(
         getAuthConfig(),
         `/hr/employment/${encodeURIComponent(userId)}`,
         {
-          // The reply is the person's whole profile; only success matters, so
-          // none of it is read or kept.
+          // Only success matters, so none of the reply is read or kept.
           parse: () => null,
         },
         { accessToken, method: "PATCH", body }

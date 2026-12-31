@@ -54,7 +54,7 @@ export function transportGetCurrentTimetableQueryOptions(
 
 /**
  * `GET /api/v1/transport/timetable/current`
- * @description Returns the published timetable in force today (Grenada time) with its trips and stop times. Any signed-in user may read it.
+ * @description Returns the published timetable in force today (Grenada time) with its trips and stop times. Any signed-in user may read it, with the account sign-in or the Bus app's.
  * @summary Get the timetable in force
  */
 export function useTransportGetCurrentTimetable<

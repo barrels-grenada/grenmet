@@ -2,13 +2,15 @@
 
 import type { NhcContent, NhcJob, NhcPage } from "@barrelsgd/api-client";
 import { nhcContentSchema, nhcJobSchema } from "@barrelsgd/api-client";
+import { useSessionUser } from "@barrelsgd/auth";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
+import { BACKGROUND_READ } from "@/lib/background-request";
 import { reportError } from "@/lib/report-error";
 import { NHC_FAMILIES, nhcRequest } from "@/lib/wxproducts/nhc-api";
 import { useEregisterCan } from "./eregister-access";
@@ -21,6 +23,27 @@ function utc(value: string | null | undefined) {
     : "Unknown";
 }
 
+/** A page that nobody touched for this long does not load again by itself. */
+const HERE_MS = 5 * 60_000;
+
+/** Whether somebody pressed something in the last minutes; opening the page counts. */
+function useSomebodyHere() {
+  const last = useRef(0);
+  useEffect(() => {
+    const touch = () => {
+      last.current = Date.now();
+    };
+    touch();
+    document.addEventListener("keydown", touch, true);
+    document.addEventListener("pointerdown", touch, true);
+    return () => {
+      document.removeEventListener("keydown", touch, true);
+      document.removeEventListener("pointerdown", touch, true);
+    };
+  }, []);
+  return useRef(() => Date.now() - last.current < HERE_MS).current;
+}
+
 export function NhcWorkspace({
   archive,
   query,
@@ -31,10 +54,13 @@ export function NhcWorkspace({
   loadError?: string;
 }) {
   const can = useEregisterCan();
+  const user = useSessionUser();
   const router = useRouter();
   const params = new URLSearchParams(query);
   const [families, setFamilies] = useState<string[]>(Object.keys(NHC_FAMILIES));
   const [job, setJob] = useState<NhcJob | null>(null);
+  const [resultWaits, setResultWaits] = useState(false);
+  const somebodyHere = useSomebodyHere();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
@@ -92,11 +118,15 @@ export function NhcWorkspace({
       try {
         const current = await nhcRequest(
           `jobs/${encodeURIComponent(requestId)}`,
-          nhcJobSchema
+          nhcJobSchema,
+          { headers: BACKGROUND_READ }
         );
         if (cancelled) return;
         setJob(current);
-        if (!["queued", "running"].includes(current.status)) router.refresh();
+        if (["queued", "running"].includes(current.status)) return;
+        // Loading the page again counts as work, so it is left to a person.
+        if (somebodyHere()) router.refresh();
+        else setResultWaits(true);
       } catch (caught) {
         reportError(caught, "wxproducts-nhc");
         if (!cancelled)
@@ -107,12 +137,16 @@ export function NhcWorkspace({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [requestId, job, router, retry]);
+  }, [requestId, job, router, retry, somebodyHere]);
   async function pull() {
     setBusy(true);
     setError("");
+    setResultWaits(false);
     try {
-      const request = await nhcRequest("pulls", nhcJobSchema, { families });
+      const request = await nhcRequest("pulls", nhcJobSchema, {
+        payload: { families },
+        user,
+      });
       setJob(request);
       router.replace(href({ request: request.id }));
     } catch (caught) {
@@ -174,6 +208,21 @@ export function NhcWorkspace({
               Pull: {job.status}
               {job.error && ` · ${job.error}`}
             </p>
+            {resultWaits && (
+              <div className="flex flex-wrap items-center gap-3">
+                <p role="status">Finished.</p>
+                <Button
+                  onClick={() => {
+                    setResultWaits(false);
+                    router.refresh();
+                  }}
+                  type="button"
+                  variant="outline"
+                >
+                  Show the result
+                </Button>
+              </div>
+            )}
             <RecordTable rows={job.result?.products} />
           </div>
         )}
@@ -198,7 +247,7 @@ export function NhcWorkspace({
         <label>
           View
           <select
-            className="bg-background block rounded-md border p-2"
+            className="bg-background block h-8 rounded-lg border px-2"
             defaultValue={params.get("latest") ?? "true"}
             name="latest"
           >
@@ -209,7 +258,7 @@ export function NhcWorkspace({
         <label>
           Family
           <select
-            className="bg-background block rounded-md border p-2"
+            className="bg-background block h-8 rounded-lg border px-2"
             defaultValue={params.get("family") ?? ""}
             name="family"
           >
@@ -224,7 +273,7 @@ export function NhcWorkspace({
         <label htmlFor="nhc-product">
           Product
           <Input
-            className="w-52"
+            className="block w-52"
             defaultValue={params.get("product") ?? ""}
             id="nhc-product"
             name="product"
@@ -233,7 +282,7 @@ export function NhcWorkspace({
         <label htmlFor="nhc-storm">
           Storm ID
           <Input
-            className="w-36"
+            className="block w-36"
             defaultValue={params.get("storm") ?? ""}
             id="nhc-storm"
             name="storm"

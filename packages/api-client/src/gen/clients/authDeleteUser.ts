@@ -21,6 +21,7 @@ type AuthDeleteUserResponses = {
   "404": ApiError;
   "409": ApiError;
   "422": ValidationErrorResponse;
+  "503": ApiError;
 };
 
 /**

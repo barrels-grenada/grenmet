@@ -60,7 +60,9 @@ export function registerFill({
   if (!observation)
     return {
       patch: {},
-      notes: ["No accepted observation is in the register yet."],
+      notes: [
+        "No accepted observation from the last 7 days is in the register.",
+      ],
     };
   if (observation.station_id !== MBIA_STATION)
     return {

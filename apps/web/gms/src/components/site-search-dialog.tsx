@@ -16,11 +16,12 @@ import { useEffect, useMemo, useState } from "react";
 import type { SearchArticle } from "@/lib/search";
 import { buildSearchIndex, searchIndex } from "@/lib/search";
 
+/** Shown before anything is typed. Finished pages only. */
 const QUICK_LINKS = [
   "/alerts",
   "/weather",
-  "/weather/radar",
   "/marine/forecast",
+  "/marine/tides",
 ];
 
 /** Published articles for search; an empty list whenever the feed fails. */
@@ -79,7 +80,8 @@ export function SiteSearchDialog({
 
   return (
     <CommandDialog
-      className="max-w-lg"
+      // Phones and tablets: at the top, so the keyboard never covers the results.
+      className="motion-safe:data-open:slide-in-from-top-4 top-2 max-w-[calc(100%-1rem)] motion-safe:duration-200 sm:max-w-lg lg:top-1/4"
       description="Search pages, forecasts and articles"
       onOpenChange={onOpenChange}
       open={open}
@@ -88,12 +90,12 @@ export function SiteSearchDialog({
       {/* Our own ranking (searchIndex), so cmdk must not filter. */}
       <Command label="Search the GMS website" shouldFilter={false}>
         <CommandInput
-          className="text-body-base leading-body-base"
+          className="text-body-base leading-body-base h-11"
           onValueChange={setQuery}
           placeholder="Search forecasts, places, topics…"
           value={query}
         />
-        <CommandList className="max-h-96">
+        <CommandList className="max-h-[min(24rem,60dvh)]">
           <CommandEmpty className="text-body leading-body py-6 text-center">
             No pages match “{query}”.
           </CommandEmpty>
@@ -101,7 +103,7 @@ export function SiteSearchDialog({
             <CommandGroup heading={query.trim() ? "Results" : "Popular"}>
               {shown.map((entry) => (
                 <CommandItem
-                  className="flex items-start gap-3 py-2"
+                  className="flex min-h-11 items-start gap-3 py-1.5"
                   key={entry.href}
                   onSelect={() => go(entry.href)}
                   value={entry.href}
@@ -116,9 +118,9 @@ export function SiteSearchDialog({
                     <span className="text-body text-gm-heading leading-body font-semibold">
                       {entry.title}
                     </span>
-                    <span className="text-body-sm text-gm-text-secondary leading-body-sm">
+                    <span className="text-body-sm text-gm-text-secondary leading-body-sm truncate">
                       {entry.section}
-                      {entry.planned ? " · coming soon" : ""} ·{" "}
+                      {" · "}
                       {entry.description}
                     </span>
                   </span>

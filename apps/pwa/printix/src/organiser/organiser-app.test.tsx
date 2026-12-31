@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useBackStep } from "@barrelsgd/pwa-kit/lib/back-step";
 import {
   cleanup,
   fireEvent,
@@ -22,7 +23,7 @@ import {
 
 // Text matchers, kept at top level (they read the same on every screen).
 const NO_EVENTS = /No events yet/u;
-const NO_ROLE = /has no Printix role yet/u;
+const NO_ROLE = /has no Scanner role yet/u;
 const ROLE_ORGANISER = /Your role here: Organiser/u;
 const ROLE_GATE_LEAD = /Your role here: Gate lead/u;
 const REFRESH_NOTE = /Refreshes every 10 seconds/u;
@@ -142,6 +143,9 @@ async function signIn() {
 }
 
 beforeEach(() => {
+  window.dispatchEvent(
+    new PageTransitionEvent("pageshow", { persisted: true })
+  );
   navigate.mockClear();
   window.sessionStorage.clear();
   window.localStorage.clear();
@@ -166,7 +170,7 @@ describe("sign-in at auth.barrels.gd", () => {
     );
 
     expect(
-      screen.getByRole("heading", { name: "Printix organiser" })
+      screen.getByRole("heading", { name: "Scanner organiser" })
     ).toBeInTheDocument();
     expect(screen.queryByLabelText("Email address")).toBeNull();
     expect(spy).not.toHaveBeenCalled();
@@ -449,7 +453,7 @@ describe("choosing an organisation", () => {
     ).toBe(HARBOUR.id);
   });
 
-  it("says there is no Printix role when the person has no organisation", async () => {
+  it("says there is no Scanner role when the person has no organisation", async () => {
     routeFetch(signInRoutes({ [ORGS]: () => json(200, []) }));
     render(
       <OrganiserApp apiOrigin={ORIGIN} authOrigin={AUTH} navigate={navigate} />
@@ -586,7 +590,7 @@ describe("events and counts", () => {
     // The second read is the 10-second refresh.
     await vi.advanceTimersByTimeAsync(10_000);
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "The Printix service is not available right now."
+      "Scanner is not available right now."
     );
     expect(screen.getByText("of 400 issued")).toBeInTheDocument();
   });
@@ -624,7 +628,7 @@ describe("a reload and the session", () => {
       await screen.findByText("Your session has ended. Sign in again.")
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: "Printix organiser" })
+      screen.getByRole("heading", { name: "Scanner organiser" })
     ).toBeInTheDocument();
     expect(window.sessionStorage.length).toBe(0);
   });
@@ -638,6 +642,20 @@ describe("a reload and the session", () => {
     );
     await signIn();
     await screen.findByText(EVENTS_SHOWN);
+    window.dispatchEvent(
+      new PageTransitionEvent("pageshow", { persisted: true })
+    );
+    const back = vi.fn();
+    function OpenStep() {
+      useBackStep(true, back);
+      return null;
+    }
+    render(<OpenStep />);
+    await waitFor(() => expect(window.history.state?.pwaStep).toBe(1));
+    navigate.mockImplementationOnce(() => {
+      window.history.replaceState(null, "");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
 
     expect(
@@ -647,6 +665,7 @@ describe("a reload and the session", () => {
     // Online, Sign out goes on to auth.barrels.gd, which can end the Barrels
     // account session in this browser too.
     await waitFor(() => expect(navigate).toHaveBeenCalledTimes(2));
+    expect(back).not.toHaveBeenCalled();
     const url = new URL(navigate.mock.calls.at(-1)?.[0] as string);
     expect(url.origin).toBe(AUTH);
     expect(url.pathname).toBe("/signed-out");
@@ -707,7 +726,7 @@ describe("review fixes: refresh loss, second 401, pages, status and pauses", () 
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(
-      screen.getByRole("heading", { name: "Printix organiser" })
+      screen.getByRole("heading", { name: "Scanner organiser" })
     ).toBeInTheDocument();
   });
 

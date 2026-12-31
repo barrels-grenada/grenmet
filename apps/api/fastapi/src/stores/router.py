@@ -1,16 +1,36 @@
 import uuid
+from collections.abc import Awaitable, Callable
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Query, Response, status
 
+from src import idempotency
 from src.dependencies import CurrentUser, SessionDep
-from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
+from src.models import ApiError, ValidationErrorResponse
+from src.openapi_responses import (
+    AUTHENTICATED,
+    BAD_REQUEST,
+    CONFLICT,
+    NOT_FOUND,
+    ResponseMap,
+)
 from src.pagination import PaginationDep
 
-from . import service
+from . import access, budget, service
 from .dependencies import StoresContext
-from .models import RequisitionStatus, StoreItem, StoreLocation
+from .models import BudgetRequestStatus, RequisitionStatus, StoreItem, StoreLocation
 from .schemas import (
+    BudgetApprove,
+    BudgetCancel,
+    BudgetDeputyPublic,
+    BudgetDeputySet,
+    BudgetNote,
+    BudgetReceive,
+    BudgetRequestCreate,
+    BudgetRequestListPublic,
+    BudgetRequestPublic,
+    BudgetRequestUpdate,
+    BudgetSubmit,
     ItemCreate,
     ItemListPublic,
     ItemPublic,
@@ -38,6 +58,51 @@ router = APIRouter(prefix="/stores", tags=["stores"])
 
 ERRORS = {**AUTHENTICATED, **NOT_FOUND, **CONFLICT, **BAD_REQUEST}
 
+RETRY_DESCRIPTION = (
+    " An optional Idempotency-Key replays the first answer for the same request "
+    "after checking the caller's current access. Replays include "
+    "Idempotency-Replayed: true. Reusing the key for a different request returns 409."
+)
+
+#: A refusal the service words itself (a deputy who cannot open requests) answers
+#: ``{"detail": "<string>"}`` (ApiError), beside the request validation 422.
+DEPUTY_REFUSED: ResponseMap = {
+    422: {
+        "model": ApiError | ValidationErrorResponse,
+        "description": "The person cannot be the deputy (not employed, or without "
+        "the deputy role), or the request is malformed",
+    },
+}
+
+
+async def _book(
+    session: SessionDep,
+    ctx: StoresContext,
+    response: Response,
+    *,
+    key: str | None,
+    scope: str,
+    request_body: dict[str, Any],
+    handler: Callable[[], Awaitable[idempotency.HandlerResult]],
+) -> dict[str, Any]:
+    if key is None:
+        status_code, body = await handler()
+    else:
+        result = await idempotency.run_idempotent(
+            session,
+            scope=scope,
+            organisation_id=ctx.organisation_id,
+            key=key,
+            request_body={**request_body, "user_id": str(ctx.user.id)},
+            handler=handler,
+        )
+        status_code, body = result.status_code, result.body
+        if result.replayed:
+            response.headers["Idempotency-Replayed"] = "true"
+    await session.commit()
+    response.status_code = status_code
+    return body
+
 
 async def _public(
     session: SessionDep, ctx: StoresContext, requisition: Any
@@ -54,7 +119,9 @@ async def _public(
     responses=AUTHENTICATED,
 )
 async def get_access(*, session: SessionDep, current_user: CurrentUser) -> Any:
-    return await service.get_access(session, current_user)
+    base = await service.get_access(session, current_user)
+    ctx = await access.context_for(session, current_user)
+    return budget.with_budget_access(base, await budget.read_access_flags(session, ctx))
 
 
 # --- Catalogue -----------------------------------------------------------------
@@ -275,16 +342,36 @@ def _movement_public(movement: Any, item: Any, location: Any) -> StockMovementPu
     response_model=StockMovementPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Record a receipt, issue or stock-count adjustment",
-    description="Stock never goes below zero. Issues and adjustments need a reason. Requires an organisation-wide stores.manage grant.",
+    description="Stock never goes below zero. Issues and adjustments need a reason. Requires an organisation-wide stores.manage grant."
+    + RETRY_DESCRIPTION,
     responses=ERRORS,
 )
 async def create_stock_movement(
-    *, session: SessionDep, ctx: StoresContext, payload: StockMovementCreate
+    *,
+    session: SessionDep,
+    ctx: StoresContext,
+    response: Response,
+    key: idempotency.OptionalIdempotencyKey,
+    payload: StockMovementCreate,
 ) -> Any:
-    movement = await service.record_movement(session, ctx, payload)
-    item = await session.get(StoreItem, movement.item_id)
-    location = await session.get(StoreLocation, movement.location_id)
-    return _movement_public(movement, item, location)
+    await access.require_organisation_wide_manage(session, ctx)
+
+    async def handler() -> idempotency.HandlerResult:
+        movement = await service.record_movement(session, ctx, payload)
+        item = await session.get(StoreItem, movement.item_id)
+        location = await session.get(StoreLocation, movement.location_id)
+        public = _movement_public(movement, item, location)
+        return status.HTTP_201_CREATED, public.model_dump(mode="json")
+
+    return await _book(
+        session,
+        ctx,
+        response,
+        key=key,
+        scope="stores.stock-movement",
+        request_body=payload.model_dump(mode="json"),
+        handler=handler,
+    )
 
 
 @router.get(
@@ -496,18 +583,312 @@ async def reject_requisition(
     operation_id="storesDeliverRequisition",
     response_model=RequisitionPublic,
     summary="Deliver approved quantities from a store location",
-    description="Needs stores.manage for the requisition's department. Partial delivery is allowed; stock is decremented in the same transaction and a shortfall rejects the whole delivery.",
+    description="Needs stores.manage for the requisition's department. Partial delivery is allowed; stock is decremented in the same transaction and a shortfall rejects the whole delivery."
+    + RETRY_DESCRIPTION,
     responses=ERRORS,
 )
 async def deliver_requisition(
     *,
     session: SessionDep,
     ctx: StoresContext,
+    response: Response,
+    key: idempotency.OptionalIdempotencyKey,
     requisition_id: uuid.UUID,
     payload: RequisitionDeliver,
 ) -> Any:
-    return await _public(
+    requisition = await service.lock_for_delivery(session, ctx, requisition_id)
+
+    async def handler() -> idempotency.HandlerResult:
+        await service.deliver_requisition(session, ctx, requisition, payload)
+        public = await _public(session, ctx, requisition)
+        return status.HTTP_200_OK, public.model_dump(mode="json")
+
+    return await _book(
         session,
         ctx,
-        await service.deliver_requisition(session, ctx, requisition_id, payload),
+        response,
+        key=key,
+        scope="stores.requisition-deliver",
+        request_body={
+            **payload.model_dump(mode="json"),
+            "requisition_id": str(requisition_id),
+        },
+        handler=handler,
     )
+
+
+# --- Budget requests -----------------------------------------------------------
+
+
+async def _budget_saved(
+    session: SessionDep, ctx: StoresContext, request: Any
+) -> BudgetRequestPublic:
+    """The route owns the transaction: make the answer, then commit. An answer that
+    cannot be made fails the request, so it must not leave the change behind."""
+    answer = await _budget_public(session, ctx, request)
+    await session.commit()
+    return answer
+
+
+async def _budget_public(
+    session: SessionDep, ctx: StoresContext, request: Any
+) -> BudgetRequestPublic:
+    return (await budget.to_public(session, ctx, [request]))[0]
+
+
+@router.get(
+    "/budget-requests",
+    operation_id="storesListBudgetRequests",
+    response_model=BudgetRequestListPublic,
+    summary="List budget requests",
+    description="The caller's own budget requests plus the non-draft ones of departments in scope. Requires stores.budget_request.read, or stores.budget_request.read_as_deputy for only what waits for you as the named deputy.",
+    responses=AUTHENTICATED,
+)
+async def list_budget_requests(
+    *,
+    session: SessionDep,
+    ctx: StoresContext,
+    pagination: PaginationDep,
+    status_filter: Annotated[
+        list[BudgetRequestStatus] | None, Query(alias="status")
+    ] = None,
+    department_id: Annotated[str | None, Query(max_length=100)] = None,
+    mine: bool = False,
+    waiting_for_me: Annotated[
+        bool,
+        Query(description="Only the requests the caller can decide right now"),
+    ] = False,
+) -> Any:
+    rows, total = await budget.list_requests(
+        session,
+        ctx,
+        statuses=status_filter,
+        department_id=department_id,
+        mine=mine,
+        waiting_for_me=waiting_for_me,
+        skip=pagination.skip,
+        limit=pagination.limit,
+    )
+    return BudgetRequestListPublic(
+        data=await budget.to_public(session, ctx, rows),
+        count=total,
+        page=pagination.page,
+        size=pagination.size,
+    )
+
+
+@router.post(
+    "/budget-requests",
+    operation_id="storesCreateBudgetRequest",
+    response_model=BudgetRequestPublic,
+    status_code=status.HTTP_201_CREATED,
+    summary="Ask for a budget item",
+    description="Saves a draft; sending it for decision is the submit step. Always filed under the caller's own department. Requires stores.budget_request.write.",
+    responses=ERRORS,
+)
+async def create_budget_request(
+    *, session: SessionDep, ctx: StoresContext, payload: BudgetRequestCreate
+) -> Any:
+    return await _budget_saved(
+        session, ctx, await budget.create_request(session, ctx, payload)
+    )
+
+
+@router.get(
+    "/budget-requests/{request_id}",
+    operation_id="storesGetBudgetRequest",
+    response_model=BudgetRequestPublic,
+    summary="Get a budget request",
+    description="Visible to the person who asks and to those in scope; anyone else, and anyone for another person's draft, gets 404.",
+    responses={**AUTHENTICATED, **NOT_FOUND},
+)
+async def get_budget_request(
+    *, session: SessionDep, ctx: StoresContext, request_id: uuid.UUID
+) -> Any:
+    return await _budget_public(
+        session, ctx, await budget.get_request(session, ctx, request_id)
+    )
+
+
+@router.patch(
+    "/budget-requests/{request_id}",
+    operation_id="storesUpdateBudgetRequest",
+    response_model=BudgetRequestPublic,
+    summary="Change a draft budget request",
+    description="Replaces the content. Only the person who asks, and only while it is a draft. The body names the revision and round the caller was looking at: a draft that changed since answers 409.",
+    responses=ERRORS,
+)
+async def update_budget_request(
+    *,
+    session: SessionDep,
+    ctx: StoresContext,
+    request_id: uuid.UUID,
+    payload: BudgetRequestUpdate,
+) -> Any:
+    return await _budget_saved(
+        session,
+        ctx,
+        await budget.update_request(session, ctx, request_id, payload),
+    )
+
+
+@router.post(
+    "/budget-requests/{request_id}/submit",
+    operation_id="storesSubmitBudgetRequest",
+    response_model=BudgetRequestPublic,
+    summary="Submit a draft budget request",
+    description="Requires stores.budget_request.submit. The body names the revision and round the caller was looking at: a draft that changed since answers 409. Starts a round: steps the person who asks holds are recorded as not needed. When they hold the last step, the organisation's deputy signs it; without a deputy this answers 409.",
+    responses=ERRORS,
+)
+async def submit_budget_request(
+    *,
+    session: SessionDep,
+    ctx: StoresContext,
+    request_id: uuid.UUID,
+    payload: BudgetSubmit,
+) -> Any:
+    return await _budget_saved(
+        session, ctx, await budget.submit_request(session, ctx, request_id, payload)
+    )
+
+
+@router.post(
+    "/budget-requests/{request_id}/cancel",
+    operation_id="storesCancelBudgetRequest",
+    response_model=BudgetRequestPublic,
+    summary="Cancel a budget request before its first yes",
+    description="Only the person who asks, until someone has approved it in this round. The body names the revision and round the caller was looking at: a request that changed since answers 409.",
+    responses=ERRORS,
+)
+async def cancel_budget_request(
+    *,
+    session: SessionDep,
+    ctx: StoresContext,
+    request_id: uuid.UUID,
+    payload: BudgetCancel,
+) -> Any:
+    return await _budget_saved(
+        session, ctx, await budget.cancel_request(session, ctx, request_id, payload)
+    )
+
+
+@router.post(
+    "/budget-requests/{request_id}/approve",
+    operation_id="storesApproveBudgetRequest",
+    response_model=BudgetRequestPublic,
+    summary="Approve a budget request at the step it waits at",
+    description="Needs the key of that step (department manager and director: for the request's department; general manager: for the whole organisation), or the named deputy when the person asking holds the last step. The body names the step and round the caller was looking at: a request that has moved on answers 409. Nobody decides about their own request or twice in one round; when nobody else is left to sign (one person holds two steps, or the accounts office is one person who asks), the organisation gives the role to one more person, and the request goes on.",
+    responses=ERRORS,
+)
+async def approve_budget_request(
+    *,
+    session: SessionDep,
+    ctx: StoresContext,
+    request_id: uuid.UUID,
+    payload: BudgetApprove,
+) -> Any:
+    return await _budget_saved(
+        session,
+        ctx,
+        await budget.approve_request(
+            session, ctx, request_id, payload.step, payload.round, payload.note
+        ),
+    )
+
+
+@router.post(
+    "/budget-requests/{request_id}/reject",
+    operation_id="storesRejectBudgetRequest",
+    response_model=BudgetRequestPublic,
+    summary="Reject a budget request (final)",
+    description="Same authority and the same step and round in the body as approving; a reason is required.",
+    responses=ERRORS,
+)
+async def reject_budget_request(
+    *,
+    session: SessionDep,
+    ctx: StoresContext,
+    request_id: uuid.UUID,
+    payload: BudgetNote,
+) -> Any:
+    return await _budget_saved(
+        session,
+        ctx,
+        await budget.reject_request(
+            session, ctx, request_id, payload.step, payload.round, payload.note
+        ),
+    )
+
+
+@router.post(
+    "/budget-requests/{request_id}/return",
+    operation_id="storesReturnBudgetRequest",
+    response_model=BudgetRequestPublic,
+    summary="Return a budget request for changes",
+    description="Same authority and the same step and round in the body as approving; a reason is required. The request goes back to a draft and the steps begin again after the next submit. If nobody else can sign the step, the organisation gives the role to one more person, and the request goes on.",
+    responses=ERRORS,
+)
+async def return_budget_request(
+    *,
+    session: SessionDep,
+    ctx: StoresContext,
+    request_id: uuid.UUID,
+    payload: BudgetNote,
+) -> Any:
+    return await _budget_saved(
+        session,
+        ctx,
+        await budget.return_request(
+            session, ctx, request_id, payload.step, payload.round, payload.note
+        ),
+    )
+
+
+@router.post(
+    "/budget-requests/{request_id}/receive",
+    operation_id="storesReceiveBudgetRequest",
+    response_model=BudgetRequestPublic,
+    summary="Take over an approved budget request (accounts office)",
+    description="Needs stores.budget_request.receive for the whole organisation. An optional note or the accounts office's own reference, up to 100 characters. Nobody receives their own request: when the only holder asked for it, the organisation gives the role to one more person, and the request goes on.",
+    responses=ERRORS,
+)
+async def receive_budget_request(
+    *,
+    session: SessionDep,
+    ctx: StoresContext,
+    request_id: uuid.UUID,
+    payload: BudgetReceive,
+) -> Any:
+    return await _budget_saved(
+        session,
+        ctx,
+        await budget.receive_request(session, ctx, request_id, payload.note),
+    )
+
+
+@router.get(
+    "/budget-deputy",
+    operation_id="storesGetBudgetDeputy",
+    response_model=BudgetDeputyPublic,
+    summary="The organisation's budget deputy",
+    description="Who signs the last budget step when its holder is the one asking. Requires stores.budget_deputy.manage for the whole organisation.",
+    responses=AUTHENTICATED,
+)
+async def get_budget_deputy(*, session: SessionDep, ctx: StoresContext) -> Any:
+    return await budget.get_deputy(session, ctx)
+
+
+@router.put(
+    "/budget-deputy",
+    operation_id="storesSetBudgetDeputy",
+    response_model=BudgetDeputyPublic,
+    summary="Name the organisation's budget deputy",
+    description="The deputy must be an active employee of the organisation. A request keeps the deputy it reached the last step with while that person can still sign; when none can, it waits for the next person named. A deputy named by the person who asks does not count for that person's own requests.",
+    responses={**ERRORS, **DEPUTY_REFUSED},
+)
+async def set_budget_deputy(
+    *, session: SessionDep, ctx: StoresContext, payload: BudgetDeputySet
+) -> Any:
+    deputy = await budget.set_deputy(session, ctx, payload.user_id)
+    await session.commit()
+    return deputy

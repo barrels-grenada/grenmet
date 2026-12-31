@@ -7,10 +7,9 @@ from pydantic import Field, JsonValue, model_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.archive_identity import identifier
 from src.exceptions import AppException, AppValidationError
 from src.models import BaseModel, UtcDateTime
-
-from .catalogue import identifier
 
 
 class DerivationInput(BaseModel):

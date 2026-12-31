@@ -5,11 +5,10 @@ import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
 import {
   DecideAgainForm,
+  ImportPunchesForm,
   LinkDeviceForm,
   RemoveLinkForm,
 } from "@/components/terminal-forms";
-import { env } from "@/env";
-import { portalHref } from "@/lib/advanced-links";
 import { loadRosterDepartments } from "@/lib/hr-roster";
 import {
   loadTerminalMembers,
@@ -57,8 +56,7 @@ function href(slug: string, params: Record<string, string | undefined>): Route {
  * Terminal punches at `/<orgSlug>/terminal` (#3793): the punches an import
  * could not place, Decide again, and the device IDs linked to staff. Only the
  * device ID and the punch time are stored, never fingerprints. FastAPI checks
- * `roster.manage` in the department on every call. Uploading an export stays
- * in the staff portal. Works with scripts off.
+ * `roster.manage` in the department on every call. Works with scripts off.
  */
 export default async function TerminalPage({
   params,
@@ -86,7 +84,7 @@ export default async function TerminalPage({
   const departments = await loadRosterDepartments(accessToken, organisation.id);
   if (!departments.ok) {
     return (
-      <OrganisationPage>
+      <OrganisationPage account={gate.account}>
         {header}
         <p
           className="text-muted-foreground"
@@ -103,7 +101,7 @@ export default async function TerminalPage({
   const department = list.find((d) => d.id === query.department) ?? list.at(0);
   if (!department) {
     return (
-      <OrganisationPage>
+      <OrganisationPage account={gate.account}>
         {header}
         <p className="text-muted-foreground">
           No departments yet. Add one in HR setup first.
@@ -118,20 +116,19 @@ export default async function TerminalPage({
     loadTerminalUsers(accessToken, department.id),
     loadTerminalMembers(accessToken, department.id),
   ]);
-  const portal = portalHref(env.GAA_ADMIN_APP_URL, "/hr/terminal");
   const slug = organisation.slug;
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       {header}
       <form
         action={`/${slug}/terminal`}
         className="flex flex-wrap items-end gap-3"
         method="get"
       >
-        <label>
+        <label className="max-w-full min-w-0">
           Department
           <select
-            className="border-input bg-background block rounded-md border p-2 text-sm"
+            className="border-input bg-background block min-h-11 max-w-full rounded-md border p-2 text-sm"
             defaultValue={department.id}
             name="department"
           >
@@ -154,16 +151,11 @@ export default async function TerminalPage({
           Upload an export
         </h2>
         <p className="text-muted-foreground text-sm">
-          Importing a terminal export file stays in the staff portal for now.
-          {portal ? (
-            <>
-              {" "}
-              <a className="underline underline-offset-4" href={portal}>
-                Open terminal punches in the staff portal
-              </a>
-            </>
-          ) : null}
+          The attendance log from a fingerprint or fob terminal: ATTLOG text, or
+          a CSV with the columns device_user_id and punched_at. Times are read
+          as Grenada time. One file takes at most 1000 lines.
         </p>
+        <ImportPunchesForm departmentId={department.id} orgSlug={slug} />
       </section>
       <Attention
         departmentId={department.id}

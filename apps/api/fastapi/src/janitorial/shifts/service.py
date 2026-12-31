@@ -11,19 +11,23 @@ from datetime import date, time, timedelta
 from uuid import UUID
 
 from pydantic import TypeAdapter
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
 from src.exceptions import AppValidationError, NotFoundError
-from src.janitorial import access, history
+from src.janitorial import access, history, staff_scope
+from src.janitorial.exceptions import JanitorialConflict
 from src.janitorial.models import (
     Area,
     Building,
+    Problem,
     ShiftAssignment,
+    ShiftClockIn,
     ShiftPattern,
     Site,
     Staff,
+    Visit,
     Zone,
     ZoneArea,
 )
@@ -114,6 +118,8 @@ async def board(
         .where(ShiftPattern.site_id == target.id)
         .order_by(ShiftPattern.sort_order, ShiftPattern.starts_at, ShiftPattern.id)
     )
+    sites = await access.site_scope(session, user)
+    own_site = sites is None or target.id in sites
     zones = list(
         await session.scalars(
             select(Zone).where(Zone.site_id == target.id).order_by(Zone.name)
@@ -152,7 +158,7 @@ async def board(
         .order_by(ShiftAssignment.work_date, ShiftAssignment.shift_pattern_id)
     )
     return schemas.JanitorialShiftBoard(
-        patterns=[_pattern(pattern) for pattern in patterns],
+        patterns=[_pattern(pattern) for pattern in patterns] if own_site else [],
         zones=[_zone(zone, members[zone.id]) for zone in zones],
         assignments=[_assignment(row) for row in assignments],
     )
@@ -167,6 +173,7 @@ async def create_pattern(
     access.require_shifts(user)
     if await session.get(Site, payload.siteId) is None:
         raise NotFoundError("Site not found")
+    await access.require_site(session, user, payload.siteId)
     sort_order = await session.scalar(
         select(func.coalesce(func.max(ShiftPattern.sort_order), -1)).where(
             ShiftPattern.site_id == payload.siteId
@@ -206,6 +213,7 @@ async def update_pattern(
     pattern = await session.get(ShiftPattern, pattern_id, with_for_update=True)
     if pattern is None:
         raise NotFoundError("Shift not found")
+    await access.require_site(session, user, pattern.site_id)
     history.check_revision(pattern, payload.expectedRevision)
     starts_at, ends_at = _parse_clock(payload.startsAt), _parse_clock(payload.endsAt)
     if starts_at == ends_at:
@@ -273,6 +281,7 @@ async def create_zone(
     access.require_shifts(user)
     if await session.get(Site, payload.siteId) is None:
         raise NotFoundError("Site not found")
+    await access.require_site(session, user, payload.siteId)
     area_ids = set(payload.areaIds)
     await _check_zone_areas(session, user, payload.siteId, area_ids)
     zone = Zone(site_id=payload.siteId, name=payload.name)
@@ -340,7 +349,21 @@ async def _check_assignment(
     await access.require_zone(session, user, zone_id)
 
 
+async def _check_member(session: AsyncSession, user: User, staff_id: UUID) -> None:
+    member = await session.get(Staff, staff_id)
+    if (
+        member is None
+        or not member.active
+        or not await staff_scope.may_roster(session, user, member)
+    ):
+        raise NotFoundError("Staff member not found")
+
+
 DOUBLE_BOOKED = "That person is already scheduled for this shift"
+WORK_BEGUN = (
+    "Work on this shift has begun, so it cannot move to another shift."
+    " Add a new shift instead."
+)
 
 
 async def create_assignment(
@@ -348,9 +371,7 @@ async def create_assignment(
 ) -> schemas.JanitorialShiftAssignment:
     access.require_shifts(user)
     await _check_assignment(session, user, payload.shiftPatternId, payload.zoneId)
-    member = await session.get(Staff, payload.staffId)
-    if member is None or not member.active:
-        raise NotFoundError("Staff member not found")
+    await _check_member(session, user, payload.staffId)
     row = ShiftAssignment(
         work_date=payload.workDate,
         shift_pattern_id=payload.shiftPatternId,
@@ -378,6 +399,22 @@ async def create_assignment(
     return _assignment(row)
 
 
+async def _work_begun(session: AsyncSession, assignment_id: UUID) -> bool:
+    """Whether a clock-in, a visit or a report is filed on this assignment."""
+    return bool(
+        await session.scalar(
+            select(
+                or_(
+                    *(
+                        exists().where(model.shift_assignment_id == assignment_id)
+                        for model in (ShiftClockIn, Visit, Problem)
+                    )
+                )
+            )
+        )
+    )
+
+
 async def update_assignment(
     session: AsyncSession,
     user: User,
@@ -390,8 +427,18 @@ async def update_assignment(
         raise NotFoundError("Assignment not found")
     await access.require_zone(session, user, row.zone_id)
     history.check_revision(row, payload.expectedRevision)
+    if payload.shiftPatternId != row.shift_pattern_id and await _work_begun(
+        session, row.id
+    ):
+        raise JanitorialConflict(WORK_BEGUN)
+    if payload.zoneId != row.zone_id:
+        # Both zones belong to the planner.
+        await access.require_zone(session, user, payload.zoneId)
     if payload.status == "scheduled":
         await _check_assignment(session, user, payload.shiftPatternId, payload.zoneId)
+        if row.status == "cancelled":
+            # Bringing a shift back is a new shift for that person.
+            await _check_member(session, user, row.staff_id)
     changes = history.apply(
         row,
         {

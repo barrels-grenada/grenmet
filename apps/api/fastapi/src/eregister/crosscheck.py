@@ -29,12 +29,18 @@ logger = logging.getLogger(__name__)
 
 CACHE_KEY = "awc:metar:{station}:{hours}"
 
+# The typed METAR comes from the workbook the checks read, flat or nested, as in
+# ``gmspro_router``.
 _GMS_TEXTS = text(
     """
     SELECT id, kind, observed_at, raw_tac,
-           CASE WHEN jsonb_typeof(body -> 'metar_text') = 'string'
-                THEN body ->> 'metar_text' END AS typed
+           CASE WHEN jsonb_typeof(b.wb -> 'metar_text') = 'string'
+                THEN b.wb ->> 'metar_text' END AS typed
     FROM register_observations
+    CROSS JOIN LATERAL (
+      SELECT CASE WHEN jsonb_typeof(body -> 'workbook') = 'object'
+                  THEN body -> 'workbook' ELSE body END AS wb
+    ) b
     WHERE station_id = :station
       AND observed_at >= :start
       AND observed_at < :end

@@ -22,6 +22,16 @@ export type StaffAddInput = {
   department_id: string;
   grade_id: string;
   role_ids?: string[];
+  /**
+   * @description Those of `role_ids` that the page showed with `wider_than_department` for this job. Superuser only, and refused with a 409 when the job does not suggest them that way. Left out, such a role works in the department.
+   */
+  organisation_wide_role_ids?: string[];
+  suggestions_revision?: string | null;
+  suggested_role_ids?: string[] | null;
   first_name?: string | null;
   last_name?: string | null;
+  /**
+   * @description Optional: the version of the person's row the page showed (a known person only). When it has changed since, the answer is 409.
+   */
+  expected_version?: string | null;
 };

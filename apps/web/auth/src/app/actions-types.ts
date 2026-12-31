@@ -24,19 +24,19 @@ export const initialForgotPasswordState: ForgotPasswordState = {
 };
 
 export interface ResetPasswordState {
+  /**
+   * The password was saved: who signs in now, and where to go after it. An API from
+   * before the update does not say whether the new password signs in (null).
+   */
+  done?: {
+    email: string;
+    passwordReady: boolean | null;
+    returnTo: string | null;
+  };
   error: string | null;
-  // "mfa": the account has two-step verification, so the authenticator code is asked
-  // for before anything changes.
-  next: "mfa" | null;
-  // Set only when the password was saved but no session was opened.
-  success: boolean;
 }
 
-export const initialResetPasswordState: ResetPasswordState = {
-  error: null,
-  next: null,
-  success: false,
-};
+export const initialResetPasswordState: ResetPasswordState = { error: null };
 
 export interface EmailCodeState {
   email: string;
@@ -44,8 +44,6 @@ export interface EmailCodeState {
   // Set when the API asked for the "not a robot" check (Turnstile, #3086): the
   // form then shows the widget, and keeps it for the next request.
   needsCheck?: boolean;
-  // The newsletter box was ticked: a resend asks for it again.
-  newsletter?: boolean;
   // Set when a code was just sent: seconds before a new one may be asked for.
   resendAfterSeconds?: number;
   // "email": ask for an address; "code": the 6-digit code was sent;

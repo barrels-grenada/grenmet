@@ -5,9 +5,14 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  redirectEntries,
+  resolveStaticFile,
+  staysOnSite,
+} from "./serve-out.mjs";
 import { inlinedApiProblem, loadBuildEnv } from "./static-export.mjs";
 
-const REPORT_URI = /report-uri /u;
+const REPORT_ADDRESS = /report-uri |report-to |Reporting-Endpoints/iu;
 const DRAFT_FLAG = /^draft:\s*true\s*$/mu;
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // The same env files `next build` read: a value only in .env.local reached the bundle.
@@ -36,9 +41,16 @@ const REQUIRED_PAGES = [
   "flights.html",
   "airports.html",
   "airports/mbia.html",
-  "airports/lauriston.html",
+  "airports/herbert-a-blaize.html",
   "airports/pearls.html",
   "contact.html",
+  "requests.html",
+  "requests/lost-property.html",
+  "requests/passenger-assistance.html",
+  "requests/feedback.html",
+  "requests/filming-photography.html",
+  "requests/late-opening.html",
+  "requests/cold-storage.html",
   "privacy.html",
   ...SECTIONS.map((section) => `${section}.html`),
 ];
@@ -72,9 +84,22 @@ if (existsSync(out) && statSync(out).isDirectory()) {
     "robots.txt",
     "llms.txt",
     "_headers",
+    "_redirects",
   ]) {
     if (!existsSync(path.join(out, file))) {
       problems.push(`missing ${file}`);
+    }
+  }
+  // An old address must forward to a page that is there, and not be a page itself.
+  const redirectsFile = path.join(out, "_redirects");
+  const redirects = redirectEntries(
+    existsSync(redirectsFile) ? readFileSync(redirectsFile, "utf8") : ""
+  );
+  for (const [from, to] of redirects) {
+    if (resolveStaticFile(out, from)) problems.push(`${from} is still a page`);
+    if (!staysOnSite(to)) problems.push(`${from} forwards to another site`);
+    else if (!resolveStaticFile(out, to)) {
+      problems.push(`${from} forwards nowhere`);
     }
   }
   // Only a static health document may live under api/ (the container smoke test
@@ -111,10 +136,10 @@ if (existsSync(out) && statSync(out).isDirectory()) {
       "out/_headers has no Content-Security-Policy-Report-Only header"
     );
   }
-  // A build with a Sentry DSN must carry the report endpoint (pages-headers.mjs).
-  if (process.env.NEXT_PUBLIC_SENTRY_DSN && !REPORT_URI.test(headers)) {
+  // A static site has no report intake: no report address may ship (#2348).
+  if (REPORT_ADDRESS.test(headers)) {
     problems.push(
-      "NEXT_PUBLIC_SENTRY_DSN is set but out/_headers has no report-uri (scripts/pages-headers.mjs did not add it)"
+      "out/_headers names a report address: a static site must not report straight to Sentry"
     );
   }
   // The API origin the client chunks inline must be the one this build is meant to

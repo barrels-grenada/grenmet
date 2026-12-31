@@ -1,7 +1,7 @@
 """Case engine, safety programme (ADR-0069): lifecycle, risk rules, actions, access."""
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 
 import httpx
 import pytest
@@ -17,6 +17,7 @@ from src.organisations.models import (
     new_grant_id,
 )
 from src.utils.datetime import utc_now
+from src.utils.timezones import local_today
 from tests.factories import drop_name, make_user
 from tests.organisations.support import headers_for, make_org
 
@@ -231,6 +232,9 @@ async def test_case_closes_only_under_the_risk_rules(
     )
     assert accepted.status_code == 200, accepted.text
     assert accepted.json()["accepted_by"] == str(world.manager.id)
+    assert accepted.json()["accepted_by_name"] == "Test User"
+    assert accepted.json()["assessed_by_name"] == case["reported_by_name"]
+    assert tolerable["accepted_by_name"] is None
 
     closed = await _status(async_client, world, world.manager, case_id, status="closed")
     assert closed.status_code == 200, closed.text
@@ -310,7 +314,7 @@ async def test_corrective_actions_block_closing_until_verified(
     await _status(async_client, world, world.officer, case_id, status="assessing")
     await _assess(async_client, world, case_id, "residual", 1, "E")
     outsider = await make_user(db_async)
-    due = (datetime.now(UTC).date() - timedelta(days=1)).isoformat()
+    due = (local_today() - timedelta(days=1)).isoformat()
     bad_owner = await async_client.post(
         f"{API}/cases/{case_id}/actions",
         headers=world.h(world.manager),
@@ -329,6 +333,7 @@ async def test_corrective_actions_block_closing_until_verified(
     assert made.status_code == 201, made.text
     action = made.json()
     assert action["overdue"] is True
+    assert action["verified_by_name"] is None
     told = (
         await db_async.scalars(
             select(Notification.event_key).where(
@@ -361,6 +366,7 @@ async def test_corrective_actions_block_closing_until_verified(
         f"{path}/status", headers=world.h(world.manager), json={"status": "verified"}
     )
     assert verified.status_code == 200, verified.text
+    assert verified.json()["verified_by_name"] == "Test User"
     frozen = await async_client.patch(
         path, headers=world.h(world.officer), json={"title": "Changed"}
     )
@@ -369,6 +375,7 @@ async def test_corrective_actions_block_closing_until_verified(
     assert closed.status_code == 200, closed.text
     detail = closed.json()
     assert [a["status"] for a in detail["actions"]] == ["verified"]
+    assert detail["actions"][0]["verified_by_name"] == "Test User"
 
 
 async def test_access_other_organisations_and_programmes(
@@ -451,6 +458,20 @@ async def test_case_raised_from_an_incident_the_reporter_can_see(
     )
     assert seen.json()["source"]["available"] is False
     assert seen.json()["source"]["title"] is None
+    await _case(async_client, world)
+    for kind, identifier, count in (
+        (source["kind"], source["id"], 1),
+        (source["kind"], "other", 0),
+        ("cases.case", source["id"], 0),
+    ):
+        page = await async_client.get(
+            f"{API}/cases",
+            headers=world.h(world.officer),
+            params={"source_kind": kind, "source_id": identifier},
+        )
+        assert page.json()["count"] == count
+        if count:
+            assert page.json()["data"][0]["source"] == seen.json()["source"]
 
 
 async def test_no_risk_is_refused_after_a_real_risk_and_reopening_needs_a_new_assessment(
@@ -493,6 +514,12 @@ async def test_no_risk_is_refused_after_a_real_risk_and_reopening_needs_a_new_as
         status="assessing",
         reason="Recurred",
     )
+    # Opening again rates nothing: the newest assessment is still the risk now.
+    page = await async_client.get(f"{API}/cases", headers=world.h(world.officer))
+    assert page.json()["data"][0]["current_risk"] == {
+        "band": "tolerable",
+        "index": "3C",
+    }
     # The old acceptance no longer closes the case.
     stale = await _status(async_client, world, world.manager, case_id, status="closed")
     assert stale.status_code == 409
@@ -548,3 +575,5 @@ async def test_a_reporter_without_a_name_never_shows_part_of_their_email(
     assert listed.status_code == 200, listed.text
     assert listed.json()["data"][0]["reported_by_name"] is None
     assert start not in listed.text
+    assessment = await _assess(async_client, world, case["id"], "initial", 2, "D")
+    assert assessment["assessed_by_name"] is None

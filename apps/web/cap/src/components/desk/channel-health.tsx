@@ -1,3 +1,5 @@
+import type { Route } from "next";
+import Link from "next/link";
 import type { ChannelChip, ChannelTone } from "@/lib/desk/board";
 
 const DOT: Record<ChannelTone, string> = {
@@ -44,7 +46,16 @@ export function ChannelHealth({
             aria-hidden="true"
             className={`size-2 rounded-full ${DOT[chip.tone]}`}
           />
-          {chip.label}
+          {chip.href ? (
+            <Link
+              className="inline-flex min-h-11 items-center underline"
+              href={chip.href as Route}
+            >
+              {chip.label}
+            </Link>
+          ) : (
+            chip.label
+          )}
         </li>
       ))}
     </ul>

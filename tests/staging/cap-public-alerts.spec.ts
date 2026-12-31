@@ -1,3 +1,4 @@
+import { HUB_TITLE } from "./app-words";
 import { expectNoPageErrors } from "./signed-in-safe";
 import { expect, host, test, watchPageErrors } from "./staging";
 
@@ -6,8 +7,6 @@ import { expect, host, test, watchPageErrors } from "./staging";
  * with no account reads the home page: it loads, has its title and main
  * landmark, and throws no page error. Nothing is submitted.
  */
-
-const HUB_TITLE = /grenada weather alerts/iu;
 
 test.describe("CAP public alert hub", {
   tag: "@journey-cap-public-alerts",

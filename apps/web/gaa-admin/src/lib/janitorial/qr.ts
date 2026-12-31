@@ -3,12 +3,12 @@ import QRCode from "qrcode";
 const TRAILING_SLASHES = /\/+$/u;
 
 /**
- * What an area's QR label encodes: a link into the janitor app when its origin
- * is configured, otherwise the bare area code (the app can still look it up).
+ * What an area's QR label encodes: the signed path from the API, as a link into
+ * the Janitor app. The API refuses the bare area code, because anybody can guess
+ * it. Without the app's address only the app's own scanner can read the label.
  */
-export function qrPayload(code: string, appUrl?: string): string {
-  if (!appUrl) return code;
-  return `${appUrl.replace(TRAILING_SLASHES, "")}/a/${encodeURIComponent(code)}`;
+export function labelLink(signedPath: string, appUrl?: string): string {
+  return `${(appUrl ?? "").replace(TRAILING_SLASHES, "")}${signedPath}`;
 }
 
 export interface QrMatrix {

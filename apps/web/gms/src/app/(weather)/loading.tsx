@@ -15,7 +15,7 @@ export default function Loading() {
       role="status"
     >
       <Skeleton className="h-64 w-full rounded-none sm:h-80" />
-      <div className="mx-auto grid max-w-6xl gap-4 px-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-3">
+      <div className="ui-column grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Skeleton className="h-28" />
         <Skeleton className="h-28" />
         <Skeleton className="h-28" />

@@ -74,7 +74,8 @@ point).
    commit (the deployed SHA), read the deployed release from the API, and
    abort if it differs from the commit under test or changes mid-run.
 3. **Release gate.** Production receives a commit only if the staging journeys
-   were green on that exact commit. See "Where the gate sits".
+   were green on that exact commit. See "Where the gate sits". Since #1634 a
+   failed journey of a parked product warns instead of blocking (`docs/testing.md`).
 4. **One shared Playwright kit** (`packages/e2e-kit`, like the other
    `packages/*`): API-login `storageState` from a setup project, one seeded
    account per worker, one real two-step (TOTP) sign-in test, a unique-data

@@ -14,6 +14,7 @@ import { janitorialSetSiteClient } from "../clients/janitorialSetSiteClient.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { JanitorialSiteLinks } from "../models/JanitorialSiteLinks.js";
 import type { SiteClientSet } from "../models/SiteClientSet.js";
+import type { StepUpRefusalBody } from "../models/StepUpRefusalBody.js";
 
 type JanitorialSetSiteClientOptions = {
   body: SiteClientSet;
@@ -39,7 +40,7 @@ export function janitorialSetSiteClientMutationOptions<TContext = unknown>(
   return mutationOptions<
     JanitorialSiteLinks,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetSiteClientOptions,
     TContext
@@ -58,7 +59,7 @@ export function janitorialSetSiteClientMutationOptions<TContext = unknown>(
 
 /**
  * `PUT /api/v1/janitorial/sites/{site_id}/client`
- * @description Sets (or, with a null slug, clears) the organisation that is the client of the site, which decides whose members may read its records. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read; an unknown or inactive slug is 422.
+ * @description Sets (or, with a null slug, clears) the organisation that is the client of the site, which decides whose members may read its records. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read; an unknown or inactive slug is 422. A superuser needs a fresh step-up on the console, GMS portal or Operations session (403 `step_up_required`; nothing is saved).
  * @summary Set a site's client organisation
  */
 export function useJanitorialSetSiteClient<TContext>(
@@ -66,7 +67,7 @@ export function useJanitorialSetSiteClient<TContext>(
     mutation?: UseMutationOptions<
       JanitorialSiteLinks,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+        ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
       >,
       JanitorialSetSiteClientOptions,
       TContext
@@ -95,7 +96,7 @@ export function useJanitorialSetSiteClient<TContext>(
   ) as UseMutationOptions<
     JanitorialSiteLinks,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetSiteClientOptions,
     TContext
@@ -104,7 +105,7 @@ export function useJanitorialSetSiteClient<TContext>(
   return useMutation<
     JanitorialSiteLinks,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetSiteClientOptions,
     TContext
@@ -118,7 +119,7 @@ export function useJanitorialSetSiteClient<TContext>(
   ) as UseMutationResult<
     JanitorialSiteLinks,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetSiteClientOptions,
     TContext

@@ -178,6 +178,9 @@ async def test_draft_submit_and_approve(
         await async_client.get(f"{API}/cases/{case_id}", headers=world.h(world.officer))
     ).json()
     assert detail["investigation"]["status"] == "submitted"
+    assert detail["investigation"]["submitted_by_name"] == "Test User"
+    assert detail["investigation"]["decided_by_name"] is None
+    assert detail["investigation"]["returned_by_name"] is None
     assert detail["investigation"]["submitted_by"] == str(world.officer.id)
     assert len(detail["investigation"]["contributing_factors"]) == 2
 
@@ -189,6 +192,7 @@ async def test_draft_submit_and_approve(
     body = approved.json()
     assert body["status"] == "approved"
     assert body["decided_by"] == str(world.manager.id)
+    assert body["decided_by_name"] == "Test User"
     assert body["root_cause"] == ROOT_CAUSE
     assert body["why_steps"][1]["answer"] == "The fueller was called away"
 
@@ -216,6 +220,7 @@ async def test_return_needs_a_reason_and_sends_the_draft_back(
     assert body["status"] == "draft"
     assert body["return_reason"] == "The root cause is a symptom, not a cause"
     assert body["returned_by"] == str(world.manager.id)
+    assert body["returned_by_name"] == "Test User"
     assert body["decided_at"] is None
 
     fixed = await _write(
@@ -901,3 +906,52 @@ async def test_investigation_text_is_audited_as_sensitive() -> None:
         "why_steps",
     ):
         assert field in sensitive
+
+
+@pytest.mark.parametrize("reopened", [False, True])
+async def test_people_of_an_investigation_over_two_rounds(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, reopened: bool
+) -> None:
+    world = await _world(db_async)
+    await _grant(db_async, world.org_id, world.plain, "safety-manager")
+    case_id = await _case(async_client, world)
+    await _to_investigating(async_client, world, case_id)
+    await _fill(async_client, world, world.officer, case_id)
+    base = INVESTIGATION.format(case_id=case_id)
+
+    async def step(user: User, what: str, **body: object) -> int:
+        answer = await async_client.post(
+            f"{base}/{what}", headers=world.h(user), json=body or None
+        )
+        return answer.status_code
+
+    assert await step(world.manager, "submit") == 200
+    if reopened:
+        assert await step(world.plain, "approve") == 200
+        closed = await _move(
+            async_client,
+            world,
+            world.manager,
+            case_id,
+            status="closed",
+            no_risk=True,
+            reason="Nothing found",
+        )
+        assert closed.status_code == 200, closed.text
+        for target in ("assessing", "investigating"):
+            moved = await _move(
+                async_client,
+                world,
+                world.manager,
+                case_id,
+                status=target,
+                reason="New facts",
+            )
+            assert moved.status_code == 200, moved.text
+    else:
+        assert await step(world.plain, "return", reason="Say more") == 200
+    # Somebody else sends it now..
+    assert await step(world.officer, "submit") == 200
+    assert await step(world.manager, "approve") == 403
+    assert await step(world.manager, "return", reason="No") == 403
+    assert await step(world.plain, "approve") == 200

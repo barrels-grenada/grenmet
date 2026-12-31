@@ -1,8 +1,20 @@
+import { Button } from "@barrelsgd/ui/components/ui/button";
+import Link from "next/link";
 import { OperationsHub } from "@/components/operations/operations-hub";
+import { canOpenClimateBulletin } from "@/lib/wxproducts/climate-access";
+
 export const metadata = { title: "Climate & Data" };
-export default function ClimatePage() {
+export default async function ClimatePage() {
+  const bulletin = await canOpenClimateBulletin();
   return (
     <OperationsHub
+      actions={
+        bulletin ? (
+          <Button asChild>
+            <Link href="/wxproducts/climate">Open Climate Bulletin</Link>
+          </Button>
+        ) : null
+      }
       description="Prepare observational records and coordinate climate-data requests. Keep station, period, units and quality-control notes with every extract."
       sections={[
         {

@@ -54,7 +54,17 @@ describe("whether a related link still works", () => {
     const result = await checkLink(
       link("/alerts/GMS-1"),
       BASE,
-      answer(200, { info: [{ headline: "Heavy rain" }] })
+      answer(200, {
+        info: [
+          {
+            description: "Made-up text",
+            event: "Heavy rain",
+            headline: "Heavy rain",
+            id: "11111111-1111-4111-8111-111111111111",
+            sequence: 0,
+          },
+        ],
+      })
     );
     expect(result).toEqual({
       state: "ok",

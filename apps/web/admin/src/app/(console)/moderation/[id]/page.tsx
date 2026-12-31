@@ -31,6 +31,17 @@ function noticeFor(code: string | undefined, status: string) {
   return moderationNoticeFor(code);
 }
 
+/** Two people can read the same here ("Unnamed (admin)"), so each key also counts. */
+function ownerRows(owners: { name: string; role: string }[]) {
+  const seen = new Map<string, number>();
+  return owners.map(({ name, role }) => {
+    const label = `${name} (${role})`;
+    const count = (seen.get(label) ?? 0) + 1;
+    seen.set(label, count);
+    return { key: `${label} ${count}`, label };
+  });
+}
+
 export default async function ModerationCasePage({
   params,
   searchParams,
@@ -42,7 +53,8 @@ export default async function ModerationCasePage({
   const id = parseOrganisationId(rawId);
   if (!id) notFound();
   const gate = await requireGate(`/moderation/${encodeURIComponent(id)}`);
-  if (gate.status !== "staff") return <StaffOnly email={gate.email} />;
+  if (gate.status !== "staff")
+    return <StaffOnly account={gate.userId} email={gate.email} />;
 
   const { notice: rawNotice } = await searchParams;
   const noticeCode = Array.isArray(rawNotice) ? rawNotice[0] : rawNotice;
@@ -126,10 +138,8 @@ export default async function ModerationCasePage({
           </p>
         ) : (
           <ul className="text-sm">
-            {verification.owners.map((owner) => (
-              <li key={`${owner.name}-${owner.role}`}>
-                {owner.name} ({owner.role})
-              </li>
+            {ownerRows(verification.owners).map((owner) => (
+              <li key={owner.key}>{owner.label}</li>
             ))}
           </ul>
         )}

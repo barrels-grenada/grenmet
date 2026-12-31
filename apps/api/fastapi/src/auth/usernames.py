@@ -500,12 +500,19 @@ async def _commit(session: AsyncSession, user: User) -> None:
     await session.refresh(user)
 
 
-async def _lock(session: AsyncSession, user: User) -> None:
-    """Lock the account row and re-read the fields the decision depends on, so two
+async def _lock(session: AsyncSession, user: User, *also: str) -> None:
+    """Lock the account row and re-read the fields the decision depends on (the address too: a change that
+    committed while this request waited is the one to act on), so two
     requests for the same account are decided one after the other, not on stale state."""
     await session.refresh(
         user,
-        attribute_names=["username", "username_chosen_at", "username_change_count"],
+        attribute_names=[
+            "username",
+            "username_chosen_at",
+            "username_change_count",
+            "email",
+            *also,
+        ],
         with_for_update=True,
     )
 
@@ -513,8 +520,11 @@ async def _lock(session: AsyncSession, user: User) -> None:
 async def lock_for_deletion(session: AsyncSession, user: User) -> None:
     """The row lock ``choose_own`` and ``admin_change`` take, for account deletion
     (#2685): a rename in flight finishes first and its new name and new hold are
-    then read, and a rename that arrives later waits and is refused."""
-    await _lock(session, user)
+    then read, and a rename that arrives later waits and is refused. The person's own
+    names are read again too: the deletion looks for them in what others typed."""
+    await _lock(
+        session, user, "first_name", "middle_name", "last_name", "preferred_name"
+    )
 
 
 def _refuse_deleted(user: User) -> None:

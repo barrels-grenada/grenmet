@@ -31,7 +31,7 @@ All four must be true; otherwise stop:
 
 | Output | Meaning | Do |
 | --- | --- | --- |
-| `REFUSED: the reviewed head is not the live head` | Something was pushed after the review. | Get a review of the live head (a delta review of the new commits is enough), then attest that head. |
+| `REFUSED: the reviewed head is not the live head` | Something was pushed after the review. | Review the live head, then attest it. A `risk:high` PR, or an agent-rules PR that needs the `Security review:` line, needs a full review again after any fix or merge from `dev`; for any other PR a delta review of the new commits is enough. |
 | `REFUSED: the two commits have different trees` | `--carry-over` was asked for but files changed. | Same: review the live head. |
 | `REFUSED: the base is '<branch>'` | Not a PR into `dev`. | Stop; staging and main are the owner's. |
 | `REFUSED: the PR body or head changed while attest was running` | Someone edited the PR during the run. | Run it again. |

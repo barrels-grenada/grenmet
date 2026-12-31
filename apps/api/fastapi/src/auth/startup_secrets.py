@@ -58,7 +58,8 @@ def _trusted_web_problems(settings: Settings, auth: AuthConfig) -> list[str]:
             "TRUSTED_WEB_SECRET must be empty or contain at least "
             f"{MIN_TRUSTED_WEB_SECRET_LENGTH} characters"
         ]
-    others = {auth.SECRET_KEY.get_secret_value()} | {
+    signing = [auth.SECRET_KEY, *auth.AUTH_PREVIOUS_SECRET_KEYS]
+    others = {key.get_secret_value() for key in signing} | {
         auth.sso_client_secret(field) for field in SSO_CLIENT_SECRET_FIELDS.values()
     }
     if value in others:

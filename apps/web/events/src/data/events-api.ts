@@ -78,7 +78,7 @@ import { chosenOrganiser } from "./organiser-choice";
  * Server-side reads from the Events API. Each call carries the signed-in
  * member's token when there is one, so the API personalises "going", "saved"
  * and "following" itself. A 404 becomes `null`; any other failure throws to
- * the app's error boundary (and Sentry).
+ * the app's error boundary (and Sentry), except a limit on member pages.
  */
 
 async function options() {
@@ -158,14 +158,25 @@ export async function getGroupBySlug(
   return group ? toGroupDetail(group) : null;
 }
 
-export async function getPersonByHandle(
-  handle: string
-): Promise<PersonProfile | null> {
-  const person = await orNull(
-    eventsGetPerson({ ...(await options()), path: { handle } }).unwrap()
-  );
-  return person ? toPersonProfile(person) : null;
-}
+/**
+ * One read per member and request: the page and its title share it. "busy" when this
+ * visitor opened too many member pages: expected, so it is no error to report.
+ */
+export const getPersonByHandle = cache(
+  async (handle: string): Promise<PersonProfile | "busy" | null> => {
+    try {
+      const person = await orNull(
+        eventsGetPerson({ ...(await options()), path: { handle } }).unwrap()
+      );
+      return person ? toPersonProfile(person) : null;
+    } catch (error) {
+      if (error instanceof ResponseError && error.status === 429) {
+        return "busy";
+      }
+      throw error;
+    }
+  }
+);
 
 /** The signed-in member's going, saved, groups and followed organisers. */
 export async function getMyPlans(): Promise<Plans> {

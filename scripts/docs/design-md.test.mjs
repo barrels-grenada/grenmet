@@ -13,6 +13,7 @@ const sources = {
   "babydoll.md": ["apps/web/babydoll/src/app/globals.css"],
   "barrels.md": ["apps/web/barrels/brand.css"],
   "commit.md": ["apps/web/commit/src/styles/tailwind.css"],
+  "bus.md": ["apps/pwa/bus/src/styles/app.css"],
   "bookings.md": ["packages/ui/src/styles/globals.css"],
   "account.md": [
     "packages/ui/src/styles/globals.css",
@@ -24,6 +25,7 @@ const sources = {
   ],
   "elections.md": ["apps/web/elections/src/app/globals.css"],
   "events.md": ["apps/web/events/src/app/globals.css"],
+  "gaa.md": ["apps/web/gaa/src/app/globals.css"],
   "gms.md": ["packages/gms/src/styles/foundation.css"],
   "janitor.md": ["apps/pwa/janitor/src/styles/app.css"],
   "mbia.md": ["apps/web/mbia/src/app/globals.css"],

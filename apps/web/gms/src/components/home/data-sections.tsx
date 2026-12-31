@@ -23,10 +23,18 @@ import {
   HomeSection,
 } from "@/components/home/home-section";
 import { StatFigure } from "@/components/home/stat-figure";
+import { WhileKnown } from "@/components/in-force";
+import type { SignTone } from "@/components/sign-tile";
+import { SIGN_TONE, SignTile } from "@/components/sign-tile";
 import { fetchHomeContent, isSectionHidden, sectionWords } from "@/lib/cms";
+import { hasForecastInForce } from "@/lib/desk-feed";
 import type { MonthGroupKey } from "@/lib/month-summary";
 import { dataMonth, monthStats } from "@/lib/month-summary";
-import { fetchMonthSummary, fetchSectorOutlook } from "@/lib/products";
+import {
+  fetchMonthSummary,
+  fetchPublishedProducts,
+  fetchSectorOutlook,
+} from "@/lib/products";
 import type { Level, SectorTile } from "@/lib/sector-outlook";
 import {
   buildSectorTiles,
@@ -47,14 +55,22 @@ import { cn } from "@/lib/utils";
 /** The sector tiles: icon and the service page each one links to. */
 const SECTOR_TILES: Record<
   SectorKey,
-  { Icon: typeof PalmtreeIcon; href: string }
+  { Icon: LucideIcon; href: string; tone: SignTone }
 > = {
-  tourism: { Icon: PalmtreeIcon, href: "/services/tourism" },
-  marine: { Icon: ShipIcon, href: "/marine" },
-  aviation: { Icon: PlaneIcon, href: "/services/aviation" },
-  agriculture: { Icon: SproutIcon, href: "/services/agriculture" },
-  health: { Icon: HeartPulseIcon, href: "/services/health" },
-  "roads-transport": { Icon: CarIcon, href: "/services/roads-transport" },
+  tourism: { Icon: PalmtreeIcon, href: "/services/tourism", tone: "sun" },
+  marine: { Icon: ShipIcon, href: "/marine", tone: "sea" },
+  aviation: { Icon: PlaneIcon, href: "/services/aviation", tone: "air" },
+  agriculture: {
+    Icon: SproutIcon,
+    href: "/services/agriculture",
+    tone: "base",
+  },
+  health: { Icon: HeartPulseIcon, href: "/services/health", tone: "rain" },
+  "roads-transport": {
+    Icon: CarIcon,
+    href: "/services/roads-transport",
+    tone: "base",
+  },
 };
 
 /** The card's name and subtitle; the full page uses the same words. */
@@ -90,6 +106,21 @@ async function loadWeek() {
   return { outlook, tiles };
 }
 
+/** True only when the whole week was read and no sector has a warning. */
+export async function isWeekQuiet(): Promise<boolean> {
+  const { outlook, tiles } = await loadWeek();
+  return (
+    tiles !== null &&
+    outlook?.complete !== false &&
+    tiles.every((tile) => !tile.peak)
+  );
+}
+
+const isEmptyWeek = (tiles: SectorTile[] | null) =>
+  tiles?.every((tile) => tile.items.length === 0) ?? false;
+
+const WEEK_HEADLINE = "This week's alerts and warnings";
+
 type Week = Awaited<ReturnType<typeof loadWeek>>;
 
 /** The feed notices, said once for the whole week; never an invented all-clear. */
@@ -103,7 +134,9 @@ function WeekNotices({
     <div className="flex flex-col gap-2" role="status">
       {quiet && (
         <p className="text-body-base text-gm-text-secondary leading-body-base">
-          No alerts or warnings are published for any sector this week.
+          <WhileKnown>
+            No alerts or warnings are published for any sector this week.
+          </WhileKnown>
         </p>
       )}
       {!tiles && (
@@ -141,7 +174,7 @@ function WeekNotices({
  * the week's GMS alerts and CAP warnings, the picture area, one row of the six
  * sector icons coloured by their highest level (all six always shown), and a
  * link to the full week. Everything comes from GMS admin; an unreachable feed
- * says so. Editors can hide it with the `explore-today` switch. With
+ * says so. The forecasts are the desk row's own read (cached per request). Editors can hide it with the `explore-today` switch. With
  * `header: false` the byline goes (the page section already names it).
  */
 export async function SectorDeskCard({
@@ -150,20 +183,26 @@ export async function SectorDeskCard({
   header?: boolean;
 } = {}) {
   if (await isSectionHidden("explore-today")) return null;
-  const [week, { cardPictures }] = await Promise.all([
+  const [week, { cardPictures }, { products }] = await Promise.all([
     loadWeek(),
     fetchHomeContent(),
+    fetchPublishedProducts(),
   ]);
   const { outlook, tiles } = week;
   const summary = tiles
-    ? weekSummary(tiles, outlook?.complete !== false)
+    ? weekSummary(
+        tiles,
+        outlook?.complete !== false,
+        hasForecastInForce(products)
+      )
     : null;
+  const quiet = summary !== null && isEmptyWeek(tiles);
   return (
     <li className={DESK_CARD_ITEM}>
       {/* The heading id is fixed: this card renders once per page. */}
       <article
         aria-labelledby="sector-card-title"
-        className={cn(HOME_CARD, "flex h-full flex-col gap-3")}
+        className={cn(HOME_CARD, "flex h-full flex-col gap-2 sm:gap-3")}
       >
         {header && (
           <header className="flex items-center gap-3">
@@ -189,32 +228,46 @@ export async function SectorDeskCard({
           id="sector-card-title"
         >
           <Link className="hover:underline" href={PLAN_YOUR_WEEK_HREF as Route}>
-            {summary?.headline ?? "This week's alerts and warnings"}
+            {quiet ? (
+              <WhileKnown over={WEEK_HEADLINE}>{summary?.headline}</WhileKnown>
+            ) : (
+              (summary?.headline ?? WEEK_HEADLINE)
+            )}
           </Link>
         </h3>
         {summary?.text && (
-          <p className="text-body-base leading-body-base">{summary.text}</p>
+          <p className="text-body-base leading-body-base max-sm:line-clamp-3">
+            {quiet ? <WhileKnown>{summary.text}</WhileKnown> : summary.text}
+          </p>
         )}
         <WeekNotices {...week} />
         {/* No product sits behind the week: the CMS picture, else a standard Grenada photo (owner, 10 Nov 2026). */}
         <CardPictureArea picture={cardPictures?.week ?? STOCK_PICTURES.week} />
         <ul aria-label="Sectors this week" className="grid grid-cols-6 gap-1.5">
           {SECTORS.map(({ value, label }) => {
-            const { Icon } = SECTOR_TILES[value];
+            const { Icon, tone } = SECTOR_TILES[value];
             const peak = tiles?.find((tile) => tile.sector === value)?.peak;
-            const { state, word } = sectorStatus(peak, Boolean(tiles));
+            const complete = outlook?.complete === true;
+            const { state, word } = sectorStatus(peak, complete);
             return (
               <li key={value}>
                 <Link
-                  aria-label={`${label}: ${state}`}
                   className="flex flex-col items-center gap-1 hover:underline"
                   href={`${PLAN_YOUR_WEEK_HREF}#${value}` as Route}
-                  title={`${label}: ${state}`}
+                  title={peak ? `${label}: ${state}` : label}
                 >
+                  <span className="sr-only">
+                    {label}:{" "}
+                    {peak || !complete ? (
+                      state
+                    ) : (
+                      <WhileKnown over="not known now">{state}</WhileKnown>
+                    )}
+                  </span>
                   <span
                     className={cn(
                       "flex aspect-square w-full items-center justify-center rounded-lg",
-                      !peak && "bg-gm-navy text-gm-lime"
+                      !peak && SIGN_TONE[tone]
                     )}
                     style={
                       peak
@@ -241,7 +294,7 @@ export async function SectorDeskCard({
           })}
         </ul>
         <Link
-          className="text-body text-gm-blue-ink leading-body mt-auto flex w-fit items-center gap-1 font-semibold hover:underline"
+          className="ui-tap text-body text-gm-blue-ink leading-body mt-auto flex w-fit items-center gap-1 font-semibold hover:underline"
           href={PLAN_YOUR_WEEK_HREF as Route}
         >
           See the whole week
@@ -260,13 +313,14 @@ export async function SectorDeskCard({
 export async function SectorWeek() {
   const week = await loadWeek();
   const { outlook, tiles } = week;
-  const quiet = tiles?.every((tile) => tile.items.length === 0) ?? false;
+  const complete = outlook?.complete === true;
+  const quiet = complete && isEmptyWeek(tiles);
   return (
     <div className="flex flex-col gap-4">
       <WeekNotices {...week} quiet={quiet} />
       <ul className="divide-gm-border flex flex-col divide-y">
         {SECTORS.map(({ value, label }) => {
-          const { Icon, href } = SECTOR_TILES[value];
+          const { Icon, href, tone } = SECTOR_TILES[value];
           const tile = tiles?.find((item) => item.sector === value);
           return (
             <li className="scroll-mt-24 py-4" id={value} key={value}>
@@ -275,15 +329,18 @@ export async function SectorWeek() {
                   className="flex min-w-0 items-center gap-2 hover:underline"
                   href={href as Route}
                 >
-                  <span className="bg-gm-navy text-gm-lime flex size-8 shrink-0 items-center justify-center rounded-lg">
-                    <Icon aria-hidden="true" className="size-4" />
-                  </span>
-                  <span className="text-gm-sky-ink text-label leading-label font-semibold tracking-wider uppercase">
-                    {label}
-                  </span>
+                  <SignTile Icon={Icon} tone={tone} />
+                  <span className="ui-kicker text-gm-sky-ink">{label}</span>
                 </Link>
-                {tile ? <ImpactBar peak={tile.peak} /> : null}
-                {tile ? <SectorItems tile={tile} /> : null}
+                {tile?.peak ? <ImpactBar peak={tile.peak} /> : null}
+                {tile && !tile.peak && complete ? (
+                  <WhileKnown over={null}>
+                    <ImpactBar peak={null} />
+                  </WhileKnown>
+                ) : null}
+                {tile && (complete || tile.items.length > 0) ? (
+                  <SectorItems tile={tile} />
+                ) : null}
               </section>
             </li>
           );
@@ -381,7 +438,7 @@ function SectorItems({ tile }: { tile: SectorTile }) {
   if (tile.items.length === 0) {
     return (
       <p className="text-body-sm text-gm-text-secondary leading-body-sm">
-        Nothing this week
+        <WhileKnown over="Not known now">Nothing this week</WhileKnown>
       </p>
     );
   }
@@ -399,13 +456,16 @@ function SectorItems({ tile }: { tile: SectorTile }) {
                 item.title
               )}
               <span className="text-caption text-gm-text-secondary leading-caption font-normal">
-                {item.level} · {item.when}
+                {item.allClear ? (
+                  <WhileKnown over="All clear issued">{item.level}</WhileKnown>
+                ) : (
+                  item.level
+                )}{" "}
+                · {item.when}
               </span>
             </p>
             {item.everyone && (
-              <p className="text-gm-sky-ink text-label leading-label font-semibold tracking-wider uppercase">
-                Affects everyone
-              </p>
+              <p className="ui-kicker text-gm-sky-ink">Affects everyone</p>
             )}
             {item.summary && (
               <p className="text-body-sm leading-body-sm">{item.summary}</p>
@@ -430,84 +490,103 @@ function SectorItems({ tile }: { tile: SectorTile }) {
   );
 }
 
-const GROUP_ICONS: Record<MonthGroupKey, LucideIcon> = {
-  rain: DropletIcon,
-  temperature: ThermometerIcon,
-  wind: WindIcon,
-  dry: SunIcon,
-};
+const GROUP_SIGNS: Record<MonthGroupKey, { Icon: LucideIcon; tone: SignTone }> =
+  {
+    rain: { Icon: DropletIcon, tone: "rain" },
+    temperature: { Icon: ThermometerIcon, tone: "sun" },
+    wind: { Icon: WindIcon, tone: "air" },
+    dry: { Icon: SunIcon, tone: "base" },
+  };
 
+/** The month's figures for a page of its own: a card per topic, or one line that says there are none. */
+export async function MonthFigures() {
+  const shown = dataMonth();
+  const summary = await fetchMonthSummary(shown.month);
+  const month = summary ? monthStats(summary, shown.previous) : null;
+  return month ? (
+    /* Phones: one short table, a line per topic, to read at a glance
+           (owner, 23 Dec 2026). Wider: a card per topic with the details. */
+    <ul className="max-sm:ui-card max-sm:divide-gm-border grid max-sm:divide-y sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
+      {month.groups.map((group) => {
+        const { Icon, tone } = GROUP_SIGNS[group.key];
+        return (
+          <li
+            className={cn(
+              "sm:ui-card grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 px-3 py-2",
+              "sm:flex sm:flex-col sm:items-stretch sm:gap-3 sm:border sm:p-4 lg:p-5"
+            )}
+            key={group.key}
+          >
+            <h3 className="text-body text-gm-heading leading-body max-sm:text-body-sm flex items-center gap-2 font-bold">
+              <SignTile Icon={Icon} tone={tone} />
+              {/* Phones: the icon and the units say it (owner, 23 Dec 2026). */}
+              <span className={group.notice ? undefined : "max-sm:sr-only"}>
+                {group.name}
+              </span>
+            </h3>
+            {group.notice ? (
+              <p className="text-body-sm text-gm-text-secondary leading-body-sm">
+                {group.notice}
+              </p>
+            ) : (
+              <dl className="grid grid-cols-2 gap-x-2 sm:gap-3 lg:grid-cols-1">
+                {group.stats.map((stat) => (
+                  <div className="flex flex-col gap-0.5" key={stat.label}>
+                    <dt className="text-gm-text-secondary text-caption leading-caption sm:ui-kicker max-sm:order-1">
+                      {stat.label}
+                    </dt>
+                    {/* A figure not reported yet is words only, no dash
+                            (owner, 13 Nov 2026). */}
+                    {stat.value !== null && (
+                      <dd className="font-gm-display text-gm-heading text-heading-sm leading-heading-sm sm:text-heading-md sm:leading-heading-md font-bold tabular-nums">
+                        <StatFigure stat={stat} />
+                      </dd>
+                    )}
+                    <dd
+                      // Phones keep the figure alone, but never hide that days are
+                      // missing behind it.
+                      className={`text-caption text-gm-text-secondary leading-caption lg:text-body-sm lg:leading-body-sm ${
+                        stat.value !== null && !stat.partial
+                          ? "max-sm:sr-only"
+                          : ""
+                      }`}
+                    >
+                      {stat.value === null ? "Not reported yet" : stat.detail}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  ) : (
+    <p
+      className={cn(HOME_CARD, "text-body-sm text-gm-text-secondary p-4")}
+      role="status"
+    >
+      Figures for {shown.label.replace(" at MBIA", "")} are not available right
+      now.
+    </p>
+  );
+}
+
+/** The month so far on the home page. */
 export async function GrenadaInData() {
   if (await isSectionHidden("grenada-in-data")) return null;
-  const shown = dataMonth();
-  const [{ settings }, summary] = await Promise.all([
-    fetchHomeContent(),
-    fetchMonthSummary(shown.month),
-  ]);
+  const { settings } = await fetchHomeContent();
   const words = sectionWords(settings, "grenada-in-data", {
-    kicker: shown.label,
+    kicker: dataMonth().label,
     title: "Grenada in data",
   });
-  const month = summary ? monthStats(summary, shown.previous) : null;
   return (
     <HomeSection
       tone="surface"
       {...words}
       link={{ href: "/climate", label: "Climate" }}
     >
-      {month ? (
-        <ul className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
-          {month.groups.map((group) => {
-            const Icon = GROUP_ICONS[group.key];
-            return (
-              <li
-                className={cn(
-                  HOME_CARD,
-                  "flex flex-col gap-3 p-3 sm:p-4 lg:p-5"
-                )}
-                key={group.key}
-              >
-                <h3 className="text-body text-gm-heading leading-body flex items-center gap-2 font-bold">
-                  <span
-                    aria-hidden="true"
-                    className="bg-gm-navy text-gm-lime flex size-8 shrink-0 items-center justify-center rounded-lg"
-                  >
-                    <Icon className="size-4" />
-                  </span>
-                  {group.name}
-                </h3>
-                <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-                  {group.stats.map((stat) => (
-                    <div className="flex flex-col gap-0.5" key={stat.label}>
-                      <dt className="text-gm-text-secondary text-label leading-label font-bold tracking-wider uppercase">
-                        {stat.label}
-                      </dt>
-                      {/* A figure not reported yet is words only, no dash
-                          (owner, 13 Nov 2026). */}
-                      {stat.value !== null && (
-                        <dd className="font-gm-display text-gm-heading text-heading-md leading-heading-md font-bold tabular-nums">
-                          <StatFigure stat={stat} />
-                        </dd>
-                      )}
-                      <dd className="text-caption text-gm-text-secondary leading-caption lg:text-body-sm lg:leading-body-sm">
-                        {stat.value === null ? "Not reported yet" : stat.detail}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p
-          className={cn(HOME_CARD, "text-body-sm text-gm-text-secondary p-4")}
-          role="status"
-        >
-          Figures for {shown.label.replace(" at MBIA", "")} are not available
-          right now.
-        </p>
-      )}
+      <MonthFigures />
     </HomeSection>
   );
 }

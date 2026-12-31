@@ -121,9 +121,12 @@ class CrawlOutcome:
         return 1 if self.failed else 0
 
 
-SPIDER_NAMES = ("goes19", "sfcana", "cimss", "trackthetropics", "uwyo")
+SPIDER_NAMES = ("goes19", "sfcana", "cimss", "trackthetropics", "uwyo", "ecmwf_charts")
 CRAWL_POLICIES = {
-    "goes19": CrawlPolicy(required_images=8, max_age=timedelta(hours=3)),
+    "goes19": CrawlPolicy(required_images=12, max_age=timedelta(hours=3)),
+    "ecmwf_charts": CrawlPolicy(
+        required_images=2, max_age=timedelta(hours=9), timeout_seconds=5 * 60
+    ),
     "sfcana": CrawlPolicy(
         required_images=1, max_age=timedelta(hours=18), timeout_seconds=10 * 60
     ),

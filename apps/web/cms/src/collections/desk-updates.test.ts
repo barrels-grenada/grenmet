@@ -70,6 +70,38 @@ describe("desk post types (owner, 1 Nov 2026)", () => {
     expect(pinned.admin.position).toBe("sidebar");
   });
 
+  it("only homepage editors set pin until", async () => {
+    const until = field("pinUntil");
+    if (until.type !== "date") throw new Error("Expected a date picker");
+    const request = (...permissionKeys: string[]) =>
+      ({ req: { user: { id: 1, permissionKeys } } }) as never;
+    for (const operation of ["create", "update"] as const) {
+      const allow = until.access?.[operation];
+      expect(await allow?.(request("cms.homepage.manage"))).toBe(true);
+      expect(await allow?.(request("cms.publish.desk-updates"))).toBe(false);
+      expect(await allow?.({ req: {} } as never)).toBe(false);
+    }
+    expect(await until.access?.read?.({ req: {} } as never)).toBe(false);
+  });
+
+  it("shows the Grenada date and time picker only when pinning", () => {
+    const until = field("pinUntil");
+    if (until.type !== "date") throw new Error("Expected a date picker");
+    expect(until).toMatchObject({
+      label: "Pin until",
+      timezone: {
+        defaultTimezone: "America/Grenada",
+        supportedTimezones: [
+          expect.objectContaining({ value: "America/Grenada" }),
+        ],
+      },
+      admin: { position: "sidebar", date: { pickerAppearance: "dayAndTime" } },
+    });
+    const condition = until.admin?.condition;
+    expect(condition?.({}, { pinned: true }, {} as never)).toBe(true);
+    expect(condition?.({}, { pinned: false }, {} as never)).toBe(false);
+  });
+
   it("gives each platform its own picture, with its suggested size", () => {
     const social = field("social") as unknown as {
       fields: {

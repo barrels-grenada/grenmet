@@ -25,6 +25,10 @@ const mocks = vi.hoisted(() => ({
   publish: vi.fn(),
 }));
 
+// Stands for the client that names the account of the page (tested in account-changed.test.tsx).
+vi.mock("@/lib/page-account-client", () => ({
+  useAccountClient: () => "page-client",
+}));
 vi.mock("@barrelsgd/api-client", () => ({
   createClient: () => mocks.backgroundClient,
   eregisterEmailRegisterObservation: mocks.email,
@@ -136,6 +140,8 @@ function Harness({
       metarPreview="TGPY"
       observedAt="2026-10-18T12:00"
       onBack={vi.fn()}
+      onCloseQuestions={vi.fn()}
+      onOpenSign={vi.fn()}
       onSubmit={vi.fn()}
       onValidate={vi.fn()}
       onValidationIssuesChange={vi.fn()}
@@ -249,6 +255,20 @@ describe("send actions", () => {
     expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
   });
 
+  it("says that the observation is saved when only the send is refused for another person", async () => {
+    mocks.email.mockResolvedValue({
+      data: undefined,
+      error: { code: "account_changed", detail: "Not done" },
+      response: { status: 412 },
+    });
+    render(<Harness ensureSaved={vi.fn().mockResolvedValue(OBSERVATION)} />);
+    fireEvent.click(emailButton());
+    fireEvent.click(confirmButton());
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Not sent: another person is signed in now. The observation was saved. Sign in again in a new tab, then press again."
+    );
+  });
+
   it("asks again before resending and then sends with resend", async () => {
     mocks.email
       .mockResolvedValueOnce({
@@ -289,6 +309,30 @@ describe("send history polling", () => {
       a: "b",
       "x-background-request": "1",
     });
+  });
+
+  it("does not show an older answer over a newer one", async () => {
+    const answers: ((value: object) => void)[] = [];
+    mocks.list.mockImplementation(
+      () => new Promise((resolve) => answers.push(resolve))
+    );
+    const { result } = renderHook(() =>
+      useObservationSends(() => Promise.resolve(OBSERVATION))
+    );
+    await act(async () => {
+      result.current.track(OBSERVATION).catch(() => undefined);
+      result.current.track(OBSERVATION).catch(() => undefined);
+      await Promise.resolve();
+    });
+    await act(async () =>
+      answers[1]?.({ data: { sends: [send({ status: "sent" })] } })
+    );
+    await act(async () =>
+      answers[0]?.({ data: { sends: [send({ status: "queued" })] } })
+    );
+    expect(result.current.history.map(({ status }) => status)).toEqual([
+      "sent",
+    ]);
   });
 
   it("marks its own timer polls as background and nothing else", async () => {

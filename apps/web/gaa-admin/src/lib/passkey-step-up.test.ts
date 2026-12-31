@@ -50,8 +50,8 @@ describe("sessionAccessToken", () => {
 });
 
 describe("passkey step-up requests", () => {
-  it("asks for a request for the named action as this session", () => {
-    createPasskeyStepUpRequest("synthetic-token", "view_pay");
+  it("asks for a request for the named action as this session", async () => {
+    await createPasskeyStepUpRequest("synthetic-token", "view_pay");
     expect(authApiFetch).toHaveBeenCalledWith(
       "/auth/passkeys/step-up/requests",
       expect.anything(),
@@ -63,8 +63,8 @@ describe("passkey step-up requests", () => {
     );
   });
 
-  it("redeems the request by its id", () => {
-    redeemPasskeyStepUp("synthetic-token", "request-1");
+  it("redeems the request by its id", async () => {
+    await redeemPasskeyStepUp("synthetic-token", "request-1");
     expect(authApiFetch).toHaveBeenCalledWith(
       "/auth/passkeys/step-up/redeem",
       expect.anything(),

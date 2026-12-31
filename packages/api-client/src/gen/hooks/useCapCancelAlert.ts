@@ -12,12 +12,12 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { capCancelAlert } from "../clients/capCancelAlert.js";
 import type { ApiError } from "../models/ApiError.js";
-import type { CapAlertAction } from "../models/CapAlertAction.js";
 import type { CapAlertPublic } from "../models/CapAlertPublic.js";
+import type { CapWithdrawAction } from "../models/CapWithdrawAction.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type CapCancelAlertOptions = {
-  body: CapAlertAction;
+  body: CapWithdrawAction;
   path: {
     alert_id: string;
   };

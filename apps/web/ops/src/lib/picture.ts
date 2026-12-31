@@ -1,4 +1,10 @@
 import type { OpsPicture, PictureSection } from "@barrelsgd/api-client";
+import type { PublicWarningsRead } from "@/lib/public-warnings";
+
+/** What the Now view polls: the picture of the API, and the public warnings beside it. */
+export interface ScreenPicture extends OpsPicture {
+  public_warnings?: PublicWarningsRead;
+}
 
 /** Section keys, as the API names them (`opspicture/service.py` SECTIONS). */
 export const WARNINGS_SECTION = "aviationmet";
@@ -33,14 +39,43 @@ export function newestFirst<T extends { occurred_at: string }>(
   );
 }
 
-/** Wall-clock time in the viewer's zone; "unknown time" for a bad value. */
+/** Grenada wall-clock time, or "unknown time" for a bad value. */
 export function formatTime(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "unknown time";
   return date.toLocaleTimeString("en-GB", {
+    timeZone: "America/Grenada",
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+const OFFSET_MS = 4 * 60 * 60 * 1000;
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "June",
+  "July",
+  "Aug",
+  "Sept",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+/**
+ * "Thu 24 Dec, 18:00" in Grenada (UTC-4 all year), or "unknown time". Written out
+ * here, because the server and the browser can spell a formatted day differently.
+ */
+export function formatDayTime(iso: string): string {
+  const local = new Date(Date.parse(iso) - OFFSET_MS);
+  if (Number.isNaN(local.getTime())) return "unknown time";
+  const day = `${DAYS[local.getUTCDay()]} ${local.getUTCDate()} ${MONTHS[local.getUTCMonth()]}`;
+  return `${day}, ${local.toISOString().slice(11, 16)}`;
 }
 
 /**
@@ -48,7 +83,7 @@ export function formatTime(iso: string): string {
  * every title and id, so entry text never reaches the wall browser. Real
  * separation also needs a wall-only account without `opslog.entries.read`.
  */
-export function redactForWall(picture: OpsPicture): OpsPicture {
+export function redactForWall<T extends OpsPicture>(picture: T): T {
   return {
     ...picture,
     sections: picture.sections.map((section) =>

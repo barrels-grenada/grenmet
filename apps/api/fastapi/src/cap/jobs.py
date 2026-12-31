@@ -17,8 +17,10 @@ logger = logging.getLogger(__name__)
 
 @monitored(schedule="*/5 * * * *", checkin_margin=5, max_runtime=5)
 async def expire_cap_alerts(ctx: dict[str, Any]) -> int:
-    """Expire published CAP warnings whose every info block has ended (idempotent)."""
+    """Expire published CAP warnings whose every info block has ended (idempotent),
+    then queue a redraw of any picture that still shows an old state."""
     from src.cap import expiry
+    from src.cap.publish import pictures
     from src.database import async_session_factory
 
     async with async_session_factory() as session:
@@ -32,6 +34,13 @@ async def expire_cap_alerts(ctx: dict[str, Any]) -> int:
         await operational_metrics.record_job(
             ctx.get("redis"), "expire_cap_alerts", str(ctx.get("job_id", "")), True
         )
+        try:
+            await pictures.queue_stale_pictures(session=session)
+        except Exception as exc:  # pictures never fail the expiry that was done
+            logger.exception(
+                "CAP stale picture check failed",
+                extra={"error_type": type(exc).__name__},
+            )
         return result
 
 

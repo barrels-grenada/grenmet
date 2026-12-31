@@ -8,6 +8,10 @@ import {
   generateNonce,
   noTransformCacheControl,
 } from "@barrelsgd/ui/lib/content-security-policy";
+import {
+  fullPageOnlyResponse,
+  isClientFetch,
+} from "@barrelsgd/ui/lib/full-page-only";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import {
@@ -18,6 +22,8 @@ import {
 } from "@/lib/auth-config";
 import { capDeskDestination, isCapPortalPath } from "@/lib/cap-desk-paths";
 import { env, getCapDeskUrl } from "@/lib/env";
+import { PAGE_ACCOUNT_HEADER } from "@/lib/page-account";
+import { isWriteMethod, PAGE_OUT_OF_DATE } from "@/lib/request-guards";
 
 /** Request header the proxy sets so server layouts know where to return to. */
 export const RETURN_TO_HEADER = "x-return-to";
@@ -26,6 +32,7 @@ const PUBLIC_PATHS = [
   "/signin",
   "/api",
   "/auth/start",
+  "/auth/lock",
   "/auth/callback",
   "/auth/logout",
   "/auth/logout-all",
@@ -97,36 +104,19 @@ export function proxy(request: NextRequest) {
 }
 
 /**
- * True when Next's router (not a browser navigation) is asking: the `RSC`
- * header (soft navigation, prefetch) or the `_rsc` query parameter.
- */
-function isClientFetch(request: NextRequest): boolean {
-  return request.headers.has("rsc") || request.nextUrl.searchParams.has("_rsc");
-}
-
-/**
  * A client fetch of an address that ends in a redirect to another origin
  * (auth.barrels.gd, or the CAP desk for the retired /cap pages) gets a plain, non-RSC
  * answer. Next's router then loads the address as a full page, so the
  * cross-origin hop is a navigation and connect-src never sees it. Same fix as
  * bookings (#2611); GRENMET-PRODUCTION-1S, #2348.
  */
-function fullPageOnly(request: NextRequest, path: string): NextResponse | null {
+function fullPageOnly(request: NextRequest, path: string): Response | null {
   const crossOrigin =
     (path === "/signin" &&
       request.nextUrl.searchParams.get("sign_in") !== "expired") ||
     path === "/auth/start" ||
     capDeskDestination(path, getCapDeskUrl()) !== null;
-  if (!(crossOrigin && isClientFetch(request))) {
-    return null;
-  }
-  return new NextResponse("Load this address as a full page.", {
-    status: 200,
-    headers: {
-      "Cache-Control": "no-store",
-      "Content-Type": "text/plain; charset=utf-8",
-    },
-  });
+  return crossOrigin && isClientFetch(request) ? fullPageOnlyResponse() : null;
 }
 
 /**
@@ -147,7 +137,7 @@ function rewriteToApi(request: NextRequest, target: URL): NextResponse {
   return NextResponse.rewrite(target, { request: { headers } });
 }
 
-function route(request: NextRequest, requestHeaders: Headers): NextResponse {
+function route(request: NextRequest, requestHeaders: Headers): Response {
   const { pathname, search } = request.nextUrl;
   const path = pathname === "" ? "/" : pathname;
   const fullPage = fullPageOnly(request, path);
@@ -171,7 +161,9 @@ function route(request: NextRequest, requestHeaders: Headers): NextResponse {
     });
   }
 
-  // Runtime routing only: FastAPI validates cookies and CSRF. This avoids
+  // Runtime routing only: FastAPI validates cookies and CSRF. The page compares its
+  // account with the session that gives the CSRF token (`namedWriteHeaders`) and names
+  // it here. 409, because the forms show the reason of a 409. This avoids
   // baking environment-specific API hosts into the standalone build.
   let upstreamPath: string | null = null;
   if (path === "/_backend/browser-session")
@@ -183,6 +175,11 @@ function route(request: NextRequest, requestHeaders: Headers): NextResponse {
     upstreamPath = `/wxwatch/${path.slice("/_backend/wxwatch/".length)}`;
   }
   if (upstreamPath) {
+    if (
+      isWriteMethod(request.method) &&
+      !request.headers.get(PAGE_ACCOUNT_HEADER)
+    )
+      return NextResponse.json({ detail: PAGE_OUT_OF_DATE }, { status: 409 });
     const target = new URL(
       `${getAuthApiPrefix()}${upstreamPath}`,
       getAuthApiBaseUrl()
@@ -198,6 +195,12 @@ function route(request: NextRequest, requestHeaders: Headers): NextResponse {
   if (path === "/signin") {
     if (request.nextUrl.searchParams.get("sign_in") === "expired") {
       return NextResponse.next({ request: { headers: requestHeaders } });
+    }
+    // A session that is locked, not over, is unlocked there instead.
+    if (sessionToken) {
+      return NextResponse.redirect(
+        new URL(`/auth/start${request.nextUrl.search}`, request.url)
+      );
     }
     return startAppSignIn(getAuthConfig(), request);
   }

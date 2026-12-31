@@ -115,6 +115,34 @@ async def test_the_queue_refuses_a_page_too_large_for_the_database(
     assert last.json()["data"] == []
 
 
+@pytest.mark.parametrize(
+    ("first", "last", "shown"),
+    [
+        ("Asha", "Example", "Asha Example"),
+        ("asha.example", "Example", "Example"),
+        ("asha.example", "", "Unnamed"),
+    ],
+)
+async def test_a_case_names_its_owner_by_the_shared_rule(
+    async_client: httpx.AsyncClient,
+    events_db: SessionFactory,
+    db_async: AsyncSession,
+    first: str,
+    last: str,
+    shown: str,
+) -> None:
+    _ = events_db
+    owner, created = await _request_organiser(db_async, "Named Crew")
+    owner.first_name, owner.last_name = first, last
+    await db_async.commit()
+    moderator = await user_with_role(db_async, "events-moderator")
+    case = await async_client.get(
+        f"{ADMIN}/{created['organisation_id']}", headers=headers_for(moderator)
+    )
+    assert case.status_code == 200, case.text
+    assert [person["name"] for person in case.json()["owners"]] == [shown]
+
+
 async def test_moderator_reads_but_cannot_decide(
     async_client: httpx.AsyncClient, events_db: SessionFactory, db_async: AsyncSession
 ) -> None:

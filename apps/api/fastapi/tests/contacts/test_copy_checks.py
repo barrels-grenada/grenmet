@@ -12,6 +12,7 @@ def test_bookings_and_events_register_their_copy_checks() -> None:
     assert {check.name for check in references.copy_checks()} == {
         "booking_rows",
         "booking_event_rows",
+        "deposit_audit_rows",
         "order_rows",
     }
 

@@ -14,7 +14,8 @@ import logging
 import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, BackgroundTasks, Body, Depends, Request, status
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, Request, Response, status
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import (
     app_service,
@@ -23,6 +24,7 @@ from src.auth import (
     dob,
     email_change,
     password_add,
+    personal_export,
     service,
     step_up,
     terms,
@@ -52,6 +54,8 @@ from src.auth.schemas import (
     AddPassword,
     EmailChangeCodeRequest,
     GrenadaAddress,
+    PersonalExportFile,
+    PersonalExportRequest,
     UpdatePassword,
     UserCreate,
     UserDeleteMe,
@@ -156,7 +160,7 @@ async def create_user(
     user = await service.get_user_by_email(session=session, email=user_in.email)
     if user:
         raise AppException(ERROR_USER_EXISTS, 400)
-    await breached_passwords.refuse_if_breached(user_in.password)
+    await breached_passwords.refuse_if_breached(user_in.password, session=session)
     user = await service.create_user(session=session, user_create=user_in)
     if email_settings.EMAILS_ENABLED and user_in.email:
         # Send after the reply: the account is already committed, so a mail
@@ -172,6 +176,7 @@ async def _deliver_welcome_email(*, email_to: str) -> None:
         )
         await run_send(
             send_email,
+            kind="broadcast",
             email_to=email_to,
             subject=email_data.subject,
             html_content=email_data.html_content,
@@ -724,6 +729,10 @@ async def add_password_me(
             "model": ApiError,
             "description": "Current password incorrect or new password unchanged",
         },
+        status.HTTP_409_CONFLICT: {
+            "model": ApiError,
+            "description": "The password was changed meanwhile (during the breach check); sign in again",
+        },
         status.HTTP_429_TOO_MANY_REQUESTS: {
             "model": RateLimitedBody,
             "description": "Too many attempts; try again later",
@@ -800,6 +809,13 @@ async def request_staff_access(
                 "(`code: recent_sign_in_required`: sign in again)"
             ),
         },
+        status.HTTP_503_SERVICE_UNAVAILABLE: {
+            "model": ApiError,
+            "description": (
+                "The daily reminders are being written, and nothing was deleted: try "
+                "again after `Retry-After` seconds"
+            ),
+        },
     },
 )
 async def delete_user_me(
@@ -818,6 +834,85 @@ async def delete_user_me(
         erase_business_contacts=payload.erase_business_contacts,
     )
     return Message(message=SUCCESS_USER_DELETED)
+
+
+@router.post(
+    "/me/export",
+    summary="Download your data",
+    description=(
+        "What the Barrels products hold about the signed-in person, made when "
+        "asked and sent as a file to save (`Content-Disposition: attachment`, "
+        "`Cache-Control: no-store`). `format` is `json` (the default) or `html` "
+        "(one plain page). A token limited to another app is refused; an ordinary "
+        "sign-in is not. No copy is stored and no link is made. A security notice by "
+        "mail tells the person that a download was made, without its content. The file "
+        "names what it does not hold, why, and whom to ask. Rows found through an "
+        "email address or a business's contact record are limited: no contact forms, "
+        "no text typed with a booking, only confirmed mailing lists, and bookings, "
+        "waiting lists and choices only from the time the business's record was linked "
+        "to the account, or that were claimed, and only the names of mailing lists. "
+        "Needs a recent "
+        "sign-in, as deleting the account does: otherwise 403 with "
+        "`code: recent_sign_in_required` in the body. At most five downloads in 24 "
+        "hours per account; the next gets 429 with `Retry-After`. A deleted account "
+        "has no file (404). One audit line records that a download was made and in "
+        "which format, never its content."
+    ),
+    response_class=Response,
+    responses={
+        status.HTTP_200_OK: {
+            "description": "The file",
+            "model": PersonalExportFile,
+            "content": {"text/html": {"schema": {"type": "string"}}},
+        },
+        status.HTTP_403_FORBIDDEN: {
+            "model": ApiError,
+            "description": "The sign-in is more than 10 minutes old (`code: recent_sign_in_required`: sign in again)",
+        },
+        status.HTTP_404_NOT_FOUND: {
+            "model": ApiError,
+            "description": "The account was deleted",
+        },
+        status.HTTP_429_TOO_MANY_REQUESTS: {
+            "model": RateLimitedBody,
+            "description": "Five downloads in 24 hours are made; try again later",
+        },
+    },
+)
+async def download_my_data(
+    *,
+    session: SessionDep,
+    current_user: OwnAccountUser,
+    token: TokenDep,
+    payload: Annotated[PersonalExportRequest, Body()] = PersonalExportRequest(),
+) -> Response:
+    message = (
+        "For your safety, confirm it's you before downloading your data. "
+        "Downloading needs a sign-in or a confirmation from the last 10 minutes."
+    )
+    await require_recent_sign_in(session, current_user, token, message=message)
+
+    async def still_signed_in(locked: AsyncSession, user: User) -> None:
+        await require_recent_sign_in(
+            locked, user, token, message=message, read_again=True
+        )
+
+    download = await personal_export.make_download(
+        session,
+        user=current_user,
+        file_format=payload.format,
+        still_signed_in=still_signed_in,
+    )
+    await session.commit()
+    return Response(
+        content=download.content,
+        media_type=download.media_type,
+        headers={
+            "Content-Disposition": f'attachment; filename="{download.filename}"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.post(
@@ -981,7 +1076,7 @@ async def update_user(
             raise AppException(ERROR_USER_EXISTS, 409)
     if "password" in user_in.model_fields_set and user_in.password:
         # Before any change in this request, so a refused password changes nothing.
-        await breached_passwords.refuse_if_breached(user_in.password)
+        await breached_passwords.refuse_if_breached(user_in.password, session=session)
     if "is_superuser" in user_in.model_fields_set:
         if user_in.is_superuser is None:
             raise AppException("is_superuser must be true or false", 422)
@@ -1008,6 +1103,13 @@ async def update_user(
         status.HTTP_409_CONFLICT: {
             "model": ApiError,
             "description": "Would leave no active superuser",
+        },
+        status.HTTP_503_SERVICE_UNAVAILABLE: {
+            "model": ApiError,
+            "description": (
+                "The daily reminders are being written, and nothing was deleted: try "
+                "again after `Retry-After` seconds"
+            ),
         },
     },
 )

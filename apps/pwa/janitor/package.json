@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "pwa-kit-copy-zxing && next dev --turbopack --port 3061",
-    "build": "pwa-kit-copy-zxing && next build && pwa-kit-pages-headers && pwa-kit-staging-gate",
+    "build": "pwa-kit-copy-zxing && next build && pwa-kit-pages-headers && pwa-kit-staging-gate && pwa-kit-service-worker",
     "lint": "biome lint .",
     "lint:fix": "biome lint --write .",
     "format": "biome format --write .",

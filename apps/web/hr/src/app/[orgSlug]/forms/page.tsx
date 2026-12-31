@@ -28,15 +28,15 @@ export default async function FormsPage({ params }: Props) {
   const { organisation, organisations } = gate;
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}
         title="HR forms"
       >
         <p className="text-muted-foreground text-sm">
-          Fill in a form, submit it and print the signed copy. These forms open
-          in GMS Admin, which checks your access again.
+          Fill in a form, sign it and send it. The signed copy is kept under My
+          signature.
         </p>
       </MyScreenHeader>
       <HubLinks

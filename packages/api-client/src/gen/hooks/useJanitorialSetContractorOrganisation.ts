@@ -14,6 +14,7 @@ import { janitorialSetContractorOrganisation } from "../clients/janitorialSetCon
 import type { ApiError } from "../models/ApiError.js";
 import type { ContractorOrganisationSet } from "../models/ContractorOrganisationSet.js";
 import type { JanitorialContractor } from "../models/JanitorialContractor.js";
+import type { StepUpRefusalBody } from "../models/StepUpRefusalBody.js";
 
 type JanitorialSetContractorOrganisationOptions = {
   body: ContractorOrganisationSet;
@@ -43,7 +44,7 @@ export function janitorialSetContractorOrganisationMutationOptions<
   return mutationOptions<
     JanitorialContractor,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetContractorOrganisationOptions,
     TContext
@@ -62,7 +63,7 @@ export function janitorialSetContractorOrganisationMutationOptions<
 
 /**
  * `PUT /api/v1/janitorial/contractors/{contractor_id}/organisation`
- * @description Sets the organisation that owns the contractor's uploads, which decides whose members can read its proof photos. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read. An unknown or inactive slug, or an organisation that does not have the Barrels Janitor app switched on, is 422; an organisation another contractor already uses is 409; once the contractor has any photo the organisation cannot change (409).
+ * @description Sets the organisation that owns the contractor's uploads, which decides whose members can read its proof photos. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read. An unknown or inactive slug, or an organisation that does not have the Barrels Janitor app switched on, is 422; an organisation another contractor already uses is 409; once the contractor has any photo the organisation cannot change (409). A superuser needs a fresh step-up on the console, GMS portal or Operations session (403 `step_up_required`; nothing is saved).
  * @summary Link a cleaning contractor to its organisation
  */
 export function useJanitorialSetContractorOrganisation<TContext>(
@@ -70,7 +71,7 @@ export function useJanitorialSetContractorOrganisation<TContext>(
     mutation?: UseMutationOptions<
       JanitorialContractor,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+        ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
       >,
       JanitorialSetContractorOrganisationOptions,
       TContext
@@ -100,7 +101,7 @@ export function useJanitorialSetContractorOrganisation<TContext>(
   ) as UseMutationOptions<
     JanitorialContractor,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetContractorOrganisationOptions,
     TContext
@@ -109,7 +110,7 @@ export function useJanitorialSetContractorOrganisation<TContext>(
   return useMutation<
     JanitorialContractor,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetContractorOrganisationOptions,
     TContext
@@ -123,7 +124,7 @@ export function useJanitorialSetContractorOrganisation<TContext>(
   ) as UseMutationResult<
     JanitorialContractor,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialSetContractorOrganisationOptions,
     TContext

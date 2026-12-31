@@ -8,6 +8,7 @@ import {
   movePeriodAction,
   saveAssignmentsAction,
 } from "@/app/[orgSlug]/roster/actions";
+import { AccountForm } from "@/components/account-form";
 import type { RosterPerson } from "@/lib/hr-roster-edit";
 import type { RosterEditState } from "@/lib/roster-edit-state";
 import { ROSTER_EDIT_IDLE } from "@/lib/roster-edit-state";
@@ -100,7 +101,11 @@ export function RosterEdit({
       <summary className="inline-flex min-h-11 cursor-pointer items-center px-4 font-medium">
         Edit shifts
       </summary>
-      <form action={action} className="grid max-w-md gap-3 px-4 pb-4">
+      <AccountForm
+        action={action}
+        className="grid max-w-md gap-3 px-4 pb-4"
+        state={state}
+      >
         <fieldset className="grid gap-2">
           <legend className="font-medium">People</legend>
           {people.map((person) => (
@@ -168,7 +173,7 @@ export function RosterEdit({
           </Button>
         </div>
         <Result state={state} />
-      </form>
+      </AccountForm>
     </details>
   );
 }
@@ -193,7 +198,7 @@ export function RosterMove({
   const label = move === "publish" ? "Publish roster" : "Close period";
 
   return (
-    <form action={action} className="grid max-w-md gap-3">
+    <AccountForm action={action} className="grid max-w-md gap-3" state={state}>
       {move === "publish" ? (
         <p className="text-muted-foreground text-sm">
           Publishing shows this roster to the staff on it and tells them. Later
@@ -213,6 +218,6 @@ export function RosterMove({
         </Button>
       </div>
       <Result state={state} />
-    </form>
+    </AccountForm>
   );
 }

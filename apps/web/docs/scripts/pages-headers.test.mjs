@@ -13,6 +13,8 @@ const baseText = readFileSync(
 );
 const PERMISSIONS_POLICY = /headers\.permissionsPolicy=([^"]+)"/u;
 const STS_SUBDOMAINS = /headers\.stsIncludeSubdomains=true/u;
+const OPENER_POLICY =
+  /customResponseHeaders\.Cross-Origin-Opener-Policy=([^"]+)"/u;
 const STS_SECONDS = /headers\.stsSeconds=31536000/u;
 const DSN = "https://examplekey@sentry.example.test/42";
 const REPORT_URI_PATTERN =
@@ -40,7 +42,7 @@ test("the policy lets the browser reach the feedback API", () => {
   assert.match(policy, STAGING_CONNECT);
 });
 
-test("the Sentry DSN adds report-uri, the reporting endpoint and the ingest origin", () => {
+test("a Sentry DSN adds the ingest origin and no report address (#2348)", () => {
   const reporting = contentSecurityPolicyHeaders({
     app: "docs",
     dsn: DSN,
@@ -53,17 +55,13 @@ test("the Sentry DSN adds report-uri, the reporting endpoint and the ingest orig
     line.startsWith("  Content-Security-Policy-Report-Only:")
   );
   assert.equal(policyLines.length, 1);
-  assert.match(policyLines[0] ?? "", REPORT_URI_PATTERN);
+  assert.doesNotMatch(policyLines[0] ?? "", REPORT_URI_PATTERN);
   assert.match(policyLines[0] ?? "", CONNECT_SENTRY_PATTERN);
-  assert.ok(
-    lines.some((line) =>
-      line.startsWith("  Reporting-Endpoints: csp-endpoint=")
-    )
-  );
+  assert.ok(!lines.some((line) => line.includes("Reporting-Endpoints")));
   assert.ok(lines.includes("  X-Frame-Options: DENY"));
 });
 
-test("docs, Signal and MBIA send the same HSTS and Permissions-Policy as Traefik", () => {
+test("docs, Signal and MBIA send the same HSTS, opener and permissions policy as Traefik", () => {
   const compose = readFileSync(
     new URL(
       "../../../../infra/docker/docker-compose.deploy.yml",
@@ -73,6 +71,8 @@ test("docs, Signal and MBIA send the same HSTS and Permissions-Policy as Traefik
   );
   const policy = compose.match(PERMISSIONS_POLICY)?.[1];
   assert.ok(policy?.includes("usb=()"));
+  const openerPolicy = compose.match(OPENER_POLICY)?.[1];
+  assert.ok(openerPolicy);
   assert.match(compose, STS_SUBDOMAINS);
   assert.match(compose, STS_SECONDS);
   for (const app of ["docs", "signal", "mbia"]) {
@@ -83,6 +83,10 @@ test("docs, Signal and MBIA send the same HSTS and Permissions-Policy as Traefik
     assert.ok(
       lines.includes(`  Permissions-Policy: ${policy}`),
       `${app} Permissions-Policy`
+    );
+    assert.ok(
+      lines.includes(`  Cross-Origin-Opener-Policy: ${openerPolicy}`),
+      `${app} Cross-Origin-Opener-Policy`
     );
     assert.ok(
       lines.includes(

@@ -6,11 +6,15 @@ session but every access token already issued kept working until it expired.
 
 import httpx
 import pytest
+from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth import sessions
+from src.auth.config import auth_settings
 from src.auth.schemas import UserCreate
 from src.auth.service import create_user, set_password
 from src.config import settings
+from tests.auth.test_app_handoff import CLIENT_SECRET, _start, _state
 from tests.utils.utils import random_email, random_lower_string
 
 BASE = f"{settings.API_V1_STR}/auth"
@@ -83,6 +87,69 @@ async def test_password_change_ends_existing_tokens(
     tokens = await _sign_in(async_client, user.email)
     await set_password(session=db_async, user=user, new_password="a-new-password-1")
     assert await _me(async_client, tokens["access"]) == 401
+
+
+@pytest.mark.asyncio
+async def test_password_change_preserves_current_session_and_revokes_others(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        auth_settings, "EVENTS_SSO_CLIENT_SECRET", SecretStr(CLIENT_SECRET)
+    )
+    user = await _account(db_async)
+    current = await _sign_in(async_client, user.email)
+    other = await _sign_in(async_client, user.email)
+    unrelated = await _account(db_async)
+    separate = await _sign_in(async_client, unrelated.email)
+    handoff = await _start(async_client, other["session"], _state())
+    assert handoff.status_code == 200, handoff.text
+
+    response = await async_client.patch(
+        f"{BASE}/users/me/password",
+        headers={"Authorization": f"Bearer {current['access']}"},
+        json={"new_password": "a-new-password-1"},
+    )
+    assert response.status_code == 200, response.text
+
+    revoked = await sessions.get_session_by_secret(
+        session=db_async, session_secret=other["session"]
+    )
+    assert revoked is not None
+    assert revoked.revoked_at is not None
+    assert revoked.updated_at == revoked.revoked_at
+    assert await _me(async_client, current["access"]) == 200
+    assert await _me(async_client, other["access"]) == 401
+    assert await _me(async_client, separate["access"]) == 200
+    refresh = await async_client.post(
+        f"{BASE}/sessions/refresh", json={"session_token": other["session"]}
+    )
+    assert refresh.status_code == 401, refresh.text
+    refused = await _start(async_client, other["session"], _state())
+    assert refused.status_code == 401, refused.text
+
+
+@pytest.mark.asyncio
+async def test_revoked_session_cannot_exchange_or_refresh(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await _account(db_async)
+    tokens = await _sign_in(async_client, user.email)
+    body = {"session_token": tokens["session"]}
+    exchanged = await async_client.post(f"{BASE}/sessions/access-token", json=body)
+    assert exchanged.status_code == 200, exchanged.text
+
+    await set_password(session=db_async, user=user, new_password="a-new-password-1")
+
+    row = await sessions.get_session_by_secret(
+        session=db_async, session_secret=tokens["session"]
+    )
+    assert row is not None
+    assert row.revoked_at is not None
+    for endpoint in ("access-token", "refresh"):
+        response = await async_client.post(f"{BASE}/sessions/{endpoint}", json=body)
+        assert response.status_code == 401, response.text
 
 
 @pytest.mark.asyncio

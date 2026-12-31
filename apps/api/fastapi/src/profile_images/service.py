@@ -5,7 +5,7 @@ Rows live in ``public.user_image`` (``src.auth.models.UserImage``, one per user;
 ``userimage`` table from the baseline migration is unused and left alone.
 
 Owner decisions (2026-11-13): a person uploads and replaces their own photo, with
-no approval step; HR (``hr.employment.manage`` over that person) and superusers
+no approval step; HR (``hr.profile_photo.remove`` over that person) and superusers
 may remove one. A photo is visible to its owner, superusers and signed-in people
 who share an organisation with the owner: an active membership of the same
 platform organisation, or active employment in the same HR organisation.
@@ -145,7 +145,15 @@ async def _point_row_at(
     A new row is inserted, or the existing one is locked before it is repointed,
     so the replaced files are always known. If the row disappears between the
     two steps (a concurrent removal), the insert is tried again.
+
+    The account lock comes first, as account deletion takes it: a photo saved while the
+    deletion ran is refused (409), and the uploaded files are cleaned up as for any
+    save that did not finish.
     """
+
+    from src.organisations import grants
+
+    await grants.refuse_deleted_account(session, user_id)
     for _ in range(2):
         now = utc_now()
         inserted = await session.scalar(
@@ -250,7 +258,7 @@ async def remove_for_staff(
         session=session,
         current_user=current_user,
         target_user_id=user_id,
-        permission_key="hr.employment.manage",
+        permission_key="hr.profile_photo.remove",
     )
     if not allowed:
         raise ProfileImageForbiddenError()

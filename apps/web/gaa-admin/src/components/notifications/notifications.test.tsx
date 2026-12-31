@@ -4,7 +4,16 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import type { ReactNode } from "react";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { toast } from "sonner";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { NotificationBell } from "./notification-bell";
 import { NotificationPreferences } from "./notification-preferences";
 
@@ -84,6 +93,30 @@ describe("NotificationBell", () => {
     fireEvent.click(await screen.findByText(unreadItem.title));
 
     await waitFor(() => expect(marked).toEqual(["n1"]));
+  });
+
+  it("says so when the notifications could not be marked as read", async () => {
+    const failed = vi.spyOn(toast, "error");
+    server.use(
+      http.post(`${BASE}/api/v1/notifications/read-all`, () =>
+        HttpResponse.error()
+      )
+    );
+    wrap(<NotificationBell />);
+
+    fireEvent.click(await screen.findByRole("button", { name: BELL_UNREAD }));
+    const readAll = await screen.findByRole("button", {
+      name: "Mark all read",
+    });
+    fireEvent.click(readAll);
+
+    await waitFor(() =>
+      expect(failed).toHaveBeenCalledWith(
+        "The notifications could not be marked as read. Try again."
+      )
+    );
+    expect(readAll).toBeEnabled();
+    failed.mockRestore();
   });
 });
 

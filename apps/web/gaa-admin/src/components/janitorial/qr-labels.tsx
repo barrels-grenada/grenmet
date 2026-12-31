@@ -5,6 +5,7 @@ import { Printer } from "lucide-react";
 import { Paper } from "@/components/document/paper";
 import { PrintDocument } from "@/components/document/print-document";
 import type { QrMatrix } from "@/lib/janitorial/qr";
+import { countOf } from "@/lib/janitorial/today";
 
 export interface AreaLabel {
   buildingName: string;
@@ -90,8 +91,13 @@ export function QrLabelSheet({ labels }: { labels: AreaLabel[] }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-muted-foreground text-sm">
-          {labels.length} labels on {Math.ceil(labels.length / LABELS_PER_PAGE)}{" "}
-          Letter pages. Stick each label where cleaners enter the area.
+          {countOf(labels.length, "label", "labels")} on{" "}
+          {countOf(
+            Math.ceil(labels.length / LABELS_PER_PAGE),
+            "Letter page",
+            "Letter pages"
+          )}
+          . Stick each label where cleaners enter the area.
         </p>
         <Button
           disabled={labels.length === 0}
@@ -102,9 +108,17 @@ export function QrLabelSheet({ labels }: { labels: AreaLabel[] }) {
           Print labels
         </Button>
       </div>
-      <div className="bg-muted space-y-6 overflow-x-auto rounded-xl border p-6">
-        <Pages labels={labels} />
-      </div>
+      {/* The labels as printed, laid out for the screen; paper is wider than a phone. */}
+      <ul
+        aria-label="Labels"
+        className="font-document grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
+      >
+        {labels.map((label) => (
+          <li className="grid h-60 bg-white text-zinc-900" key={label.id}>
+            <Label label={label} />
+          </li>
+        ))}
+      </ul>
       <PrintDocument>
         <Pages labels={labels} />
       </PrintDocument>

@@ -8,7 +8,11 @@ interface Props {
 }
 export async function generateMetadata({ params }: Props) {
   const { year, month, day } = await params;
-  return { title: forecastDayTitle(`${year}-${month}-${day}`) };
+  const title = forecastDayTitle(`${year}-${month}-${day}`);
+  return {
+    title,
+    description: `${title} for Grenada: sky, temperature, rain, wind and seas.`,
+  };
 }
 /** A dated day: the hero with that day's tab and panel selected, then the home sections. */
 export default async function ForecastDayPage({ params }: Props) {

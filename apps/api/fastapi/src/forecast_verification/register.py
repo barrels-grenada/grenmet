@@ -16,7 +16,7 @@ DOMAIN = Domain(
     # forecast_verification code).
     registrations=("src.forecast_verification.monitoring_feed",),
     jobs=(
-        # Scores the last week against approved observations, 06:20 UTC (02:20 Grenada).
+        # Scores the last 100 days against approved observations, 06:20 UTC (02:20 Grenada).
         WorkerJob(
             "src.forecast_verification.jobs:score_forecasts",
             cron={"hour": {6}, "minute": {20}},
@@ -37,7 +37,7 @@ DOMAIN = Domain(
     permissions=(
         PermissionDef(
             "gaa-admin.forecast-verification.read",
-            "Forecast verification: read the daily scores and summary of published forecasts against approved MBIA observations",
+            "Forecast verification: read the daily scores and summary of published forecasts against approved MBIA observations, and the scores of the organisation's TAFs",
             binding="organisation",
             entitlement="gaa-admin",
         ),

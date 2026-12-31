@@ -25,6 +25,7 @@ const { decideGate, getSectionGate, getStaffGate, requireGate } = await import(
 const staffer = {
   email: "owner@barrels.gd",
   full_name: "Owner",
+  id: "a1",
   is_active: true,
   is_superuser: true,
 };
@@ -38,6 +39,7 @@ describe("decideGate", () => {
       name: "Owner",
       isSuperuser: true,
       keys: [],
+      userId: "a1",
     });
   });
 
@@ -53,6 +55,7 @@ describe("decideGate", () => {
     expect(decideGate({ ...staffer, is_superuser: false }, "token")).toEqual({
       status: "refused",
       email: "owner@barrels.gd",
+      userId: "a1",
     });
   });
 

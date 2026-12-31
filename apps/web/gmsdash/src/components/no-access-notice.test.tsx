@@ -4,9 +4,9 @@ import { NoOrganisationNotice } from "@/components/no-access-notice";
 
 const NOT_A_MEMBER = /You are not a member of an organisation yet/u;
 const ENABLE = /enable the dashboard/u;
-const ASK_OWNER = /Ask an owner or admin of your organisation/u;
+const ASK = /Ask to join your organisation first/u;
 
-it("says the person is not in an organisation, and who can invite them", () => {
+it("says the person is not in an organisation, and where to ask", () => {
   render(<NoOrganisationNotice />);
   expect(
     screen.getByRole("heading", {
@@ -15,11 +15,16 @@ it("says the person is not in an organisation, and who can invite them", () => {
     })
   ).toBeInTheDocument();
   expect(screen.getByText(NOT_A_MEMBER)).toBeInTheDocument();
-  expect(screen.getByText(ASK_OWNER)).toBeInTheDocument();
+  expect(screen.getByText(ASK)).toBeInTheDocument();
+  expect(
+    screen.getByRole("link", { name: "Ask to join your organisation" })
+  ).toHaveAttribute(
+    "href",
+    expect.stringContaining("/organisations/join?app=gmsdash")
+  );
 });
 
 it("does not offer the enable-the-dashboard request, which only fits an organisation without access", () => {
   render(<NoOrganisationNotice />);
   expect(screen.queryByText(ENABLE)).toBeNull();
-  expect(screen.queryByRole("link")).toBeNull();
 });

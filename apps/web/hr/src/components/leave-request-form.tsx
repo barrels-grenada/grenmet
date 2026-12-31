@@ -1,14 +1,16 @@
 "use client";
 
-import type { LeaveType } from "@barrelsgd/api-client";
+import type { LeaveRequestPublic, LeaveType } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import type { Route } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import type { FormEvent, ReactNode } from "react";
-import { useActionState, useId, useState } from "react";
+import { useId, useState } from "react";
 import { requestLeaveAction } from "@/app/[orgSlug]/me/leave/actions";
+import { AccountForm } from "@/components/account-form";
+import { DoneMessage } from "@/components/done-message";
 import type { LeaveRequestState } from "@/lib/leave-request-state";
 import {
   checkLeaveDates,
@@ -17,6 +19,7 @@ import {
   NOTE_MAX_LENGTH,
 } from "@/lib/leave-request-state";
 import { codeLabel } from "@/lib/my-record-format";
+import { useKeptForm } from "@/lib/use-kept-form";
 
 /** The person's saved signature, as the page read it. */
 export type SignatureChoice =
@@ -45,6 +48,7 @@ export function LeaveRequestForm({
   departmentName,
   noteRequiredTypes,
   orgSlug,
+  request,
   signature,
   signatureHref,
 }: {
@@ -53,17 +57,21 @@ export function LeaveRequestForm({
   /** Leave types that need a reason, from the API (`leave_note_required_types`). */
   noteRequiredTypes: readonly LeaveType[];
   orgSlug: string;
+  /** The returned or unsent request that is changed; absent for a new one. */
+  request?: LeaveRequestPublic;
   signature: SignatureChoice;
-  /** The portal screen where a signature is saved; absent when not configured. */
+  /** The screen where the person saves a signature. */
   signatureHref?: string;
 }) {
   const id = useId();
-  const [state, action, pending] = useActionState<LeaveRequestState, FormData>(
+  const { form, pending, state } = useKeptForm<LeaveRequestState>(
     requestLeaveAction.bind(null, orgSlug),
     LEAVE_REQUEST_IDLE
   );
-  const [leaveType, setLeaveType] = useState("");
-  const [start, setStart] = useState("");
+  const [leaveType, setLeaveType] = useState<string>(request?.leave_type ?? "");
+  const [start, setStart] = useState(request?.start_date ?? "");
+  const givenDays = request ? String(Number(request.days_requested)) : "";
+  const [days, setDays] = useState(givenDays);
   const [dateProblem, setDateProblem] = useState<string | null>(null);
   const noteRequired = noteRequiredTypes.includes(leaveType as LeaveType);
 
@@ -73,7 +81,7 @@ export function LeaveRequestForm({
         <h2 className="text-lg font-semibold" id={`${id}-done`}>
           Request sent
         </h2>
-        <p role="status">{state.message}</p>
+        <DoneMessage>{state.message}</DoneMessage>
         <Link
           className="inline-flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline"
           href={`/${orgSlug}/me/leave` as Route}
@@ -82,6 +90,11 @@ export function LeaveRequestForm({
         </Link>
       </section>
     );
+  }
+
+  /** Days that were counted for the earlier dates are counted again. */
+  function datesChanged() {
+    setDays((now) => (now === givenDays ? "" : now));
   }
 
   function checkDates(event: FormEvent<HTMLFormElement>) {
@@ -93,6 +106,8 @@ export function LeaveRequestForm({
     setDateProblem(problem);
     if (problem) {
       event.preventDefault();
+    } else {
+      form.onSubmit(event);
     }
   }
 
@@ -100,12 +115,20 @@ export function LeaveRequestForm({
     dateProblem ?? (state.status === "error" ? state.message : "");
 
   return (
-    <form
-      action={action}
+    <AccountForm
+      action={form.action}
       aria-describedby={message ? `${id}-message` : undefined}
       className="grid max-w-md gap-4"
       onSubmit={checkDates}
+      ref={form.ref}
+      state={state}
     >
+      {request ? (
+        <>
+          <input name="request_id" type="hidden" value={request.id} />
+          <input name="shown_at" type="hidden" value={request.updated_at} />
+        </>
+      ) : null}
       <div className="space-y-1">
         <p className="text-sm font-medium">Department</p>
         <p>{departmentName}</p>
@@ -121,7 +144,10 @@ export function LeaveRequestForm({
           value={leaveType}
         >
           <option value="">Choose a leave type</option>
-          {FORM_LEAVE_TYPES.map((type) => (
+          {(request && !FORM_LEAVE_TYPES.includes(request.leave_type)
+            ? [request.leave_type, ...FORM_LEAVE_TYPES]
+            : FORM_LEAVE_TYPES
+          ).map((type) => (
             <option key={type} value={type}>
               {codeLabel(type)}
             </option>
@@ -132,9 +158,14 @@ export function LeaveRequestForm({
         <label className="grid gap-1" htmlFor={`${id}-start`}>
           First day
           <Input
+            className="min-h-11"
+            defaultValue={request?.start_date}
             id={`${id}-start`}
             name="start_date"
-            onChange={(event) => setStart(event.target.value)}
+            onChange={(event) => {
+              setStart(event.target.value);
+              datesChanged();
+            }}
             required
             type="date"
           />
@@ -142,9 +173,12 @@ export function LeaveRequestForm({
         <label className="grid gap-1" htmlFor={`${id}-end`}>
           Last day
           <Input
+            className="min-h-11"
+            defaultValue={request?.end_date}
             id={`${id}-end`}
             min={start || undefined}
             name="end_date"
+            onChange={datesChanged}
             required
             type="date"
           />
@@ -154,12 +188,15 @@ export function LeaveRequestForm({
         Days requested (optional)
         <Input
           aria-describedby={`${id}-days-hint`}
+          className="min-h-11"
           id={`${id}-days`}
           inputMode="decimal"
           min="0.5"
           name="days_requested"
+          onChange={(event) => setDays(event.target.value)}
           step="0.5"
           type="number"
+          value={days}
         />
       </label>
       <p className="text-muted-foreground -mt-3 text-sm" id={`${id}-days-hint`}>
@@ -171,6 +208,7 @@ export function LeaveRequestForm({
         <textarea
           aria-describedby={`${id}-note-hint`}
           className={`${FIELD_CLASS} py-2`}
+          defaultValue={request?.reason ?? undefined}
           id={`${id}-note`}
           maxLength={NOTE_MAX_LENGTH}
           name="note"
@@ -183,10 +221,19 @@ export function LeaveRequestForm({
           ? "Enter the jury summons reference."
           : "Needed for jury duty and other leave."}
       </p>
+      {request ? (
+        <p className="text-sm">
+          Choose your co-approvers again. The approval starts over.
+        </p>
+      ) : null}
       <CoApproverField choices={coApprovers} id={id} />
       <SignatureField href={signatureHref} id={id} signature={signature} />
       <div>
-        <Button disabled={pending || signature.state !== "saved"} type="submit">
+        <Button
+          className="min-h-11"
+          disabled={signature.state !== "saved"}
+          type="submit"
+        >
           {pending ? "Sending…" : "Sign and send leave request"}
         </Button>
       </div>
@@ -195,11 +242,11 @@ export function LeaveRequestForm({
           {message}
         </p>
       ) : null}
-    </form>
+    </AccountForm>
   );
 }
 
-function CoApproverField({
+export function CoApproverField({
   choices,
   id,
 }: {
@@ -229,7 +276,7 @@ function CoApproverField({
     );
   } else {
     body = (
-      <div className="grid max-h-64 gap-1 overflow-y-auto rounded-md border p-2">
+      <div className="grid max-h-64 gap-1 overflow-x-hidden overflow-y-auto rounded-md border p-2">
         {choices.choices.map((choice) => (
           <label
             className="flex min-h-11 items-center gap-3 rounded-md px-2"
@@ -237,13 +284,13 @@ function CoApproverField({
             key={choice.userId}
           >
             <input
-              className="size-4"
+              className="size-4 shrink-0"
               id={`${id}-co-${choice.userId}`}
               name="co_approver_user_ids"
               type="checkbox"
               value={choice.userId}
             />
-            {choice.name}
+            <span className="min-w-0 wrap-anywhere">{choice.name}</span>
           </label>
         ))}
       </div>
@@ -286,16 +333,16 @@ export function SignatureField({
       <div className="space-y-1">
         <p className="text-sm font-medium">Signature</p>
         <p className="text-muted-foreground text-sm">
-          Save your signature before you send this {subject}.{" "}
+          You need a saved signature to send this {subject}.{" "}
           {href ? (
             <a
-              className="font-medium underline-offset-4 hover:underline"
+              className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline"
               href={href}
             >
-              Save it in your staff portal profile
+              Save your signature
             </a>
           ) : (
-            "Save it in your staff portal profile."
+            "You can save it under My signature."
           )}
         </p>
       </div>

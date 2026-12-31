@@ -361,6 +361,10 @@ def _capture_weasyprint_html(monkeypatch) -> list[str]:
     class CapturingHTML:
         def __init__(self, *, string: str, **_: object) -> None:
             captured.append(string)
+            self.pages = [None]
+
+        def render(self):
+            return self
 
         def write_pdf(self) -> bytes:
             return b"%PDF-captured"

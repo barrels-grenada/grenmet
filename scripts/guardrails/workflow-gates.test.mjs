@@ -76,11 +76,16 @@ function webResults(selected = true) {
     ])
   );
 }
-function runWeb(results) {
+function runWeb(results, event = "pull_request") {
   return spawnSync(process.execPath, ["--input-type=module"], {
+    encoding: "utf8",
     input: webGate,
-    env: { ...process.env, RESULTS: JSON.stringify(results) },
-  }).status;
+    env: {
+      ...process.env,
+      GITHUB_EVENT_NAME: event,
+      RESULTS: JSON.stringify(results),
+    },
+  });
 }
 
 const RISK_JOB_NAME = /^ {4}name: Apply risk tier$/mu;
@@ -90,26 +95,60 @@ const MERGE_GROUP_TRIGGER = /^\s*merge_group:/mu;
 const ARMED_CHECK = /armed: !queued && Boolean\(pull\.autoMergeRequest\)/u;
 const DISABLE_AUTO = /--disable-auto/u;
 
-test("web gate accepts intentional empty selection, rejects unexpected skips and failures", () => {
-  assert.equal(runWeb(webResults()), 0);
+test("cancelled dependency explains recovery", () => {
+  const jobs = webResults();
+  jobs.biome.result = "cancelled";
+  jobs["type-check"].result = "cancelled";
+  const { status, stdout } = runWeb(jobs);
+  assert.equal(status, 1);
+  for (const name of ["biome", "type-check"]) {
+    const annotation = stdout
+      .split("\n")
+      .find((line) => line.startsWith(`::error::${name} was cancelled.`));
+    assert.ok(annotation?.includes("Wait for any active PR run"));
+    assert.ok(annotation.includes("rerun all jobs in the latest PR run"));
+  }
+  const push = runWeb(jobs, "push");
+  assert.equal(push.status, 1);
+  assert.ok(push.stdout.includes("::error::biome was cancelled."));
+  assert.ok(!push.stdout.includes("PR run"));
+});
+
+test("lint failure has no cancellation advice", () => {
+  const jobs = webResults();
+  jobs.biome.result = "failure";
+  const { status, stdout, stderr } = runWeb(jobs);
+  assert.equal(status, 1);
+  assert.equal(stderr.trim(), "biome: failure");
+  assert.equal(stdout, "");
+});
+
+test("intentional skips still pass", () => {
+  assert.equal(runWeb(webResults()).status, 0);
   const omitted = webResults(false);
   omitted["container-smoke"].result = "skipped";
   omitted["weather-images"].result = "skipped";
   for (const name of ["tests", "gaa-admin-tests", "storage-integration"])
     omitted[name].result = "skipped";
-  assert.equal(runWeb(omitted), 0);
-  const failedUnselected = structuredClone(omitted);
-  failedUnselected.tests.result = "failure";
-  assert.notEqual(runWeb(failedUnselected), 0);
+  const { status, stdout, stderr } = runWeb(omitted);
+  assert.equal(status, 0);
+  assert.equal(stdout + stderr, "");
+});
+
+test("web gate rejects unexpected skips and failures", () => {
+  const omitted = webResults(false);
+  omitted.tests.result = "failure";
+  assert.notEqual(runWeb(omitted).status, 0);
+  omitted.tests.result = "skipped";
+  omitted["image-selection"].result = "failure";
+  assert.notEqual(runWeb(omitted).status, 0);
   for (const name of Object.keys(webResults())) {
     for (const result of ["failure", "cancelled", "skipped"]) {
       const jobs = webResults();
       jobs[name].result = result;
-      assert.notEqual(runWeb(jobs), 0, `${name}: ${result}`);
+      assert.notEqual(runWeb(jobs).status, 0, `${name}: ${result}`);
     }
   }
-  omitted["image-selection"].result = "failure";
-  assert.notEqual(runWeb(omitted), 0);
 });
 
 test("API gate permits only intentionally omitted checks", () => {

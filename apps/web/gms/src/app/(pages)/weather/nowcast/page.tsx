@@ -1,5 +1,4 @@
 import { PageHeader } from "@/components/page-header";
-import { ImageryFrame } from "@/components/pages/imagery-frame";
 import { PageSection } from "@/components/pages/page-section";
 import { PlaceholderNotice } from "@/components/pages/placeholder-notice";
 import { Prose } from "@/components/pages/prose";
@@ -23,12 +22,6 @@ export default function NowcastPage() {
           label: "current conditions at MBIA",
         }}
       />
-      <PageSection>
-        <ImageryFrame
-          caption="Short-range model output — model not yet connected"
-          label="Nowcast rainfall and wind fields will appear here once the short-range model is connected."
-        />
-      </PageSection>
       <PageSection heading="What a nowcast is for">
         <Prose
           paragraphs={[

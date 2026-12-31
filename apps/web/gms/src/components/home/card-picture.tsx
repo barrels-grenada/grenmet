@@ -1,10 +1,11 @@
 import type { LucideIcon } from "lucide-react";
 import Image from "next/image";
 import { isOptimizableImage } from "@/lib/cms";
-import type { CardPicture } from "@/lib/desk-feed";
+import type { CardPicture } from "@/lib/stock-pictures";
 import { cn } from "@/lib/utils";
 
-const AREA = "relative aspect-[16/9] overflow-hidden rounded-lg";
+const AREA =
+  "relative aspect-[5/2] overflow-hidden sm:aspect-[16/9] rounded-lg";
 
 /**
  * A card's picture with its credit line under it, always. Without a picture the
@@ -50,7 +51,11 @@ export function CardPictureArea({
           unoptimized={!isOptimizableImage(picture.src)}
         />
       </span>
-      <figcaption className="text-caption text-gm-text-muted leading-caption">
+      {/* One line on phones; the full credit is on hover. */}
+      <figcaption
+        className="text-caption text-gm-text-muted leading-caption max-sm:truncate"
+        title={picture.credit ?? undefined}
+      >
         {picture.credit}
       </figcaption>
     </figure>

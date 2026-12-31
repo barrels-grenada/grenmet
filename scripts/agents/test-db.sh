@@ -23,7 +23,7 @@ case "$NAME" in
   *) echo "test-db: refusing container name '$NAME': it must end in -test" >&2; exit 2 ;;
 esac
 # Same pinned image as infra/docker/docker-compose.yml.
-IMAGE="postgis/postgis:18-3.7@sha256:d15ce49573815bae77db4299ef43571efe5cb334eb9002a761492b6ce3f21269"
+IMAGE="postgis/postgis:18-3.7@sha256:7ef5be7f9886f2e5d47862ab9beb1f69e773e72d0148efaf77354784ed532142"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 PASSWORD="changethis"
 

@@ -40,7 +40,7 @@ export default function NightSkyPage() {
             {
               name: "Sunrise, sunset and moon",
               href: "/weather/sun-and-sky",
-              description: "Sun times, twilight and moon phase",
+              description: "Sun times and day length for seven days",
             },
             {
               name: "Saharan dust",

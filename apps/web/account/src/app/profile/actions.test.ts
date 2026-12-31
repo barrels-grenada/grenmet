@@ -55,6 +55,7 @@ const PHONE_SENTENCE =
 
 function form(fields: Record<string, string>): FormData {
   const data = new FormData();
+  data.set("account", "11111111-1111-4111-8111-111111111111");
   for (const [key, value] of Object.entries(fields)) data.set(key, value);
   return data;
 }
@@ -64,6 +65,52 @@ beforeEach(() => {
   reportError.mockClear();
   revalidatePath.mockClear();
   redirect.mockClear();
+});
+
+describe("the newsletter box of the first step", () => {
+  const TICKED = {
+    first_name: "Kezia",
+    last_name: "",
+    newsletter: "on",
+    onboarding: "1",
+  };
+  const calls = () => authApiFetch.mock.calls.map((call) => call[1]);
+
+  it("joins the newsletter after the name is saved", async () => {
+    authApiFetch.mockResolvedValue({});
+    await expect(saveNameAction(NAME_START, form(TICKED))).rejects.toThrow(
+      "REDIRECT /welcome?step=preferred"
+    );
+    expect(calls()).toEqual([
+      "/auth/users/me/profile",
+      "/auth/users/me/newsletter",
+    ]);
+    expect(authApiFetch.mock.calls[1]?.[3]).toMatchObject({
+      body: { opt_in: true },
+    });
+  });
+
+  it("changes nothing when it is not ticked, or on another page", async () => {
+    authApiFetch.mockResolvedValue({});
+    const { newsletter: _, ...unticked } = TICKED;
+    const { onboarding: __, ...elsewhere } = TICKED;
+    for (const fields of [unticked, elsewhere]) {
+      await expect(
+        saveNameAction(NAME_START, form(fields as Record<string, string>))
+      ).rejects.toThrow("REDIRECT");
+    }
+    expect(calls()).not.toContain("/auth/users/me/newsletter");
+  });
+
+  it("goes on when only the newsletter fails", async () => {
+    authApiFetch
+      .mockResolvedValueOnce({})
+      .mockRejectedValueOnce(new Error("down"));
+    await expect(saveNameAction(NAME_START, form(TICKED))).rejects.toThrow(
+      "REDIRECT /welcome?step=preferred"
+    );
+    expect(reportError).toHaveBeenCalledOnce();
+  });
 });
 
 describe("onboarding steps (#3427)", () => {
@@ -636,5 +683,23 @@ describe("saveDateOfBirthAction", () => {
       "Your date of birth could not be saved. Try again."
     );
     expect(JSON.stringify(reportError.mock.calls)).not.toContain("1990");
+  });
+});
+
+describe.each([
+  ["22222222-2222-4222-8222-222222222222", "another account is signed in now"],
+  ["", "this page is out of date"],
+])("a page of %j", (account, why) => {
+  const start = { fieldErrors: {}, formError: null, values: {} as never };
+  it.each([
+    ["names", saveNameAction, { first_name: "Kezia" }],
+    ["preferred name", savePreferredNameAction, { preferred_name: "Kez" }],
+    ["phone", savePhoneAction, { phone: "+14734401234" }],
+    ["address", saveAddressAction, { intent: "remove" }],
+    ["birth date", saveDateOfBirthAction, { date_of_birth: "1990-05-17" }],
+  ])("saves no %s", async (_name, save, fields) => {
+    const state = await save(start, form({ ...fields, account }));
+    expect(state.formError).toContain(`Nothing was changed: ${why}`);
+    expect(authApiFetch).not.toHaveBeenCalled();
   });
 });

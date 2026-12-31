@@ -37,6 +37,23 @@ export const staffAddInputSchema = z.object({
    */
   role_ids: z.array(z.uuid()).max(10).optional(),
   /**
+   * Organisation Wide Role Ids
+   * Those of `role_ids` that the page showed with `wider_than_department` for this job. Superuser only, and refused with a 409 when the job does not suggest them that way. Left out, such a role works in the department.
+   */
+  organisation_wide_role_ids: z.array(z.uuid()).max(10).optional(),
+  /**
+   * Suggestions Revision
+   */
+  suggestions_revision: z
+    .union([z.string().max(64), z.null().nullable()])
+    .optional(),
+  /**
+   * Suggested Role Ids
+   */
+  suggested_role_ids: z
+    .union([z.array(z.uuid()).max(10), z.null().nullable()])
+    .optional(),
+  /**
    * First Name
    */
   first_name: z.union([z.string().max(100), z.null().nullable()]).optional(),
@@ -44,4 +61,11 @@ export const staffAddInputSchema = z.object({
    * Last Name
    */
   last_name: z.union([z.string().max(100), z.null().nullable()]).optional(),
+  /**
+   * Expected Version
+   * Optional: the version of the person's row the page showed (a known person only). When it has changed since, the answer is 409.
+   */
+  expected_version: z
+    .union([z.string().max(64), z.null().nullable()])
+    .optional(),
 });

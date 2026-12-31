@@ -17,6 +17,25 @@ describe("ChannelHealth", () => {
     expect(list).toHaveTextContent("2 of the last 9 failed");
   });
 
+  it("links a chip that has somewhere to go", () => {
+    render(
+      <ChannelHealth
+        chips={[
+          {
+            href: "/desk/alerts/abc",
+            label: "Delivery jobs: 1 of the last 2 failed",
+            tone: "bad",
+          },
+        ]}
+      />
+    );
+    expect(
+      screen.getByRole("link", {
+        name: "Delivery jobs: 1 of the last 2 failed",
+      })
+    ).toHaveAttribute("href", "/desk/alerts/abc");
+  });
+
   it("an unreadable status is not an all-clear", () => {
     render(<ChannelHealth chips={null} />);
     expect(screen.getByRole("status")).toHaveTextContent(

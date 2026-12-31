@@ -181,12 +181,9 @@ def test_sso_fields_cover_every_registered_app() -> None:
         name for name in AuthConfig.model_fields if name.endswith("_SSO_CLIENT_SECRET")
     }
     assert set(SSO_CLIENT_SECRET_FIELDS.values()) == fields
-    # Browser-only apps (no client secret): Printix and Shop Keeper.
-    sso_capable = {
-        app.key
-        for app in all_apps()
-        if app.key not in {"ticketing", "shopkeeper", "salesbus", "janitor"}
-    }
+    # A public client (a phone app) has no server to keep a secret. The list of them is
+    # pinned in tests/auth/test_public_client_email_code_switch.py.
+    sso_capable = {app.key for app in all_apps() if not app.public_client}
     assert set(SSO_CLIENT_SECRET_FIELDS) == sso_capable
 
 
@@ -343,7 +340,7 @@ def test_restore_drill_api_environment_passes_the_startup_check(
     """scripts/production/restore-drill.py runs ``uvicorn src.main:app`` with
     ENVIRONMENT=production; its container settings must satisfy the API check."""
     drill = _load_restore_drill()
-    postgres = SimpleNamespace(password="drill-test-database-value-01")
+    postgres = SimpleNamespace(password="drill-test-database-value-01", owners={})
     api = drill.ApiUnderTest(
         "unused-image", postgres, list(drill.API_DATABASE_VARIABLES.values()), "app"
     )
@@ -358,3 +355,37 @@ def test_restore_drill_api_environment_passes_the_startup_check(
     settings = Settings(_env_file=None)
     auth = AuthConfig(_env_file=None)
     check_api_secrets(settings, auth)
+
+
+def test_rehearsal_environment_starts_prestart_without_api_secrets(
+    tmp_path: Path,
+) -> None:
+    """A rehearsal gives the image prestart's settings only; its programs must load."""
+    drill = _load_restore_drill()
+    postgres = SimpleNamespace(password="drill-test-database-value-01", owners={})
+    rehearsal = drill.Rehearsal(
+        "unused-image", postgres, list(drill.API_DATABASE_VARIABLES.values()), "app"
+    )
+    plain, secret = rehearsal._environment()
+    environment = {**plain, **secret}
+    assert not [name for name in environment if name.endswith("_CLIENT_SECRET")]
+    keep = ("PATH", "HOME", "LANG", "UV_PROJECT_ENVIRONMENT")
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import src.operations.rollback_preflight, src.operations.schema_release\n"
+            "import scripts.seed_auth_catalogue, scripts.check_onboarding\n",
+        ],
+        cwd=tmp_path,
+        env={
+            **{key: os.environ[key] for key in keep if key in os.environ},
+            "PYTHONPATH": str(API_ROOT),
+            **environment,
+        },
+        capture_output=True,
+        text=True,
+        timeout=180,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr

@@ -153,6 +153,19 @@ function apiFileTargets(file, testFiles) {
   return API_TEST.test(rest) ? [rest] : [];
 }
 
+// Tests that read every route, table or permission of the whole server, so a
+// change in any domain can fail them. The tests of the changed domain do not
+// include them: from 24 to 27 December 2026 each of these failed in CI only.
+const API_CODE = /^(?:src|alembic)\/.+\.py$/u;
+export const WHOLE_SERVER_TESTS = [
+  "tests/notifications/test_named_people.py",
+  "tests/test_cross_tenant_access.py",
+  "tests/test_no_outside_calls_in_transaction_guard.py",
+  "tests/test_openapi_contract.py",
+  "tests/test_permission_key_single_action.py",
+  "tests/test_schema_health.py",
+];
+
 // Pytest targets for changed API files; an empty list means the full suite,
 // because shared modules, conftest and dependencies affect every domain.
 function apiPytestTargets(apiFiles, testFiles) {
@@ -195,20 +208,28 @@ function apiChecks(files, testFiles, { workers = 1, full = false } = {}) {
   const checks = [apiLintCheck()];
   // --full runs everything, including the fuzz suite that local runs skip.
   const targets = full ? [] : apiPytestTargets(apiFiles, testFiles);
-  if (targets) {
+  const pytest = (name, paths) => {
     const parallel =
       workers > 1 ? ["-n", String(workers), "--dist", "load"] : [];
-    const fuzz = full || targets.includes(FUZZ_TEST) ? WITH_FUZZ : [];
-    const pytest = [UV_RUN, "pytest", "-q", ...parallel, ...fuzz, ...targets];
+    const fuzz = full || paths.includes(FUZZ_TEST) ? WITH_FUZZ : [];
+    const run = [UV_RUN, "pytest", "-q", ...parallel, ...fuzz, ...paths];
     checks.push(
       check(
-        "api tests",
+        name,
         API_ENV,
-        ["bash", "-c", `${API_SYNC} && ${pytest.join(" ")}`],
+        ["bash", "-c", `${API_SYNC} && ${run.join(" ")}`],
         API
       )
     );
-  }
+  };
+  if (targets) pytest("api tests", targets);
+  // An empty target list is the whole suite, which already holds these.
+  const wholeSuite = targets?.length === 0;
+  if (
+    !wholeSuite &&
+    apiFiles.some((file) => API_CODE.test(file.slice(API.length)))
+  )
+    pytest("api whole-server rules", WHOLE_SERVER_TESTS);
   return checks;
 }
 
@@ -335,7 +356,12 @@ function main() {
     const result = spawnSync(check.command, check.args, {
       cwd: join(root, check.cwd ?? ""),
       stdio: "inherit",
-      env: { ...process.env, TURBO_SCM_BASE: options.base },
+      env: {
+        ...process.env,
+        // This command is the deliberate local run (tests/broad_run.py).
+        BROAD_API_TESTS: process.env.BROAD_API_TESTS || "verify:changed",
+        TURBO_SCM_BASE: options.base,
+      },
     });
     results.push({
       name: check.name,

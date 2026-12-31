@@ -1,3 +1,4 @@
+import { NOT_SENT, NotSentError } from "@barrelsgd/ui/lib/not-sent";
 import { describe, expect, it } from "vitest";
 import {
   preferenceErrorMessage,
@@ -12,6 +13,7 @@ describe("preferenceErrorMessage", () => {
       preferenceErrorMessage({ status: 400, data: { detail: "secret-key" } })
     ).toBe("That notification cannot be turned off.");
     expect(preferenceErrorMessage({ status: 429 })).toContain("Wait a minute");
+    expect(preferenceErrorMessage(new NotSentError())).toBe(NOT_SENT);
     expect(preferenceErrorMessage(new Error("boom"))).toBe(
       "Your choice could not be saved. Try again."
     );

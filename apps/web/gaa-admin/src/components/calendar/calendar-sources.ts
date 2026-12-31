@@ -75,7 +75,7 @@ const EVENT_KIND_COLOR: Record<string, string> = {
   MEETING: "var(--gm-blue)",
   TRAINING: "var(--gm-sky)",
   INSPECTION: "var(--gm-risk-amber)",
-  VISIT: "var(--gm-lime)",
+  VISIT: "color-mix(in srgb, var(--gm-sky) 50%, var(--gm-navy))",
   MAINTENANCE: "var(--gm-risk-grey)",
   OBSERVANCE: "var(--gm-risk-green)",
   DEADLINE: "var(--gm-risk-red)",
@@ -119,14 +119,14 @@ export function toEventLayer(events: CalendarEventPublic[]): CalendarEvent[] {
 /**
  * Shift colours, keyed by code and falling back to category.
  *
- * Only existing `--gm-*` tokens: the four work shifts run sky -> blue -> lime ->
+ * Only existing `--gm-*` tokens: the four work shifts run sky -> blue -> deep blue ->
  * navy across the day, leave is the risk green/amber pair, and off-duty is the
  * neutral grey. No new design tokens, no hardcoded colour values.
  */
 const CODE_COLOR: Record<string, string> = {
   M: "var(--gm-sky)",
   D: "var(--gm-blue)",
-  E: "var(--gm-lime)",
+  E: "color-mix(in srgb, var(--gm-blue) 50%, var(--gm-navy))",
   N: "var(--gm-navy)",
   O: "var(--gm-risk-grey)",
   V: "var(--gm-risk-green)",

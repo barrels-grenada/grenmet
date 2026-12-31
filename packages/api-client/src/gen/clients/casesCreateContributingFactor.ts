@@ -11,6 +11,7 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { CaseConflictPublic } from "../models/CaseConflictPublic.js";
 import type { ContributingFactorCreate } from "../models/ContributingFactorCreate.js";
 import type { ContributingFactorPublic } from "../models/ContributingFactorPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -21,7 +22,7 @@ type CasesCreateContributingFactorResponses = {
   "401": ApiError;
   "403": ApiError;
   "404": ApiError;
-  "409": ApiError;
+  "409": CaseConflictPublic;
   "422": ValidationErrorResponse;
 };
 

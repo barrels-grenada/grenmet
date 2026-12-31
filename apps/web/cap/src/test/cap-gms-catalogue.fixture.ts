@@ -55,7 +55,6 @@ export const gmsCatalogueFixture: GmsCataloguePublic = {
       label: "Marine and coastal",
       categories: ["Met"],
       events: [
-        "Small Craft Advisory",
         "Rough Seas",
         "Hazardous Swell",
         "High Surf Advisory",
@@ -468,11 +467,6 @@ export const gmsCatalogueFixture: GmsCataloguePublic = {
     {
       key: "Warning",
       label: "Warning",
-      needs_colour: true,
-    },
-    {
-      key: "Advisory",
-      label: "Small Craft Advisory",
       needs_colour: true,
     },
   ],

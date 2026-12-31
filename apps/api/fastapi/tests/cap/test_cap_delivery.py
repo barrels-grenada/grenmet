@@ -96,6 +96,7 @@ async def test_lists_each_channel_with_status_attempts_and_error_class(
         "push",
         "webhooks",
         "social",
+        "map",
         "wis2box",
     ]
     assert channels["public_feed"].status == "succeeded"

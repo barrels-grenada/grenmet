@@ -13,7 +13,7 @@ export default function PlannedLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="mx-auto max-w-6xl px-4 pb-12 sm:px-6 xl:px-8">
+    <div className="ui-column pb-12">
       <SiteBreadcrumbs />
       <PageTransition>{children}</PageTransition>
     </div>

@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   clear: vi.fn(),
   logoutAll: vi.fn(),
+  accountId: vi.fn(),
   read: vi.fn(),
   report: vi.fn(),
   sameOrigin: vi.fn(),
@@ -17,6 +18,7 @@ vi.mock("@barrelsgd/auth/server", async (importOriginal) => ({
   clearSessionCookieOnResponse: mocks.clear,
   logoutAllSessions: mocks.logoutAll,
   readSessionCookie: mocks.read,
+  sessionAccountId: mocks.accountId,
 }));
 vi.mock("@/lib/auth-config", () => ({
   getAuthConfig: () => ({ sessionCookieName: "account_session" }),
@@ -26,8 +28,8 @@ vi.mock("@/lib/request-guards", () => ({ isSameOrigin: mocks.sameOrigin }));
 
 import { POST } from "./route";
 
-function request(returnTo?: string): Request {
-  const body = new URLSearchParams();
+function request(returnTo?: string, account = "ann"): Request {
+  const body = new URLSearchParams({ account });
   if (returnTo !== undefined) body.set("returnTo", returnTo);
   return new Request(
     "https://account.barrels.test/auth/reauth?returnTo=/evil",
@@ -46,6 +48,7 @@ function returnPathOf(response: Response): string | null {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.read.mockResolvedValue("session-token");
+  mocks.accountId.mockResolvedValue("ann");
   mocks.logoutAll.mockResolvedValue(undefined);
   mocks.sameOrigin.mockReturnValue(true);
 });
@@ -60,7 +63,7 @@ describe("POST /auth/reauth", () => {
       if (failure) mocks.logoutAll.mockRejectedValue(failure);
       const response = await POST(
         new Request("https://0.0.0.0:3018/auth/reauth", {
-          body: new URLSearchParams(),
+          body: new URLSearchParams({ account: "ann" }),
           headers: { host: "account.barrels.test" },
           method: "POST",
         })
@@ -86,6 +89,8 @@ describe("POST /auth/reauth", () => {
     expect(location.pathname).toBe("/auth/start");
     // A fixed return path: the request's own query is ignored.
     expect(location.searchParams.get("returnTo")).toBe("/delete-account");
+    // Auth asks when somebody else is signed in there.
+    expect(location.searchParams.get("account")).toBe("ann");
     expect(mocks.logoutAll).toHaveBeenCalledWith(
       expect.anything(),
       "session-token"
@@ -108,7 +113,7 @@ describe("POST /auth/reauth", () => {
     expect(mocks.clear).toHaveBeenCalledTimes(1);
   });
 
-  it.each(["/notifications", "/security", "/delete-account"])(
+  it.each(["/notifications", "/security", "/delete-account", "/your-data"])(
     "comes back to %s, a page that may ask for a fresh sign-in",
     async (path) => {
       // Staff whose session lacks the authenticator check (#2366): every
@@ -161,6 +166,38 @@ describe("POST /auth/reauth", () => {
     expect(mocks.clear).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ["another account is signed in now", "ben"],
+    ["the form names no account", ""],
+  ])("ends nothing and says so when %s", async (_, account) => {
+    const response = await POST(request("/security", account));
+    expect(response.status).toBe(303);
+    const location = new URL(response.headers.get("location") ?? "");
+    expect(location.pathname).toBe("/security");
+    expect(location.searchParams.get("notice")).toBe("account-changed");
+    expect(mocks.logoutAll).not.toHaveBeenCalled();
+    expect(mocks.clear).not.toHaveBeenCalled();
+    expect(mocks.report).not.toHaveBeenCalled();
+  });
+
+  it("restarts sign-in without a sign-out when the session has ended", async () => {
+    mocks.accountId.mockResolvedValue(null);
+    const response = await POST(request("/security"));
+    const location = new URL(response.headers.get("location") ?? "");
+    expect(location.pathname).toBe("/auth/start");
+    expect(mocks.logoutAll).not.toHaveBeenCalled();
+    expect(mocks.clear).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the session when the auth service can't say who is signed in", async () => {
+    mocks.accountId.mockRejectedValue(new AuthApiError(503, "Unavailable"));
+    const response = await POST(request("/security"));
+    const location = new URL(response.headers.get("location") ?? "");
+    expect(location.searchParams.get("notice")).toBe("sign-out-failed");
+    expect(mocks.logoutAll).not.toHaveBeenCalled();
+    expect(mocks.clear).not.toHaveBeenCalled();
+  });
+
   it("falls back to the delete page for a body that is not a form", async () => {
     const response = await POST(
       new Request("https://account.barrels.test/auth/reauth", {
@@ -170,7 +207,11 @@ describe("POST /auth/reauth", () => {
       })
     );
     expect(response.status).toBe(303);
-    expect(returnPathOf(response)).toBe("/delete-account");
+    const location = new URL(response.headers.get("location") ?? "");
+    expect(location.pathname).toBe("/delete-account");
+    // It names no account, so nothing ends.
+    expect(location.searchParams.get("notice")).toBe("account-changed");
+    expect(mocks.logoutAll).not.toHaveBeenCalled();
   });
 
   it("skips the API when there is no cookie", async () => {

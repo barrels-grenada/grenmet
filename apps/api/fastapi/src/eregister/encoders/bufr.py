@@ -47,6 +47,8 @@ PERCENT_TOLERANCE = 1.0
 # The CSV "precipitation" column is template descriptor #3# (the 6RRRtR group: amount for
 # the period), not the 1-hour (#1#) or 6-hour (#2#) totals.
 PRECIPITATION_KEY = "#3#totalPrecipitationOrTotalWaterEquivalent"
+# Groups 58 and 59: positive for a rise, negative for a fall.
+PRESSURE_CHANGE_24H_KEY = "24HourPressureChange"
 
 # ecCodes keys read back from the message (decoded with unpack).
 IDENTITY_KEYS = (
@@ -57,8 +59,10 @@ IDENTITY_KEYS = (
 )
 TIME_KEYS = ("year", "month", "day", "hour", "minute")
 VALUE_KEYS = (
+    "wetBulbTemperature",
     "nonCoordinatePressure",
     "pressureReducedToMeanSeaLevel",
+    PRESSURE_CHANGE_24H_KEY,
     "airTemperature",
     "dewpointTemperature",
     "relativeHumidity",
@@ -182,6 +186,7 @@ def compare(
     config: Wis2boxConfig,
     values: dict[str, Any],
     descriptors: tuple[int, ...],
+    update_sequence: int = 0,
 ) -> list[Check]:
     """Every element that the observation reports, against the decoded message."""
     series, issuer, number, local = config.WIS2BOX_WIGOS_ID.split("-", 3)
@@ -208,6 +213,27 @@ def compare(
             tuple(values["descriptors"]) == descriptors,
         ),
     ]
+    # FM 94 Section 1. Keep the digest of unchanged successful records stable.
+    if values.get("update_sequence") != update_sequence:
+        checks.append(
+            Check(
+                "update_sequence",
+                update_sequence,
+                values.get("update_sequence"),
+                0,
+                False,
+            )
+        )
+    if decoded.wet_bulb_k is not None or values.get("wetBulbTemperature") is not None:
+        checks.append(
+            _numeric(
+                "wet_bulb_k",
+                "wetBulbTemperature",
+                decoded.wet_bulb_k,
+                values,
+                TEMPERATURE_TOLERANCE_K,
+            )
+        )
     identity = (int(series), int(issuer), int(number), int(local))
     for key, expected in zip(IDENTITY_KEYS, identity, strict=True):
         actual = values.get(key)
@@ -241,6 +267,13 @@ def compare(
                 "msl_pressure_pa",
                 "pressureReducedToMeanSeaLevel",
                 decoded.mean_sea_level_pressure_pa,
+                values,
+                PRESSURE_TOLERANCE_PA,
+            ),
+            _numeric(
+                "pressure_change_24h_pa",
+                PRESSURE_CHANGE_24H_KEY,
+                decoded.pressure_change_24h_pa,
                 values,
                 PRESSURE_TOLERANCE_PA,
             ),
@@ -395,6 +428,7 @@ def record_for_row(
         config=wis2box_settings,
         values=values,
         descriptors=descriptors,
+        update_sequence=int(row["update_sequence_number"]),
     )
     errors = [_describe(check) for check in checks if not check.ok]
     return {

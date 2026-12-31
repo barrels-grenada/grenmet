@@ -3,9 +3,15 @@ import {
   generateNonce,
   noTransformCacheControl,
 } from "@barrelsgd/ui/lib/content-security-policy";
+import {
+  fullPageOnlyResponse,
+  isClientFetch,
+} from "@barrelsgd/ui/lib/full-page-only";
+import { bodyTooLargeResponse } from "@barrelsgd/ui/lib/request-body-limit";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { env } from "@/env";
+import { bodyLimitFor } from "@/lib/body-limit";
 
 /**
  * Every page is for a signed-in staff member, so the HR app is closed by
@@ -25,7 +31,17 @@ const HANDLER_PATHS: ReadonlySet<string> = new Set([
   "/api/health",
 ]);
 
+/**
+ * Pages among the route handlers under `/auth/`: a page of its own at the top would
+ * take the address of an organisation with that name.
+ */
+const AUTH_PAGES: ReadonlySet<string> = new Set([
+  "/auth/not-done",
+  "/auth/unlock",
+]);
+
 function isHandlerPath(pathname: string): boolean {
+  if (AUTH_PAGES.has(pathname)) return false;
   return (
     HANDLER_PATHS.has(pathname) ||
     PUBLIC_PREFIXES.some((p) => pathname.startsWith(p))
@@ -79,13 +95,37 @@ export function proxy(request: NextRequest) {
 
 function route(request: NextRequest, requestHeaders: Headers): NextResponse {
   const { pathname, search } = request.nextUrl;
+  // A router fetch of an address that ends at the sign-in host (another origin)
+  // gets a plain answer, so Next loads it as a full page: connect-src would
+  // block the redirect (#2348).
+  if (
+    isClientFetch(request) &&
+    (pathname === "/signin" || pathname === "/auth/start")
+  ) {
+    const plain = fullPageOnlyResponse();
+    return new NextResponse(plain.body, plain);
+  }
+  // Next.js has one body limit for every form (next.config.ts), so the smaller
+  // one is held here. The Worker also counts a body that states no length.
+  if (Number(request.headers.get("content-length")) > bodyLimitFor(pathname)) {
+    const refused = bodyTooLargeResponse();
+    return new NextResponse(refused.body, refused);
+  }
   if (isPublicPath(pathname)) {
     return NextResponse.next({ request: { headers: requestHeaders } });
   }
-  if (!request.cookies.get(env.HR_SESSION_COOKIE_NAME)?.value) {
+  // Next's own actions answer the open page themselves (`requirePageSession`): a visit
+  // of the sign-in page would lose what was typed on it.
+  const isAction =
+    request.method === "POST" && request.headers.has("next-action");
+  if (!(isAction || request.cookies.get(env.HR_SESSION_COOKIE_NAME)?.value)) {
     const signInUrl = new URL("/signin", request.url);
     signInUrl.searchParams.set("returnTo", `${pathname}${search}`);
-    return NextResponse.redirect(signInUrl);
+    // A plain form post becomes a visit of the sign-in page.
+    return NextResponse.redirect(
+      signInUrl,
+      request.method === "POST" ? 303 : 307
+    );
   }
   return NextResponse.next({ request: { headers: requestHeaders } });
 }

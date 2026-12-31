@@ -78,7 +78,8 @@ export function QmsMetricsPanel({ report }: { report: QmsMetrics }) {
                     {STATUS_LABEL[metric.status]}
                   </span>
                 </td>
-                <td className="px-3 py-2 align-top">
+                {/* Wide enough to read on a phone, where the table is moved sideways. */}
+                <td className="min-w-72 px-3 py-2 align-top">
                   {metric.scope}
                   {metric.unmeasured_reason ? (
                     <span className="text-muted-foreground block">

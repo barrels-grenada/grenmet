@@ -13,11 +13,15 @@ from collections.abc import (
     Iterator,
 )
 from datetime import timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING, NotRequired, Protocol, TypedDict
 from uuid import uuid4
 
 if TYPE_CHECKING:
     from tests.bookings.memory_code_store import MemoryCodeStore
+
+# Without it a release switch counts as off (src/feature_flags/service.py).
+os.environ.setdefault("ENVIRONMENT", "local")
 
 # --- Test database isolation -------------------------------------------------
 # Every test truncates all application tables between runs, so the suite MUST
@@ -45,6 +49,12 @@ from tests.database_target import (
 configure_database(os.environ)
 
 from src.feature_flags import service as feature_flag_service
+from tests.broad_run import (
+    names_few_tests,
+    refusal,
+    repeats_failures,
+    seconds_beyond_one_domain,
+)
 from tests.endpoint_ledger import register_if_requested as register_endpoint_ledger
 from tests.isolation import (
     is_ignored_sql,
@@ -145,7 +155,7 @@ from sqlalchemy.engine import URL, Engine
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email as email_module
-from src import operational_metrics
+from src import operational_metrics, recipients
 from src.auth import service as auth_service
 from src.auth.config import auth_settings
 from src.auth.models import User
@@ -153,6 +163,7 @@ from src.auth.schemas import UserCreate
 from src.auth.utils import create_access_token
 from src.config import settings
 from src.database import (
+    async_engine,
     async_session_factory,
     init_db_async,
 )
@@ -291,38 +302,59 @@ _APPEND_ONLY = (
     ("aviationmet.transmission", "transmission_append_only"),
     ("aviationmet.briefing", "briefing_retained"),
     ("aviationmet.sigmet_coordination", "sigmet_coordination_retained"),
+    ("aviationmet.shift_handover_removal", "shift_handover_removal_kept"),
+    ("aviationmet.shift_handover_acceptance", "shift_handover_acceptance_kept"),
+    ("aviationmet.shift_handover", "shift_handover_kept"),
+    ("aviationmet.sent_report", "sent_report_kept"),
+    ("aviationmet.found_report", "found_report_append_only"),
     ("audit_entry", "audit_entry_append_only"),
     ("baseline_audit", "baseline_audit_read_only"),
 )
-_clear_sql: str | None = None
+#: Tables emptied per transaction. A DELETE holds a lock on the table and on each of
+#: its indexes until commit: all tables at once held about 2,050 locks per worker.
+_CLEAR_CHUNK = 60
 
 
+@functools.cache
 def _clear_statement() -> str:
     """One server-side block that empties every table in dependency order.
 
-    Sending it as a single statement replaces 175 separate DELETE round trips.
-    Row deletes are kept on purpose: TRUNCATE recreates each table's files, and
-    with several workers the resulting checkpoint backlog stalled DROP DATABASE
+    Sending it as a single statement replaces 175 separate DELETE round trips. It
+    commits after every ``_CLEAR_CHUNK`` tables, so a worker never locks all of them
+    at once. Row deletes are kept on purpose: TRUNCATE recreates each table's files,
+    and with several workers the resulting checkpoint backlog stalled DROP DATABASE
     for minutes.
     """
-    global _clear_sql
-    if _clear_sql is None:
-        off = [f"ALTER TABLE {t} DISABLE TRIGGER {g};" for t, g in _APPEND_ONLY]
-        on = [f"ALTER TABLE {t} ENABLE TRIGGER {g};" for t, g in _APPEND_ONLY]
-        dialect = postgresql.dialect()
-        deletes = [
-            f"{table.delete().compile(dialect=dialect)};"
-            for table in reversed(Base.metadata.sorted_tables)
-            if table.fullname not in REFERENCE_TABLES
-        ]
-        _clear_sql = "DO $$ BEGIN\n" + "\n".join([*off, *deletes, *on]) + "\nEND $$;"
-    return _clear_sql
+    dialect = postgresql.dialect()
+    triggers = dict(_APPEND_ONLY)
+    tables = [
+        table
+        for table in reversed(Base.metadata.sorted_tables)
+        if table.fullname not in REFERENCE_TABLES
+    ]
+    lines: list[str] = []
+    for position, table in enumerate(tables, start=1):
+        name = table.fullname
+        delete = f"{table.delete().compile(dialect=dialect)};"
+        # A ledger's trigger is lifted and restored within one transaction.
+        if trigger := triggers.get(name):
+            delete = (
+                f"ALTER TABLE {name} DISABLE TRIGGER {trigger}; {delete}"
+                f" ALTER TABLE {name} ENABLE TRIGGER {trigger};"
+            )
+        lines.append(delete)
+        if position % _CLEAR_CHUNK == 0:
+            lines.append("COMMIT;")
+    return "DO $$ BEGIN\n" + "\n".join(lines) + "\nEND $$;"
 
 
 async def _clear_database_async(session: AsyncSession) -> None:
     """Clear app tables in dependency order so FK constraints are respected."""
     await session.rollback()
-    await session.execute(text(_clear_statement()))
+    # The block commits by itself, which needs a connection outside a transaction.
+    async with async_engine.connect() as connection:
+        await connection.execution_options(isolation_level="AUTOCOMMIT")
+        await connection.exec_driver_sql(_clear_statement())
     await _assert_categories_are_the_seed(session)
     await session.commit()
 
@@ -559,6 +591,10 @@ def _open_step_up_gate(
         require_holder_step_up,
         require_portal_holder_step_up,
     )
+    from src.janitorial.dependencies import (
+        require_access_step_up,
+        require_contractor_step_up,
+    )
 
     async def no_step_up(*_args: object, **_kwargs: object) -> None:
         return None
@@ -577,6 +613,8 @@ def _open_step_up_gate(
         else get_current_active_superuser
     )
     app.dependency_overrides[require_console_step_up] = open_console_gate
+    app.dependency_overrides[require_access_step_up] = open_console_gate
+    app.dependency_overrides[require_contractor_step_up] = open_console_gate
     # The keyed variant for routes that hold a global key (#3424): its key check stays.
     # Under ``mfa_step_up_gate`` a superuser keeps the authenticator and MFA-session
     # checks and only the step-up stamp is skipped.
@@ -603,6 +641,8 @@ def _open_step_up_gate(
     finally:
         app.dependency_overrides.pop(get_step_up_superuser, None)
         app.dependency_overrides.pop(require_console_step_up, None)
+        app.dependency_overrides.pop(require_access_step_up, None)
+        app.dependency_overrides.pop(require_contractor_step_up, None)
         app.dependency_overrides.pop(require_holder_step_up, None)
         app.dependency_overrides.pop(require_portal_holder_step_up, None)
 
@@ -730,7 +770,34 @@ class _ShardSelector:
         items[:] = kept
 
 
+def _stop_broad_run(config: pytest.Config) -> None:
+    """GitHub CI runs the broad suites, not a developer machine (tests/broad_run.py)."""
+    option = config.option
+    no_tests = (
+        option.help
+        or option.collectonly
+        or option.markers
+        or option.showfixtures
+        or option.show_fixtures_per_test
+        or option.setupplan
+        # Missing with "-p no:cacheprovider", as is "lf" below.
+        or getattr(option, "cacheshow", None)
+    )
+    if no_tests or names_few_tests(option.keyword, option.markexpr):
+        return
+    where = (config.args, config.invocation_params.dir, Path(__file__).parents[1])
+    if getattr(option, "lf", False):
+        recorded = config.cache.get("cache/lastfailed", {})
+        nothing_to_repeat = not recorded and option.last_failed_no_failures == "none"
+        if nothing_to_repeat or repeats_failures(recorded, *where):
+            return
+    seconds = seconds_beyond_one_domain(*where, load_durations())
+    if reason := refusal(seconds, os.environ):
+        raise pytest.UsageError(reason)
+
+
 def pytest_configure(config: pytest.Config) -> None:
+    _stop_broad_run(config)
     register_endpoint_ledger(config)
     shard = config.getoption("--shard")
     if shard:
@@ -754,6 +821,20 @@ def pytest_configure(config: pytest.Config) -> None:
 
 
 _DB_RESET_ALLOWLIST = load_allowlist()
+
+
+@pytest.fixture(autouse=True)
+def _early_daily_register(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Most register tests save made-up hours of March 2026 in one step, from before the
+    daily register starts. A test of that start carries ``@pytest.mark.real_daily_start``
+    (``tests/test_eregister_old_hours.py``)."""
+    if request.node.get_closest_marker("real_daily_start"):
+        return
+    from src.eregister import observation_date
+
+    monkeypatch.setattr(observation_date, "DAILY_FROM", observation_date.EARLIEST_ENTRY)
 
 
 @pytest.fixture(autouse=True)
@@ -972,9 +1053,10 @@ def stub_email_sender(
         from_name: str | None = None,
         reply_to: str | None = None,
         idempotency_key: str | None = None,
+        kind: str | None = None,
     ) -> None:
         # Not recorded: tests that check the key capture the sender themselves.
-        del idempotency_key
+        del idempotency_key, kind
         call: EmailSendCall = {
             "email_to": email_to,
             "subject": subject,
@@ -1011,6 +1093,16 @@ def stub_email_sender(
     monkeypatch.setattr(smtplib, "SMTP", block_provider)
     monkeypatch.setattr(smtplib, "SMTP_SSL", block_provider)
     return record_send
+
+
+@pytest.fixture(autouse=True)
+def production_delivery(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every test delivers as production does, whatever else the environment is.
+
+    A test about a test environment sets ``recipients.settings.ENVIRONMENT``: this is a
+    copy of the settings, so sign-in and hashing keep theirs."""
+    production = settings.model_copy(update={"ENVIRONMENT": "production"})
+    monkeypatch.setattr(recipients, "settings", production)
 
 
 @pytest.fixture

@@ -51,7 +51,7 @@ export default async function SearchPage({
       )}
       {query !== "" && results.length === 0 && (
         <p
-          className="rounded-gm-card border-gm-border text-body-base leading-body-base border p-4"
+          className="ui-card text-body-base leading-body-base p-4"
           role="status"
         >
           No pages match “{query}”. Try a shorter word, or browse the{" "}
@@ -65,10 +65,7 @@ export default async function SearchPage({
         <PageSection heading={`Results for “${query}”`}>
           <ul className="space-y-3">
             {results.map((entry) => (
-              <li
-                className="rounded-gm-card border-gm-border bg-background flex flex-col gap-1 border p-4"
-                key={entry.href}
-              >
+              <li className="ui-card flex flex-col gap-1 p-4" key={entry.href}>
                 <Link
                   className="text-body-base text-gm-heading leading-body-base hover:text-gm-blue-ink font-bold underline underline-offset-4"
                   href={entry.href as Route}
@@ -77,7 +74,6 @@ export default async function SearchPage({
                 </Link>
                 <p className="text-body-sm text-gm-text-secondary leading-body-sm">
                   {entry.section}
-                  {entry.planned ? " · coming soon" : ""}
                   {" · "}
                   {entry.description}
                 </p>

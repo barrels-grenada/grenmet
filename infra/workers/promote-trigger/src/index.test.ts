@@ -6,6 +6,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const promotion = { scheduledTime: Date.UTC(2026, 11, 22, 15, 17) };
+
 describe("scheduled", () => {
   it("dispatches promote-staging.yml on main with the token", async () => {
     const fetchMock = vi
@@ -13,10 +15,9 @@ describe("scheduled", () => {
       .mockResolvedValue(new Response(null, { status: 204 }));
     vi.stubGlobal("fetch", fetchMock);
 
-    await worker.scheduled(
-      {},
-      { GITHUB_DISPATCH_TOKEN: "dispatch-test-token-01" }
-    );
+    await worker.scheduled(promotion, {
+      GITHUB_DISPATCH_TOKEN: "dispatch-test-token-01",
+    });
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
@@ -35,7 +36,7 @@ describe("scheduled", () => {
   it("throws when the token is missing, without calling GitHub", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    await expect(worker.scheduled({}, {})).rejects.toThrow(
+    await expect(worker.scheduled(promotion, {})).rejects.toThrow(
       "GITHUB_DISPATCH_TOKEN"
     );
     expect(fetchMock).not.toHaveBeenCalled();
@@ -47,7 +48,9 @@ describe("scheduled", () => {
       vi.fn().mockResolvedValue(new Response("no", { status: 403 }))
     );
     await expect(
-      worker.scheduled({}, { GITHUB_DISPATCH_TOKEN: "dispatch-test-token-01" })
+      worker.scheduled(promotion, {
+        GITHUB_DISPATCH_TOKEN: "dispatch-test-token-01",
+      })
     ).rejects.toThrow("403");
   });
 
@@ -57,7 +60,9 @@ describe("scheduled", () => {
       vi.fn().mockResolvedValue(new Response(null, { status: 307 }))
     );
     await expect(
-      worker.scheduled({}, { GITHUB_DISPATCH_TOKEN: "dispatch-test-token-01" })
+      worker.scheduled(promotion, {
+        GITHUB_DISPATCH_TOKEN: "dispatch-test-token-01",
+      })
     ).rejects.toThrow("307");
   });
 

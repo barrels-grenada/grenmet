@@ -52,12 +52,9 @@ async function settledAfter(
   lookup: Promise<string | null>,
   milliseconds: number
 ): Promise<string | null | "still waiting"> {
-  let outcome: string | null | "still waiting" = "still waiting";
-  lookup.then((label) => {
-    outcome = label;
-  });
   await vi.advanceTimersByTimeAsync(milliseconds);
-  return outcome;
+  // A settled lookup wins. A pending one must not stop the fake clock.
+  return await Promise.race([lookup, "still waiting" as const]);
 }
 
 it("gives up on a hung registry at about 1.5 seconds, not the 10-second default", async () => {

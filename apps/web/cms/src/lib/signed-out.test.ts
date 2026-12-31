@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const OPEN = ["get /", "get /:id", "get /count"];
 const FILE = "get /file/:filename";
-const SESSION = ["get /init", "get /me", "post /logout", "post /refresh-token"];
+const SESSION = ["get /init", "get /me"];
 
 describe("what a signed-out request may ask for", () => {
   let config: SanitizedConfig;
@@ -15,13 +15,14 @@ describe("what a signed-out request may ask for", () => {
   afterAll(() => vi.unstubAllEnvs());
 
   /** The endpoints that do more than refuse. None of them is run to its end. */
-  async function open(endpoints: Endpoint[]) {
+  async function open(endpoints: Endpoint[], refused = [401]) {
     const found: string[] = [];
     for (const { handler, method, path } of endpoints) {
       const answer = await Promise.resolve()
         .then(() => handler({ user: null } as never))
         .catch(() => null);
-      if (answer?.status !== 401) found.push(`${method} ${path}`);
+      if (!(answer && refused.includes(answer.status)))
+        found.push(`${method} ${path}`);
     }
     return found.sort();
   }
@@ -54,6 +55,16 @@ describe("what a signed-out request may ask for", () => {
   it("covers each global", async () => {
     for (const { endpoints, slug } of config.globals)
       expect([slug, await open(endpoints || [])]).toEqual([slug, ["get /"]]);
+  });
+
+  // The gate leaves these alone: each checks the user itself, and Payload's own answers
+  // with the access rules, never with a record.
+  it("covers the endpoints of the app itself", async () => {
+    const paths = config.endpoints.map(({ path }) => path);
+    expect(paths).toEqual(
+      expect.arrayContaining(["/social-attachment", "/broken-links"])
+    );
+    expect(await open(config.endpoints, [401, 403])).toEqual(["get /access"]);
   });
 
   it("hands staff to Payload's own endpoint", async () => {

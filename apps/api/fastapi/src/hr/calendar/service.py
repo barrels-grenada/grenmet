@@ -37,6 +37,7 @@ from src.hr.exceptions import (
 from src.hr.models import Department, EmploymentRecord
 from src.hr.organisations import permitted_departments
 from src.utils.datetime import utc_now
+from src.utils.timezones import local_today
 
 from .models import CalendarEvent
 from .schemas import CalendarEventCreate, CalendarEventUpdate
@@ -62,7 +63,9 @@ async def _department_for(session: AsyncSession, user: User) -> str | None:
         select(EmploymentRecord).where(EmploymentRecord.user_id == user.id)
     )
     employment = result.scalars().first()
-    return employment.department_id if employment else None
+    if employment is None or not employment.is_live(local_today()):
+        return None
+    return employment.department_id
 
 
 async def _require_department_permission(

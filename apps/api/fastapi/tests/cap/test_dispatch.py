@@ -13,6 +13,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import recipients
 from src.auth import service as auth_service
 from src.cap.models import (
     CapAlert,
@@ -38,6 +39,8 @@ from src.storage.service import storage_service
 from src.utils.datetime import utc_now
 from src.webhooks_out import ssrf
 from tests.factories import make_user
+
+pytestmark = pytest.mark.usefixtures("production_delivery")
 
 _HANDLERS: dict[str, Callable[[httpx.Request], httpx.Response]] = {}
 
@@ -90,6 +93,28 @@ async def _add_job(session: AsyncSession, kind: str) -> CapJobEvent:
     await session.commit()
     await session.refresh(job)
     return job
+
+
+async def test_held_webhook_never_resolves_or_posts(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(recipients.settings, "ENVIRONMENT", "staging")
+
+    async def unexpected(_host: str) -> list[str]:
+        pytest.fail("held webhook reached DNS")
+
+    monkeypatch.setattr(ssrf, "resolve_host", unexpected)
+    await _add_webhook(db_async, "https://example.test/hook")
+    job = await _add_job(db_async, "publish.webhooks")
+    job.result = {"delivered": ["previous"]}
+    await db_async.commit()
+    await process_due_jobs(session=db_async)
+    await db_async.refresh(job)
+    assert job.status == CapJobStatus.SKIPPED
+    assert job.result is not None
+    assert job.result["reason"] == "Held: test environment"
+    assert job.result["delivered"] == ["previous"]
+    assert job.next_retry_at is None
 
 
 async def test_webhook_job_succeeds(db_async: AsyncSession) -> None:
@@ -398,9 +423,41 @@ async def test_static_map_is_drawn_after_everything_that_sends(
     async with _client(lambda _request: httpx.Response(200)) as client:
         await process_due_jobs(session=db_async, http_client=client)
 
-    assert ran[-2:] == ["publish.static_map"] * 2
-    assert "publish.static_map" not in ran[:-2]
-    assert ran.count("publish.email") == ran.count("publish.push") == 2
+    messages = ["publish.email", "publish.push", "publish.webhooks"]
+    files = ["publish.pdf", "publish.last_known_good"]
+    assert sorted(ran[:6]) == sorted(messages * 2)
+    assert sorted(ran[6:10]) == sorted(files * 2)
+    assert ran[10:] == ["publish.social_image"] * 2 + ["publish.static_map"] * 2
+
+
+async def test_new_email_is_claimed_before_an_older_card(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A redraw of an old warning's card must not hold back a new warning."""
+    ran: list[str] = []
+
+    async def record(*, job: CapJobEvent, **_: object) -> dict[str, object]:
+        ran.append(job.kind)
+        return {}
+
+    for kind in ("publish.social_image", "publish.email"):
+        monkeypatch.setitem(KIND_HANDLERS, kind, record)
+    alert = await _add_published_alert(db_async)
+    for kind, age in (("publish.social_image", 10), ("publish.email", 0)):
+        db_async.add(
+            CapJobEvent(
+                alert_id=alert.id,
+                kind=kind,
+                payload={"alert_id": str(alert.id)},
+                created_at=utc_now() - timedelta(minutes=age),
+            )
+        )
+    await db_async.commit()
+
+    async with _client(lambda _request: httpx.Response(200)) as client:
+        await process_due_jobs(session=db_async, http_client=client, limit=1)
+
+    assert ran == ["publish.email"]
 
 
 async def test_publish_batch_runs_every_side_effect_for_an_alert(
@@ -845,14 +902,14 @@ async def test_job_abandoned_on_the_final_attempt_is_failed_and_reported(
 async def test_queued_and_failed_jobs_of_retired_channels_are_marked_skipped(
     db_async: AsyncSession,
 ) -> None:
-    """Jobs queued before MQTT and WIS2 were retired are not left to exhaust."""
+    """Jobs queued before MQTT was retired are not left to exhaust."""
     from src.cap.publish.dispatch import (
         RETIRED_CHANNEL_REASON,
         retire_unconfigured_channel_jobs,
     )
 
     queued = await _add_job(db_async, "publish.mqtt")
-    failed = await _add_job(db_async, "publish.wis2box")
+    failed = await _add_job(db_async, "publish.mqtt")
     failed.status = CapJobStatus.FAILED
     failed.attempts = 5
     db_async.add(failed)
@@ -990,23 +1047,18 @@ async def test_cancel_message_is_always_sent(
     assert job.status == CapJobStatus.SUCCEEDED
 
 
-async def test_job_of_an_expired_update_row_is_sent(db_async: AsyncSession) -> None:
+@pytest.mark.parametrize(
+    "state", [CapLifecycleState.PUBLISHED, CapLifecycleState.EXPIRED]
+)
+async def test_an_ended_update_that_ends_nothing_else_is_skipped(
+    db_async: AsyncSession, state: CapLifecycleState
+) -> None:
+    """It names no earlier message that would still run (#4783)."""
     job, received = await _skip_case(
-        db_async,
-        state=CapLifecycleState.EXPIRED,
-        expires=[_PAST],
-        msg_type=CapMessageType.UPDATE,
+        db_async, state=state, expires=[_PAST], msg_type=CapMessageType.UPDATE
     )
-    assert len(received) == 1
-    assert job.status == CapJobStatus.SUCCEEDED
-
-
-async def test_update_with_a_past_expires_is_sent(db_async: AsyncSession) -> None:
-    job, received = await _skip_case(
-        db_async, expires=[_PAST], msg_type=CapMessageType.UPDATE
-    )
-    assert len(received) == 1
-    assert job.status == CapJobStatus.SUCCEEDED
+    assert received == []
+    assert job.status == CapJobStatus.SKIPPED
 
 
 async def test_last_known_good_job_is_not_skipped_for_a_cancelled_alert(

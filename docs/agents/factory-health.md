@@ -39,7 +39,7 @@ every 25 worktrees.
 listed. Those folders are not entered, and a `.env` or key file inside one is a
 package's own file, not ours, so it does not block removal. The small generated
 folders `dist`, `coverage` and `build` are also one entry, so they are walked
-(not following symlinks, skipping heavy folders, capped at 20,000 entries): a
+(not following symlinks, skipping heavy folders, capped at 60,000 entries): a
 `private` folder or a secret-like name blocks removal: `.env*`, `*credential*`,
 `*secret*`, `*token*`, `*adminsdk*`, `*private-key*`, `*service-account*.json`,
 `.pem`, `.key`, `.p8`, `.p12`, `.pfx`, `.jks`, `.keystore`, `id_*` SSH keys,
@@ -58,6 +58,25 @@ only inside a folder a workspace package declares as its output: its
 folder at any depth is treated the same way), or, for `coverage`, the folder
 holds a coverage report (`lcov.info`, `coverage-final.json` or `lcov-report`).
 A block always means "keep the worktree".
+
+Three things pass although a name or place would block them. A compiled file
+(`.js`, `.d.ts` or its `.map`) in a `dist` folder that its package declares passes when its source
+is still in the package's `src`, so the API client's `tokenSchema.js` does not
+keep a finished worktree. The sweep does not compare the two: a change made by
+hand in `dist` is not protected. It moves to quarantine with the worktree, can be
+restored until the quarantine is purged, and is then gone, so make the change in the
+source. `.husky/_`, the tool caches (`.mypy_cache`,
+`.pytest_cache`, `.ruff_cache`, `.hypothesis`, `.content-collections`) and the
+files `tsconfig.tsbuildinfo`, `next-env.d.ts` and `kubb-lock.json` pass when git
+ignores them, but every secret-like name above still blocks inside a cache or hook
+folder, `credentials.json` included, and so does one past the same cap. The only exception is what the type checker
+writes: in `.mypy_cache` a folder, or a file ending in `.meta.json`, `.data.json`,
+`.meta.ff` or `.data.ff`, may be named after a module such as `secrets`, and below
+such a folder only those files pass. In every folder that is walked the name of
+each folder on the way counts too, so `dist/secrets/app.js` blocks, and so does a
+cache in `dist/secrets`. A plain file with the name of a cache is not a cache. A
+`__pycache__` folder passes only when it holds nothing but
+compiled Python, and a secret-like name there needs its `.py` source beside the folder.
 
 ## Quarantine, retention and restore
 
@@ -164,7 +183,7 @@ systemctl --user enable --now grenmet-factory-health.timer
 systemctl --user list-timers grenmet-factory-health.timer
 ```
 
-Add `HEAVY_SLOTS` per machine as usual. On MARCUS200 the user manager must run
+On MARCUS200 the user manager must run
 while no one is logged in (`loginctl enable-linger $USER`).
 
 ## Not done here

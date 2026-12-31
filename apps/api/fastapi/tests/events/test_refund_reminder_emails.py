@@ -11,13 +11,16 @@ import pytest
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import outbox, recipients
 from src.auth.models import User
+from src.email_config import email_settings
 from src.events import emails, reminders
 from src.events.models import Listing, Rsvp, Ticket
 from src.notifications.config import notification_settings
 from src.outbox import Outbox
 from src.payments import schemas as payment_schemas
 from src.payments import service as payments_service
+from src.utils.datetime import utc_now
 from tests.email_payload import card_html, payload_html
 from tests.events.support import SessionFactory
 from tests.events.test_org_orders import ORG, _desk, _h, _paid, _shop_with_events
@@ -418,6 +421,50 @@ async def test_a_cancelled_ticket_and_an_event_that_started_are_skipped(
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("production_delivery", "sent_emails")
+@pytest.mark.parametrize("environment", ["production", "staging"])
+async def test_reminder_and_order_confirmation_take_different_paths(
+    db_async: AsyncSession,
+    events_db: SessionFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    request: pytest.FixtureRequest,
+    environment: str,
+) -> None:
+    """The buyers of the demo on staging are made-up people at example.com. They get the
+    receipt that they asked for, and no reminder, however often the job runs."""
+    from src.notifications.models import OutboundEmail
+
+    monkeypatch.setattr(recipients.settings, "ENVIRONMENT", environment)
+    monkeypatch.setattr(email_settings, "NON_PRODUCTION_RECIPIENTS", "")
+    monkeypatch.setattr(
+        notification_settings, "NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS", ""
+    )
+    # The real clock: the mail is dropped once the event has started.
+    now = utc_now()
+    _, buyer = await _rsvp_shop(db_async, events_db, now + timedelta(hours=10))
+    await db_async.execute(
+        update(User).where(User.id == buyer).values(email="demo-buyer1@example.com")
+    )
+    await db_async.commit()
+    assert await _run(db_async, now) == 1
+    assert await _run(db_async, now + timedelta(hours=1)) == 0
+    await outbox.drain(db_async, only_topics={"email.send"})
+    rows = list(await db_async.scalars(select(OutboundEmail)))
+    [reminder] = [row for row in rows if row.subject.startswith("Reminder:")]
+    [receipt] = [row for row in rows if row.subject.startswith("Your tickets for")]
+    assert receipt.status == "sent"
+    assert reminder.to_email == "demo-buyer1@example.com"
+    left = [mail["subject"] for mail in request.getfixturevalue("sent_emails")]
+    reminded = [subject for subject in left if subject.startswith("Reminder:")]
+    assert len(reminded) == (1 if environment == "production" else 0)
+    if environment == "production":
+        assert reminder.status == "sent"
+    else:
+        assert reminder.status == "skipped"
+        assert reminder.last_error == "Held: test environment"
+
+
+@pytest.mark.asyncio
 async def test_a_suppressed_address_gets_no_reminder_but_still_gets_a_receipt(
     db_async: AsyncSession,
     events_db: SessionFactory,
@@ -457,6 +504,7 @@ async def test_a_suppressed_address_gets_no_reminder_but_still_gets_a_receipt(
 
 
 @pytest.mark.asyncio
+@pytest.mark.usefixtures("production_delivery")
 async def test_pages_cover_every_recipient_and_the_domain_guard_applies(
     db_async: AsyncSession,
     events_db: SessionFactory,
@@ -567,3 +615,79 @@ async def test_an_unlinked_organiser_reminder_has_no_organisation_and_is_left_al
     kept = await db_async.get(Outbox, row_id)
     assert kept is not None
     assert kept.payload["to_email"] == address
+
+
+async def _cancel_event(
+    events_db: SessionFactory, shop: Shop, user_id: uuid.UUID
+) -> None:
+    del user_id
+    async with events_db() as events:
+        await events.execute(
+            update(Listing)
+            .where(Listing.id == shop.listing_id)
+            .values(status="cancelled")
+        )
+        await events.commit()
+
+
+async def _move_event(
+    events_db: SessionFactory, shop: Shop, user_id: uuid.UUID
+) -> None:
+    del user_id
+    await _set_start(events_db, shop.listing_id, utc_now() + timedelta(hours=12))
+
+
+async def _refund_ticket(
+    events_db: SessionFactory, shop: Shop, user_id: uuid.UUID
+) -> None:
+    async with events_db() as events:
+        await events.execute(
+            update(Ticket)
+            .where(Ticket.listing_id == shop.listing_id, Ticket.user_id == user_id)
+            .values(status="cancelled")
+        )
+        await events.commit()
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("production_delivery")
+@pytest.mark.parametrize("change", [None, _cancel_event, _move_event, _refund_ticket])
+async def test_a_reminder_that_waited_is_checked_before_it_is_sent(
+    db_async: AsyncSession,
+    events_db: SessionFactory,
+    sent_emails: list[dict[str, Any]],  # noqa: F811  (imported fixture)
+    change: Any,
+) -> None:
+    now = utc_now()
+    shop, user_id = await _rsvp_shop(db_async, events_db, now + timedelta(hours=10))
+    assert await _run(db_async, now) == 1
+    if change is not None:
+        await change(events_db, shop, user_id)
+    db_async.expire_all()
+
+    await outbox.drain(db_async, only_topics={"email.send"})
+
+    reminded = [m for m in sent_emails if m["subject"].startswith("Reminder:")]
+    assert len(reminded) == (1 if change is None else 0)
+    # A moved event is reminded again by the hourly job, for its new time.
+    assert await _run(db_async, now) == (1 if change is _move_event else 0)
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("production_delivery")
+async def test_an_event_moved_away_and_back_is_still_reminded(
+    db_async: AsyncSession,
+    events_db: SessionFactory,
+    sent_emails: list[dict[str, Any]],  # noqa: F811  (imported fixture)
+) -> None:
+    now = utc_now()
+    first = now + timedelta(hours=10)
+    shop, _ = await _rsvp_shop(db_async, events_db, first)
+    assert await _run(db_async, now) == 1
+    await _set_start(events_db, shop.listing_id, now + timedelta(hours=40))
+    await outbox.drain(db_async, only_topics={"email.send"})
+    await _set_start(events_db, shop.listing_id, first)
+    assert await _run(db_async, now) == 1
+    await outbox.drain(db_async, only_topics={"email.send"})
+    reminded = [m for m in sent_emails if m["subject"].startswith("Reminder:")]
+    assert len(reminded) == 1

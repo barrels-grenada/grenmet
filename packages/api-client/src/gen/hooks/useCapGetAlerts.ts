@@ -24,6 +24,7 @@ type CapGetAlertsOptions = {
   query?: {
     lifecycle_state?: CapLifecycleState | null;
     review_pending?: boolean | null;
+    exclude_cancel?: boolean;
     page?: number;
     size?: number;
   };

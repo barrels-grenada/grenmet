@@ -48,14 +48,15 @@ production needs `ALTER EXTENSION postgis UPDATE` unless PostGIS is installed fi
    touches a live database. Run it off-peak: it shares the production runner.
 3. Download the `restore-drill-result` artifact. Record the total and per-phase
    times, and that every database reached its migration head.
-4. Run it a second time with `api_check` on once the first passes
+4. Once the first passes, run it a second time with the API check, by hand and not on the
+   production host. The script does not check the API image: pull and check it yourself first
    ([restore drill](restore-drill.md#optional-api-check)).
 5. If either run fails, or the dumps cannot be read by the 18 `pg_restore`, stop and
    ask the owner. A failure caused by the drill script is also a stop.
 
 The drill has passed on 18 against production dumps (run 43600389622 on 14 Nov 2026,
-then 22 Nov and the scheduled run of 2 Dec 2026). The `api_check` run (step 4) has not
-been done.
+then 22 Nov and the scheduled run of 2 Dec 2026). The run with the API check (step 4)
+has not been done.
 
 ## Stage 2: staging rehearsal
 
@@ -91,8 +92,8 @@ upgrade. Record every phase's time from the run summary.
 
 ## Rollback
 
-- **Before the services reopen:** set `CORE_POSTGRES_IMAGE` back to the 17 value, delete
-  `CORE_PGDATA_VOLUME`, run the upgrade workflow with `mode` = `clear-marker` (deploys
+- **Before the services reopen:** set `CORE_POSTGRES_IMAGE` back to the 17 value, put
+  `CORE_PGDATA_VOLUME` back to what it was before the upgrade, run the upgrade workflow with `mode` = `clear-marker` (deploys
   and backups are refused until then), and deploy. The old volume was never written by
   18. The workflow prints these steps with the exact values when it stops after the switch.
 - **After reopening:** writes made on 18 exist only there, and a custom-format dump
@@ -105,7 +106,7 @@ upgrade. Record every phase's time from the run summary.
 ## Gaps
 
 - The drill has passed on PostgreSQL 18 against production dumps (stage 1), but never
-  with `api_check` ([restore drill](restore-drill.md#optional-api-check)).
+  with the API check ([restore drill](restore-drill.md#optional-api-check)).
 - `pg_upgrade` is unchecked. The upgrade script has run on real data once, on staging
   (2026-11-14); no separate check of the CMS on 18 is recorded beyond that run's smoke
   checks.

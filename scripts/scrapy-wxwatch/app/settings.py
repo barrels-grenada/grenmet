@@ -86,6 +86,9 @@ AWS_ACCESS_KEY_ID = _STORAGE.access_key_id
 AWS_SECRET_ACCESS_KEY = _STORAGE.secret_access_key
 FILES_STORE_S3_ACL = _STORAGE.object_acl
 
+# Pictures reach the public site under their source's name: know who sent them.
+DOWNLOAD_VERIFY_CERTIFICATES = True
+
 # Allow redirects for image downloads (fixes http->https redirects)
 MEDIA_ALLOW_REDIRECTS = True
 

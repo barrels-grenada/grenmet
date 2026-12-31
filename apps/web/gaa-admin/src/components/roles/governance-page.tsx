@@ -5,6 +5,7 @@ import {
   TabsContent,
   TabsTrigger,
 } from "@barrelsgd/ui/components/ui/tabs";
+import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageTabsList } from "@/components/layout/page-tabs";
 import { OrganisationPanel } from "./organisation-panel";
@@ -15,6 +16,8 @@ interface GovernancePageProps {
   /** Link to the admin console roles screen; undefined off the deployed hosts. */
   accessReviewsHref?: string;
   rolesHref?: string;
+  /** Whether this person may open the staff accounts page. */
+  staffAccounts?: boolean;
 }
 
 /**
@@ -24,13 +27,26 @@ interface GovernancePageProps {
 export function GovernancePage({
   accessReviewsHref,
   rolesHref,
+  staffAccounts = false,
 }: GovernancePageProps) {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         description="Organisation, workflow and permission-set settings."
-        title="Governance"
+        title="Organisation settings"
       />
+
+      {staffAccounts ? (
+        <p className="text-sm">
+          <Link className="font-medium underline" href="/users">
+            Staff accounts
+          </Link>
+          <span className="text-muted-foreground">
+            {" "}
+            to add people and manage their access.
+          </span>
+        </p>
+      ) : null}
 
       <section
         aria-label="Roles have moved"

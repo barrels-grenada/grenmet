@@ -2,6 +2,8 @@ import {
   ResponseError,
   subscriptionsGetPreferences,
 } from "@barrelsgd/api-client";
+import Link from "next/link";
+import type { ReactNode } from "react";
 import { PageHeader } from "@/components/page-header";
 import { NewsletterPreferences } from "@/components/pages/newsletter-preferences";
 import { PageSection } from "@/components/pages/page-section";
@@ -38,11 +40,7 @@ export default async function NewsletterPreferencesPage({
         title="Manage your subscriptions"
       />
       <PageSection>
-        {value ? (
-          <Lists token={value} />
-        ) : (
-          <Notice message={PREFERENCES_INVALID_MESSAGE} />
-        )}
+        {value ? <Lists token={value} /> : <InvalidLink />}
       </PageSection>
     </>
   );
@@ -61,7 +59,7 @@ async function Lists({ token }: { token: string }) {
     }));
   } catch (error) {
     if (error instanceof ResponseError && error.status === 400) {
-      return <Notice message={PREFERENCES_INVALID_MESSAGE} />;
+      return <InvalidLink />;
     }
     // Report the status only: the error's request URL carries the token.
     reportError(
@@ -77,7 +75,11 @@ async function Lists({ token }: { token: string }) {
     <>
       <Prose
         paragraphs={[
-          "These are the lists this address is confirmed on. Stopping one leaves the others alone. You can also sign up again at any time from the newsletter page.",
+          <>
+            These are the lists this address is confirmed on. Stopping one
+            leaves the others alone. You can also sign up again at any time from
+            the <SignUpLink>newsletter page</SignUpLink>.
+          </>,
         ]}
       />
       <NewsletterPreferences initialLists={lists} token={token} />
@@ -85,10 +87,34 @@ async function Lists({ token }: { token: string }) {
   );
 }
 
-function Notice({ message }: { message: string }) {
+function SignUpLink({ children }: { children: ReactNode }) {
+  return (
+    <Link className="underline underline-offset-4" href="/climate/newsletter">
+      {children}
+    </Link>
+  );
+}
+
+function InvalidLink() {
+  return (
+    <Notice message={PREFERENCES_INVALID_MESSAGE}>
+      {" "}
+      <SignUpLink>Go to the newsletter page</SignUpLink>.
+    </Notice>
+  );
+}
+
+function Notice({
+  message,
+  children,
+}: {
+  message: string;
+  children?: ReactNode;
+}) {
   return (
     <p className="text-body-base text-gm-heading" role="status">
       {message}
+      {children}
     </p>
   );
 }

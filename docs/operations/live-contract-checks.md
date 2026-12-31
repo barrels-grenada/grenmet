@@ -2,7 +2,8 @@
 
 **Status:** Running. Both nightly sweeps (staging and production) run on a schedule from `main`; the five-minute subset runs on each server only where the monitoring install has the contract account set (see "Setting it up")  
 **Owner:** Barrels Grenada engineering (operator: repository owner)  
-**Last updated:** 2026-12-18  
+**Last updated:** 2026-12-26
+
 **Issue:** #2927
 
 CI fuzzes every endpoint against a test database, the staging smoke
@@ -119,7 +120,20 @@ to release tags and waits for a reviewer. Setup:
 
 Each account is a dedicated test account used for nothing else. Create it like
 any other account, give it only the roles its name says, and keep two-factor
-authentication off (the checker cannot answer a code). Sign the account in once at the account site and agree to the current Terms and Privacy Notice; after a new version is published do it again, because the app sign-in (\`/auth/apps/{app}/login\`) refuses an account that has not agreed with a 403 \`terms_acceptance_required\` (#4047). Its sign-ins show in the
+authentication off (the checker cannot answer a code).
+
+At setup and after each Terms or Privacy Notice update, the fixture owner checks
+sign-in through each app the checker uses. For Events, sign in with the designated
+member account in each environment that checks Events and complete any required
+agreement there. This includes the staging sweep and the five-minute checks on
+both staging and production wherever they are enabled.
+
+Account sign-in is exempt from the app-login agreement gate. When Events returns
+`403 terms_acceptance_required`, handle the agreement before rerunning the
+sweep. For another 403 response, record its reason before choosing a fix.
+[Agreement gate #4047](https://github.com/barrels-grenada/grenmet/issues/4047) · [Events sweep #4517](https://github.com/barrels-grenada/grenmet/issues/4517)
+
+The checker's sign-ins show in the
 account's session list as client type `contract-check` with the user agent
 `Barrels-Contract-Check/1`, and each run signs out again. The checker never
 opens a web page, so the account produces no web analytics (GA4, PostHog); the
@@ -209,10 +223,10 @@ The nightly sweeps are on: scheduled runs fire from `main` only and have run nig
    covers the account, department, approval and roles.
    That account signs in with an emailed code and has no password, but the checker
    needs one (`CONTRACT_STAFF_PASSWORD`; without it the staff role is skipped, not
-   failed). Sign in once with the emailed code, then use **Users → Manage → Set up
-   sign-in for this person** ([set up
-   sign-in](staff-onboarding.md#set-up-sign-in-for-someone-who-cannot-receive-email-codes)):
-   the account holder chooses the password through the link. Store it as the
+   failed). Sign in once with the emailed code, then use **Users → Manage → Help
+   this person sign in** ([help somebody
+   sign in](staff-onboarding.md#help-somebody-sign-in-who-cannot-receive-email-codes)):
+   the account holder chooses the password on the page behind the code. Store it as the
    `STAGING_CONTRACT_STAFF_PASSWORD` repository secret.
 2. Create the member accounts on staging and production and add
    `CONTRACT_MEMBER_EMAIL` and `CONTRACT_MEMBER_PASSWORD` to the `staging` and

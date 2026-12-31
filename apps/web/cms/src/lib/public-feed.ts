@@ -1,4 +1,4 @@
-import type { CollectionConfig, Field, Payload } from "payload";
+import type { CollectionConfig, Field, Payload, Where } from "payload";
 import { DeskUpdates } from "../collections/desk-updates";
 import { ReportNotes } from "../collections/report-notes";
 import { Stories } from "../collections/stories";
@@ -7,7 +7,7 @@ import { NOTE_KIND } from "./duty-note";
 import type { EditorialLink } from "./editorial-links";
 import { editorialLinksSchema } from "./editorial-links";
 import { grenadaToday } from "./grenada-day";
-import { bodyToText } from "./lexical";
+import { bodyToMarkdown, bodyToText } from "./lexical";
 import { isOnSite, publicWhere } from "./publication-window";
 import { feedRead } from "./reader-fields";
 
@@ -82,8 +82,34 @@ export function toBasedOn(links: EditorialLink[]) {
     : null;
 }
 
+function isPinned({ pinned, pinUntil }: Doc, now: Date): boolean {
+  if (pinned !== true) return false;
+  if (pinUntil === undefined || pinUntil === null) return true;
+  return (
+    (typeof pinUntil === "string" || pinUntil instanceof Date) &&
+    new Date(pinUntil) > now
+  );
+}
+
+/** Filter before the limit so ended pins cannot crowd out older pins. */
+function activePins(now: Date): Where[] {
+  return [
+    { pinned: { equals: true } },
+    {
+      or: [
+        { pinUntil: { exists: false } },
+        { pinUntil: { greater_than: now.toISOString() } },
+      ],
+    },
+  ];
+}
+
 /** Public shape of one published article; never staff or workflow fields. */
-export function toArticle(collection: ArticleCollection, doc: Doc) {
+export function toArticle(
+  collection: ArticleCollection,
+  doc: Doc,
+  now: Date = new Date()
+) {
   const config = ARTICLE_COLLECTIONS[collection];
   const image = upload(doc.image);
   const social = (doc.social ?? {}) as Doc;
@@ -105,7 +131,9 @@ export function toArticle(collection: ArticleCollection, doc: Doc) {
     authorRole: (doc.authorRole as string | undefined) ?? null,
     format: (doc.format as string | undefined) ?? null,
     mediaUrl: (doc.mediaUrl as string | undefined) ?? null,
+    // Plain words for cards; the article page reads the marked-up copy.
     body: bodyToText(doc.body),
+    bodyMarkdown: bodyToMarkdown(doc.body),
     imageUrl: (image?.url as string | undefined) ?? null,
     imageAlt: (image?.alt as string | undefined) ?? null,
     imageCredit: (image?.credit as string | undefined) ?? null,
@@ -116,7 +144,7 @@ export function toArticle(collection: ArticleCollection, doc: Doc) {
     relatedLinks,
     linkedProduct: toLinkedProduct(relatedLinks),
     basedOn: toBasedOn(relatedLinks),
-    pinned: doc.pinned === true,
+    pinned: isPinned(doc, now),
     // Page sharing image: the general social image, then the cover.
     socialImageUrl:
       (socialImage?.url as string | undefined) ??
@@ -147,10 +175,12 @@ export async function findArticles(
       collection,
       now,
       ...(slug ? [{ slug: { equals: slug } }] : []),
-      ...(pinnedOnly ? [{ pinned: { equals: true } }] : [])
+      ...(pinnedOnly ? activePins(now) : [])
     ),
   });
-  return result.docs.map((doc) => toArticle(collection, doc as unknown as Doc));
+  return result.docs.map((doc) =>
+    toArticle(collection, doc as unknown as Doc, now)
+  );
 }
 
 /** Public shape of one Weather now live post. */

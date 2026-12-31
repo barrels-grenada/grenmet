@@ -154,8 +154,8 @@ export function formatTokens(count) {
 }
 
 // Per routed area: the cheapest frontier row whose pass rate is within MARGIN of the
-// best. Only rows with at least minRuns runs count. Only Claude rows can win: Codex
-// reviews and never builds (owner decision, 9 Dec 2026), so its rows are ignored here. An area without such a row
+// best. Only rows with at least minRuns runs count. Only Claude rows can win: a
+// Codex build is assigned by the lead (owner, 22 Dec 2026), never routed, so its rows are ignored here. An area without such a row
 // keeps its preference and says it was not measured.
 export function chooseRoute(
   rows,
@@ -164,7 +164,7 @@ export function chooseRoute(
   const routes = {};
   for (const [area, preferred] of Object.entries(preferences)) {
     if (preferred.agent !== BUILDER_AGENT) {
-      // Codex reviews and never builds: no route, rather than the builder agent
+      // A Codex build is assigned by the lead, never routed: no route, rather than the builder agent
       // paired with another agent's model (#3443). The area then needs a human.
       continue;
     }

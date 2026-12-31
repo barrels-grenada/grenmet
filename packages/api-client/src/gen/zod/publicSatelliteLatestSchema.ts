@@ -8,7 +8,7 @@ import { publicSatelliteImageSchema } from "./publicSatelliteImageSchema.js";
 
 /**
  * PublicSatelliteLatest
- * The newest image per GOES product; empty when nothing has been ingested.
+ * The newest picture per public product; empty when nothing has been ingested.
  */
 export const publicSatelliteLatestSchema = z.object({
   /**

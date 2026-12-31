@@ -21,5 +21,6 @@ Rules:
 - Prefer additive, backward-compatible API changes. A breaking change needs a stated migration path for every consumer.
 - Prefer the existing pattern. Introducing a new one needs the problem, why the current approach fails, and the trade-offs.
 - Recommend an ADR (`.claude/skills/domain-modeling/ADR-FORMAT.md`) only for decisions that are costly to undo.
+- Check the design against `.claude/skills/codebase-design/SKILL.md` and `.claude/skills/domain-modeling/SKILL.md`.
 
 Hand back your document, then the open questions, in the format of `docs/agents/roles.md` (Hand-back format).

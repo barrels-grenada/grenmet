@@ -14,6 +14,7 @@ from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
+from src.worker import cron_monitor
 
 from . import database
 from .account_deletion import CLEAR_DRAFT_NAMES
@@ -28,7 +29,10 @@ async def clear_draft_names(
 ) -> None:
     user_id = str(message.payload["user_id"])
     weather = database.create_session()
-    if weather is None:  # no weather database configured: nothing stored
+    if weather is None:
+        await cron_monitor.missing_database(
+            "clear_draft_names", "WXPRODUCTS_DATABASE_URL"
+        )
         return
     try:
         async with weather, weather.begin():

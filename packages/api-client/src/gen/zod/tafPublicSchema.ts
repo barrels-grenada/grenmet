@@ -4,8 +4,11 @@
  */
 
 import * as z from "zod";
+import { aviationIssueSchema } from "./aviationIssueSchema.js";
 import { tafForecastSchema } from "./tafForecastSchema.js";
 import { tafMessageTypeSchema } from "./tafMessageTypeSchema.js";
+import { tafPlaceSchema } from "./tafPlaceSchema.js";
+import { tafReportCheckSchema } from "./tafReportCheckSchema.js";
 import { tafStatusSchema } from "./tafStatusSchema.js";
 
 /**
@@ -61,13 +64,46 @@ export const tafPublicSchema = z.object({
    */
   text: z.string(),
   /**
+   * Findings
+   * What the TAF coding rules say about the text. A `warning` is advice; an `error` stops the check and the issue where `stopped` is true. An empty list: nothing found. Null: not checked, because the TAF is no longer a draft or checked.
+   */
+  findings: z.union([z.array(aviationIssueSchema), z.null().nullable()]),
+  /**
+   * Stopped
+   * A draft or checked TAF with a coding error: the check and the issue refuse it (422) until the error is corrected. Its drafter can discard it, also after the check.
+   */
+  stopped: z.boolean(),
+  /**
+   * Issue From
+   * A draft or checked routine TAF cannot be issued before this time (422). Null: no such limit, as for an amendment.
+   */
+  issue_from: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * The TAF in force against the latest METAR or SPECI. Advice. Only on reads; null for every TAF that is not in force.
+   */
+  report_check: z.union([tafReportCheckSchema, z.null().nullable()]),
+  /**
+   * Where the TAF stands at the time of this answer. `in_force`: the one in force at its aerodrome. `next`: issued, and in force when it begins. `replaced`: a later TAF counts instead. `cancelled`: its cancellation counts, and it can be amended. Null: none of these (a draft, a checked or ended TAF, a superseded one, a cancellation).
+   */
+  place: z.union([tafPlaceSchema, z.null().nullable()]),
+  /**
    * Drafted By
    */
   drafted_by: z.uuid(),
   /**
+   * Drafted By Name
+   * First and last name from the staff account; null when there is none.
+   */
+  drafted_by_name: z.union([z.string(), z.null().nullable()]),
+  /**
    * Checked By
    */
   checked_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Checked By Name
+   * First and last name from the staff account; null when there is none.
+   */
+  checked_by_name: z.union([z.string(), z.null().nullable()]),
   /**
    * Checked At
    */
@@ -76,6 +112,11 @@ export const tafPublicSchema = z.object({
    * Issued By
    */
   issued_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Issued By Name
+   * First and last name from the staff account; null when there is none.
+   */
+  issued_by_name: z.union([z.string(), z.null().nullable()]),
   /**
    * Issued At
    */

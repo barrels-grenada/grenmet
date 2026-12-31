@@ -3,19 +3,19 @@ import { Input } from "@barrelsgd/ui/components/ui/input";
 import { NativeSelect } from "@barrelsgd/ui/components/ui/native-select";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ConsolePager } from "@/components/console-pager";
-import { OrganisationTable } from "@/components/organisation-table";
+import { Suspense } from "react";
+import { JoinRequestsSection } from "@/components/join-requests-section";
+import { OrganisationResults } from "@/components/organisation-table";
 import { StaffOnly } from "@/components/staff-only";
-import { listOrganisations, ORGANISATIONS_PAGE_SIZE } from "@/lib/api";
-import { STATUSES } from "@/lib/organisation-form";
+import { StepUpPrompt } from "@/components/step-up-prompt";
+import { joinNoticeFor } from "@/lib/join-request-form";
+import { KINDS, STATUSES } from "@/lib/organisation-form";
 import { requireGate } from "@/lib/staff-gate";
 
 export const metadata: Metadata = { title: "Organisations" };
 export const dynamic = "force-dynamic";
 
 type SearchParams = Record<string, string | string[] | undefined>;
-
-const KINDS = ["barrels", "client", "business"] as const;
 
 function one(value: string | string[] | undefined): string | undefined {
   const first = Array.isArray(value) ? value[0] : value;
@@ -42,30 +42,16 @@ export default async function OrganisationsPage({
   searchParams: Promise<SearchParams>;
 }) {
   const gate = await requireGate("/organisations");
-  if (gate.status !== "staff") return <StaffOnly email={gate.email} />;
+  if (gate.status !== "staff")
+    return <StaffOnly account={gate.userId} email={gate.email} />;
 
   const params = await searchParams;
   const q = one(params.q)?.slice(0, 100);
   const status = pick(one(params.status), STATUSES);
   const kind = pick(one(params.kind), KINDS);
   const page = pageNumber(one(params.page));
-
-  const list = await listOrganisations(gate.accessToken, {
-    page,
-    q,
-    status,
-    kind,
-  });
-  const lastPage = Math.max(1, Math.ceil(list.count / ORGANISATIONS_PAGE_SIZE));
-
-  const linkTo = (target: number) => {
-    const next = new URLSearchParams();
-    if (q) next.set("q", q);
-    if (status) next.set("status", status);
-    if (kind) next.set("kind", kind);
-    next.set("page", String(target));
-    return `/organisations?${next}`;
-  };
+  const noticeCode = one(params.notice);
+  const notice = joinNoticeFor(noticeCode);
 
   return (
     <>
@@ -78,14 +64,33 @@ export default async function OrganisationsPage({
             Every organisation on the platform.
           </p>
         </div>
-        <Button
-          nativeButton={false}
-          render={<Link href="/organisations/new" />}
-          variant="outline"
-        >
-          New organisation
-        </Button>
+        {gate.isSuperuser ? (
+          <Button
+            nativeButton={false}
+            render={<Link href="/organisations/new" />}
+            variant="outline"
+          >
+            New organisation
+          </Button>
+        ) : null}
       </div>
+
+      <StepUpPrompt code={noticeCode} />
+      {notice ? (
+        <p
+          className="rounded-md border px-3 py-2 text-sm"
+          role={notice.tone === "ok" ? "status" : "alert"}
+        >
+          {notice.tone === "ok" ? notice.text : `Problem: ${notice.text}`}
+        </p>
+      ) : null}
+
+      <Suspense fallback={null}>
+        <JoinRequestsSection
+          accessToken={gate.accessToken}
+          isSuperuser={gate.isSuperuser}
+        />
+      </Suspense>
 
       <form
         aria-label="Filter organisations"
@@ -129,21 +134,19 @@ export default async function OrganisationsPage({
         </Button>
       </form>
 
-      <OrganisationTable
-        filtered={Boolean(q || status || kind)}
-        rows={list.data}
-      />
-
-      {list.count > 0 ? (
-        <ConsolePager
-          count={list.count}
-          label="Organisation pages"
-          lastPage={lastPage}
-          nextHref={page < lastPage ? linkTo(page + 1) : undefined}
-          page={page}
-          previousHref={page > 1 ? linkTo(page - 1) : undefined}
+      <Suspense
+        fallback={
+          <p className="text-muted-foreground text-sm" role="status">
+            Loading organisations…
+          </p>
+        }
+      >
+        <OrganisationResults
+          accessToken={gate.accessToken}
+          filters={{ page, q, status, kind }}
+          isSuperuser={gate.isSuperuser}
         />
-      ) : null}
+      </Suspense>
     </>
   );
 }

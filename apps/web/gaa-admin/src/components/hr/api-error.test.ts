@@ -1,5 +1,20 @@
+import { NotSentError } from "@barrelsgd/ui/lib/not-sent";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { hrApiErrorMessage } from "./api-error";
+
+describe("refused before anything was sent", () => {
+  it("says what to check instead of that the server did not answer", () => {
+    const parsed = z
+      .object({ employee_number: z.string().min(3) })
+      .safeParse({ employee_number: "" });
+    expect(parsed.success).toBe(false);
+    if (!parsed.success)
+      expect(hrApiErrorMessage(parsed.error)).toBe(
+        "Nothing was sent. Check the employee number."
+      );
+  });
+});
 
 describe("HR API error messages", () => {
   it("shows service validation details from both generated and PDF requests", () => {
@@ -41,8 +56,49 @@ describe("HR API error messages", () => {
       "Something went wrong"
     );
     expect(hrApiErrorMessage(new Error("Network unavailable"))).toBe(
-      "Network unavailable"
+      "The server did not answer. Check whether it was saved before you try again."
     );
+  });
+
+  it("gives one fixed sentence for a server error, whatever its words", () => {
+    expect(
+      hrApiErrorMessage({
+        status: 503,
+        data: { detail: "Upstream https://internal.example.invalid/private" },
+      })
+    ).toBe(
+      "The server did not answer. Check whether it was saved before you try again."
+    );
+    expect(
+      hrApiErrorMessage(
+        new TypeError("Failed to fetch https://internal.example.invalid/api")
+      )
+    ).toBe(
+      "The server did not answer. Check whether it was saved before you try again."
+    );
+  });
+
+  it("asks nobody to check what was saved after a call that only reads", () => {
+    const again = "The server did not answer. Try again in a minute.";
+    expect(hrApiErrorMessage(new Error("no signal"), { reading: true })).toBe(
+      again
+    );
+    expect(hrApiErrorMessage({ status: 503, reading: true })).toBe(again);
+  });
+
+  it("says that an offline press was not sent", () => {
+    expect(hrApiErrorMessage(new NotSentError())).toBe(
+      "You are offline. This was not sent and will not be sent later. Press again when the signal is back."
+    );
+  });
+
+  it("keeps the API's words for a refusal", () => {
+    expect(
+      hrApiErrorMessage({
+        status: 403,
+        data: { detail: "Only HR can do this" },
+      })
+    ).toBe("Only HR can do this");
   });
 
   it("shows field errors from the API's documented validation envelope", () => {

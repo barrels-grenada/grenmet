@@ -10,7 +10,8 @@ handed over in between.
 
 import uuid
 from collections.abc import Iterable, Sequence
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+from typing import NamedTuple
 
 import sqlalchemy as sa
 from sqlalchemy import func, select
@@ -20,7 +21,9 @@ from sqlalchemy.orm import defer
 from src.auth.models import User
 from src.exceptions import AppValidationError
 from src.models import BaseModel, UtcDateTime
+from src.organisations.models import Membership, MembershipStatus
 from src.utils.datetime import utc_now
+from src.utils.timezones import GRENADA, utc_to_local
 
 from . import service
 from .exceptions import (
@@ -28,7 +31,14 @@ from .exceptions import (
     OpsLogForbiddenError,
     OpsLogHandoverNotFoundError,
 )
-from .models import OpsLog, OpsLogCategory, OpsLogComment, OpsLogEntry, OpsLogHandover
+from .models import (
+    OpsLog,
+    OpsLogCategory,
+    OpsLogComment,
+    OpsLogEntry,
+    OpsLogFollowUpPeriod,
+    OpsLogHandover,
+)
 from .schemas import (
     OpsLogHandoverCreate,
     OpsLogHandoverItem,
@@ -68,6 +78,12 @@ class StoredItem(BaseModel):
     closed_by_id: uuid.UUID | None
     updates: list[StoredUpdate]
     updates_omitted: int
+    #: From the action list (#1873); rows made before it have none.
+    owner_id: uuid.UUID | None = None
+    team: str | None = None
+    due_on: date | None = None
+    started_at: UtcDateTime | None = None
+    dropped_reason: str | None = None
 
 
 class Counts(BaseModel):
@@ -83,6 +99,21 @@ class Counts(BaseModel):
     private_closed_omitted: int
 
 
+async def _still_a_member(session: AsyncSession, entry: OpsLogEntry) -> bool:
+    """Whether the person named for the action is an active member today. An action
+    can be opened again long after they left or deleted their account."""
+    return (
+        await session.scalar(
+            select(Membership.id).where(
+                Membership.organisation_id == entry.organisation_id,
+                Membership.user_id == entry.follow_up_owner_id,
+                Membership.status == MembershipStatus.ACTIVE.value,
+            )
+        )
+        is not None
+    )
+
+
 async def set_follow_up(
     session: AsyncSession,
     *,
@@ -91,9 +122,11 @@ async def set_follow_up(
     user: User,
     can_read_private: bool,
     open_item: bool,
+    expected_updated_at: datetime | None = None,
 ) -> service.EntryView:
     """Mark an entry as an open item, or close it. Repeating a call changes
-    nothing. The entry's text is untouched, so every edit rule allows it."""
+    nothing; a repeated call that would undo what somebody did since is refused when
+    it says which version it was based on. The entry's text is untouched, so every edit rule allows it."""
     entry = await service.locked_entry(
         session,
         organisation_id=organisation_id,
@@ -105,14 +138,33 @@ async def set_follow_up(
     )
     is_open = entry.follow_up_at is not None and entry.follow_up_closed_at is None
     if open_item and not is_open:
+        service.require_version(entry, expected_updated_at)
+        if entry.follow_up_at is not None and entry.follow_up_closed_at is not None:
+            session.add(
+                OpsLogFollowUpPeriod(
+                    entry_id=entry.id,
+                    organisation_id=entry.organisation_id,
+                    opened_at=entry.follow_up_at,
+                    started_at=entry.follow_up_started_at,
+                    closed_at=entry.follow_up_closed_at,
+                    dropped_reason=entry.follow_up_dropped_reason,
+                )
+            )
         entry.follow_up_at = utc_now()
         entry.follow_up_by = user.id
         entry.follow_up_closed_at = None
         entry.follow_up_closed_by = None
+        # Who does it and by when still stand, unless that person is no longer a
+        # member; how far it got does not.
+        entry.follow_up_started_at = None
+        entry.follow_up_dropped_reason = None
+        if not await _still_a_member(session, entry):
+            entry.follow_up_owner_id = None
     elif not open_item:
         if entry.follow_up_at is None:
             raise OpsLogConflictError("This entry is not an open item")
         if is_open:
+            service.require_version(entry, expected_updated_at)
             entry.follow_up_closed_at = utc_now()
             entry.follow_up_closed_by = user.id
     await session.flush()
@@ -120,18 +172,35 @@ async def set_follow_up(
     return view
 
 
-async def _copy(
-    session: AsyncSession, entries: Sequence[OpsLogEntry]
-) -> list[StoredItem]:
-    comments = (
-        await session.scalars(
-            select(OpsLogComment)
-            .where(OpsLogComment.entry_id.in_([e.id for e in entries]))
-            .order_by(OpsLogComment.created_at, OpsLogComment.id)
+async def _latest_updates(
+    session: AsyncSession, entry_ids: list[str]
+) -> tuple[dict[str, list[StoredUpdate]], dict[str, int]]:
+    """Each entry's latest comments, oldest first, and how many it has. The cap
+    is applied by the database, so older comments are never loaded."""
+    ranked = (
+        select(
+            OpsLogComment.id,
+            func.row_number()
+            .over(
+                partition_by=OpsLogComment.entry_id,
+                order_by=(OpsLogComment.created_at.desc(), OpsLogComment.id.desc()),
+            )
+            .label("rank"),
+            func.count().over(partition_by=OpsLogComment.entry_id).label("total"),
         )
-    ).all()
+        .where(OpsLogComment.entry_id.in_(entry_ids))
+        .subquery()
+    )
+    rows = await session.execute(
+        select(OpsLogComment, ranked.c.total)
+        .join(ranked, ranked.c.id == OpsLogComment.id)
+        .where(ranked.c.rank <= MAX_UPDATES)
+        .order_by(OpsLogComment.created_at, OpsLogComment.id)
+    )
     updates: dict[str, list[StoredUpdate]] = {}
-    for comment in comments:
+    totals: dict[str, int] = {}
+    for comment, total in rows.tuples():
+        totals[comment.entry_id] = total
         updates.setdefault(comment.entry_id, []).append(
             StoredUpdate(
                 text=comment.text,
@@ -139,6 +208,13 @@ async def _copy(
                 created_at=comment.created_at,
             )
         )
+    return updates, totals
+
+
+async def _copy(
+    session: AsyncSession, entries: Sequence[OpsLogEntry]
+) -> list[StoredItem]:
+    updates, totals = await _latest_updates(session, [e.id for e in entries])
     category_ids = {e.category_id for e in entries if e.category_id}
     categories = dict(
         (
@@ -163,8 +239,13 @@ async def _copy(
             marked_at=e.follow_up_at,
             closed_at=e.follow_up_closed_at,
             closed_by_id=e.follow_up_closed_by,
-            updates=updates.get(e.id, [])[-MAX_UPDATES:],
-            updates_omitted=max(len(updates.get(e.id, [])) - MAX_UPDATES, 0),
+            updates=updates.get(e.id, []),
+            updates_omitted=totals.get(e.id, 0) - len(updates.get(e.id, [])),
+            owner_id=e.follow_up_owner_id,
+            team=e.follow_up_team,
+            due_on=e.follow_up_due_on,
+            started_at=e.follow_up_started_at,
+            dropped_reason=e.follow_up_dropped_reason,
         )
         for e in entries
         if e.follow_up_at is not None
@@ -193,6 +274,100 @@ def _standing(organisation_id: str, log_id: str) -> tuple[sa.ColumnElement[bool]
         OpsLogHandover.log_id == log_id,
         OpsLogHandover.withdrawn_at.is_(None),
     )
+
+
+class Picked(NamedTuple):
+    """The entries a handover lists, and how many there were to list."""
+
+    open: list[OpsLogEntry]
+    closed: list[OpsLogEntry]
+    counts: Counts
+
+
+async def _pick(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    log_id: str,
+    start: datetime,
+    end: datetime,
+) -> Picked:
+    """The longest outstanding open items and the latest closings, with totals.
+
+    One statement, so an item closed meanwhile cannot be listed twice, and the
+    database applies the caps, so entries over them are never loaded.
+    """
+    is_closed = OpsLogEntry.follow_up_closed_at.is_not(None)
+    ranked = (
+        select(
+            OpsLogEntry.id,
+            is_closed.label("closed"),
+            func.row_number()
+            .over(
+                partition_by=is_closed,
+                order_by=(
+                    # Open items oldest first, closed ones latest first.
+                    sa.case((sa.not_(is_closed), OpsLogEntry.occurred_at)),
+                    OpsLogEntry.follow_up_closed_at.desc(),
+                    sa.case((sa.not_(is_closed), OpsLogEntry.id)),
+                    OpsLogEntry.id.desc(),
+                ),
+            )
+            .label("rank"),
+            func.count().over(partition_by=is_closed).label("total"),
+            func.count()
+            .filter(OpsLogEntry.private)
+            .over(partition_by=is_closed)
+            .label("private_total"),
+        )
+        .where(
+            OpsLogEntry.organisation_id == organisation_id,
+            OpsLogEntry.log_id == log_id,
+            OpsLogEntry.follow_up_at.is_not(None),
+            sa.or_(
+                OpsLogEntry.follow_up_closed_at.is_(None),
+                sa.and_(
+                    OpsLogEntry.follow_up_closed_at > start,
+                    OpsLogEntry.follow_up_closed_at <= end,
+                ),
+            ),
+        )
+        .subquery()
+    )
+    rows = (
+        await session.execute(
+            select(OpsLogEntry, ranked.c.total, ranked.c.private_total)
+            .join(ranked, ranked.c.id == OpsLogEntry.id)
+            .where(
+                ranked.c.rank
+                <= sa.case((ranked.c.closed, MAX_CLOSED_ITEMS), else_=MAX_OPEN_ITEMS)
+            )
+            .order_by(ranked.c.closed, ranked.c.rank)
+        )
+    ).tuples()
+    listed: dict[bool, list[OpsLogEntry]] = {False: [], True: []}
+    totals = {False: (0, 0), True: (0, 0)}
+    for entry, total, private_total in rows:
+        closed = entry.follow_up_closed_at is not None
+        listed[closed].append(entry)
+        totals[closed] = (total, private_total)
+    # Closings are shown in the order they happened.
+    listed[True].reverse()
+    (open_total, open_private), (closed_total, closed_private) = (
+        totals[False],
+        totals[True],
+    )
+    counts = Counts(
+        open=open_total,
+        closed=closed_total,
+        open_omitted=open_total - len(listed[False]),
+        closed_omitted=closed_total - len(listed[True]),
+        private_open=open_private,
+        private_closed=closed_private,
+        private_open_omitted=open_private - sum(e.private for e in listed[False]),
+        private_closed_omitted=closed_private - sum(e.private for e in listed[True]),
+    )
+    return Picked(listed[False], listed[True], counts)
 
 
 async def create_handover(
@@ -225,46 +400,14 @@ async def create_handover(
             *standing, OpsLogHandover.period_from < start
         )
     )
-    # One statement, so an item closed meanwhile cannot be copied twice.
-    rows = (
-        await session.scalars(
-            select(OpsLogEntry).where(
-                OpsLogEntry.organisation_id == organisation_id,
-                OpsLogEntry.log_id == log.id,
-                OpsLogEntry.follow_up_at.is_not(None),
-                sa.or_(
-                    OpsLogEntry.follow_up_closed_at.is_(None),
-                    sa.and_(
-                        OpsLogEntry.follow_up_closed_at > start,
-                        OpsLogEntry.follow_up_closed_at <= end,
-                    ),
-                ),
-            )
-        )
-    ).all()
-    still_open = sorted(
-        (e for e in rows if e.follow_up_closed_at is None),
-        key=lambda e: (e.occurred_at, e.id),
+    picked = await _pick(
+        session,
+        organisation_id=organisation_id,
+        log_id=log.id,
+        start=start,
+        end=end,
     )
-    closed = sorted(
-        (e for e in rows if e.follow_up_closed_at is not None),
-        key=lambda e: (e.follow_up_closed_at or end, e.id),
-    )
-    # The longest outstanding open items, and the latest closings.
-    listed_open, left_open = still_open[:MAX_OPEN_ITEMS], still_open[MAX_OPEN_ITEMS:]
-    cut = max(len(closed) - MAX_CLOSED_ITEMS, 0)
-    left_closed, listed_closed = closed[:cut], closed[cut:]
-    items = await _copy(session, [*listed_open, *listed_closed])
-    counts = Counts(
-        open=len(still_open),
-        closed=len(closed),
-        open_omitted=len(left_open),
-        closed_omitted=len(left_closed),
-        private_open=sum(e.private for e in still_open),
-        private_closed=sum(e.private for e in closed),
-        private_open_omitted=sum(e.private for e in left_open),
-        private_closed_omitted=sum(e.private for e in left_closed),
-    )
+    items = await _copy(session, [*picked.open, *picked.closed])
     handover = OpsLogHandover(
         log_id=log.id,
         organisation_id=organisation_id,
@@ -274,7 +417,7 @@ async def create_handover(
         previous_period_to=previous_end,
         note=(payload.note or "").strip() or None,
         items=[item.model_dump(mode="json") for item in items],
-        counts=counts.model_dump(),
+        counts=picked.counts.model_dump(),
         created_by=author.id,
         created_at=now,
     )
@@ -382,9 +525,11 @@ async def _public(
         _people([handover])
         | {i.author_id for i in visible if i.author_id}
         | {i.closed_by_id for i in visible if i.closed_by_id}
+        | {i.owner_id for i in visible if i.owner_id}
         | {u.author_id for i in visible for u in i.updates},
     )
     edited = await _edited_since(session, handover, [i.entry_id for i in visible])
+    made_on = utc_to_local(handover.created_at, GRENADA).date()
     items = [
         OpsLogHandoverItem(
             entry_id=i.entry_id,
@@ -408,6 +553,12 @@ async def _public(
             ],
             updates_omitted=i.updates_omitted,
             edited_since=i.entry_id in edited,
+            owner_name=names.get(i.owner_id) if i.owner_id else None,
+            team=i.team,
+            due_on=i.due_on,
+            late=i.closed_at is None and i.due_on is not None and i.due_on < made_on,
+            started=i.started_at is not None,
+            dropped_reason=i.dropped_reason,
         )
         for i in visible
     ]

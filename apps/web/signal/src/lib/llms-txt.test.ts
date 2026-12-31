@@ -32,6 +32,12 @@ describe("signal llms.txt", () => {
     expect(text.startsWith("# Grenada Signal\n\n> ")).toBe(true);
   });
 
+  it("says that this is an old preview, not current news", () => {
+    expect(text).toContain(
+      "This is a preview from October 2026, not current news."
+    );
+  });
+
   it("links every page the sitemap lists except the home and search pages", () => {
     const sitemap = buildSitemap(SITE, {
       articles: [article],

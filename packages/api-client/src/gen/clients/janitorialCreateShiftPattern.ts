@@ -26,7 +26,7 @@ type JanitorialCreateShiftPatternResponses = {
 
 /**
  * `POST /api/v1/janitorial/shift-patterns`
- * @description Adds a named shift (start and end time) at a site. A shift ending before it starts runs past midnight.
+ * @description Adds a named shift (start and end time) at a site where the user holds a building. A shift ending before it starts runs past midnight.
  * @summary Add a shift pattern
  */
 export function janitorialCreateShiftPattern<

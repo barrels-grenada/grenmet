@@ -13,6 +13,7 @@ import {
 import type { ApiError } from "../models/ApiError.js";
 import type { CaseActionCreate } from "../models/CaseActionCreate.js";
 import type { CaseActionPublic } from "../models/CaseActionPublic.js";
+import type { CaseConflictPublic } from "../models/CaseConflictPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type CasesCreateActionResponses = {
@@ -21,13 +22,13 @@ type CasesCreateActionResponses = {
   "401": ApiError;
   "403": ApiError;
   "404": ApiError;
-  "409": ApiError;
+  "409": CaseConflictPublic;
   "422": ValidationErrorResponse;
 };
 
 /**
  * `POST /api/v1/cases/org/{programme}/cases/{case_id}/actions`
- * @description Every action has an owner (an active member) and a due date. The owner is told by bell and email.
+ * @description Every action has an owner (an active member) and a due date. The owner is told by bell and email. A repeat with the same `Idempotency-Key` answers with the action of the first request and tells nobody again.
  * @summary Add a corrective action
  */
 export function casesCreateAction<ThrowOnError extends boolean = true>(
@@ -41,6 +42,7 @@ export function casesCreateAction<ThrowOnError extends boolean = true>(
       query?: never;
       headers?: {
         "X-Barrels-Organisation"?: string | null;
+        "Idempotency-Key"?: string | null;
       };
     },
     ThrowOnError

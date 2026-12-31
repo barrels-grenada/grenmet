@@ -4,8 +4,10 @@ import json
 import re
 from collections.abc import Iterator
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
+import pytest
 from fastapi import APIRouter, FastAPI, HTTPException
 from fastapi.routing import APIRoute, iter_route_contexts
 
@@ -52,6 +54,34 @@ def _inline_enums(value: Any, location: str = "") -> Iterator[str]:
     elif isinstance(value, list):
         for index, child in enumerate(value):
             yield from _inline_enums(child, f"{location}[{index}]")
+
+
+def test_the_committed_document_matches_the_routes() -> None:
+    """Compares the text, order included, like CI's "API Documentation" job, so a
+    forgotten update shows before the push. The title comes from the environment."""
+    text = (Path(__file__).parents[1] / "openapi.json").read_text(encoding="utf-8")
+    committed = json.loads(text)
+    document = app.openapi()
+    current = {
+        **document,
+        "info": {**document["info"], "title": committed["info"]["title"]},
+    }
+    if json.dumps(current, indent=2) == text:
+        return
+    now = json.loads(json.dumps(current))
+    stale = [
+        name
+        for was, new in (
+            (committed["paths"], now["paths"]),
+            (committed["components"]["schemas"], now["components"]["schemas"]),
+        )
+        for name in sorted({*was, *new})
+        if was.get(name) != new.get(name)
+    ]
+    pytest.fail(
+        "openapi.json is out of date (skill api-change): "
+        f"{stale or 'the order or another part differs'}"
+    )
 
 
 def test_openapi_document_metadata_is_complete() -> None:
@@ -256,7 +286,10 @@ def _missing_response_models(application: FastAPI) -> list[str]:
     raw_response_exemptions = {
         # File/image downloads and XML feeds deliberately return Response objects.
         "download_document",
+        "download_my_read_sign_document",
+        "download_read_sign_document",
         "download_signed_document",
+        "download_blank_form",
         "weather_image",
         "archive_asset",
         # Public satellite images are a file or a short-lived signed redirect.
@@ -312,6 +345,8 @@ def _missing_response_models(application: FastAPI) -> list[str]:
         # GMS data exports (#2906): streamed CSV or JSON downloads.
         "export_products",
         "export_register_observations",
+        # Download your data (#2921): the person's own file, JSON or HTML, as an attachment.
+        "download_my_data",
         # A booking's iCalendar file (text/calendar).
         "get_public_booking_ics",
         # A business's subscribed calendar feed (text/calendar, private cache).
@@ -429,6 +464,14 @@ def test_portal_access_reads_declare_the_refused_account_403() -> None:
         assert refused["content"]["application/json"]["schema"] == {
             "$ref": "#/components/schemas/ApiError"
         }, path
+
+
+def test_a_leave_decision_declares_its_refusal_400() -> None:
+    path = "/api/v1/hr/leave-requests/{leave_request_id}/action"
+    refused = app.openapi()["paths"][path]["patch"]["responses"]["400"]
+    assert refused["content"]["application/json"]["schema"] == {
+        "$ref": "#/components/schemas/ApiError"
+    }
 
 
 def test_declared_shared_errors_have_the_error_body() -> None:

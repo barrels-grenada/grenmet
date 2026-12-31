@@ -1,6 +1,7 @@
 import { PageHeader } from "@barrelsgd/admin-kit/components/page-header";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
+import { PageAccountProvider } from "@/components/account-form";
 import {
   LeaveToApprove,
   PayrollPeriod,
@@ -12,8 +13,6 @@ import {
   NotGrantedOrganisation,
   OrganisationPage,
 } from "@/components/organisation-page";
-import { env } from "@/env";
-import { portalHref } from "@/lib/advanced-links";
 import {
   loadLeaveWaiting,
   loadPayrollSection,
@@ -47,7 +46,7 @@ export default async function OrganisationHomePage({
 
   if (access.state === "unavailable") {
     return (
-      <OrganisationPage>
+      <OrganisationPage account={session.userId}>
         <p className="text-muted-foreground" role="alert">
           We could not load this organisation just now. Refresh the page to try
           again.
@@ -58,15 +57,15 @@ export default async function OrganisationHomePage({
 
   if (access.state === "no-access") {
     return (
-      <OrganisationPage>
-        <NoAccess />
+      <OrganisationPage account={session.userId}>
+        <NoAccess account={session.userId} />
       </OrganisationPage>
     );
   }
 
   if (access.state === "not-granted") {
     return (
-      <OrganisationPage>
+      <OrganisationPage account={session.userId}>
         <NotGrantedOrganisation count={access.organisations.length} />
       </OrganisationPage>
     );
@@ -80,33 +79,38 @@ export default async function OrganisationHomePage({
   ]);
 
   return (
-    <div className="space-y-6">
-      {organisations.length > 1 ? (
-        <AllOrganisationsLink count={organisations.length} />
-      ) : null}
-      <PageHeader
-        actions={
-          <Link
-            className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-11 items-center rounded-md px-4 text-sm font-semibold"
-            href={`/${organisation.slug}/roster` as Route}
-          >
-            Open the roster
-          </Link>
-        }
-        description={`${organisation.name} · Your access: ${scopeLabel(organisation.scope)}`}
-        title="Today"
-      />
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <LeaveToApprove
-          load={leave}
-          reviewHref={portalHref(env.GAA_ADMIN_APP_URL, "/hr/approvals")}
+    <PageAccountProvider account={session.userId}>
+      <div className="space-y-6">
+        {organisations.length > 1 ? (
+          <AllOrganisationsLink count={organisations.length} />
+        ) : null}
+        <PageHeader
+          actions={
+            <Link
+              className="bg-primary text-primary-foreground hover:bg-primary/90 inline-flex min-h-11 items-center rounded-md px-4 text-sm font-semibold"
+              href={`/${organisation.slug}/roster` as Route}
+            >
+              Open the roster
+            </Link>
+          }
+          description={`${organisation.name} · Your access: ${scopeLabel(organisation.scope)}`}
+          title="Today"
         />
-        <PayrollPeriod
-          load={payroll}
-          payrollHref={`/${organisation.slug}/payroll`}
-        />
-        <RosterGaps load={cover} rosterHref={`/${organisation.slug}/roster`} />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <LeaveToApprove
+            load={leave}
+            reviewHref={`/${organisation.slug}/approvals`}
+          />
+          <PayrollPeriod
+            load={payroll}
+            payrollHref={`/${organisation.slug}/payroll`}
+          />
+          <RosterGaps
+            load={cover}
+            rosterHref={`/${organisation.slug}/roster`}
+          />
+        </div>
       </div>
-    </div>
+    </PageAccountProvider>
   );
 }

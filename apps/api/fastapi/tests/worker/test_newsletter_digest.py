@@ -3,6 +3,7 @@
 import uuid
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
+from typing import Any
 from urllib.parse import quote
 
 import httpx
@@ -11,18 +12,20 @@ import pytest
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.config import auth_settings
+from src import outbox
 from src.cap import newsletter_source as cap_newsletter
 from src.notifications import service as notification_service
 from src.notifications.models import OutboundEmail, SuppressionReason
 from src.outbox import Outbox
 from src.subscriptions import newsletter
+from src.subscriptions import service as subscriptions
 from src.subscriptions.config import subscriptions_settings
 from src.subscriptions.constants import NEWSLETTER_LIST_KEY, NEWSLETTER_TEMPLATE
 from src.subscriptions.models import ListSubscription, SubscriptionStatus
 from src.utils.datetime import utc_now
 from src.worker import main as worker_main
 from src.worker import newsletter_digest
+from tests.events.test_paid_orders import sent_emails  # noqa: F401  (fixture)
 
 _NOW = datetime(2026, 10, 28, 11, 30, tzinfo=UTC)
 
@@ -182,11 +185,10 @@ async def test_each_mail_carries_its_own_unsubscribe_link(
     for row in (first, second):
         mail = by_address[row.email or ""]
         token = mail.props["unsubscribeLink"].split("token=")[1]
-        claims = jwt.decode(
-            token, auth_settings.SECRET_KEY.get_secret_value(), algorithms=["HS256"]
-        )
+        claims = jwt.decode(token, options={"verify_signature": False})
         assert claims["purpose"] == "subscription-unsubscribe"
         assert claims["sub"] == str(row.id)
+        assert subscriptions._read_token(token, purpose=claims["purpose"]) == row.id
 
 
 async def test_sends_are_paced_in_batches(
@@ -314,3 +316,40 @@ async def test_a_post_ticked_after_the_morning_send_goes_out_the_next_morning(
     assert len(later) == 2
     titles = sorted(p["title"] for m in later for p in m.props["posts"])
     assert titles == ["Afternoon story", "Early story", "Late story"]
+
+
+async def _reader_leaves(db: AsyncSession, reader: SimpleNamespace, how: str) -> None:
+    if how == "unsubscribed":
+        reader.row.status = SubscriptionStatus.UNSUBSCRIBED.value
+        reader.row.email = None
+    elif how == "erased":
+        await db.delete(reader.row)
+    await db.commit()
+
+
+@pytest.mark.usefixtures("digest_on", "production_delivery")
+@pytest.mark.parametrize("how", ["stays", "unsubscribed", "erased"])
+@pytest.mark.parametrize("copy", ["daily", "test"])
+async def test_a_reader_who_left_while_the_mail_waited_gets_none(
+    db_async: AsyncSession,
+    sent_emails: list[dict[str, Any]],  # noqa: F811  (imported fixture)
+    how: str,
+    copy: str,
+) -> None:
+    reader = await _subscriber(db_async)
+    if copy == "daily":
+        assert await _run(db_async, now=utc_now().replace(tzinfo=UTC)) == 1
+    else:
+        await newsletter.queue_test(db_async, email=reader.email)
+    await db_async.refresh(reader.row)
+    await _reader_leaves(db_async, reader, how)
+
+    await outbox.drain(
+        db_async,
+        only_topics={notification_service.EMAIL_DELIVER},
+        now=utc_now() + timedelta(minutes=1),
+    )
+
+    [mail] = [row for row in await _mails(db_async) if row.to_email == reader.email]
+    assert mail.status == ("sent" if how == "stays" else "skipped")
+    assert len(sent_emails) == (1 if how == "stays" else 0)

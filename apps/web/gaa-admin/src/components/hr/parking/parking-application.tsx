@@ -24,6 +24,7 @@ import { CoApproverPicker } from "@/components/hr/co-approver-picker";
 import { grenadaToday } from "@/components/hr/expiry";
 import { HrFormDesk } from "@/components/hr/hr-form-desk";
 import { downloadHrPdf, HrPdfPreview } from "@/components/hr/hr-pdf-preview";
+import { Pager } from "@/components/hr/pager";
 import {
   editingHint,
   isEditableStatus,
@@ -554,12 +555,22 @@ export function ParkingApplication() {
                     </Button>
                   )}
                   {permit.signed_document_id && (
-                    <a
-                      className="underline"
-                      href={`/api/v1/hr/signed-documents/${permit.signed_document_id}/pdf`}
+                    <Button
+                      onClick={() => {
+                        downloadHrPdf({
+                          filename: hrFormFilename("parking_permit", true),
+                          payload: {},
+                          previewPath: "/api/v1/hr/parking-permits/preview-pdf",
+                          signedDocumentId: permit.signed_document_id,
+                        }).catch((caught: unknown) => {
+                          reportError(caught, "hr-parking-pdf");
+                          setError(hrApiErrorMessage(caught));
+                        });
+                      }}
+                      variant="outline"
                     >
                       Signed application PDF
-                    </a>
+                    </Button>
                   )}
                 </div>
                 {canIssue &&
@@ -616,25 +627,12 @@ export function ParkingApplication() {
             ))}
           </ul>
           {!query.data.count && <p>No parking applications yet.</p>}
-          <div className="flex items-center gap-3">
-            <Button
-              disabled={page === 1}
-              onClick={() => setPage(page - 1)}
-              variant="outline"
-            >
-              Previous applications
-            </Button>
-            <p>
-              Page {page} · {query.data.count} applications
-            </p>
-            <Button
-              disabled={page * 20 >= query.data.count}
-              onClick={() => setPage(page + 1)}
-              variant="outline"
-            >
-              Next applications
-            </Button>
-          </div>
+          <Pager
+            count={query.data.count}
+            onPage={setPage}
+            page={page}
+            what="application"
+          />
         </>
       )}
     </section>

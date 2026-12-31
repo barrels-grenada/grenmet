@@ -1,6 +1,6 @@
 ---
 name: ci-triage
-description: "Diagnoses failing GitHub Actions checks: ranks hypotheses, confirms the root cause from logs, applies the smallest authorized fix. Use when CI is red, a check or workflow run fails, or the user asks why a build, lint, type-check or test job failed; invoke before any gh pr checks or gh run command."
+description: "Use when CI is red, a check or workflow run fails, or the user asks why a build, lint, type-check or test job failed; invoke before any gh pr checks or gh run command. Diagnoses failing GitHub Actions checks: ranks hypotheses, confirms the root cause from logs, applies the smallest authorized fix."
 allowed-tools: Bash(gh pr *), Bash(gh run *), Bash(gh api *), Bash(git branch *), Bash(git log *)
 ---
 

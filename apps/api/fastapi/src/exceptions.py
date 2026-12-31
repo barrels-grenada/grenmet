@@ -41,6 +41,10 @@ class AppException(Exception):
         super().__init__(self.message)
 
 
+class MissingDatabaseError(RuntimeError):
+    """A deployed worker job cannot run without its database setting."""
+
+
 class NotFoundError(AppException):
     """Resource not found exception."""
 

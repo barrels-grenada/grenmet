@@ -36,6 +36,8 @@ describe("sitemapPaths", () => {
     }
     expect(paths).not.toContain("/preview");
     expect(paths).not.toContain("/climate/newsletter/preferences");
+    expect(paths).not.toContain("/subscribe/status");
+    expect(paths).toContain("/alerts/get-alerts");
   });
 
   it.each(paths)("%s has a page behind it", (path) => {

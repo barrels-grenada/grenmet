@@ -1,3 +1,7 @@
+import { twoStepProblemIn } from "@barrelsgd/ui/lib/two-step-refusal";
+import { checkWords } from "@/lib/desk/check-words";
+import { ACCOUNT_CHANGED, PAGE_OUT_OF_DATE } from "@/lib/desk/page-account";
+
 /**
  * Turns a failed desk request into words a forecaster can act on. FastAPI
  * returns `{detail: string}` for its own refusals and, for a malformed request,
@@ -9,11 +13,14 @@ export interface DeskError {
   items: string[];
   /** What kind of problem, so the caller can offer the right next step. */
   kind:
+    | "account"
+    | "changed"
     | "imported-confirm"
     | "not-allowed"
     | "schema"
     | "session"
     | "state"
+    | "two-step"
     | "unavailable"
     | "validation";
   status: number | null;
@@ -40,8 +47,78 @@ function readCode(error: unknown): string | null {
   return typeof code === "string" ? code : null;
 }
 
+/** The API's code for a warning that was edited after the page read it. */
+export const ALERT_CHANGED = "CAP_ALERT_CHANGED";
+
+/** Found by the desk's own comparison or by the API's, the words are the same. */
+export const CHANGED: DeskError = {
+  items: [],
+  kind: "changed",
+  status: null,
+  title:
+    "This warning was changed after you opened it. Read it again before you go on.",
+};
+
 /** The API's code for an author approving their own warning while the policy forbids it. */
 export const SELF_APPROVAL_REFUSED = "CAP_SELF_APPROVAL_NOT_ALLOWED";
+
+/** The desk refused the page itself, so nothing was sent to the warning service. */
+function describeAccount(error: unknown): DeskError | null {
+  const code = readCode(error);
+  if (code === PAGE_OUT_OF_DATE) {
+    return {
+      items: ["Write down what you typed, reload the page, then try again."],
+      kind: "account",
+      status: readStatus(error),
+      title: "Not done: this page is older than the last update of the desk.",
+    };
+  }
+  if (code !== ACCOUNT_CHANGED) return null;
+  const { signed_in } = (error as { data: { signed_in?: unknown } }).data;
+  const name = typeof signed_in === "string" ? signed_in : "another person";
+  return {
+    items: [
+      "Somebody else opened this page. What was typed is still here.",
+      `Not ${name}? Keep this page open and tell ${name}. Open the desk in a new tab, choose Not you? at the top and sign in as yourself. Then try again here.`,
+      `Are you ${name}? Reload this page before you go on.`,
+    ],
+    kind: "account",
+    status: readStatus(error),
+    title: `Not done: ${name} is signed in now.`,
+  };
+}
+
+const TWO_STEP = {
+  "set-up": {
+    how: "Sign in to the desk in a new tab. The pages that follow show how to set up two-step sign-in.",
+    title: "Not done: your account has no two-step sign-in yet.",
+  },
+  "sign-in": {
+    how: "Sign in to the desk in a new tab, with your authenticator or a recovery code.",
+    title: "Not done: your sign-in did not use your authenticator.",
+  },
+} as const;
+
+/** Two-step sign-in is missing, so nothing was sent to the warning service. */
+function describeTwoStep(status: number, text: string): DeskError | null {
+  const problem = twoStepProblemIn(text);
+  if (!problem) return null;
+  const { how, title } = TWO_STEP[problem];
+  return {
+    items: [how, "Keep this page open, then try again here."],
+    kind: "two-step",
+    status,
+    title,
+  };
+}
+
+/**
+ * True when it is the sign-in that was refused. Reading the page again would then take
+ * away what was typed: it brings the other person's page, or the sign-in page.
+ */
+export function mustKeepPage({ kind }: DeskError): boolean {
+  return kind === "account" || kind === "two-step";
+}
 
 function readDetail(error: unknown): unknown {
   if (!(error && typeof error === "object" && "data" in error)) return;
@@ -54,9 +131,12 @@ function readDetail(error: unknown): unknown {
   return detail;
 }
 
+/** One message has a "; " of its own ("...no colour yet; remove the colour"). */
+const BETWEEN_PROBLEMS = /; (?!remove the colour)/u;
+
 function splitList(text: string): string[] {
   return text
-    .split("; ")
+    .split(BETWEEN_PROBLEMS)
     .map((item) => item.trim())
     .filter(Boolean);
 }
@@ -96,7 +176,7 @@ function describeValidation(
   }
   if (text.startsWith(VALIDATION_PREFIX)) {
     return {
-      items: splitList(text.slice(VALIDATION_PREFIX.length)),
+      items: checkWords(splitList(text.slice(VALIDATION_PREFIX.length))),
       kind: "validation",
       status,
       title: "The alert did not pass the CAP checks.",
@@ -118,20 +198,10 @@ function describeValidation(
   };
 }
 
-export function describeDeskError(error: unknown): DeskError {
-  const status = readStatus(error);
-  const detail = readDetail(error);
-  const text = typeof detail === "string" ? detail : "";
-
-  if (status === 401) {
-    return {
-      items: [],
-      kind: "session",
-      status,
-      title: "Your desk session has ended. Sign in again, then retry.",
-    };
-  }
-  if (status === 403 && readCode(error) === SELF_APPROVAL_REFUSED) {
+/** Refused: the policy, a missing two-step sign-in, or a missing permission. */
+function describeForbidden(error: unknown, text: string): DeskError {
+  const status = 403;
+  if (readCode(error) === SELF_APPROVAL_REFUSED) {
     return {
       items: [],
       kind: "not-allowed",
@@ -140,15 +210,39 @@ export function describeDeskError(error: unknown): DeskError {
         "The approval policy does not let you approve a warning you wrote or edited. Ask a colleague who can approve warnings to approve it.",
     };
   }
-  if (status === 403) {
-    return {
+  return (
+    describeTwoStep(status, text) ?? {
       items: text ? [text] : [],
       kind: "not-allowed",
       status,
       title: "You do not have permission for this action.",
+    }
+  );
+}
+
+export function describeDeskError(error: unknown): DeskError {
+  const status = readStatus(error);
+  const detail = readDetail(error);
+  const text = typeof detail === "string" ? detail : "";
+  const account = describeAccount(error);
+  if (account) return account;
+
+  if (status === 401) {
+    return {
+      items: [],
+      kind: "session",
+      status,
+      title:
+        readCode(error) === "session_locked"
+          ? "The desk was locked, so this was not done. Unlock it, then retry."
+          : "Your desk session has ended. Sign in again, then retry.",
     };
   }
+  if (status === 403) return describeForbidden(error, text);
   if (status === 422) return describeValidation(status, text, detail);
+  if (status === 409 && readCode(error) === ALERT_CHANGED) {
+    return { ...CHANGED, status };
+  }
   if (status === 409 && text.includes("confirm_imported")) {
     return {
       items: [],

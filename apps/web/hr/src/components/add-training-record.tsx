@@ -4,6 +4,7 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { useActionState, useId } from "react";
 import { addTrainingRecordAction } from "@/app/[orgSlug]/training/actions";
+import { AccountForm } from "@/components/account-form";
 import type { AddTrainingState } from "@/lib/add-training-state";
 import { ADD_TRAINING_IDLE } from "@/lib/add-training-state";
 
@@ -12,9 +13,12 @@ import { ADD_TRAINING_IDLE } from "@/lib/add-training-state";
  * it submits with scripts off.
  */
 export function AddTrainingRecord({
+  courses = [],
   orgSlug,
   userId,
 }: {
+  /** Names of required courses: the matrix matches a record by its name. */
+  courses?: string[];
   orgSlug: string;
   userId: string;
 }) {
@@ -25,20 +29,27 @@ export function AddTrainingRecord({
   );
 
   return (
-    <form
+    <AccountForm
       action={action}
       aria-label="Add training record"
       className="grid max-w-md gap-3"
+      state={state}
     >
       <label htmlFor={`${id}-course`}>
         Course
         <Input
           id={`${id}-course`}
+          list={`${id}-courses`}
           maxLength={200}
           name="course_name"
           required
         />
       </label>
+      <datalist id={`${id}-courses`}>
+        {courses.map((course) => (
+          <option key={course} value={course} />
+        ))}
+      </datalist>
       <label htmlFor={`${id}-provider`}>
         Training provider
         <Input id={`${id}-provider`} maxLength={200} name="provider" required />
@@ -78,6 +89,6 @@ export function AddTrainingRecord({
           {state.message}
         </p>
       ) : null}
-    </form>
+    </AccountForm>
   );
 }

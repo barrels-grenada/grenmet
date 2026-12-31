@@ -17,7 +17,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import operational_metrics
-from src.outbox import Outbox, OutboxStatus
+from src.outbox import Outbox, OutboxStatus, is_stale
 from src.utils.datetime import utc_now
 
 logger = logging.getLogger(__name__)
@@ -57,7 +57,7 @@ async def platform_backlog(
         .select_from(Outbox)
         .where(
             Outbox.status == OutboxStatus.PENDING.value,
-            Outbox.next_attempt_at <= moment - stale_after,
+            is_stale(moment - stale_after),
             *scope,
         )
     )

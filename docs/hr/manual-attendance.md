@@ -34,7 +34,8 @@ immutable signed submission or payroll export. Pending, returned, rejected and
 cancelled attendance is excluded from the supervisor-approved total.
 
 Existing `timesheet.submit.self` and scoped `timesheet.submit.proxy` permissions
-govern recording. Department reads require scoped `timesheet.read.department`;
+govern recording. Department reads require scoped `timesheet.read.department`, also for the times
+shown while filling in the daily status report;
 record review allows the employee, a scoped reader/approver, or a named approver.
 No public access or new permission grant is added. Token-based clock-in (NFC tag or
 QR poster, see [contracts](../api/contracts.md#clock-in)) submits into this same

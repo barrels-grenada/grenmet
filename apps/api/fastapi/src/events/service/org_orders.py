@@ -28,6 +28,7 @@ from src.utils.datetime import utc_now
 from .. import (
     activity,
     buyer_contacts,
+    member_names,
     order_fulfilment,
     order_payments,
     order_refunds,
@@ -39,7 +40,6 @@ from ..exceptions import EventsConflict, EventsInvalid, EventsNotFound
 from ..models import (
     Admission,
     Listing,
-    MemberProfile,
     Order,
     OrderItem,
     Organiser,
@@ -114,14 +114,7 @@ async def _buyer_names(
 ) -> dict[uuid.UUID, str | None]:
     user_ids = {order.user_id for order in orders if order.user_id is not None}
     user_ids -= await buyer_contacts.erased_accounts(db, organisation_id, user_ids)
-    if not user_ids:
-        return {}
-    rows = await db.execute(
-        select(MemberProfile.user_id, MemberProfile.display_name).where(
-            MemberProfile.user_id.in_(user_ids)
-        )
-    )
-    return {row[0]: row[1] for row in rows.all()}
+    return await member_names.names(db, user_ids)
 
 
 def _row(
@@ -380,12 +373,10 @@ async def list_attendees(
                 Ticket,
                 TicketTier.name,
                 Order,
-                MemberProfile.display_name,
                 Admission.admitted_at,
             )
             .join(TicketTier, TicketTier.id == Ticket.tier_id)
             .join(Order, Order.id == Ticket.order_id)
-            .outerjoin(MemberProfile, MemberProfile.user_id == Ticket.user_id)
             .outerjoin(Admission, Admission.ticket_id == Ticket.id)
             .where(*conditions)
             .order_by(Ticket.created_at, Ticket.id)
@@ -401,6 +392,9 @@ async def list_attendees(
         organisation_id,
         [row[0].user_id for row in rows] + [row[2].user_id for row in rows],
     )
+    names = await member_names.names(
+        db, {row[0].user_id for row in rows if row[0].user_id is not None} - erased
+    )
     return PaginatedResponse(
         data=[
             schemas.OrgAttendee(
@@ -412,14 +406,14 @@ async def list_attendees(
                 tier_name=tier,
                 holder_name=_attendee_name(
                     order,
-                    None if ticket.user_id in erased else display_name,
+                    names.get(ticket.user_id),
                     contacts,
                     erased,
                 ),
                 channel=order.channel,
                 admitted_at=admitted,
             )
-            for ticket, tier, order, display_name, admitted in rows
+            for ticket, tier, order, admitted in rows
         ],
         count=int(count or 0),
         page=page,

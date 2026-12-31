@@ -50,6 +50,8 @@ function read<T>(
 }
 
 export const BOARD_PAGE_SIZE = 50;
+/** Far more warnings than are ever in force together. */
+const IN_FORCE_SIZE = 200;
 
 /** A staff write with the forecaster's token. Never cached. */
 function write<T>(
@@ -86,19 +88,28 @@ export function listAlerts(
   return read(accessToken, `/cap/alerts?${query}`, capAlertListPublicSchema);
 }
 
-/** How many self-approved warnings still wait for a colleague's review (server count). */
-export async function countReviewPending(accessToken: string) {
+/**
+ * The published warnings in force, with their total. Cancel messages stay
+ * published for good, so the newest published messages are not the same list.
+ */
+export function listInForce(accessToken: string) {
+  const query = new URLSearchParams({
+    exclude_cancel: "true",
+    lifecycle_state: "PUBLISHED",
+    page: "1",
+    size: String(IN_FORCE_SIZE),
+  });
+  return read(accessToken, `/cap/alerts?${query}`, capAlertListPublicSchema);
+}
+
+/** The self-approved warnings that wait for a colleague's review, with their total. */
+export function listReviewPending(accessToken: string) {
   const query = new URLSearchParams({
     page: "1",
     review_pending: "true",
-    size: "1",
+    size: String(BOARD_PAGE_SIZE),
   });
-  const list = await read(
-    accessToken,
-    `/cap/alerts?${query}`,
-    capAlertListPublicSchema
-  );
-  return list.count;
+  return read(accessToken, `/cap/alerts?${query}`, capAlertListPublicSchema);
 }
 
 export function getAlert(accessToken: string, alertId: string) {

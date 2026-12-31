@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING, Literal
 from urllib.parse import urlsplit
 
 from src.auth.config import auth_settings
+from src.auth.constants import SCANNER_APP_NAME
 from src.exceptions import AppException
 from src.feature_flags.keys import ADMIN_CONSOLE_ROLES
 
@@ -40,7 +41,8 @@ ProfileField = Literal["photo", "phone"]
 PROFILE_FIELD_MENU: tuple[ProfileField, ...] = ("photo", "phone")
 
 
-#: Staff tools and the scanner: a handoff needs a sign-in this recent (10 minutes).
+#: The scanner, and a staff route called with an account session: the sign-in must be
+#: this recent (10 minutes). Staff apps: ``AppDefinition.fresh_login_seconds``.
 FRESH_LOGIN_SECONDS = 600
 FRESH_LOGIN_REQUIRED_CODE = "fresh_login_required"
 
@@ -77,7 +79,7 @@ class AppDefinition:
     #: Step-up (ADR-0086 amendment, item 2, OIDC ``max_age``): the account session that hands
     #: off to this app must have been signed in with a credential this recently
     #: (``auth_time``). None keeps the "Continue as" convenience. Staff-scope apps
-    #: default to ``FRESH_LOGIN_SECONDS``, see ``fresh_login_seconds``.
+    #: default to the length of a work session, see ``fresh_login_seconds``.
     fresh_login_max_age_seconds: int | None = None
 
     #: Longest a session of this app may sit unused before it ends. Only ever
@@ -94,6 +96,10 @@ class AppDefinition:
     #: Off for the account app: every person belongs to it (ADR-0057), so its
     #: default role is granted on first sign-in. Access rules are unchanged.
     join_prompt: bool = True
+    #: This app has a database of its own with the name and address of the people who
+    #: opened it (the CMS), so its server may ask which of them deleted their account
+    #: (``deleted_accounts.py``). No other app has a reason to ask.
+    keeps_account_copies: bool = False
     #: Whether this app's sign-in form shows the agreement line and sends the
     #: terms and privacy versions (#3695). Any other app ignores versions sent to
     #: its email-code start, so a request cannot write a consent record for a
@@ -196,13 +202,16 @@ class AppDefinition:
     def fresh_login_seconds(self) -> int | None:
         """How recent the credential check behind a handoff must be, or None.
 
-        Staff tools and any app that sets ``fresh_login_max_age_seconds`` (the Events
-        Scanner) never open on a long-lived account session: the person signs in
-        again first. This is the app side of the check; the sign-in page only makes
-        it convenient."""
+        One sign-in opens every staff app for as long as a work session lasts, never
+        the 30 days of an ordinary account session; ``_require_fresh_login`` also asks
+        that it was used within the idle timeout. ``fresh_login_max_age_seconds`` (the
+        Events Scanner) asks for a more recent one. This is the app side of the check;
+        the sign-in page only makes it convenient."""
         if self.fresh_login_max_age_seconds is not None:
             return self.fresh_login_max_age_seconds
-        return FRESH_LOGIN_SECONDS if self.scope == "staff" else None
+        if self.scope != "staff":
+            return None
+        return auth_settings.SESSION_PRIVILEGED_ABSOLUTE_HOURS * 3600
 
     @property
     def access_permission(self) -> str:
@@ -271,6 +280,14 @@ def _janitor_redirect_uris() -> tuple[str, ...]:
     return _public_redirect_uris(auth_settings.JANITOR_APP_URL, 3061)
 
 
+def _bus_redirect_uris() -> tuple[str, ...]:
+    return _public_redirect_uris(auth_settings.BUS_APP_URL, 3062)
+
+
+def _carpark_redirect_uris() -> tuple[str, ...]:
+    return _public_redirect_uris(auth_settings.CARPARK_APP_URL, 3039)
+
+
 def _apps() -> dict[str, AppDefinition]:
     methods: set[SignInMethod] = {"email_code", "password"}
     if auth_settings.GOOGLE_CLIENT_ID and auth_settings.EVENTS_GOOGLE_REDIRECT_URI:
@@ -310,6 +327,7 @@ def _apps() -> dict[str, AppDefinition]:
         methods=frozenset(),
         client_secret=auth_settings.CMS_SSO_CLIENT_SECRET.get_secret_value(),
         scope="app",
+        keeps_account_copies=True,
     )
     # Barrels control plane: staff-scope token (superuser routes keep working).
     # Superusers sign in; so do holders of ``app.barrels-admin.access`` (the console-*
@@ -378,7 +396,7 @@ def _apps() -> dict[str, AppDefinition]:
     # admin gives the ticketing-member role.
     ticketing = AppDefinition(
         key="ticketing",
-        label="Printix",
+        label=SCANNER_APP_NAME,
         url=auth_settings.TICKETING_APP_URL.rstrip("/"),
         self_signup=False,
         default_role="ticketing-member",
@@ -446,6 +464,37 @@ def _apps() -> dict[str, AppDefinition]:
         scope="app",
         public_client=True,
         redirect_uris=_janitor_redirect_uris(),
+    )
+    # Bus (ADR-0079 decision 2, #2894): the drivers' and riders' phone app, the same
+    # kind of app as Janitor. A Barrels admin gives the bus-member role.
+    bus = AppDefinition(
+        key="bus",
+        label="Bus",
+        url=auth_settings.BUS_APP_URL.rstrip("/"),
+        self_signup=False,
+        default_role="bus-member",
+        google_redirect_uri="",
+        methods=frozenset({"email_code"}),
+        client_secret="",
+        scope="app",
+        public_client=True,
+        redirect_uris=_bus_redirect_uris(),
+    )
+    # Barrels Parking: a phone app, a public client (PKCE, no secret, ADR-0086). No self
+    # sign-up: an administrator gives the carpark-member role. No sign-in method of its
+    # own: people sign in at auth.barrels.gd, which also checks the current terms.
+    carpark_app = AppDefinition(
+        key="carpark",
+        label="Barrels Parking",
+        url=auth_settings.CARPARK_APP_URL.rstrip("/"),
+        self_signup=False,
+        default_role="carpark-member",
+        google_redirect_uri="",
+        methods=frozenset(),
+        client_secret="",
+        scope="app",
+        public_client=True,
+        redirect_uris=_carpark_redirect_uris(),
     )
     sites = [
         AppDefinition(
@@ -518,6 +567,8 @@ def _apps() -> dict[str, AppDefinition]:
             shopkeeper,
             salesbus,
             janitor,
+            bus,
+            carpark_app,
             *sites,
         )
     }

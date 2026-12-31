@@ -52,6 +52,20 @@ export function postedLabel(iso: string, now = new Date()): string {
   return `${prefix} at ${clock12(CLOCK_FORMAT.format(when))}`;
 }
 
+/**
+ * "Today" or "Tomorrow" when a calendar date (`YYYY-MM-DD`) is that day in
+ * Grenada at `now`, else null. Never by position in a list: until the 07:00
+ * issue a forecast still starts with the day before.
+ */
+export function relativeDay(
+  date: string,
+  now = new Date()
+): "Today" | "Tomorrow" | null {
+  if (date === GRENADA_DAY.format(now)) return "Today";
+  const next = new Date(now.getTime() + 86_400_000);
+  return date === GRENADA_DAY.format(next) ? "Tomorrow" : null;
+}
+
 const FULL_DATE = new Intl.DateTimeFormat("en-GB", {
   timeZone: "America/Grenada",
   day: "numeric",
@@ -71,6 +85,32 @@ export function stampLabel(iso: string): string {
 }
 
 const WALL_CLOCK = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/u;
+const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}/u;
+const DATE_STYLES = {
+  day: { weekday: "short", month: "short" },
+  full: { weekday: "long", month: "long", year: "numeric" },
+  withinYear: { weekday: "long", month: "long" },
+  title: { month: "long", year: "numeric" },
+} as const;
+
+/** Format only the calendar date. The local hour never enters a Date. */
+export function wallDateLabel(
+  local: string,
+  style: keyof typeof DATE_STYLES
+): string {
+  const date = CALENDAR_DATE.exec(local.trim())?.[0];
+  if (!date) return "";
+  const calendar = Date.parse(date);
+  if (Number.isNaN(calendar)) return "";
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "UTC",
+    ...DATE_STYLES[style],
+    day: "numeric",
+  })
+    .format(calendar)
+    .replace(",", "");
+}
+
 const MONTH_SHORT = [
   "Jan",
   "Feb",
@@ -91,11 +131,18 @@ const MONTH_SHORT = [
  * words: "10 Nov 2026, 7:00 a.m.". No time-zone conversion: the value is
  * already Grenada time. Anything else comes back with the T spaced out.
  */
-export function wallClockLabel(local: string): string {
+export function wallClockLabel(
+  local: string,
+  style?: "full" | "withinYear"
+): string {
   const match = WALL_CLOCK.exec(local.trim());
   if (!match) return local.replace("T", " ");
   const [, year, month, day, hour, minute] = match;
   const name = MONTH_SHORT[Number(month) - 1];
   if (!name) return local.replace("T", " ");
-  return `${Number(day)} ${name} ${year}, ${clock12(`${hour}:${minute}`)}`;
+  const date = style
+    ? wallDateLabel(local, style)
+    : `${Number(day)} ${name} ${year}`;
+  if (!date) return local.replace("T", " ");
+  return `${date}, ${clock12(`${hour}:${minute}`)}`;
 }

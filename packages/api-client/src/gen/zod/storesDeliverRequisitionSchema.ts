@@ -15,6 +15,14 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 export const storesDeliverRequisitionPathRequisitionIdSchema = z.uuid();
 
 /**
+ * Idempotency-Key
+ * Client-chosen key that makes a retried request safe.
+ */
+export const storesDeliverRequisitionHeaderIdempotencyKeySchema = z
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
+
+/**
  * RequisitionPublic
  */
 export const storesDeliverRequisitionStatus200Schema = requisitionPublicSchema;
@@ -75,4 +83,8 @@ export const storesDeliverRequisitionBodySchema = requisitionDeliverSchema;
 
 export const storesDeliverRequisitionPathSchema = z.object({
   requisition_id: storesDeliverRequisitionPathRequisitionIdSchema,
+});
+
+export const storesDeliverRequisitionHeadersSchema = z.object({
+  "Idempotency-Key": storesDeliverRequisitionHeaderIdempotencyKeySchema,
 });

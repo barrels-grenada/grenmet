@@ -84,7 +84,8 @@ export function VolunteerApp({ apiOrigin }: VolunteerAppProps) {
     secret.current = takeInvite(browserLocalStorage(), window.location, (url) =>
       window.history.replaceState(null, "", url)
     );
-    open();
+    // open() never rejects: every refusal has its own words on the screen.
+    void open();
   }, [open]);
 
   if (!apiOrigin) {

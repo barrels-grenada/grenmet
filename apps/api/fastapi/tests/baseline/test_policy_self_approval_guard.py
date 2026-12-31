@@ -24,6 +24,7 @@ from src.hr.workflow.models import (
     WorkflowType,
 )
 from src.staff.models import Department
+from tests.auth.test_step_up import make_admin
 from tests.factories import (
     assign_role,
     make_department,
@@ -144,6 +145,20 @@ async def test_weakening_is_allowed_with_the_key_and_a_step_up_and_audited(
         "allow_self_approval": True,
         "require_distinct_approvers": True,
     }
+
+
+async def test_a_code_given_in_operations_does_not_weaken_a_policy(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    """It is for Janitor access alone (#5225); the same code in GMS Admin does."""
+    await _policy(db_async)
+    ops = await make_admin(db_async, app_name="ops", stepped_up=True)
+    refused = await async_client.put(URL, headers=ops.headers, json=WEAK_SELF)
+    assert _step_up_required(refused), refused.text
+    assert await _flags(db_async) == (False, True)
+    portal = await make_admin(db_async, app_name="gaa-admin", stepped_up=True)
+    saved = await async_client.put(URL, headers=portal.headers, json=WEAK_SELF)
+    assert saved.status_code == 200, saved.text
 
 
 async def test_superuser_holds_the_key_but_still_steps_up(
@@ -438,3 +453,30 @@ async def test_workflow_route_refuses_a_non_superuser(
 
     assert response.status_code == 403
     assert await db_async.get(ApprovalPolicy, KEY) is None
+
+
+@pytest.mark.parametrize("route", ["policies", "workflows"])
+async def test_a_portal_session_is_asked_too(
+    async_client: AsyncClient, db_async: AsyncSession, route: str
+) -> None:
+    """Neither route exempts a GMS portal session (#2274)."""
+    superuser = await make_user(db_async, superuser=True)
+    body: dict[str, object] = dict(WEAK_SELF)
+    url = URL
+    if route == "policies":
+        await _policy(db_async)
+    else:
+        template_id = await _template(db_async)
+        body = await _workflow_body(db_async, template_id, allow_self_approval=True)
+        url = f"/api/v1/hr/setup/workflows/{template_id}"
+
+    plain = await headers_for(
+        db_async, superuser, mfa=True, step_up=False, app_name="gaa-admin"
+    )
+    refused = await async_client.put(url, headers=plain, json=body)
+    assert _step_up_required(refused), refused.text
+
+    fresh = await headers_for(db_async, superuser, mfa=True, app_name="gaa-admin")
+    allowed = await async_client.put(url, headers=fresh, json=body)
+    assert allowed.status_code == 200, allowed.text
+    assert (await _flags(db_async))[0] is True

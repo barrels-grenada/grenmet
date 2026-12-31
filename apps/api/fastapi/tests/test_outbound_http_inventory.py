@@ -122,9 +122,20 @@ INVENTORY: dict[str, str] = {
     "content_distribution/meta_graph.py": CONFIG,  # graph.facebook.com
     "flights/providers.py": CONFIG,  # OpenSky
     "models_guidance/providers.py": CONFIG,  # NOAA GFS
+    "aviationmet/report_lookup.py": (
+        "aviationweather.gov data API (constant address, two requests every ten "
+        "minutes): no user input in the URL, redirects never followed, environment "
+        "proxies ignored, explicit timeouts, payload capped"
+    ),
     "eregister/awc.py": (
         "aviationweather.gov data API (AWC_BASE_URL, one station every 30 minutes): "
         "fixed host, no user input in the URL, redirects never followed"
+    ),
+    "eregister/wis2_replay.py": (
+        "wis2-grep.weather.gc.ca WIS2 Global Replay (constant address, at most two "
+        "requests every ten minutes): no user input in the URL, links in the answer "
+        "never followed, redirects never followed, environment proxies ignored, "
+        "explicit timeouts, payload capped (#4756)"
     ),
     "environmental/nasa_power.py": (
         "power.larc.nasa.gov daily point API (NASA_POWER_BASE_URL, four fixed points "

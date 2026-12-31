@@ -12,7 +12,8 @@ apps. It deliberately links to existing text instead of repeating it:
 - Diagnosis commands and health checks: [infrastructure, incident triage](../infrastructure.md#incident-triage).
 - Redeploy and rollback: [release runbook, rollback](release-runbook.md#rollback--redeploy).
 - Backups and restore: [infrastructure](../infrastructure.md#backups-and-restore)
-  and [restore drill](restore-drill.md).
+  and [restore drill](restore-drill.md). A backup in the place of the live database:
+  [restore-live.md](restore-live.md), only with the owner's yes.
 - Privileged sign-in lockout: [privileged MFA](privileged-mfa.md#recovery-acceptance-and-break-glass-procedure).
 - Host and network hardening: [host hardening](host-hardening.md).
 
@@ -49,9 +50,10 @@ changing anything.
 ## Rollback
 
 Follow [release runbook, rollback and redeploy](release-runbook.md#rollback--redeploy):
-dispatch the Deploy workflow with the production environment, the last good
-release's `production-sha-<commit>` tag and the image digests from its promotion
-run summary (rollback by digest). Rolling back does not undo database migrations; if the failing
+dispatch the Deploy workflow from the last good release's tag (`vX.Y.Z`), with the
+production environment, `image_tag=sha-<commit>` (the full commit of that tag) and the image digests from its promotion
+run summary (rollback by digest). To find the commit of a tag: `git fetch --tags`, then 
+`git rev-parse vX.Y.Z^{commit}`. Rolling back does not undo database migrations; if the failing
 change included an irreversible migration, go to the backup gate in the
 [release runbook](release-runbook.md#irreversible-data-migrations-need-a-verified-backup-first)
 and the [restore drill](restore-drill.md) rather than guessing. Never push `dev`

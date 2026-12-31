@@ -4,9 +4,8 @@
 //  - at most one H1 per file, and heading levels never skip (h2 -> h4)
 //  - SKILL.md has `name` (matching its folder) and `description` frontmatter
 //  - docs under docs/ show Status, Owner and Last updated near the top
-// Skills copied from upstream are hash-locked in skills-lock.json, and the
-// block `next dev` regenerates in app AGENTS.md files is not ours to edit, so
-// both are exempt. Usage: node scripts/docs/check-markdown.mjs
+// Skills copied from upstream are hash-locked in skills-lock.json, so they are
+// exempt. Usage: node scripts/docs/check-markdown.mjs
 
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -18,8 +17,6 @@ const VENDORED = /^(?:surface|wis2box)\//u;
 const GENERATED = /\/gen\//u;
 const FENCE = /^\s{0,3}(`{3,}|~{3,})(.*)$/u;
 const HEADING = /^(#{1,6})\s+\S/u;
-const NEXT_BLOCK_START = /^<!--\s*BEGIN:nextjs-agent-rules\s*-->/u;
-const NEXT_BLOCK_END = /^<!--\s*END:nextjs-agent-rules\s*-->/u;
 const FRONTMATTER = /^---\n([\s\S]*?)\n---/u;
 const SKILL_PATH = /^\.claude\/skills\/([^/]+)\/SKILL\.md$/u;
 const LOCKED_SKILL_PATH = /^\.claude\/skills\/([^/]+)\//u;
@@ -79,7 +76,6 @@ export function checkMarkdown(text, { skipFences = false } = {}) {
   const violations = [];
   const state = { h1Count: 0, previousLevel: 0 };
   let fence = null;
-  let generated = false;
   text.split("\n").forEach((line, index) => {
     const step = stepFence(line, fence);
     if (step.isFence) {
@@ -96,9 +92,7 @@ export function checkMarkdown(text, { skipFences = false } = {}) {
       return;
     }
     if (fence !== null) return;
-    if (NEXT_BLOCK_START.test(line)) generated = true;
-    if (NEXT_BLOCK_END.test(line)) generated = false;
-    if (!generated) violations.push(...checkHeading(line, index + 1, state));
+    violations.push(...checkHeading(line, index + 1, state));
   });
   return violations;
 }

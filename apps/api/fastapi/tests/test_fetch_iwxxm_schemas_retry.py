@@ -103,7 +103,7 @@ def test_other_transient_failures_are_retried(transient: Any) -> None:
     assert calls == 2
 
 
-def test_persistent_503_fails_after_five_attempts_naming_the_file() -> None:
+def test_persistent_503_fails_after_nine_attempts_naming_the_file() -> None:
     calls = 0
     sleep = Recorder()
 
@@ -115,11 +115,11 @@ def test_persistent_503_fails_after_five_attempts_naming_the_file() -> None:
     with pytest.raises(fetcher.DownloadError) as caught:
         run(manifest_for(ALPHA), handler, sleep)
 
-    assert calls == fetcher.RETRY_ATTEMPTS == 5
-    assert len(sleep.delays) == 4  # no wait after the last attempt
+    assert calls == fetcher.RETRY_ATTEMPTS == 9
+    assert len(sleep.delays) == 8  # no wait after the last attempt
     message = str(caught.value)
     assert "IWXXM/a.xsd" in message
-    assert "5 attempts" in message
+    assert "9 attempts" in message
     assert "HTTP 503" in message
 
 
@@ -226,14 +226,16 @@ def test_backoff_doubles_with_jitter_bounds() -> None:
 
     with pytest.raises(fetcher.DownloadError):
         run(manifest_for(ALPHA), handler, sleep, jitter=lambda: 0.0)
-    # Equal jitter with the lowest draw: half of 1, 2, 4, 8.
-    assert sleep.delays == [0.5, 1.0, 2.0, 4.0]
+    # Equal jitter with the lowest draw: half of 1, 2, 4, 8, 16, 32, 60, 60.
+    assert sleep.delays == [0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 30.0, 30.0]
+    assert sum(sleep.delays) >= 90  # outlasts a busy spell of a minute and a half
 
     sleep = Recorder()
     with pytest.raises(fetcher.DownloadError):
         run(manifest_for(ALPHA), handler, sleep, jitter=lambda: 0.999)
-    for delay, step in zip(sleep.delays, [1, 2, 4, 8], strict=True):
+    for delay, step in zip(sleep.delays, [1, 2, 4, 8, 16, 32, 60, 60], strict=True):
         assert step / 2 <= delay <= step
+    assert sum(sleep.delays) <= 183  # and still gives up in about three minutes
 
 
 def test_concurrency_is_limited_to_eight_parallel_requests() -> None:
@@ -314,7 +316,7 @@ def test_server_disconnect_then_200_succeeds() -> None:
     assert calls == 2
 
 
-def test_persistent_server_disconnect_fails_after_five_attempts() -> None:
+def test_persistent_server_disconnect_fails_after_nine_attempts() -> None:
     calls = 0
     sleep = Recorder()
 
@@ -329,8 +331,8 @@ def test_persistent_server_disconnect_fails_after_five_attempts() -> None:
         fetcher.DownloadError, match=r"IWXXM/a\.xsd.*RemoteProtocolError"
     ):
         run(manifest_for(ALPHA), handler, sleep)
-    assert calls == 5
-    assert len(sleep.delays) == 4
+    assert calls == 9
+    assert len(sleep.delays) == 8
 
 
 def test_unsupported_protocol_is_not_retried() -> None:
@@ -439,7 +441,7 @@ def test_main_exits_1_and_names_the_file_when_retries_are_spent(
     err = capsys.readouterr().err
     assert "could not install the IWXXM schemas" in err
     assert "IWXXM/a.xsd" in err
-    assert "5 attempts" in err
+    assert "9 attempts" in err
     assert not destination.exists()
 
 

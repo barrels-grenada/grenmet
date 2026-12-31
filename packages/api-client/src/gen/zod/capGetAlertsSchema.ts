@@ -25,6 +25,15 @@ export const capGetAlertsQueryReviewPendingSchema = z
   .optional();
 
 /**
+ * Exclude Cancel
+ * True leaves Cancel messages out, so published messages are the warnings in force.
+ */
+export const capGetAlertsQueryExcludeCancelSchema = z
+  .boolean()
+  .optional()
+  .default(false);
+
+/**
  * Page
  * Page number (1-indexed)
  */
@@ -80,6 +89,7 @@ export const capGetAlertsErrorSchema = z.union([
 export const capGetAlertsQuerySchema = z.object({
   lifecycle_state: capGetAlertsQueryLifecycleStateSchema,
   review_pending: capGetAlertsQueryReviewPendingSchema,
+  exclude_cancel: capGetAlertsQueryExcludeCancelSchema,
   page: capGetAlertsQueryPageSchema,
   size: capGetAlertsQuerySizeSchema,
 });

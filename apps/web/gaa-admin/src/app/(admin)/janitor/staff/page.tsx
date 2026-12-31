@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import { NeedsAccess } from "@/components/access/needs-access";
 import { JanitorHeader } from "@/components/janitorial/portal";
 import { StaffManager } from "@/components/janitorial/staff-manager";
+import { SecurityUrlProvider } from "@/components/users/security-url";
 import {
   getJanitorialAccess,
   getJanitorialCatalogue,
   getJanitorialGrants,
   getJanitorialStaff,
 } from "@/db/janitorial/queries";
+import { getAuthAppUrl } from "@/lib/auth-config";
 
 export const metadata: Metadata = {
   title: "Janitorial staff",
@@ -43,14 +45,23 @@ export default async function JanitorStaffPage() {
         The cleaning contractor&apos;s people and which buildings GAA
         supervisors oversee.
       </JanitorHeader>
-      <StaffManager
-        buildings={catalogue?.buildings ?? []}
-        canManageScope={access.canManageScope}
-        canManageStaff={access.canManageStaff}
-        contractors={people.contractors}
-        grants={grants}
-        staff={people.staff}
-      />
+      <SecurityUrlProvider
+        url={new URL("/security", getAuthAppUrl()).toString()}
+      >
+        <StaffManager
+          buildings={catalogue?.buildings ?? []}
+          canManageScope={access.canManageScope}
+          canManageStaff={access.canManageStaff}
+          contractors={people.contractors}
+          grants={grants}
+          hasBuilding={
+            access.canManageStaff ||
+            access.buildingIds === null ||
+            access.buildingIds.length > 0
+          }
+          staff={people.staff}
+        />
+      </SecurityUrlProvider>
     </div>
   );
 }

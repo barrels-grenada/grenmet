@@ -11,7 +11,7 @@ const TAF: GmsProTaf = {
   valid_from: "2026-12-16T12:00:00Z",
   valid_to: "2026-12-17T12:00:00Z",
 };
-const NONE_ISSUED = /No TAF has been issued yet/u;
+const NONE_ISSUED = /No TAF is in force/u;
 
 it("frames each TAF as an official GMS product with its text", () => {
   render(

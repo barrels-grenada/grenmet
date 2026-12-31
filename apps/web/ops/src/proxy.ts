@@ -4,15 +4,35 @@ import {
   generateNonce,
   noTransformCacheControl,
 } from "@barrelsgd/ui/lib/content-security-policy";
+import {
+  fullPageOnlyResponse,
+  isClientFetch,
+} from "@barrelsgd/ui/lib/full-page-only";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getAuthConfig } from "@/lib/auth-config";
 import { env } from "@/lib/env";
+import { INSPECTION_PAGE } from "@/lib/inspections/pages";
+import { FLASH_COOKIE, HANDOVER_LIST_PATH, lostCookie } from "@/lib/notice";
+import { REPORT_PAGE } from "@/lib/report-pages";
+import {
+  isSameOrigin,
+  RETURN_TO_HEADER,
+  signInAfterPost,
+  wantsJson,
+} from "@/lib/request-guards";
+import { REQUEST_PAGE } from "@/lib/requests/pages";
+import { WORK_PAGE } from "@/lib/work/pages";
+
+/** A page: at the top it would take the address of an organisation with that name. */
+const UNLOCK_PAGE = "/auth/unlock";
 
 const PUBLIC_PATHS = [
   "/signin",
   "/api/health",
   "/auth/start",
+  "/auth/lock",
+  UNLOCK_PAGE,
   "/auth/callback",
   // Browsers post CSP violation reports here without a session (#3462).
   "/csp-report",
@@ -26,6 +46,7 @@ const HANDLER_PATHS: ReadonlySet<string> = new Set([
 const HANDLER_PREFIXES = ["/auth/", "/api/"] as const;
 
 function isHandlerPath(pathname: string): boolean {
+  if (pathname === UNLOCK_PAGE) return false;
   return (
     HANDLER_PATHS.has(pathname) ||
     HANDLER_PREFIXES.some((prefix) => pathname.startsWith(prefix))
@@ -54,6 +75,9 @@ export function proxy(request: NextRequest) {
   // A client-sent CSP request header must never reach Next or pick the nonce.
   requestHeaders.delete("content-security-policy");
   requestHeaders.delete("content-security-policy-report-only");
+  // Overwrites what a client sent under this name.
+  const { pathname, search } = request.nextUrl;
+  requestHeaders.set(RETURN_TO_HEADER, `${pathname}${search}`);
   const forwarded = csp[0];
   if (forwarded) {
     requestHeaders.set(forwarded.key, forwarded.value);
@@ -71,9 +95,57 @@ export function proxy(request: NextRequest) {
     }
     return response;
   };
-  const next = () =>
-    withCsp(NextResponse.next({ request: { headers: requestHeaders } }));
+  const next = () => {
+    const response = NextResponse.next({
+      request: { headers: requestHeaders },
+    });
+    spendFlash(request, response);
+    return withCsp(response);
+  };
   return route(request, next, withCsp);
+}
+
+const FORM_PAGE =
+  /^\/[A-Za-z0-9-]{1,100}(?:\/(?:incidents|log\/entries|log\/handovers|safety\/[a-z-]{1,40})\/[A-Za-z0-9_-]{1,100}|\/log\/airports|\/safety(?:\/new)?)?$/u;
+
+/**
+ * A notice shows once: this request still carries the flash cookie, the next
+ * one will not. A raw header, because `response.cookies.set` would also hide
+ * the cookie from the page being rendered now.
+ */
+function spendFlash(request: NextRequest, response: NextResponse) {
+  const { pathname } = request.nextUrl;
+  const pages = [
+    HANDOVER_LIST_PATH,
+    FORM_PAGE,
+    REPORT_PAGE,
+    INSPECTION_PAGE,
+    WORK_PAGE,
+    REQUEST_PAGE,
+  ];
+  if (!pages.some((page) => page.test(pathname))) return;
+  // A `__Host-` cookie can be cleared only with `Path=/` and `Secure`.
+  const secure = env.NODE_ENV === "production" ? "; Secure" : "";
+  for (const [name, path, flag] of [
+    [FLASH_COOKIE, pathname, ""],
+    [lostCookie(pathname), "/", secure],
+  ] as const) {
+    if (!request.cookies.has(name)) continue;
+    response.headers.append(
+      "set-cookie",
+      `${name}=; Path=${path}; Max-Age=0; HttpOnly; SameSite=Lax${flag}`
+    );
+  }
+}
+
+function signedOutApi(request: NextRequest) {
+  if (request.method !== "POST" || wantsJson(request)) {
+    return NextResponse.json({ error: "signed-out" }, { status: 401 });
+  }
+  if (!isSameOrigin(request.headers)) {
+    return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  }
+  return signInAfterPost(request);
 }
 
 function route(
@@ -82,6 +154,16 @@ function route(
   withCsp: (response: NextResponse) => NextResponse
 ) {
   const { pathname, search } = request.nextUrl;
+  // A router fetch of an address that ends at the sign-in host (another origin)
+  // gets a plain answer, so Next loads it as a full page: connect-src would
+  // block the redirect (#2348).
+  if (
+    isClientFetch(request) &&
+    (pathname === "/signin" || pathname === "/auth/start")
+  ) {
+    const plain = fullPageOnlyResponse();
+    return withCsp(new NextResponse(plain.body, plain));
+  }
   // Signed-out visitors: one hop to auth, the same response /auth/start gives.
   // A failed hand-off (sign_in=expired) stays on the page, which says so
   // instead of redirecting again (that would loop).
@@ -89,16 +171,25 @@ function route(
     if (request.nextUrl.searchParams.get("sign_in") === "expired") {
       return next();
     }
+    // A session that is locked, not over, is unlocked there instead.
+    if (request.cookies.has(env.OPS_SESSION_COOKIE_NAME)) {
+      return withCsp(
+        NextResponse.redirect(
+          new URL(`/auth/start${request.nextUrl.search}`, request.url)
+        )
+      );
+    }
     return withCsp(startAppSignIn(getAuthConfig(), request));
   }
   if (isPublicPath(pathname) || pathname === "/auth/logout") {
     return next();
   }
   if (!request.cookies.get(env.OPS_SESSION_COOKIE_NAME)?.value) {
+    // The calls of the service pages: that route itself says "signed out", also to a
+    // POST without a body, which looks like a form here.
+    if (pathname.startsWith("/api/v1/")) return next();
     if (pathname.startsWith("/api/")) {
-      return withCsp(
-        NextResponse.json({ error: "signed-out" }, { status: 401 })
-      );
+      return withCsp(signedOutApi(request));
     }
     const signInUrl = new URL("/signin", request.url);
     signInUrl.searchParams.set("returnTo", `${pathname}${search}`);
@@ -107,10 +198,13 @@ function route(
   return next();
 }
 
-/** Skip static assets so JS/CSS chunks are not redirected to /signin. */
+/**
+ * Skip static assets so JS/CSS chunks are not redirected to /signin. Photos
+ * and the finish form have their own caps and check origin and session.
+ */
 export const config = {
   matcher: [
     "/",
-    "/((?!_next/static|_next/image|favicon\\.ico|runtime-env\\.js).*)",
+    "/((?!_next/static|_next/image|favicon\\.ico|runtime-env\\.js|maplibre-gl-worker\\.mjs|api/photos/|api/org/[A-Za-z0-9-]{1,100}/inspections/[A-Za-z0-9_-]{1,100}/finish$).*)",
   ],
 };

@@ -28,7 +28,7 @@ beforeAll(async () => {
   await import("@/components/site-search-dialog");
 });
 
-const RADAR = /^Radar/u;
+const SATELLITE = /^Satellite/u;
 const SARGASSUM = /Sargassum season/u;
 
 beforeEach(() => {
@@ -74,10 +74,10 @@ describe("SiteSearch", () => {
     const input = await screen.findByRole("combobox", {
       name: "Search the GMS website",
     });
-    await user.type(input, "radar");
+    await user.type(input, "satellite");
 
-    await user.click(await screen.findByRole("option", { name: RADAR }));
-    expect(push).toHaveBeenCalledWith("/weather/radar");
+    await user.click(await screen.findByRole("option", { name: SATELLITE }));
+    expect(push).toHaveBeenCalledWith("/weather/satellite");
   });
 
   it("searches published articles too", async () => {
@@ -106,10 +106,10 @@ describe("SiteSearch", () => {
     await user.click(screen.getByRole("button", { name: "Search the site" }));
     await user.type(
       await screen.findByRole("combobox", { name: "Search the GMS website" }),
-      "radar"
+      "satellite"
     );
     expect(
-      await screen.findByRole("option", { name: RADAR })
+      await screen.findByRole("option", { name: SATELLITE })
     ).toBeInTheDocument();
   });
 

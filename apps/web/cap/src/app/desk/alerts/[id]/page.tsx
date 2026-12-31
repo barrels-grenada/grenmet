@@ -4,9 +4,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertActions } from "@/components/desk/alert-actions";
 import { AlertAuditTrail } from "@/components/desk/alert-audit-trail";
+import { AlertBadges } from "@/components/desk/alert-badges";
 import { AlertDelivery } from "@/components/desk/alert-delivery";
 import {
-  AlertBadges,
   DeskRefused,
   DeskUnavailable,
   FormatProblemBanner,
@@ -98,12 +98,16 @@ export default async function DeskAlertPage({
         <div className="space-y-6">
           <SavedAlert alert={alert} />
           <AlertDelivery
+            alert={alert}
             alertId={alert.id}
             canRetry={
               gate.permissions.deliveryRetry &&
-              alert.lifecycle_state === "PUBLISHED"
+              ["PUBLISHED", "CANCELLED", "EXPIRED"].includes(
+                alert.lifecycle_state
+              )
             }
             channels={delivery ? delivery.channels : null}
+            picturesOnly={alert.lifecycle_state !== "PUBLISHED"}
           />
           <AlertAuditTrail
             alertId={alert.id}

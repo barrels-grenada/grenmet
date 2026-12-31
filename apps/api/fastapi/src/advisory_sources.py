@@ -32,9 +32,21 @@ class ActiveWarning:
     expires: datetime | None
     #: CAP ``parameter`` values by name; the first of a repeated name wins.
     parameters: dict[str, str] = field(default_factory=dict)
+    #: ``areaDesc`` of every area of that info block.
+    areas: tuple[str, ...] = ()
 
 
-ActiveWarningSource = Callable[[AsyncSession], Awaitable[list[ActiveWarning]]]
+@dataclass(frozen=True)
+class ActiveWarnings:
+    """The warnings read, and whether these are all of them."""
+
+    warnings: list[ActiveWarning]
+    complete: bool = True
+
+
+ActiveWarningSource = Callable[
+    [AsyncSession, datetime, datetime | None], Awaitable[ActiveWarnings]
+]
 
 _source: ActiveWarningSource | None = None
 
@@ -47,5 +59,15 @@ def register_source(source: ActiveWarningSource) -> None:
     _source = source
 
 
-async def active_warnings(session: AsyncSession) -> list[ActiveWarning]:
-    return [] if _source is None else await _source(session)
+async def active_warnings(
+    session: AsyncSession,
+    now: datetime,
+    until: datetime | None = None,
+) -> ActiveWarnings:
+    """The warnings in force at ``now`` or to come.
+
+    With ``until``, those that begin by then, one entry for each warning. Without it,
+    every part that is not over at ``now`` is an entry, with its own level, areas and
+    period.
+    """
+    return ActiveWarnings([]) if _source is None else await _source(session, now, until)

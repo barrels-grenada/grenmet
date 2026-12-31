@@ -7,12 +7,13 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import test, { after } from "node:test";
 import { scrubbedEnv } from "./benchmark.mjs";
@@ -23,6 +24,7 @@ import {
   codexDiagnosticStderr,
   collectReviewDiff,
   createReviewCodexHome,
+  DIFF_TOO_LARGE_STATUS,
   flag,
   pinHead,
   postBlockers,
@@ -33,6 +35,7 @@ import {
   run,
   selectCapabilityProperties,
 } from "./codex-review.mjs";
+import { AUTOMATIC_REVIEW_HEADING } from "./review-lines.mjs";
 import {
   createReviewReceipt,
   readReviewReceipt,
@@ -79,6 +82,8 @@ function git(cwd, ...args) {
 }
 
 const HEADER = /^Read-only review\. Write nothing/u;
+// systemd exit status for a NAMESPACE step failure.
+const NO_NAMESPACE = 226;
 const TASK_LINE = /Task: Add the thing/u;
 const CRITERIA_LINE = /Acceptance criteria: It does the thing/u;
 const HEAD = "a".repeat(40);
@@ -111,6 +116,83 @@ test("the Codex session uses the strict read-only profile and takes stdin", () =
   assert.ok(!args.includes("--full-auto"));
 });
 
+/** A runtime folder where this machine can start a review unit, else nothing. */
+function unitRuntime() {
+  try {
+    const ready = spawnSync(
+      "/usr/bin/systemd-run",
+      ["--user", "--wait", "--quiet", "--collect", "/usr/bin/true"],
+      { timeout: 15_000 }
+    );
+    return ready.status === 0 ? reviewRuntimeRoot() : undefined;
+  } catch {
+    // No systemd user manager here, as on most CI runners.
+  }
+}
+
+test("inside the real unit the copy is readable, not writable, and the host is hidden", (t) => {
+  const parent = unitRuntime();
+  if (!parent) {
+    t.skip("no systemd user manager can start a unit here");
+    return;
+  }
+  const runtime = mkdtempSync(join(parent, "codex-review-unit-test-"));
+  const shared = mkdtempSync("/dev/shm/codex-review-unit-test-");
+  t.after(() => {
+    rmSync(runtime, { force: true, recursive: true });
+    rmSync(shared, { force: true, recursive: true });
+  });
+  const [workspace, pin, home] = ["work", "tree", "home"].map((name) => {
+    const path = join(runtime, name);
+    mkdirSync(path);
+    return path;
+  });
+  writeFileSync(join(pin, "a.py"), "source text\n");
+  writeFileSync(join(workspace, "pr.diff"), "diff text\n");
+  writeFileSync(join(runtime, "host.log"), "host text\n");
+  const args = buildIsolatedCodexArgs({
+    capabilityProperties: probeCapabilityProperties({ warn: () => undefined }),
+    codexArgs: ["exec"],
+    codexHome: home,
+    pinnedRoot: pin,
+    runtimeRoot: runtime,
+    timeoutMs: 30_000,
+    workspaceRoot: workspace,
+  });
+  const script = [
+    `cat ${pin}/a.py ${workspace}/pr.diff`,
+    `(echo x > ${pin}/a.py) 2>/dev/null || echo tree is read-only`,
+    `test -e ${runtime}/host.log || echo saved output is hidden`,
+    `test -e ${shared} || echo shared memory is hidden`,
+    `test -e ${homedir()}/.codex || echo home is hidden`,
+    "ls /var/log >/dev/null 2>&1 || echo logs are hidden",
+  ].join("\n");
+  const command = [
+    ...args.slice(0, args.lastIndexOf("codex")),
+    "/bin/sh",
+    "-c",
+    script,
+  ];
+  const result = spawnSync("/usr/bin/systemd-run", command, {
+    encoding: "utf8",
+    timeout: 45_000,
+  });
+  if (result.status === NO_NAMESPACE && process.env.GITHUB_ACTIONS) {
+    t.skip("GitHub's runners cannot make this namespace");
+    return;
+  }
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(result.stdout.trim().split("\n"), [
+    "source text",
+    "diff text",
+    "tree is read-only",
+    "saved output is hidden",
+    "shared memory is hidden",
+    "home is hidden",
+    "logs are hidden",
+  ]);
+});
+
 test("the model process gets a private systemd filesystem namespace", () => {
   const root = mkdtempSync(join(tmpdir(), "codex-review-isolation-test-"));
   const runtime = join(root, "runtime");
@@ -140,6 +222,7 @@ test("the model process gets a private systemd filesystem namespace", () => {
       "--property=ProtectSystem=strict",
       "--property=ProtectHome=tmpfs",
       "--property=PrivateTmp=yes",
+      "--property=TemporaryFileSystem=/dev/shm:rw,nosuid,nodev,size=64M",
       "--property=PrivateDevices=yes",
       "--property=PrivateUsers=yes",
       "--property=ProtectProc=invisible",
@@ -190,6 +273,56 @@ test("the model process gets a private systemd filesystem namespace", () => {
           platform: "linux",
         }),
       (error) => error.message.includes("pinned checkout must stay inside")
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("the sockets of this host are hidden without being asked for", {
+  skip: !existsSync("/run"),
+}, () => {
+  const root = mkdtempSync(join(tmpdir(), "codex-review-default-test-"));
+  try {
+    for (const name of ["w", "p", "h"]) mkdirSync(join(root, name));
+    const args = buildIsolatedCodexArgs({
+      codexArgs: ["exec"],
+      runtimeRoot: root,
+      workspaceRoot: join(root, "w"),
+      pinnedRoot: join(root, "p"),
+      codexHome: join(root, "h"),
+      platform: "linux",
+    });
+    const run = realpathSync("/run");
+    assert.ok(
+      args.includes(`--property=InaccessiblePaths=${run}`) ||
+        args.includes(`--property=TemporaryFileSystem=${run}:ro`)
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("the folder of the runtime directory is emptied, not closed, so the review stays reachable", () => {
+  const root = mkdtempSync(join(tmpdir(), "codex-review-runtime-test-"));
+  try {
+    for (const name of ["w", "p", "h"])
+      mkdirSync(join(root, "user", name), { recursive: true });
+    const args = buildIsolatedCodexArgs({
+      codexArgs: ["exec"],
+      runtimeRoot: join(root, "user"),
+      workspaceRoot: join(root, "user", "w"),
+      pinnedRoot: join(root, "user", "p"),
+      codexHome: join(root, "user", "h"),
+      hiddenPaths: [realpathSync(root)],
+      resolverPath: join(root, "no-resolver"),
+      platform: "linux",
+    });
+    assert.ok(
+      args.includes(`--property=TemporaryFileSystem=${realpathSync(root)}:ro`)
+    );
+    assert.ok(
+      !args.some((arg) => arg.startsWith("--property=InaccessiblePaths="))
     );
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -300,7 +433,8 @@ test("the minimal permission profile denies host, temp, network and writes", () 
     pinnedRoot: "/run/user/1000/pin",
     toolchainRoot: "/opt/node",
   });
-  assert.ok(config.includes('model = "gpt-6-luna"'));
+  assert.ok(config.includes('model = "gpt-6.3-astra"'));
+  assert.ok(config.includes('model_reasoning_effort = "high"'));
   assert.ok(config.includes('default_permissions = "grenmet-review-readonly"'));
   assert.ok(!config.includes("sandbox_mode"));
   assert.ok(config.includes('":root" = "deny"'));
@@ -492,6 +626,7 @@ test("posting is blocked when the findings quote a vault path or a token", () =>
  */
 function fakeSpawn({
   codexStatus = 0,
+  commentStatus = 0,
   codexStderr = "",
   codexError,
   diffStatus = 0,
@@ -564,6 +699,9 @@ function fakeSpawn({
       assert.match(options.input, HOST_COLLECTED_DIFF);
       assert.ok(options.input.includes("reviewable change"));
       return { status: codexStatus, stderr: codexStderr };
+    }
+    if (cmd === "gh" && args[1] === "comment") {
+      return { status: commentStatus, stdout: "", stderr: "" };
     }
     if (cmd === "gh" && args[1] === "view") {
       return { status: 0, stdout: `${prHead}\n` };
@@ -669,6 +807,8 @@ test("--post checks the PR head, then comments once", () => {
       ["pr", "comment", "7"],
     ]
   );
+  // The merge gate knows the comment by its first words.
+  assert.ok(gh[1].options.input.startsWith(AUTOMATIC_REVIEW_HEADING));
 });
 
 test("--post refuses an unpushed head and still cleans up", () => {
@@ -1061,4 +1201,68 @@ test("sandbox start failures and usage limits are named without payloads", () =>
   assert.ok(out.includes("sandbox unit failed to start"));
   assert.ok(out.includes("usage limit"));
   assert.ok(!out.includes("SECRET_VALUE"));
+});
+
+test("an oversize diff gives its own exit status; a failing git diff keeps status 1", () => {
+  const big = `diff --git a/a b/a\n${"+x\n".repeat(300_000)}`;
+  const oversize = fakeSpawn({ diffOutput: big });
+  const tooLarge = runQuiet([], { collect: gather(), spawn: oversize.spawn });
+  assert.equal(tooLarge.code, DIFF_TOO_LARGE_STATUS);
+  assert.notEqual(DIFF_TOO_LARGE_STATUS, 1);
+  assert.equal(named(oversize.calls, SYSTEMD_RUN).length, 0);
+
+  const failing = fakeSpawn({ diffStatus: 128, diffOutput: "" });
+  assert.equal(
+    runQuiet([], { collect: gather(), spawn: failing.spawn }).code,
+    1
+  );
+  assert.throws(
+    () =>
+      collectReviewDiff("/repo", INFO, () => ({
+        status: null,
+        error: Object.assign(new Error("spawnSync git ENOBUFS"), {
+          code: "ENOBUFS",
+        }),
+        stdout: "partial",
+      })),
+    { diffTooLarge: true }
+  );
+  assert.throws(
+    () => collectReviewDiff("/repo", INFO, () => ({ status: 1, stdout: "x" })),
+    (error) => !error.diffTooLarge
+  );
+});
+
+test("a reviewer process that exits with the oversize status is reported as a plain failure", () => {
+  const stub = fakeSpawn({ codexStatus: DIFF_TOO_LARGE_STATUS });
+  const result = runQuiet([], { collect: gather(), spawn: stub.spawn });
+  assert.equal(result.code, 1);
+  assert.notEqual(result.code, DIFF_TOO_LARGE_STATUS);
+  assert.ok(DIFF_TOO_LARGE_STATUS < 200 || DIFF_TOO_LARGE_STATUS > 245);
+});
+
+test("only the oversize path returns the oversize status; process statuses never do", () => {
+  const post = fakeSpawn({ commentStatus: DIFF_TOO_LARGE_STATUS });
+  const posted = runQuiet(["--post", "7"], {
+    collect: gather(),
+    spawn: post.spawn,
+  });
+  assert.equal(posted.code, 1);
+  assert.equal(existsSync(post.state.receiptPath), false);
+
+  const big = `diff --git a/a b/a\n${"+x\n".repeat(300_000)}`;
+  assert.equal(
+    runQuiet([], {
+      collect: gather(),
+      spawn: fakeSpawn({ diffOutput: big }).spawn,
+    }).code,
+    DIFF_TOO_LARGE_STATUS
+  );
+  assert.equal(
+    runQuiet([], {
+      collect: gather(),
+      spawn: fakeSpawn({ codexStatus: 3 }).spawn,
+    }).code,
+    3
+  );
 });

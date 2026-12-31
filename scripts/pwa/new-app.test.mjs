@@ -154,6 +154,15 @@ test("creates the app and registers it everywhere workspaces are listed", (t) =>
     "the build finishes the export for Cloudflare Pages"
   );
   assert.match(readFileSync(join(app, "AGENTS.md"), "utf8"), PORT_HEADER);
+  assert.ok(
+    readFileSync(join(app, "AGENTS.md"), "utf8").includes(
+      "node_modules/next/dist/docs/"
+    ),
+    "the generated AGENTS.md points at the Next.js docs"
+  );
+  const generatedConfig = readFileSync(join(app, "next.config.ts"), "utf8");
+  assert.ok(generatedConfig.includes("agentRules: false"));
+  assert.ok(generatedConfig.includes("agentUpgrade: false"));
   const headers = readFileSync(join(app, "public/_headers"), "utf8");
   assert.match(headers, CAMERA_ALLOWED);
   assert.match(headers, WASM_ALLOWED_QUOTED);

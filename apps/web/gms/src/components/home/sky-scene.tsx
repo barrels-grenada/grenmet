@@ -12,7 +12,7 @@ const RAYS = Array.from({ length: 8 }, (_, i) => {
 
 function Sun({ big }: { big: boolean }) {
   return (
-    <g className="text-gm-lime">
+    <g className="gm-sky-sun text-gm-icon-sun">
       {big && (
         <g stroke="currentColor" strokeLinecap="round" strokeWidth={4}>
           {RAYS.map(({ from, to }) => (
@@ -38,7 +38,7 @@ function Sun({ big }: { big: boolean }) {
 
 function Cloud() {
   return (
-    <g className="text-gm-text-inverse" fill="currentColor">
+    <g className="gm-sky-cloud text-gm-text-inverse" fill="currentColor">
       <circle cx={42} cy={56} r={14} />
       <circle cx={60} cy={46} r={19} />
       <circle cx={80} cy={58} r={12} />
@@ -50,7 +50,7 @@ function Cloud() {
 function Rain() {
   return (
     <g
-      className="text-gm-sky"
+      className="gm-sky-rain text-gm-sky"
       stroke="currentColor"
       strokeLinecap="round"
       strokeWidth={3}
@@ -64,7 +64,9 @@ function Rain() {
 
 /**
  * A small sky picture for the Now and day summaries: sun, sun and cloud,
- * cloud, or cloud with rain. Decorative; the words beside it carry the sky.
+ * cloud, or cloud with rain. It arrives once, when its panel is shown (the sun
+ * rises, the cloud comes in, the rain falls), then stays still. Decorative; the
+ * words beside it carry the sky.
  */
 export function SkyScene({
   className,
@@ -82,7 +84,7 @@ export function SkyScene({
       {sky === "sunny" && <Sun big />}
       {sky === "partly-cloudy" && <Sun big={false} />}
       {sky !== "sunny" && <Cloud />}
-      {sky === "showers" && <Rain />}
+      {(sky === "showers" || sky === "thunderstorms") && <Rain />}
     </svg>
   );
 }

@@ -25,7 +25,7 @@ type HrLoadProvisionalHolidaysResponses = {
 
 /**
  * `POST /api/v1/hr/rosters/public-holidays/provisional`
- * @description Add the provisional Grenada public holidays for a year, skipping dates that already exist. Rows are marked provisional for GAA HR to verify and edit. Requires global roster.manage permission.
+ * @description Add the provisional Grenada public holidays for a year, skipping dates that already exist. Rows are marked provisional for GAA HR to verify and edit. Requires roster.holidays.manage without a scope.
  * @summary Load provisional public holidays
  */
 export function hrLoadProvisionalHolidays<ThrowOnError extends boolean = true>(

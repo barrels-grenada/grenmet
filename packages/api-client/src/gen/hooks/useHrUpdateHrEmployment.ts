@@ -13,7 +13,7 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrUpdateHrEmployment } from "../clients/hrUpdateHrEmployment.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { EmploymentAdminUpdate } from "../models/EmploymentAdminUpdate.js";
-import type { UserProfilePublic } from "../models/UserProfilePublic.js";
+import type { EmploymentRecordPublic } from "../models/EmploymentRecordPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type HrUpdateHrEmploymentOptions = {
@@ -38,7 +38,7 @@ export function hrUpdateHrEmploymentMutationOptions<TContext = unknown>(
 ) {
   const mutationKey = hrUpdateHrEmploymentMutationKey();
   return mutationOptions<
-    UserProfilePublic,
+    EmploymentRecordPublic,
     ResponseErrorConfig<
       ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
@@ -59,13 +59,13 @@ export function hrUpdateHrEmploymentMutationOptions<TContext = unknown>(
 
 /**
  * `PATCH /api/v1/hr/employment/{user_id}`
- * @description Update employment, approval authority and verified service/probation facts with their HR source. Scoped supervisor or admin only; no inferred eligibility. A department transfer, a status change, or setting an end date (any day) stops the person's roles; for a superuser, stopping a console role needs a fresh console step-up (403); a delegated HR administrator is never asked. Making the record live again (clearing or moving a past end date forward, or status back to ACTIVE) needs the same step-up from a superuser when a console role would come back into effect.
+ * @description Update employment, approval authority and verified service/probation facts with their HR source, and return the employment record. Scoped supervisor or admin only; no inferred eligibility. A department transfer, a status change, or setting an end date (any day) stops the person's roles; for a superuser, stopping a console role needs a fresh console step-up (403); a delegated HR administrator is never asked. Making the record live again (clearing or moving a past end date forward, or status back to ACTIVE) needs the same step-up from a superuser when a console role would come back into effect.
  * @summary Update employment (admin)
  */
 export function useHrUpdateHrEmployment<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      UserProfilePublic,
+      EmploymentRecordPublic,
       ResponseErrorConfig<
         ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
       >,
@@ -94,7 +94,7 @@ export function useHrUpdateHrEmployment<TContext>(
   const baseOptions = hrUpdateHrEmploymentMutationOptions(
     config
   ) as UseMutationOptions<
-    UserProfilePublic,
+    EmploymentRecordPublic,
     ResponseErrorConfig<
       ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
@@ -103,7 +103,7 @@ export function useHrUpdateHrEmployment<TContext>(
   >;
 
   return useMutation<
-    UserProfilePublic,
+    EmploymentRecordPublic,
     ResponseErrorConfig<
       ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
@@ -117,7 +117,7 @@ export function useHrUpdateHrEmployment<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    UserProfilePublic,
+    EmploymentRecordPublic,
     ResponseErrorConfig<
       ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,

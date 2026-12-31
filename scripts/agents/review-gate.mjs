@@ -8,7 +8,8 @@
 // This is the only rule for whether an agent may merge: no prose exception
 // overrides it. --json prints {exitCode, head, number, results, verdict} on
 // one line (verdict: merge-ok | owner-merge | wait | blocked); land.mjs reads
-// that, never the text. A cross-family review is reported but never gates.
+// that, never the text. The cross-family review is listed but not checked here:
+// the lead checks it by hand.
 //
 // Exit 0: every check passed, merge with --match-head-commit <head>.
 // Exit 1: at least one FAIL or WAIT (or the gate could not read GitHub).
@@ -34,11 +35,22 @@ import { riskTier } from "../guardrails/risk-tier.mjs";
 import { newestChecks } from "../lib/newest-checks.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
 import { requiredContextsFrom } from "../lib/required-contexts.mjs";
-import { securityReviewsFor } from "./review-lines.mjs";
+import { parseCodeowners } from "./codeowners.mjs";
+import {
+  AUTOMATIC_REVIEW_HEADING,
+  securityReviewsFor,
+} from "./review-lines.mjs";
 
 export const REPO = GRENMET_REPO;
 export const EXIT_FAIL = 1;
 export const EXIT_OWNER_MERGE = 3;
+const LINE_END = /\r\n|\r|\n/u;
+// Quotes and fences may stand inside a list item. Four spaces make a code block.
+const QUOTED = /^(?: {4}| {0,3}\t|\s*(?:[-*+]\s+|\d+[.)]\s+)*>)/u;
+const TAG = /<\/?[a-z][^<>]*>/giu;
+const COPY_TAG = /<(\/?)(?:pre|blockquote|code|del|s|strike)\b/giu;
+const CODE_SPAN = /(`+)(?!`).*?\1/gu;
+const FENCE = /^\s*(?:[-*+]\s+|\d+[.)]\s+)*(`{3,}(?!.*`)|~{3,})/u;
 const FULL_SHA = /^[0-9a-f]{40}$/iu;
 const GATE_CHECKS = ["CI Success", "Build Web Apps"];
 const RISK_RANK = { low: 0, standard: 1, high: 2 };
@@ -72,7 +84,7 @@ const PASSING_CONCLUSIONS = new Set(["success", "neutral", "skipped"]);
 
 const isBot = (user) =>
   user?.type === "Bot" || BOT_LOGIN.test(user?.login ?? "");
-const trusted = (record) =>
+export const trusted = (record) =>
   TRUSTED.has(record?.author_association) && !isBot(record?.user);
 const short = (sha) => (sha ?? "").slice(0, 9);
 /** Text without HTML comments, including one left open to the end. */
@@ -88,6 +100,75 @@ export function stripComments(text) {
     if (end === -1) return rest.slice(0, start);
     rest = rest.slice(0, start) + rest.slice(end + 3);
   }
+}
+
+/**
+ * Splits a comment into what its writer says and what is copied into it: quoted,
+ * fenced and indented lines, and HTML blocks for those. GitHub's "Quote reply"
+ * copies a whole review, and an objection above or below it must not count as
+ * that review. `unclosed`: a fence or block without an end takes the rest, so
+ * nobody can tell what the last word is.
+ */
+export function ownWords(body) {
+  const own = [];
+  const copied = [];
+  // Tells whether a line ends the open fence or block; null outside of one.
+  let ends = null;
+  for (const line of stripComments(body).split(LINE_END)) {
+    if (ends) {
+      copied.push(line);
+      if (ends(line)) ends = null;
+      continue;
+    }
+    const quoted = QUOTED.test(line);
+    ends = quoted ? null : opened(line);
+    (quoted || ends || copyTags(line).length > 0 ? copied : own).push(line);
+  }
+  return {
+    // Without its tags, so that a line begins with its first word.
+    copied: withoutTags(copied.join("\n")),
+    text: own.join("\n"),
+    unclosed: ends !== null,
+  };
+}
+
+/** Removes tags until none is left: taking one out can join two halves of another. */
+function withoutTags(text) {
+  let rest = text;
+  let before;
+  do {
+    before = rest;
+    rest = rest.replace(TAG, "");
+  } while (rest !== before);
+  return rest;
+}
+
+/** The tags in a line: 1 for each that opens, -1 for each that closes. */
+const copyTags = (line) =>
+  // A tag in a code span is only a word.
+  [...line.replace(CODE_SPAN, "").matchAll(COPY_TAG)].map((match) =>
+    match[1] ? -1 : 1
+  );
+const sum = (values) => values.reduce((total, value) => total + value, 0);
+
+/** How the fence or HTML block that `line` opens ends, or null for none. */
+function opened(line) {
+  const fence = FENCE.exec(line)?.[1];
+  if (fence)
+    return (next) => {
+      const mark = FENCE.exec(next)?.[1];
+      return (
+        mark?.[0] === fence[0] &&
+        mark.length >= fence.length &&
+        next.trim() === mark
+      );
+    };
+  let depth = sum(copyTags(line));
+  if (depth <= 0) return null;
+  return (next) => {
+    depth += sum(copyTags(next));
+    return depth <= 0;
+  };
 }
 
 /** A `gh api` reader. Pages are slurped and flattened; nothing is written. */
@@ -108,7 +189,7 @@ export function makeApi(exec = execFileSync) {
 }
 
 /** The base branch's current sha, read once so every policy file comes from it. */
-function resolveBase(api, base, ref) {
+export function resolveBase(api, base, ref) {
   try {
     const sha = api(`${base}/branches/${encodeURIComponent(ref)}`)?.commit?.sha;
     return FULL_SHA.test(sha ?? "") ? sha : null;
@@ -131,6 +212,18 @@ function readRequired(api, base, ref) {
   }
 }
 
+export function readCodeowners(api, base, sha) {
+  if (!FULL_SHA.test(sha ?? "")) return null;
+  try {
+    const file = api(`${base}/contents/.github/CODEOWNERS?ref=${sha}`);
+    const bytes = Buffer.from(atob(file.content), "latin1");
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return parseCodeowners(text);
+  } catch {
+    return null;
+  }
+}
+
 /** Everything the checks need, read once for one PR. */
 export function loadPull(number, api) {
   const base = `repos/${REPO}`;
@@ -144,6 +237,7 @@ export function loadPull(number, api) {
     checkRuns: list(`commits/${head}/check-runs`),
     commits: list(`pulls/${number}/commits`),
     baseSha,
+    ownersOf: readCodeowners(api, base, baseSha),
     /** Paths a commit changed, or null when GitHub can't say. */
     commitFiles(sha) {
       if (!touched.has(sha)) {
@@ -339,13 +433,23 @@ export function checkRiskTier(data) {
   );
 }
 
-/** The last "Verdict:" line of a record, or null. */
-export function lastVerdict(body) {
-  const text = stripComments(body);
-  const verdicts = [...text.matchAll(VERDICT_LINE)].map((match) =>
+const verdictsIn = (text) =>
+  [...text.matchAll(VERDICT_LINE)].map((match) =>
     match[1].replace(MARKDOWN, "").trim()
   );
-  return verdicts.at(-1) ?? null;
+const isObjection = (verdict) => !CLEAN_VERDICT.test(verdict);
+
+/**
+ * The last "Verdict:" line in the writer's own words, or null. Also null when it
+ * says clean while another verdict in the same body, own or copied, does not.
+ */
+export function lastVerdict(body) {
+  const { copied, text, unclosed } = ownWords(body);
+  if (unclosed) return null;
+  const verdicts = verdictsIn(text);
+  const last = verdicts.at(-1) ?? null;
+  if (last === null || isObjection(last)) return last;
+  return [...verdicts, ...verdictsIn(copied)].some(isObjection) ? null : last;
 }
 
 /** A clean verdict; one that names a sha must name the reviewed head. */
@@ -356,53 +460,115 @@ export function cleanVerdict(verdict, head) {
   return named === undefined || named === (head ?? "").toLowerCase();
 }
 
+const every = (pattern, text) =>
+  [...text.matchAll(new RegExp(pattern, "gimu"))].map((match) => match[1]);
+
 /**
- * A review record: { kind: "fresh" | "cross", reviewer, head, verdict }, or
- * null when the body is not one. Formats: docs/agents/workflow.md → Review layers.
+ * The records that `text` names, with `verdict`. With more than one reviewer or
+ * head nobody can tell which verdict belongs to which, so each reviewer named
+ * there gets a record without a verdict. A second heading alone is often only the
+ * first sentence of the report.
  */
-export function parseRecord(body) {
-  const text = stripComments(body);
-  const cross = CROSS_HEADING.exec(text);
-  if (!(cross || FRESH_HEADING.test(text))) return null;
-  const kind = cross ? "cross" : "fresh";
+function namedRecords(text, verdict) {
+  const crosses = every(CROSS_HEADING, text).length;
+  const fresh = every(FRESH_HEADING, text).length;
+  if (crosses + fresh === 0) return [];
   // The format requires its own Reviewer: line; the heading's name alone is
   // not enough for a record to count.
-  const reviewer = REVIEWER_LINE.exec(text)?.[1] ?? null;
-  return {
-    head: HEAD_LINE.exec(text)?.[1]?.toLowerCase() ?? null,
-    kind,
-    reviewer:
-      reviewer && ROLE_NAME.test(reviewer) ? reviewer.toLowerCase() : null,
-    verdict: lastVerdict(text),
-  };
+  const names = every(REVIEWER_LINE, text).map((name) =>
+    ROLE_NAME.test(name) ? name.toLowerCase() : null
+  );
+  const heads = new Set(
+    every(HEAD_LINE, text).map((head) => head.toLowerCase())
+  );
+  const kinds = [...(crosses ? ["cross"] : []), ...(fresh ? ["fresh"] : [])];
+  const several = names.length > 1 || heads.size > 1 || kinds.length > 1;
+  const orNone = (values) => (values.size > 0 ? [...values] : [null]);
+  return kinds.flatMap((kind) =>
+    orNone(new Set(names)).flatMap((reviewer) =>
+      orNone(heads).map((head) => ({
+        head,
+        kind,
+        reviewer,
+        verdict: several ? null : verdict,
+      }))
+    )
+  );
+}
+
+/**
+ * The review records of one comment: { kind: "fresh" | "cross", reviewer, head,
+ * verdict }. Formats: docs/agents/workflow.md → Review layers. A copied record
+ * never approves, but one with an objection still counts as that objection. The
+ * comment of the automatic review is advice and never a record.
+ */
+export function recordsIn(body) {
+  if (
+    String(body ?? "")
+      .trimStart()
+      .startsWith(AUTOMATIC_REVIEW_HEADING)
+  )
+    return [];
+  const { copied, text } = ownWords(body);
+  const own = namedRecords(text, lastVerdict(body));
+  const objection = verdictsIn(copied).find(isObjection);
+  if (objection === undefined) return own;
+  const known = new Set(own.map(({ head, reviewer }) => `${head} ${reviewer}`));
+  return [
+    ...own,
+    ...namedRecords(copied, objection).filter(
+      ({ head, reviewer }) => !known.has(`${head} ${reviewer}`)
+    ),
+  ];
+}
+
+/** The first record of a comment, or null when it is not a review record. */
+export function parseRecord(body) {
+  return recordsIn(body)[0] ?? null;
+}
+
+/**
+ * When an entry counts as said. An edit can turn old words into an objection, so
+ * those move to the edit; an edited approval keeps its first place.
+ */
+export function saidAt(entry) {
+  const first = entry.created_at ?? entry.submitted_at ?? "";
+  const records = recordsIn(entry.body);
+  const approves =
+    records.length > 0 &&
+    records.every((record) => cleanVerdict(record.verdict, record.head));
+  return approves ? first : (entry.updated_at ?? first);
 }
 
 /** Member-written comments and review bodies, oldest first. */
 function memberRecords(data) {
-  return [
-    ...data.issueComments.map((comment) => ({
-      ...comment,
-      at: comment.created_at,
-    })),
-    ...data.reviews.map((review) => ({ ...review, at: review.submitted_at })),
-  ]
+  return [...data.issueComments, ...data.reviews]
     .filter(trusted)
+    .map((entry) => ({ ...entry, at: saidAt(entry) }))
     .sort((a, b) => String(a.at).localeCompare(String(b.at)));
 }
 
 /** The latest record of `kind` for the head, one per reviewer. */
 function latestPerReviewer(data, kind) {
   const latest = new Map();
-  for (const record of memberRecords(data)) {
-    const parsed = parseRecord(record.body);
-    if (
-      parsed?.kind === kind &&
-      parsed.reviewer &&
-      parsed.head === data.head.toLowerCase()
-    )
-      latest.set(parsed.reviewer, { ...parsed, url: record.html_url });
-  }
+  const head = data.head.toLowerCase();
+  for (const { body, html_url: url } of memberRecords(data))
+    for (const record of recordsIn(body))
+      if (record.kind === kind && record.reviewer && record.head === head)
+        latest.set(record.reviewer, { ...record, url });
   return [...latest.values()];
+}
+
+/** Reviewers with a fresh-context record for the head, whatever it says. */
+export function reviewersFor(data) {
+  return latestPerReviewer(data, "fresh").map((record) => record.reviewer);
+}
+
+/** Reviewers whose latest fresh-context record for the head is clean. */
+export function cleanReviewers(data) {
+  return latestPerReviewer(data, "fresh")
+    .filter((record) => cleanVerdict(record.verdict, record.head))
+    .map((record) => record.reviewer);
 }
 
 function judge(name, records, missing) {
@@ -465,7 +631,10 @@ export function checkFreshReview(data) {
   );
 }
 
-/** Codex app reviews on the head, as records (APPROVED counts as clean). */
+/**
+ * The Codex app's newest review on the head, as a record. Only an objection
+ * counts: its approval alone is not the opposing review.
+ */
 function appRecords(data) {
   return data.reviews
     .filter(
@@ -483,7 +652,8 @@ function appRecords(data) {
       url: review.html_url,
       verdict: appVerdict(review),
     }))
-    .slice(-1);
+    .slice(-1)
+    .filter((record) => !cleanVerdict(record.verdict, record.head));
 }
 
 /** A requested change always blocks, whatever the review body says. */
@@ -532,8 +702,8 @@ export function securityReviewerMissing(body, head) {
 }
 
 // 5. risk:high: the Security review line names the head and the security
-// reviewer. A cross-family review is advisory (owner decision, 3 Dec 2026):
-// it is listed as INFO and never fails the gate.
+// reviewer. The cross-family review is listed as INFO and not checked here:
+// the lead checks it by hand (docs/agents/workflow.md, Review layers).
 export function checkHighRisk(data) {
   if (riskLabel(data.pull.labels ?? []) !== "high")
     return result("high-risk", "SKIP", "not risk:high");
@@ -548,16 +718,15 @@ export function checkHighRisk(data) {
     const family = reviewerFamily(record.reviewer);
     return author !== null && family !== null && family !== author;
   });
-  let advisoryNote =
-    "INFO cross-family review is advisory and has findings: read them, they do not gate the merge";
+  const byHand = "not checked here; the lead checks it by hand";
+  let crossNote = `INFO cross-family review has findings; ${byHand}`;
   if (crossFamily.length === 0)
-    advisoryNote =
-      "INFO no cross-family review; it is advisory and never gates the merge";
+    crossNote = `INFO no cross-family review; ${byHand}`;
   else if (
     crossFamily.every((record) => cleanVerdict(record.verdict, record.head))
   )
-    advisoryNote = "INFO cross-family review is advisory and came back clean";
-  const details = [advisoryNote];
+    crossNote = `INFO cross-family review came back clean; ${byHand}`;
+  const details = [crossNote];
   if (security)
     return result(
       "high-risk",
@@ -604,11 +773,16 @@ export function checkCommits(data) {
 }
 
 /**
- * Ask the safety hook itself how it would treat a merge of one path, so the
- * gate and the hook can never disagree about the owner-merge lists.
+ * Base CODEOWNERS can reserve paths beyond the safety hook's list.
  * "owner" | "agent-rules" | "ordinary", or the hook's own message.
  */
-export function classifyPath(path, head, find = findBlockedPattern) {
+export function classifyPath(
+  path,
+  head,
+  find = findBlockedPattern,
+  ownersOf = null
+) {
+  if (ownersOf?.(path).length) return "owner";
   const message = find(
     `gh pr merge 1 --repo ${REPO} --merge --match-head-commit ${head}`,
     {
@@ -626,11 +800,17 @@ export function classifyPath(path, head, find = findBlockedPattern) {
   return String(message);
 }
 
-// 8. Enforcement and agent-rules paths: the owner merges.
+// 8. Enforcement needs the owner. Agent rules need a security review.
 export function checkOwnerPaths(data, find = findBlockedPattern) {
+  if (!data.ownersOf)
+    return result(
+      "owner-paths",
+      "FAIL",
+      "base .github/CODEOWNERS unreadable or invalid"
+    );
   const groups = { "agent-rules": [], other: [], owner: [] };
   for (const path of filePaths(data.files)) {
-    const kind = classifyPath(path, data.head, find);
+    const kind = classifyPath(path, data.head, find, data.ownersOf);
     if (kind === "ordinary") continue;
     if (kind in groups) groups[kind].push(path);
     else groups.other.push(`${path}: ${kind}`);

@@ -3,6 +3,9 @@
  * Do not edit manually.
  */
 
+import type { IncidentKind } from "./IncidentKind.js";
+import type { IncidentRecurrence } from "./IncidentRecurrence.js";
+import type { IncidentSeverity } from "./IncidentSeverity.js";
 import type { IncidentStatus } from "./IncidentStatus.js";
 import type { IncidentWeather } from "./IncidentWeather.js";
 
@@ -13,6 +16,7 @@ export type IncidentPublic = {
   title: string;
   summary: string | null;
   location: string | null;
+  airport?: string | null;
   /**
    * Format: `date-time`
    */
@@ -36,4 +40,17 @@ export type IncidentPublic = {
    * Format: `date-time`
    */
   updated_at: string;
+  kind?: IncidentKind | null;
+  severity?: IncidentSeverity | null;
+  immediate_causes?: string | null;
+  recurrence?: IncidentRecurrence | null;
+  report_due_at?: string | null;
+  /**
+   * @default false
+   */
+  report_overdue?: boolean;
+  /**
+   * @default false
+   */
+  reported_late?: boolean;
 };

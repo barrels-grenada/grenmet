@@ -57,7 +57,3 @@ async function fetchCapJson<T>(
     return { status: "unavailable" };
   }
 }
-
-export function primaryInfo(alert: { info?: CapInfo[] }): CapInfo | undefined {
-  return alert.info?.[0];
-}

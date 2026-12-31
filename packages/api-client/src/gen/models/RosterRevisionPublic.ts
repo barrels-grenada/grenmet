@@ -21,6 +21,9 @@ export type RosterRevisionPublic = {
    */
   changed_by_user_id: string;
   summary?: string | null;
+  /**
+   * @description The roster as this revision left it, with any rule warnings. The reason given for saving despite them is read in the department's override log.
+   */
   snapshot: {
     [key: string]: unknown;
   };

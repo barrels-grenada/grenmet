@@ -15,6 +15,13 @@ export const capPublishActionSchema = z.object({
    */
   note: z.union([z.string().max(2000), z.null().nullable()]).optional(),
   /**
+   * Expected Content Version
+   * The `content_version` that was read with the warning. When the saved warning says something else, the answer is 409 with the code `CAP_ALERT_CHANGED` and nothing changes. Without it nothing is compared.
+   */
+  expected_content_version: z
+    .union([z.string().max(64), z.null().nullable()])
+    .optional(),
+  /**
    * Confirm Imported
    */
   confirm_imported: z.boolean().optional().default(false),

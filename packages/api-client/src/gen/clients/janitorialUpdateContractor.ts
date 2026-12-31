@@ -13,11 +13,12 @@ import {
 import type { ApiError } from "../models/ApiError.js";
 import type { ContractorUpdate } from "../models/ContractorUpdate.js";
 import type { JanitorialContractor } from "../models/JanitorialContractor.js";
+import type { StepUpRefusalBody } from "../models/StepUpRefusalBody.js";
 
 type JanitorialUpdateContractorResponses = {
   "200": JanitorialContractor;
   "401": ApiError;
-  "403": ApiError;
+  "403": StepUpRefusalBody;
   "404": ApiError;
   "409": ApiError;
   "422": ApiError;
@@ -26,7 +27,7 @@ type JanitorialUpdateContractorResponses = {
 
 /**
  * `PATCH /api/v1/janitorial/contractors/{contractor_id}`
- * @description Renames or (de)activates a contractor. Send the revision you last read.
+ * @description Renames or (de)activates a contractor. Send the revision you last read. Switching one on or off decides whether its staff can use the cleaner screens, so a superuser needs a fresh step-up on the console, GMS portal or Operations session for it (403 `step_up_required`; nothing is saved). A new name needs none.
  * @summary Update a cleaning contractor
  */
 export function janitorialUpdateContractor<ThrowOnError extends boolean = true>(

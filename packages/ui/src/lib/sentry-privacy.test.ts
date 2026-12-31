@@ -65,7 +65,7 @@ describe("scrubSentryEvent tags", () => {
   it("drops a phone-app tag whose value is not a code name", () => {
     const event = scrubSentryEvent({
       tags: {
-        app: "Printix Scanner for jane@example.test",
+        app: "Scanner for jane@example.test",
         error_class: "Error: token 12345",
         release: "x".repeat(40),
       },
@@ -105,5 +105,32 @@ describe("scrubSentryEvent area and digest of a phone-app report", () => {
       tags: { area: "Checkout_Flow", digest: "1234567890" },
     });
     expect(event.tags).toEqual({ area: "Checkout_Flow", digest: "1234567890" });
+  });
+});
+
+describe("scrubSentryEvent text of a runtime error", () => {
+  function sentText(type: string, value: string) {
+    return scrubSentryEvent({ exception: { values: [{ type, value }] } })
+      .exception?.values?.[0]?.value;
+  }
+
+  it("drops a broken JSON snippet that holds quotes of its own", () => {
+    expect(
+      sentText(
+        "SyntaxError",
+        `Unexpected token 'J', ..."",{"name":Jane Doe}]" is not valid JSON`
+      )
+    ).toBe(`Unexpected token 'J', ..."<text>"`);
+  });
+
+  it("drops a snippet that runs over several lines", () => {
+    expect(
+      sentText("SyntaxError", 'Unexpected token, "{\n"name": Jane\nDoe')
+    ).toBe('Unexpected token, "<text>"');
+  });
+
+  it("keeps the code name an engine puts in single quotes", () => {
+    const text = "Cannot read properties of undefined (reading 'name')";
+    expect(sentText("TypeError", text)).toBe(text);
   });
 });

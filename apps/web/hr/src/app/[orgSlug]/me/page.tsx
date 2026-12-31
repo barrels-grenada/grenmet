@@ -43,7 +43,7 @@ export default async function MyRecordPage({ params }: MyRecordProps) {
 
   if (access.state === "unavailable") {
     return (
-      <OrganisationPage>
+      <OrganisationPage account={session.userId}>
         <p className="text-muted-foreground" role="alert">
           We could not load this organisation just now. Refresh the page to try
           again.
@@ -54,15 +54,15 @@ export default async function MyRecordPage({ params }: MyRecordProps) {
 
   if (access.state === "no-access") {
     return (
-      <OrganisationPage>
-        <NoAccess />
+      <OrganisationPage account={session.userId}>
+        <NoAccess account={session.userId} />
       </OrganisationPage>
     );
   }
 
   if (access.state === "not-granted") {
     return (
-      <OrganisationPage>
+      <OrganisationPage account={session.userId}>
         <NotGrantedOrganisation count={access.organisations.length} />
       </OrganisationPage>
     );
@@ -73,14 +73,14 @@ export default async function MyRecordPage({ params }: MyRecordProps) {
 
   if (!load.ok && load.reason === "not-granted") {
     return (
-      <OrganisationPage>
+      <OrganisationPage account={session.userId}>
         <NotGrantedOrganisation count={organisations.length} />
       </OrganisationPage>
     );
   }
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={session.userId}>
       <AllOrganisationsLink count={organisations.length} />
       <header className="space-y-1">
         <p className="text-muted-foreground text-sm font-medium">
@@ -105,6 +105,24 @@ export default async function MyRecordPage({ params }: MyRecordProps) {
             href={`/${organisation.slug}/me/documents` as Route}
           >
             View my documents
+          </Link>
+          <Link
+            className="inline-flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline"
+            href={`/${organisation.slug}/me/training` as Route}
+          >
+            View my training
+          </Link>
+          <Link
+            className="inline-flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline"
+            href={`/${organisation.slug}/me/read-and-sign` as Route}
+          >
+            Read and sign
+          </Link>
+          <Link
+            className="inline-flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline"
+            href={`/${organisation.slug}/me/signature` as Route}
+          >
+            My signature and signed forms
           </Link>
           <Link
             className="inline-flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline"

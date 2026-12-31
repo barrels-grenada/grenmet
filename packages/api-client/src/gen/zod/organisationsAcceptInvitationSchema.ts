@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { errorMessageSchema } from "./errorMessageSchema.js";
 import { invitationAcceptSchema } from "./invitationAcceptSchema.js";
 import { myMembershipPublicSchema } from "./myMembershipPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
@@ -40,6 +41,14 @@ export const organisationsAcceptInvitationStatus403Schema = apiErrorSchema;
 export const organisationsAcceptInvitationStatus422Schema =
   validationErrorResponseSchema;
 
+/**
+ * Response 429 Organisationsacceptinvitation
+ */
+export const organisationsAcceptInvitationStatus429Schema = z.union([
+  apiErrorSchema,
+  errorMessageSchema,
+]);
+
 export const organisationsAcceptInvitationResponseSchema =
   organisationsAcceptInvitationStatus200Schema;
 
@@ -48,6 +57,7 @@ export const organisationsAcceptInvitationErrorSchema = z.union([
   organisationsAcceptInvitationStatus401Schema,
   organisationsAcceptInvitationStatus403Schema,
   organisationsAcceptInvitationStatus422Schema,
+  organisationsAcceptInvitationStatus429Schema,
 ]);
 
 /**

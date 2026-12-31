@@ -15,6 +15,8 @@ import { formatDistanceToNow } from "date-fns";
 import { CheckCheck } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
+import { toast } from "sonner";
+import { reportError } from "@/lib/report-error";
 
 /** Refresh the badge and every inbox page after a read-state change. */
 export function useRefreshNotifications() {
@@ -132,15 +134,27 @@ export function NotificationList({
   async function open(notification: NotificationPublic) {
     onNavigate?.();
     if (!notification.read_at) {
-      await markRead.mutateAsync({
-        path: { notification_id: notification.id },
-      });
+      try {
+        await markRead.mutateAsync({
+          path: { notification_id: notification.id },
+        });
+      } catch (error) {
+        // No message: the page behind it opens, and the list still shows it unread.
+        reportError(error, "notification-read");
+        return;
+      }
       await refresh();
     }
   }
 
   async function readAll() {
-    await markAll.mutateAsync(undefined);
+    try {
+      await markAll.mutateAsync(undefined);
+    } catch (error) {
+      reportError(error, "notification-read-all");
+      toast.error("The notifications could not be marked as read. Try again.");
+      return;
+    }
     await refresh();
   }
 

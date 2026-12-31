@@ -14,6 +14,7 @@ import {
 } from "@barrelsgd/ui/components/ui/table";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import type { LucideIcon } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import type { StationSettings } from "./eregister-derived";
 import { settingsPending } from "./eregister-derived";
 import type {
@@ -27,6 +28,27 @@ import { READINGS } from "./eregister-readings";
 
 export const GRID_CELL = "border-border border-r last:border-r-0";
 export const HEAD_ROW = "bg-muted/50 hover:bg-muted/50";
+
+const GROUPS_AND_GAPS = /\S+|\s+/gu;
+/** Longer than any coded group. Typed text without spaces may still break. */
+const LONGEST_WHOLE_GROUP = 24;
+
+/**
+ * A coded report that wraps only between its groups. A browser may otherwise
+ * break after a minus, and "-SHRA" then reads as "SHRA" on the next line. The
+ * text itself stays as it is, so a copy is the same report.
+ */
+export function CodedReport({ text }: { text: string }) {
+  return Array.from(text.matchAll(GROUPS_AND_GAPS), ({ 0: part, index }) =>
+    part.trim() === "" || part.length > LONGEST_WHOLE_GROUP ? (
+      part
+    ) : (
+      <span className="whitespace-nowrap" key={index}>
+        {part}
+      </span>
+    )
+  );
+}
 
 export function SectionCard({
   action,
@@ -69,25 +91,40 @@ function columnWidth(column: RegisterColumn): string {
  */
 function VerticalName({
   children,
-  half = false,
   muted = false,
 }: {
   children: React.ReactNode;
-  half?: boolean;
   muted?: boolean;
 }) {
   return (
     <div className="flex flex-1 items-end justify-center pt-1 pb-1">
       <span
         className={cn(
-          "text-label block rotate-180 text-center leading-tight whitespace-normal [writing-mode:vertical-rl]",
-          half ? "max-h-14" : "max-h-24",
+          "text-label block max-h-24 rotate-180 text-center leading-tight whitespace-normal [writing-mode:vertical-rl]",
           muted ? "text-muted-foreground" : "text-foreground font-semibold"
         )}
       >
         {children}
       </span>
     </div>
+  );
+}
+
+function RegisterReadingCell({
+  label,
+  text,
+}: {
+  label?: string;
+  text: string | null | undefined;
+}) {
+  return (
+    <TableCell
+      aria-label={label}
+      className="border-border bg-muted/30 text-caption text-muted-foreground h-6 border-r border-b px-0.5 text-center font-mono tabular-nums"
+      title={text === null ? "Not a valid code" : undefined}
+    >
+      {text === null ? "—" : text}
+    </TableCell>
   );
 }
 
@@ -101,14 +138,12 @@ function VerticalName({
  */
 export function RegisterTable({
   context,
-  leads,
   renderValue,
   section,
   values,
 }: {
   /** Station settings the QFE, QNH and corrections readings need. */
   context?: ReadingContext;
-  leads?: Record<string, string>;
   renderValue?: (
     column: FieldColumn,
     layer: "upper" | "lower"
@@ -116,12 +151,47 @@ export function RegisterTable({
   section: RegisterGroup;
   values: Record<string, string>;
 }) {
+  const tableRef = useRef<HTMLTableElement>(null);
+  const hasMoreRef = useRef(false);
+  const [hasMore, setHasMore] = useState(false);
+
+  // Whether columns lie out of sight on the right: a phone shows 8 of the 29.
+  useEffect(() => {
+    const table = tableRef.current;
+    const area = table?.closest<HTMLElement>('[data-slot="table-container"]');
+    if (!(table && area)) return;
+
+    const measure = () => {
+      const more =
+        area.scrollWidth - area.clientWidth > Math.ceil(area.scrollLeft);
+      if (hasMoreRef.current !== more) {
+        hasMoreRef.current = more;
+        setHasMore(more);
+      }
+    };
+
+    measure();
+    area.addEventListener("scroll", measure, { passive: true });
+    const observer = new ResizeObserver(measure);
+    observer.observe(area);
+    observer.observe(table);
+    return () => {
+      area.removeEventListener("scroll", measure);
+      observer.disconnect();
+    };
+  }, []);
+
   const cellClass =
     "border-border border-r text-center font-medium font-mono text-body-sm tabular-nums";
   return (
     <Card className="w-fit max-w-full gap-0 overflow-hidden py-0">
-      <CardContent className="overflow-x-auto p-0">
-        <Table className="w-max border-collapse">
+      <CardContent className="relative overflow-x-auto p-0">
+        {/* Only the read-only table is a tab stop: the fields of an entry already are. */}
+        <Table
+          className="w-max border-collapse"
+          ref={tableRef}
+          scrollLabel={renderValue ? undefined : section.title}
+        >
           <TableHeader>
             <TableRow className="bg-muted/30 hover:bg-muted/30">
               <TableHead
@@ -155,14 +225,18 @@ export function RegisterTable({
                     key={column.id}
                   >
                     <div className="flex h-full flex-col">
-                      {column.upperLabel ? (
+                      {column.upperLabel || column.lowerReadingLabel ? (
                         <>
                           <div className="border-border flex flex-1 flex-col border-b">
-                            <VerticalName half>
-                              {column.upperLabel}
+                            <VerticalName>
+                              {column.lowerReadingLabel
+                                ? column.label
+                                : column.upperLabel}
                             </VerticalName>
                           </div>
-                          <VerticalName half>{column.label}</VerticalName>
+                          <VerticalName>
+                            {column.lowerReadingLabel ?? column.label}
+                          </VerticalName>
                         </>
                       ) : (
                         <VerticalName>{column.label}</VerticalName>
@@ -203,7 +277,7 @@ export function RegisterTable({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {/* Upper layer: plain readings calculated from the codes below. */}
+            {/* Upper layer: observed entries and plain readings. */}
             <TableRow className="hover:bg-transparent">
               {section.columns.map((column) => {
                 if (column.kind === "fixed") {
@@ -215,14 +289,18 @@ export function RegisterTable({
                     />
                   );
                 }
-                if (column.upper) {
+                const upper = column.upper;
+                if (upper || column.lowerReadingLabel) {
+                  const value = values[upper?.key ?? column.key];
                   const fallback =
-                    column.upper.fallback && !values[column.upper.key]
+                    upper?.fallback && !value
                       ? READINGS[column.key]?.(values, context)
                       : undefined;
                   return (
                     <TableCell
-                      aria-label={renderValue ? undefined : column.upper.label}
+                      aria-label={
+                        renderValue ? undefined : (upper?.label ?? column.label)
+                      }
                       className={cn(
                         "h-9",
                         cellClass,
@@ -231,8 +309,8 @@ export function RegisterTable({
                       key={column.id}
                     >
                       {renderValue
-                        ? renderValue(column, "upper")
-                        : values[column.upper.key] || fallback || ""}
+                        ? renderValue(column, upper ? "upper" : "lower")
+                        : value || fallback || ""}
                     </TableCell>
                   );
                 }
@@ -240,19 +318,15 @@ export function RegisterTable({
                   column.signed?.role === "sign"
                     ? undefined
                     : READINGS[column.key];
-                const text = reading ? reading(values, context) : "";
                 return (
-                  <TableCell
-                    className="border-border bg-muted/30 text-caption text-muted-foreground h-6 border-r border-b px-0.5 text-center font-mono tabular-nums"
+                  <RegisterReadingCell
                     key={column.id}
-                    title={text === null ? "Not a valid code" : undefined}
-                  >
-                    {text === null ? "—" : text}
-                  </TableCell>
+                    text={reading?.(values, context)}
+                  />
                 );
               })}
             </TableRow>
-            {/* Lower layer: the coded entry. */}
+            {/* Lower layer: coded entries and the barometer correction. */}
             <TableRow className="hover:bg-transparent">
               {section.columns.map((column) => {
                 if (column.kind === "fixed") {
@@ -263,6 +337,15 @@ export function RegisterTable({
                     >
                       {column.text}
                     </TableCell>
+                  );
+                }
+                if (column.lowerReadingLabel) {
+                  return (
+                    <RegisterReadingCell
+                      key={column.id}
+                      label={column.lowerReadingLabel}
+                      text={READINGS[column.key]?.(values, context)}
+                    />
                   );
                 }
                 return (
@@ -277,13 +360,23 @@ export function RegisterTable({
                   >
                     {renderValue
                       ? renderValue(column, "lower")
-                      : cellValue(column, values, leads) || "—"}
+                      : cellValue(column, values) || "—"}
                   </TableCell>
                 );
               })}
             </TableRow>
           </TableBody>
         </Table>
+        {hasMore && (
+          <span
+            aria-hidden="true"
+            className="text-caption text-foreground max-[359px]:bg-card pointer-events-none absolute top-0 right-0 flex h-7 items-center pr-3 pl-1 whitespace-pre"
+            data-slot="scroll-hint"
+          >
+            {/* The arrow alone on the narrowest phones: the title needs the room. */}
+            <span className="max-[389px]:hidden">More </span>→
+          </span>
+        )}
       </CardContent>
     </Card>
   );

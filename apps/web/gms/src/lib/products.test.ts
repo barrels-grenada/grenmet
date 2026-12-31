@@ -13,6 +13,7 @@ import {
   fetchPublishedProducts,
   proxyProductPdf,
 } from "@/lib/products";
+import { sharedAnswers } from "@/lib/shared-answers";
 
 function publication() {
   const values = emptyProduct("marine", "2026-09-08");
@@ -61,6 +62,7 @@ describe("public product feed", () => {
         .mockResolvedValue(Response.json({ error: "offline" }, { status: 503 }))
     );
     expect((await fetchPublishedProducts()).status).toBe("unavailable");
+    sharedAnswers.clear();
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(Response.json({ products: [] }))
@@ -82,6 +84,7 @@ describe("public product feed", () => {
     expect((await fetchPublishedProducts()).status).toBe("unavailable");
     const expired = publication();
     expired.values.validTo = "2026-09-08T06:00";
+    sharedAnswers.clear();
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(Response.json({ products: [expired] }))
@@ -99,6 +102,7 @@ it("treats invalid forecast responses and outages as unavailable", async () => {
     vi.fn().mockResolvedValue(Response.json({ periods: [] }))
   );
   expect(await fetchPublicForecast()).toBeNull();
+  sharedAnswers.clear();
   vi.stubGlobal(
     "fetch",
     vi.fn().mockResolvedValue(new Response(null, { status: 503 }))
@@ -175,11 +179,13 @@ describe("month summary feed", () => {
       vi.fn().mockResolvedValue(Response.json({ summary: null }))
     );
     expect(await fetchMonthSummary()).toBeNull();
+    sharedAnswers.clear();
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(Response.json({ error: "x" }, { status: 503 }))
     );
     expect(await fetchMonthSummary()).toBeNull();
+    sharedAnswers.clear();
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(Response.json({ summary: { month: 1 } }))
@@ -233,6 +239,29 @@ describe("issued products and their PDFs", () => {
     expect(String(fetcher.mock.calls[0]?.[0])).toBe(
       `http://api.example.test/api/v1/wxproducts/public/products/${ID}/pdf`
     );
+  });
+
+  it("refuses an upstream PDF redirect and cancels its body", async () => {
+    const cancel = vi.fn();
+    const body = new ReadableStream({ cancel });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(body, {
+          headers: {
+            location: "https://elsewhere.example.test/document.pdf",
+            "content-type": "application/pdf",
+          },
+          status: 307,
+        })
+      )
+    );
+    const response = await proxyProductPdf(ID);
+    expect(response.status).toBe(503);
+    expect(response.headers.get("location")).toBeNull();
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.text()).toBe("Product PDF unavailable");
+    expect(cancel).toHaveBeenCalledOnce();
   });
 
   it("answers 404 for a malformed id without calling the API, and keeps upstream errors", async () => {

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { WhileKnown } from "@/components/in-force";
 import { AlertGroups } from "@/components/pages/alert-groups";
 import { GreenAlertList } from "@/components/pages/green-alerts";
 import { WarningStatusBand } from "@/components/pages/warning-status-band";
@@ -94,7 +95,10 @@ export async function GreenSection({ green }: { green: Promise<GreenAlerts> }) {
   return <GreenAlertList green={await green} />;
 }
 
-/** True only when both lists were read in full and hold nothing. */
+/**
+ * True only when both lists were read in full and hold nothing. `activeCount` leaves
+ * drills out, so the list itself is read too: a drill has a card to show.
+ */
 export function nothingInEffect(
   alerts: AlertsResult,
   status: GreenStatus | undefined
@@ -102,6 +106,8 @@ export function nothingInEffect(
   return (
     alerts.status === "ok" &&
     alerts.activeCount === 0 &&
+    alerts.groups.every((group) => group.alerts.length === 0) &&
+    !alerts.later?.length &&
     status !== undefined &&
     status.status !== "unavailable" &&
     status.complete &&
@@ -130,15 +136,19 @@ export async function AlertLists({
     return (
       <dl
         aria-label="Alerts checked"
-        className="rounded-gm-card border-gm-border text-body-base leading-body-base flex flex-col gap-1 border p-4"
+        className="ui-card text-body-base leading-body-base flex flex-col gap-1 p-4"
       >
         <div className={CHECKLIST_ROW}>
           <dt className="text-gm-heading font-bold">Warnings and watches:</dt>
-          <dd>none in effect</dd>
+          <dd>
+            <WhileKnown over="unavailable">none in effect</WhileKnown>
+          </dd>
         </div>
         <div className={CHECKLIST_ROW}>
           <dt className="text-gm-heading font-bold">Green alerts:</dt>
-          <dd>none in effect</dd>
+          <dd>
+            <WhileKnown over="unavailable">none in effect</WhileKnown>
+          </dd>
         </div>
       </dl>
     );

@@ -24,18 +24,17 @@ export const pushUnsubscribeSchema = z.object({
   endpoint: z.url().max(2048),
 });
 
-/** Result of following the emailed confirm or unsubscribe link. */
+/** Warning emails and the GMS Weather Brief share a result URL with no list key. */
 export const SIGNUP_RESULTS = {
-  confirmed: "You are subscribed to GMS weather alert emails.",
-  unsubscribed: "You are unsubscribed from GMS weather alert emails.",
+  confirmed: "Your email subscription is confirmed.",
+  unsubscribed: "You have unsubscribed from this mailing list.",
   expired:
-    "That confirmation link has expired, so nothing was subscribed. Please sign up again below.",
-  invalid:
-    "That link is not valid. It may have expired or already been used. You can sign up again below.",
+    "This confirmation link has expired. Return to the page where you signed up to get a new link.",
+  invalid: "This link is invalid. Check the link in your email.",
 } as const;
 
 export type SignupResult = keyof typeof SIGNUP_RESULTS;
 
 export function isSignupResult(value: string | null): value is SignupResult {
-  return value !== null && value in SIGNUP_RESULTS;
+  return value !== null && Object.hasOwn(SIGNUP_RESULTS, value);
 }

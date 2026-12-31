@@ -5,11 +5,70 @@
 Accepted 26 November 2026 after four review rounds. Follows ADR-0067 decision 6, which
 asks for this record before the module is built. Issues #1877 to #1879. Built since,
 API only (`src/cases`): the engine with the safety programme (PR #1942) and
-investigation (PR #1949), closing #1877; the hazard register and the other
-programmes (#1878, #1879) are not built.
+investigation (PR #1949), closing #1877; the hazard register with reports sent
+without sign-in is built as the first slice of #1878 (API only, 23 December 2026, see
+the note below); the other programmes (#1879), indicators and audits are not built.
 
 Amended 28 November 2026: the `<programme>.read|write` API key scopes are reserved, not
 wired (decision 2, #1956).
+
+Note 23 December 2026 (first slice of #1878, API only, decisions 3, 7 and 9 built):
+
+- **Hazard register.** Hazards with a class, an owner and a review date; every review
+  adds a risk assessment (copy-forward re-rates the latest one on the present grid and
+  gives 422 if its level no longer exists); controls with a check date and the person
+  who took the action; links to cases. A retired hazard can be reopened. Ending a
+  control needs the retire key. A tolerable hazard does not yet need a recorded
+  acceptance as a case does (open).
+- **Reports without sign-in.** A place has a long random code on a printed label; the
+  form at `/cases/public/report-places/{code}` takes words, where, when, an optional
+  photo, and a name and contact unless the organisation allows anonymous reports. It is
+  off until the organisation turns it on. Every reason it is not available is one 404.
+  Nothing asks who is signed in. An anonymous report keeps no name or contact. The
+  words are a stranger's text: bounded, HTML refused, never put in a title or mail.
+  Each opening of the form sends a required `submission_id`: a repeat of the same form is
+  answered as saved and saved once; the same id with another content (another photo, too:
+  a digest of the photo as sent is kept with it and goes with it) goes through the
+  bot check and the limits and is then a 409. The form sends back the months it showed
+  and the report keeps the smaller of that and the setting. A code no place can have is
+  the same 404 and counts for the limit. The limiter keys these routes on a keyed hash
+  of the address and the UTC day, so no address reaches its store or its log.
+  Reports wait as `to_sort`; a person with the sort key makes a case, links an incident
+  they may see, or closes the report with a reason.
+- **Keys.** `safety.hazards.read|write|retire`, `safety.report_places.manage`,
+  `safety.reports.read|sort|delete|contact`. Owners and admins hold all of them except
+  the contact key, which is `grant_only`: an owner with a two-step session gives it to a
+  colleague, never to themselves, and neither an admin nor a team manager can give it.
+  Its bundle holds that key alone. Reading a name or contact writes an audit entry.
+- **Keeping and removing what a stranger left.** The name and contact of a report
+  are kept for a number of months after it is sorted (1 to 60, 12 until the organisation
+  sets it). The form shows the number, and the report stores it when it is saved: the job
+  uses the smaller of that promise and the present setting, so a longer setting later
+  never lengthens what somebody was told. While nobody has sorted a report the months
+  count from its arrival, so no name or contact is kept without an end; the report itself
+  still waits to be sorted, and sorting it before then starts the months anew. The form
+  says so, promises no more than that who you are is not stored, and says that the bot
+  check (Cloudflare) sees the visitor's address. The
+  words, photo, place, time and state stay until staff remove them (owner decision,
+  24 December 2026). A daily job removes the name and contact; `safety.reports.delete` lets
+  staff remove the whole content of one report at once (words, photo and place detail too; the
+  reason is kept, the text is not), and a report still waiting is closed in the same
+  step. Both use one function. Removal also clears the copy in the case made from the
+  report, but only what is still exactly what sorting wrote (locked report first, then
+  case); text staff changed stays, and the answer says so (`case_text_removed`). The
+  answer holds nothing of the report. The daily job never touches the case. A photo of a
+  report that was not saved and could not be deleted is queued (`cases.photo_discard`)
+  and deleted later.
+- **Bells.** Those who may sort get one bell when a report arrives (ten an hour, then one
+  "more are waiting"), and one bell when a place passes 60 saved reports in a clock hour.
+  Only people who may sort are told: extra roles in the notification settings add nobody.
+  The number saved never closes a form: the limits are per address (20 a minute before
+  the bot check; 60 an hour counting only what passed it).
+- **Trail.** A case made from a report carries the stranger's words and place detail
+  until the report is removed; the case trail records that `description` and `location`
+  changed, never their values. Incidents linked from a report keep their own text.
+- **Open.** An unlink route for hazard links; a tolerable hazard does not yet need a
+  recorded acceptance.
 
 ## Context
 

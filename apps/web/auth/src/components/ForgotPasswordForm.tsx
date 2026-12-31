@@ -7,10 +7,12 @@ import { initialForgotPasswordState } from "@/app/actions-types";
 import {
   errorBoxClass,
   inputClass,
+  labelClass,
   primaryButtonClass,
   secondaryButtonClass,
   textLinkClass,
 } from "@/components/form-styles";
+import { SIGN_IN_HREF } from "@/lib/sign-in-links";
 
 const ERROR_ID = "forgot-password-error";
 
@@ -50,7 +52,7 @@ export function ForgotPasswordForm({
             Check your spam folder if it does not come.
           </p>
         </div>
-        <Link className={secondaryButtonClass} href="/">
+        <Link className={secondaryButtonClass} href={SIGN_IN_HREF}>
           Back to sign in
         </Link>
       </div>
@@ -61,10 +63,7 @@ export function ForgotPasswordForm({
     <form action={formAction} className="space-y-5">
       <input name="returnTo" type="hidden" value={returnTo ?? ""} />
       <div className="space-y-2">
-        <label
-          className="text-body-sm text-foreground block font-medium"
-          htmlFor="email"
-        >
+        <label className={labelClass} htmlFor="email">
           Email address
         </label>
         <input
@@ -94,7 +93,7 @@ export function ForgotPasswordForm({
 
       <p className="text-body-sm text-muted-foreground text-center">
         Remembered it?{" "}
-        <Link className={textLinkClass} href="/">
+        <Link className={textLinkClass} href={SIGN_IN_HREF}>
           Sign in
         </Link>
       </p>

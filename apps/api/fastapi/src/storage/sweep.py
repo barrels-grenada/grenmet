@@ -1,10 +1,11 @@
-"""Scheduled sweep of unreferenced booking uploads (#1972).
+"""Scheduled sweep of unreferenced booking uploads (#1972) and tenancy documents.
 
 Removing a photograph, logo or cover takes the reference away; the stored file stays
 until this sweep deletes it. The sweep is allowed to be late. It is not allowed to be
 wrong, because a deleted photograph cannot be recovered, so:
 
-* A file is taken only when it is a ``booking-*`` upload, older than ``MIN_AGE``
+* A file is taken only when ``swept_purpose`` names it (``booking-*``, and tenancy
+  documents that were never attached, #1898), older than ``MIN_AGE``
   (both its creation and its completion), and no row in any reference column points
   at it. ``reference_columns`` collects every such column in the schema from the
   module manifests (``Domain.upload_references``). Each is checked
@@ -37,6 +38,7 @@ from sqlalchemy import ColumnElement, and_, delete, exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute
 
+from src.db_io import end_transaction
 from src.domains import upload_reference_columns
 from src.storage import service as storage
 from src.storage.models import OrgUpload
@@ -44,8 +46,11 @@ from src.utils.datetime import utc_now
 
 logger = logging.getLogger(__name__)
 
-#: Only uploads of these purposes are ever swept.
+#: Only uploads of these purposes are ever swept. The prefix also decides which
+#: public files stop being served once nothing points at them.
 PURPOSE_PREFIX = "booking-"
+#: A withdrawn document keeps its row, so its file is still referenced and stays.
+OTHER_PURPOSES = ("tenancy-document",)
 #: Uploaded (created and completed) this recently means mid-flow: never swept.
 MIN_AGE = timedelta(hours=24)
 BATCH_SIZE = 100
@@ -84,6 +89,13 @@ def reference_columns() -> tuple[InstrumentedAttribute[Any], ...]:
             "as unreferenced"
         )
     return columns
+
+
+def swept_purpose() -> ColumnElement[bool]:
+    return or_(
+        OrgUpload.purpose.startswith(PURPOSE_PREFIX),
+        OrgUpload.purpose.in_(OTHER_PURPOSES),
+    )
 
 
 def unreferenced() -> ColumnElement[bool]:
@@ -128,7 +140,7 @@ async def _sweep_batch(
         await session.execute(
             select(OrgUpload.id, OrgUpload.object_key)
             .where(
-                OrgUpload.purpose.startswith(PURPOSE_PREFIX),
+                swept_purpose(),
                 OrgUpload.created_at < cutoff,
                 or_(OrgUpload.completed_at.is_(None), OrgUpload.completed_at < cutoff),
                 unreferenced(),
@@ -159,7 +171,7 @@ async def sweep_unreferenced(
     batch_size: int = BATCH_SIZE,
     max_batches: int = MAX_BATCHES,
 ) -> SweepResult:
-    """Delete unreferenced, old booking uploads, batch by batch. Commits per batch.
+    """Delete unreferenced, old uploads, batch by batch. Commits per batch.
 
     Does nothing when storage is not configured, so no row is removed without its
     object being removable.
@@ -176,6 +188,9 @@ async def sweep_unreferenced(
             break
         batches += 1
         swept += len(deleted)
+        # Committed by the batch already; said again so no transaction is ever open
+        # while storage answers (#2842).
+        await end_transaction(session)
         for upload_id, object_key in deleted:
             try:
                 await run_in_threadpool(
@@ -193,7 +208,5 @@ async def sweep_unreferenced(
                     extra={"area": "storage", "error_type": type(error).__name__},
                 )
     if swept:
-        logger.info(
-            "Swept %s unreferenced booking upload(s)", swept, extra={"area": "storage"}
-        )
+        logger.info("Swept %s unreferenced upload(s)", swept, extra={"area": "storage"})
     return SweepResult(swept=swept, batches=batches, objects_failed=failed)

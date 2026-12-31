@@ -8,11 +8,14 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
+from src.audit import service as audit_service
+from src.audit.models import AuditEntry
 from src.email_config import email_settings
 from src.notifications import outbox_handlers
 from src.notifications.models import OutboundEmail
 from src.outbox import Outbox, OutboxMessage, OutboxStatus
 from src.utils.datetime import utc_now
+from tests.factories import make_user
 
 
 def _topic() -> str:
@@ -146,6 +149,119 @@ async def test_failed_handler_leaves_none_of_its_writes(
     )
 
 
+@pytest.mark.parametrize("inside_handler", [True, False])
+async def test_a_refused_write_does_not_stop_the_messages_behind_it(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, inside_handler: bool
+) -> None:
+    """The database refuses the write in the handler, or only when the run saves."""
+    refused, behind = _topic(), _topic()
+    delivered: list[str] = []
+
+    async def write_too_much(session: AsyncSession, __: OutboxMessage) -> None:
+        session.add(OutboundEmail(to_email="a@example.com", subject="x" * 5000))
+        if inside_handler:
+            await session.flush()
+
+    async def deliver(_: AsyncSession, message: OutboxMessage) -> None:
+        delivered.append(message.dedupe_key)
+
+    monkeypatch.setitem(outbox._HANDLERS, refused, write_too_much)
+    monkeypatch.setitem(outbox._HANDLERS, behind, deliver)
+    first = await _enqueue(db_async, refused)
+    await _enqueue(db_async, behind, "next")
+
+    moment = utc_now() + timedelta(seconds=1)
+    assert await outbox.drain(db_async, now=moment, only_topics=[refused, behind]) == 1
+
+    assert delivered == ["next"]
+    row = await _row(db_async, first)
+    assert (row.status, row.attempts) == (OutboxStatus.PENDING.value, 1)
+    assert row.next_attempt_at == moment + timedelta(seconds=60)
+    assert row.last_error is not None
+
+
+@pytest.mark.parametrize("fails", [False, True])
+async def test_each_message_starts_without_the_actor_of_another(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, fails: bool
+) -> None:
+    named, unnamed = _topic(), _topic()
+    person = (await make_user(db_async)).id
+
+    def note(session: AsyncSession, record: str) -> None:
+        audit_service.stage_entry(
+            session,
+            entity_type=unnamed,
+            entity_id="1",
+            record_type="test",
+            record_id=record,
+            action="update",
+            changes=[],
+        )
+
+    async def for_a_person(session: AsyncSession, __: OutboxMessage) -> None:
+        audit_service.set_actor(session, person)
+        if fails:
+            raise outbox.TerminalFailure("x")
+        note(session, "person")
+
+    async def gave_up(session: AsyncSession, __: OutboxMessage, ___: Exception) -> None:
+        note(session, "gave up")
+
+    async def for_nobody(session: AsyncSession, __: OutboxMessage) -> None:
+        note(session, "nobody")
+
+    monkeypatch.setitem(outbox._HANDLERS, named, for_a_person)
+    monkeypatch.setitem(outbox._DEAD_HANDLERS, named, gave_up)
+    monkeypatch.setitem(outbox._HANDLERS, unnamed, for_nobody)
+    await _enqueue(db_async, named)
+    await _enqueue(db_async, unnamed)
+
+    await outbox.drain(
+        db_async,
+        now=utc_now() + timedelta(seconds=1),
+        only_topics=[named, unnamed],
+    )
+
+    rows = await db_async.execute(
+        select(AuditEntry.record_id, AuditEntry.actor_user_id).where(
+            AuditEntry.entity_type == unnamed
+        )
+    )
+    first = ("gave up", None) if fails else ("person", person)
+    assert set(rows.tuples()) == {first, ("nobody", None)}
+
+
+@pytest.mark.parametrize("fails", [False, True])
+async def test_nothing_noted_on_the_session_outlives_its_message(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, fails: bool
+) -> None:
+    first, second = _topic(), _topic()
+    db_async.info["test.of_the_run"] = "kept"
+    before = dict(db_async.info)
+    seen: list[dict[object, object]] = []
+
+    async def note(session: AsyncSession, _: OutboxMessage) -> None:
+        seen.append(dict(session.info))
+        session.info["test.of_the_message"] = "gone"
+        session.info["test.of_the_run"] = "changed"
+        if fails:
+            raise RuntimeError("x")
+
+    monkeypatch.setitem(outbox._HANDLERS, first, note)
+    monkeypatch.setitem(outbox._HANDLERS, second, note)
+    await _enqueue(db_async, first)
+    await _enqueue(db_async, second)
+
+    await outbox.drain(
+        db_async,
+        now=utc_now() + timedelta(seconds=1),
+        only_topics=[first, second],
+    )
+
+    assert seen == [before, before]
+    assert db_async.info == before
+
+
 async def test_rows_without_a_registered_handler_are_left_pending(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -175,6 +291,7 @@ async def test_email_send_handler_logs_one_outbound_email(
     key = f"t:{uuid.uuid4().hex}"
     args = {
         "to_email": address,
+        "kind": "requested",
         "subject": "Hello",
         "html": "<p>Hi</p>",
         "transactional": True,

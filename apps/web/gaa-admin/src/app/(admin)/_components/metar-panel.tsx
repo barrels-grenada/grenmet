@@ -29,7 +29,9 @@ export async function MetarPanel({ className }: { className?: string }) {
   if (!metar) {
     return (
       <Panel className={className} title={title}>
-        <PanelEmpty>No accepted METAR in the register yet.</PanelEmpty>
+        <PanelEmpty>
+          No accepted METAR in the latest register entries.
+        </PanelEmpty>
       </Panel>
     );
   }

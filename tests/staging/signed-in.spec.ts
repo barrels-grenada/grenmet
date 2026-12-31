@@ -1,3 +1,4 @@
+import { PORTAL_ERROR } from "./app-words";
 import { expectNoPageErrors, expectUrl } from "./signed-in-safe";
 import {
   appUrl,
@@ -10,7 +11,6 @@ import {
 
 const AUTH_HOST = appUrl("auth", { loose: true });
 const PORTAL_HOST = appUrl("gms", { loose: true });
-const ERROR_BOUNDARY = /something went wrong/iu;
 
 /**
  * Read-only journeys as the staging test account (#933). Skipped, with a
@@ -51,7 +51,7 @@ test("a staff member signs in and reaches the products desk and the register", a
       "a desk page answered with an error"
     ).toBeLessThan(400);
     await expect(page.getByRole("main")).toBeVisible();
-    await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
+    await expect(page.getByText(PORTAL_ERROR)).toHaveCount(0);
   }
   expectNoPageErrors(errors);
 });

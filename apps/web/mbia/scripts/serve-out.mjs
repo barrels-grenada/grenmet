@@ -1,6 +1,7 @@
-// Serves the static export (out/) for the DigitalOcean container until the Pages
-// project takes over (docs/deployment.md). Node built-ins only: the runner image
-// has no node_modules. Applies the response headers from out/_headers.
+// `pnpm start`: serves the static export (out/) for local checks. Cloudflare Pages
+// serves the real site (docs/deployment.md); the server's container is retired.
+// Node built-ins only. Applies the response headers from out/_headers and the
+// redirects from out/_redirects.
 
 import { readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
@@ -13,7 +14,10 @@ import { assertNodeRuntime } from "./static-export.mjs";
 assertNodeRuntime(process.versions.node, typeof import.meta.main === "boolean");
 
 const LEADING_SLASHES = /^\/+/u;
-const TRAILING_SLASHES = /\/+$/u;
+// Tried only where a run of slashes starts, so a long run in an address costs no time.
+const TRAILING_SLASHES = /(?<!\/)\/+$/u;
+const WHITESPACE = /\s+/u;
+const ONE_LEADING_SLASH = /^\/(?![/\\])/u;
 
 const CONTENT_TYPES = {
   ".css": "text/css; charset=utf-8",
@@ -70,6 +74,35 @@ export function resolveStaticFile(root, urlPath) {
   return null;
 }
 
+/** `/old /new 301` lines of `_redirects`, by old path. */
+export function redirectEntries(text) {
+  return new Map(
+    text
+      .split("\n")
+      .filter((line) => line.startsWith("/"))
+      .map((line) => {
+        const [from, to] = line.trim().split(WHITESPACE);
+        return [from, to];
+      })
+  );
+}
+
+/** Where an old address forwards to, with its query, or null. Like Pages does. */
+export function redirectFor(redirects, url) {
+  const address = url ?? "/";
+  const mark = address.indexOf("?");
+  const pathname = mark < 0 ? address : address.slice(0, mark);
+  const query = mark < 0 ? "" : address.slice(mark + 1);
+  const to = redirects.get(pathname.replace(TRAILING_SLASHES, ""));
+  if (!to) return null;
+  return query ? `${to}?${query}` : to;
+}
+
+/** Whether `to` is a path of this site: browsers read `//name` as another host. */
+export function staysOnSite(to) {
+  return ONE_LEADING_SLASH.test(to ?? "");
+}
+
 /** `Key: value` lines of `_headers` (the indented lines under `/*`). */
 export function headerEntries(text) {
   return text
@@ -99,97 +132,6 @@ export function containerHeaderEntries(entries) {
   return entries.filter(([key]) => !SET_BY_TRAEFIK.has(key.toLowerCase()));
 }
 
-const PROJECT_ID = /^\d+$/u;
-const REPORTING_ENDPOINT = /^csp-endpoint="([^"]+)"$/u;
-
-/**
- * The Sentry CSP report URL for a DSN (`https://<key>@<host>/<project>`), as
- * packages/ui `sentryReporting` builds it (this runner has no node_modules).
- * Null for a missing or malformed DSN.
- */
-export function reportUrlFromDsn(dsn, environment) {
-  let url;
-  try {
-    url = new URL(dsn ?? "");
-  } catch {
-    return null;
-  }
-  const segments = url.pathname.split("/").filter(Boolean);
-  const projectId = segments.at(-1);
-  if (
-    url.protocol !== "https:" ||
-    !url.username ||
-    !projectId ||
-    !PROJECT_ID.test(projectId)
-  ) {
-    return null;
-  }
-  const prefix = segments
-    .slice(0, -1)
-    .map((segment) => `/${segment}`)
-    .join("");
-  const params = new URLSearchParams({ sentry_key: url.username });
-  if (environment) {
-    params.set("sentry_environment", environment);
-  }
-  return `${url.origin}${prefix}/api/${projectId}/security/?${params.toString()}`;
-}
-
-/**
- * Points the baked CSP report endpoint at the container's own Sentry project.
- * The image is built once with the production DSN, so `_headers` names the
- * production project; staging must report to its own (#3372). Without a runtime
- * DSN the report directives and the Reporting-Endpoints header are dropped.
- */
-export function withRuntimeReporting(entries, env) {
-  const baked = entries
-    .map(([key, value]) =>
-      key.toLowerCase() === "reporting-endpoints"
-        ? REPORTING_ENDPOINT.exec(value)?.[1]
-        : undefined
-    )
-    .find(Boolean);
-  if (!baked) {
-    return entries;
-  }
-  const runtime = reportUrlFromDsn(
-    env.NEXT_PUBLIC_SENTRY_DSN,
-    env.NEXT_PUBLIC_SENTRY_ENVIRONMENT
-  );
-  const bakedOrigin = new URL(baked).origin;
-  return entries
-    .filter(
-      ([key]) => runtime !== null || key.toLowerCase() !== "reporting-endpoints"
-    )
-    .map(([key, value]) => {
-      if (key.toLowerCase() === "reporting-endpoints") {
-        return [key, `csp-endpoint="${runtime}"`];
-      }
-      if (!key.toLowerCase().startsWith("content-security-policy")) {
-        return [key, value];
-      }
-      if (runtime === null) {
-        return [key, withoutReportDirectives(value)];
-      }
-      return [
-        key,
-        value
-          .replaceAll(baked, () => runtime)
-          .replaceAll(bakedOrigin, () => new URL(runtime).origin),
-      ];
-    });
-}
-
-function withoutReportDirectives(policy) {
-  return policy
-    .split(";")
-    .filter((directive) => {
-      const name = directive.trim().split(" ")[0];
-      return name !== "report-uri" && name !== "report-to";
-    })
-    .join(";");
-}
-
 /** `/runtime-env.js`, with or without a query string. */
 export function isRuntimeEnvRequest(url) {
   return (url ?? "").split("?")[0] === "/runtime-env.js";
@@ -215,23 +157,21 @@ const root = path.resolve(here, "..", "out");
 if (import.meta.main) {
   const port = listenPort(process.argv, process.env);
   const hostname = process.env.HOSTNAME ?? "0.0.0.0";
-  const headersText = (() => {
+  const textOf = (name) => {
     try {
-      return readFileSync(path.join(root, "_headers"), "utf8");
+      return readFileSync(path.join(root, name), "utf8");
     } catch {
       return "";
     }
-  })();
-  const extra = withRuntimeReporting(
-    containerHeaderEntries(headerEntries(headersText)),
-    process.env
-  );
+  };
+  const extra = containerHeaderEntries(headerEntries(textOf("_headers")));
+  const redirects = redirectEntries(textOf("_redirects"));
 
   // The container's own environment, read once at start-up (one image serves
   // staging and production). Overrides any runtime-env.js in out/.
   const runtimeEnv = publicEnvScript(process.env);
 
-  createServer((request, response) => {
+  const server = createServer((request, response) => {
     if (isRuntimeEnvRequest(request.url)) {
       for (const [key, value] of extra) {
         response.setHeader(key, value);
@@ -242,6 +182,15 @@ if (import.meta.main) {
         "X-Content-Type-Options": "nosniff",
       });
       response.end(runtimeEnv);
+      return;
+    }
+    const moved = redirectFor(redirects, request.url);
+    if (moved) {
+      for (const [key, value] of extra) {
+        response.setHeader(key, value);
+      }
+      response.writeHead(301, { Location: moved });
+      response.end();
       return;
     }
     const file = resolveStaticFile(root, request.url ?? "/");
@@ -261,5 +210,9 @@ if (import.meta.main) {
       : (CONTENT_TYPES[path.extname(target)] ?? "application/octet-stream");
     response.writeHead(file ? 200 : 404, { "Content-Type": type });
     response.end(readFileSync(target));
-  }).listen(port, hostname);
+  });
+  server.listen(port, hostname);
+  // On a stop signal close() finishes open requests, drops idle connections and
+  // lets the process exit.
+  process.once("SIGTERM", () => server.close());
 }

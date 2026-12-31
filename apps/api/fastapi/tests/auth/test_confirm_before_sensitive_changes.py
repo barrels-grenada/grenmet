@@ -177,7 +177,6 @@ async def test_password_change_keeps_this_device_and_ends_the_others(
     user = await make_user(db_async)
     this_session, headers = await _session(db_async, user)
     other_session, _ = await _session(db_async, user)
-    this_id, other_id = this_session.id, other_session.id
 
     confirmed = await async_client.post(
         CONFIRM, json={"password": PASSWORD}, headers=headers
@@ -190,8 +189,10 @@ async def test_password_change_keeps_this_device_and_ends_the_others(
 
     await db_async.refresh(user)
     assert await verify_password_async(NEW_PASSWORD, user.hashed_password)
-    assert await _alive(db_async, this_id)
-    assert not await _alive(db_async, other_id)
+    await db_async.refresh(this_session)
+    await db_async.refresh(other_session)
+    assert this_session.revoked_at is None
+    assert other_session.revoked_at is not None
     assert (await async_client.get(ME, headers=headers)).status_code == 200
 
 

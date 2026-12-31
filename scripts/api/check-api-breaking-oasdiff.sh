@@ -3,7 +3,8 @@
 # a base ref, with the same settings as CI (scripts/api/oasdiff.yaml, fail on ERR).
 # Optional local companion to check-api-breaking.mjs; oasdiff is not an npm
 # dependency. Install the binary yourself (any directory on PATH, or set OASDIFF):
-#   https://github.com/oasdiff/oasdiff/releases (CI uses v1.33.0 via oasdiff-action v0.1.18)
+#   https://github.com/oasdiff/oasdiff/releases (use the version that CI runs: v1.46.0 with
+#   oasdiff-action v0.2.8 in .github/workflows/api-breaking-changes.yml; an older one passes where CI fails)
 #
 # Usage: scripts/api/check-api-breaking-oasdiff.sh [base-ref]   (default origin/dev)
 set -euo pipefail

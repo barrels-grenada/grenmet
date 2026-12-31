@@ -1,15 +1,25 @@
+import { isLockedAnswer, isSessionLocked } from "@barrelsgd/auth/server";
 import {
   contentSecurityPolicyNonceHeaders,
   generateNonce,
 } from "@barrelsgd/ui/lib/content-security-policy";
+import { twoStepProblemIn } from "@barrelsgd/ui/lib/two-step-refusal";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { buildApiProxyUrl } from "@/lib/api-proxy-target";
 import { getAuthApiBaseUrl } from "@/lib/auth-config";
 import { isBackgroundRequest } from "@/lib/background-request";
 import { env } from "@/lib/env";
+import { OLD_REGISTER_PAGE } from "@/lib/page-account";
 import { reportError } from "@/lib/report-error";
-import { isSameOrigin, isWriteMethod } from "@/lib/request-guards";
+import {
+  isOldRegisterCheck,
+  isSameOrigin,
+  isWriteMethod,
+  pageAccountRefusal,
+  refusalStatus,
+} from "@/lib/request-guards";
+import type { SessionAccessTokenResponse } from "@/lib/server-session";
 import {
   clearSessionCookieOnResponse,
   exchangeSessionForAccessToken,
@@ -63,6 +73,9 @@ const ORGANISATION_HEADER_PATHS = [
   "/api/v1/forecast-verification/",
 ] as const;
 
+const STORES_BOOKING_PATH =
+  /^\/api\/v1\/stores\/(?:stock-movements|requisitions\/[^/]+\/deliver)$/u;
+
 function buildUpstreamHeaders(
   request: NextRequest,
   accessToken: string,
@@ -84,6 +97,14 @@ function buildUpstreamHeaders(
     ORGANISATION_HEADER_PATHS.some((prefix) => pathname.startsWith(prefix))
   ) {
     upstreamHeaders.set("x-barrels-organisation", organisation);
+  }
+  const bookingKey = request.headers.get("idempotency-key");
+  if (
+    bookingKey !== null &&
+    request.method === "POST" &&
+    STORES_BOOKING_PATH.test(pathname)
+  ) {
+    upstreamHeaders.set("idempotency-key", bookingKey);
   }
   upstreamHeaders.set("authorization", `Bearer ${accessToken}`);
 
@@ -170,6 +191,41 @@ function buildProxyResponse(upstreamResponse: Response): NextResponse {
   });
 }
 
+/** The session gave no token, so nothing was sent on. */
+function refuseSession(error: unknown): NextResponse {
+  if (isAuthApiError(error) && error.status === 401) {
+    const response = NextResponse.json(
+      { code: error.code, detail: error.detail },
+      { status: 401 }
+    );
+    // A locked session is not over: its person unlocks it on the page.
+    if (!isSessionLocked(error)) clearSessionCookieOnResponse(response);
+    return response;
+  }
+  // A clear refusal, before anything was sent on: the page must be able to say that
+  // nothing was changed and which sign-in is missing. The session itself stays.
+  if (
+    isAuthApiError(error) &&
+    error.status === 403 &&
+    twoStepProblemIn(error.detail)
+  ) {
+    return NextResponse.json(
+      { detail: error.detail },
+      { headers: { "cache-control": "no-store" }, status: 403 }
+    );
+  }
+  reportError(error, "api-proxy");
+
+  return NextResponse.json(
+    {
+      detail: isAuthApiError(error)
+        ? error.detail
+        : "Unable to reach the auth service.",
+    },
+    { status: 503 }
+  );
+}
+
 async function handleProxy(request: NextRequest): Promise<NextResponse> {
   const upstreamUrl = buildApiProxyUrl(
     request.nextUrl.pathname,
@@ -198,33 +254,35 @@ async function handleProxy(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  let accessToken: string;
+  let session: SessionAccessTokenResponse;
   try {
     // A poll nobody made (the notification bell) must not keep the session alive.
-    const session = await exchangeSessionForAccessToken(
+    session = await exchangeSessionForAccessToken(
       sessionToken,
       isBackgroundRequest(request)
     );
-    accessToken = session.access_token;
   } catch (error) {
-    if (isAuthApiError(error) && error.status === 401) {
-      const response = NextResponse.json(
-        { detail: error.detail },
-        { status: 401 }
-      );
-      clearSessionCookieOnResponse(response);
-      return response;
-    }
-    reportError(error, "api-proxy");
+    return refuseSession(error);
+  }
 
-    return NextResponse.json(
-      {
-        detail: isAuthApiError(error)
-          ? error.detail
-          : "Unable to reach the auth service.",
-      },
-      { status: 503 }
-    );
+  if (isOldRegisterCheck(request, upstreamUrl.pathname)) {
+    return NextResponse.json(OLD_REGISTER_PAGE, {
+      headers: { "cache-control": "no-store" },
+    });
+  }
+
+  // The same exchange gave the token the write goes on with, so nobody can sign in
+  // between this check and the write.
+  const refusal = pageAccountRefusal(
+    request,
+    upstreamUrl.pathname,
+    session.user
+  );
+  if (refusal) {
+    return NextResponse.json(refusal, {
+      headers: { "cache-control": "no-store" },
+      status: refusalStatus(refusal, upstreamUrl.pathname),
+    });
   }
 
   const bounded = await readBoundedBody(request);
@@ -238,14 +296,15 @@ async function handleProxy(request: NextRequest): Promise<NextResponse> {
   const upstreamResponse = await fetch(upstreamUrl, {
     body: bounded.body,
     cache: "no-store",
-    headers: buildUpstreamHeaders(request, accessToken, upstreamUrl),
+    headers: buildUpstreamHeaders(request, session.access_token, upstreamUrl),
     method: request.method,
     redirect: "manual",
   });
 
+  const locked = await isLockedAnswer(upstreamResponse);
   const response = buildProxyResponse(upstreamResponse);
 
-  if (upstreamResponse.status === 401) {
+  if (upstreamResponse.status === 401 && !locked) {
     clearSessionCookieOnResponse(response);
   }
 

@@ -6,13 +6,17 @@
 # `STAGING_TARGET=local playwright test -c tests/staging/playwright.config.ts`.
 # Specs tagged @staging-only are left out by the config. Its own containers are
 # removed on exit; the host dev stack is never touched. Heavy: run it through
-# `heavy` (on MARCUS200, not marcus100).
+# `heavy` (on MARCUS200, not marcus100). The "Staging journeys (local stack)" job
+# of .github/workflows/e2e.yml runs this same script on a pull request (report
+# only, not a required check); each phase line shows the seconds since the start.
 #
 #   bash scripts/testing/staging-local.sh [playwright arguments, e.g. --list or a spec]
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 log_dir="${CI_LOCAL_LOG_DIR:-reports/ci-local/manual}"
 mkdir -p "$log_dir"
+
+phase() { echo "== [${SECONDS}s] $*"; }
 
 free_port() {
   python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'
@@ -73,7 +77,7 @@ trap cleanup EXIT
 trap 'cleanup; exit 143' INT TERM
 
 remove_stale
-echo "== disposable PostgreSQL, Redis and Mailpit (free ports, removed on exit)"
+phase "disposable PostgreSQL, Redis and Mailpit (free ports, removed on exit)"
 start_container "$stack-db" -e POSTGRES_USER=app -e POSTGRES_PASSWORD=changethis \
   -e POSTGRES_DB=grenmet_e2e -p 127.0.0.1::5432 --tmpfs /var/lib/postgresql "$postgres_image"
 # --tmpfs /data: Redis keeps nothing on disk, so no anonymous volume is created.
@@ -97,7 +101,7 @@ export E2E_API_URL="$E2E_API_ORIGIN/api/v1"
 export AUTH_API_URL="$E2E_API_ORIGIN" CAP_API_URL="$E2E_API_ORIGIN"
 export NEXT_PUBLIC_API_URL="$E2E_API_ORIGIN" VITE_API_URL="$E2E_API_ORIGIN"
 
-echo "== wait for PostgreSQL on :$POSTGRES_PORT"
+phase "wait for PostgreSQL on :$POSTGRES_PORT"
 db_ready=false
 for _ in $(seq 1 60); do
   if docker exec "$stack-db" pg_isready -U app -d grenmet_e2e >/dev/null 2>&1; then
@@ -110,7 +114,7 @@ if [[ "$db_ready" != true ]]; then
   echo "The disposable PostgreSQL did not become ready." >&2
   exit 1
 fi
-echo "== wait for Mailpit on :$mail_http_port"
+phase "wait for Mailpit on :$mail_http_port"
 mail_ready=false
 for _ in $(seq 1 30); do
   if curl -fsS "$MAILPIT_URL/api/v1/info" >/dev/null 2>&1; then
@@ -150,11 +154,11 @@ done
 # e2e-api.sh rejects a RESEND_API_KEY in its own environment, so it runs without it.
 api_script() { env -u RESEND_API_KEY bash scripts/verification/e2e-api.sh "$@"; }
 
-echo "== prepare: migrate (alembic upgrade head via prestart) and seed"
+phase "prepare: migrate (alembic upgrade head via prestart) and seed"
 api_script prepare
 
 api_pid=""
-echo "== start the API on :$api_port"
+phase "start the API on :$api_port"
 setsid env -u RESEND_API_KEY bash scripts/verification/e2e-api.sh serve >"$log_dir/browser-api.log" 2>&1 &
 api_pid=$!
 ready=false
@@ -171,7 +175,7 @@ if [[ "$ready" != true ]]; then
   exit 1
 fi
 
-echo "== build the web apps under test"
+phase "build the web apps under test"
 pnpm exec turbo run build --concurrency=1 \
   --filter=@barrelsgd/web-account \
   --filter=@barrelsgd/web-auth \
@@ -181,7 +185,7 @@ pnpm exec turbo run build --concurrency=1 \
   --filter=@barrelsgd/web-gms \
   --filter=@barrelsgd/web-games
 
-echo "== Chromium"
+phase "Chromium"
 # Browser only: system libraries need sudo and are installed once by the owner.
 pnpm exec playwright install chromium
 
@@ -215,7 +219,7 @@ trap 'stop_apps; cleanup' EXIT
 trap 'stop_apps; cleanup; exit 143' INT TERM
 
 remove_stale_apps
-echo "== serve the built apps on their ports (docs/ports.md), on loopback only"
+phase "serve the built apps on their ports (docs/ports.md), on loopback only"
 # A server already on a port (a dev server, an earlier run) would answer the readiness
 # check and the journeys would run against it, so a busy port stops the run.
 port_busy() { (exec 3<>"/dev/tcp/localhost/$1") 2>/dev/null; }
@@ -275,5 +279,5 @@ for pid in "${app_pids[@]}"; do
   [[ "$up" == true ]] || { echo "The app on :$port did not answer or exited (see $log_dir)." >&2; exit 1; }
 done
 
-echo "== tests/staging against the local stack"
+phase "tests/staging against the local stack"
 STAGING_TARGET=local pnpm exec playwright test -c tests/staging/playwright.config.ts --trace off "$@"

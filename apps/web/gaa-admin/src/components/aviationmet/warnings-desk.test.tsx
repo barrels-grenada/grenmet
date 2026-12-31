@@ -10,7 +10,27 @@ import {
 } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+
+vi.mock("@/lib/page-account-client", async () => {
+  const { createClient } = await import("@barrelsgd/api-client");
+  return {
+    useAccountClient: () =>
+      createClient({
+        baseURL: "http://localhost",
+        headers: { "x-page-account": "page-user" },
+      }),
+  };
+});
+
 import { WarningsDesk } from "./warnings-desk";
 
 const RE_1 = /access needed/u;
@@ -31,7 +51,7 @@ const RE_WHO = /could not tell who you are/u;
 const RE_TIMELINE_CANCEL = /Cancelled by you: Storm moved away\./u;
 const RE_VALIDITY_ENDED = /Validity ended/u;
 const RE_DRAFTED = /Drafted by user alice/u;
-const RE_CHECKED = /Checked by user carol/u;
+const RE_CHECKED = /Checked by Carol Dean/u;
 const RE_ISSUED = /Issued by user alice/u;
 const RE_ENDED = /validity has ended/u;
 const RE_STARTS = /Issued, starts/u;
@@ -57,14 +77,18 @@ function warning(over: Record<string, unknown> = {}) {
     cancel_text: null,
     cancelled_at: null,
     cancelled_by: null,
+    cancelled_by_name: null,
     checked_at: null,
     checked_by: null,
+    checked_by_name: null,
     created_at: "2026-12-10T14:00:00Z",
     drafted_by: "alice",
+    drafted_by_name: null,
     gust_kt: null,
     id: "w1",
     issued_at: null,
     issued_by: null,
+    issued_by_name: null,
     kind: "aerodrome",
     observed: false,
     phenomenon: "thunderstorm",
@@ -288,6 +312,52 @@ describe("WarningsDesk states", () => {
     expect((await screen.findAllByText(RE_TGZZ)).length).toBeGreaterThan(0);
     expect(screen.queryAllByText(RE_4)).toHaveLength(0);
     expect(orgs).toContain("org2");
+  });
+
+  it("opens in the GAA for a person who belongs to several", async () => {
+    const club = { ...ORG.organisation, id: "club", name: "A", slug: "a" };
+    const gaa = { ...ORG.organisation, id: "gaa", name: "GAA", slug: "gaa" };
+    const asked = new Set<string | null>();
+    server.use(
+      http.get("http://localhost/api/v1/organisations/mine", () =>
+        HttpResponse.json([
+          { ...ORG, organisation: club },
+          { ...ORG, organisation: gaa },
+        ])
+      ),
+      serve([], (org) => asked.add(org))
+    );
+    renderDesk();
+    expect(await screen.findByLabelText("Organisation")).toHaveValue("gaa");
+    expect(await screen.findByText("No warnings in force")).toBeInTheDocument();
+    expect(asked).toEqual(new Set(["gaa"]));
+  });
+
+  it("brings an opened warning into view when it stands below the screen", async () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    const place = vi.spyOn(Element.prototype, "getBoundingClientRect");
+    server.use(
+      serve([warning()]),
+      http.get(`${LIST}/w1`, () => HttpResponse.json(warning()))
+    );
+    try {
+      for (const [top, times] of [
+        [1256, 1],
+        [181, 0],
+      ] as const) {
+        scroll.mockClear();
+        place.mockReturnValue({ top } as DOMRect);
+        renderDesk();
+        fireEvent.click(await screen.findByRole("button", { name: RE_4 }));
+        await screen.findByRole("region", { name: "Warning detail" });
+        expect(scroll).toHaveBeenCalledTimes(times);
+        cleanup();
+      }
+    } finally {
+      place.mockRestore();
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    }
   });
 
   it("lets a user whose first organisation refuses them switch to one that allows them", async () => {
@@ -547,6 +617,7 @@ describe("WarningsDesk check and issue", () => {
       cancelled_by: "bob",
       checked_at: "2026-12-10T14:10:00Z",
       checked_by: "carol",
+      checked_by_name: "Carol Dean",
       issued_at: "2026-12-10T14:20:00Z",
       issued_by: "alice",
     });

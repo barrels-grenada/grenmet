@@ -13,6 +13,7 @@ import {
   NativeSelectOption,
 } from "@barrelsgd/ui/components/ui/native-select";
 import { useId, useState } from "react";
+import { pageAccountReason } from "@/lib/page-account";
 
 const PARISH_OPTIONS: { label: string; value: Parish }[] = [
   { value: "SAINT_GEORGE", label: "St. George" },
@@ -80,8 +81,11 @@ export default function UserAddressCard({
         },
       });
       closeModal();
-    } catch {
-      setError("Unable to save your changes. Please try again.");
+    } catch (caught) {
+      setError(
+        pageAccountReason(caught) ??
+          "Unable to save your changes. Please try again."
+      );
     } finally {
       setSubmitting(false);
     }
@@ -232,7 +236,7 @@ export default function UserAddressCard({
           <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
             <div>
               <h4 className="text-foreground text-lg font-semibold lg:mb-6">
-                Address
+                Home address (GMS record)
               </h4>
 
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-7 2xl:gap-x-32">

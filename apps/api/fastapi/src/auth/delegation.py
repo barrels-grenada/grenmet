@@ -11,6 +11,12 @@ DELEGATABLE_ROLES = frozenset({"staff"})
 DEPARTMENT_AUTHORITY_ROLES = frozenset(
     {"department-manager", "department-assistant-manager"}
 )
+#: Roles that may be granted for a department other than the person's own, one
+#: grant for each department (a director often answers for several). Everything
+#: else a department grant needs still holds: the department belongs to the
+#: organisation, the person is employed there, and only whoever may give the role
+#: today may give it.
+OTHER_DEPARTMENT_ROLES = frozenset({"stores-budget-director"})
 
 
 def permission_keys(role: Role) -> set[str]:

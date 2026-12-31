@@ -56,7 +56,7 @@ export function profileImagesRemoveMutationOptions<TContext = unknown>(
 
 /**
  * `DELETE /api/v1/profile-images/org/{user_id}`
- * @description For an unsuitable photo. Requires hr.employment.manage over the person (or superuser). Recorded in their employee history. Staff cannot upload a photo for someone else.
+ * @description For an unsuitable photo. Requires hr.profile_photo.remove over the person (or superuser). Recorded in their employee history. Staff cannot upload a photo for someone else.
  * @summary Remove someone's profile photo
  */
 export function useProfileImagesRemove<TContext>(

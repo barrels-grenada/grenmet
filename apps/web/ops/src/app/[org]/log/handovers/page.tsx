@@ -4,12 +4,14 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { HandoverWarnings } from "@/components/handover-warnings";
 import { Shell } from "@/components/shell";
+import { WriterField, WriterProvider } from "@/components/writer";
 import type { Draft } from "@/lib/draft";
-import { draftFor } from "@/lib/draft";
+import { draftFor, draftLogAfterSignIn } from "@/lib/draft";
 import type { HandoverListLoad } from "@/lib/handover";
 import { HANDOVER_CONFLICTS, loadHandoverList } from "@/lib/handover";
 import { toLocalInput } from "@/lib/log-day";
-import { FLASH_COOKIE, noticeFromFlash } from "@/lib/notice";
+import { menuFor } from "@/lib/menu";
+import { flashOn, noticeFromFlash, SIGNED_OUT_FLASH } from "@/lib/notice";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -17,11 +19,13 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Shift handover" };
 
 const FIELD =
-  "bg-background block w-full min-h-11 rounded-md border px-2 py-1.5 text-base sm:text-sm";
+  "bg-background block w-full min-h-11 rounded-md border px-2 py-1.5 text-base lg:text-sm";
 const LINK =
   "hover:bg-muted inline-flex min-h-11 items-center rounded-md border px-3 text-sm";
 const BUTTON =
   "bg-primary text-primary-foreground min-h-11 rounded-md px-4 text-sm font-medium";
+/** Outcomes of a post whose fields were not kept as a draft. */
+const KEPT_NOTHING = new Set(["too-large", "other-person", "out-of-date"]);
 /** The start offered when a log has no handover yet. */
 const FIRST_SHIFT_MS = 12 * 60 * 60 * 1000;
 
@@ -55,7 +59,7 @@ function Handovers({
       {handovers.map((h) => (
         <li className="bg-card rounded-md border p-3" key={h.id}>
           <a
-            className="inline-block py-1 font-medium underline underline-offset-2"
+            className="inline-block py-1 font-medium underline underline-offset-2 max-lg:min-h-11 max-lg:content-center"
             href={`${base}/log/handovers/${encodeURIComponent(h.id)}`}
           >
             {when(h.period_from)} to {when(h.period_to)}
@@ -93,6 +97,7 @@ function HandoverForm({
       className="bg-card max-w-xl space-y-3 rounded-md border p-4"
       method="post"
     >
+      <WriterField />
       <h2 className="font-semibold">Hand over {logName}</h2>
       <p className="text-muted-foreground text-sm">
         Every open item is included, and the items closed during your shift.
@@ -155,7 +160,7 @@ function LogPicker({
       className="flex flex-wrap items-end gap-3"
       method="get"
     >
-      <label className="block text-sm">
+      <label className="block max-w-full min-w-0 text-sm">
         Log
         <select className={FIELD} defaultValue={list.logId ?? ""} name="log">
           {list.logs.map((l) => (
@@ -239,36 +244,52 @@ export default async function HandoverListPage({
   const { log, page } = await searchParams;
   const here = `/${org}/log/handovers`;
   const jar = await cookies();
-  const flash = jar.get(FLASH_COOKIE)?.value;
+  const flash = flashOn(jar, here);
   const session = await requireSession(here);
+  const menuRead = menuFor(session.accessToken, org);
+  const read = (name: string) => jar.get(name)?.value;
+  const returningLog =
+    flash === SIGNED_OUT_FLASH
+      ? draftLogAfterSignIn(read, session.userId)
+      : undefined;
   const result = await loadHandoverList(
     session.accessToken,
     org,
-    log,
+    log ?? returningLog,
     Number(page ?? "1")
   );
+  const menu = await menuRead;
   if (result.kind === "signed-out")
     redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
   if (result.kind === "not-found") notFound();
   const base = `/${encodeURIComponent(org)}`;
+  // After a post that kept no fields, an older draft would pass for its text.
+  const keptNothing = KEPT_NOTHING.has(flash?.split(".", 1)[0] ?? "");
   const draft =
-    result.kind === "ok" && result.logId
-      ? draftFor((name) => jar.get(name)?.value, {
-          about: result.logId,
-          by: session.userId,
-        })
+    !keptNothing && result.kind === "ok" && result.logId
+      ? draftFor(read, { about: result.logId, by: session.userId })
       : null;
-  const notice = draft
-    ? { good: false, text: `Not handed over. ${draft.reason}` }
-    : noticeFromFlash(flash, {
-        entry: {
-          ok: "Handover made. The next shift can now acknowledge it.",
-          conflict: HANDOVER_CONFLICTS.create,
-        },
-      });
+  const said = noticeFromFlash(flash, {
+    entry: {
+      ok: "Handover made. The next shift can now acknowledge it.",
+      conflict: HANDOVER_CONFLICTS.create,
+      "other-person":
+        "Somebody else signed in on this browser after the page was opened, so nothing was handed over. The note was not kept.",
+      "out-of-date":
+        "The page was out of date, so nothing was handed over. It is up to date now: enter it again. The note was not kept.",
+    },
+  });
+  // The kept fields last five minutes; the refusal is announced only once.
+  const own = draft?.reason && flash !== SIGNED_OUT_FLASH;
+  const notice =
+    own && said && !said.good
+      ? { good: false, text: `Not handed over. ${draft.reason}` }
+      : said;
   return (
     <Shell
+      account={session.userId}
       email={session.email}
+      menu={menu}
       name={session.name}
       org={org}
       title={
@@ -277,6 +298,7 @@ export default async function HandoverListPage({
           : "Shift handover"
       }
     >
+      <h1 className="text-2xl font-semibold">Shift handover</h1>
       <a className={LINK} href={`${base}/log`}>
         Back to the log
       </a>
@@ -289,7 +311,9 @@ export default async function HandoverListPage({
         </p>
       ) : null}
       {result.kind === "ok" ? (
-        <Loaded draft={draft} org={org} result={result} />
+        <WriterProvider id={session.userId}>
+          <Loaded draft={draft} org={org} result={result} />
+        </WriterProvider>
       ) : (
         <p role="alert">
           {result.kind === "no-access"

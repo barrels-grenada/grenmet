@@ -17,7 +17,7 @@ export default function RainfallPage() {
         description="Monthly and daily totals by station."
         title="Rainfall data"
       />
-      <PlaceholderNotice product="The rainfall figures on this page" />
+      <PlaceholderNotice product="The rainfall figures" />
       <ClimateDailyNasa />
       <PageSection heading="Reading a departure">
         <Prose

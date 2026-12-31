@@ -13,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
+from src.auth import signed_jwt
 from src.auth.config import auth_settings
 from src.auth.models import User
 from src.auth.utils import create_access_token
@@ -356,14 +357,16 @@ async def test_removed_membership_is_404_and_suspended_organisation_is_403(
     assert (await async_client.get(SERVICES, headers=headers)).status_code == 404
 
 
-def _forged(user: User, **kwargs: object) -> dict[str, object]:
-    claims = {
+def _forged(user: User, *, app: str = "bookings") -> dict[str, object]:
+    """New-form claims, so each forgery is refused for its own fault only."""
+    return {
         "sub": str(user.id),
         "exp": datetime.now(UTC) + timedelta(minutes=5),
-        "app": "bookings",
+        "typ": "access",
+        "app": app,
+        "iss": signed_jwt.issuer(),
+        "aud": signed_jwt.access_audience(app),
     }
-    claims.update(kwargs)
-    return claims
 
 
 @pytest.mark.parametrize("kind", ["wrong-key", "alg-swap", "alg-none", "bad-app"])
@@ -373,14 +376,17 @@ async def test_forged_tokens_are_401(
     user, org = await _studio(db_async, MembershipRole.ADMIN)
     key = auth_settings.SECRET_KEY.get_secret_value()
     claims = _forged(user)
+    kid = {"kid": signed_jwt.key_id(key)}
     if kind == "wrong-key":
-        token = jwt.encode(claims, "not-the-secret-key-not-the-secret-key", "HS256")
+        wrong = "not-the-secret-key-not-the-secret-key"
+        token = jwt.encode(claims, wrong, "HS256", headers=kid)
     elif kind == "alg-swap":
-        token = jwt.encode(claims, key, "HS384")
+        token = jwt.encode(claims, key, "HS384", headers=kid)
     elif kind == "alg-none":
-        token = jwt.encode(claims, "", "none")
+        token = jwt.encode(claims, "", "none", headers=kid)
     else:
-        token = jwt.encode(_forged(user, app="bookings-evil"), key, "HS256")
+        claims = _forged(user, app="bookings-evil")
+        token = jwt.encode(claims, key, "HS256", headers=kid)
     headers = {
         "Authorization": f"Bearer {token}",
         "X-Barrels-Organisation": org.id,

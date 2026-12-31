@@ -180,7 +180,7 @@ class CapAlert(Base):
     signing_failed: Mapped[bool] = column(default=False)
     created_by_user_id: Mapped[uuid.UUID] = column(foreign_key="user.id", index=True)
     updated_by_user_id: Mapped[uuid.UUID | None] = column(
-        default=None, foreign_key="user.id"
+        default=None, foreign_key="user.id", index=True
     )
     submitted_at: Mapped[datetime | None] = column(default=None)
     approved_at: Mapped[datetime | None] = column(default=None)
@@ -193,7 +193,7 @@ class CapAlert(Base):
     # column: the lifecycle stays in ``lifecycle_state``.
     self_approved: Mapped[bool] = column(default=False)
     reviewed_by_user_id: Mapped[uuid.UUID | None] = column(
-        default=None, foreign_key="user.id"
+        default=None, foreign_key="user.id", index=True
     )
     reviewed_at: Mapped[datetime | None] = column(default=None)
     created_at: Mapped[datetime] = column(default_factory=utc_now)
@@ -258,7 +258,7 @@ class CapArea(Base):
         foreign_key="cap.info.id", index=True, ondelete="CASCADE"
     )
     predefined_area_id: Mapped[uuid.UUID | None] = column(
-        default=None, foreign_key="cap.predefined_area.id"
+        default=None, foreign_key="cap.predefined_area.id", index=True
     )
     sequence: Mapped[int] = column(default=0, ge=0)
     kind: Mapped[CapAreaKind] = column(default=CapAreaKind.AREA)
@@ -470,10 +470,10 @@ class CapJobEvent(Base):
 
     id: Mapped[uuid.UUID] = column(default_factory=uuid.uuid4, primary_key=True)
     alert_id: Mapped[uuid.UUID | None] = column(
-        default=None, foreign_key="cap.alert.id"
+        default=None, foreign_key="cap.alert.id", index=True
     )
     snapshot_id: Mapped[uuid.UUID | None] = column(
-        default=None, foreign_key="cap.snapshot.id"
+        default=None, foreign_key="cap.snapshot.id", index=True
     )
     kind: Mapped[str] = column(max_length=120)
     status: Mapped[CapJobStatus] = column(default=CapJobStatus.QUEUED, index=True)
@@ -506,7 +506,7 @@ class CapAuditEvent(Base):
         default=None, foreign_key="cap.alert.id"
     )
     actor_user_id: Mapped[uuid.UUID | None] = column(
-        default=None, foreign_key="user.id"
+        default=None, foreign_key="user.id", index=True
     )
     action: Mapped[str] = column(max_length=120, index=True)
     previous_state: Mapped[str | None] = column(default=None, max_length=80)
@@ -531,7 +531,7 @@ class CapDisseminationEntry(Base):
     recipient: Mapped[str | None] = column(default=None, max_length=200)
     note: Mapped[str | None] = column(default=None, max_length=2000)
     recorded_by_user_id: Mapped[uuid.UUID | None] = column(
-        default=None, foreign_key="user.id"
+        default=None, foreign_key="user.id", index=True
     )
     created_at: Mapped[datetime] = column(default_factory=utc_now)
 
@@ -546,6 +546,6 @@ class CapPostEventReview(Base):
     alert_id: Mapped[uuid.UUID] = column(foreign_key="cap.alert.id", index=True)
     body: Mapped[str] = column(max_length=4000)
     recorded_by_user_id: Mapped[uuid.UUID | None] = column(
-        default=None, foreign_key="user.id"
+        default=None, foreign_key="user.id", index=True
     )
     created_at: Mapped[datetime] = column(default_factory=utc_now)

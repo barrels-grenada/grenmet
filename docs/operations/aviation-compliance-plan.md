@@ -5,8 +5,8 @@
 **Last updated:** 2026-12-16
 
 > **Built since this plan (checked in the code on 2026-12-16, origin/dev).** The "Current status" lines below are from August 2026 unless marked. Since then: METAR, SPECI and TAF drafts with
-> advisory coding checks in wxproducts (`src/aviation_reports/aviation_rules.py`, shown in the
-> composer); METAR and SPECI keyed and validated in eRegister, with an IWXXM 2025-2 encoder
+> advisory coding checks in wxproducts (`src/iwxxm/aviation_rules.py`, shown in the
+> composer and on the TAF desk); METAR and SPECI keyed and validated in eRegister, with an IWXXM 2025-2 encoder
 > that stores the XML at acceptance ([eRegister WMO conformance](eregister-wmo-conformance.md));
 > a first IWXXM TAF encoder (`src/iwxxm/taf.py`, #1492), served for issued aviationmet TAFs at `GET /aviationmet/org/tafs/{id}/iwxxm` (#4101);
 > aerodrome and wind-shear warnings with an optional second-person check (an organisation setting, off by default), amendment, and an insert-only

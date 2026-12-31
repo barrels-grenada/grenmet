@@ -10,6 +10,7 @@ export type OutlookProductPreview = {
   guidance?: ProductGuidance | null;
   values: OutlookValuesDraft;
   errors: string[];
+  warnings?: string[];
   /**
    * Format: `date-time`
    */

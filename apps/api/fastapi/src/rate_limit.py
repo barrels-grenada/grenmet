@@ -8,6 +8,7 @@ Rate limiting for auth and sensitive endpoints.
 
 import asyncio
 import functools
+import hashlib
 import hmac
 import inspect
 import ipaddress
@@ -19,6 +20,7 @@ from typing import Any, cast
 
 import sentry_sdk
 from fastapi import Request
+from limits import parse
 from limits.storage import MemoryStorage
 from sentry_sdk.integrations.logging import ignore_logger
 from slowapi import Limiter, _rate_limit_exceeded_handler
@@ -30,6 +32,9 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from src.config import settings
 from src.redis_config import redis_config
+from src.utils import signed_token
+from src.utils.datetime import utc_now
+from src.utils.email_hash import get_pepper
 
 VISITOR_IP_HEADER = "X-Visitor-IP"
 VISITOR_SECRET_HEADER = "X-Visitor-Secret"
@@ -144,10 +149,15 @@ def connecting_address(request: Request) -> str:
 
 
 def request_ip(request: Request) -> str | None:
-    """The address to record on a sign-in session, or None without a client.
+    """The address to record on a sign-in session, or None when none is known.
 
-    Behind Cloudflare's proxy ``request.client`` is a Cloudflare edge; this is
-    the visitor (``connecting_ip``, unmasked)."""
+    The visitor that a trusted web host names, unmasked: a web app on Cloudflare
+    Workers connects from an address of Cloudflare, on every sign-in and token
+    exchange. Without a valid pair, ``connecting_ip``. For the record and the
+    new sign-in alert only: no limit, lock or access decision reads it."""
+    ip = _trusted_visitor_ip(request, allow_auth=True)
+    if ip is not None:
+        return str(ip)
     return connecting_ip(request) if request.client else None
 
 
@@ -176,6 +186,28 @@ def visitor_address(request: Request) -> str:
     if ip is None:
         return connecting_address(request)
     return _bucket(str(ip))
+
+
+_OPAQUE_INFO = b"rate-limit-opaque-visitor-v1"
+_OPAQUE_LENGTH = 24
+
+
+def opaque_visitor(request: Request) -> str:
+    """A rate-limit key that is not an address: a keyed hash of ``visitor_address``, the
+    application's hashing secret (``EMAIL_HASH_PEPPER``, as for other keyed hashes) and the current UTC day, shortened.
+
+    For routes whose visitors are strangers (the report form): the limiter writes its key
+    to its store and, when a limit is passed, to a warning, so a key that held the address
+    would keep it there. The day is part of the key: the same visitor cannot be followed
+    from one day to the next, and a limit window that crosses midnight starts again."""
+    key = signed_token.derive_key(get_pepper(), info=_OPAQUE_INFO)
+    day = utc_now().date().isoformat()
+    return "visitor:" + signed_token.tag(
+        key,
+        f"{day}:{visitor_address(request)}".encode(),
+        length=_OPAQUE_LENGTH,
+        encoding="hex",
+    )
 
 
 # --- Rate-limit store alert (#2342) ------------------------------------------
@@ -556,6 +588,25 @@ class DefaultRateLimitMiddleware:
         await self.app(scope, receive, send)
 
 
+async def hit_within(limit: str, scope: str, key: str) -> bool:
+    """Count one event against ``limit`` (for example ``"60/hour"``) from inside a route
+    and say whether it is still within it.
+
+    For a limit that must count only some requests, such as those that passed a bot
+    check, which a decorator cannot do: it counts before the route runs. The check runs
+    in a worker thread. A store failure, or limits switched off, allows the event (fail
+    open, like the decorators). ``key`` must not hold a secret."""
+    if not limiter.enabled:
+        return True
+    try:
+        return bool(
+            await asyncio.to_thread(limiter.limiter.hit, parse(limit), scope, key)
+        )
+    except Exception:
+        logger.warning("rate limit check failed (scope=%s)", scope)
+        return True
+
+
 def remember_account(request: Request, account_id: object) -> None:
     """Name the signed-in account whose attempts a route's limit counts.
 
@@ -574,6 +625,23 @@ def account_address(request: Request) -> str:
     """
     account = getattr(request.state, "limit_account", None)
     return f"account:{account}" if account else visitor_address(request)
+
+
+def remember_session(request: Request, session_token: str) -> None:
+    """Name the session whose requests a route's limit counts, by a hash that is not the
+    stored one: the limiter writes its key to its store and to a warning. Called from a
+    dependency, as ``remember_account`` is."""
+    digest = hashlib.sha256(b"rate-limit-session:" + session_token.encode()).hexdigest()
+    request.state.limit_session = digest[:24]
+
+
+def session_address(request: Request) -> str:
+    """The rate-limit key for a route that takes a session secret: one bucket per session.
+
+    A staff app asks from its own server, so its address is shared by everybody at work.
+    Falls back to ``visitor_address`` when no session was remembered."""
+    remembered = getattr(request.state, "limit_session", None)
+    return f"session:{remembered}" if remembered else visitor_address(request)
 
 
 def sign_in_address(request: Request) -> str:

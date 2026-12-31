@@ -1,14 +1,33 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { SMOKE_APPS } from "../ci/ui-smoke/plan.mjs";
 import { GRENMET_REPO } from "../lib/repo.mjs";
-import { hourly, runWithRetry, sixHourlyPlan } from "./audit-checks.mjs";
+import {
+  hourly,
+  KNIP_ENV,
+  runWithRetry,
+  sixHourlyPlan,
+  weeklyPlan,
+} from "./audit-checks.mjs";
 import { aggregateReceipt, DAILY_SOURCES, daily } from "./audit-daily.mjs";
 import { testEnvironment } from "./audit-process.mjs";
 import { groupKey } from "./audit-security.mjs";
-import { cleanCheckout, executePlan, SCHEDULES } from "./audit-worker.mjs";
+import {
+  audit,
+  cleanCheckout,
+  executePlan,
+  SCHEDULES,
+} from "./audit-worker.mjs";
 
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\/]/gu, "\\$&");
 
@@ -27,6 +46,7 @@ const DAILY_ENDPOINT_LEAK_PATTERN =
 const CERTIFICATE_REMAINING_PATTERN = /12 more days/u;
 const CHECKOUT_EXISTS_PATTERN = /already exists/u;
 const CHECKOUT_PINNED_PATTERN = /not clean and pinned/u;
+const SANDBOX_STOPPED_PATTERN = /sandbox stopped/u;
 const UTC_SUFFIX_PATTERN = /UTC$/u;
 const tempDirectory = (t, prefix) => {
   const root = mkdtempSync(join(tmpdir(), prefix));
@@ -138,6 +158,32 @@ test("six-hour plan gives the large gaa-admin test suite more time than the othe
   );
   assert.equal(timeouts["tests:small"], 900_000);
   assert.ok(timeouts["tests:gaa-admin"] > 1_800_000);
+});
+
+test("the weekly knip checks carry a placeholder for every config knip loads", () => {
+  // The UI smoke Playwright config throws at import for an app with no smoke
+  // setup, which made knip exit 2 and both checks fail falsely (#974, #975).
+  const smokeApp = KNIP_ENV.map((item) => item.split("=")).find(
+    ([name]) => name === "UI_SMOKE_APP"
+  )?.[1];
+  assert.ok(
+    Object.hasOwn(SMOKE_APPS, smokeApp ?? ""),
+    "UI_SMOKE_APP must name an app in SMOKE_APPS"
+  );
+  const plan = weeklyPlan();
+  for (const id of ["unused-dependencies", "dead-files"]) {
+    const { argv } = plan.find((item) => item.id === id);
+    assert.deepEqual(argv.slice(0, KNIP_ENV.length + 1), ["env", ...KNIP_ENV]);
+  }
+  // People run the same checks through these scripts; they must not drift.
+  const { scripts } = JSON.parse(
+    readFileSync(new URL("../../package.json", import.meta.url), "utf8")
+  );
+  for (const name of ["knip", "knip:unused"]) {
+    for (const item of KNIP_ENV) {
+      assert.ok(scripts[name].includes(`${item} `), `${name}: ${item}`);
+    }
+  }
 });
 
 test("dependency setup failure makes subsequent planned checks unknown and unrun", async () => {
@@ -324,6 +370,39 @@ test("daily flags near-expiry certificates while an accepted HTTPS response can 
     results.find((item) => item.key === "certificate:staging:0").summary,
     CERTIFICATE_REMAINING_PATTERN
   );
+});
+
+test("the daily audit removes what it installed even when a source fails", async (t) => {
+  const state = join(tempDirectory(t, "audit-daily-"), "state");
+  // The sandbox needs a `uv` on the path. It is never run.
+  const bin = tempDirectory(t, "audit-bin-");
+  writeFileSync(join(bin, "uv"), "", { mode: 0o755 });
+  const path = process.env.PATH;
+  process.env.PATH = `${bin}:${path}`;
+  t.after(() => {
+    process.env.PATH = path;
+  });
+  const runFolder = () =>
+    join(state, "runs", readdirSync(join(state, "runs"))[0]);
+  let installed = false;
+  const execute = (argv) => {
+    if (argv[0] !== "systemd-run") return { code: 0, stdout: sha, stderr: "" };
+    mkdirSync(join(runFolder(), ".venv", "lib"), { recursive: true });
+    installed = readdirSync(runFolder()).includes("home");
+    throw new Error("sandbox stopped");
+  };
+  await assert.rejects(
+    audit({
+      mode: "daily",
+      root: state,
+      state,
+      config: { operationsConfig: "/tmp/operations.json" },
+      execute,
+    }),
+    SANDBOX_STOPPED_PATTERN
+  );
+  assert.equal(installed, true);
+  assert.deepEqual(readdirSync(runFolder()), ["owned-run.json"]);
 });
 
 test("runner-owned daily sources are left to the droplet workflow", async () => {

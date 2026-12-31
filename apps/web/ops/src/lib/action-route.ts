@@ -4,16 +4,23 @@ import { getRequestOrigin } from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
 import type { z } from "zod";
 import type { ActionResult } from "@/lib/actions";
-import { DRAFT_MAX_AGE, DRAFT_PATH_COOKIE, draftCookies } from "@/lib/draft";
+import {
+  DRAFT_COOKIES_SECURE,
+  DRAFT_MAX_AGE,
+  DRAFT_PATH_COOKIE,
+  draftCookies,
+  SIGNED_OUT_REASON,
+  sentence,
+} from "@/lib/draft";
 import { env } from "@/lib/env";
-import { BodyTooLargeError, readBody, wantsJson } from "@/lib/inputs";
+import { BodyTooLargeError, readBody } from "@/lib/inputs";
+import type { FormKind } from "@/lib/notice";
 import { FLASH_COOKIE, FLASH_MAX_AGE, flashValue } from "@/lib/notice";
-import { isSameOrigin } from "@/lib/request-guards";
+import { isSameOrigin, signInAfterPost, wantsJson } from "@/lib/request-guards";
 import { getSession } from "@/lib/session";
 
-export type FormKind = "entry" | "incident" | "action" | "close" | "comment";
-
 const AFTER_PATH = /[?#]/u;
+const TOO_LONG = "That was too long to send.";
 const NO_STORE = { "Cache-Control": "no-store" };
 
 const STATUS: Record<ActionResult["kind"], number> = {
@@ -22,21 +29,156 @@ const STATUS: Record<ActionResult["kind"], number> = {
   "signed-out": 401,
   "not-found": 404,
   forbidden: 403,
+  "other-person": 403,
+  "out-of-date": 422,
   "no-log": 409,
   conflict: 409,
   failed: 502,
+  unsure: 502,
 };
 
-function messageOf(result: ActionResult): string {
+/** 502 only for a fault: monitoring counts it, and a refused form is none. */
+function statusOf(result: ActionResult): number {
+  return result.kind === "failed" && result.refused ? 422 : STATUS[result.kind];
+}
+
+/** As the API or the field check worded it: a draft keeps only listed reasons. */
+export function messageOf(result: ActionResult): string {
   if ("message" in result) return result.message;
   if (result.kind === "not-found") return "Organisation not found.";
-  return "Your session ended. Sign in again.";
+  return SIGNED_OUT_REASON;
+}
+
+export interface Refusal {
+  message: string;
+  /** What the record says now, when somebody else changed it. */
+  now?: { label: string; text: string }[];
+  /** What the current writer posted, or null if it was too long or had no matching writer. */
+  raw: unknown;
+  status: number;
+}
+
+function nowOf(result: ActionResult): Refusal["now"] {
+  return result.kind === "conflict" ? result.again?.now : undefined;
+}
+
+/** The session of a same-origin post by a signed-in person, or the refusal. */
+async function admit(request: Request) {
+  if (!isSameOrigin(request.headers)) {
+    return NextResponse.json(
+      { error: "forbidden" },
+      { headers: NO_STORE, status: 403 }
+    );
+  }
+  const session = await getSession();
+  if (!session) {
+    if (!wantsJson(request)) return signInAfterPost(request);
+    return NextResponse.json(
+      { error: "signed-out" },
+      { headers: NO_STORE, status: 401 }
+    );
+  }
+  return session;
+}
+
+const OTHER_PERSON: ActionResult = {
+  kind: "other-person",
+  message:
+    "Somebody else signed in on this browser after you opened this page, so nothing was saved. Sign in again as yourself in a new tab, then send this again.",
+};
+
+const OUT_OF_DATE: ActionResult = {
+  kind: "out-of-date",
+  message:
+    "This page is out of date, so nothing was saved. Copy your text first, then read the page again and send it.",
+};
+
+/** The same refusals on a page of their own, which never shows what was typed. */
+const NOT_SHOWN: Partial<Record<ActionResult["kind"], string>> = {
+  "other-person":
+    "Somebody else signed in on this browser after the page was opened, so nothing was saved. What was typed is not shown here. Sign in again as yourself, go back to the page and enter it again.",
+  "out-of-date":
+    "This page is out of date, so nothing was saved. What was typed is not shown here. Go back to the page and enter it again.",
+};
+
+/**
+ * The refusal of a form that the signed-in person did not open
+ * (`WriterField`), or of one that does not say who did.
+ */
+function notOpenedBy(raw: unknown, userId: string): ActionResult | null {
+  const { writer } = (raw ?? {}) as { writer?: unknown };
+  if (typeof writer !== "string" || writer === "") return OUT_OF_DATE;
+  return writer === userId ? null : OTHER_PERSON;
+}
+
+interface Outcome {
+  invalid: boolean;
+  /** What was posted; null when the signed-in person did not open the form. */
+  own: unknown;
+  result: ActionResult;
+  status: number;
+}
+
+async function validateAndRun<S extends z.ZodType>(
+  schema: S,
+  raw: unknown,
+  userId: string,
+  run: (input: z.output<S>) => Promise<ActionResult>
+): Promise<Outcome> {
+  const refusal = notOpenedBy(raw, userId);
+  if (refusal) {
+    return {
+      invalid: false,
+      own: null,
+      result: refusal,
+      status: statusOf(refusal),
+    };
+  }
+  const parsed = schema.safeParse(raw);
+  if (!parsed.success) {
+    const message = parsed.error.issues[0]?.message ?? "Check the form.";
+    const result: ActionResult = { kind: "failed", message };
+    return { invalid: true, own: raw, result, status: 422 };
+  }
+  const result = await run(parsed.data);
+  return { invalid: false, own: raw, result, status: statusOf(result) };
+}
+
+/** The page a script opens next: the one the action named, or, for a form that
+ * answers its own refusals, the page a plain post would have opened. */
+function scriptTarget(result: ActionResult, page: string, always: boolean) {
+  if (always) return page;
+  return result.kind === "ok" ? result.to : undefined;
+}
+
+/** The answer to a script. With `to` it also names the page to open next. */
+function answerJson(
+  request: Request,
+  form: FormKind,
+  result: ActionResult,
+  status: number,
+  to?: string
+) {
+  const next = result.kind === "ok" ? to : undefined;
+  const answer = NextResponse.json(
+    {
+      kind: result.kind,
+      message: sentence(messageOf(result)),
+      ...(result.kind === "conflict" && result.again
+        ? { again: result.again }
+        : {}),
+      ...(next ? { to: next } : {}),
+    },
+    { headers: NO_STORE, status }
+  );
+  if (next) setFlash(answer, request, "ok", form, next);
+  return answer;
 }
 
 /**
- * The shared shape of the two write routes: same-origin only, a signed-in
- * person, a size-capped validated body. A script answers JSON; a plain form
- * post (scripts off) gets a redirect back to the Now view and a short-lived
+ * The shared shape of the write routes: same-origin only, a signed-in
+ * person who opened the form themselves, a size-capped validated body. A script answers JSON; a plain form
+ * post (scripts off) gets a redirect back to its page and a short-lived
  * flash cookie with the outcome, so a link alone can never show a notice.
  */
 export async function handleAction<S extends z.ZodType>(
@@ -52,52 +194,60 @@ export async function handleAction<S extends z.ZodType>(
   /** Where a plain form post returns to (already encoded); the Now view by default. */
   back?: string,
   /** Set to what the form is about to keep a refused plain post's fields. */
-  keep?: string
+  keep?: string,
+  /**
+   * For long or sensitive text: a refused plain post is answered in place, with
+   * the reason and what was typed, instead of a redirect that loses it. A done
+   * JSON post then also gets the flash cookie, for the page it opens next.
+   */
+  answerRefused?: (refusal: Refusal) => NextResponse
 ) {
-  if (!isSameOrigin(request.headers)) {
-    return NextResponse.json(
-      { error: "forbidden" },
-      { headers: NO_STORE, status: 403 }
-    );
-  }
-  const session = await getSession();
-  if (!session) {
-    return NextResponse.json(
-      { error: "signed-out" },
-      { headers: NO_STORE, status: 401 }
-    );
-  }
-  const { org } = await params;
+  const session = await admit(request);
+  if (session instanceof NextResponse) return session;
   const json = wantsJson(request);
+  const { org } = await params;
   let raw: unknown;
   try {
     raw = await readBody(request);
   } catch (error) {
     if (!(error instanceof BodyTooLargeError)) throw error;
+    if (answerRefused && !json) {
+      return answerRefused({ message: TOO_LONG, raw: null, status: 413 });
+    }
     return tooLarge(request, org, form, json, back);
   }
-  const parsed = schema.safeParse(raw);
-  const result: ActionResult = parsed.success
-    ? await run(session.accessToken, org, parsed.data)
-    : {
-        kind: "failed",
-        message: parsed.error.issues[0]?.message ?? "Check the form.",
-      };
-  const invalid = !parsed.success;
+  const { invalid, own, result, status } = await validateAndRun(
+    schema,
+    raw,
+    session.userId,
+    (input) => run(session.accessToken, org, input)
+  );
+  const page =
+    (result.kind === "ok" && result.to) ||
+    back ||
+    `/${encodeURIComponent(org)}`;
   if (json) {
-    return NextResponse.json(
-      { kind: result.kind, message: messageOf(result) },
-      { headers: NO_STORE, status: invalid ? 422 : STATUS[result.kind] }
-    );
+    const to = scriptTarget(result, page, Boolean(answerRefused));
+    return answerJson(request, form, result, status, to);
   }
-  const response = redirectBack(
+  if (answerRefused && result.kind !== "ok" && result.kind !== "signed-out") {
+    return answerRefused({
+      message: sentence(NOT_SHOWN[result.kind] ?? messageOf(result)),
+      now: nowOf(result),
+      // Never show one person's words to another.
+      raw: own,
+      status,
+    });
+  }
+  const response = answerForm(
     request,
     form,
-    invalid ? "invalid" : result.kind,
-    back ?? `/${encodeURIComponent(org)}`
+    invalid ? { kind: "invalid" } : result,
+    page
   );
-  if (keep !== undefined) {
-    keepDraft(response, request, raw, {
+  // Never keep one person's words for another.
+  if (keep !== undefined && own !== null) {
+    keepDraft(response, request, own, {
       about: keep,
       by: session.userId,
       // `back` is our own path; only the part before the query names the page.
@@ -106,6 +256,18 @@ export async function handleAction<S extends z.ZodType>(
     });
   }
   return response;
+}
+
+/** A plain post goes back to its page, or through sign-in if the session ended. */
+function answerForm(
+  request: Request,
+  form: FormKind,
+  { kind }: { kind: ActionResult["kind"] | "invalid" },
+  back: string
+) {
+  return kind === "signed-out"
+    ? signInAfterPost(request)
+    : redirectBack(request, form, kind, back);
 }
 
 /** Keeps what was typed when the post was refused; clears it once it went in. */
@@ -118,7 +280,7 @@ function keepDraft(
   const options = {
     httpOnly: true,
     sameSite: "lax" as const,
-    secure: isSecure(request),
+    secure: DRAFT_COOKIES_SECURE || isSecure(request),
   };
   const fields = Object.fromEntries(
     Object.entries((raw ?? {}) as Record<string, unknown>).filter(
@@ -155,7 +317,7 @@ function tooLarge(
 ) {
   if (json) {
     return NextResponse.json(
-      { kind: "failed", message: "That was too long to send." },
+      { kind: "failed", message: TOO_LONG },
       { headers: NO_STORE, status: 413 }
     );
   }
@@ -174,6 +336,23 @@ function isSecure(request: Request): boolean {
   );
 }
 
+function setFlash(
+  response: NextResponse,
+  request: Request,
+  code: string,
+  form: FormKind,
+  path: string
+) {
+  response.cookies.set(FLASH_COOKIE, flashValue(code, form), {
+    httpOnly: true,
+    maxAge: FLASH_MAX_AGE,
+    // A cookie belongs to a page, not to a place on it.
+    path: path.split(AFTER_PATH, 1)[0],
+    sameSite: "lax",
+    secure: isSecure(request),
+  });
+}
+
 /** 303 back to the page the form is on; the outcome rides in a flash cookie, not the address. */
 function redirectBack(
   request: Request,
@@ -183,13 +362,7 @@ function redirectBack(
 ) {
   const target = new URL(back, getRequestOrigin(request.headers));
   const response = NextResponse.redirect(target, 303);
-  response.cookies.set(FLASH_COOKIE, flashValue(code, form), {
-    httpOnly: true,
-    maxAge: FLASH_MAX_AGE,
-    path: target.pathname,
-    sameSite: "lax",
-    secure: isSecure(request),
-  });
+  setFlash(response, request, code, form, target.pathname);
   response.headers.set("Cache-Control", "no-store");
   return response;
 }

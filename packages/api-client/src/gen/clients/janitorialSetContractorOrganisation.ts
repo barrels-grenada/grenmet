@@ -13,11 +13,12 @@ import {
 import type { ApiError } from "../models/ApiError.js";
 import type { ContractorOrganisationSet } from "../models/ContractorOrganisationSet.js";
 import type { JanitorialContractor } from "../models/JanitorialContractor.js";
+import type { StepUpRefusalBody } from "../models/StepUpRefusalBody.js";
 
 type JanitorialSetContractorOrganisationResponses = {
   "200": JanitorialContractor;
   "401": ApiError;
-  "403": ApiError;
+  "403": StepUpRefusalBody;
   "404": ApiError;
   "409": ApiError;
   "422": ApiError;
@@ -26,7 +27,7 @@ type JanitorialSetContractorOrganisationResponses = {
 
 /**
  * `PUT /api/v1/janitorial/contractors/{contractor_id}/organisation`
- * @description Sets the organisation that owns the contractor's uploads, which decides whose members can read its proof photos. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read. An unknown or inactive slug, or an organisation that does not have the Barrels Janitor app switched on, is 422; an organisation another contractor already uses is 409; once the contractor has any photo the organisation cannot change (409).
+ * @description Sets the organisation that owns the contractor's uploads, which decides whose members can read its proof photos. Superusers and janitorial.scope.manage holders only (403). Send the revision you last read. An unknown or inactive slug, or an organisation that does not have the Barrels Janitor app switched on, is 422; an organisation another contractor already uses is 409; once the contractor has any photo the organisation cannot change (409). A superuser needs a fresh step-up on the console, GMS portal or Operations session (403 `step_up_required`; nothing is saved).
  * @summary Link a cleaning contractor to its organisation
  */
 export function janitorialSetContractorOrganisation<

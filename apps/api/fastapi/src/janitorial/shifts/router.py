@@ -5,11 +5,12 @@ from uuid import UUID
 from fastapi import APIRouter, Query, status
 
 from src.auth.browser import BrowserUser
+from src.dependencies import SessionDep
 from src.janitorial.dependencies import JanitorialSession
 from src.janitorial.ids import RowId
 from src.janitorial.responses import FORBIDDEN, INVALID, NOT_FOUND, UNAVAILABLE, WRITE
 
-from . import schemas, service
+from . import overview, schemas, service
 
 router = APIRouter(tags=["janitorial"])
 
@@ -32,12 +33,35 @@ async def get_shift_board(
     return await service.board(session, user, site, start, end)
 
 
+@router.get(
+    "/buildings/{building_id}/shift-overview",
+    response_model=schemas.JanitorialShiftOverview,
+    summary="Get how one building's areas stand on one shift",
+    description="For the shift beginning on date: each active area as done, under_way, unfinished (started, not marked done when the window closed), due, late (past dueAt, from the area's rhythm), missed (no visit 30 minutes after the end), not_planned (nobody rostered) or unknown (it would be late or missed, but nothing has been heard from the rostered cleaners), with who was rostered and where each last scanned, who visited and the open problem count. Visits are a scan record, not proof of presence. Needs janitorial.view and a grant for the building (else 404).",
+    responses={**FORBIDDEN, **NOT_FOUND, **INVALID, **UNAVAILABLE},
+)
+async def get_shift_overview(
+    *,
+    user: BrowserUser,
+    session: JanitorialSession,
+    main: SessionDep,
+    building_id: RowId,
+    work_date: Annotated[
+        date, Query(alias="date", ge=date(2000, 1, 1), le=date(2100, 1, 1))
+    ],
+    shift_pattern_id: Annotated[RowId, Query(alias="shiftPatternId")],
+) -> Any:
+    return await overview.shift_overview(
+        session, main, user, building_id, work_date, shift_pattern_id
+    )
+
+
 @router.post(
     "/shift-patterns",
     response_model=schemas.JanitorialShiftPattern,
     status_code=status.HTTP_201_CREATED,
     summary="Add a shift pattern",
-    description="Adds a named shift (start and end time) at a site. A shift ending before it starts runs past midnight.",
+    description="Adds a named shift (start and end time) at a site where the user holds a building. A shift ending before it starts runs past midnight.",
     responses=WRITE,
 )
 async def create_shift_pattern(
@@ -53,7 +77,7 @@ async def create_shift_pattern(
     "/shift-patterns/{pattern_id}",
     response_model=schemas.JanitorialShiftPattern,
     summary="Update a shift pattern",
-    description="Renames, retimes or (de)activates a shift. Send the revision you last read.",
+    description="Renames, retimes or (de)activates a shift at a site where the user holds a building. Send the revision you last read.",
     responses=WRITE,
 )
 async def update_shift_pattern(

@@ -6,7 +6,7 @@
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { employmentAdminUpdateSchema } from "./employmentAdminUpdateSchema.js";
-import { userProfilePublicSchema } from "./userProfilePublicSchema.js";
+import { employmentRecordPublicSchema } from "./employmentRecordPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
@@ -15,9 +15,9 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 export const hrUpdateHrEmploymentPathUserIdSchema = z.uuid();
 
 /**
- * UserProfilePublic
+ * EmploymentRecordPublic
  */
-export const hrUpdateHrEmploymentStatus200Schema = userProfilePublicSchema;
+export const hrUpdateHrEmploymentStatus200Schema = employmentRecordPublicSchema;
 
 /**
  * ApiError

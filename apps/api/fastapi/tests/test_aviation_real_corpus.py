@@ -35,6 +35,7 @@ from hypothesis import strategies as st
 from src.eregister import awc, metar_decode
 from src.iwxxm import document as iwxxm_document
 from src.iwxxm import taf as iwxxm_taf
+from src.iwxxm.aviation_rules import validate_aviation
 from tests.iwxxm_support import require_schemas
 
 CORPUS = Path(__file__).parent / "fixtures" / "aviation_corpus"
@@ -125,6 +126,43 @@ def test_most_real_home_tafs_are_accepted() -> None:
     accepted = [m for m in home if not isinstance(_parse(m), str)]
     # 49 of 53 when recorded; the four refused are malformed (see baseline.json).
     assert len(accepted) / len(home) >= 0.9
+
+
+def test_the_coding_rules_and_the_reader_refuse_the_same_real_tafs() -> None:
+    """Two parsers written apart: a coding error on a TAF the reader accepts is a false
+    alarm for the forecaster, and a refused TAF without one is a fault nobody sees."""
+    flagged = {
+        message["raw"]
+        for message in TAFS
+        if any(
+            issue.severity == "error"
+            for issue in validate_aviation(
+                "TAF",
+                message["station"],
+                message["raw"],
+                issued_at=_when(message["issued"]),
+            )
+        )
+    }
+    assert flagged == set(BASELINE["taf_refused"])
+
+
+def test_a_real_taf_issued_the_evening_before_is_not_called_late() -> None:
+    late = [
+        message["raw"]
+        for message in TAFS
+        if any(
+            issue.code == "issue_after_start"
+            for issue in validate_aviation(
+                "TAF",
+                message["station"],
+                message["raw"],
+                issued_at=_when(message["issued"]),
+            )
+        )
+        and _when(message["issued"]).timestamp() < message["valid_from"]
+    ]
+    assert late == []
 
 
 # --- TAF: differential against the reference decode --------------------------------

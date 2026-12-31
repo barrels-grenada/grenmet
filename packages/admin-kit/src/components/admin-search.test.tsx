@@ -62,6 +62,24 @@ describe("AdminSearch", () => {
     expect(push).toHaveBeenCalledWith("/reports");
   });
 
+  it("leaves the page to the browser while something typed is not sent", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { assign });
+    render(
+      <>
+        <form data-unsent="" />
+        <AdminSearch navigation={NAVIGATION} />
+      </>
+    );
+    await userEvent.click(screen.getByRole("button", { name: RE_0 }));
+    await userEvent.click(
+      await screen.findByRole("option", { name: "Reports" })
+    );
+    expect(push).not.toHaveBeenCalled();
+    expect(assign).toHaveBeenCalledWith("/reports");
+    vi.unstubAllGlobals();
+  });
+
   it("includes extra entries that are not in the sidebar", async () => {
     render(
       <AdminSearch

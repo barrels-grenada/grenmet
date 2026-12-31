@@ -30,8 +30,10 @@ import {
   EXIT_OWNER_MERGE,
   lastVerdict,
   makeApi,
+  ownWords,
   parseArgs,
   parseRecord,
+  recordsIn,
   render,
   reviewerFamily,
   runGate,
@@ -40,6 +42,7 @@ import {
   toJson,
   verdictFor,
 } from "./review-gate.mjs";
+import { AUTOMATIC_REVIEW_HEADING } from "./review-lines.mjs";
 
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\/]/gu, "\\$&");
 
@@ -58,9 +61,10 @@ const FULL_SHA_HINT = /40-character/u;
 const FORK = /fork PR/u;
 const MERGED = /already merged/u;
 const INCOMPLETE = /incomplete/u;
-const ADVISORY = /advisory/u;
+const BY_HAND = /not checked here; the lead checks it by hand/u;
 const HAS_FINDINGS = /has findings/u;
 const NO_CROSS = /no cross-family review/u;
+const CAME_BACK_CLEAN = /came back clean/u;
 const NO_ARGV = /no script path/u;
 
 const HEAD = "a".repeat(40);
@@ -144,6 +148,7 @@ function data(overrides = {}) {
       run("Build Web Apps"),
       CODERABBIT_RUN,
     ],
+    ownersOf: () => [],
     commitFiles: (sha) => (sha === FIX ? new Set([PATH]) : new Set()),
     head: HEAD,
     issueComments: [fresh()],
@@ -312,13 +317,147 @@ test("records need a heading, a known reviewer, a Head line and a Verdict line",
   assert.equal(parseRecord(record("Review record", "someone")).reviewer, null);
 });
 
-test("the last line-anchored Verdict wins; a clean verdict is required", () => {
+test("a quoted or fenced review is not a review by the one who copied it", () => {
+  const clean = record("Fresh-context review", "code-reviewer");
+  const quote = (text, mark = "> ") => text.replaceAll(/^/gmu, mark);
+  for (const copied of [
+    quote(clean),
+    quote(clean, ">"),
+    quote(clean, "  > > "),
+    quote(clean, "- > "),
+    `\`\`\`text\n${clean}\n\`\`\``,
+    `~~~\n${clean}`,
+  ]) {
+    assert.equal(parseRecord(copied), null, copied);
+    assert.equal(parseRecord(`${copied}\n\nThis is still broken.`), null);
+  }
+  // A code span is no fence, and nobody knows what an open fence hides.
+  const later = "Verdict: changes requested";
+  assert.equal(
+    parseRecord(`${clean}\n\`\`\`--force\`\`\` deletes data.\n${later}`)
+      .verdict,
+    "changes requested"
+  );
+  assert.equal(parseRecord(`${clean}\n\`\`\`\n${later}`).verdict, null);
+  // The writer's own lines decide, whatever is quoted between or below them.
+  const own = clean.replace("no blocking findings", "blocking: see below");
+  assert.equal(
+    parseRecord(`${own}\n\n${quote(clean)}`).verdict,
+    "blocking: see below"
+  );
+});
+
+test("two reviews in one comment approve nothing", () => {
+  const code = record("Fresh-context review", "code-reviewer");
+  const security = record("Fresh-context review", "security-reviewer");
+  const blocked = code.replace("no blocking findings", "blocking findings");
+  for (const both of [
+    `${blocked}\n\n${security}`,
+    `${code}\n\n${security}`,
+    // A second review without its own Reviewer line, or under a free heading.
+    `${blocked}\n\n**Security review**\nVerdict: no open findings`,
+    `${blocked}\n\n**Review record**\nVerdict: clean`,
+    `${blocked}\n\n${code}`,
+    `${code}\n\n${record("Cross-family review: codex", "codex")}`,
+    `${code}\n\nHead: ${"b".repeat(40)}`,
+  ]) {
+    const found = recordsIn(both);
+    assert.ok(found.length > 0);
+    for (const { verdict } of found) assert.equal(verdict, null, both);
+  }
+  // Each reviewer named there loses an earlier approval.
+  const comments = [comment(code), comment(security)];
+  const after = data({
+    issueComments: [...comments, comment(`${blocked}\n\n${security}`)],
+  });
+  assert.equal(checkFreshReview(after).status, "FAIL");
+  // The first sentence of a report may repeat the heading or the head.
+  const wordy = `${code.replace("Verdict", `Delta review since ${"c".repeat(9)}.\nHead: ${HEAD}\nVerdict`)}`;
+  assert.equal(recordsIn(wordy).length, 1);
+  assert.equal(parseRecord(wordy).verdict, "no blocking findings");
+});
+
+test("no tag survives in copied text, also when removing one joins another", () => {
+  const { copied } = ownWords("<pre>\n<<b>b>Verdict: blocking\n</pre>");
+  assert.equal(copied.trim(), "Verdict: blocking");
+});
+
+test("a copied review never approves, but its objection counts", () => {
+  const clean = record("Fresh-context review", "code-reviewer");
+  const blocked = clean.replace("no blocking findings", "blocking findings");
+  const each = (text, mark) => text.replaceAll(/^/gmu, mark);
+  for (const copy of [
+    (text) => each(text, "> "),
+    (text) => each(text, "    "),
+    (text) => each(text, "\t"),
+    (text) => `\`\`\`\n${text}\n\`\`\``,
+    (text) => `<pre>\n${text}\n</pre>`,
+    (text) => `<PRE>${text}</PRE>`,
+    (text) => `See:\n<blockquote>\n\n${text}\n\n</blockquote>`,
+    (text) => `<code>x</code> <pre>\n${text}\n</pre>`,
+    (text) =>
+      `<blockquote>\n<blockquote>x</blockquote>\n${text}\n</blockquote>`,
+    (text) => `<pre>\n${text}`,
+  ]) {
+    assert.deepEqual(recordsIn(copy(clean)), [], copy(clean));
+    assert.equal(parseRecord(copy(blocked)).verdict, "blocking findings");
+    const after = data({
+      issueComments: [comment(clean), comment(copy(blocked))],
+    });
+    assert.equal(checkFreshReview(after).status, "FAIL", copy(blocked));
+    // Under an approval of the same or of another reviewer it counts as well.
+    assert.equal(parseRecord(`${clean}\n\n${copy(blocked)}`).verdict, null);
+    const other = copy(blocked.replace("code-reviewer", "security-reviewer"));
+    const names = recordsIn(`${clean}\n\n${other}`).map((r) => r.reviewer);
+    if (!other.startsWith("<pre>\n") || other.endsWith("</pre>"))
+      assert.deepEqual(names, ["code-reviewer", "security-reviewer"]);
+  }
+  // A quoted or indented line opens nothing for the lines after it.
+  for (const line of ["> wrapped in <pre>", "    <code>", "> ```"])
+    assert.equal(
+      parseRecord(`${line}\n\n${clean}`).verdict,
+      "no blocking findings"
+    );
+  // A tag that is only named in a code span copies nothing.
+  const named = clean.replace("Verdict", "The `<pre>` tag is closed.\nVerdict");
+  assert.equal(parseRecord(named).verdict, "no blocking findings");
+});
+
+test("a comment edited into an objection counts from the edit, an edited approval does not", () => {
+  const clean = record("Fresh-context review", "code-reviewer");
+  const blocked = clean.replace("no blocking findings", "blocking findings");
+  const at = (body, created, updated = created) =>
+    comment(body, {
+      created_at: `2026-12-27T0${created}:00:00Z`,
+      updated_at: `2026-12-27T0${updated}:00:00Z`,
+    });
+  const edited = data({ issueComments: [at(blocked, 1, 3), at(clean, 2)] });
+  assert.equal(checkFreshReview(edited).status, "FAIL");
+  const typo = data({ issueComments: [at(clean, 1, 3), at(blocked, 2)] });
+  assert.equal(checkFreshReview(typo).status, "FAIL");
+});
+
+test("the comment of the automatic review is never a review record", () => {
+  const text = record("Fresh-context review", "code-reviewer");
+  const automatic = `${AUTOMATIC_REVIEW_HEADING} at \`${HEAD}\`\n\n${text}`;
+  assert.equal(parseRecord(automatic), null);
+  assert.equal(parseRecord(`\n ${automatic}`), null);
+  const only = data({ issueComments: [comment(automatic)] });
+  assert.equal(checkFreshReview(only).status, "FAIL");
+  // A record beside it counts as before.
+  const both = data({ issueComments: [fresh(), comment(automatic)] });
+  assert.equal(checkFreshReview(both).status, "PASS");
+});
+
+test("a body whose own verdicts disagree approves nothing; a clean verdict is required", () => {
   assert.equal(
     lastVerdict(
       "Verdict: blocking findings\n...\n**Verdict: no blocking findings**"
     ),
-    "no blocking findings"
+    null
   );
+  assert.equal(lastVerdict("Verdict: clean\nVerdict: blocking"), "blocking");
+  assert.equal(lastVerdict("Verdict: clean\nVerdict: approved"), "approved");
   assert.equal(lastVerdict("The verdict was fine. no Verdict: here"), null);
   for (const verdict of [
     "no blocking findings",
@@ -444,6 +583,23 @@ test("high risk passes with the security line and a clean cross-family record", 
   assert.equal(checkHighRisk(app).status, "PASS");
 });
 
+test("high risk: the connector's own approval is no clean cross-family review", () => {
+  for (const body of ["", `Verdict: no blocking findings (${HEAD})`]) {
+    const alone = high({ reviews: [appReview("APPROVED", body)] });
+    assert.match(checkHighRisk(alone).details.join(" "), NO_CROSS);
+  }
+  const besideRecord = high({
+    issueComments: [cross()],
+    reviews: [appReview("APPROVED")],
+  });
+  assert.match(checkHighRisk(besideRecord).details.join(" "), CAME_BACK_CLEAN);
+  const objection = high({
+    issueComments: [cross()],
+    reviews: [appReview("CHANGES_REQUESTED")],
+  });
+  assert.match(checkHighRisk(objection).details.join(" "), HAS_FINDINGS);
+});
+
 test("high risk fails on a stale security sha", () => {
   const stale = high({
     issueComments: [cross()],
@@ -456,10 +612,10 @@ test("high risk fails on a stale security sha", () => {
   assert.match(outcome.details[0], SECURITY_LINE);
 });
 
-test("high risk: a missing or old cross-family record is advisory and never fails", () => {
+test("high risk: a missing or old cross-family record is left to the lead and never fails", () => {
   const noCross = checkHighRisk(high({ issueComments: [cross("Codex", OLD)] }));
   assert.equal(noCross.status, "PASS");
-  assert.match(noCross.details.join(" "), ADVISORY);
+  assert.match(noCross.details.join(" "), BY_HAND);
   const none = checkHighRisk(high({}));
   assert.equal(none.status, "PASS");
 });
@@ -508,9 +664,17 @@ test("commits pass without and fail with a co-author trailer", () => {
 
 // 8. Owner paths, classified by the real safety hook
 test("the safety hook classifies enforcement, agent-rules and ordinary paths", () => {
-  assert.equal(classifyPath(".github/workflows/ci.yml", HEAD), "owner");
-  assert.equal(classifyPath("scripts/agents/review-gate.mjs", HEAD), "owner");
-  assert.equal(classifyPath("package.json", HEAD), "owner");
+  assert.equal(classifyPath(".claude/settings.json", HEAD), "owner");
+  assert.equal(classifyPath(".github/CODEOWNERS", HEAD), "owner");
+  assert.equal(classifyPath("infra/github/rulesets.json", HEAD), "owner");
+  // Sensitive, and open to an agent with the Security review line (24 Dec 2026).
+  for (const path of [
+    ".github/workflows/ci.yml",
+    "infra/docker/docker-compose.deploy.yml",
+    "scripts/agents/review-gate.mjs",
+    "package.json",
+  ])
+    assert.equal(classifyPath(path, HEAD), "agent-rules", path);
   assert.equal(classifyPath("docs/agents/workflow.md", HEAD), "agent-rules");
   assert.equal(
     classifyPath(".claude/skills/commit/SKILL.md", HEAD),
@@ -523,7 +687,7 @@ test("the safety hook classifies enforcement, agent-rules and ordinary paths", (
 
 test("owner paths pass for ordinary files and stop on owner-merge files", () => {
   assert.equal(checkOwnerPaths(data()).status, "PASS");
-  const enforcement = data({ files: [{ filename: "package.json" }] });
+  const enforcement = data({ files: [{ filename: ".mcp.json" }] });
   assert.equal(checkOwnerPaths(enforcement).status, "OWNER-MERGE");
   const renamedOut = data({
     files: [
@@ -552,7 +716,7 @@ test("agent-rules paths pass with the Security review line for the head, else fa
   // Enforcement wins even when the line is present.
   const mixed = checkOwnerPaths(
     data({
-      files: [...files, { filename: "package.json" }],
+      files: [...files, { filename: ".mcp.json" }],
       pull: { body: line },
     })
   );
@@ -586,6 +750,9 @@ function pagesFor(overrides = {}) {
     [`commits/${HEAD}/check-runs`]: d.checkRuns,
     [`commits/${HEAD}/status`]: { statuses: [] },
     [`commits/${FIX}`]: { files: [{ filename: PATH }] },
+    "contents/.github/CODEOWNERS": {
+      content: Buffer.from("/infra/ @team\n/infra/open/").toString("base64"),
+    },
     "branches/dev": { commit: { sha: BASE_SHA } },
     "contents/infra/github/rulesets.json": {
       content: Buffer.from(JSON.stringify(RULESETS)).toString("base64"),
@@ -648,7 +815,7 @@ test("runGate exits 1 on FAIL, 1 with a WAIT line on pending CI, and 3 on owner-
   assert.match(render(7, waiting), WAIT);
   const owner = runGate(7, {
     api: fakeApi(
-      pagesFor({ "pulls/7/files": [{ filename: ".github/workflows/ci.yml" }] })
+      pagesFor({ "pulls/7/files": [{ filename: ".husky/pre-push" }] })
     ),
   });
   assert.equal(owner.exitCode, EXIT_OWNER_MERGE);
@@ -660,7 +827,7 @@ test("FAIL and OWNER-MERGE together exit 3 and still print the FAIL", () => {
     api: fakeApi(
       pagesFor({
         "issues/7/comments": [],
-        "pulls/7/files": [{ filename: ".github/workflows/ci.yml" }],
+        "pulls/7/files": [{ filename: ".husky/pre-push" }],
       })
     ),
   });
@@ -671,7 +838,7 @@ test("FAIL and OWNER-MERGE together exit 3 and still print the FAIL", () => {
 test("the structured result carries the verdict and matches the exit code", () => {
   const owner = runGate(7, {
     api: fakeApi(
-      pagesFor({ "pulls/7/files": [{ filename: ".github/workflows/ci.yml" }] })
+      pagesFor({ "pulls/7/files": [{ filename: ".husky/pre-push" }] })
     ),
   });
   assert.equal(owner.verdict, "owner-merge");
@@ -849,13 +1016,12 @@ test("only the pinned Codex app login counts as a Codex app review", () => {
     { login: "chatgpt-codex-connector[bot]", type: "User" },
   ]) {
     const impostor = high({
-      reviews: [{ ...appReview("APPROVED"), user }],
+      issueComments: [cross()],
+      reviews: [{ ...appReview("CHANGES_REQUESTED"), user }],
     });
-    assert.match(
-      checkHighRisk(impostor).details.join(" "),
-      NO_CROSS,
-      user.login
-    );
+    const details = checkHighRisk(impostor).details.join(" ");
+    assert.match(details, CAME_BACK_CLEAN, user.login);
+    assert.doesNotMatch(details, HAS_FINDINGS, user.login);
   }
 });
 
@@ -887,6 +1053,48 @@ test("a verdict that names another head blocks (CodeRabbit 4749790344)", () => {
 });
 
 // Round 6: hidden lines, base sha, CI-finished CodeRabbit, fixes elsewhere.
+test("the gate checks both rename paths against base CODEOWNERS", () => {
+  const calls = [];
+  const owned = "infra/postgres/config.sql";
+  for (const file of [
+    { filename: PATH, previous_filename: owned },
+    { filename: owned, previous_filename: PATH },
+  ]) {
+    const api = fakeApi(pagesFor({ "pulls/7/files": [file] }), calls);
+    assert.equal(runGate(7, { api }).exitCode, EXIT_OWNER_MERGE);
+  }
+  assert.ok(
+    calls.some(({ path }) => path.endsWith(`CODEOWNERS?ref=${BASE_SHA}`))
+  );
+});
+
+test("the last base rule can grant or clear ownership of an ordinary path", () => {
+  for (const [suffix, expected] of [
+    ["", "owner-merge"],
+    [`\n/${PATH}`, "merge-ok"],
+  ]) {
+    const api = fakeApi(
+      pagesFor({
+        "contents/.github/CODEOWNERS": {
+          content: Buffer.from(`/apps/ @team${suffix}`).toString("base64"),
+        },
+      })
+    );
+    assert.equal(runGate(7, { api }).verdict, expected);
+  }
+});
+
+test("missing or malformed base CODEOWNERS blocks the gate", () => {
+  for (const policy of [null, "", "/infra/ bad", "[invalid @team"]) {
+    const pages = pagesFor();
+    pages["contents/.github/CODEOWNERS"] =
+      policy === null
+        ? null
+        : { content: Buffer.from(policy).toString("base64") };
+    assert.equal(runGate(7, { api: fakeApi(pages) }).verdict, "blocked");
+  }
+});
+
 test("policy files are read at the base branch's resolved sha", () => {
   const pages = pagesFor();
   const { "branches/dev": _branch, ...withoutBranch } = pages;
@@ -998,7 +1206,7 @@ test("every check other than CodeRabbit stays as strict", () => {
   assert.equal(failing.exitCode, EXIT_FAIL);
   // owner-paths: enforcement files still stop at owner-merge.
   const owner = exitOf({
-    "pulls/7/files": [{ filename: ".github/workflows/ci.yml" }],
+    "pulls/7/files": [{ filename: ".husky/pre-push" }],
   });
   assert.equal(owner.exitCode, EXIT_OWNER_MERGE);
   // high-risk: risk:high without the security reviewer still fails.

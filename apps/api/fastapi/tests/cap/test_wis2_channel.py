@@ -12,6 +12,7 @@ from src.cap.config import Wis2boxCapConfig
 from src.cap.models import CapMessageType, CapScope, CapStatus
 from src.cap.publish import wis2_channel
 from src.cap.publish.publishers import PublishError
+from src.storage.service import StorageService
 from src.storage.wis2box_incoming import Wis2boxIncomingConfig, default_sink
 
 PREFIX = "origin/a/wis2/gd-metservice/data/core/weather/advisories-warnings"
@@ -26,12 +27,18 @@ def _xml(
     msg_type: CapMessageType = ALERT,
     status: CapStatus = CapStatus.ACTUAL,
     scope: CapScope = CapScope.PUBLIC,
+    sent: str = "2026-12-22T09:30:05-00:00",
+    declaration: str = '<?xml version="1.0" encoding="UTF-8"?>',
+    namespace: str = NS,
+    extra: str = "",
+    root: str = "alert",
 ) -> str:
     return (
-        '<?xml version="1.0" encoding="UTF-8"?>'
-        f'<alert xmlns="{NS}"><identifier>{identifier}</identifier>'
+        f"{declaration}"
+        f'<{root} xmlns="{namespace}"><identifier>{identifier}</identifier>'
+        f"<sender>gms@example.org</sender><sent>{sent}</sent>"
         f"<status>{status.value}</status><msgType>{msg_type.value}</msgType>"
-        f"<scope>{scope.value}</scope><note>Très fort \u2603</note></alert>"
+        f"<scope>{scope.value}</scope><note>Très fort \u2603</note>{extra}</{root}>"
     )
 
 
@@ -42,7 +49,7 @@ XML = _xml()
 def _no_real_target(monkeypatch: pytest.MonkeyPatch) -> None:
     """No test can reach a real wis2box target, whatever the machine's settings hold."""
     for name in list(os.environ):
-        if name.startswith("WIS2BOX_"):
+        if name.upper().startswith("WIS2BOX_"):
             monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(
         wis2_channel, "wis2box_incoming_config", Wis2boxIncomingConfig(_env_file=None)
@@ -56,6 +63,10 @@ def test_defaults_seen_by_a_test_are_empty() -> None:
     assert wis2_channel.wis2box_cap_config.WIS2BOX_CAP_TOPIC_HIERARCHY is None
     assert wis2_channel.wis2box_incoming_config.sink is None
     assert default_sink(wis2_channel.wis2box_incoming_config) is None
+
+
+def _stamp(moment: datetime) -> str:
+    return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S-00:00")
 
 
 async def _send(
@@ -72,7 +83,9 @@ async def _send(
     xml: str | None = None,
 ) -> dict[str, Any]:
     return await wis2_channel.publish_wis2box(
-        xml=xml if xml is not None else _xml(identifier, msg_type, status, scope),
+        xml=xml
+        if xml is not None
+        else _xml(identifier, msg_type, status, scope, _stamp(sent)),
         identifier=identifier,
         msg_type=msg_type,
         status=status,
@@ -328,6 +341,7 @@ async def test_document_that_differs_from_an_argument_is_not_written(
         "error": "XmlMismatch",
         "identifier": IDENT,
         "field": field,
+        "permanent": True,
     }
     assert _files(tmp_path) == []
 
@@ -363,3 +377,99 @@ async def test_switched_off_hand_off_skips_even_for_a_mismatching_document(
         assert result["skipped"] is True
         assert result["reason"] == "not configured"
     assert _files(tmp_path) == []
+
+
+SIGNATURE = (
+    '<Signature xmlns="http://www.w3.org/2000/09/xmldsig#"><SignedInfo/>'
+    "<SignatureValue>abc</SignatureValue></Signature>"
+)
+
+
+@pytest.mark.parametrize(
+    ("field", "document"),
+    [
+        ("document", _xml(declaration='<?xml version="1.0" encoding="ISO-8859-1"?>')),
+        ("document", _xml(declaration='<?xml version="1.0" encoding="utf-16"?>')),
+        ("document", "\ufeff" + _xml()),
+        ("document", _xml(namespace="urn:example:other")),
+        ("document", _xml(root="feed")),
+        ("identifier", _xml(extra="<identifier>other</identifier>")),
+        ("status", _xml(extra="<status>Test</status>")),
+        ("scope", _xml(extra="<scope>Private</scope>")),
+        ("msgType", _xml(extra="<msgType>Cancel</msgType>")),
+        ("sent", _xml(sent="2026-12-22T09:30:06-00:00")),
+        ("sent", _xml(sent="2026-12-22T09:30:05")),
+        ("sent", _xml(sent="not a time")),
+        ("identifier", _xml(identifier=" " + IDENT)),
+        ("identifier", _xml(identifier=IDENT + " ")),
+    ],
+)
+async def test_hardened_document_check_refuses(
+    tmp_path: Path, field: str, document: str
+) -> None:
+    with pytest.raises(PublishError) as raised:
+        await _send(tmp_path, xml=document)
+    assert raised.value.details["field"] == field
+    assert raised.value.details["permanent"] is True
+    assert _files(tmp_path) == []
+
+
+async def test_a_field_named_inside_an_other_namespace_does_not_count(
+    tmp_path: Path,
+) -> None:
+    foreign = '<x xmlns="urn:example:other"><identifier>zzz</identifier></x>'
+    nested = _xml(extra=foreign)
+    result = await _send(tmp_path, xml=nested)
+    assert "key" in result
+
+
+async def test_missing_field_is_refused(tmp_path: Path) -> None:
+    document = _xml().replace("<scope>Public</scope>", "")
+    with pytest.raises(PublishError) as raised:
+        await _send(tmp_path, xml=document)
+    assert raised.value.details["field"] == "scope"
+    assert _files(tmp_path) == []
+
+
+async def test_signed_message_is_written_unchanged(tmp_path: Path) -> None:
+    document = _xml(extra=SIGNATURE)
+    result = await _send(tmp_path, xml=document)
+    assert (tmp_path / result["key"]).read_bytes() == document.encode("utf-8")
+
+
+async def test_fractional_seconds_in_the_argument_still_match(tmp_path: Path) -> None:
+    result = await _send(tmp_path, sent=SENT.replace(microsecond=123456))
+    assert "key" in result
+
+
+async def test_declared_utf8_in_any_case_is_accepted(tmp_path: Path) -> None:
+    document = _xml(declaration="<?xml version='1.0' encoding='utf-8'?>")
+    assert "key" in await _send(tmp_path, xml=document)
+
+
+async def test_s3_write_through_the_handler(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[tuple[str, bytes, str | None]] = []
+
+    def fake_put(
+        _self: StorageService,
+        name: str,
+        data: bytes,
+        *,
+        content_type: str | None = None,
+    ) -> None:
+        calls.append((name, data, content_type))
+
+    monkeypatch.setattr(StorageService, "put_object", fake_put)
+    storage = Wis2boxIncomingConfig(
+        _env_file=None,
+        WIS2BOX_S3_ENDPOINT_URL="https://s3.example",
+        WIS2BOX_S3_ACCESS_KEY_ID="id",
+        WIS2BOX_S3_SECRET_ACCESS_KEY="value",
+    )
+    result = await _send(Path("."), storage=storage)
+    assert len(calls) == 1
+    assert calls[0][0] == result["key"]
+    assert calls[0][1] == XML.encode("utf-8")
+    assert calls[0][2] == "application/xml"

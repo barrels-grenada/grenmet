@@ -1,3 +1,13 @@
+import {
+  CMS_SIGN_IN,
+  DOCS_HOME,
+  DOCS_SEARCH,
+  MBIA_CONTACT,
+  MBIA_HOME,
+  SIGNAL_ABOUT,
+  SIGNAL_HOME,
+} from "./app-words.ts";
+
 /**
  * The maintained public sites the read-only smoke covers (#2903, checklist
  * point 5 of #2872). The one place their hosts live.
@@ -59,16 +69,16 @@ export const SITES: Site[] = [
     host: { kind: "staging", app: "docs" },
     // docs.barrels.gd carries Barrels documentation only; the GMS guides moved
     // to gms.barrels.gd/docs and their old paths 301 there (#2908).
-    home: { path: "/", heading: /barrels documentation/iu },
-    inner: { path: "/search", heading: /search the documentation/iu },
+    home: { path: "/", heading: DOCS_HOME },
+    inner: { path: "/search", heading: DOCS_SEARCH },
   },
   {
     // "/admin" sends a signed-out visitor to the Barrels sign-in; the CMS has
     // no public page of its own.
     name: "CMS",
     host: { kind: "staging", app: "cms" },
-    home: { path: "/admin", heading: /sign in with your barrels account/iu },
-    inner: { path: "/signin", heading: /sign in with your barrels account/iu },
+    home: { path: "/admin", heading: CMS_SIGN_IN },
+    inner: { path: "/signin", heading: CMS_SIGN_IN },
   },
   {
     name: "Elections",
@@ -79,14 +89,14 @@ export const SITES: Site[] = [
   {
     name: "MBIA",
     host: { kind: "staging", app: "mbia" },
-    home: { path: "/", heading: /gateway to the spice of the caribbean/iu },
-    inner: { path: "/contact", heading: /contact us/iu },
+    home: { path: "/", heading: MBIA_HOME },
+    inner: { path: "/contact", heading: MBIA_CONTACT },
   },
   {
     name: "Signal",
     host: { kind: "staging", app: "signal" },
-    home: { path: "/", heading: /daily signal|the latest from signal/iu },
-    inner: { path: "/about", heading: /from grenada\. for curious minds/iu },
+    home: { path: "/", heading: SIGNAL_HOME },
+    inner: { path: "/about", heading: SIGNAL_ABOUT },
   },
 ];
 

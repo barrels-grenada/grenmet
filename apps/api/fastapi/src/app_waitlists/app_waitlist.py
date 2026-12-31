@@ -43,7 +43,6 @@ COMING_SOON_APP_NAMES: dict[str, str] = {
     "wis2box": "Data exchange (wis2box)",
     "hr": "HR",
     "jobs": "Barrels Jobs",
-    "education": "Barrels Education",
     "knowledge": "Barrels Knowledge",
     "daily-home": "Barrels daily home",
     "passport": "Barrels Passport",
@@ -61,8 +60,10 @@ class LaunchedApp(NamedTuple):
     url: str
 
 
-# Live apps that left COMING_SOON_APP_NAMES. Empty until the first app launches.
-LAUNCHED_APPS: dict[str, LaunchedApp] = {}
+# Live apps that left COMING_SOON_APP_NAMES.
+LAUNCHED_APPS: dict[str, LaunchedApp] = {
+    "education": LaunchedApp(name="Learn", url="https://learn.barrels.gd"),
+}
 
 
 def launched_app(app_id: str) -> LaunchedApp | None:

@@ -9,6 +9,8 @@ import { PROXY_BODY_LIMIT_BYTES } from "./src/lib/proxy-body-limit";
 const SVG_REGEX = /\.svg$/u;
 
 const nextConfig: NextConfig = {
+  // Next.js must not write to AGENTS.md (scripts/guardrails/next-agent-settings.test.mjs).
+  agentRules: false,
   // Link hrefs are checked against the app's routes at build time.
   typedRoutes: true,
   // Do not advertise the framework in every response.
@@ -18,7 +20,10 @@ const nextConfig: NextConfig = {
   // Next copies each request body for src/proxy.ts before the proxy runs, up to
   // this limit (default 10 MB). /api is outside the proxy, and the largest body
   // the proxy still sees is a Server Action (1 MB default), so 2 MB covers it.
-  experimental: { proxyClientMaxBodySize: PROXY_BODY_LIMIT_BYTES },
+  experimental: {
+    agentUpgrade: false,
+    proxyClientMaxBodySize: PROXY_BODY_LIMIT_BYTES,
+  },
   ...(process.env.NODE_ENV === "production" && {
     outputFileTracingRoot: fileURLToPath(new URL("../../..", import.meta.url)),
   }),

@@ -1,11 +1,12 @@
 import "server-only";
 
-import type { OpsPicture } from "@barrelsgd/api-client";
 import { getPicture, listMyMemberships, OpsApiError } from "@/lib/api";
+import { loadPublicWarnings } from "@/lib/load-public-warnings";
 import { findMembership } from "@/lib/organisations";
+import type { ScreenPicture } from "@/lib/picture";
 
 export type PictureLoad =
-  | { kind: "ok"; picture: OpsPicture; organisationName: string }
+  | { kind: "ok"; picture: ScreenPicture; organisationName: string }
   | { kind: "signed-out" }
   | { kind: "not-found" }
   | { kind: "no-access" }
@@ -16,7 +17,8 @@ export type PictureLoad =
  * route alike. "not-found" covers an organisation the person does not belong to,
  * so the address never confirms that a slug exists. "no-access" is the API's 403:
  * the organisation has no `opspicture` entitlement or the person lacks
- * `opspicture.read`.
+ * `opspicture.read`. The public warnings come along in the same answer, so that one
+ * poll refreshes both; when they cannot be read, the picture still comes.
  */
 export async function loadPicture(
   accessToken: string,
@@ -28,10 +30,13 @@ export async function loadPicture(
       slug
     );
     if (!membership) return { kind: "not-found" };
-    const picture = await getPicture(accessToken, membership.organisation.id);
+    const [picture, publicWarnings] = await Promise.all([
+      getPicture(accessToken, membership.organisation.id),
+      loadPublicWarnings(),
+    ]);
     return {
       kind: "ok",
-      picture,
+      picture: { ...picture, public_warnings: publicWarnings },
       organisationName: membership.organisation.name,
     };
   } catch (error) {

@@ -1,9 +1,12 @@
 """Email-domain settings. Decoupled from global Settings (fastapi-best-practices)."""
 
-from typing import Self
+from typing import Final, Self
 
-from pydantic import EmailStr, model_validator
+from pydantic import EmailStr, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+#: The longest a password reset link may work, in hours.
+PASSWORD_RESET_MAX_HOURS: Final = 1
 
 
 class EmailConfig(BaseSettings):
@@ -23,8 +26,15 @@ class EmailConfig(BaseSettings):
     EMAILS_FROM_EMAIL: EmailStr | None = None
     EMAILS_FROM_NAME: EmailStr | None = None
     RESEND_API_KEY: str | None = None
-    EMAIL_RESET_TOKEN_EXPIRE_HOURS: int = 48
+    # Per process: the worker and each API process pace themselves, inside one
+    # team-wide provider limit (documented default 10 a second). Half of it leaves
+    # room for sign-in codes, which are sent directly.
+    RESEND_SENDS_PER_SECOND: float = Field(default=5, ge=1, allow_inf_nan=False)
+    # Hours a password reset link works (owner decision, 27 Dec 2026). A server file
+    # from before that still says 48, so a longer value is cut to the limit.
+    EMAIL_RESET_TOKEN_EXPIRE_HOURS: int = Field(default=PASSWORD_RESET_MAX_HOURS, ge=1)
     EMAIL_TEST_USER: EmailStr = "test@example.com"
+    NON_PRODUCTION_RECIPIENTS: str = ""
 
     # React Email render endpoint (web-auth Next.js app).
     # When set, FastAPI calls this URL to render HTML instead of using Jinja2.
@@ -38,6 +48,11 @@ class EmailConfig(BaseSettings):
     # Resend webhook signing secret (from Resend dashboard → Webhooks → Signing secret).
     # Used to verify incoming webhook payloads.
     RESEND_WEBHOOK_SECRET: str | None = None
+
+    @field_validator("EMAIL_RESET_TOKEN_EXPIRE_HOURS")
+    @classmethod
+    def _limit_reset_link(cls, hours: int) -> int:
+        return min(hours, PASSWORD_RESET_MAX_HOURS)
 
     @model_validator(mode="after")
     def _set_default_emails_from(self) -> Self:

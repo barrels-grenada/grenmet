@@ -13,11 +13,12 @@ import {
 import type { ApiError } from "../models/ApiError.js";
 import type { ContractorCreate } from "../models/ContractorCreate.js";
 import type { JanitorialContractor } from "../models/JanitorialContractor.js";
+import type { StepUpRefusalBody } from "../models/StepUpRefusalBody.js";
 
 type JanitorialCreateContractorResponses = {
   "201": JanitorialContractor;
   "401": ApiError;
-  "403": ApiError;
+  "403": StepUpRefusalBody;
   "404": ApiError;
   "409": ApiError;
   "422": ApiError;
@@ -26,7 +27,7 @@ type JanitorialCreateContractorResponses = {
 
 /**
  * `POST /api/v1/janitorial/contractors`
- * @description Registers the company that supplies cleaning staff. An optional organisationSlug links it to the organisation that owns its uploads (superusers and janitorial.scope.manage holders only; unknown or inactive slug, or an organisation that does not use Barrels Janitor, 422; one contractor per organisation, 409).
+ * @description Registers the company that supplies cleaning staff. An optional organisationSlug links it to the organisation that owns its uploads (superusers and janitorial.scope.manage holders only; unknown or inactive slug, or an organisation that does not use Barrels Janitor, 422; one contractor per organisation, 409). A superuser who sends one needs a fresh step-up on the console, GMS portal or Operations session (403 `step_up_required`; nothing is saved).
  * @summary Add a cleaning contractor
  */
 export function janitorialCreateContractor<ThrowOnError extends boolean = true>(

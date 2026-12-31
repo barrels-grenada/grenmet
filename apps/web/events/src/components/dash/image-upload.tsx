@@ -143,7 +143,8 @@ export function ImageUpload({
             const file = event.target.files?.[0];
             event.target.value = "";
             if (file) {
-              upload(file);
+              // upload() shows its own failure at every step.
+              void upload(file);
             }
           }}
           ref={input}

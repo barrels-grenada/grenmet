@@ -59,7 +59,11 @@ async def preview_shift_swap(
     "/shift-swaps/me",
     response_model=ShiftSwapRequestsPublic,
     summary="List my shift swap requests",
-    description="Return shift swap requests created by the current user, newest first.",
+    description=(
+        "Return shift swap requests the current user created and those sent to them "
+        "as the colleague, newest first. A request still being written (draft or "
+        "returned) is shown to its author only."
+    ),
     responses={
         **AUTHENTICATED,
         status.HTTP_200_OK: {"description": "Shift swap requests returned"},
@@ -265,7 +269,8 @@ async def action_shift_swap(
         "Return the roster rule breaches this exchange would introduce for the two "
         "employees, and short notice for each exchanged date. Final approval of an "
         "exchange with breaches needs a rule_override_reason. Available to the two "
-        "employees and to holders of roster.view in the department scope."
+        "employees and to holders of roster.view in the department scope; while the "
+        "request is still being written (draft or returned), to its author only."
     ),
     responses={
         status.HTTP_200_OK: {"description": "Rule check returned"},

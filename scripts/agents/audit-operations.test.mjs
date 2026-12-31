@@ -223,10 +223,11 @@ test("worker counters accept a complete previous-day report and count failures",
   const argsLog = join(dir, "args.log");
   makeExecutable(
     join(bin, "uv"),
-    `#!/bin/sh\nprintf '%s\\n' "$*" >> '${argsLog}'\nprintf '%s\\n' '{"environment":"'"$TELEMETRY_ENVIRONMENT"'","days":1,"windowKind":"previous-UTC-day","completeness":"complete","jobs":{"process_cap_jobs|completed":1,"process_cap_jobs|failed":2,"ingest_cap_feeds|completed":1,"send_notification_emails|completed":1,"send_notification_emails|failed":3,"run_notification_sweeps|completed":1}}'\n`
+    `#!/bin/sh\nprintf '%s\\n' "$*" >> '${argsLog}'\nprintf '%s\\n' '{"environment":"'"$TELEMETRY_ENVIRONMENT"'","days":1,"windowKind":"previous-UTC-day","completeness":"complete","jobs":{"process_cap_jobs|completed":1,"process_cap_jobs|failed":2,"ingest_cap_feeds|completed":1,"send_notification_emails|completed":1,"send_notification_emails|failed":3,"run_notification_sweeps|completed":1,"expire_cap_alerts|completed":1,"expire_cap_alerts|failed":4}}'\n`
   );
   for (const [source, failures] of [
-    ["worker-jobs", 5],
+    // 2 and 3 of the tracked jobs, and 4 of a job that is only counted.
+    ["worker-jobs", 9],
     ["notification-sweeps", 0],
   ]) {
     const output = join(dir, `${source}.json`);

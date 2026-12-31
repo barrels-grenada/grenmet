@@ -13,7 +13,7 @@ import {
 } from "@/lib/warning-detail";
 
 const LOCAL_SIX_PM = /6:00\s?pm AST$/u;
-const ENDS_AST = /AST$/u;
+const LOCAL_TWO_PM = /2:00\s?pm AST$/u;
 
 function info(overrides: Partial<CapInfoPublic> = {}): CapInfoPublic {
   return {
@@ -73,6 +73,155 @@ describe("warningHref", () => {
   });
 });
 
+const references = [
+  { id: "r2", identifier: "older", sender: "s", sent: "x", sequence: 1 },
+  { id: "r1", identifier: "withdrawn", sender: "s", sent: "x", sequence: 0 },
+];
+
+describe("which text of a warning the public reads", () => {
+  const morning = info({
+    effective: "2026-09-24T06:00:00Z",
+    expires: "2026-09-24T10:00:00Z",
+    headline: "Morning",
+    instruction: "Leave the beach.",
+    sequence: 0,
+  });
+  const evening = info({
+    effective: "2026-09-24T18:00:00Z",
+    expires: "2026-09-24T22:00:00Z",
+    headline: "Evening",
+    instruction: "Stay inside.",
+    sequence: 1,
+  });
+  const read = (at: string, overrides: Partial<CapAlertPublicView> = {}) =>
+    toWarningDetail(
+      alert({ info: [morning, evening], ...overrides }),
+      new Date(at)
+    );
+
+  it("is the first block while that one counts", () => {
+    expect(read("2026-09-24T08:00:00Z")?.headline).toBe("Morning");
+  });
+
+  it("is never a block that is over while another one is still to come", () => {
+    const detail = read("2026-09-24T12:00:00Z");
+    expect(detail).toMatchObject({
+      ended: null,
+      headline: "Evening",
+      instruction: "Stay inside.",
+    });
+  });
+
+  it("is a block that has started before one that has not", () => {
+    const detail = read("2026-09-24T08:00:00Z", {
+      info: [
+        { ...evening, sequence: 0 },
+        { ...morning, sequence: 1 },
+      ],
+    });
+    expect(detail?.headline).toBe("Morning");
+  });
+
+  it("is the block in effect in another language before an English one that is over", () => {
+    const detail = read("2026-09-24T19:00:00Z", {
+      info: [morning, { ...evening, headline: "Soir", language: "fr" }],
+    });
+    expect(detail?.headline).toBe("Soir");
+  });
+
+  it("says that a block is still to start, and keeps the other ones beside it", () => {
+    expect(read("2026-09-24T12:00:00Z")).toMatchObject({
+      others: [],
+      startsLater: expect.stringContaining("24 Sept, 2:00 pm"),
+    });
+    const now = read("2026-09-24T08:00:00Z");
+    expect(now?.startsLater).toBeNull();
+    expect(
+      now?.others.map((part) => [part.headline, part.instruction])
+    ).toEqual([["Evening", "Stay inside."]]);
+  });
+
+  it("stays the text that was in effect when the warning was withdrawn", () => {
+    const withdrawn = {
+      expired_at: "2026-09-24T20:00:00Z",
+      lifecycle_state: "CANCELLED",
+    } as const;
+    expect(read("2026-09-26T12:00:00Z", withdrawn)?.headline).toBe("Evening");
+  });
+});
+
+describe("a Cancel message with a text of its own", () => {
+  const now = new Date("2026-09-24T12:00:00Z");
+  const cancel = alert({
+    lifecycle_state: "PUBLISHED",
+    msg_type: "Cancel",
+    note: "The rain has moved away",
+    references,
+    sent: "2026-09-24T11:00:00Z",
+  });
+
+  it("is cancelled from the moment it was sent, never in force", () => {
+    const detail = toWarningDetail(cancel, now);
+    expect(detail).toMatchObject({
+      cancellationReason: "The rain has moved away",
+      cancelled: "withdrawn",
+      cancels: true,
+      ended: "cancelled",
+      instruction: "Avoid crossing flooded roads.",
+    });
+    expect(detail?.endedAt).toBe(formatWarningTime("2026-09-24T11:00:00Z"));
+  });
+
+  it("is not a second ended warning in the list, also when it is marked expired", () => {
+    expect(
+      recentlyEnded(
+        [
+          {
+            ...cancel,
+            expired_at: "2026-09-24T11:30:00Z",
+            lifecycle_state: "EXPIRED",
+          },
+        ],
+        now
+      )
+    ).toEqual([]);
+  });
+
+  it("a warning has no such list and no note as its reason", () => {
+    expect(
+      toWarningDetail(alert({ note: "For the CAP file" }), now)
+    ).toMatchObject({ cancellationReason: null, cancelled: null });
+  });
+});
+
+describe("a warning with several text blocks", () => {
+  const now = new Date("2026-09-24T23:00:00Z");
+  const weaker = info({
+    expires: "2026-09-25T00:00:00Z",
+    severity: "Moderate",
+  });
+  const stronger = info({
+    expires: "2026-09-25T10:00:00Z",
+    headline: "Red warning",
+    sequence: 1,
+    severity: "Extreme",
+  });
+
+  it("opens with the most severe one in effect", () => {
+    const shown = toWarningDetail(alert({ info: [weaker, stronger] }), now);
+    expect(shown).toMatchObject({
+      headline: "Red warning",
+      severity: "Extreme",
+    });
+  });
+
+  it("does not open with one that has ended", () => {
+    const over = { ...stronger, expires: "2026-09-24T22:30:00Z" };
+    const shown = toWarningDetail(alert({ info: [over, weaker] }), now);
+    expect(shown?.severity).toBe("Moderate");
+  });
+});
+
 describe("hasWarningPage", () => {
   it("only Actual warnings have a page; drills do not", () => {
     expect(hasWarningPage("Actual")).toBe(true);
@@ -86,7 +235,10 @@ describe("toWarningDetail", () => {
   const now = new Date("2026-09-24T12:00:00Z");
 
   it("maps the content contract: expect, do, where, when, how likely", () => {
-    const detail = toWarningDetail(alert(), now);
+    const detail = toWarningDetail(
+      alert({ info: [info({ effective: "2026-09-24T18:00:00Z" })] }),
+      now
+    );
     expect(detail).toMatchObject({
       areas: ["St. George"],
       certainty: "Likely",
@@ -95,7 +247,8 @@ describe("toWarningDetail", () => {
       instruction: "Avoid crossing flooded roads.",
       whatToExpect: "Heavy showers tonight; 50 to 100 mm possible.",
     });
-    expect(detail?.starts).toMatch(ENDS_AST);
+    expect(detail?.starts).toMatch(LOCAL_TWO_PM);
+    expect(detail?.expectedFrom).toMatch(LOCAL_SIX_PM);
   });
 
   it("prefers the English info block", () => {

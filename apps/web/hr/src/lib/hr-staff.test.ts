@@ -32,7 +32,7 @@ const STAFF = {
   mailbox_ready: true,
   email_verified: true,
   employment_ready: true,
-  status: "active",
+  status: "ready",
   organisation_id: ORGANISATION_ID,
   account_active: true,
   registration_pending: false,
@@ -70,6 +70,24 @@ describe("loadOrganisationStaff", () => {
     // The schema fills defaults (staff_approval_ready), so match the fields sent.
     expect(load).toMatchObject({ ok: true, staff: [STAFF] });
     expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("keeps the employment status from the staff list response", async () => {
+    reply = () =>
+      HttpResponse.json([
+        { ...STAFF, employment_status: "TERMINATED" },
+        { ...STAFF, employment_status: "ACTIVE" },
+      ]);
+
+    expect(await loadOrganisationStaff("tok-1", ORGANISATION_ID)).toMatchObject(
+      {
+        ok: true,
+        staff: [
+          { employment_status: "TERMINATED" },
+          { employment_status: "ACTIVE" },
+        ],
+      }
+    );
   });
 
   it("reads every page so callers keep the full list", async () => {

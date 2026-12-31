@@ -27,6 +27,8 @@ from src.email import (
 from src.email_config import email_settings
 from src.notifications import dispatch
 
+pytestmark = pytest.mark.usefixtures("production_delivery")
+
 # Captured before conftest swaps send_email for a recorder.
 _real_send_email = email_module.send_email
 
@@ -350,7 +352,7 @@ def _row() -> Any:
         html=None,
         template=layout.CARD_TEMPLATE,
         props=layout.to_props(card),
-        status="queued",
+        status="pending",
         sent_at=None,
         last_error=None,
         next_retry_at=None,

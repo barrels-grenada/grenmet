@@ -31,9 +31,11 @@ path and the `arq.cron` keywords). `WorkerSettings` appends them to `functions`
 and `cron_jobs`; a module `__getattr__` keeps them reachable as
 `src.worker.main.<job>`. The worker's job names and schedules are identical
 before and after. Step 6 is in progress (checked 11 Dec 2026): every router is
-now mounted from a manifest (#2873 slice 4), while models, `register()` calls and
-the per-module database engines are still wired by hand in `src/database.py`,
-`alembic/env.py` and `src/main.py` (`src/domains.py` docstring). Amended by
+now mounted from a manifest (#2873 slice 4). Every `register()` call now comes
+from a manifest too (#2873), in no promised order except
+`NOTIFICATION_CATALOGUE_ORDER`; some models (`src/model_registry.py`) and the
+per-module database engines (`src/main.py`) are still listed by hand
+(`src/domains.py` docstring). Amended by
 [ADR-0072](0072-barrels-id-and-app-store.md) (manifests gain a personal-data entry);
 extended by [ADR-0077](0077-module-boundaries.md) and
 [ADR-0078](0078-barrels-platform-architecture.md).

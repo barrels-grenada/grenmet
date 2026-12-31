@@ -4,7 +4,7 @@ Acts for the organisation named in ``X-Barrels-Organisation``; the organisation
 needs the ``opslog`` entitlement and the caller the key each route names:
 
 - ``opslog.entries.read``: list logs, categories and entries, read an entry or a
-  shift handover;
+  shift handover, follow categories and subscribe to daily summaries;
 - ``opslog.entries.write``: write an entry, add a comment or a photo, mark or
   close an open item, make or acknowledge a shift handover;
 - ``opslog.entries.edit``: edit your own entry (its own key since #3424);
@@ -29,12 +29,14 @@ from src.organisations import grants, record_links
 from src.organisations.dependencies import OrgContext, require_org_permission
 from src.utils.pdf_response import pdf_response
 
-from . import attachments, handover, handover_pdf, service, summary
+from . import attachments, category_follow, handover, handover_pdf, service, summary
 from .models import OpsLogEntry, OpsLogEntrySource
 from .schemas import (
+    OpsLogActionConflict,
     OpsLogAttachmentCreate,
     OpsLogAttachmentPublic,
     OpsLogCategoryCreate,
+    OpsLogCategoryFollow,
     OpsLogCategoryList,
     OpsLogCategoryPublic,
     OpsLogCategoryUpdate,
@@ -76,6 +78,15 @@ OpsLogManager = Annotated[
 
 READ_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
 WRITE_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND, **CONFLICT}
+
+
+ACTION_ERRORS: dict[int | str, dict[str, Any]] = {
+    **WRITE_ERRORS,
+    409: {
+        "model": OpsLogActionConflict,
+        "description": "The action was changed since, is closed, or its log is archived",
+    },
+}
 
 
 async def _can_private(session: SessionDep, org: OrgContext) -> bool:
@@ -144,6 +155,7 @@ def _entry(
         created_at=entry.created_at,
         follow_up_at=entry.follow_up_at,
         follow_up_closed_at=entry.follow_up_closed_at,
+        updated_at=entry.updated_at,
     )
 
 
@@ -177,7 +189,12 @@ async def list_logs(
         session, organisation_id=org.organisation_id, include_archived=include_archived
     )
     return OpsLogList(
-        data=[OpsLogPublic.model_validate(r, from_attributes=True) for r in rows]
+        data=[OpsLogPublic.model_validate(r, from_attributes=True) for r in rows],
+        can_manage=await grants.has_org_permission(
+            session,
+            membership=org.membership,
+            permission_key="opslog.settings.manage",
+        ),
     )
 
 
@@ -246,10 +263,14 @@ async def list_categories(
         log_id=log_id,
         include_archived=include_archived,
     )
+    followed = await category_follow.followed(
+        session, category_ids=[row.id for row in rows], user_id=org.user.id
+    )
     return OpsLogCategoryList(
         data=[
             OpsLogCategoryPublic.model_validate(r, from_attributes=True) for r in rows
-        ]
+        ],
+        following=[row.id for row in rows if row.id in followed],
     )
 
 
@@ -299,6 +320,57 @@ async def update_category(
     )
     await session.commit()
     return OpsLogCategoryPublic.model_validate(category, from_attributes=True)
+
+
+@router.get(
+    "/org/categories/{category_id}/follow",
+    response_model=OpsLogCategoryFollow,
+    summary="Whether I follow this category",
+    description="Shows your choice for this category alone. Following a parent does not change it.",
+    operation_id="opslogGetCategoryFollow",
+    responses=READ_ERRORS,
+)
+async def get_category_follow(
+    *, session: SessionDep, org: OpsLogReader, category_id: str
+) -> object:
+    category = await service.get_category(
+        session, organisation_id=org.organisation_id, category_id=category_id
+    )
+    return OpsLogCategoryFollow(
+        following=await category_follow.is_following(
+            session, category_id=category.id, user_id=org.user.id
+        )
+    )
+
+
+@router.put(
+    "/org/categories/{category_id}/follow",
+    response_model=OpsLogCategoryFollow,
+    summary="Follow or stop following a category",
+    description=(
+        "Follow new entries in this category and its subcategories by bell and "
+        "email. Your own entries and private entries are left out. Repeating "
+        "the same choice changes nothing."
+    ),
+    operation_id="opslogSetCategoryFollow",
+    responses=WRITE_ERRORS,
+)
+async def set_category_follow(
+    *,
+    session: SessionDep,
+    org: OpsLogReader,
+    category_id: str,
+    payload: OpsLogCategoryFollow,
+) -> object:
+    await category_follow.set_following(
+        session,
+        organisation_id=org.organisation_id,
+        category_id=category_id,
+        user_id=org.user.id,
+        following=payload.following,
+    )
+    await session.commit()
+    return payload
 
 
 # --- entries ----------------------------------------------------------------------
@@ -561,10 +633,11 @@ async def set_summary_subscription(
     description=(
         "An open item is listed on every shift handover until it is closed. The "
         "entry's text does not change, so every edit rule allows this; archived "
-        "logs refuse. Repeating a call changes nothing."
+        "logs refuse. Repeating a call changes nothing. With `expected_updated_at`, a call that "
+        "would change an item somebody changed since is 409."
     ),
     operation_id="opslogSetEntryFollowUp",
-    responses=WRITE_ERRORS,
+    responses=ACTION_ERRORS,
 )
 async def set_follow_up(
     *,
@@ -580,6 +653,7 @@ async def set_follow_up(
         user=org.user,
         can_read_private=await _can_private(session, org),
         open_item=payload.open,
+        expected_updated_at=payload.expected_updated_at,
     )
     await session.commit()
     [public] = await _entries(session, org, [view])

@@ -1,5 +1,4 @@
 import { PageHeader } from "@/components/page-header";
-import { ImageryFrame } from "@/components/pages/imagery-frame";
 import { InfoTable } from "@/components/pages/info-table";
 import { PageSection } from "@/components/pages/page-section";
 import { PlaceholderNotice } from "@/components/pages/placeholder-notice";
@@ -17,13 +16,7 @@ export default function SigwxPage() {
         description="Significant weather across the region."
         title="Significant weather"
       />
-      <PlaceholderNotice product="The SIGWX charts on this page" />
-      <PageSection>
-        <ImageryFrame
-          caption="Regional significant weather chart — source not yet connected"
-          label="Significant weather charts will appear here once a source is connected."
-        />
-      </PageSection>
+      <PlaceholderNotice product="Significant weather charts" />
       <PageSection heading="Hazards shown">
         <InfoTable
           headers={["Hazard", "Why it matters"]}
@@ -56,10 +49,7 @@ export default function SigwxPage() {
         />
       </PageSection>
       <PageSection heading="Volcanic ash in this region">
-        <ImageryFrame
-          caption="Volcanic ash advisory area — source not yet connected"
-          label="Ash advisories will appear here once a source is connected."
-        />
+        <PlaceholderNotice compact product="Volcanic ash advisories" />
       </PageSection>
     </>
   );

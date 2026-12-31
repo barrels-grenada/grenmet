@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ShellEvent } from "@/lib/dash-navigation";
 import { DashShell } from "./dash-shell";
@@ -193,7 +193,17 @@ describe("DashShell viewer", () => {
     expect(screen.queryByText("Eugine G.")).toBeNull();
     expect(
       screen.getByRole("button", { name: RE_ACCOUNT_MENU })
-    ).toHaveAccessibleName(`Account menu for ${VIEWER}`);
+    ).toHaveAccessibleName(
+      `Account menu for AB ${VIEWER} Feel Free Promotions`
+    );
+  });
+
+  it("sends Support to the contact page", async () => {
+    shell();
+    fireEvent.click(screen.getByRole("button", { name: RE_ACCOUNT_MENU }));
+    expect(
+      await screen.findByRole("menuitem", { name: "Support" })
+    ).toHaveAttribute("href", "https://barrels.gd/contact/");
   });
 
   it("does not render a notifications bell", () => {

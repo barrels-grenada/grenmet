@@ -9,7 +9,6 @@ import type {
 } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import { Button } from "@barrelsgd/ui/components/ui/button";
-import { Checkbox } from "@barrelsgd/ui/components/ui/checkbox";
 import { Field, FieldLabel } from "@barrelsgd/ui/components/ui/field";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import {
@@ -37,8 +36,8 @@ import {
   saveShiftPattern,
   saveZone,
 } from "./api";
-import { InactiveBadge } from "./portal";
-import { ActiveCheckbox, SaveDialog } from "./save-dialog";
+import { ASK_FOR_BUILDING, InactiveBadge, NO_BUILDING } from "./portal";
+import { ActiveCheckbox, DialogCheckbox, SaveDialog } from "./save-dialog";
 
 /** Scheduled assignments for one zone and day, earliest shift first. */
 export function cellAssignments(
@@ -71,6 +70,7 @@ export function ShiftBoard({
   buildings,
   canManage,
   days,
+  hasBuilding,
   patterns,
   siteId,
   staff,
@@ -80,6 +80,8 @@ export function ShiftBoard({
   buildings: JanitorialBuilding[];
   canManage: boolean;
   days: string[];
+  /** False when no building at this airport is assigned to the reader. */
+  hasBuilding: boolean;
   patterns: JanitorialShiftPattern[];
   siteId: number;
   staff: JanitorialStaffMember[];
@@ -108,7 +110,7 @@ export function ShiftBoard({
   const canAssign =
     canManage &&
     patterns.some((pattern) => pattern.active) &&
-    staff.some((member) => member.active);
+    staff.some((member) => member.canRoster);
 
   async function onCancel(row: JanitorialShiftAssignment) {
     try {
@@ -120,6 +122,15 @@ export function ShiftBoard({
     }
   }
 
+  if (!hasBuilding) {
+    return (
+      <Panel title="Week roster">
+        <PanelEmpty>
+          {NO_BUILDING} at this airport. {ASK_FOR_BUILDING}
+        </PanelEmpty>
+      </Panel>
+    );
+  }
   return (
     <div className="space-y-4">
       <Panel
@@ -127,7 +138,11 @@ export function ShiftBoard({
         title="Week roster"
       >
         {activeZones.length === 0 ? (
-          <PanelEmpty>Add a zone below to start the roster.</PanelEmpty>
+          <PanelEmpty>
+            {canManage
+              ? "Add a zone below to start the roster."
+              : "No zones yet, so there is no roster."}
+          </PanelEmpty>
         ) : (
           <div className="overflow-x-auto">
             <Table className="min-w-[56rem] table-fixed">
@@ -177,7 +192,7 @@ export function ShiftBoard({
                                 {canManage ? (
                                   <button
                                     aria-label={`Cancel ${staffName(row.staffId)}, ${patternName(row.shiftPatternId)}, ${dayLabel(day)}`}
-                                    className="hover:bg-background focus-visible:ring-ring shrink-0 rounded-full p-0.5 outline-none focus-visible:ring-2"
+                                    className="hover:bg-background focus-visible:ring-ring grid size-6 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2 pointer-coarse:size-11"
                                     disabled={cancel.isPending}
                                     onClick={() => onCancel(row)}
                                     type="button"
@@ -326,7 +341,7 @@ export function ShiftBoard({
           day={editing.day}
           onClose={close}
           patterns={patterns.filter((pattern) => pattern.active)}
-          staff={staff.filter((member) => member.active)}
+          staff={staff.filter((member) => member.canRoster)}
           zone={editing.zone}
         />
       ) : null}
@@ -493,7 +508,7 @@ function ZoneDialog({
                       htmlFor={`${id}-a${area.id}`}
                       key={area.id}
                     >
-                      <Checkbox
+                      <DialogCheckbox
                         checked={areaIds.has(area.id)}
                         id={`${id}-a${area.id}`}
                         onCheckedChange={(value) =>

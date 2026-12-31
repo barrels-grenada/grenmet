@@ -1,6 +1,6 @@
 ---
 name: preview
-description: "Starts one web app on this machine for a live preview and reports the address to open: checks the environment, starts the local services the app needs, runs the app's dev server and confirms it answers. Use when the user wants to see a change live, says preview, show me, run it locally or open the app, or before a hands-on session on a web app."
+description: "Use when the user wants to see a change live, says preview, show me, run it locally or open the app, or before a hands-on session on a web app. Starts one web app on this machine for a live preview and reports the address to open: checks the environment, starts the local services the app needs, runs the app's dev server and confirms it answers."
 allowed-tools: Bash(.claude/skills/stack-doctor/scripts/check.sh), Bash(pnpm dev:web:*), Bash(pnpm dev:pwa:*)
 ---
 

@@ -15,7 +15,7 @@ export async function POST(
     Promise.resolve({ org }),
     followUpFormSchema,
     "entry",
-    (token, slug, input) => changeFollowUp(token, slug, id, input.change),
+    (token, slug, input) => changeFollowUp(token, slug, id, input),
     `/${encodeURIComponent(org)}/log/entries/${encodeURIComponent(id)}`
   );
 }

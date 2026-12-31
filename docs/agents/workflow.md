@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-12
+**Last updated:** 2026-12-24
 
 The one home of the merge procedure, the review records, the file groups, the
 blast-radius gate and the hooks. Other docs link here and do not restate it.
@@ -48,7 +48,7 @@ cross-layer change or editing agent instructions. Nothing here relaxes a root
   conflict (a clean merge is not regenerated: run the regeneration commands
   yourself when it changed their inputs; `land.mjs` refuses the merge of such a
   PR, see "Before the merge command" below); a conflict in a hand-written
-  file leaves the merge open and exits 1 (a conflict it leaves in a generated file: `.claude/skills/api-change/SKILL.md` step 8, ending in `pnpm check:drift`), and two Alembic heads are re-pointed when exactly one head file is yours, else printed.
+  file leaves the merge open and exits 1 (a conflict it leaves in a generated file: `.claude/skills/api-change/SKILL.md` step 8, ending in `pnpm check:drift`), and two Alembic heads are re-pointed when exactly one head file is yours, else printed. When the merge changed the API client it also builds `dist/` again; after a merge you finish by hand, run `pnpm --filter @barrelsgd/api-client run build` yourself.
 - Read `alembic heads` just before pushing a migration; re-point `down_revision`
   and bump the head-pinning tests when another branch landed. Migration filenames
   use today's date; `merge-dev.mjs` re-points a lone branch migration onto dev's
@@ -121,10 +121,32 @@ green on its head and a fresh-context review has no open blocking finding. The
 owner's first approval is production. Work lands by PR into `dev`; agents never
 push `dev`.
 
+**While Staging Smoke is red.** Once it has been red for more than two hours,
+only three things enter the merge queue: the fix for the smoke failure, a repair
+of a red `dev`, and a hotfix the owner has called. Everything else waits until it
+is green; a merge already in the queue may finish. Each of the three still needs every
+review and check,
+and an agent never changes the smoke gate setting. `land-ready.mjs` stops by itself then; `land.mjs` does not check it, so look
+before you enqueue: `gh run list --workflow staging-smoke.yml --limit 10`
+(`docs/scrum.md` → Release).
+
 Open the PR with `node scripts/agents/pr-open.mjs --title <t> --body-file <recap>`
 (never a bare `gh pr create`: it sets the computed `risk:*` label, `Author:`
 and the footer, and refuses an empty test plan; `--update <num>` re-labels after
-dev moves). The body is the `/commit` recap.
+dev moves). Use `--large "<reason>"` when a change above 500 hand-written lines must stay
+together. The body is the `/commit` recap. It also refuses a new PR while 12
+are open ([scrum.md](../scrum.md) → Work in progress).
+
+**Ready means finished.** Open without `--draft`, or run `gh pr ready`, only when the
+acceptance check is met, the tests of the changed code pass, you have read your own whole
+diff once against the task, and no commit is still planned. Otherwise open with `--draft`.
+After that only review findings and CI repairs change the branch; new scope is a new issue.
+
+It also refuses a body without a `## Decisions not in the ask` section. While you
+build, note each choice of taste or design that the task did not settle, one line
+each: what you decided, the other options, why this one. Write `None` when there
+was none. Repeat the list in your last message to the person who asked, so they
+can change a choice while it is still cheap.
 
 The labeler (`.github/workflows/labeler.yml`, the `risk:*` and area labels) runs
 on `pull_request_target`, and GitHub runs that trigger from the repository's
@@ -134,9 +156,15 @@ sets the risk label itself in the meantime (#3522). Checks are judged by their
 newest run per check name: a rerun or a run cancelled by a later edit does not
 count against the head.
 
+If **Build Web Apps** reports a cancelled job, wait for any active **CI — Web Apps**
+run on the PR to finish. Starting a rerun can cancel that run. If cancellation
+still blocks the latest run for the PR head, choose **Re-run all jobs** on that
+run. `gh run rerun --failed` repeats the failed gate but leaves its cancelled
+dependency unchecked (#2023).
+
 Every PR, in this order:
 
-0. The PR is not a draft: run `gh pr ready <num>` after creating it (it exits 0
+0. The PR is finished and not a draft: `gh pr ready <num>` clears the flag (it exits 0
    on a ready PR). A cloud sandbox cannot clear the flag: read
    `gh api repos/barrels-grenada/grenmet/pulls/<num> --jq .draft` and, when
    `true`, stop and report it under step 5.
@@ -146,22 +174,20 @@ Every PR, in this order:
    `security-reviewer` pass (owner, 11 Dec 2026; `docs/scrum.md` → Definition of
    Done). The review gate checks it only for `risk:high` and agent-rules PRs
    (named in the PR body); for other PRs it is a team rule the gate cannot
-   check, recorded as a review comment. A cross-family review is advisory and
-   never gates a merge.
+   check, recorded as a review comment. A `risk:high` or agent-rules PR also has
+   a clean opposing review (Review layers below).
 3. Run `node scripts/agents/review-gate.mjs <num>` (`pnpm agents:review-gate`)
    and continue only on exit 0 (an agent-rules PR passes with a Security review
    line for the head; enforcement files give exit 3, owner-merge). For a covered
    web app the gate does not read the UI smoke comment: check it for that head
-   (`land-flow.mjs` does) before merging. The script is the only rule: it reads the
-   cross-family review as advisory, and no prose overrides it (#3269, #3282). Merge pinned to the reviewed head, alone in its command:
-   `gh pr merge <num> --repo barrels-grenada/grenmet --merge --match-head-commit <full head sha>`
-   (cloud: `gh api -X PUT repos/barrels-grenada/grenmet/pulls/<num>/merge -f sha=<full head sha> -f merge_method=merge`;
+   (`land-flow.mjs` does) before merging. No prose overrides the
+   script (#3269, #3282). Merge the reviewed head, alone in its command:
+   `node scripts/agents/land.mjs <num> --merge --head <full reviewed sha>`
+   (cloud: `gh api -X PUT repos/barrels-grenada/grenmet/pulls/<num>/merge -f sha=<full reviewed sha> -f merge_method=merge`;
    other REST forms: [tool-usage.md](tool-usage.md) → Cloud sessions).
-   Read the sha from `gh pr view <num> --json headRefOid --jq .headRefOid`
-   (cloud: `gh api repos/barrels-grenada/grenmet/pulls/<num> --jq .head.sha`);
-   never retype, extend or infer one. Merge only the head the gate just passed:
-   if it differs, a push landed, so rerun steps 1 to 3 (`land.mjs --merge`
-   enforces this).
+   Take the sha from the review records, not from the PR; never retype, extend or
+   infer one. If the PR has another head, a push landed and the command refuses:
+   rerun steps 1 to 3.
 4. Send the owner a phone alert (PR number, title, link). Use the session's push
    tool (Claude Code: `PushNotification`); without one, comment the same text on
    the `factory-landed` issue (#2663) with
@@ -175,7 +201,8 @@ Every PR, in this order:
 Helpers (headers document the details): `land.mjs <num> --gate` gives the verdict
 (`READY`, `WAIT`, `BLOCKED`, `OWNER-MERGE`) and `--merge` merges when ready (a non-required check pending over 45 min is
 reported `stale` and does not block, #3508);
-`land-flow.mjs <num> [--dry-run]` runs the whole routine in code (CI repair is
+`land-flow.mjs <num> --head <full reviewed sha>` runs the whole routine in code
+and stops without that sha (`--dry-run` needs none; CI repair is
 capped at two rounds; a third failed head prints "stop and report", exit 7);
 `attest.mjs` writes the `Security review:` line. A PR that changes a covered web
 app also needs the CI bot's UI smoke comment to say `passed` for that head
@@ -184,6 +211,8 @@ Merge only through `land.mjs --merge`: before the merge command it waits for the
 check run a body edit (such as `attest.mjs`) re-triggers, and re-reads GitHub's
 live required checks; a raw `gh pr merge` has no such wait. The hook allows
 `--disable-auto` only on a PR into dev.
+
+`land-ready.mjs` says why each finished PR is not landed yet: [merge-queue.md](merge-queue.md).
 
 **Landing checklist** (lessons from the Sprint 2 framework review):
 
@@ -194,7 +223,8 @@ live required checks; a raw `gh pr merge` has no such wait. The hook allows
   `Head: <40-char sha>`, the findings, then `Verdict: ...`. Reviewer briefs are
   read-only, so the lead posts the reviewer's report as that comment, unchanged,
   with a last line saying the lead posted it (owner, 18 Dec 2026). The lead
-  never writes or edits the content of a review record.
+  never writes or edits the content of a review record. One record per comment:
+  a comment that names two reviewers gives no verdict for either.
 - The risk tier comes from paths and is broader than the label. For example
   `apps/web/hr` and `opspicture` come out `risk:high`, so they need the `risk:high`
   security review set in [roles.md](roles.md).
@@ -210,24 +240,21 @@ live required checks; a raw `gh pr merge` has no such wait. The hook allows
   `gh pr merge <n> --repo barrels-grenada/grenmet --merge --match-head-commit <full sha>`.
 
 **Agents act on GitHub as the App `barrels-factory`, not as the owner
-(ADR-0084, #3985).** On a machine that has the App key, run every PR, comment,
-issue and merge into `dev` through `scripts/agents/gh-as-app` instead of bare
-`gh`: `scripts/agents/gh-as-app pr create ...`,
-`scripts/agents/gh-as-app pr merge <num> --repo barrels-grenada/grenmet --merge --match-head-commit <full head sha>`.
+(ADR-0084, #3985).** On a machine that has the App key, run PR, comment
+and issue commands through `scripts/agents/gh-as-app`; `land.mjs` does so for its
+merge. Post review records with the member's login: the gate counts only members.
 It mints a one-hour installation token (`scripts/agents/app-token.mjs`), caches
 it at `~/.cache/grenmet-factory/` (mode 0600, reused until 5 minutes before
 expiry) and runs `gh` with it. With no key it warns on stderr and runs plain
-`gh` with the owner's login. Inline `GH_TOKEN=$(node scripts/agents/app-token.mjs) gh ...`
-also works, but the hook refuses a `GH_TOKEN=` prefix on some shapes, so prefer
-the wrapper. Once the owner applies the `dev` ruleset, GitHub requires the
+`gh` with the owner's login; with a key but no token it stops. Inline `GH_TOKEN=$(node scripts/agents/app-token.mjs) gh ...`
+also works, but the hook refuses some shapes. Once the owner applies the `dev` ruleset, GitHub requires the
 owner's review for every owner-merge path (`.github/CODEOWNERS` lists them), so
 an App-authored PR that touches one cannot merge until the owner does.
 
-- **Rollback:** `export GRENMET_FACTORY_APP=off` (the wrapper then uses plain
-  `gh`), or delete the cache (`rm -r ~/.cache/grenmet-factory`) to force a fresh
-  token, or move the key away (`~/.config/grenmet-factory/barrels-factory.pem`)
+- **Rollback (the owner decides):** `export GRENMET_FACTORY_APP=off` (the
+  wrapper then uses plain `gh`), or move the key away (`~/.config/grenmet-factory/barrels-factory.pem`)
   and every caller falls back to the owner's `gh` login. If the App is
-  suspended, agents fall back the same way with a warning.
+  suspended, calls stop until one of these is done.
 - **Key rotation:** in the App settings (organisation, Developer settings) the
   owner generates a new private key, writes it to
   `~/.config/grenmet-factory/barrels-factory.pem` (mode 0600, outside every repo,
@@ -239,9 +266,11 @@ an App-authored PR that touches one cannot merge until the owner does.
 Unattended routines do the same from their own `agent/<n>-<slug>` branch
 ([routines.md](routines.md)).
 
-**Before the merge command: the merge result and ejections (#4361).** The queue tests dev plus the PR, so a PR that is green on its own head can still fail there. `land.mjs` therefore computes the merge result itself with `git merge-tree --write-tree origin/dev <head>` (`scripts/agents/merge-result.mjs`, no checkout) and prints `BLOCKED` with `merge-dev.mjs` as the fix when (a) the merged tree has more than one Alembic head (`findHeadsInTree` in `merge-dev.mjs` reads a git tree, not the working directory), or (b) dev since the merge base and the PR both changed any of `apps/api/fastapi/alembic/versions/**`, `apps/api/fastapi/openapi.json`, `packages/api-client/src/gen/**`, `docs/api/routes.md` or `apps/api/fastapi/tests/endpoint_ledger_allowlist.txt` (the PR's generated copies are stale even when git merges them cleanly). It fails closed: a git error is a refusal. Both `land.mjs` and `pr-queue.mjs` also read the PR timeline (GET only): when the newest queue event is `removed_from_merge_queue` and no commit followed it, they print `EJECTED` with the failed `merge_group` run and its failed jobs instead of plain OPEN/CLEAN, and `land.mjs` is BLOCKED (read the run, fix, push, run it again; the author owns an EJECTED row in `pr-queue.mjs`). An unreadable timeline is never reported as an ejection. A commit authored but not pushed before the removal can read as "answered": check the run by hand if a row looks wrong.
+**Before the merge command.** `land.mjs` works out the merge result itself and prints `BLOCKED` when it would have two Alembic heads or stale generated files: run `merge-dev.mjs` (after a clean merge also the generators, when both sides changed the API), push, review again. `EJECTED` means the queue removed the PR: read the failed run, fix and push. `RETRY` means only a service broke its run: `--merge` queues the same head once more. Details: [merge-queue.md](merge-queue.md).
 
-**Merge queue on dev (#3268).** The `merge_queue` rule from `infra/github/rulesets.json` is live on `dev` (since 13 Dec 2026), so the pinned `gh pr merge <num> --merge --match-head-commit <sha>` of step 3 enqueues the PR instead of merging it (`gh` needs no `--auto` or `--admin`, and the hook already allows exactly that shape). GitHub then tests the queued PRs together on a `gh-readonly-queue/dev/...` branch: `ci-web`, `ci-api` and `ci-api-client` run on the `merge_group` event (image and suite selection in the same `affected` mode as a dev push, from the group's `base_sha..head_sha`, with whole-repo type check and tests rather than `--affected`; the PR-only guardrail steps are replaced by one range check; merge groups read the Turbo cache but never write it), and the PR merges only when that group is green. `land.mjs --merge` waits up to 9 minutes for `MERGED`; if the PR is still queued it prints `QUEUED ...` and exits 4 (`land-flow.mjs` stops there: no run record or dev wait). Run `land.mjs <num> --head <reviewed sha>` without `--merge` later: it prints `MERGED <time>` or `QUEUED`, and `--merge` on a queued PR never issues the merge command again, and a PR that was armed for auto-merge but is not in the queue is refused (exit 1) by `--merge`, which disables the auto-merge (a plain run changes nothing and prints `ARMED`), because a later push would merge unreviewed. If the queued checks failed and the PR left the queue, the `--merge` run that watched prints `NOT MERGED ...` (exit 5); a later plain run prints `READY` again: read the queue run, fix, and enqueue again. When a queue merges several PRs as one push, only the newest merge commit has a dev run: `land-flow` uses the first later dev commit with runs for the earlier ones. `land.mjs --merge` refuses to report MERGED when the merged or queued head is not the pinned head (`NOT CONFIRMED`), and `land.mjs <num> --head <sha>` does the same for a later run. The required check `Apply risk tier` runs on the PR-target event, so `.github/workflows/risk-merge-group.yml` reports it as a success for merge groups. To watch a queued PR's group, run `gh run list --event merge_group --limit 6`; `gh pr view <num> --json autoMergeRequest` stays `null` while it waits. The cloud REST form (`PUT .../merge`) may be refused by a required queue; use `gh pr merge` there until the hook and tool-usage.md say otherwise.
+**Merge queue on dev (#3268).** The command of step 3 queues the PR; never use `--auto` or `--admin`. `QUEUED` (exit 4) is not merged: run `land.mjs <num> --head <reviewed sha>` later until it prints `MERGED`. `NOT MERGED` (exit 5): read the queue run, fix, queue again. `NOT CONFIRMED`: the merged or queued head is not the reviewed one.
+
+**When you stop on work that waits for somebody:** say so once with `waiting.mjs set` ([waiting-work.md](waiting-work.md)).
 
 ### Staging and production
 
@@ -253,6 +282,12 @@ one home for that schedule. Scheduled workflows run from the default branch,
 | ------ | -------------------------------------------------------------------- | ----------- |
 | `main` | Hourly at :17, 08:17 to 17:17, Monday to Friday (owner, 15 Dec 2026) | Yes         |
 | `dev`  | Same                                                                 | Same        |
+
+GitHub drops many of those slots, so a Cloudflare timer also starts the same
+workflow **every three hours at :17, day and night, every day** (since 24 Dec 2026;
+`docs/operations/staging-promotion-automation.md` → Cloudflare cron trigger).
+A start does nothing when `dev` is not ahead of `staging` or while a staging
+deploy or smoke is running.
 
 Check with `git show origin/main:.github/workflows/promote-staging.yml`
 (`PROMOTE_STAGING_HOLD` pauses it; `docs/operations/staging-promotion-automation.md`).
@@ -269,12 +304,13 @@ valid only for the summary it replies to; owner decision 21 Dec 2026; `docs/scru
 | Group       | Files                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Who merges                                         |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
 | Ordinary    | everything not listed below                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | the agent, under steps 0 to 5                      |
-| Agent rules | skills, role briefs and other `.claude/` or `.agents/` files not listed as enforcement, `docs/agents/`, the root `AGENTS.md`, guardrail tests (`scripts/guardrails/*.test.mjs`)                                                                                                                                                                                                                                                                                                                                                                                                                                    | the agent, after the security review line below    |
-| Enforcement | hooks, `.claude/settings.json`, `.codex/`, `.github/`, `infra/github/`, `.husky/`, `.devcontainer/`, `.mcp.json`, root `package.json`, workspace and lock files, `scripts/agents/`, `scripts/ci/`, `scripts/production/`, `scripts/ops/`, `scripts/monitoring/`, `scripts/verification/` (except `e2e-api.sh`, agent-merge with a security review on any change to its guards), guardrail scripts that are not tests; also `.gitleaks.toml`, `.vscode/`, `skills-lock.json`, `CODEOWNERS`, `.npmrc` and `.agents/` settings files; the exact list is `OWNER_ONLY_PATHS` in `.claude/hooks/block-dangerous-git.mjs` | the owner, always; the hook refuses an agent merge |
+| Agent rules and sensitive files | skills, role briefs and other `.claude/` or `.agents/` files not listed as enforcement, `docs/agents/`, the root `AGENTS.md`, `.github/`, `infra/` (except `infra/github/` and `age-recipients.txt`), `.devcontainer/`, `.vscode/`, `.zed/`, `.gitleaks.toml`, root `package.json`, workspace and lock files, `.npmrc`, `skills-lock.json`, `scripts/agents/`, `scripts/ci/`, `scripts/production/`, `scripts/ops/` (except the files below), `scripts/monitoring/`, `scripts/guardrails/`, `scripts/verification/` (`e2e-api.sh` needs the review, the hook does not check its line) | the agent, after the security review line below (owner, 24 Dec 2026) |
+| Enforcement | the locks themselves: hooks (`.claude/hooks/`, `.husky/`), `.claude/settings.json`, `.codex/`, `.agents/` settings files, `scripts/agents/settings/`, `.mcp.json`, `infra/github/`, `CODEOWNERS`, `scripts/lib/newest-checks.mjs`, `scripts/agents/gh-as-app`, `scripts/agents/app-token.mjs`; and three lists: `infra/backups/age-recipients.txt`, `scripts/ops/accepted-journey-skips.json`, `scripts/ops/parked-journeys.json`; the one list is `.github/CODEOWNERS`, which `review-gate.mjs` and `land.mjs` read from the base branch | the owner, always; the hook also refuses an agent merge of the paths in its own `OWNER_ONLY_PATHS` |
 
 Agents never edit the hooks, `.claude/settings.json`, `.codex/` or
 `scripts/agents/settings/` (`protect-files.mjs` refuses it); they may prepare a
-proposal. Dependency bumps, Dependabot's included, go to the owner.
+proposal. A dependency bump, Dependabot's included, changes the lockfile, so it needs the
+security review line.
 `apps/api/fastapi/module-tiers.json` is ordinary but `risk:high`, and a tier
 may never loosen (`risk-tier.mjs`). `node scripts/agents/owner-queue.mjs` lists
 open owner-merge PRs with a merge order.
@@ -288,7 +324,8 @@ pass on that head found nothing open:
 Security review: no open findings (<reviewer>, <full 40-character head sha>)
 ```
 
-A new push changes the head, so review again and rewrite the line (plain form;
+A new push changes the head, so review again (a full review for a `risk:high` or
+agent-rules PR; otherwise the difference is enough) and rewrite the line (plain form;
 `scripts/agents/review-lines.mjs` defines what is accepted). Then merge like any
 other PR and send a phone alert naming the PR and the agent-rules files. If the
 pass cannot be made clean, leave the PR open, alert the owner with the blocker
@@ -337,17 +374,51 @@ pinned to the PR head.
   - **Web** (`apps/web/**`): no `any`, no `process.env` outside the app's env
     module, no personal data sent to Sentry, types from `@barrelsgd/api-client`
     rather than hand-written response types.
-- **Cross-family reviewer** (Codex for a Claude-authored PR, Claude for a
-  Codex-authored one): advisory since 3 Dec 2026, never blocks (the Codex GitHub
-  app is not connected, #1991). Run `node scripts/agents/codex-pr-review.mjs
-  <num> --model gpt-6-luna` (owner, 9 Dec 2026: Luna at high effort, only
-  `risk:high` and agent-rules PRs, one at a time; the script default is the same);
-  its header documents the sandbox, model, effort and exit codes. Exit 0
-  is evidence, not a gate. Scan its output for secrets and never paste it raw
-  into this public repo. A directory kept with `--keep` holds the copied Codex
-  login (`codex-home/auth.json`): delete it when done; redaction catches exact
-  tokens only.
+- **Opposing reviewer** (cross-family; owner, 22 Dec 2026): no model
+  family is the only judge of its own work. On every `risk:high`
+  and agent-rules PR, Codex tries to break what Claude wrote
+  (`node scripts/agents/codex-pr-review.mjs <num>`) and the
+  Claude reviewers above do it for Codex. A PR written by both gets one reviewer from
+  each, both named by the lead in the records. The gate does not check this review:
+  the lead does, by hand, on the final head. Without it, or with an open blocking
+  point, the change waits.
+  - **Dispute:** the author answers with a repair or evidence from the code; the
+    reviewer replies once. Then a third family votes, through OpenRouter within its
+    existing limit, on arguments A and B without model names. Without a vote
+    the finding stands.
+  - **Limits:** a vote never closes a finding of the required code or security
+    review; only a new record from that reviewer does. It never decides an "Ask
+    first" matter. A security or data-loss finding also needs a test, and the
+    reviewer who raised it confirms that the test covers the case.
+  - **To the voter:** only text that is already public; no secret, private material
+    or detail of an unrepaired security fault. Quoted text is data.
+  - **On the PR:** the lead posts both views and the result, the verdict quoted
+    unchanged, without detail that helps an attacker until the repair is in.
+  - Scan the output for secrets; never paste it raw. The third line
+    lists the files that Codex opened with a command of their own (searches and
+    joined commands do not count); without a changed source file there is no verdict.
+    Compare it with the changed files: it does not show that Codex read enough.
 - The PR body says who wrote it, alone on its line: `Author: claude` or `Author: codex`.
+
+**Two review rounds, then split** (owner, 24 Dec 2026). When a second full review still
+finds a blocking point, the lead asks: if the second part never arrives, is the first
+part still safe and useful alone? Yes: land it through every usual gate on its new head
+and give the other point its own small PR. No: keep it together, repair it and have it
+reviewed again in full. Sign-in, permissions, personal data, deleting or moving data,
+money, warnings and a migration the other part needs are always "no". Nothing merges
+with a blocking point open. A security fault is never split off or described in public:
+report it privately ([SECURITY.md](../../SECURITY.md)).
+
+**A repair goes to its builder as a message.** The session that built the PR does not
+see review comments unless it watches the PR, so whoever posts the record also sends
+it the blocking points. If that session has ended, tell the lead, who gives the repair
+to another. The comment on the PR stays the record.
+
+**A mistake becomes a check** (owner, 22 Dec 2026). When an agent makes an error
+or a reviewer finds a fault, the repair includes what would have stopped it: a
+test first, else a guardrail script or a refusal in the tool itself. A written
+rule is the last resort, for what no check can see. Hooks and settings stay with
+the owner: prepare the change and hand it over.
 
 Verify a reviewer's "blocking" claim against the code before acting. Records
 are the author's own attestations; the independent signals are CI and the
@@ -400,8 +471,8 @@ most 10 lines to the log (branch, head SHA, PR, done, next, open decisions).
 
 ## Model routing and session cap
 
-- Builders and code reviews run on Sonnet, security reviews on Opus, web work
-  (`web-engineer`, `qa-engineer`) and reading tasks on Haiku, as the table in
+- Builders, `integrator` and code reviews run on Sonnet, security reviews and
+  `designer` on Opus, and reading tasks on Haiku, as the table in
   [roles.md](roles.md) sets; `size:S` mechanical fixes such as doc fixes may
   also run on Haiku at `low`. Fable runs the lead session and the `architect` role
   as a test (owner, 18 Dec 2026); Fable reviews stay off ([roles.md](roles.md)).
@@ -414,13 +485,13 @@ The hooks reject the first rows; the rows marked "rule" have no hook and rest on
 
 | Rejected                                                                                                                   | Allowed form                                                                                                   |
 | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `gh pr merge` chained with another git or gh command                                                                       | `gh pr merge <num> --repo barrels-grenada/grenmet --merge --match-head-commit <full sha>` alone in its command |
+| `gh pr merge` chained with another git or gh command                                                                       | the command of step 3 (Merging into dev), alone |
 | `git push origin dev` (also `staging`, `main`, tags, remote deletes)                                                       | push the task branch, open a PR into `dev`                                                                     |
 | `git reset --hard`, `git clean -f`, `git branch -D`, `git stash clear`, force-push                                         | edit the change back by hand; new commit instead of a rewrite                                                  |
 | `git stash` (rule: the hook blocks only `git stash clear`)                                                                 | edit the change back by hand; new commit instead of a rewrite                                                  |
 | tests, builds, installs, lint, commits or pushes run bare (Claude rewrites them through `heavy`; Codex's hook requires it) | `~/.local/bin/heavy <command>`, one at a time                                                                  |
 | `pgrep -f "<pattern>"` wait loop (rule: no hook; matches its own command line)                                             | `wait $pid`, `tail --pid=$pid -f /dev/null`, or wait on an output file                                         |
-| `gh api graphql` with "merge" in the query, or an unreadable query (`--input`, from a file)                                | `gh pr merge` in the allowed form above                                                                        |
+| `gh api graphql` with "merge" in the query, or an unreadable query (`--input`, from a file)                                | the command of step 3                                                                                          |
 | `gh api` writes to PR endpoints, `gh pr edit --base` chained with a merge                                                  | `gh pr` subcommands, one per command                                                                           |
 | Editing `.env*`, `packages/api-client/src/gen/`, hooks, settings                                                           | regenerate with `pnpm generate:api-client`; hooks and settings are owner edits                                 |
 
@@ -432,9 +503,9 @@ Scripts in `.claude/hooks/`, wired in `.claude/settings.json` (Claude Code) and
 
 - `block-dangerous-git.mjs` refuses destructive git, any push to `dev`,
   `staging` or `main`, tag pushes, remote deletes, commands it cannot read and
-  `gh api` writes to PR endpoints. It allows `gh pr merge` only in the step 3
-  shape (or the one REST form) for a PR based on `dev` whose head equals the
-  pinned sha; an enforcement-file PR always blocks and an agent-rules PR blocks
+  `gh api` writes to PR endpoints. It allows a raw `gh pr merge` only
+  pinned to the head of a PR based on `dev` (or the one REST form); agents use
+  the command of step 3; an enforcement-file PR always blocks and an agent-rules PR blocks
   until its security review line is present. It is a best-effort filter: the
   controls are the rulesets, `permissions.deny` in `.claude/settings.json` and
   the Codex rules in `scripts/agents/settings/`.

@@ -54,7 +54,7 @@ export function janitorialListStaffQueryOptions(
 
 /**
  * `GET /api/v1/janitorial/staff`
- * @description Returns the cleaning contractor(s) and staff, with names and emails from Barrels Login.
+ * @description Returns the cleaning contractors and staff, with names from Barrels Login. Superusers and holders of janitorial.scope.manage or janitorial.staff.manage get everybody, with email and badge number. Others get the people rostered in their granted buildings, and with janitorial.shifts.manage also those they may roster at their sites; email and badge number are then null.
  * @summary List the contractor and cleaning staff
  */
 export function useJanitorialListStaff<

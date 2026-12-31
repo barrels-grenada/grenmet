@@ -2,6 +2,7 @@ import type { CapAlertPublicView } from "@barrelsgd/api-client";
 import { describe, expect, it } from "vitest";
 import type { AlertView } from "@/lib/alerts";
 import {
+  bannerLevel,
   formatClock,
   formatUpdated,
   freshness,
@@ -55,6 +56,231 @@ describe("toAlertView", () => {
   });
 });
 
+describe("a warning with two areas that end at different times", () => {
+  const ends = (hour: number) => `2026-10-18T${hour}:00:00Z`;
+  const both = () => {
+    const [weaker] = alert("a", { expires: ends(16), severity: "Moderate" })
+      .info as object[];
+    const [stronger] = alert("a", {
+      areas: [{ area_desc: "Carriacou" }],
+      expires: ends(18),
+      sequence: 1,
+      severity: "Extreme",
+    }).info as object[];
+    return alert("a", {}, { info: [weaker, stronger] });
+  };
+
+  it("shows the stronger one while both run, and after the weaker one has ended", () => {
+    for (const hour of [14, 17]) {
+      const { actual } = splitActive([both()], new Date(ends(hour)));
+      expect(actual.map((view) => [view.severity, view.areas])).toEqual([
+        ["Extreme", ["Carriacou"]],
+      ]);
+    }
+  });
+
+  it("is over when the last one has ended", () => {
+    expect(splitActive([both()], new Date(ends(18))).actual).toEqual([]);
+  });
+
+  it("names the other one, so nobody takes one level for all areas", () => {
+    const [view] = splitActive([both()], NOW).actual;
+    expect(view?.others.map((part) => [part.level, part.areas])).toEqual([
+      ["be-aware", ["Grenada"]],
+    ]);
+  });
+});
+
+describe("a warning that starts later", () => {
+  const tonight = alert("a", {
+    effective: "2026-10-18T22:00:00Z",
+    expires: "2026-10-19T04:00:00Z",
+    id: "tonight",
+    severity: "Extreme",
+  });
+
+  it("is not active and gives no level before its start", () => {
+    const { actual } = splitActive([tonight], NOW);
+    expect(actual).toEqual([]);
+    expect(overallLevel(actual)).toBe("none");
+    const begun = splitActive([tonight], new Date("2026-10-18T22:00:00Z"));
+    expect(begun.actual).toHaveLength(1);
+    expect(begun.later).toEqual([]);
+  });
+
+  it("is named beside the active ones, the next one to start first", () => {
+    const tomorrow = alert("b", { effective: "2026-10-19T10:00:00Z" });
+    const split = splitActive([tomorrow, tonight, alert("now")], NOW);
+    expect(split.actual.map((view) => view.identifier)).toEqual(["now"]);
+    expect(
+      split.later.map((view) => [view.identifier, view.startsLater])
+    ).toEqual([
+      ["a", true],
+      ["b", true],
+    ]);
+  });
+
+  it("is never told as no active alerts", () => {
+    const tomorrow = alert("b", { effective: "2026-10-19T10:00:00Z" });
+    expect(statusLine(splitActive([tonight], NOW))).toBe(
+      "1 alert starts later"
+    );
+    expect(statusLine(splitActive([tonight, tomorrow], NOW))).toBe(
+      "2 alerts start later"
+    );
+  });
+
+  it("is not named once it is cancelled, over or practice", () => {
+    const { later } = splitActive(
+      [
+        { ...tonight, lifecycle_state: "CANCELLED" },
+        { ...tonight, msg_type: "Cancel" },
+        { ...tonight, replaced_by_identifier: "new" },
+        { ...tonight, status: "Exercise" },
+      ],
+      NOW
+    );
+    expect(later).toEqual([]);
+  });
+
+  it("has a page that says so", () => {
+    expect(toAlertView(tonight, NOW)).toMatchObject({
+      severity: "Extreme",
+      startsLater: true,
+    });
+  });
+
+  it("waits for its start as well when it is an Update", () => {
+    const { actual, later } = splitActive(
+      [
+        {
+          ...tonight,
+          msg_type: "Update",
+          references: [
+            {
+              id: "r",
+              identifier: "replaced",
+              sender: "s",
+              sent: tonight.sent,
+              sequence: 0,
+            },
+          ],
+        },
+      ],
+      NOW
+    );
+    expect(actual).toEqual([]);
+    expect(later).toHaveLength(1);
+  });
+
+  it("does not raise the level of a part that is in effect", () => {
+    const both = alert(
+      "a",
+      {},
+      {
+        info: [
+          ...(alert("a", { expires: "2026-10-18T20:00:00Z" }).info ?? []),
+          ...(tonight.info ?? []),
+        ],
+      }
+    );
+    const [view] = splitActive([both], NOW).actual;
+    expect(view?.severity).toBe("Moderate");
+    expect(view?.others.map((part) => part.level)).toEqual(["take-action"]);
+  });
+
+  /** One warning: this part now, the red one tonight. */
+  const nowAndTonight = (info: Record<string, unknown>) => ({
+    ...tonight,
+    info: [...(alert("a", info).info ?? []), ...(tonight.info ?? [])],
+  });
+
+  it("is named when another part of the same alert is in effect, and counts once", () => {
+    const split = splitActive([nowAndTonight({})], NOW);
+    expect(split.actual.map((view) => view.level)).toEqual(["be-aware"]);
+    expect(
+      split.later.map((view) => [view.level, view.effective, view.startsLater])
+    ).toEqual([["take-action", "2026-10-18T22:00:00Z", true]]);
+    expect(statusLine(split)).toBe("Be aware · 1 active");
+    expect(bannerLevel(split)).toBe("be-aware");
+  });
+
+  it("is told by its first part to start, by the most severe only between equal starts", () => {
+    const part = (hour: number, severity: string, extra = {}) =>
+      alert("a", {
+        effective: `2026-10-18T${hour}:00:00Z`,
+        expires: "2026-10-19T04:00:00Z",
+        severity,
+        ...extra,
+      }).info ?? [];
+    const clear = part(15, "Extreme", { response_types: ["AllClear"] });
+    const soon = part(16, "Moderate");
+    const [red, mild] = [part(22, "Extreme"), part(22, "Moderate")];
+    for (const [info, level, hour] of [
+      [[...soon, ...red], "be-aware", 16],
+      [[...red, ...soon], "be-aware", 16],
+      [[...clear, ...red, ...soon], "be-aware", 16],
+      [[...mild, ...red], "take-action", 22],
+    ] as const) {
+      const { later } = splitActive([{ ...tonight, info: [...info] }], NOW);
+      expect(later.map((view) => [view.level, view.effective])).toEqual([
+        [level, `2026-10-18T${hour}:00:00Z`],
+      ]);
+    }
+  });
+
+  it("is never hidden by an All Clear that is in effect", () => {
+    const clear = { response_types: ["AllClear"], severity: "Extreme" };
+    for (const alerts of [
+      [nowAndTonight(clear)],
+      [alert("clear", clear), tonight],
+    ]) {
+      const split = splitActive(alerts, NOW);
+      expect(split.later).toHaveLength(1);
+      expect(statusLine(split)).toBe("1 alert starts later");
+      expect(bannerLevel(split)).toBe("unknown");
+    }
+  });
+
+  it("is not counted when it is an All Clear, but stays in the list", () => {
+    const clear = {
+      ...tonight,
+      identifier: "clear",
+      info: tonight.info?.map((part) => ({
+        ...part,
+        response_types: ["AllClear" as const],
+      })),
+    };
+    const alone = splitActive([clear], NOW);
+    expect(alone.later.map((view) => view.level)).toEqual(["all-clear"]);
+    expect(statusLine(alone)).toBe("No active alerts");
+    expect(bannerLevel(alone)).toBe("none");
+    const both = splitActive([clear, tonight], NOW);
+    expect(statusLine(both)).toBe("1 alert starts later");
+    expect(bannerLevel(both)).toBe("unknown");
+  });
+
+  it("is not named beside a warning in effect when it is only an All Clear", () => {
+    const split = splitActive(
+      [
+        {
+          ...tonight,
+          info: [
+            ...(alert("a").info ?? []),
+            ...(alert("a", {
+              effective: "2026-10-18T22:00:00Z",
+              response_types: ["AllClear"],
+            }).info ?? []),
+          ],
+        },
+      ],
+      NOW
+    );
+    expect(split.actual).toHaveLength(1);
+    expect(split.later).toEqual([]);
+  });
+});
+
 describe("severity ordering", () => {
   it("puts the most severe, then most urgent, then newest first", () => {
     const views = [
@@ -76,19 +302,19 @@ describe("severity ordering", () => {
   });
 
   it("lets the worst alert set the overall level", () => {
-    const { actual } = splitActive(
+    const split = splitActive(
       [alert("a", { severity: "Minor" }), alert("b", { severity: "Severe" })],
       NOW
     );
-    expect(overallLevel(actual)).toBe("be-prepared");
-    expect(statusLine(actual)).toBe("Be prepared · 2 active");
-    expect(statusLine([])).toBe("No active alerts");
+    expect(overallLevel(split.actual)).toBe("be-prepared");
+    expect(statusLine(split)).toBe("Be prepared · 2 active");
+    expect(statusLine(splitActive([], NOW))).toBe("No active alerts");
   });
 
   it("says plainly when the only alert states no severity", () => {
-    const { actual } = splitActive([alert("u", { severity: "Unknown" })], NOW);
-    expect(overallLevel(actual)).toBe("not-stated");
-    expect(statusLine(actual)).toBe("Severity not stated · 1 active");
+    const split = splitActive([alert("u", { severity: "Unknown" })], NOW);
+    expect(overallLevel(split.actual)).toBe("not-stated");
+    expect(statusLine(split)).toBe("Severity not stated · 1 active");
   });
 
   it("drops a replaced alert from the active list", () => {
@@ -146,5 +372,29 @@ describe("paginate", () => {
     expect(paginate(items, "-4", 20).page).toBe(1);
     expect(paginate(items, "abc", 20).page).toBe(1);
     expect(paginate([], undefined).pageCount).toBe(1);
+  });
+});
+
+describe("an All Clear with a high severity", () => {
+  const clear = alert("clear", {
+    response_types: ["AllClear"],
+    severity: "Extreme",
+  });
+
+  it("says all clear, never to take action", () => {
+    expect(toAlertView(clear, NOW)?.level).toBe("all-clear");
+  });
+
+  it("gives the level only when nothing else is in effect", () => {
+    const { actual } = splitActive(
+      [clear, alert("warning", { severity: "Moderate" })],
+      NOW
+    );
+    expect(actual.map((view) => view.identifier)).toEqual(["warning", "clear"]);
+    expect(overallLevel(actual)).toBe("be-aware");
+    expect(statusLine({ actual, later: [] })).toBe("Be aware · 1 active");
+    const alone = splitActive([clear], NOW);
+    expect(statusLine(alone)).toBe("All clear");
+    expect(bannerLevel(alone)).toBe("all-clear");
   });
 });

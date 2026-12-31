@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.notifications import gms, gms_sweeps
 from src.utils.timezones import GRENADA
+from src.worker import cron_monitor
 
 # The forecasts due each day are in wxproducts.validation.DAILY_ISSUE_HOURS (the
 # land forecasts and the 05:00 Marine Forecast); this is how a notification
@@ -76,6 +77,9 @@ async def run(session: AsyncSession, now: datetime | None = None) -> int:
 
     weather = weather_database.create_session()
     if weather is None:
+        await cron_monitor.missing_database(
+            "run_gms_notification_sweeps", "WXPRODUCTS_DATABASE_URL"
+        )
         return 0
     async with weather:
         return await gms_sweeps.run_steps(

@@ -11,22 +11,26 @@ import {
   SkipLink,
 } from "@barrelsgd/ui/components/ui/skip-link";
 import { env } from "@/lib/env";
+import { PREVIEW_NOTICE } from "@/lib/preview";
 
 const notoSans = Noto_Sans({
   subsets: ["latin"],
   variable: "--font-noto-sans",
+  fallback: ["system-ui", "sans-serif"],
   display: "swap",
 });
 
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
+  fallback: ["system-ui", "sans-serif"],
   display: "swap",
 });
 
 const sourceSerif = localFont({
   src: "./fonts/source-serif-4-latin.woff2",
   variable: "--font-source-serif",
+  fallback: ["Georgia", "serif"],
   display: "swap",
   weight: "200 900",
   style: "normal",
@@ -63,6 +67,9 @@ export default function RootLayout({
         <PublicEnvScript />
         <PostHogProvider app="signal" privacyHref="/privacy">
           <SkipLink />
+          <p className="bg-signal-gold text-signal-ink px-4 py-2 text-center text-sm font-semibold sm:px-8">
+            {PREVIEW_NOTICE}
+          </p>
           <SiteHeader />
           <main className="outline-none" id={MAIN_CONTENT_ID} tabIndex={-1}>
             {children}

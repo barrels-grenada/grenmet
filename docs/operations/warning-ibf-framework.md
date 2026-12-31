@@ -17,8 +17,8 @@
 > **Superseded in part (2026-10-30).** Sections 3 and 7 (the four-level ladder
 > Advisory, Watch, Warning, Extreme, and the likelihood × impact matrix) predate
 > the current product model. The model in use is [ADR-0051](../adr/0051-gms-product-model.md)
-> and `apps/api/fastapi/src/cap/levels.py`: products Outlook, Watch, Warning and
-> Advisory (the marine Small Craft Advisory), and colours green, yellow, orange and
+> and `apps/api/fastapi/src/cap/levels.py`: products Outlook, Watch and Warning
+> (an advisory is a green GMS alert), and colours green, yellow, orange and
 > red, which carry CAP severity Minor, Moderate, Severe and Extreme. Do not set a
 > level from sections 3 or 7. GMS must confirm a replacement matrix before any
 > use.

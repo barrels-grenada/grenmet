@@ -23,15 +23,13 @@ export function LinkedPage({
   return (
     <Link
       className={cn(
-        "rounded-gm-card border-gm-border bg-gm-surface hover:border-gm-blue-ink flex flex-col gap-1 border p-4",
+        "ui-card hover:border-gm-blue-ink flex flex-col gap-1 p-4",
         className
       )}
       href={path as Route}
     >
       {page && (
-        <span className="text-gm-sky-ink text-label leading-label font-bold tracking-wider uppercase">
-          {page.section}
-        </span>
+        <span className="ui-kicker text-gm-sky-ink">{page.section}</span>
       )}
       <span className="text-body-base text-gm-heading leading-body-base flex items-center gap-1 font-bold">
         {page?.title ?? fallbackTitle ?? path}

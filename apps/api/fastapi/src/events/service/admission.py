@@ -19,9 +19,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import User
 from src.utils.datetime import utc_now
 
-from .. import activity, buyer_contacts, rewards_hook, schemas, tickets, transitions
+from .. import (
+    activity,
+    buyer_contacts,
+    member_names,
+    rewards_hook,
+    schemas,
+    tickets,
+    transitions,
+)
 from ..exceptions import EventsConflict, EventsNotFound
-from ..models import Admission, Listing, MemberProfile, Order, Ticket, TicketTier
+from ..models import Admission, Listing, Order, Ticket, TicketTier
 from ..transitions import TicketStatus
 from .common import GRENADA
 from .organiser_admin import _my_organiser
@@ -43,16 +51,8 @@ async def _door_listing(
 
 async def _names(
     db: AsyncSession, user_ids: set[uuid.UUID | None]
-) -> dict[uuid.UUID, str]:
-    user_ids = {value for value in user_ids if value is not None}
-    if not user_ids:
-        return {}
-    rows = await db.execute(
-        select(MemberProfile.user_id, MemberProfile.display_name).where(
-            MemberProfile.user_id.in_(user_ids)
-        )
-    )
-    return {row[0]: row[1] for row in rows.all()}
+) -> dict[uuid.UUID, str | None]:
+    return await member_names.names(db, {id_ for id_ in user_ids if id_ is not None})
 
 
 def _grenada_clock(moment: datetime) -> str:
@@ -62,7 +62,7 @@ def _grenada_clock(moment: datetime) -> str:
 def _holder_name(
     ticket: Ticket,
     view: buyer_contacts.BuyerView,
-    names: dict[uuid.UUID, str],
+    names: dict[uuid.UUID, str | None],
     erased: set[uuid.UUID],
 ) -> str | None:
     """The name the door shows for a ticket. An erased buyer shows nothing, nor does
@@ -81,7 +81,7 @@ def _result(
     ticket: Ticket,
     tier_name: str,
     admission: Admission,
-    names: dict[uuid.UUID, str],
+    names: dict[uuid.UUID, str | None],
     *,
     holder: str | None,
     repeat: bool,
@@ -154,7 +154,7 @@ async def admit_ticket(
                 holder=_holder_name(ticket, view, names, erased),
                 repeat=True,
             )
-        who = names.get(existing.admitted_by, "door staff")
+        who = names.get(existing.admitted_by) or "door staff"
         raise EventsConflict(
             f"Already admitted at {_grenada_clock(existing.admitted_at)} by {who}"
         )

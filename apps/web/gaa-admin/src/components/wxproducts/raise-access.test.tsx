@@ -7,6 +7,7 @@ import { gmsCatalogueFixture } from "@/test/cap-gms-catalogue.fixture";
 const mocks = vi.hoisted(() => ({ access: vi.fn() }));
 vi.mock("@barrelsgd/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@barrelsgd/api-client")>()),
+  almanacGetTides: () => ({ unwrap: async () => ({ events: [] }) }),
   useAuthGetEffectiveAccess: () => mocks.access(),
 }));
 vi.mock("@/app/(admin)/wxproducts/product-actions", () => ({

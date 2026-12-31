@@ -98,7 +98,7 @@ export const EVENT_FORECASTS: readonly EventForecast[] = [
     ],
     thresholds: [
       {
-        condition: "Small craft advisory in effect",
+        condition: "Marine alert or warning for small craft in effect",
         action: "Restrict spectator craft movements on the passage",
       },
       {

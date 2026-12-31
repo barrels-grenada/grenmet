@@ -2,7 +2,7 @@
 
 **Status:** Active
 **Owner:** Barrels Grenada engineering
-**Last updated:** 2026-12-16 (R1 scope; operating model v3, based on Kenneth Rubin, *Essential Scrum*; owner decisions of 14 and 15 December 2026)
+**Last updated:** 2026-12-28 (product goal and release groups for 2027. Operating model v3 follows Kenneth Rubin's *Essential Scrum*.)
 **Started:** Monday 30 November 2026
 
 This page is the one home of how the team plans, builds, reviews and releases.
@@ -23,55 +23,60 @@ repository.
 - **One product:** the Barrels platform. Every app (Events, HR, Bookings,
   Shop Keeper and the rest) is a feature area of that product, not its own
   product, so there is one Product Backlog and one priority order (Ch 2-3).
-- **Shared platform first** (owner decision, 14 December 2026; Ch 18): Release 1 is
-  GMS and GAA work plus hardening the Barrels fundamentals, above all the
-  FastAPI backend (owner decision, 16 December 2026); other products are parked. Live apps get bug and safety fixes from the reserve, and
-  the live clients' apps (Shop Keeper, Salesbus) get a share right after the
-  sprint goal (Ch 9 and Ch 16: the Product Owner orders the backlog and the portfolio).
-- **Proving app: Bookings, with Babydoll Beauty Bar.** Each R1 sprint's shared
-  work goes live where Bookings uses it, in the same sprint (Ch 12: feature
-  teams over component teams), so platform work still ships a vertical slice.
-- **Babydoll relaunches on Barrels Bookings in Sprint 7 (11–17 January 2027) or
-  later** (owner, 14 December; exact date agreed with her), and Bookings opens to
-  businesses with her relaunch (moved from 20 December 2026).
+- **Product goal** (owner, 28 December 2026): by the end of June 2027, the Met
+  Office and three airport teams do their daily work in the system. The backlog
+  is ordered against it. The half-year review sets the next product goal.
+- **GAA and GMS work comes first** (owner, 23 December 2026): the Met Office,
+  then the airport teams, then aviation partners, then Barrels products. Shared
+  platform work serves the slice that needs it. Live apps get bug and safety
+  fixes from the reserve.
+- **Babydoll Beauty Bar relaunches on Barrels Bookings after the GAA and GMS
+  work.** The relaunch date is open. Bookings opens to businesses with the relaunch.
 
 ### Replaces (Ch 16-17: one vision, one order)
 
-The 14 December 2026 decisions replace these earlier focus decisions:
+The 23 and 28 December decisions set the current order. Earlier changes are recorded here.
 
-| Date | Earlier decision | Now |
+| Date | Earlier decision | Replacement at the time |
 | --- | --- | --- |
 | 24 November 2026 | Bookings leads the roadmap | Shared platform first; Bookings is the proving app |
 | 10 December 2026 | Bookings first until 20 December; Bookings opens to businesses on 20 December | Bookings opens to businesses with the Babydoll relaunch, Sprint 7 (11–17 January 2027) or later |
 | 12 December 2026 | Harness (factory) work only | Factory track is a fixed 20% of every sprint |
 | 14 December 2026 (earlier the same day) | HR is the proving app | Bookings with Babydoll is the proving app; HR moves to R2 |
+| 23 December 2026 | Bookings is the proving app and Babydoll relaunches in Sprint 7 or later | GAA and GMS work comes first. The Babydoll relaunch follows with no date. |
+| 28 December 2026 | Release 1 (shared platform, ends 10 January) and Release 2 (apps on the platform) | One product goal, and three release groups after Sprint 9: February launch, Airport teams, Second half of 2027 |
 
 ### Contractor and live-client order
 
-- **Janitor contractor onboarding:** Sprint 4 (the owner step before it comes
-  first).
-- **Bus contractor:** later (`horizon:next`, R2).
+- **Janitor:** The GAA airport supervisor pilots the app in one terminal zone.
+  Contractor office and multi-client work follow the pilot.
+  [23 December Janitor decision](https://github.com/barrels-grenada/grenmet/issues/2926#issuecomment-7985867730).
+- **Bus contractor:** in reserve, with no date.
 - **Shop Keeper and Salesbus** (live clients): their Ready bugs and slices get
   priority right after the sprint goal, with a share of Sprints 4-6 alongside
   Janitor.
 
-## Releases (Ch 18): fixed date, flexible scope
+## Releases (Ch 18): fixed sprint, flexible scope
 
-| Release | Sprints | Date | Scope |
+Every sprint ends in at least one release. Only the running sprint is a
+commitment; the rest is a forecast that the owner re-orders at each Sunday
+review.
+
+| Group (GitHub milestone) | Sprints | Dates | Scope |
 | --- | --- | --- | --- |
-| **R1 Shared platform** | 3-6 | ends Sunday 10 January 2027 | Scope: GMS and GAA work, plus hardening Barrels fundamentals (especially the FastAPI backend); other products parked. Must-haves: one sign-in front door; the access and people model; permission keys (one action each, step-up on console roles); monitoring and the Stripe adapter (first to slip) |
-| **R2 Apps on the platform** | from Sprint 7 | February-March 2027 | HR, Bookings, Events money, contractor apps, each built on R1 |
-| R3 | later | — | Operations Center, app store, Health and the rest |
+| Sprint 5 to Sprint 9 | 5-9 | 28 December 2026 to 31 January 2027 | The eRegister trial, the decision on eRegister as the first record, and a full practice day |
+| **February launch** | 10-18 | 1 February to 4 April 2027 | The Met Office works in the system, and what the launch breaks is repaired |
+| **Airport teams** | 19-31 | 5 April to 4 July 2027 | Inspections, work orders and request forms in daily use |
+| **Second half of 2027** | 32-57 | 5 July 2027 to 2 January 2028 | A rough order, set again at the half-year review. Bookings restarts here if the factory checks pass |
+| Later (not scheduled) | - | - | Kept, with no date. Work here can be swapped in if a goal falls away |
 
-- The date is fixed and the scope flexes. **Slip order:** if R1 cannot fit,
-  **monitoring and the Stripe adapter slip to R2 first**; the backup alerts
-  stay in Sprint 3. Sign-in, access and permission keys are the minimum
-  releasable set.
-- R1 is tracked by its epic issue ("R1 Shared platform") and a burn-up of
-  points done against R1 scope, re-forecast at every review.
-- GitHub allows one milestone per issue, so sprint milestones carry the
-  schedule; the `R1 Shared platform` and `R2 Apps on the platform` milestones
-  hold release-level work that is not yet in a sprint.
+- An issue has one milestone. It moves from a group into a sprint at
+  refinement, when it is Ready.
+- **Finished work lands before new work starts**, switched off if nobody uses
+  it yet, unless the new work serves the sprint goal.
+- A missed goal takes the next catch-up week. The other goals keep their place.
+- The [owner hardening checklist](https://github.com/barrels-grenada/grenmet/issues/2341)
+  records the evidence for security controls and what is deferred.
 
 ## Roles (Ch 9-13)
 
@@ -79,7 +84,7 @@ The 14 December 2026 decisions replace these earlier focus decisions:
 | --- | --- | --- | --- |
 | Product Owner (Ch 9) | The owner | Vision, backlog order, approves the sprint goal, accepts stories at review, approves production | Assign tasks to agents mid-sprint |
 | ScrumMaster (Ch 10) | The lead agent session | Runs the events, loads each sprint, guards the goal, removes impediments, keeps the backlog clean (duplicates, done issues, labels, horizons), reports. Automates everything up to staging. | Decide priorities |
-| Development team (Ch 11) | Builder agents, a fresh-context `code-reviewer` and `security-reviewer`; Codex is advisory only | Self-organise to the goal, swarm, meet the Definition of Done | Start work outside the sprint |
+| Development team (Ch 11) | Builders (Claude, Codex; owner, 22 Dec 2026), fresh-context `code-reviewer`, `security-reviewer` | Self-organise to the goal, swarm, meet the Definition of Done | Start work outside the sprint |
 | Stakeholders | Clients of the live apps | Their needs reach the backlog through the Product Owner | — |
 
 There are no managers (Ch 13): the owner's management role is the portfolio
@@ -128,7 +133,11 @@ A story is Ready when it has:
    valuable, estimable, small, testable);
 3. its dependencies done, or in the same sprint;
 4. no open owner question, money or secret blocking it;
-5. the nested `AGENTS.md` to read named in the issue.
+5. the nested `AGENTS.md` to read named in the issue;
+6. an expected size of at most 500 hand-written lines, tests and generated files
+   apart. Expect more: split it, or say in the issue why it cannot be split.
+   (Of 419 changes merged 22-29 December 2026, 19% of those up to 500 lines were
+   changed again after being marked ready, against 54% of the larger ones.)
 
 Only Ready stories enter a sprint. `ready-for-agent`, `needs-shaping`,
 `ready-for-human` and `tracking` keep their meanings from
@@ -145,9 +154,9 @@ Only Ready stories enter a sprint. `ready-for-agent`, `needs-shaping`,
   minus the spread. Plan to the low end. It is never used to judge anyone.
 - **Points count only for items that meet the Definition of Done** (no
   partial credit).
-- **Calibration:** Sprints 3-6 plan about 20 points a week, less for short
-  and holiday weeks: Sprint 3 about 16, Sprints 4 and 5 about 14, Sprint 6
-  about 20. Adjust from the measured range at each review.
+- **Calibration:** in Sprint 4 only 14 of the 54 issues finished had an estimate, so
+  there is no measured velocity yet. Sprints 6 to 8 estimate every story and
+  plan by the number of finished issues. Points set the plan from Sprint 9.
 - **Every sprint is split:**
   - **70% sprint goal** (shared work);
   - **20% factory track** (debt, CI, tooling; `type:tech-debt`), every
@@ -155,9 +164,17 @@ Only Ready stories enter a sprint. `ready-for-agent`, `needs-shaping`,
   - **10% reserve** for live-app bug and safety fixes.
 - Owner jobs (`ready-for-human`) and tracking issues carry no points and are
   reported apart.
-- **Work in progress:** at most 3 stories in progress at once; at most 2 open
-  pull requests per issue. Heavy jobs (tests, builds, installs, Docker, e2e)
-  follow the machine-wide `heavy` wrapper limit in
+- **Work in progress:** no fixed number of stories (owner, 27 December 2026); at most 2 open
+  pull requests per issue, and at most **12 open pull requests into `dev`** in all
+  (owner agreed to a limit, 29 December 2026), drafts included, Dependabot's and forks apart. At the
+  limit, finish, review or land one before opening another; `pr-open.mjs`
+  refuses, and `--over-limit "<reason>"` is for an incident, a security fix (give
+  a neutral reason: it is public), a repair of `dev` or staging, or work the owner
+  asked for now. The figures come from GitHub's list of pull requests into `dev`. Split changes
+  above 500 hand-written lines (additions plus deletions) or use `--large "<reason>"` when the work
+  has to stay together. In the week of 22 December the
+  calmest quarter had 11 or fewer open (median 17, peak above 50). Heavy jobs
+  (tests, builds, installs, Docker, e2e) follow the machine-wide `heavy` wrapper limit in
   [agents/tool-usage.md](agents/tool-usage.md) (one at a time on the shared
   machine); this page does not set its own number. Stop starting,
   start finishing.
@@ -170,12 +187,12 @@ Only Ready stories enter a sprint. `ready-for-agent`, `needs-shaping`,
 | Every morning | Daily scrum (Ch 20) | One push message | Done, next, impediments, "Needs you" |
 | All week | Execution (Ch 20) | — | Swarm on the goal; board Ready → In progress → Review → Done |
 | Wednesday | Refinement (Ch 6) | 10% of capacity | About 10 issues Ready for the next sprint |
-| Sunday | Sprint review (Ch 21) | 30 minutes | **Audience: the owner only.** A phone review pack shows each done story on the frozen Sunday staging snapshot (`review-YYYY-MM-DD`, see Release); the owner accepts or rejects each; the backlog is re-ordered; R1 burn-up updated |
+| Sunday | Sprint review (Ch 21) | 30 minutes | **Audience: the owner only.** A phone review pack shows each done story on the frozen Sunday staging snapshot (`review-YYYY-MM-DD`, see Release); the owner accepts or rejects each; the backlog is re-ordered |
 | Sunday, after the review | Retrospective (Ch 22) | 30 minutes | Set the stage, gather data (velocity, CI failures, incidents), insights, **at most 2 actions filed as stories in the next sprint**, close |
 
 Daily scrum metrics: `node scripts/metrics/flow-report.mjs` (last 7 days; `--since YYYY-MM-DD --until YYYY-MM-DD`, `--json`) prints merge times, dev-to-production wait, issue age, estimated flow efficiency and skipped release days; the lead reports it with the tokens per merged PR (`docs/agents/run-records.md`).
 
-At the end of R1 the whole operating model is inspected and adapted (Ch 23).
+At the half-year review the whole operating model is inspected and adapted (Ch 23).
 
 ## Flow inside the sprint
 
@@ -209,8 +226,8 @@ broken, data is at risk, or the owner says so.
 ## Definition of Done
 
 An item is done when it is **merged into `dev`, CI is green and it is on
-staging** (owner decision, 14 December 2026; staging promotes hourly on
-weekdays), and:
+staging** (owner decision, 14 December 2026; staging promotes every
+three hours, day and night), and:
 
 1. the acceptance check is met; a test failed before the change and passes
    after it (a docs-only or configuration change says what was checked);
@@ -272,15 +289,40 @@ Rules:
    says no, nothing ships from that window and the next summary replaces it. There is no
    queue and no standing approval. The 21:00 nightly go or no-go is retired.
    Production still takes the readiness gate (rule 4) on the exact commit.
-2. While `PROMOTE_STAGING_ENABLED` is `true` (on since 2 December 2026),
+2. While `PROMOTE_STAGING_ENABLED` is `true`
+   (`gh variable get PROMOTE_STAGING_ENABLED`),
    agents never open, merge or arm auto-merge on the staging pull request.
-   Merges into `dev` carry on at any time. The owner can pause the automatic
-   cut with the `PROMOTE_STAGING_HOLD` repository variable. Details:
+   Merges into `dev` carry on at any time, with one exception (decided
+   22 December 2026): **when Staging Smoke has been red for more than two
+   hours, only three things enter the merge queue: the fix for the smoke
+   failure, a repair of a red `dev`, and a hotfix the owner has called**;
+   everything else waits until it is green. Each of the three still needs every review and
+   check, and an agent never changes the smoke gate setting. The lead session watches
+   Staging
+   Smoke and holds the queue; a merge already in the queue may finish.
+
+   The owner allowed the lead to start the promotion out of schedule on
+   21 December 2026 ("you can update staging whenever"): to staging only, when
+   `dev` is green and the last Staging Smoke passed, telling the owner
+   afterwards (`gh workflow run promote-staging.yml --ref main`), while `main`,
+   releases and production still need the owner's yes each time. The journeys
+   run from the deployed commit, so a test fix helps only after the next
+   staging update. Every check of the workflow still applies, its smoke gate
+   included: while the last completed Staging Smoke is not green it refuses the
+   cut, so a fix that has to ship through a promotion needs the owner to set
+   `PROMOTE_STAGING_SMOKE_GATE` to `off` for that cut and remove it afterwards.
+   The owner then starts the cut, or asks the lead to, as soon as the fix is in
+   `dev` and `dev` is green, without waiting for the next hourly slot.
+
+   The owner can pause the automatic cut with the `PROMOTE_STAGING_HOLD`
+   repository variable. Details:
    [operations/staging-promotion-automation.md](operations/staging-promotion-automation.md).
 3. Production takes what is on staging, never anything newer.
 4. **Skip, never force.** No release when staging has nothing new, or the
    smoke or journeys run is red or aborted. There is no override (owner
-   decision, 9 December 2026): fix and re-run on the same commit.
+   decision, 9 December 2026): fix and re-run on the same commit. A failed journey
+   of a parked product warns and does not turn the run red
+   ([testing.md](testing.md)).
 5. A contract migration that deletes or renames data goes out only on a day
    the owner explicitly approves, after the backup gate passes.
 6. A hotfix can go out at any time through the same staging step.
@@ -289,6 +331,9 @@ Rules:
    owner, who passes the tag by hand (`gh workflow run draft-release.yml
    -f tag=v1.19.0`). The steps are in
    [operations/release-runbook.md](operations/release-runbook.md).
+
+There is no release freeze (owner, 27 December 2026): small, tested releases go
+on during trials and launches, each with the owner's yes.
 
 The owner can also call an extra release at any time; it follows the same
 gates (runbook).

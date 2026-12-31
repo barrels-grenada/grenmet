@@ -8,6 +8,7 @@ from src.auth import step_up
 from src.auth.models import User
 from src.dependencies import (
     CurrentUser,
+    OwnAccountAnyUser,
     SessionDep,
     TokenDep,
     require_global_permission,
@@ -16,6 +17,7 @@ from src.hr import organisations
 from src.hr.schemas import (
     HrMeEmploymentPublic,
     HrMeOrganisationPublic,
+    HrMyWorkPublic,
     OrganisationCreate,
     OrganisationPublic,
     OrganisationUpdate,
@@ -97,6 +99,24 @@ async def read_my_employment(
     return await service.my_employment(
         session=session, current_user=current_user, organisation_id=organisation_id
     )
+
+
+@router.get(
+    "/me/work",
+    response_model=list[HrMyWorkPublic],
+    status_code=status.HTTP_200_OK,
+    summary="Say where I work",
+    description=(
+        "Returns the caller's own live employment as names: organisation, "
+        "department, job and active supervisor. The account app may call it. "
+        "No user ID is accepted; no leave, dates or contact details are returned."
+    ),
+    responses={**AUTHENTICATED},
+)
+async def read_my_work(
+    *, session: SessionDep, current_user: OwnAccountAnyUser
+) -> list[HrMyWorkPublic]:
+    return await service.my_work(session=session, current_user=current_user)
 
 
 @router.post(
@@ -379,10 +399,9 @@ async def read_hr_profile_me(session: SessionDep, current_user: CurrentUser) -> 
         "`profile.phone`: a Grenadian local form (for example 440 1234 or "
         "+1 473 440 1234) or a valid E.164 number is saved to the person's Barrels "
         "account number, the one Account shows, and is normalised to E.164. Any other "
-        "text is accepted and kept as typed, not refused, and is shown in place of the "
-        "account number until a number is saved. Blank removes the number. "
-        "`identity.phone` shows that value. The GMS portal keeps sending "
-        "`profile.phone`. #2732."
+        "text is accepted and kept as typed, not refused, and is shown only while the "
+        "account has no number. Blank removes the number. "
+        "`identity.phone` shows that value. #2732."
     ),
     responses={
         status.HTTP_200_OK: {"description": "Profile updated"},
@@ -412,9 +431,9 @@ async def update_hr_profile_me(
 
 @router.patch(
     "/employment/{user_id}",
-    response_model=UserProfilePublic,
+    response_model=EmploymentRecordPublic,
     summary="Update employment (admin)",
-    description="Update employment, approval authority and verified service/probation facts with their HR source. Scoped supervisor or admin only; no inferred eligibility. A department transfer, a status change, or setting an end date (any day) stops the person's roles; for a superuser, stopping a console role needs a fresh console step-up (403); a delegated HR administrator is never asked. Making the record live again (clearing or moving a past end date forward, or status back to ACTIVE) needs the same step-up from a superuser when a console role would come back into effect.",
+    description="Update employment, approval authority and verified service/probation facts with their HR source, and return the employment record. Scoped supervisor or admin only; no inferred eligibility. A department transfer, a status change, or setting an end date (any day) stops the person's roles; for a superuser, stopping a console role needs a fresh console step-up (403); a delegated HR administrator is never asked. Making the record live again (clearing or moving a past end date forward, or status back to ACTIVE) needs the same step-up from a superuser when a console role would come back into effect.",
     responses={
         status.HTTP_200_OK: {"description": "Employment updated"},
         status.HTTP_400_BAD_REQUEST: {

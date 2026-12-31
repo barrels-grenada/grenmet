@@ -49,14 +49,16 @@ export function windGroup(v: Values): string {
   const direction = digits(v.wind_dir, 2);
   const raw = digits(v.wind_speed, 2) ?? digits(v.wind_speed, 3);
   if (direction === null || raw === null) return "/////KT";
-  const metres = v.wind_indicator === "0" || v.wind_indicator === "1";
+  const indicator = v.wind_indicator?.trim();
+  const metres = indicator === "0" || indicator === "1";
   const knots = metres ? Math.round(raw * KNOTS_PER_MS) : raw;
-  const speed = String(knots).padStart(2, "0");
-  if (direction === 99) return `VRB${speed}KT`;
-  if (direction > 36) return "/////KT";
+  if (direction > 36 && direction !== 99) return "/////KT";
   // dd 00 with a speed is not a valid pair (calm is 00/00): show it as missing.
   if (direction === 0 && knots > 0) return "/////KT";
-  const degrees = direction * 10;
+  if (knots === 0) return "00000KT";
+  const heading =
+    direction === 99 ? "VRB" : String(direction * 10).padStart(3, "0");
+  const speed = String(knots).padStart(2, "0");
   let gust = "";
   const gustRaw = digits(v.wind_gust, 2) ?? digits(v.wind_gust, 3);
   if (gustRaw !== null) {
@@ -65,7 +67,7 @@ export function windGroup(v: Values): string {
     if (gustKnots - knots >= 10)
       gust = `G${String(gustKnots).padStart(2, "0")}`;
   }
-  return `${String(degrees).padStart(3, "0")}${speed}${gust}KT`;
+  return `${heading}${speed}${gust}KT`;
 }
 
 export function visibilityGroup(code: string | undefined): string {
@@ -142,12 +144,16 @@ export function pressureGroup(group: string | undefined): string {
 }
 
 /** `iso` is an ISO-8601 UTC time, e.g. 2026-09-29T12:00:00.000Z. */
-export function metarFromCoded(iso: string, v: Values): string {
+export function metarFromCoded(
+  iso: string,
+  v: Values,
+  correction = false
+): string {
   const time = `${iso.slice(8, 10)}${iso.slice(11, 13)}${iso.slice(14, 16)}Z`;
   const visibility = visibilityGroup(v.visibility);
   const cloud = cloudGroups(v);
   return [
-    "METAR TGPY",
+    correction ? "METAR COR TGPY" : "METAR TGPY",
     time,
     windGroup(v),
     visibility,

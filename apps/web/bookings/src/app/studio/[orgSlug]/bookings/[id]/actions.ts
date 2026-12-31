@@ -86,6 +86,18 @@ type Call = (
   bookingId: string
 ) => Promise<BookingStudioDetail | null>;
 
+interface RunOptions {
+  /** Says something else when the result is not the usual one; null keeps `done`. */
+  doneFor?: (detail: BookingStudioDetail) => string | null;
+  /** Words the API's refusal; null leaves it to the shared wording. */
+  failure?: (error: unknown) => StudioFailure | null;
+  /** Added to `done` when the mail went out. */
+  mailed?: string;
+  /** The customer gets a mail about this. Staff are told when none could go out. */
+  mailsCustomer?: boolean;
+  warnOnFailedRefund?: boolean;
+}
+
 /**
  * Session, organisation and role checks, then one API call. Anything the API
  * refuses becomes a typed result; a signed-out person goes to sign in.
@@ -95,13 +107,7 @@ async function run(
   bookingId: string,
   done: string,
   call: Call,
-  options: {
-    /** Says something else when the result is not the usual one; null keeps `done`. */
-    doneFor?: (detail: BookingStudioDetail) => string | null;
-    /** Words the API's refusal; null leaves it to the shared wording. */
-    failure?: (error: unknown) => StudioFailure | null;
-    warnOnFailedRefund?: boolean;
-  } = {}
+  options: RunOptions = {}
 ): Promise<ActionState> {
   const returnTo = `/studio/${orgSlug}/bookings/${bookingId}`;
   if (!(SLUG.test(orgSlug) && isUuid(bookingId))) {
@@ -144,18 +150,36 @@ async function run(
     return fail(failure);
   }
   refresh(orgSlug, bookingId);
+  return succeeded(done, detail, options);
+}
+
+/** What staff read when it worked, and whether the customer was told. */
+function succeeded(
+  done: string,
+  detail: BookingStudioDetail | null,
+  options: RunOptions
+): ActionState {
+  const unreached =
+    options.mailsCustomer === true && detail?.customer.gets_mail === false;
+  const added = unreached ? NOT_MAILED : options.mailed;
+  const usual = added ? `${done} ${added}` : done;
   if (options.warnOnFailedRefund && detail && refundFailed(detail)) {
     return {
       status: "success",
       warning: true,
-      message: `${done} The deposit refund failed; refund it by hand.`,
+      message: `${usual} The deposit refund failed; refund it by hand.`,
     };
   }
   return {
     status: "success",
-    message: (detail && options.doneFor?.(detail)) || done,
+    ...(unreached ? { warning: true } : {}),
+    message: (detail && options.doneFor?.(detail)) || usual,
   };
 }
+
+/** Ends the message of an action that mails the customer, when no mail could go out. */
+const NOT_MAILED =
+  "No mail went to the customer: we have no address in use for them. Tell them yourself.";
 
 /**
  * Accepting a request that is paid afterwards does not confirm it yet: say what
@@ -163,6 +187,10 @@ async function run(
  */
 const ACCEPTED_AWAITING_PAYMENT =
   "Request accepted. The customer was emailed to pay; the booking is confirmed when the payment arrives and released if it does not. To take the acceptance back, use Cancel booking.";
+
+/** The same for a customer without an address in use: nobody asked them to pay. */
+const ACCEPTED_NOT_MAILED =
+  "Request accepted, but the customer was not asked to pay: we have no address in use for them. Tell them how to pay. The booking is confirmed when the payment arrives and released if it does not. To take the acceptance back, use Cancel booking.";
 
 /** Accepted, but no online pay link exists (the provider could not make one). */
 const ACCEPTED_NO_PAY_LINK =
@@ -180,9 +208,12 @@ function acceptedMessage(detail: BookingStudioDetail): string | null {
   if (detail.status !== "pending_payment") {
     return null;
   }
-  return detail.deposit_payment_link
+  if (!detail.deposit_payment_link) {
+    return ACCEPTED_NO_PAY_LINK;
+  }
+  return detail.customer.gets_mail
     ? ACCEPTED_AWAITING_PAYMENT
-    : ACCEPTED_NO_PAY_LINK;
+    : ACCEPTED_NOT_MAILED;
 }
 
 /** The two refusals of an accept that staff can act on, in the API's own words. */
@@ -190,7 +221,7 @@ const ACCEPT_REFUSALS: readonly { nextStep: string; start: string }[] = [
   {
     start: "This request is already accepted",
     nextStep:
-      "The customer has been emailed to pay. To take the acceptance back, use Cancel booking.",
+      "The customer still has to pay. To take the acceptance back, use Cancel booking.",
   },
   {
     start: "Too close to the start",
@@ -240,6 +271,7 @@ export async function confirmBookingAction(
   return await run(orgSlug, bookingId, "Booking confirmed.", confirmBooking, {
     doneFor: acceptedMessage,
     failure: acceptFailure,
+    mailsCustomer: true,
   });
 }
 
@@ -294,7 +326,7 @@ export async function rescheduleBookingAction(
   return await run(
     orgSlug,
     bookingId,
-    "Booking moved. The customer has been emailed.",
+    "Booking moved.",
     async (token, org, id) =>
       rescheduleBooking(
         token,
@@ -303,7 +335,11 @@ export async function rescheduleBookingAction(
         // The wall-clock time is read on the business's own clock, fetched here.
         zonedToUtcIso(date, time, await getBusinessTimezone(token, org))
       ),
-    { failure: rescheduleFailure }
+    {
+      failure: rescheduleFailure,
+      mailed: "The customer has been emailed.",
+      mailsCustomer: true,
+    }
   );
 }
 
@@ -325,7 +361,7 @@ export async function declineBookingAction(
     bookingId,
     "Request declined.",
     (token, org, id) => declineBooking(token, org, id, reason),
-    { warnOnFailedRefund: true }
+    { mailsCustomer: true, warnOnFailedRefund: true }
   );
 }
 
@@ -360,7 +396,7 @@ export async function cancelBookingAction(
         reason,
         ...(refund === undefined ? {} : { refundDeposit: refund }),
       }),
-    { warnOnFailedRefund: true }
+    { mailsCustomer: true, warnOnFailedRefund: true }
   );
 }
 

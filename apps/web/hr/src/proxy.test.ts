@@ -15,6 +15,7 @@ describe("proxy", () => {
       "/auth/start",
       "/auth/callback",
       "/auth/logout",
+      "/auth/unlock",
       "/api/health",
     ]) {
       expect(proxy(request(path)).status, path).toBe(200);
@@ -29,8 +30,39 @@ describe("proxy", () => {
     expect(location.searchParams.get("returnTo")).toBe("/acme?tab=roster");
   });
 
+  it("sends a signed-out form post to sign-in as a visit", () => {
+    const post = (headers: Record<string, string> = {}) =>
+      proxy(
+        new NextRequest("http://localhost:3016/acme/me", {
+          headers,
+          method: "POST",
+        })
+      ).status;
+    expect(post()).toBe(303);
+    // Next's own actions reach the page, which keeps what was typed.
+    expect(post({ "next-action": "abc" })).toBe(200);
+  });
+
   it("lets a request with the HR session cookie through", () => {
     expect(proxy(request("/", "hr_session=abc")).status).toBe(200);
+  });
+
+  it("refuses a large form everywhere but on the two upload pages", () => {
+    const post = (path: string, megabytes: number) =>
+      proxy(
+        new NextRequest(`http://localhost:3016${path}`, {
+          headers: {
+            "content-length": String(megabytes * 1024 * 1024),
+            cookie: "hr_session=abc",
+          },
+          method: "POST",
+        })
+      ).status;
+    expect(post("/gaa/read-and-sign/new", 8)).toBe(200);
+    expect(post("/gaa/read-and-sign/new", 10)).toBe(413);
+    expect(post("/gaa/training/requirements", 1)).toBe(200);
+    expect(post("/gaa/training/requirements", 3)).toBe(413);
+    expect(post("/signin", 3)).toBe(413);
   });
 
   it("does not treat the API paths as public", () => {

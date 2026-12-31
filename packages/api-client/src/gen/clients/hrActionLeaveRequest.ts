@@ -18,6 +18,7 @@ import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.
 
 type HrActionLeaveRequestResponses = {
   "200": LeaveRequestPublic;
+  "400": ApiError;
   "401": ApiError;
   "403": ApiError;
   "404": ApiError;

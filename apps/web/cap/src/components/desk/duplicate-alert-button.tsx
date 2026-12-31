@@ -6,6 +6,7 @@ import { useId, useState, useTransition } from "react";
 import { duplicateAlertAsDraft } from "@/app/desk/alerts/[id]/duplicate-action";
 import { DeskErrorNotice } from "@/components/desk/error-notice";
 import type { DeskError } from "@/lib/desk/errors";
+import { pageAccount } from "@/lib/desk/page-account";
 
 /**
  * Copies this alert into a new Draft and opens it. The copy is not an Update
@@ -28,8 +29,10 @@ export function DuplicateAlertButton({
     <section className="bg-card text-body-sm space-y-2 rounded-lg border p-4">
       <h2 className="font-semibold">Use this as a starting point</h2>
       <p className="text-muted-foreground" id={noteId}>
-        A copy is a new draft with its own identifier. It is not an Update of
-        this warning and cannot replace it.
+        A copy is a new draft with a new number. The original does not change.
+        The copy is not an Update of this warning and cannot replace it. A copy
+        of an Exercise or Test stays one; any other copy starts with status
+        Draft, and Actual makes it real.
       </p>
       {canCreate ? (
         <Button
@@ -38,9 +41,12 @@ export function DuplicateAlertButton({
           onClick={() => {
             setError(null);
             startTransition(async () => {
-              const result = await duplicateAlertAsDraft(alertId);
+              const result = await duplicateAlertAsDraft(
+                alertId,
+                pageAccount()
+              );
               if (result.ok) {
-                router.push(`/desk/alerts/${result.data.id}/edit`);
+                router.push(`/desk/alerts/${result.data.id}/edit?copy=1`);
               } else {
                 setError(result.error);
               }

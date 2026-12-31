@@ -225,6 +225,33 @@ async def test_password_change_and_reset_are_audited(db_async):
     assert len(await rows(db_async, user, "password_reset")) == 1
 
 
+async def test_revoking_a_session_ended_by_a_password_change_writes_nothing(
+    async_client, db_async
+):
+    user = await make_user(db_async)
+    ended, _ = await service.create_session(session=db_async, user=user)
+    new_password = "new-password-2923"
+    await service.set_password(session=db_async, user=user, new_password=new_password)
+    await db_async.refresh(ended)
+    revoked_at = ended.revoked_at
+    assert revoked_at is not None
+    signed_in = await async_client.post(
+        SESSIONS, json={"email": user.email, "password": new_password}
+    )
+    assert signed_in.status_code == 200, signed_in.text
+
+    response = await async_client.delete(
+        f"/api/v1/auth/users/me/security/sessions/{ended.id}",
+        headers={"Authorization": f"Bearer {signed_in.json()['access_token']}"},
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Session not found"
+    await db_async.refresh(ended)
+    assert ended.revoked_at == revoked_at
+    assert await rows(db_async, user, "session_revoked") == []
+
+
 async def test_logout_and_logout_all_are_audited(async_client, db_async):
     user = await make_user(db_async)
     first = (

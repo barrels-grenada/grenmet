@@ -160,3 +160,22 @@ class NoticeCreate(BaseModel):
 
 class NoticeSentPublic(BaseModel):
     recipients: int
+
+
+class NoticeDepartmentOption(BaseModel):
+    id: str
+    name: str
+    recipients: int = Field(description="People a notice to it would reach now")
+
+
+class NoticeRoleOption(BaseModel):
+    key: str = Field(description="The value to send as `role`")
+    name: str
+    recipients: int = Field(description="People a notice to it would reach now")
+
+
+class NoticeTargetsPublic(BaseModel):
+    """What the caller may name in a notice."""
+
+    departments: list[NoticeDepartmentOption]
+    roles: list[NoticeRoleOption]

@@ -19,6 +19,8 @@ Review in this order:
 4. **Rules.** Violations of `AGENTS.md` and the domain `AGENTS.md`, new suppressions, hand-written API types, logic in a Next.js route handler.
 5. **Simplicity.** Needless abstraction or code that duplicates a helper in `docs/agents/primitives.md`.
 
+Check against the checklist that fits, without running it: `.claude/skills/api-change/SKILL.md` (contract), `.claude/skills/gaa-admin-change/SKILL.md` (gaa-admin), `.claude/skills/ui-check/SKILL.md` (UI).
+
 Report findings ranked blocker, major, minor, nit. For each give `file:line`, the failure scenario and a concrete fix. Report only issues you can point to; say "no blocking findings" when true. End by naming what you did not check.
 
 Hand back in the reviewer format of `docs/agents/roles.md` (Hand-back format): verdict, ranked findings, not checked; at most 300 words.

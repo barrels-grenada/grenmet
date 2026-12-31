@@ -1,12 +1,15 @@
+import { SessionUserProvider } from "@barrelsgd/auth";
 import { fireEvent, render, screen } from "@testing-library/react";
+import type { ComponentProps } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import { AviationDraft } from "./aviation-draft";
+import { AviationDraft as Composer } from "./aviation-draft";
 
 vi.mock("./eregister-access", () => ({
   useEregisterCan: () => () => true,
 }));
 
 const CONFLICT = /Reload it before saving/u;
+const NOT_DONE = /another person is signed in now/u;
 const SAVED = /Revision 1 saved to FastAPI/u;
 const NORTH = /North is 360, not 000/u;
 const RULE_LINE = /wind_north · WMO-No. 306 FM 15/u;
@@ -28,6 +31,23 @@ const saved = {
   state: "draft",
   time_basis: "staff_supplied",
 };
+const signedIn = (id: string) => ({
+  email: `${id}@example.com`,
+  full_name: "Forecaster",
+  id,
+  is_active: true,
+  is_superuser: false,
+});
+function AviationDraft({
+  user = ID,
+  ...props
+}: ComponentProps<typeof Composer> & { user?: string }) {
+  return (
+    <SessionUserProvider user={signedIn(user)}>
+      <Composer {...props} />
+    </SessionUserProvider>
+  );
+}
 function json(value: unknown, status = 200) {
   return new Response(JSON.stringify(value), { status });
 }
@@ -73,6 +93,21 @@ it("saves a draft with a fresh CSRF token, explicit UTC time, and unknown times 
     valid_from: null,
     valid_to: null,
   });
+});
+
+it("does not save for a page of another account, and keeps the text", async () => {
+  const fetcher = vi.fn(() =>
+    Promise.resolve(json({ csrfToken: "token", userId: ID }))
+  );
+  vi.stubGlobal("fetch", fetcher);
+  render(<AviationDraft user="22222222-2222-4222-8222-222222222222" />);
+  typeMessage("METAR TGPY draft=");
+  fireEvent.click(screen.getByText("Save draft"));
+  await screen.findByText(NOT_DONE);
+  expect(fetcher).toHaveBeenCalledOnce();
+  expect(screen.getByLabelText("Coded message (UTC time groups)")).toHaveValue(
+    "METAR TGPY draft="
+  );
 });
 
 it("preserves edited text on a stale revision conflict", async () => {
@@ -211,4 +246,18 @@ it("shows which group and rule failed, and clears findings when the text changes
   expect(posted).toMatchObject({ kind: "METAR", station: "TGPY" });
   typeMessage("METAR TGPY 181200Z 36008KT");
   expect(screen.queryByText(NORTH)).toBeNull();
+});
+
+it("opens on the message type its link asks for, METAR otherwise", () => {
+  const view = render(<AviationDraft initialKind="TAF" />);
+  expect(screen.getByRole("tab", { name: "TAF" })).toHaveAttribute(
+    "aria-selected",
+    "true"
+  );
+  view.unmount();
+  render(<AviationDraft />);
+  expect(screen.getByRole("tab", { name: "METAR" })).toHaveAttribute(
+    "aria-selected",
+    "true"
+  );
 });

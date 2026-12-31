@@ -52,7 +52,7 @@ export function hrCreateShiftMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/hr/rosters/shifts`
- * @description Create a shift catalog entry. Requires roster.manage permission.
+ * @description Create a shift catalog entry shared by every organisation. Requires roster.shift_types.manage without a scope.
  * @summary Create shift type
  */
 export function useHrCreateShift<TContext>(

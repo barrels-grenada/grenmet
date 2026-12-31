@@ -1,3 +1,4 @@
+import { NotSentError } from "@barrelsgd/ui/lib/not-sent";
 import { describe, expect, it } from "vitest";
 import {
   DEPARTMENT_TRANSFER_WARNING,
@@ -212,9 +213,17 @@ describe("employmentSaveFailure", () => {
     });
   });
 
+  it("knows that a press without signal saved nothing", () => {
+    expect(employmentSaveFailure(new NotSentError())).toEqual({
+      message: "You are offline. This was not saved.",
+      unexpected: false,
+    });
+  });
+
   it("marks anything else as unexpected so the caller reports it", () => {
     expect(employmentSaveFailure({ status: 500 })).toEqual({
-      message: "Something went wrong and nothing was saved. Try again.",
+      message:
+        "It is not known whether this was saved: something went wrong. Check the record before you try again.",
       unexpected: true,
     });
     expect(employmentSaveFailure(new Error("network down")).unexpected).toBe(

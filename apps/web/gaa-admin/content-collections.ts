@@ -6,6 +6,7 @@ import { compileMDX } from "@content-collections/mdx";
 import { mdxAnnotations } from "mdx-annotations";
 import remarkGfm from "remark-gfm";
 import { z } from "zod";
+import { docsSections, slugify } from "./src/lib/docs/sections";
 
 // The staff documentation (#2908) is compiled at build time. Each page is then
 // written out as a plain ES module (writeDocsModules), so the app evaluates no
@@ -24,18 +25,11 @@ interface ExtendedMdxOptions extends MdxOptions {
   recmaPlugins?: NonNullable<MdxOptions["remarkPlugins"]>;
 }
 
-const NON_WORD = /[^a-z0-9]+/gu;
-const EDGE_DASH = /^-+|-+$/gu;
-
 function textOf(node: HastNode): string {
   if (node.type === "text") {
     return node.value ?? "";
   }
   return (node.children ?? []).map(textOf).join("");
-}
-
-function slugify(text: string): string {
-  return text.toLowerCase().replace(NON_WORD, "-").replace(EDGE_DASH, "");
 }
 
 /** Gives every h2 an id so a section can be linked, with -2, -3 for repeats. */
@@ -65,6 +59,7 @@ const MODULES_DIR = ".content-collections/docs-modules";
 interface CompiledDoc {
   _meta: { path: string };
   body: string;
+  content: string;
   description: string;
   title: string;
 }
@@ -75,7 +70,8 @@ interface CompiledDoc {
  * gives the same code without `new Function`:
  *   modules/page-N.js  export default function load(React, ReactDOM, _jsx_runtime)
  *   modules/index.js   static imports, so the bundler sees every page
- *   modules/manifest.js  titles only, so the page text is not bundled twice
+ *   modules/manifest.json  titles only, so the page text is not bundled twice
+ *   modules/search.json  plain text by section, for search (server only)
  */
 async function writeDocsModules(documents: CompiledDoc[]) {
   const pages = documents
@@ -119,6 +115,16 @@ export const docsLoaders: Record<string, DocsLoader>;
         path: pagePath,
         title,
         description,
+      }))
+    )
+  );
+  await writeFile(
+    path.join(MODULES_DIR, "search.json"),
+    JSON.stringify(
+      pages.map(({ path: pagePath, title, content }) => ({
+        path: pagePath,
+        title,
+        sections: docsSections(content),
       }))
     )
   );

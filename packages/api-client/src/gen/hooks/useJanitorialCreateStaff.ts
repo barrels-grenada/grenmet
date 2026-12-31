@@ -14,6 +14,7 @@ import { janitorialCreateStaff } from "../clients/janitorialCreateStaff.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { JanitorialStaffMember } from "../models/JanitorialStaffMember.js";
 import type { StaffCreate } from "../models/StaffCreate.js";
+import type { StepUpRefusalBody } from "../models/StepUpRefusalBody.js";
 
 type JanitorialCreateStaffOptions = {
   body: StaffCreate;
@@ -37,7 +38,7 @@ export function janitorialCreateStaffMutationOptions<TContext = unknown>(
   return mutationOptions<
     JanitorialStaffMember,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateStaffOptions,
     TContext
@@ -55,7 +56,7 @@ export function janitorialCreateStaffMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/janitorial/staff`
- * @description Adds a cleaner or contractor supervisor by their Barrels Login email. The account must already exist; grant the janitor app role separately.
+ * @description Adds a cleaner or contractor supervisor by their Barrels Login email. The account must already exist; grant the janitor app role separately. For somebody who has that role this opens the cleaner screens, so a superuser needs a fresh step-up on the console, GMS portal or Operations session (403 `step_up_required`; nothing is saved).
  * @summary Add a staff member
  */
 export function useJanitorialCreateStaff<TContext>(
@@ -63,7 +64,7 @@ export function useJanitorialCreateStaff<TContext>(
     mutation?: UseMutationOptions<
       JanitorialStaffMember,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+        ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
       >,
       JanitorialCreateStaffOptions,
       TContext
@@ -92,7 +93,7 @@ export function useJanitorialCreateStaff<TContext>(
   ) as UseMutationOptions<
     JanitorialStaffMember,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateStaffOptions,
     TContext
@@ -101,7 +102,7 @@ export function useJanitorialCreateStaff<TContext>(
   return useMutation<
     JanitorialStaffMember,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateStaffOptions,
     TContext
@@ -115,7 +116,7 @@ export function useJanitorialCreateStaff<TContext>(
   ) as UseMutationResult<
     JanitorialStaffMember,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ApiError | ApiError
+      ApiError | StepUpRefusalBody | ApiError | ApiError | ApiError | ApiError
     >,
     JanitorialCreateStaffOptions,
     TContext

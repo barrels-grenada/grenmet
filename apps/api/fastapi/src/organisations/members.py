@@ -17,7 +17,7 @@ from dataclasses import dataclass, replace
 from datetime import timedelta
 from urllib.parse import urlencode
 
-from sqlalchemy import ColumnElement, delete, func, select
+from sqlalchemy import ColumnElement, and_, delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
@@ -138,7 +138,7 @@ async def _get_membership(
     return membership
 
 
-async def _reread_actor(
+async def reread_actor(
     session: AsyncSession, organisation_id: str, actor_membership_id: str
 ) -> Membership:
     """The acting member as the database holds it now, read after the roster lock.
@@ -190,7 +190,7 @@ async def _actor_may_grant_owner(
     and its fresh role decides (issue #1477). The control plane has no membership and
     passes ``actor_may_grant_owner`` instead."""
     if actor_membership_id is not None:
-        actor = await _reread_actor(session, organisation_id, actor_membership_id)
+        actor = await reread_actor(session, organisation_id, actor_membership_id)
         return actor.role == MembershipRole.OWNER.value
     if actor_may_grant_owner is None:
         raise ValueError("Pass actor_membership_id or actor_may_grant_owner")
@@ -351,7 +351,7 @@ async def revoke_events_access(
     audit_service.set_actor(session, context.user.id)
     await grants.lock_roster(session, organisation_id)
     # Re-read the actor after the lock: a just-demoted admin must not end grants (#1496).
-    revoker = await _reread_actor(session, organisation_id, context.membership.id)
+    revoker = await reread_actor(session, organisation_id, context.membership.id)
     context = replace(context, membership=revoker)
     membership = await _get_membership(session, organisation_id, membership_id)
     if context.role != MembershipRole.OWNER and _is_owner(membership.role):
@@ -509,6 +509,7 @@ async def invite(
     notification_service.enqueue_email(
         session=session,
         to_email=clean,
+        kind="requested",
         subject=f"You are invited to join {context.organisation.name}",
         transactional=True,
         organisation_id=context.organisation_id,
@@ -628,24 +629,53 @@ async def accept_invitation(
     return membership, organisation
 
 
-async def erase_open_invitations_to(session: AsyncSession, *, email: str) -> int:
-    """Delete every open invitation addressed to a deleted account (#1629, owner
-    decision 29 Nov 2026), in every organisation. Runs in the caller's transaction.
+def _invitation_is_the_account_s(user_id: uuid.UUID, email: str) -> ColumnElement[bool]:
+    """An invitation that belongs to a deleted account: one it accepted, whatever address
+    it carries, or one nobody accepted (open, revoked, or accepted with nobody recorded)
+    that is addressed to it. One another account accepted is never the account's."""
+    clean = notification_service.normalise_email(email)
+    return or_(
+        Invitation.accepted_by_user_id == user_id,
+        and_(
+            Invitation.accepted_by_user_id.is_(None),
+            func.lower(func.trim(Invitation.email)) == clean,
+        ),
+    )
 
-    Open means not accepted and not revoked, expired or not: the row holds only the
-    address and a token hash, and nothing else references it. Accepted and revoked
-    invitations are the organisation's membership history and are left alone.
-    Returns the number of rows deleted.
 
-    A Core ``DELETE``, not ``session.delete``: the audit listener snapshots a deleted
+async def erase_invitations_to(
+    session: AsyncSession, *, user_id: uuid.UUID, email: str, placeholder: str
+) -> list[str]:
+    """Erase the invitations of a deleted account (#1629, owner decision 29 Nov 2026),
+    in every organisation. Runs in the caller's transaction.
+
+    Which rows: ``_invitation_is_the_account_s`` (accepted by the account, or addressed to
+    it with nobody recorded as accepting). Open means not accepted and not revoked, expired or
+    not: the row holds only the address and a token hash, and nothing else references
+    it, so it is deleted. Accepted and revoked invitations are the organisation's
+    membership history: the row stays (role, who invited, times) and only its address is
+    replaced by ``placeholder``, the deletion's own placeholder address. An invitation
+    another account accepted is left alone, even with this address. Returns the ids of
+    the rows deleted or rewritten: their audit rows name the address too, and one may
+    have been sent a moment ago.
+
+    Core statements, not the ORM: the audit listener snapshots a deleted or changed
     ``Invitation`` with its address, which would write the address back into the
     audit log at the moment it is being erased."""
-    clean = notification_service.normalise_email(email)
-    result = await session.execute(
-        delete(Invitation).where(
-            func.lower(func.trim(Invitation.email)) == clean,
+    belongs = _invitation_is_the_account_s(user_id, email)
+    deleted = await session.scalars(
+        delete(Invitation)
+        .where(
+            belongs,
             Invitation.accepted_at.is_(None),
             Invitation.revoked_at.is_(None),
         )
+        .returning(Invitation.id)
     )
-    return int(getattr(result, "rowcount", 0) or 0)
+    closed = await session.scalars(
+        update(Invitation)
+        .where(belongs)
+        .values(email=placeholder)
+        .returning(Invitation.id)
+    )
+    return [*deleted.all(), *closed.all()]

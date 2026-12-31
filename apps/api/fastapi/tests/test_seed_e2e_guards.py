@@ -15,6 +15,8 @@ GOOD = {
     "project_name": "Barrels Grenada (browser journeys)",
 }
 
+SEEDS = ["seed_e2e_account", "seed_e2e_janitor", "seed_e2e_bus"]
+
 
 def _load(name: str):
     spec = importlib.util.spec_from_file_location(name, SCRIPTS / f"{name}.py")
@@ -33,16 +35,21 @@ def _call(name: str, **changes: object) -> None:
             "janitorial_url",
             "postgresql://app:x@127.0.0.1:5432/barrels_e2e_janitorial",
         )
+    if name == "seed_e2e_bus":
+        args.setdefault(
+            "transport_url",
+            "postgresql://app:x@127.0.0.1:5432/barrels_e2e_transport",
+        )
     module.check_throwaway(**args)
 
 
-@pytest.mark.parametrize("name", ["seed_e2e_account", "seed_e2e_janitor"])
+@pytest.mark.parametrize("name", SEEDS)
 def test_the_journey_stack_is_accepted(name: str) -> None:
     _call(name)
     _call(name, postgres_db="app", ci=True)
 
 
-@pytest.mark.parametrize("name", ["seed_e2e_account", "seed_e2e_janitor"])
+@pytest.mark.parametrize("name", SEEDS)
 @pytest.mark.parametrize(
     "changes",
     [
@@ -71,7 +78,20 @@ def test_the_janitorial_database_must_be_the_throwaway_one(url: str | None) -> N
         _call("seed_e2e_janitor", janitorial_url=url)
 
 
-@pytest.mark.parametrize("name", ["seed_e2e_account", "seed_e2e_janitor"])
+@pytest.mark.parametrize(
+    "url",
+    [
+        None,
+        "postgresql://a:b@db.example.com/barrels_e2e_transport",
+        "postgresql://a:b@127.0.0.1/transport",
+    ],
+)
+def test_the_transport_database_must_be_the_throwaway_one(url: str | None) -> None:
+    with pytest.raises(SystemExit):
+        _call("seed_e2e_bus", transport_url=url)
+
+
+@pytest.mark.parametrize("name", SEEDS)
 def test_main_runs_the_guard_before_touching_anything(
     name: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:

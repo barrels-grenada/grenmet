@@ -1,6 +1,6 @@
 """Absolute lifetime and idle timeout for every session class (#2915).
 
-Privileged sessions (staff-scope apps) last 12 hours with a 30-minute idle timeout;
+Privileged sessions (staff-scope apps) last 12 hours with a 1-hour idle timeout;
 ordinary sessions (account, self-service apps) 30 days with a 14-day idle timeout.
 Refreshing never extends the absolute lifetime, the idle clock is server-side, and an
 ended session is refused with a stable ``code``.
@@ -81,10 +81,10 @@ async def stored(db, secret: str) -> LoginSession:
 
 
 @pytest.mark.parametrize("app_name", ["gaa-admin", "barrels-admin", "cap", "hr", "cms"])
-def test_privileged_apps_get_twelve_hours_and_thirty_minutes_idle(app_name):
+def test_privileged_apps_get_twelve_hours_and_one_hour_idle(app_name):
     policy = session_policy.session_policy(app_name)
     assert policy.absolute == timedelta(hours=12)
-    assert policy.idle == timedelta(minutes=30)
+    assert policy.idle == timedelta(minutes=60)
 
 
 @pytest.mark.parametrize(
@@ -121,7 +121,7 @@ def test_a_privileged_person_gets_the_privileged_rule_on_the_scanner():
     policy = session_policy.session_policy("ticketing", privileged=True)
     assert (policy.absolute, policy.idle) == (
         timedelta(hours=12),
-        timedelta(minutes=30),
+        timedelta(minutes=60),
     )
 
 
@@ -207,18 +207,18 @@ async def test_an_ordinary_session_survives_a_staff_lifetime(
 # --- Idle timeout ---------------------------------------------------------------
 
 
-async def test_a_staff_session_idle_for_half_an_hour_is_refused_with_its_own_code(
+async def test_a_staff_session_idle_for_an_hour_is_locked_not_ended(
     async_client, db_async, clock
 ):
     _, _, secret = await open_session(db_async, app_name=STAFF_APP)
-    advance(clock, minutes=31)
+    advance(clock, minutes=61)
 
     refused = await async_client.post(EXCHANGE, json={"session_token": secret})
 
     assert refused.status_code == 401
-    assert refused.json()["code"] == "session_idle"
+    assert refused.json()["code"] == "session_locked"
     assert "inactivity" in refused.json()["detail"]
-    assert (await stored(db_async, secret)).revoked_at is not None
+    assert (await stored(db_async, secret)).revoked_at is None
 
 
 @pytest.mark.parametrize("app_name", ["janitor", "shopkeeper", "salesbus"])
@@ -250,8 +250,8 @@ async def test_use_moves_the_idle_clock_but_not_the_absolute_end(
 ):
     _, row, secret = await open_session(db_async, app_name=STAFF_APP)
     end = row.expires_at
-    for _ in range(20):  # busy for 10 hours, never idle for half an hour
-        advance(clock, minutes=29)
+    for _ in range(10):  # busy for 10 hours, never idle for an hour
+        advance(clock, minutes=59)
         ok = await async_client.post(EXCHANGE, json={"session_token": secret})
         assert ok.status_code == 200, ok.text
     assert (await stored(db_async, secret)).expires_at == end
@@ -259,7 +259,7 @@ async def test_use_moves_the_idle_clock_but_not_the_absolute_end(
     # Still busy, but 12 hours after sign-in the session is over, not idle.
     refused = ok
     while refused.status_code == 200:
-        advance(clock, minutes=29)
+        advance(clock, minutes=59)
         refused = await async_client.post(EXCHANGE, json={"session_token": secret})
     assert refused.status_code == 401
     assert refused.json()["code"] == "session_expired"
@@ -271,7 +271,7 @@ async def test_refresh_refuses_an_idle_session_and_a_busy_one_rotates(
 ):
     _, _, idle = await open_session(db_async, app_name=STAFF_APP)
     _, _, busy = await open_session(db_async, app_name=STAFF_APP)
-    advance(clock, minutes=29)
+    advance(clock, minutes=59)
     assert (
         await async_client.post(REFRESH, json={"session_token": busy})
     ).status_code == 200
@@ -279,7 +279,7 @@ async def test_refresh_refuses_an_idle_session_and_a_busy_one_rotates(
 
     refused = await async_client.post(REFRESH, json={"session_token": idle})
     assert refused.status_code == 401
-    assert refused.json()["code"] == "session_idle"
+    assert refused.json()["code"] == "session_locked"
 
 
 async def test_an_account_session_idle_for_fourteen_days_is_refused(
@@ -299,7 +299,7 @@ async def test_the_idle_clock_is_set_by_the_server_not_the_client(
     async_client, db_async, clock
 ):
     _, _, secret = await open_session(db_async, app_name=STAFF_APP)
-    advance(clock, minutes=31)
+    advance(clock, minutes=61)
     refused = await async_client.post(
         EXCHANGE,
         json={"session_token": secret},
@@ -315,12 +315,12 @@ async def test_an_access_token_of_an_idle_session_is_refused_with_the_code(
     token, _ = sessions.issue_access_token_for_user(user=user, db_session=row)
     await require_live_token_session(db_async, token)
 
-    row.last_used_at = clock["at"] - timedelta(minutes=31)
+    row.last_used_at = clock["at"] - timedelta(minutes=61)
     await db_async.commit()
 
     with pytest.raises(AuthenticationError) as caught:
         await require_live_token_session(db_async, token)
-    assert caught.value.extra == {"code": "session_idle"}
+    assert caught.value.extra == {"code": "session_locked"}
 
 
 # --- Cookie routes --------------------------------------------------------------
@@ -352,15 +352,15 @@ async def test_a_privileged_persons_account_session_gets_the_privileged_lifetime
     assert ordinary.privileged is False
 
 
-async def test_a_privileged_account_session_ends_after_thirty_idle_minutes(
+async def test_a_privileged_account_session_ends_after_an_idle_hour(
     async_client, db_async, clock
 ):
     _, _, secret = await open_session(db_async, app_name=None, superuser=True)
-    advance(clock, minutes=29)
+    advance(clock, minutes=59)
     assert (
         await async_client.post(EXCHANGE, json={"session_token": secret})
     ).status_code == 200
-    advance(clock, minutes=31)
+    advance(clock, minutes=61)
 
     refused = await async_client.post(EXCHANGE, json={"session_token": secret})
 
@@ -375,12 +375,12 @@ async def test_a_privileged_account_sessions_token_is_refused_after_twelve_hours
     token, _ = sessions.issue_access_token_for_user(user=user, db_session=row)
     await require_live_token_session(db_async, token)
 
-    advance(clock, minutes=31)
+    advance(clock, minutes=61)
     with pytest.raises(AuthenticationError) as idle:
         await require_live_token_session(db_async, token)
     assert idle.value.extra == {"code": "session_idle"}
 
-    # The refusal revoked it; a second session shows the absolute end.
+    # A second session shows the absolute end.
     other_user, other, _ = await open_session(db_async, app_name=None, superuser=True)
     other_token, _ = sessions.issue_access_token_for_user(
         user=other_user, db_session=other
@@ -423,7 +423,7 @@ async def test_an_idle_privileged_account_session_cannot_start_a_handoff(
     handoff = "/api/v1/auth/apps/events/handoff"
     assert (await async_client.post(handoff, json=start)).status_code == 200
 
-    advance(clock, minutes=31)
+    advance(clock, minutes=61)
 
     refused = await async_client.post(handoff, json=start)
     assert refused.status_code == 401
@@ -439,31 +439,31 @@ async def test_a_background_exchange_does_not_move_the_idle_clock(
     opened = row.last_used_at
     headers = {"X-Background-Request": "1"}
     for _ in range(3):
-        advance(clock, minutes=9)
+        advance(clock, minutes=19)
         ok = await async_client.post(
             EXCHANGE, json={"session_token": secret}, headers=headers
         )
         assert ok.status_code == 200, ok.text
     assert (await stored(db_async, secret)).last_used_at == opened
 
-    # Polling alone cannot keep it alive: 30 minutes after the last real use it ends.
+    # Polling alone cannot keep it alive: an hour after the last real use it locks.
     advance(clock, minutes=4)
     refused = await async_client.post(
         EXCHANGE, json={"session_token": secret}, headers=headers
     )
     assert refused.status_code == 401
-    assert refused.json()["code"] == "session_idle"
+    assert refused.json()["code"] == "session_locked"
 
 
 async def test_the_header_can_only_shorten_a_session(async_client, db_async, clock):
     _, _, secret = await open_session(db_async, app_name=STAFF_APP)
-    advance(clock, minutes=29)
+    advance(clock, minutes=59)
     # Any other value is an ordinary request: it counts as activity.
     ok = await async_client.post(
         EXCHANGE, json={"session_token": secret}, headers={"X-Background-Request": "0"}
     )
     assert ok.status_code == 200
-    advance(clock, minutes=29)
+    advance(clock, minutes=59)
     assert (
         await async_client.post(EXCHANGE, json={"session_token": secret})
     ).status_code == 200
@@ -599,16 +599,18 @@ async def test_a_handoff_carries_the_privilege_stamp_of_its_account_session(db_a
     assert handoff.expires_at == handoff.signed_in_at + timedelta(hours=12)
 
 
-async def test_a_bearer_token_past_its_deadline_revokes_the_session(db_async, clock):
+async def test_a_bearer_token_of_a_locked_session_is_refused_and_the_session_kept(
+    db_async, clock
+):
     user, row, secret = await open_session(db_async, app_name=STAFF_APP)
     token, _ = sessions.issue_access_token_for_user(user=user, db_session=row)
-    advance(clock, minutes=31)
+    advance(clock, minutes=61)
 
     with pytest.raises(AuthenticationError) as idle:
         await require_live_token_session(db_async, token)
 
-    assert idle.value.extra == {"code": "session_idle"}
-    assert (await stored(db_async, secret)).revoked_at is not None
+    assert idle.value.extra == {"code": "session_locked"}
+    assert (await stored(db_async, secret)).revoked_at is None
 
 
 async def test_an_exchange_cannot_revive_a_session_that_went_idle_midway(
@@ -619,7 +621,7 @@ async def test_an_exchange_cannot_revive_a_session_that_went_idle_midway(
     from src.auth import privileged_mfa
 
     _, _, secret = await open_session(db_async, app_name=STAFF_APP)
-    advance(clock, minutes=29)
+    advance(clock, minutes=59)
     real = privileged_mfa.require_privileged_mfa
 
     async def slow(*args, **kwargs):
@@ -633,9 +635,9 @@ async def test_an_exchange_cannot_revive_a_session_that_went_idle_midway(
             session=db_async, session_secret=secret
         )
 
-    assert ended.value.extra == {"code": "session_idle"}
+    assert ended.value.extra == {"code": "session_locked"}
     row = await stored(db_async, secret)
-    assert row.revoked_at is not None
+    assert row.revoked_at is None
 
 
 # --- Audit row for a lifetime end (#3194, #2916) ---------------------------------
@@ -653,13 +655,14 @@ async def revocation_rows(db, user) -> list[AuditEntry]:
 
 
 @pytest.mark.parametrize(
-    ("minutes", "reason"), [(13 * 60, "session_expired"), (31, "session_idle")]
+    ("app_name", "days", "reason"),
+    [(STAFF_APP, 1, "session_expired"), (ORDINARY_APP, 15, "session_idle")],
 )
 async def test_a_session_ended_by_its_lifetime_writes_a_revocation_row(
-    async_client, db_async, clock, minutes, reason
+    async_client, db_async, clock, app_name, days, reason
 ):
-    user, row, secret = await open_session(db_async, app_name=STAFF_APP)
-    advance(clock, minutes=minutes)
+    user, row, secret = await open_session(db_async, app_name=app_name)
+    advance(clock, days=days)
 
     refused = await async_client.post(EXCHANGE, json={"session_token": secret})
     assert refused.json()["code"] == reason
@@ -667,7 +670,7 @@ async def test_a_session_ended_by_its_lifetime_writes_a_revocation_row(
     (entry,) = await revocation_rows(db_async, user)
     changes = {change["field"]: change["new"] for change in entry.changes}
     assert changes["method"] == reason
-    assert changes["app"] == STAFF_APP
+    assert changes["app"] == app_name
     assert changes["session_id"] == str(row.id)
     # Nothing personal beyond what the other revocation rows carry.
     assert set(changes) <= {

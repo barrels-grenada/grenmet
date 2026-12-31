@@ -222,6 +222,10 @@ async def take() -> tuple[str, dict[str, str]] | None:
         return None
     try:
         doc = json.loads(raw)
-        return digest, {k: str(doc[k]) for k in ("taf", "metar", "expires_at")}
+        request = {k: str(doc[k]) for k in ("taf", "metar", "expires_at")}
+        # Not in what an older release queued.
+        if doc.get("taf_ends"):
+            request["taf_ends"] = str(doc["taf_ends"])
+        return digest, request
     except ValueError, TypeError, KeyError:
         return None

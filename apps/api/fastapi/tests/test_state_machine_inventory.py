@@ -155,10 +155,39 @@ INVENTORY: dict[str, Decision] = {
     "src/ticketing/models.py:TicketingScanExport.status": _table(
         "src/ticketing/transitions.py"
     ),
+    "src/workorders/models.py:WorkOrder.status": _table(
+        "src/workorders/transitions.py"
+    ),
+    "src/opslog/models.py:OpsLogProjectNote.state": _attribute(
+        "how a project stood in one week; notes are only added, never changed"
+    ),
+    "src/passes/models.py:AccessPass.status": _table("src/passes/transitions.py"),
+    "src/fleet/models.py:Key.status": _table("src/fleet/transitions.py"),
+    "src/fleet/models.py:Vehicle.status": _table("src/fleet/transitions.py"),
+    "src/fleet/models.py:Defect.status": _table("src/fleet/transitions.py"),
     "src/incidents/models.py:Incident.status": _table("src/incidents/transitions.py"),
+    "src/inspections/models.py:TemplateVersion.status": _table(
+        "src/inspections/transitions.py"
+    ),
+    "src/inspections/models.py:Inspection.status": _table(
+        "src/inspections/transitions.py"
+    ),
+    "src/inspections/models.py:Finding.status": _table(
+        "src/inspections/transitions.py"
+    ),
+    "src/tenancies/models.py:Tenancy.status": _table("src/tenancies/transitions.py"),
+    "src/requests/models.py:SenderRequest.state": _table("src/requests/transitions.py"),
+    "src/requests/models.py:FoundItem.state": _table("src/requests/transitions.py"),
     "src/cases/models.py:Case.status": _table("src/cases/transitions.py"),
     "src/cases/models.py:CaseAction.status": _table("src/cases/transitions.py"),
     "src/cases/models.py:CaseInvestigation.status": _table("src/cases/transitions.py"),
+    "src/cases/hazard_models.py:Hazard.status": _table("src/cases/transitions.py"),
+    "src/cases/hazard_models.py:HazardControl.status": _table(
+        "src/cases/transitions.py"
+    ),
+    "src/cases/hazard_models.py:PublicReport.status": _table(
+        "src/cases/transitions.py"
+    ),
     "src/hr/absentee/models.py:AbsenteeReport.status": _HR_REQUEST,
     "src/hr/attendance/models.py:ClockPunch.status": _table(
         "src/hr/attendance/transitions.py"
@@ -199,21 +228,19 @@ INVENTORY: dict[str, Decision] = {
     "src/models_guidance/models.py:GuidanceAccessRequest.status": _table(
         "src/models_guidance/transitions.py"
     ),
-    "src/notifications/models.py:NotificationDelivery.status": _in_place(
-        "pending to sent, failed or skipped; failed with a retry time is retried, "
-        "failed with no retry time is final (a refused address); checked by the "
-        "claim query in notifications/dispatch.py"
+    "src/notifications/models.py:NotificationDelivery.status": _table(
+        "src/notifications/transitions.py"
     ),
-    "src/notifications/models.py:OutboundEmail.status": _in_place(
-        "pending to sent, failed or skipped; failed with a retry time is retried, "
-        "failed with no retry time is final (refused, or dead-lettered: "
-        "dispatch.is_unsent); checked in notifications/dispatch.py and "
-        "outbox_handlers.py"
+    "src/notifications/models.py:OutboundEmail.status": _table(
+        "src/notifications/transitions.py"
     ),
     "src/organisations/models.py:PlatformOrganisation.status": _switch(
         "a platform administrator sets active or suspended, either way round"
     ),
     "src/organisations/models.py:PlatformOrganisation.verification_status": _table(
+        "src/organisations/transitions.py"
+    ),
+    "src/organisations/models.py:JoinRequest.status": _table(
         "src/organisations/transitions.py"
     ),
     "src/organisations/models.py:Membership.status": _table(
@@ -239,10 +266,12 @@ INVENTORY: dict[str, Decision] = {
         "a challenge is active or paused by the organisation, either way round"
     ),
     "src/storage/models.py:OrgUpload.status": _table("src/storage/transitions.py"),
+    "src/stores/models.py:BudgetRequest.status": _table("src/stores/transitions.py"),
     "src/stores/models.py:Requisition.status": _table("src/stores/transitions.py"),
     "src/subscriptions/models.py:ListSubscription.status": _table(
         "src/subscriptions/transitions.py"
     ),
+    "src/transport/models.py:Run.status": _table("src/transport/runs/transitions.py"),
     "src/transport/models.py:TimetableVersion.status": _table(
         "src/transport/timetable/transitions.py"
     ),
@@ -279,6 +308,7 @@ STATUS_WRITERS: dict[str, str] = {
     "src/content_distribution/service.py": "delivery lifecycle (IN_PLACE)",
     "src/eregister/cl1_import.py": "an import report object, not a stored row",
     "src/eregister/daily_import.py": "an import report object, not a stored row",
+    "src/eregister/old_hours.py": "an upload report object, not a stored row",
     "src/iwxxm/taf.py": "the TAF status of a parsed message (NORMAL, AMENDMENT), not a stored row",
     "src/eregister/publisher.py": "send lifecycle (IN_PLACE)",
     "src/eregister/sends.py": "send lifecycle (IN_PLACE)",
@@ -289,15 +319,13 @@ STATUS_WRITERS: dict[str, str] = {
         "legacy leave decision for requests that have no workflow instance; "
         "checked in place, kept until those requests are gone"
     ),
-    "src/notifications/dispatch.py": "delivery lifecycle (IN_PLACE)",
-    "src/notifications/outbox_handlers.py": "delivery lifecycle (IN_PLACE)",
     "src/organisations/service.py": "organisation status (SWITCH)",
     "src/rewards/service.py": "programme status (SWITCH)",
     "src/rewards_social/service.py": "challenge status (SWITCH)",
     "src/ticketing/e2e_seed.py": "journey test seed: resets one fixture row, not a lifecycle",
     "src/transport/timetable/service.py": "trip confirmation (ATTRIBUTE)",
     "src/webhooks_out/service.py": "endpoint status (SWITCH)",
-    "src/aviation_reports/aviation_rules.py": "a parser's position in a message, not stored",
+    "src/iwxxm/aviation_rules.py": "a parser's position in a message, not stored",
 }
 
 

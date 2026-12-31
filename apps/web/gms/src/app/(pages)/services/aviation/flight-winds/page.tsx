@@ -16,7 +16,7 @@ export default function FlightWindsPage() {
         description="Wind and temperature at flight levels."
         title="Flight winds"
       />
-      <PlaceholderNotice product="The flight level data on this page" />
+      <PlaceholderNotice product="The flight level data" />
       <PageSection heading="Why the wind turns with height">
         <Prose
           paragraphs={[

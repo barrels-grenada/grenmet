@@ -1,12 +1,16 @@
 import "server-only";
 
 import {
+  authGetEffectiveAccess,
+  effectiveAccessSchema,
+} from "@barrelsgd/api-client";
+import {
   authApiFetch as _authApiFetch,
   clearSessionCookieOnResponse as _clearSessionCookieOnResponse,
   exchangeSessionForAccessToken as _exchangeSessionForAccessToken,
-  logoutAllSessions as _logoutAllSessions,
   logoutSession as _logoutSession,
   readSessionCookie as _readSessionCookie,
+  requestApiClient,
 } from "@barrelsgd/auth/server";
 import { cookies } from "next/headers";
 import type { NextResponse } from "next/server";
@@ -29,7 +33,8 @@ export function clearSessionCookieOnResponse(response: NextResponse): void {
   _clearSessionCookieOnResponse(getAuthConfig(), response);
 }
 
-async function isBackgroundRender(): Promise<boolean> {
+/** Whether the page renders itself again on a timer (`LiveRefresh`). */
+export async function isBackgroundRender(): Promise<boolean> {
   try {
     return (await cookies()).get(BACKGROUND_REFRESH_COOKIE)?.value === "1";
   } catch {
@@ -53,6 +58,14 @@ export function authApiFetch<T>(
   return _authApiFetch<T>(getAuthConfig(), path, parser, init);
 }
 
+/** The rights the signed-in person holds now. */
+export async function readMyAccess(accessToken: string) {
+  const client = await requestApiClient(getAuthConfig(), { accessToken });
+  return effectiveAccessSchema.parse(
+    await authGetEffectiveAccess({ client }).unwrap()
+  );
+}
+
 /**
  * Exchanges the session for an access token. A render that the page started itself
  * (`LiveRefresh`, flagged by the `BACKGROUND_REFRESH_COOKIE`) or a poll the proxy
@@ -68,8 +81,4 @@ export const exchangeSessionForAccessToken = cache(
 
 export function logoutSession(sessionToken: string): Promise<void> {
   return _logoutSession(getAuthConfig(), sessionToken);
-}
-
-export function logoutAllSessions(sessionToken: string): Promise<void> {
-  return _logoutAllSessions(getAuthConfig(), sessionToken);
 }

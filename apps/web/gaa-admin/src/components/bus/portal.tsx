@@ -12,10 +12,19 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@barrelsgd/ui/components/ui/breadcrumb";
-import { AlertTriangle, CircleX } from "lucide-react";
+import { Button } from "@barrelsgd/ui/components/ui/button";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@barrelsgd/ui/components/ui/empty";
+import { AlertTriangle, CircleX, Lock } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Fragment } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { VERSION_STATE_LABELS } from "@/lib/transport/timetable";
 
@@ -36,12 +45,14 @@ export function BusHeader({
         <Breadcrumb>
           <BreadcrumbList>
             {crumbs.map((crumb) => (
-              <BreadcrumbItem key={crumb.href}>
-                <BreadcrumbLink render={<Link href={crumb.href as Route} />}>
-                  {crumb.label}
-                </BreadcrumbLink>
+              <Fragment key={crumb.href}>
+                <BreadcrumbItem>
+                  <BreadcrumbLink render={<Link href={crumb.href as Route} />}>
+                    {crumb.label}
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
                 <BreadcrumbSeparator />
-              </BreadcrumbItem>
+              </Fragment>
             ))}
             <BreadcrumbItem>
               <BreadcrumbPage>{title}</BreadcrumbPage>
@@ -51,6 +62,33 @@ export function BusHeader({
       ) : null}
       <PageHeader actions={actions} description={children} title={title} />
     </div>
+  );
+}
+
+/** For somebody without a transport role: whom to ask, and what is open. */
+export function BusAccessNeeded() {
+  return (
+    <Empty>
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <Lock />
+        </EmptyMedia>
+        <EmptyTitle>
+          <h1>Bus portal access needed</h1>
+        </EmptyTitle>
+        <EmptyDescription>
+          Ask a Transport officer for a transport role. The timetable in force
+          is still available to all staff.
+        </EmptyDescription>
+      </EmptyHeader>
+      <Button
+        nativeButton={false}
+        render={<Link href="/bus/timetable" />}
+        variant="outline"
+      >
+        View the timetable
+      </Button>
+    </Empty>
   );
 }
 

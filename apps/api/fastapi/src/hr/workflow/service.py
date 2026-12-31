@@ -26,6 +26,7 @@ from src.hr.exceptions import (
     WorkflowStepNotFoundError,
     WorkflowTemplateNotFoundError,
 )
+from src.organisations import grants
 from src.utils.datetime import utc_now
 
 from . import transitions as workflow_transitions
@@ -169,7 +170,9 @@ async def _create_step_instances_for_workflow(
     are shifted to follow them. With no co-approvers the template steps keep their
     original ordering, starting at 1.
     """
-    co_approver_user_ids = co_approver_user_ids or []
+    # De-duplicate, keeping first-seen order: a repeated id must never become
+    # a second required step for the same person.
+    co_approver_user_ids = list(dict.fromkeys(co_approver_user_ids or []))
     order_offset = 1 if co_approver_user_ids else 0
 
     if co_approver_user_ids:
@@ -576,16 +579,42 @@ async def apply_workflow_action(
         require_permission(
             current_user=current_user, permission_key="workflow.instance.action"
         )
+        # Both accounts come before the rows, as in a deletion: whoever asked, and whoever
+        # decides and may sign. A deleted person decides nothing. A request of a deleted
+        # person is left to a superuser or an approver named on the step: a role covers
+        # only people who work here (``_is_actor_allowed_for_step``). Not on the internal
+        # path: its caller has rows locked already, and takes the account before them
+        # (``lock_form``).
+        requester_id = await session.scalar(
+            select(WorkflowInstance.requested_by_user_id).where(
+                WorkflowInstance.id == workflow_instance_id
+            )
+        )
+        await grants.hold_accounts(
+            session, current_user.id, requester_id or current_user.id
+        )
+        await grants.refuse_deleted_account(session, current_user.id)
     await session.execute(
         select(WorkflowInstance)
         .where(WorkflowInstance.id == workflow_instance_id)
         .with_for_update()
+        # The route loaded it before this waited: somebody may have decided since.
+        .execution_options(populate_existing=True)
     )
     workflow_instance, steps = await read_workflow_instance_details(
         session=session,
         workflow_instance_id=workflow_instance_id,
         current_user=current_user if require_actor_permission else None,
     )
+    if require_actor_permission:
+        from src.hr.workflow.finalize import REQUEST_MODELS
+
+        model = REQUEST_MODELS.get(workflow_instance.entity_type)
+        if model is not None:
+            # Internal callers may still have unflushed form edits.
+            await session.get(
+                model, workflow_instance.entity_id, populate_existing=True
+            )
     if require_actor_permission and workflow_instance.entity_type == "pay_period":
         # Payroll approval needs hr.payroll.approve and a two-step-verified
         # session; only the payroll routes check both, so act there.
@@ -1131,13 +1160,14 @@ async def list_actionable_instances(
 async def inbox_context(
     *, session: AsyncSession, instances: list[WorkflowInstance]
 ) -> dict[uuid.UUID, dict[str, Any]]:
-    """Organisation, department name and leave details for inbox rows.
+    """Organisation, department name, leave details and form facts for inbox rows.
 
-    Two set-based queries for the whole page, whatever its size. Only rows the
+    Set-based queries only, their number does not grow with the page. Only rows the
     inbox already returned are described, and the leave fields are what the
     approver sees on opening the request.
     """
     from src.hr.leave.models import LeaveRequest
+    from src.hr.workflow.inbox_facts import inbox_facts
     from src.staff.models import Department
 
     if not instances:
@@ -1163,12 +1193,14 @@ async def inbox_context(
             )
         )
         leave_by_entity = {leave.id: leave for leave in leave_rows.scalars().all()}
+    facts = await inbox_facts(session, instances)
     context: dict[uuid.UUID, dict[str, Any]] = {}
     for instance in instances:
         organisation_id, name = departments.get(instance.department_id, (None, None))
         values: dict[str, Any] = {
             "organisation_id": organisation_id,
             "department_name": name,
+            "facts": facts.get(instance.id, []),
         }
         leave = leave_by_entity.get(instance.entity_id)
         if leave is not None and leave.workflow_instance_id == instance.id:

@@ -16,11 +16,12 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src import outbox
+from src import outbox, recipients
 from src.app_waitlists import app_open, app_waitlist
 from src.app_waitlists import service as app_waitlists_service
 from src.audit.models import AuditEntry
 from src.database import async_session_factory
+from src.email_config import email_settings
 from src.email_layout import CARD_TEMPLATE
 from src.notifications import address_log, dispatch
 from src.notifications import service as notification_service
@@ -34,6 +35,7 @@ from src.subscriptions.config import subscriptions_settings
 from src.subscriptions.models import ListSubscription, SubscriptionStatus
 from src.utils.datetime import utc_now
 from src.utils.email_hash import hash_email
+from src.utils.retry_state import RetryTransitionError
 
 _ADMIN = "/api/v1/subscriptions/admin/app-open"
 APP = "hr"
@@ -141,6 +143,26 @@ async def test_only_confirmed_rows_are_mailed_and_marked(
     assert await _mails(db_async, unsubscribed) == []
     assert (await _row(db_async, confirmed)).notified_at is not None
     assert (await _row(db_async, pending)).notified_at is None
+
+
+async def test_somebody_whose_mail_is_held_does_not_count_as_told(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    listed, other = _address(), _address()
+    for address in (listed, other):
+        await _seed(db_async, address)
+    monkeypatch.setattr(recipients.settings, "ENVIRONMENT", "staging")
+    monkeypatch.setattr(email_settings, "NON_PRODUCTION_RECIPIENTS", listed)
+
+    await app_open.send_batch(db_async, _message())
+    await db_async.commit()
+
+    told = await _row(db_async, listed)
+    assert (told.notified_at is not None, told.set_aside) == (True, None)
+    row = await _row(db_async, other)
+    assert (row.notified_at, row.set_aside) == (None, "held")
+    [mail] = await _mails(db_async, other)
+    assert (mail.status, mail.last_error) == ("skipped", recipients.HELD)
 
 
 async def test_each_address_is_mailed_once_across_runs(db_async: AsyncSession) -> None:
@@ -439,8 +461,12 @@ async def test_erasure_after_claim_sends_nothing_and_leaves_no_address(
         select(func.count(OutboundEmail.id)).where(OutboundEmail.to_email == address)
     )
     assert leftover == 0
-    await dispatch.send_outbound_row(db_async, mail, attempts=1)
-    assert mail.last_error is not None  # skipped, never handed to a sender
+    sent: list[object] = []
+    with pytest.raises(RetryTransitionError):
+        await dispatch.send_outbound_row(
+            db_async, mail, attempts=1, sender=lambda **kw: sent.append(kw)
+        )
+    assert sent == []
 
 
 async def test_pacing_claims_one_batch_per_step(

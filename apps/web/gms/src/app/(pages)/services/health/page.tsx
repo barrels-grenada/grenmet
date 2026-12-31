@@ -18,7 +18,7 @@ export default function HealthPage() {
         description="Heat, dust and air-quality guidance."
         title="Health and weather"
       />
-      <PlaceholderNotice product="Heat and dust guidance on this page" />
+      <PlaceholderNotice product="Heat and dust guidance" />
       <PageSection heading="Saharan dust">
         <Prose
           paragraphs={[

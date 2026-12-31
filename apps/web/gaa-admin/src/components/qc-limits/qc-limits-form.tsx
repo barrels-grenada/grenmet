@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 import { useState } from "react";
 import { useEregisterCan } from "@/components/wxproducts/eregister-access";
+import { useAccountClient } from "@/lib/page-account-client";
 import type { FieldKey, FormTexts } from "@/lib/qc-limits/form";
 import { EMPTY_FORM, formFromRow, parseForm } from "@/lib/qc-limits/form";
 
@@ -59,6 +60,7 @@ const MESSAGES: Record<Exclude<Status, "saving" | null>, string> = {
 export function QcLimitsForm({ limits }: { limits: QcLimitsRead[] }) {
   const can = useEregisterCan();
   const router = useRouter();
+  const client = useAccountClient();
   const [form, setForm] = useState<FormTexts>(EMPTY_FORM);
   const [status, setStatus] = useState<Status>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -78,6 +80,7 @@ export function QcLimitsForm({ limits }: { limits: QcLimitsRead[] }) {
     try {
       const result = await eregisterPutQcLimits({
         body: parsed.body,
+        client,
         path: { element: parsed.element },
         throwOnError: false,
       });
@@ -87,8 +90,14 @@ export function QcLimitsForm({ limits }: { limits: QcLimitsRead[] }) {
         return;
       }
       const code = result.response?.status;
+      // On a 422 the API may say which check does not suit the element.
+      const error = result.error;
+      const detail = error && "detail" in error ? error.detail : null;
       if (code === 403) setStatus("forbidden");
-      else setStatus(code === 404 || code === 422 ? "refused" : "error");
+      else if (code === 422 && typeof detail === "string") {
+        setProblem(detail);
+        setStatus(null);
+      } else setStatus(code === 404 || code === 422 ? "refused" : "error");
     } catch {
       setStatus("error");
     }

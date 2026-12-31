@@ -145,6 +145,7 @@ async def _deliver_alert(
         message = await build()
         await run_send(
             send_email,
+            kind="requested",
             email_to=email_to,
             subject=message.subject,
             html_content=message.html_content,

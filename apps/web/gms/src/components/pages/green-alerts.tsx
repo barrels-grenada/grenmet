@@ -1,6 +1,7 @@
 import { ArrowRightIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
+import { WhileKnown } from "@/components/in-force";
 import type { GreenAlerts } from "@/lib/green-alerts";
 import { WARNING_LEVEL_SWATCH } from "@/lib/warning-level";
 
@@ -13,7 +14,7 @@ import { WARNING_LEVEL_SWATCH } from "@/lib/warning-level";
 export function GreenAlertList({ green }: { green: GreenAlerts }) {
   if (green.status === "unavailable") {
     return (
-      <div className="rounded-gm-card border-gm-risk-amber bg-gm-surface border p-4 lg:p-5">
+      <div className="ui-note border-gm-risk-amber p-4 lg:p-5">
         <p
           className="text-body text-gm-text-secondary leading-body"
           role="status"
@@ -45,17 +46,16 @@ export function GreenAlertList({ green }: { green: GreenAlerts }) {
   const information =
     green.information.length > 0 ? (
       <div className="flex flex-col gap-2">
-        <p className="text-gm-text-secondary text-label leading-label font-bold tracking-wider uppercase">
-          Information
-        </p>
+        <p className="ui-kicker text-gm-text-secondary">Information</p>
         <ul className="flex flex-col gap-2">
           {green.information.map((item) => (
             <li
-              className="rounded-gm-card border-gm-border bg-background flex flex-col gap-1 border p-4 lg:p-5"
+              className="ui-card flex flex-col gap-1 p-4 lg:p-5"
               key={item.id}
             >
               <p className="text-body text-gm-heading leading-body font-bold">
-                All clear: {item.title}
+                <WhileKnown over="All clear issued">All clear</WhileKnown>:{" "}
+                {item.title}
               </p>
               <p className="text-body-sm text-gm-text-secondary leading-body-sm">
                 {item.when}
@@ -76,9 +76,9 @@ export function GreenAlertList({ green }: { green: GreenAlerts }) {
     ) : null;
   if (green.items.length === 0) {
     return (
-      <div className="rounded-gm-card border-gm-border bg-background flex flex-col gap-2 border p-4 lg:p-5">
+      <div className="ui-card flex flex-col gap-2 p-4 lg:p-5">
         <p className="text-body text-gm-text-secondary leading-body">
-          No Green alerts are in effect.
+          <WhileKnown>No Green alerts are in effect.</WhileKnown>
         </p>
         {information}
         {other}
@@ -91,12 +91,12 @@ export function GreenAlertList({ green }: { green: GreenAlerts }) {
       <ul className="flex flex-col gap-3">
         {green.items.map((item) => (
           <li
-            className="rounded-gm-card border-gm-border bg-background grid grid-cols-[6px_minmax(0,1fr)] overflow-hidden border"
+            className="ui-card grid grid-cols-[6px_minmax(0,1fr)] overflow-hidden"
             key={item.id}
           >
             <span aria-hidden="true" className={WARNING_LEVEL_SWATCH.none} />
             <div className="flex min-w-0 flex-col gap-2 p-4 lg:p-5">
-              <p className="text-gm-text-secondary text-label leading-label font-bold tracking-wider uppercase">
+              <p className="ui-kicker text-gm-text-secondary">
                 Green level · {item.when}
               </p>
               <p className="text-gm-heading text-heading-sm leading-heading-sm font-bold">

@@ -7,13 +7,13 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Path, Query, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
+from pydantic import AwareDatetime
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from src.audit import exports as audit_exports
 from src.auth.browser import BrowserUser
-from src.auth.models import User
-from src.auth.policy import has_permission, require_permission
+from src.auth.policy import require_permission
 from src.dependencies import SessionDep
 from src.eregister.registry import StationNotFoundError
 from src.exceptions import AppException
@@ -25,6 +25,7 @@ from src.utils import export_stream
 from src.utils.query_types import SqlDatetime, SqlText
 
 from . import (
+    cl1_import,
     climate_cache,
     climate_public,
     crosscheck,
@@ -55,8 +56,10 @@ from .dependencies import (
     QcLimitsSetter,
     QmsReader,
     RegisterSession,
+    require_register_access,
 )
 from .gmspro_router import router as gmspro_router
+from .old_hours_router import router as old_hours_router
 from .schemas import (
     QC_ELEMENT_PATTERN,
     STATION_ID_PATTERN,
@@ -105,13 +108,10 @@ from .schemas import (
 
 router = APIRouter(prefix="/eregister", tags=["eregister"])
 router.include_router(gmspro_router)
+router.include_router(old_hours_router)
 
-# Saved readings show on the public weather site at once (``public.py``), so only
-# register staff may record or read them. QC and senders already work the
-# register, and their roles predate ``eregister.observe``, so they keep access.
 # Far inside PostgreSQL's int64 OFFSET range; larger values reached the database and 500ed.
 MAX_OFFSET = 10_000_000
-REGISTER_ACCESS_KEYS = ("eregister.observe", "eregister.qc", "eregister.send")
 
 REGISTER_RESPONSES = {
     **AUTHENTICATED,
@@ -137,15 +137,6 @@ SYNOP_REFUSED: ResponseMap = {
         "or the request is malformed",
     },
 }
-
-
-def _require_register_access(user: User) -> None:
-    if not any(
-        has_permission(current_user=user, permission_key=key)
-        for key in REGISTER_ACCESS_KEYS
-    ):
-        # None held: logs the denial and raises the standard 403.
-        require_permission(current_user=user, permission_key="eregister.observe")
 
 
 def _read(row: dict[str, Any]) -> RegisterObservationRead:
@@ -206,7 +197,7 @@ async def list_register_observations(
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
     offset: Annotated[int, Query(ge=0, le=MAX_OFFSET)] = 0,
 ) -> RegisterObservationList:
-    _require_register_access(user)
+    require_register_access(user)
     response.headers["Cache-Control"] = "private, no-store"
     states = state.split(",") if state else None
     params = {
@@ -264,7 +255,7 @@ async def list_register_observations(
     "/observations/validate-synop",
     response_model=SynopValidationResponse,
     summary="Validate a SYNOP observation",
-    description="Validates the coded SYNOP workbook against the FM-12 code tables and WMO B/C1 regulations, returning field-level errors and warnings, the normalized workbook and the SI-decoded values. Warnings advise; only errors make the workbook invalid. With the station's pressure amounts (`/stations/{station_id}/settings`), blank groups 3 and 4 are worked out from `barometer_reading` and returned in `normalized`, `decoded` carries `qfe_pa` and `qnh_pa`, and a keyed group 3 or 4 that differs from the rule warns. With `observed_at`, the station's saved SYNOP of the previous hour and of 3 hours earlier are compared (hour-to-hour warnings). Requires `eregister.observe`, `eregister.qc` or `eregister.send`. `expected_metar` is the METAR the observation implies (with the `COR` modifier when `is_correction` is true); a METAR typed in `metar_text` is compared with it (warnings on that field).",
+    description="Validates the coded SYNOP workbook against the FM-12 code tables and WMO B/C1 regulations, returning field-level errors and warnings, the normalized workbook and the SI-decoded values. Warnings advise; only errors make the workbook invalid. With the station's pressure amounts (`/stations/{station_id}/settings`), blank groups 3 and 4 are worked out from `barometer_reading` and returned in `normalized`, `decoded` carries `qfe_pa` and `qnh_pa`, and a keyed group 3 or 4 that differs from the rule warns. With `observed_at`, the station's saved SYNOP of the previous hour and of 3 hours earlier are compared (hour-to-hour warnings), and an hour of about a day ago or more gets a note, except for a correction. Requires `eregister.observe`, `eregister.qc` or `eregister.send`. `expected_metar` is the METAR the observation implies (with the `COR` modifier when `is_correction` is true); a METAR typed in `metar_text` is compared with it (warnings on that field). A typed wind or temperature that is not possible, or a group before any trend or remark that no report can have, is an error on that field.",
     responses={**REGISTER_RESPONSES},
 )
 async def validate_synop_observation(
@@ -272,7 +263,7 @@ async def validate_synop_observation(
     user: BrowserUser,
     register: PublicRegisterSession,
 ) -> SynopValidationResponse:
-    _require_register_access(user)
+    require_register_access(user)
     # The station's pressure amounts (78958: owner confirmed); none if unknown.
     station = await stations.pressure_for(register, body.workbook.station_id)
     workbook = derive.apply_to_workbook(body.workbook, station)
@@ -298,6 +289,10 @@ async def validate_synop_observation(
             *issues,
             *(impossible or rules.check_observation_time(workbook, body.observed_at)),
         ]
+        if not (impossible or body.is_correction):
+            issues += observation_date.long_past(
+                body.observed_at, now=datetime.now(UTC)
+            )
     valid = all(issue.severity != "error" for issue in issues)
     return SynopValidationResponse(
         valid=valid,
@@ -332,9 +327,12 @@ async def validate_synop_observation(
         "issues in `detail.issues`; warnings are allowed. One live observation "
         "exists per station, time and kind: saving again as the observer of an "
         "unsent draft updates it in place (`200`); any other existing live "
-        "observation is `409` (use the correct endpoint). Requires "
+        "observation is `409` (use the correct endpoint), and so is one that is "
+        "not what `expect_empty` or `updated_at` says you saw, or that was "
+        "rejected since. Requires "
         "`eregister.observe`, `eregister.qc` or `eregister.send`; a saved SYNOP "
-        "shows on the public weather site as provisional."
+        "shows on the public weather site only once it is accepted. A new SYNOP of "
+        "before 2027 that is more than 7 days old is `422`: see `/org/old-hours`."
     ),
     responses={
         **REGISTER_RESPONSES,
@@ -344,7 +342,7 @@ async def validate_synop_observation(
         },
         409: {
             "model": ApiError,
-            "description": "A live observation for this station and time exists",
+            "description": "A live observation for this station and time exists, or the one you saw no longer stands",
         },
         **SYNOP_REFUSED,
     },
@@ -355,11 +353,31 @@ async def create_register_observation(
     session: RegisterSession,
     app_session: SessionDep,
     response: Response,
+    expect_empty: Annotated[
+        bool,
+        Query(
+            description="Save only when nothing holds the hour yet: any live observation is refused with 409, also your own draft."
+        ),
+    ] = False,
+    updated_at: Annotated[
+        AwareDatetime | None,
+        Query(
+            description="`updated_at` of your own draft, exactly as you received it. When it changed or was rejected since, the save is refused with 409."
+        ),
+    ] = None,
 ) -> RegisterObservationRead:
-    _require_register_access(user)
+    require_register_access(user)
     response.headers["Cache-Control"] = "no-store"
+    # The import mark is the importer's: a person's save is never taken for its row.
+    body.body = cl1_import.without_import_mark(body.body)
     row, created = await entries.create(
-        register=session, app_session=app_session, data=body, user=user
+        register=session,
+        app_session=app_session,
+        data=body,
+        user=user,
+        expect_empty=expect_empty,
+        seen_updated_at=updated_at,
+        daily=True,
     )
     if not created:
         response.status_code = 200
@@ -374,8 +392,10 @@ async def create_register_observation(
     description=(
         "Saves a replacement that supersedes the observation (`supersedes_id`); "
         "the old one becomes `superseded` and stays listed. Station, kind and "
-        "time are kept. `409` when the observation is rejected or already "
-        "superseded; `422` when the replacement SYNOP has errors. The "
+        "time are kept. `409` when the observation is an archive record "
+        "(`historical`, see `/org/old-hours/corrections`), rejected or already "
+        "superseded, or changed since the `updated_at` you send; `422` when the "
+        "replacement SYNOP has errors. The "
         "replacement starts as a draft; saving it holds any queued WIS2 file of the "
         "replaced observation until the correction is accepted (the old file is "
         "dropped) or rejected (the old file is released and the old observation "
@@ -392,7 +412,7 @@ async def create_register_observation(
         404: {"model": ApiError, "description": "Observation not found"},
         409: {
             "model": ApiError,
-            "description": "The observation is rejected or already superseded",
+            "description": "The observation is an archive record, rejected, already superseded or changed since it was opened",
         },
         **SYNOP_REFUSED,
     },
@@ -404,16 +424,27 @@ async def correct_register_observation(
     session: RegisterSession,
     app_session: SessionDep,
     response: Response,
+    updated_at: Annotated[
+        AwareDatetime | None,
+        Query(
+            description="`updated_at` of the observation you chose to replace, exactly as you received it. When it changed since, the correction is refused with 409."
+        ),
+    ] = None,
 ) -> RegisterObservationRead:
     require_permission(
         current_user=user, permission_key="eregister.observations.correct"
     )
     response.headers["Cache-Control"] = "no-store"
+    body.body = cl1_import.without_import_mark(body.body)
     # Before the register changes: a file already on its way to WIS2 finishes first,
     # and the publisher leaves the hour alone until the replaced file is held (#2597).
     await sends.lock_hour_of(app_session, session, observation_id)
     saved = await entries.correct(
-        register=session, observation_id=observation_id, data=body, user=user
+        register=session,
+        observation_id=observation_id,
+        data=body,
+        user=user,
+        seen_updated_at=updated_at,
     )
     # The replaced reading must not be retried to WIS2 while the correction is pending.
     await sends.hold_after_correction(
@@ -536,7 +567,7 @@ QC_RESPONSES = {
     404: {"model": ApiError, "description": "Observation not found"},
     409: {
         "model": ApiError,
-        "description": "The observation is not in a state that allows this",
+        "description": "The observation has changed or its state prevents this action",
     },
     422: {
         "model": DecisionRefusedBody,
@@ -561,6 +592,7 @@ async def _decide(
         user=user,
         action=action,
         reason=body.reason if body else None,
+        seen_updated_at=body.updated_at if body else None,
     )
     if action == "accept":
         await ingest.record_accepted(register, observation_id)
@@ -658,8 +690,9 @@ async def review_register_day(
         "`reviewed` or `query` with a note (required for a query). Shown on the "
         "record and audited; it changes no state and never holds back WIS2 or "
         "email. Send the `updated_at` of the record you opened: if it was saved or "
-        "decided since, the review is refused with 409 (changes within the same "
-        "second are not detected). Allowed on draft, qc_pending and accepted "
+        "decided since, the review is refused with 409 (a time in whole seconds, as "
+        "an older page sends it, is compared to the second). Allowed on draft, "
+        "qc_pending and accepted "
         "observations; a new review replaces the previous one on the record (every "
         "one is audited). "
         "Requires `eregister.observations.review`."
@@ -796,7 +829,7 @@ async def list_observation_sends(
     session: SessionDep,
     response: Response,
 ) -> ObservationSendList:
-    _require_register_access(user)
+    require_register_access(user)
     response.headers["Cache-Control"] = "private, no-store"
     return ObservationSendList(sends=await sends.list_sends(session, observation_id))
 
@@ -828,7 +861,7 @@ async def get_wmo_deliveries(
     station_id: Annotated[SqlText, Query(min_length=1, max_length=64)] = "78958",
     days: Annotated[int, Query(ge=1, le=deliveries.MAX_DAYS)] = deliveries.DEFAULT_DAYS,
 ) -> WmoDeliveries:
-    _require_register_access(user)
+    require_register_access(user)
     response.headers["Cache-Control"] = "private, no-store"
     figures = await deliveries.daily_figures(
         session, station_id=station_id.strip(), now=datetime.now(UTC), days=days
@@ -1115,7 +1148,11 @@ async def list_qc_limits(
         "explicit null switches a check off. Refused with 422 when `range_min` is "
         "above `range_max`, a step or window is not positive or out of bounds, or "
         "`max_step`/`step_window_minutes` or `spike_window`/`spike_sigma` are not set "
-        "together. Checks only warn: they never block saving or sending. Recorded in "
+        "together, or a limit is given for a check that does not suit the element: "
+        "stuck and spike are for temperatures (not the maximum or minimum) and "
+        "pressures, step for those and "
+        "`wind_direction` (measured round the circle), range for every element. "
+        "Checks only warn: they never block saving or sending. Recorded in "
         "the change history (entity `eregister_qc_limits`) with the values before and "
         "after. Needs `eregister.qc_limits.set`."
     ),
@@ -1138,6 +1175,7 @@ async def put_qc_limits(
         register, body.station_id
     ):
         raise StationNotFoundError()
+    qc_limits.refuse_unsuited(element, body)
     before, after = await qc_limits.set_limits(register, element, body)
     await qc_limits.record_change(app_session, user=user, before=before, after=after)
     return after
@@ -1214,7 +1252,7 @@ async def list_registry_stations(
     response: Response,
     include_inactive: bool = True,
 ) -> StationRecordList:
-    _require_register_access(user)
+    require_register_access(user)
     response.headers["Cache-Control"] = "private, no-store"
     return StationRecordList(
         stations=await registry.list_stations(
@@ -1275,7 +1313,7 @@ async def get_registry_station(
     session: RegisterSession,
     response: Response,
 ) -> StationRecord:
-    _require_register_access(user)
+    require_register_access(user)
     response.headers["Cache-Control"] = "private, no-store"
     found = await registry.get(session, station_id.strip())
     if found is None:
@@ -1340,7 +1378,7 @@ async def get_station_settings(
     session: RegisterSession,
     response: Response,
 ) -> StationSettings:
-    _require_register_access(user)
+    require_register_access(user)
     response.headers["Cache-Control"] = "private, no-store"
     found = await stations.get(session, station_id.strip())
     if found is None:
@@ -1438,9 +1476,13 @@ async def put_station_sending(
     response_model=PublicCurrentConditions,
     summary="Latest public observation at MBIA",
     description=(
-        "Anonymous. The newest SYNOP for station 78958 that has not been rejected "
-        "or superseded, decoded into public units and labelled provisional until "
-        "accepted. Returns 503 when the register is unavailable."
+        "Anonymous. The newest accepted SYNOP for station 78958 from the last 7 "
+        "days, decoded into public units. A saved hour that is not accepted is "
+        "left out, and so is a correction until it is accepted: the approved "
+        "version stays. A reopened hour is left out until accepted again. An "
+        "hour made by the hourly-sheet import is shown as provisional until "
+        "accepted. `observation` is null when there is none. "
+        "Returns 503 when the register is unavailable."
     ),
     responses={503: {"description": "Register unavailable"}},
 )
@@ -1471,9 +1513,10 @@ async def public_current_conditions(
         "Anonymous. Rainfall, rain days (24 h total of at least 0.2 mm, WMO), "
         "heavy rain days (10 mm or more) and dry spells (under 1 mm; Climpact "
         "R10mm and CDD), highest and lowest temperature, mean wind with the "
-        "prevailing direction and the top gust, from non-rejected SYNOPs for "
+        "prevailing direction and the top gust, from accepted SYNOPs (and "
+        "imported hours not yet accepted) for "
         "station 78958, for one UTC month (default: the current month to date). "
-        "Provisional until every contributing reading is accepted. `summary` is "
+        "Provisional while an imported hour in it is not accepted. `summary` is "
         "null with no readings; individual figures are null when not reported, "
         "never zero. Returns 503 when the register is unavailable."
     ),
@@ -1515,7 +1558,7 @@ async def public_month_summary(
     summary="MBIA climate indices for one year",
     description=(
         "Anonymous. Core ETCCDI / Climpact indices for station 78958 from "
-        "non-rejected SYNOPs, for one UTC year, per month and for the year: TXx "
+        "accepted SYNOPs (and imported hours not yet accepted), for one UTC year, per month and for the year: TXx "
         "and TNn (highest Tx, lowest Tn keyed in section 3), Rx1day (highest 24 h "
         "rainfall), R10mm (days of 10 mm or more), CDD and CWD (longest runs under "
         "and from 1 mm; a day without a total ends a run; the year counts the runs "
@@ -1527,7 +1570,7 @@ async def public_month_summary(
         "variable, or a year with more than 15 or any such month, is null and the "
         "variable is listed in `incomplete`; `*_days` and `expected_days` give "
         "coverage, so the current year reads incomplete, not low. "
-        "Provisional until every contributing reading is accepted. `climate` is "
+        "Provisional while an imported hour in the period is not accepted. `climate` is "
         "null with no readings for the year; `years` holds the whole-year values "
         "of every year with readings, or is null when they cannot be calculated. "
         "Returns 503 when the register is unavailable."
@@ -1601,7 +1644,7 @@ async def list_awc_crosscheck(
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
     offset: Annotated[int, Query(ge=0, le=MAX_OFFSET)] = 0,
 ) -> AwcCrosscheckList:
-    _require_register_access(user)
+    require_register_access(user)
     response.headers["Cache-Control"] = "private, no-store"
     rows, total, failure = await crosscheck.list_results(
         session,

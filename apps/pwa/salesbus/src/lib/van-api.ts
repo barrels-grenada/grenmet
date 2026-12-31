@@ -95,7 +95,7 @@ export async function redeemSignIn(
       state: result.state,
       verifier: result.verifier,
     });
-    session.adopt(login);
+    await session.takeOver(login);
     return { ok: true, value: true };
   } catch (error) {
     return failed(error, "salesbus-sign-in", "verify");

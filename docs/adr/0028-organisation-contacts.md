@@ -1,5 +1,9 @@
 # ADR-0028: Organisation contacts
 
+> **Note, 22 December 2026:** "Nothing is live" under Decision described the date
+> of writing. Production now runs ([v1.28.1](../releases/v1.28.1.md)), so do not
+> assume empty tables for further changes under this decision.
+
 ## Status
 
 Accepted 2026-10-20; built for bookings. The `contacts` domain exists (foundations slice PF3, `src/contacts`) and `bookings.customer` links to it by `contact_id` (`src/bookings/models.py`). Since then (checked 11 Dec 2026) Events cash orders link their walk-in buyer by `contact_id` (`events.orders`, #1986) and Salesbus route stops name their customer by `contact_id` (`src/salesbus/models.py`). `billing.customer`, online event attendees and rewards members are not linked.

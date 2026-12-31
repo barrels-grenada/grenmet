@@ -1,14 +1,15 @@
-// GMS forecast and warnings card on the barrels.gd home page (#2552).
-// Progressive enhancement: the static card already names GMS and links to its
+// GMS forecast and warnings on the barrels.gd home page (#2552): the Weather
+// tile and, while a warning is in force, a card above the apps.
+// Progressive enhancement: the static tile already names GMS and links to its
 // site, so with scripts off or the API down the visitor still gets the
 // official source. This script only fills in the published forecast and the
 // active warnings, shown as GMS publishes them (ADR-0033).
 
 import { API_ORIGIN as BUILD_API_ORIGIN } from "./api-config.mjs";
 import {
+  alertsLine,
   alertsRoute,
   forecastRoute,
-  NO_ALERTS_TEXT,
   parseAlerts,
   parseForecast,
   UNAVAILABLE_TEXT,
@@ -31,64 +32,70 @@ async function getJson(url) {
   }
 }
 
-function text(tag, value, className) {
-  const element = document.createElement(tag);
-  element.textContent = value;
-  if (className) element.className = className;
-  return element;
+// The Weather tile shows the first published day. The high is drawn large, so
+// the line says what the number is and which day it belongs to.
+function renderDay(tile, day) {
+  const high = tile.querySelector("[data-forecast-high]");
+  high.hidden = day.high === null;
+  high.textContent = day.high === null ? "" : `${Math.round(day.high)}°`;
+  const name = day.weekday || day.date;
+  tile.querySelector("[data-forecast-line]").textContent = [
+    day.high === null ? name : `High for ${name}`,
+    day.summary,
+  ]
+    .filter(Boolean)
+    .join(". ");
 }
 
-const degrees = (value) => (value === null ? "–" : `${Math.round(value)}°`);
-
-function renderDays(list, days) {
-  list.replaceChildren();
-  for (const day of days) {
-    const item = document.createElement("li");
-    item.append(
-      text("strong", day.weekday || day.date),
-      text("span", day.summary),
-      text("span", `High ${degrees(day.high)}, low ${degrees(day.low)}`)
-    );
-    list.append(item);
-  }
-}
-
-function renderAlerts(list, status, alerts) {
-  list.replaceChildren();
-  if (alerts === null) {
-    status.textContent = "";
+function renderForecast(tile, forecast) {
+  if (forecast) {
+    // Empty, not deleted: load() finds the tile by this attribute.
+    tile.dataset.forecast = "";
+    renderDay(tile, forecast.days[0]);
     return;
   }
-  status.textContent = alerts.length === 0 ? NO_ALERTS_TEXT : "";
-  for (const alert of alerts) {
-    const item = text("li", alert.headline);
-    if (alert.severity) item.dataset.severity = alert.severity;
-    list.append(item);
-  }
+  tile.dataset.forecast = "unavailable";
+  tile.querySelector("[data-forecast-high]").hidden = true;
+  tile.querySelector("[data-forecast-line]").textContent = UNAVAILABLE_TEXT;
 }
+
+function renderAlerts(card, status, alerts) {
+  status.textContent = alertsLine(alerts);
+  const items = (alerts ?? []).map(({ headline, severity }) => {
+    const item = document.createElement("li");
+    item.textContent = headline;
+    if (severity) item.dataset.severity = severity;
+    return item;
+  });
+  card.querySelector("[data-forecast-alerts]").replaceChildren(...items);
+  card.hidden = items.length === 0;
+}
+
+// Only the newest read may write: an older answer that arrives later could hide
+// a warning.
+let newest = 0;
 
 async function load() {
-  const card = document.querySelector("#gms-forecast");
-  if (!card) return;
-  const days = card.querySelector("[data-forecast-days]");
-  const alertList = card.querySelector("[data-forecast-alerts]");
-  const alertStatus = card.querySelector("[data-forecast-alerts-status]");
-  const status = card.querySelector("[data-forecast-status]");
-  const [forecastBody, alertsBody] = await Promise.all([
-    getJson(forecastRoute(API_ORIGIN)),
-    getJson(alertsRoute(API_ORIGIN)),
+  const tile = document.querySelector("[data-forecast]");
+  const card = document.querySelector("[data-forecast-alerts-card]");
+  if (!(tile && card)) return;
+  const status = tile.querySelector("[data-forecast-alerts-status]");
+  newest += 1;
+  const run = newest;
+  // Each shows as soon as it is read: a warning never waits for the forecast.
+  await Promise.all([
+    getJson(forecastRoute(API_ORIGIN)).then((body) => {
+      if (run === newest) renderForecast(tile, parseForecast(body));
+    }),
+    getJson(alertsRoute(API_ORIGIN)).then((body) => {
+      if (run === newest) renderAlerts(card, status, parseAlerts(body));
+    }),
   ]);
-  const forecast = parseForecast(forecastBody);
-  if (forecast) {
-    renderDays(days, forecast.days);
-    status.textContent = "";
-    days.hidden = false;
-  } else {
-    // GMS data unavailable: say so and keep pointing at the official site.
-    days.hidden = true;
-    status.textContent = UNAVAILABLE_TEXT;
-  }
-  renderAlerts(alertList, alertStatus, parseAlerts(alertsBody));
 }
 
-load();
+// getJson never rejects, and the static tile already names the official source.
+void load();
+// Back and Forward can bring the page back as it was, with old warnings on it.
+addEventListener("pageshow", (event) => {
+  if (event.persisted) void load();
+});

@@ -7,13 +7,18 @@ const queries = vi.hoisted(() => ({
 }));
 vi.mock("@/db/janitorial/queries", () => queries);
 
-import { catalogue, viewerAccess } from "@/lib/janitorial/test-fixtures";
+import {
+  catalogue,
+  managerAccess,
+  viewerAccess,
+} from "@/lib/janitorial/test-fixtures";
 import JanitorAreasPage from "./page";
 
 const renderPage = async (
-  params: Record<string, string | string[] | undefined> = {}
+  params: Record<string, string | string[] | undefined> = {},
+  access = viewerAccess
 ) => {
-  queries.getJanitorialAccess.mockResolvedValue(viewerAccess);
+  queries.getJanitorialAccess.mockResolvedValue(access);
   queries.getJanitorialCatalogue.mockResolvedValue(catalogue);
   render(await JanitorAreasPage({ searchParams: Promise.resolve(params) }));
 };
@@ -58,11 +63,20 @@ describe("JanitorAreasPage", () => {
   });
 
   it("links to printable labels for the current filter", async () => {
-    await renderPage({ building: "1" });
+    await renderPage({ building: "1" }, managerAccess);
 
     expect(
       screen.getByRole("link", { name: "Print QR labels" })
     ).toHaveAttribute("href", "/janitor/areas/labels?site=GND&building=1");
+  });
+
+  it("offers labels only to who may print them, and the programme to all", async () => {
+    await renderPage();
+
+    expect(screen.queryByRole("link", { name: "Print QR labels" })).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "Programme figures" })
+    ).toHaveAttribute("href", "/janitor/programme?site=GND");
   });
 
   it("says when nothing matches", async () => {

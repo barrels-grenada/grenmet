@@ -141,21 +141,64 @@ describe("desk post sharing and placement (owner, 1 Nov 2026)", () => {
     ).toBe("/api/media/file/cover.jpg");
   });
 
-  it("exposes pinned only as true; other posts are not pinned", () => {
-    const base = {
+  it("keeps the plain text and adds the formatted text beside it", () => {
+    const body = {
+      root: {
+        children: [
+          {
+            children: [{ format: 1, text: "Rain", type: "text" }],
+            type: "paragraph",
+          },
+        ],
+      },
+    };
+    const article = toArticle("desk-updates", {
       id: 1,
       slug: "updates/2026/11/a",
       title: "A",
       summary: "s",
-      body: null,
+      body,
       updatedAt: "2026-11-01T12:00:00Z",
       relatedLinks: [],
       kind: "announcement",
       format: "standard",
-    };
-    expect(toArticle("desk-updates", { ...base, pinned: true }).pinned).toBe(
-      true
-    );
-    expect(toArticle("desk-updates", base).pinned).toBe(false);
+    });
+    expect(article.body).toBe("Rain");
+    expect(article.bodyMarkdown).toBe("**Rain**");
+  });
+
+  const post = {
+    id: 1,
+    slug: "updates/2026/11/a",
+    title: "A",
+    updatedAt: "2026-11-01T12:00:00Z",
+    pinned: true,
+  };
+  const now = new Date("2026-11-01T16:00:00Z");
+
+  it("a pin past its until time is not sent as pinned", () => {
+    const ended = { ...post, pinUntil: "2026-11-01T11:59:00-04:00" };
+    const article = toArticle("desk-updates", ended, now);
+    expect(article.pinned).toBe(false);
+    expect(article).not.toHaveProperty("pinUntil");
+  });
+
+  it("a pin with no until time stays pinned", () => {
+    expect(toArticle("desk-updates", post, now).pinned).toBe(true);
+    expect(
+      toArticle("desk-updates", { ...post, pinUntil: null }, now).pinned
+    ).toBe(true);
+  });
+
+  it("ends the pin at the chosen instant and never pins an unticked post", async () => {
+    const timed = { ...post, pinUntil: "2026-11-01T12:00:00-04:00" };
+    expect(toArticle("desk-updates", timed, now).pinned).toBe(false);
+    const find = vi.fn().mockResolvedValue({
+      docs: [timed, { ...timed, id: 2, pinned: false }],
+    });
+    const articles = await findArticles({ find } as never, "desk-updates", {
+      now: new Date(now.getTime() - 1),
+    });
+    expect(articles.map((article) => article.pinned)).toEqual([true, false]);
   });
 });

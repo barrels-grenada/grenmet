@@ -1,5 +1,6 @@
 """Notifications: workflow events, preferences, settings, email outbox, sweeps."""
 
+import uuid
 from collections.abc import AsyncIterator
 from datetime import date, timedelta
 from decimal import Decimal
@@ -9,6 +10,7 @@ import pytest
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import recipients
 from src.auth.config import auth_settings
 from src.auth.models import Role, RoleAssignmentScope, User
 from src.config import settings
@@ -20,7 +22,7 @@ from src.feature_flags.models import FeatureFlag
 from src.hr import notifications as hr_notifications
 from src.hr.leave.schemas import LeaveRequestCreate
 from src.hr.leave.service import create_leave_request
-from src.hr.models import EmploymentRecord
+from src.hr.models import EmploymentRecord, EmploymentStatus, Organisation
 from src.hr.training.models import TrainingRecord
 from src.hr.workflow.models import (
     ApprovalActionLog,
@@ -31,7 +33,7 @@ from src.hr.workflow.models import (
 )
 from src.hr.workflow.schemas import WorkflowActionRequest
 from src.hr.workflow.service import apply_workflow_action
-from src.notifications import dispatch
+from src.notifications import dispatch, retry
 from src.notifications import service as notification_service
 from src.notifications.config import notification_settings
 from src.notifications.models import (
@@ -46,7 +48,10 @@ from src.notifications.schemas import (
     NotificationSettingUpdate,
 )
 from src.organisations.models import OrganisationKind, PlatformOrganisation
+from src.outbox import retry_delay_seconds
+from src.push import service as push_service
 from src.utils.datetime import utc_now
+from src.utils.timezones import local_today
 from tests.factories import (
     assign_role,
     make_department,
@@ -286,7 +291,7 @@ async def test_owner_gets_their_page_and_officers_the_officer_link(
     assert theirs.link_path == "/hr/documents"
 
 
-async def test_training_expiry_links_the_employee_to_the_portal_and_hr_to_the_hr_app(
+async def test_training_expiry_links_the_employee_to_their_page_and_hr_to_the_list(
     db_async: AsyncSession,
 ) -> None:
     dept = await make_department(db_async, "dept_ntf_train_links")
@@ -316,7 +321,7 @@ async def test_training_expiry_links_the_employee_to_the_portal_and_hr_to_the_hr
     await hr_notifications.sweep_training_expiry(db_async)
     await db_async.commit()
     [mine] = await _inbox(db_async, employee)
-    assert mine.link_path == "/hr/training"  # the HR page is the officers' list
+    assert mine.link_path == "https://hr.test.example/gaa/me/training"
     officer_links = {
         n.link_path for n in await _inbox(db_async, officer) if "First aid" in n.title
     }
@@ -499,7 +504,8 @@ async def test_settings_require_manage_permission(db_async: AsyncSession) -> Non
 
 
 @pytest.fixture
-def email_on(monkeypatch: pytest.MonkeyPatch) -> None:
+def email_on(monkeypatch: pytest.MonkeyPatch, production_delivery: None) -> None:
+    _ = production_delivery
     monkeypatch.setattr(email_settings, "EMAILS_FROM_EMAIL", "noreply@barrels.gd")
     monkeypatch.setattr(email_settings, "SMTP_HOST", "mailpit")
     monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", None)
@@ -521,6 +527,76 @@ async def _queued(db: AsyncSession, user: User) -> NotificationDelivery:
     [notification] = await _inbox(db, user)
     [delivery] = await _deliveries(db, notification)
     return delivery
+
+
+@pytest.mark.usefixtures("email_on")
+@pytest.mark.parametrize("event_key", ["notifications.notice", "gms.warning_changed"])
+async def test_the_bell_rings_while_the_email_and_the_browser_alert_are_held(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, event_key: str
+) -> None:
+    """Somebody who is not on the list sees a notice in the portal, and nowhere else."""
+    person = await make_user(db_async)
+    monkeypatch.setattr(recipients.settings, "ENVIRONMENT", "staging")
+    monkeypatch.setattr(
+        email_settings, "NON_PRODUCTION_RECIPIENTS", "somebody.else@example.test"
+    )
+    count = await notification_service.notify(
+        db_async,
+        event_key=event_key,
+        organisation_id="gaa",
+        recipients=(person.id,),
+        context={"title": "Notice", "headline": "Warning"},
+    )
+    await db_async.commit()
+    assert count == 1
+    inbox = await notification_service.list_inbox(session=db_async, user=person)
+    assert inbox.count == 1
+    [notice] = await _inbox(db_async, person)
+    assert notice.in_bell
+    assert recipients.HELD not in notice.title
+
+    await dispatch.process_due_deliveries(session=db_async)
+    [delivery] = await _deliveries(db_async, notice)
+    await db_async.refresh(delivery)
+    assert (delivery.status, delivery.last_error) == (
+        DeliveryStatus.SKIPPED.value,
+        recipients.HELD,
+    )
+    browser = push_service.PushTarget(
+        id=uuid.uuid4(), endpoint="https://push.example.test/1", p256dh="", auth=""
+    )
+    outcome = await push_service.send(browser, {"title": notice.title})
+    assert outcome.held
+
+
+@pytest.mark.usefixtures("email_on")
+async def test_unlisted_staff_mail_is_held_without_a_retry(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(recipients.settings, "ENVIRONMENT", "staging")
+    monkeypatch.setattr(email_settings, "NON_PRODUCTION_RECIPIENTS", "")
+    delivery = await _queued(db_async, await make_user(db_async))
+    await dispatch.process_due_deliveries(session=db_async)
+    await db_async.refresh(delivery)
+    assert delivery.status == DeliveryStatus.SKIPPED.value
+    assert delivery.last_error == "Held: test environment"
+    assert delivery.sent_at is delivery.next_retry_at is None
+
+
+@pytest.mark.usefixtures("email_on")
+async def test_listed_staff_address_does_not_need_a_whole_domain(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(recipients.settings, "ENVIRONMENT", "staging")
+    monkeypatch.setattr(
+        notification_settings, "NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS", "other.test"
+    )
+    user = await make_user(db_async)
+    monkeypatch.setattr(email_settings, "NON_PRODUCTION_RECIPIENTS", user.email)
+    delivery = await _queued(db_async, user)
+    await dispatch.process_due_deliveries(session=db_async)
+    await db_async.refresh(delivery)
+    assert delivery.status == DeliveryStatus.SENT.value
 
 
 @pytest.mark.usefixtures("email_on")
@@ -612,12 +688,13 @@ async def test_a_retried_notification_email_keeps_its_key_and_no_address(
 
 @pytest.mark.parametrize(
     ("attempts", "seconds"),
-    [(1, 10), (2, 20), (3, 40), (4, 80), (9, 2560), (10, 3600), (20, 3600)],
+    [(1, 60), (2, 120), (3, 240), (8, 7680), (9, 14_400), (10, 14_400)],
 )
-def test_email_retry_delay_doubles_from_ten_seconds_and_caps_at_an_hour(
+def test_email_retry_delay_doubles_from_a_minute_and_caps_at_four_hours(
     attempts: int, seconds: int
 ) -> None:
-    assert dispatch._retry_delay_seconds(attempts) == seconds
+    pause = retry_delay_seconds(attempts, retry.ORDINARY.max_pause_seconds)
+    assert pause == seconds
 
 
 @pytest.mark.usefixtures("email_on")
@@ -639,8 +716,8 @@ async def test_email_delivery_waits_then_stops_when_attempts_run_out(
         )
         await db_async.commit()
 
-    # Three attempts allowed: the waits after each failure are 10 s, 20 s, 40 s.
-    for attempt, seconds in ((1, 10), (2, 20), (3, 40)):
+    # Three attempts allowed: 60 s and 120 s of wait, and none after the last.
+    for attempt, seconds in ((1, 60), (2, 120), (3, 0)):
         await make_due()
         before = utc_now()
         assert (
@@ -651,10 +728,14 @@ async def test_email_delivery_waits_then_stops_when_attempts_run_out(
         )
         await db_async.refresh(delivery)
         assert delivery.attempts == attempt
+        if attempt == 3:
+            break
         assert timedelta(seconds=seconds - 5) <= delivery.next_retry_at - before
         assert delivery.next_retry_at - before <= timedelta(seconds=seconds + 5)
 
-    # Exhausted: still FAILED, but no attempt is left, so even a due row is not picked.
+    # Exhausted: FAILED with no retry time, which is final. Even a row that kept one
+    # (written by an older server) is not picked.
+    assert delivery.next_retry_at is None
     await make_due()
     assert (
         await dispatch.process_due_deliveries(
@@ -703,21 +784,33 @@ async def test_training_expiry_reminds_once(db_async: AsyncSession) -> None:
     assert reminder.title.startswith("Fire warden expires on")
 
 
-async def test_overdue_approval_reminds_then_escalates(db_async: AsyncSession) -> None:
-    dept, requester, approver, hr_admin = await _leave_setup(db_async, "dept_ntf_late")
-    supervisor = await make_user(db_async)
-    await db_async.execute(
+async def _overdue_under(
+    db: AsyncSession,
+    supervisor: User,
+    requester: User,
+    approver: User,
+    department_id: str,
+) -> None:
+    """A request that has waited six days for ``approver``, who reports to ``supervisor``."""
+    await db.execute(
         update(EmploymentRecord)
         .where(EmploymentRecord.user_id == approver.id)
         .values(supervisor_id=supervisor.id)
     )
-    leave = await _submit_leave(db_async, requester, dept.id)
-    await db_async.execute(
+    leave = await _submit_leave(db, requester, department_id)
+    await db.execute(
         update(ApprovalActionLog)
         .where(ApprovalActionLog.workflow_instance_id == leave.workflow_instance_id)
         .values(created_at=utc_now() - timedelta(days=6))
     )
-    await db_async.commit()
+    await db.commit()
+
+
+async def test_overdue_approval_reminds_then_escalates(db_async: AsyncSession) -> None:
+    dept, requester, approver, hr_admin = await _leave_setup(db_async, "dept_ntf_late")
+    supervisor = await make_user(db_async)
+    await make_employee(db_async, user=supervisor, department_id=dept.id)
+    await _overdue_under(db_async, supervisor, requester, approver, dept.id)
 
     await hr_notifications.sweep_overdue_approvals(db_async)
     await db_async.commit()
@@ -732,6 +825,38 @@ async def test_overdue_approval_reminds_then_escalates(db_async: AsyncSession) -
     }
     # Idempotent: a second run the same day adds nothing.
     assert await hr_notifications.sweep_overdue_approvals(db_async) == 0
+
+
+@pytest.mark.parametrize("left", ["last day passed", "ended", "another organisation"])
+async def test_an_escalation_skips_a_supervisor_who_no_longer_works_there(
+    db_async: AsyncSession, left: str
+) -> None:
+    dept, requester, approver, hr_admin = await _leave_setup(db_async, "dept_ntf_left")
+    if left == "another organisation":
+        db_async.add(Organisation(id="elsewhere", name="Elsewhere", code="ELSE"))
+        await db_async.commit()
+        place = await make_department(db_async, organisation_id="elsewhere")
+    else:
+        place = dept
+    supervisor = await make_user(db_async)
+    employment = await make_employee(db_async, user=supervisor, department_id=place.id)
+    if left == "last day passed":
+        employment.end_date = local_today() - timedelta(days=1)
+    elif left == "ended":
+        employment.status = EmploymentStatus.TERMINATED
+    await _overdue_under(db_async, supervisor, requester, approver, dept.id)
+
+    await hr_notifications.sweep_overdue_approvals(db_async)
+    await db_async.commit()
+
+    assert await _inbox(db_async, supervisor) == []
+    # The approver and HR still hear about it, each with the message of this sweep.
+    assert "workflow.step_overdue" in {
+        n.event_key for n in await _inbox(db_async, approver)
+    }
+    assert "workflow.step_escalated" in {
+        n.event_key for n in await _inbox(db_async, hr_admin)
+    }
 
 
 # ── API ───────────────────────────────────────────────────────────────────────

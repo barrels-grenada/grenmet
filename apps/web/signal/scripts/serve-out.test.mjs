@@ -1,16 +1,21 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { setTimeout } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 import {
   containerHeaderEntries,
   headerEntries,
   listenPort,
-  reportUrlFromDsn,
   resolveStaticFile,
-  withRuntimeReporting,
 } from "./serve-out.mjs";
+
+// Away from the development ports in docs/ports.md.
+const STOP_PORT = 39_104;
 
 test("listens on --port, then PORT, then 3004", () => {
   assert.equal(
@@ -115,91 +120,37 @@ test("the container leaves Traefik's security headers to Traefik, so each appear
   );
 });
 
-const PRODUCTION_REPORT =
-  "https://o1.ingest.sentry.io/api/11/security/?sentry_key=prodkey&sentry_environment=production";
-const STAGING_DSN = "https://stagingkey@o1.ingest.sentry.io/22";
-const BAKED = [
-  [
-    "Content-Security-Policy-Report-Only",
-    `default-src 'self'; connect-src 'self' https://o1.ingest.sentry.io; report-uri ${PRODUCTION_REPORT}; report-to csp-endpoint`,
-  ],
-  ["Reporting-Endpoints", `csp-endpoint="${PRODUCTION_REPORT}"`],
-];
-
-test("a staging container reports to its own Sentry project", () => {
-  const entries = withRuntimeReporting(BAKED, {
-    NEXT_PUBLIC_SENTRY_DSN: STAGING_DSN,
-    NEXT_PUBLIC_SENTRY_ENVIRONMENT: "staging",
-  });
-  const staging =
-    "https://o1.ingest.sentry.io/api/22/security/?sentry_key=stagingkey&sentry_environment=staging";
-  assert.deepEqual(entries[1], [
-    "Reporting-Endpoints",
-    `csp-endpoint="${staging}"`,
-  ]);
-  assert.ok(entries[0][1].includes(`report-uri ${staging}`));
-  assert.ok(!entries[0][1].includes("prodkey"));
-});
-
-test("a container without a runtime DSN sends no report endpoint", () => {
-  const entries = withRuntimeReporting(BAKED, {});
-  assert.equal(entries.length, 1);
-  assert.ok(!entries[0][1].includes("report-uri"));
-  assert.ok(!entries[0][1].includes("report-to"));
-  assert.ok(!entries[0][1].includes("prodkey"));
-  assert.ok(entries[0][1].includes("connect-src"));
-});
-
-test("headers without a report endpoint are left as they are", () => {
-  const plain = [["X-Frame-Options", "DENY"]];
-  assert.equal(withRuntimeReporting(plain, {}), plain);
-});
-
-test("the report URL comes from a https DSN only", () => {
-  assert.equal(reportUrlFromDsn("not a url"), null);
-  assert.equal(reportUrlFromDsn("http://k@h.test/1"), null);
-  assert.equal(reportUrlFromDsn("https://h.test/1"), null);
-  assert.equal(
-    reportUrlFromDsn("https://k@h.test/9"),
-    "https://h.test/api/9/security/?sentry_key=k"
+test("stops at once on the stop signal, after finishing open requests", async () => {
+  // As process 1 in a container Node ignores SIGTERM unless something handles
+  // it, and each deploy then waited out the full 30-second stop limit.
+  const child = spawn(
+    process.execPath,
+    [fileURLToPath(new URL("./serve-out.mjs", import.meta.url))],
+    {
+      env: { ...process.env, HOSTNAME: "127.0.0.1", PORT: String(STOP_PORT) },
+      stdio: "ignore",
+    }
   );
-});
-
-test("a $ in the DSN is copied as text, not expanded", () => {
-  const entries = withRuntimeReporting(BAKED, {
-    NEXT_PUBLIC_SENTRY_DSN: "https://k$&k@o1.ingest.sentry.io/22",
-  });
-  assert.ok(entries[0][1].includes("sentry_key=k%24%26k"));
-  assert.ok(!entries[0][1].includes("prodkey"));
-});
-
-test("a project id that is not digits gives no report URL", () => {
-  assert.equal(reportUrlFromDsn("https://k@h.test/abc"), null);
-  assert.equal(reportUrlFromDsn("https://k@h.test/1a"), null);
-});
-
-test("a path prefix in the DSN is kept", () => {
-  assert.equal(
-    reportUrlFromDsn("https://k@h.test/sentry/9"),
-    "https://h.test/sentry/api/9/security/?sentry_key=k"
-  );
-});
-
-test("a legacy key:secret DSN never puts the secret in the report URL", () => {
-  const url = reportUrlFromDsn("https://pub:topsecret@h.test/9");
-  assert.equal(url, "https://h.test/api/9/security/?sentry_key=pub");
-});
-
-test("an enforcing policy header is rewritten like the report-only one", () => {
-  const entries = withRuntimeReporting(
-    [["Content-Security-Policy", BAKED[0][1]], BAKED[1]],
-    { NEXT_PUBLIC_SENTRY_DSN: STAGING_DSN }
-  );
-  assert.ok(!entries[0][1].includes("prodkey"));
-  assert.ok(entries[0][1].includes("sentry_key=stagingkey"));
-  const dropped = withRuntimeReporting(
-    [["Content-Security-Policy", BAKED[0][1]], BAKED[1]],
-    {}
-  );
-  assert.ok(!dropped[0][1].includes("report-uri"));
+  const exited = once(child, "exit");
+  try {
+    let answered = false;
+    for (let attempt = 0; attempt < 100 && !answered; attempt += 1) {
+      answered = await fetch(`http://127.0.0.1:${STOP_PORT}/`).then(
+        () => true,
+        () => false
+      );
+      if (!answered) await setTimeout(50);
+    }
+    assert.ok(answered, "the server never answered");
+    child.kill("SIGTERM");
+    // The kept-alive connection from fetch must not hold the server open.
+    const [code, signal] = await Promise.race([
+      exited,
+      setTimeout(5000, ["still running", null]),
+    ]);
+    assert.equal(signal, null, "died from the signal instead of handling it");
+    assert.equal(code, 0);
+  } finally {
+    child.kill("SIGKILL");
+  }
 });

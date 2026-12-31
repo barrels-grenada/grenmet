@@ -5,6 +5,8 @@
 
 import * as z from "zod";
 import { caseActionStatusSchema } from "./caseActionStatusSchema.js";
+import { caseEarlierOwnerSchema } from "./caseEarlierOwnerSchema.js";
+import { caseOwnerCorrectionSchema } from "./caseOwnerCorrectionSchema.js";
 
 /**
  * CaseActionPublic
@@ -55,13 +57,39 @@ export const caseActionPublicSchema = z.object({
    */
   done_at: z.union([z.iso.datetime(), z.null().nullable()]),
   /**
+   * Done By
+   */
+  done_by: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Done By Name
+   */
+  done_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Verified By
    */
   verified_by: z.union([z.uuid(), z.null().nullable()]),
   /**
+   * Verified By Name
+   */
+  verified_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Verified At
    */
   verified_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Can Verify
+   * Whether the caller may verify it now.
+   */
+  can_verify: z.boolean().optional().default(false),
+  /**
+   * Correctable Owners
+   * Earlier owners the caller may say of now that it was a mistake.
+   */
+  correctable_owners: z.array(caseEarlierOwnerSchema).optional(),
+  /**
+   * Owner Corrections
+   */
+  owner_corrections: z.array(caseOwnerCorrectionSchema).optional(),
   /**
    * Created At
    */

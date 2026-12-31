@@ -3,12 +3,14 @@ import type { TidesResponse } from "@barrelsgd/api-client";
 import { tidesResponseSchema } from "@barrelsgd/api-client";
 import { cache } from "react";
 import { endpoint } from "@/lib/products";
-import { reportError } from "@/lib/report-error";
+import { reportReadError } from "@/lib/report-read-error";
 
 /** Prickly Bay, the only tide station the almanac publishes. */
 export const TIDE_STATION = "pric";
 /** The tides page shows today and the next six days (seven in all). */
 export const TIDE_DAYS = 7;
+
+export type TideEvent = TidesResponse["events"][number];
 
 export type TidesResult =
   | { status: "ok"; tides: TidesResponse }
@@ -21,7 +23,7 @@ const requestOptions = () => ({
   // Data Cache, not `no-store`: the other GMS reads are live; tides are not.
   next: { revalidate: TIDES_REVALIDATE_SECONDS },
   credentials: "omit" as const,
-  redirect: "error" as const,
+  redirect: "manual" as const,
   signal: AbortSignal.timeout(5000),
 });
 
@@ -44,6 +46,13 @@ export function dayRange(start: string, count: number): string[] {
   });
 }
 
+/** The calendar day before `day`, as `YYYY-MM-DD`: its last turn starts today's curve. */
+export function dayBefore(day: string): string {
+  const date = new Date(`${day}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+}
+
 /**
  * Predicted high and low tides for the Grenada days in `[from, to]`. Never
  * rejects: an unreadable answer is `unavailable`, which the page says in words,
@@ -62,12 +71,12 @@ export const fetchPublicTides = cache(async function fetchPublicTides(
     if (!response.ok) return { status: "unavailable" };
     const parsed = tidesResponseSchema.safeParse(await response.json());
     if (!parsed.success) {
-      reportError(parsed.error, "gms-tides-contract");
+      reportReadError(parsed.error, "gms-tides-contract");
       return { status: "unavailable" };
     }
     return { status: "ok", tides: parsed.data };
   } catch (error) {
-    reportError(error, "gms-tides");
+    reportReadError(error, "gms-tides");
     return { status: "unavailable" };
   }
 });

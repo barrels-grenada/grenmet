@@ -29,6 +29,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
+import { pageAccountReason } from "@/lib/page-account";
 import { reportError } from "@/lib/report-error";
 
 interface HolidayForm {
@@ -50,14 +51,20 @@ const EMPTY_FORM: HolidayForm = {
 };
 
 interface HolidaysManagerProps {
+  /** Add, load and edit holidays. */
   canManage: boolean;
+  /** Delete a holiday: a permission of its own. */
+  canRemove: boolean;
 }
 
 /**
  * Public holidays used by the calendar and rosters. Rows loaded from the
  * provisional Grenada calendar are labelled until GAA HR confirms them.
  */
-export function HolidaysManager({ canManage }: HolidaysManagerProps) {
+export function HolidaysManager({
+  canManage,
+  canRemove,
+}: HolidaysManagerProps) {
   const [year, setYear] = useState(new Date().getFullYear());
   const [editingId, setEditingId] = useState<string>();
   const [form, setForm] = useState<HolidayForm>(EMPTY_FORM);
@@ -115,7 +122,10 @@ export function HolidaysManager({ canManage }: HolidaysManagerProps) {
       await refresh();
     } catch (error) {
       reportError(error, "hr-holiday-save");
-      toast.error("Could not save the holiday. Check the date is not in use.");
+      toast.error(
+        pageAccountReason(error) ??
+          "Could not save the holiday. Check the date is not in use."
+      );
     }
   }
 
@@ -126,7 +136,7 @@ export function HolidaysManager({ canManage }: HolidaysManagerProps) {
       await refresh();
     } catch (error) {
       reportError(error, "hr-holiday-remove");
-      toast.error("Could not remove the holiday");
+      toast.error(pageAccountReason(error) ?? "Could not remove the holiday");
     }
   }
 
@@ -141,7 +151,9 @@ export function HolidaysManager({ canManage }: HolidaysManagerProps) {
       await refresh();
     } catch (error) {
       reportError(error, "hr-holiday-provisional");
-      toast.error("Could not load provisional holidays");
+      toast.error(
+        pageAccountReason(error) ?? "Could not load provisional holidays"
+      );
     }
   }
 
@@ -185,11 +197,12 @@ export function HolidaysManager({ canManage }: HolidaysManagerProps) {
             <TableHead>Holiday</TableHead>
             <TableHead>Status</TableHead>
             <TableHead>Source</TableHead>
-            {canManage && <TableHead />}
+            {(canManage || canRemove) && <TableHead />}
           </TableRow>
         </TableHeader>
         <TableBody>
           {holidays.length === 0 &&
+            !holidaysQuery.isError &&
             !(yearInRange && holidaysQuery.isPending) && (
               <TableRow>
                 <TableCell colSpan={5}>
@@ -209,31 +222,35 @@ export function HolidaysManager({ canManage }: HolidaysManagerProps) {
                 )}
               </TableCell>
               <TableCell>{holiday.source ?? ""}</TableCell>
-              {canManage && (
+              {(canManage || canRemove) && (
                 <TableCell className="space-x-2 text-right">
-                  <Button
-                    onClick={() => edit(holiday)}
-                    size="sm"
-                    type="button"
-                    variant="outline"
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    onClick={() => remove(holiday)}
-                    size="sm"
-                    type="button"
-                    variant="outline"
-                  >
-                    Delete
-                  </Button>
+                  {canManage && (
+                    <Button
+                      onClick={() => edit(holiday)}
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                    >
+                      Edit
+                    </Button>
+                  )}
+                  {canRemove && (
+                    <Button
+                      onClick={() => remove(holiday)}
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                    >
+                      Delete
+                    </Button>
+                  )}
                 </TableCell>
               )}
             </TableRow>
           ))}
         </TableBody>
       </Table>
-      {canManage ? (
+      {canManage && (
         <form
           className="space-y-3 border-t pt-4"
           onSubmit={(event) => {
@@ -301,9 +318,11 @@ export function HolidaysManager({ canManage }: HolidaysManagerProps) {
             )}
           </div>
         </form>
-      ) : (
+      )}
+      {!(canManage || canRemove) && (
         <p className="text-sm">
-          Holidays are managed by global roster administrators.
+          Holidays are shared by every organisation. To change them you need a
+          holiday permission for all organisations.
         </p>
       )}
     </div>

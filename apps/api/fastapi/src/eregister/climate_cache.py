@@ -32,7 +32,8 @@ REQUEST_SECONDS = 4.5
 BUILD_TIMEOUT_SECONDS = 25
 LOCK_TTL_SECONDS = 30
 POLL_SECONDS = 0.1
-KEY = "grenmet:eregister:climate:years:v1"
+# v2 (#3041): values cached before approval counted hand-keyed drafts.
+KEY = "grenmet:eregister:climate:years:v2"
 LOCK_KEY = f"{KEY}:lock"
 FAILED_KEY = f"{KEY}:failed"
 

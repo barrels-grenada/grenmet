@@ -1,8 +1,17 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { env as processEnv } from "node:process";
 import test, { before } from "node:test";
+import { pathToFileURL } from "node:url";
 import {
   apiOriginFor,
   cspForApi,
@@ -26,11 +35,12 @@ import {
 // Notify me forms are built; the no-key build is tested on its own.
 const CONNECT_SRC = /connect-src ([^;]*);/u;
 const QUOTED = /"([^"]+)"/u;
-const WORK_WITH_US_QUIET =
-  /class="button-link button-link-quiet" href="\/work-with-us\/"\s*>Work with us/u;
 const BUILD = new URL("./build.mjs", import.meta.url).pathname;
 const TEST_SITE_KEY = "0xTESTKEY";
-const buildWith = (key) => execFileSync("node", [BUILD, key]);
+// The tests read the live site (branch main) unless they name another branch.
+const LIVE_BUILD = { ...processEnv, CF_PAGES_BRANCH: "main" };
+const buildWith = (key) =>
+  execFileSync("node", [BUILD, key], { env: LIVE_BUILD });
 before(() => {
   buildWith(TEST_SITE_KEY);
 });
@@ -55,11 +65,7 @@ const NEWSLETTER_LABEL = /<label for="newsletter-email">/u;
 const GOOGLE_TAG_MANAGER = /googletagmanager/iu;
 const CLOUDFLARE_CHALLENGES = /challenges\.cloudflare\.com/iu;
 const NOT_FOUND_TITLE = /<h1>Page not found<\/h1>/u;
-const COMING_SOON_LINE =
-  /Coming soon \(no public site yet\): .*Barrels Business/u;
-const FORECAST_CARD = /<section[^>]*id="gms-forecast"[\s\S]*?<\/section>/u;
-const GMS_LINK = /href="https:\/\/weather\.barrels\.gd"/u;
-const NOSCRIPT_TAG = /<noscript>/u;
+const COMING_SOON_LINE = /^- Coming soon \(no public site yet\): (.+)$/mu;
 const BABYDOLL_NAME = /babydoll/iu;
 const CONTACT_FIELD = /"(telephone|email|address)"/u;
 const TITLE_TAG = /<title>([^<]+)<\/title>/u;
@@ -94,6 +100,10 @@ const WHITESPACE_RUN = /\s+/gu;
 const FILE_EXTENSION = /\.[a-z0-9]+$/iu;
 const TRAILING_SLASH = /\/$/u;
 
+const HEADER_APPS = /<ul class="shared-header-grid-list">([\s\S]*?)<\/ul>/u;
+const HEADER_APP_PICTURE =
+  /<span aria-hidden="true" class="icon [a-z]+"><svg [\s\S]+<\/svg><\/span><span>[^<]+<\/span><\/a>$/u;
+
 const PAGES = [
   "index.html",
   "services/index.html",
@@ -107,8 +117,11 @@ const PAGES = [
   "404.html",
 ];
 
-const read = (path) =>
+const readBuilt = (path) =>
   readFileSync(new URL(`./dist/${path}`, import.meta.url), "utf8");
+// Links without their content version, which has its own tests.
+const VERSION = /\?v=[0-9a-f]{12}(?=")/gu;
+const read = (path) => readBuilt(path).replace(VERSION, "");
 
 // Hosts of every absolute or protocol-relative URL in a text, parsed with
 // `new URL` so a host is compared exactly instead of matched as a substring.
@@ -140,13 +153,11 @@ test("holding page ships accessible content and only local analytics wiring", ()
   const html = read("index.html");
   assert.ok(html.includes('<html lang="en">'));
   assert.ok(html.includes("<main") && html.includes("<h1>"));
-  assert.ok(html.includes('href="https://eugine.me/"'));
-  assert.ok(html.includes("Built by Eugine Whint"));
   assert.ok(html.includes('src="/analytics.mjs"'));
   // Positive control: the URL parser must still find the links it should.
   assert.ok(
-    mentionsHost(html, "eugine.me"),
-    "URL parser finds the byline link"
+    mentionsHost(html, "status.barrels.gd"),
+    "URL parser finds the status link"
   );
   assert.ok(
     !(
@@ -175,55 +186,53 @@ test("every page is built from the shared partials and exists in dist", () => {
     const html = read(page);
     assert.ok(!html.includes("@include"), `${page} has an unresolved include`);
     assert.ok(html.includes('class="skip-link"'), `${page} skip link`);
-    assert.ok(html.includes('aria-label="Main"'), `${page} main navigation`);
     assert.ok(html.includes('class="site-footer"'), `${page} footer`);
     assert.match(html, HIDDEN_PRIVACY_CARD, `${page} privacy card`);
     assert.equal((html.match(H1_TAG) ?? []).length, 1, `${page} one h1`);
   }
 });
 
-test("work with us page says who Barrels is and keeps the client boundary accurate", () => {
-  const html = read("work-with-us/index.html");
+test("work with us page says who Barrels is and lists no clients", () => {
+  const html = read("work-with-us/index.html").split(WHITESPACE).join(" ");
   assert.ok(html.includes("software-led technology company"));
-  assert.ok(html.includes("Grenada Airports Authority"));
-  assert.ok(html.includes("Grenada Meteorological Service"));
-  assert.ok(html.includes("They are not Barrels products."));
+  assert.ok(!html.includes("Our work"));
+  assert.ok(!html.includes("Grenada Airports Authority"));
+  assert.ok(!html.includes("Grenada Meteorological Service"));
   assert.ok(!OVERCLAIM.test(html));
 });
 
-const SERVICE_CARD = /<li class="card">([\s\S]*?)<\/li>/gu;
-const CARD_HEADING = /<h2>([^<]+)<\/h2>/u;
-const SUITED = /<span>Suited to:<\/span>/u;
+const SERVICE_NAME =
+  /<li class="service">\s*<h3>([^<]+)<\/h3>\s*<p>[^<]+<\/p>/gu;
+const PARENTHETICAL = / \(.*\)$/u;
+const OFFER = /<section aria-labelledby="([\w-]+)" class="offer \w+">/gu;
 const EXPECTED_SERVICES = [
   "Web and Software",
   "Website Care",
   "Business Software (Barrels Business)",
   "Systems and Payment Integrations",
   "Digital Marketing and Design",
-  "Data and Business Analysis",
-  "Consulting and Digital Strategy",
-  "AI and Automation",
   "Managed IT",
   "Cloud and Security",
   "Backup and Disaster Recovery",
   "Networking, Wi-Fi and CCTV",
-  "Training and Workshops (Barrels Academy)",
+  "Data and Business Analysis",
+  "AI and Automation",
   "Weather, Aviation and Climate Data",
   "Research and Reports",
+  "Consulting and Digital Strategy",
+  "Training and Workshops (Barrels Academy)",
 ];
 
-test("services page lists the service catalogue, each with a Suited to line", () => {
+test("services page starts with our apps, then the catalogue in three groups, each service once", () => {
   const html = read("services/index.html");
-  const cards = [...html.matchAll(SERVICE_CARD)].map(([, body]) => body);
-  assert.equal(cards.length, EXPECTED_SERVICES.length, "service cards");
-  const headings = cards.map((body) => body.match(CARD_HEADING)?.[1]);
-  assert.deepEqual(headings, EXPECTED_SERVICES);
-  for (const body of cards)
-    assert.match(
-      body,
-      SUITED,
-      `card has a Suited to line: ${body.slice(0, 60)}`
-    );
+  assert.deepEqual(
+    [...html.matchAll(OFFER)].map(([, id]) => id),
+    ["apps-title", "built-title", "it-title", "data-title"]
+  );
+  assert.deepEqual(
+    [...html.matchAll(SERVICE_NAME)].map(([, name]) => name),
+    EXPECTED_SERVICES.map((name) => name.replace(PARENTHETICAL, ""))
+  );
   assert.ok(html.includes("DRAFT COPY"), "services copy is marked as draft");
   assert.ok(!OVERCLAIM.test(html));
 });
@@ -345,7 +354,7 @@ test("quotedOrigins finds URLs in all three quote styles", () => {
 
 const buildEnv = (env) =>
   execFileSync("node", [BUILD, TEST_SITE_KEY], {
-    env: { ...processEnv, CF_PAGES_BRANCH: "", ...env },
+    env: { ...LIVE_BUILD, ...env },
   });
 
 test("apiOriginFor: production only for the main branch (#2183)", () => {
@@ -367,7 +376,7 @@ test("a preview build calls staging; the main build calls production (#2183)", (
   try {
     for (const [env, origin] of [
       [{ CF_PAGES_BRANCH: "dev" }, STAGING_API_ORIGIN],
-      [{}, STAGING_API_ORIGIN],
+      [{ CF_PAGES_BRANCH: "" }, STAGING_API_ORIGIN],
       [{ CF_PAGES_BRANCH: "main" }, PRODUCTION_API_ORIGIN],
     ]) {
       buildEnv(env);
@@ -386,6 +395,137 @@ test("a preview build calls staging; the main build calls production (#2183)", (
   } finally {
     buildEnv({});
   }
+});
+
+const LINKING_FILE = /\.html$|^llms\.txt$|^forecast-logic\.mjs$/u;
+// The status page has no staging copy and only shows the live services.
+const LIVE_APP =
+  /https:\/\/(?:(?:www\.)?babydollbeautybar\.com|(?!status\.)(?:[a-z0-9-]+\.)?barrels\.gd)(?![\w-]|\.\w)/u;
+
+test("a test copy links to no live app; the main build only to live ones", () => {
+  const linking = () =>
+    readdirSync(new URL("./dist/", import.meta.url), { recursive: true })
+      .filter((file) => LINKING_FILE.test(file))
+      .map((file) => [file, read(file)]);
+  try {
+    // The preview of a pull request is built with no branch name.
+    for (const branch of ["staging", "dev", ""]) {
+      buildEnv({ CF_PAGES_BRANCH: branch });
+      const files = linking();
+      assert.ok(files.length > 9, "every page was read");
+      for (const [file, text] of files)
+        assert.doesNotMatch(text, LIVE_APP, `${file} on "${branch}"`);
+      assert.ok(
+        read("index.html").includes(
+          'href="https://bookings.staging.barrels.gd/studio/signup"'
+        )
+      );
+    }
+    buildEnv({ CF_PAGES_BRANCH: "main" });
+    for (const [file, text] of linking())
+      assert.ok(!text.includes("staging.barrels.gd"), `${file} on main`);
+  } finally {
+    buildEnv({});
+  }
+});
+
+test("the Authority's website is a link in the travel band", () => {
+  const html = read("index.html");
+  const airport = html.slice(
+    html.indexOf('id="travel"'),
+    html.indexOf('id="business"')
+  );
+  assert.ok(airport.includes('href="https://gaa.barrels.gd"'));
+  assert.ok(!html.includes('data-soon-id="gaa"'));
+});
+
+// Every link from a page, script or style to a file of our own.
+const OWN_FILE =
+  /(?:\b(?:href|src)="|\burl\(")(\/[\w./-]+\.\w+)([^"]*)"|\bfrom "(\.\/[\w.-]+)([^"]*)";/gu;
+const LOADING_FILE = /\.(?:html|css|m?js)$/u;
+const STYLE_VERSION = /a\.css\?v=(\w+)/u;
+const SCRIPT_VERSION = /a\.mjs\?v=(\w+)/u;
+const NO_VERSION = /gets no version/u;
+const LOADS_ITSELF = /loads itself/u;
+const HAS_VERSION = /^\?v=[0-9a-f]{12}$/u;
+
+test("every file a page loads has a version in its address, the same one everywhere", () => {
+  const files = readdirSync(new URL("./dist/", import.meta.url), {
+    recursive: true,
+  }).filter((file) => LOADING_FILE.test(file));
+  const seen = new Map();
+  for (const file of files)
+    for (const [, path, query, module, moduleQuery] of readBuilt(file).matchAll(
+      OWN_FILE
+    )) {
+      const target = path ?? module.slice(1);
+      const version = query ?? moduleQuery;
+      assert.match(version, HAS_VERSION, `${target} in ${file}`);
+      assert.equal(
+        seen.get(target) ?? version,
+        version,
+        `${target} in ${file}`
+      );
+      seen.set(target, version);
+      assert.ok(existsSync(new URL(`./dist${target}`, import.meta.url)));
+    }
+  for (const target of ["/tokens.css", "/style.css", "/home.css", "/store.mjs"])
+    assert.ok(seen.has(target), target);
+  assert.ok(seen.has("/circles.mjs"), "modules loaded by a script too");
+});
+
+// A small site: a page, a style with a font, and a script with a module.
+const builtSite = (changes = {}) => {
+  const folder = mkdtempSync(`${tmpdir()}/versions-`);
+  const output = pathToFileURL(`${folder}/`);
+  const files = {
+    "index.html":
+      '<link href="/a.css" rel="stylesheet"><script src="/a.mjs"></script><a href="/contact/">',
+    "a.css": '@font-face { src: url("/f.woff2") }',
+    "f.woff2": "font",
+    "a.mjs": 'import { b } from "./b.mjs";\n',
+    "b.mjs": "export const b = 1;\n",
+    ...changes,
+  };
+  try {
+    for (const [name, text] of Object.entries(files))
+      writeFileSync(new URL(name, output), text);
+    versionAssets(output, ["index.html"]);
+    const page = readFileSync(new URL("index.html", output), "utf8");
+    assert.ok(page.includes('<a href="/contact/">'), "page links stay");
+    return {
+      style: page.match(STYLE_VERSION)[1],
+      script: page.match(SCRIPT_VERSION)[1],
+    };
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
+};
+
+test("a version changes with the file or anything it loads, and only then", () => {
+  const first = builtSite();
+  assert.deepEqual(builtSite(), first, "the same files, the same addresses");
+
+  const module = builtSite({ "b.mjs": "export const b = 2;\n" });
+  assert.notEqual(module.script, first.script);
+  assert.equal(module.style, first.style);
+  const font = builtSite({ "f.woff2": "new font" });
+  assert.notEqual(font.style, first.style);
+  assert.equal(font.script, first.script);
+});
+
+test("the build stops at a file that would get no version", () => {
+  for (const script of [
+    'const b = await import("./b.mjs");\n',
+    'import "./b.mjs";\n',
+    "import { b } from './b.mjs';\n",
+  ])
+    assert.throws(() => builtSite({ "a.mjs": script }), NO_VERSION, script);
+  assert.throws(() => builtSite({ "a.css": '@import "/b.css";' }), NO_VERSION);
+  assert.throws(
+    () => builtSite({ "b.mjs": 'import { a } from "./a.mjs";\n' }),
+    LOADS_ITSELF
+  );
 });
 
 test("forms post JSON to FastAPI with the barrels list, never a native submit", () => {
@@ -459,8 +599,12 @@ test("no third-party script is loaded by the forms or the status page", () => {
 test("all stylesheet tokens resolve from the shared foundation or the Barrels lane", () => {
   const css = read("style.css");
   const tokens = read("tokens.css");
+  // The colours of an app picture are set beside the rules that use them.
   for (const [, token] of css.matchAll(CSS_VARIABLE))
-    assert.ok(tokens.includes(`${token}:`), `Missing ${token}`);
+    assert.ok(
+      tokens.includes(`${token}:`) || css.includes(`${token}:`),
+      `Missing ${token}`
+    );
 });
 
 test("static modules share the reader policy and CSP permits only the required endpoints", () => {
@@ -613,69 +757,85 @@ test("unknown paths get a real not-found page, not the homepage", () => {
 
 // The store home is built from the shared app catalogue (#2475).
 const {
-  EMPTY_MESSAGE,
-  FEATURED,
+  AREAS,
   NOTIFY_HREF,
   SELF_ID,
-  SHELVES,
   assertStoreCatalogue,
-  launcherTiles,
+  homeSoonApps,
   loadCatalogue,
   renderStore,
 } = await import("./store.build.mjs");
+const { ICONS, PICTURES } = await import("./icons.build.mjs");
+const { versionAssets } = await import("./versions.build.mjs");
+const { createDrag, isApart, packCircles, settle, step } = await import(
+  "./circles.mjs"
+);
 const appCatalogue = await loadCatalogue();
 const storeApps = appCatalogue.apps.filter((app) => app.id !== SELF_ID);
-const LIVE_ROW = /<li class="app-row" data-app-id="([\w-]+)"[\s\S]*?<\/li>/gu;
-const SOON_CARD =
-  /<li class="soon-card" data-app-id="([\w-]+)"[\s\S]*?<\/li>/gu;
 const APP_ID_ATTRIBUTE = /data-app-id="([\w-]+)"/gu;
 const REDIRECT_PRODUCTS = /^\/products \/ 301$/mu;
 const REDIRECT_PRODUCTS_SLASH = /^\/products\/ \/ 301$/mu;
-const STORE_ONE_COLUMN = /\.app-rows,\n\.soon-cards \{[^}]*minmax\(0, 1fr\)/u;
-const STORE_HIDDEN_RULE = /\.app-row\[hidden\],\n\.soon-card\[hidden\]/u;
 const NO_LIVE_ERROR = /no live apps/u;
-const FEATURED_ERROR = /featured app/u;
+const LEAD_ERROR = /lead app/u;
 const HTTPS_ERROR = /not https/u;
-const ROW_LINK =
-  /<a class="button-link app-action" href="([^"]+)">(Open|Install)</u;
+const TILE = /<(li|div) class="tile-item[\s\S]*?<\/\1>/gu;
+const TILE_LINK = /<a class="tile [^>]*href="([^"]+)"/u;
+const TILE_NAME = /<b>([^<]+)<\/b>/u;
+const SOON_ENTRY =
+  /<li class="soon-card" data-soon-id="([\w-]+)"[\s\S]*?<\/li>/gu;
+const BAND = /<details class="band [\s\S]*?<\/details>/gu;
+const tilesIn = (html) =>
+  [...html.matchAll(TILE)].map(([tile]) => ({
+    href: tile.match(TILE_LINK)?.[1],
+    name: tile.match(TILE_NAME)?.[1],
+    tile,
+  }));
+const FOOT_LINK = /<li data-[^>]*data-name="([^"]+)"[^>]*><a href="([^"]+)">/gu;
+const footLinksIn = (html) =>
+  [...html.matchAll(FOOT_LINK)].map(([, name, href]) => ({ href, name }));
+const homeWith = (statuses) =>
+  renderStore({
+    apps: appCatalogue.apps.map((app) => ({
+      ...app,
+      status: statuses[app.id] ?? app.status,
+      url: statuses[app.id]
+        ? (app.url ?? `https://${app.id}.example`)
+        : app.url,
+    })),
+  });
 
-test("every live app is a row that opens its own address (Install for a phone app)", () => {
+test("every live app the home page names is a tile that opens its own address", () => {
   const html = read("index.html");
-  const rows = new Map(
-    [...html.matchAll(LIVE_ROW)].map(([row, id]) => [id, row])
-  );
-  const live = storeApps.filter((app) => app.status === "live");
-  assert.ok(live.length >= 10, "the catalogue has live apps");
-  assert.deepEqual([...rows.keys()].sort(), live.map((app) => app.id).sort());
-  for (const app of live) {
-    const [, href, verb] = rows.get(app.id).match(ROW_LINK) ?? [];
-    if (!app.url) {
-      assert.ok(!rows.get(app.id).includes("href="), `${app.id} no guess`);
-      continue;
-    }
-    assert.equal(href, app.url, `${app.id} links its url`);
-    assert.equal(
-      verb,
-      app.kind === "pwa" ? "Install" : "Open",
-      `${app.id} verb`
+  const tiles = [...tilesIn(html), ...footLinksIn(html)];
+  const hrefs = tiles.map(({ href }) => href);
+  for (const { app: id, path = "" } of AREAS.flatMap((area) => area.entries)) {
+    const app = storeApps.find((entry) => entry.id === id);
+    if (app?.status !== "live") continue;
+    assert.ok(hrefs.includes(`${app.url}${path}`), `${id}${path} has a tile`);
+  }
+  for (const { href, name } of tiles) {
+    assert.ok(name, `${href} has a name`);
+    assert.ok(
+      href === "/work-with-us/" ||
+        storeApps.some(({ url }) => url && href.startsWith(url)),
+      `${href} comes from the catalogue`
     );
   }
-  assert.ok(!rows.has("printix"), "Scan is a companion tool, never listed");
-  assert.ok(!rows.has(SELF_ID), "the store does not list itself");
+  assert.equal(new Set(hrefs).size, hrefs.length, "no address twice");
 });
 
-test("every coming-soon app is a card with Notify me and no app link", () => {
+test("every coming-soon app the home page names has Notify me and no app link", () => {
   const html = read("index.html");
-  const cards = new Map(
-    [...html.matchAll(SOON_CARD)].map(([card, id]) => [id, card])
+  const entries = [...html.matchAll(SOON_ENTRY)];
+  assert.deepEqual(
+    entries.map(([, id]) => id),
+    SOON_APPS.map(({ id }) => id)
   );
-  const soon = storeApps.filter((app) => app.status === "soon");
-  assert.ok(soon.length >= 20, "the catalogue has coming-soon apps");
-  assert.deepEqual([...cards.keys()].sort(), soon.map((app) => app.id).sort());
-  for (const [id, card] of cards) {
-    assert.ok(card.includes(`href="${NOTIFY_HREF}"`), id);
-    assert.ok(card.includes(">Notify me<span"), `${id} Notify me label`);
-    assert.equal((card.match(/href=/gu) ?? []).length, 1, `${id} one link`);
+  assert.ok(entries.length > 0, "positive control: there are entries");
+  for (const [entry, id] of entries) {
+    assert.ok(entry.includes(`href="${NOTIFY_HREF}"`), id);
+    assert.ok(entry.includes(">Notify me<span"), `${id} Notify me label`);
+    assert.equal((entry.match(/href=/gu) ?? []).length, 1, `${id} one link`);
   }
   assert.ok(html.includes('id="newsletter"'), "Notify me lands on the sign-up");
 });
@@ -683,10 +843,9 @@ test("every coming-soon app is a card with Notify me and no app link", () => {
 // Notify me (#2495). The rules live in form-logic.mjs and the markup comes from
 // renderStore; both are pure, so they are tested directly. The DOM wiring in
 // forms.mjs is checked by its structure here and by the browser run (not in CI).
-const SOON_APPS = storeApps.filter((app) => app.status === "soon");
+const SOON_APPS = homeSoonApps(appCatalogue);
 const OPENING_TAG = /^<[^>]+>/u;
 const HIDDEN_ATTRIBUTE = /\shidden[\s>]/u;
-const FEATURED_CARD = /<article class="featured-card"[\s\S]*?<\/article>/u;
 const SCRIPT_TAG = /<script/iu;
 const ABOUT_NAME = /about ([^<]+)<\/span>/u;
 const EMPTY_KEY_WARNING = /NEXT_PUBLIC_TURNSTILE_SITE_KEY is empty/u;
@@ -801,14 +960,11 @@ test("each Notify me link controls its own form and starts collapsed", () => {
   assert.ok(html.includes('id="newsletter"'), "the no-JS target exists");
 });
 
-test("live apps and the featured card have no Notify me form", () => {
-  const html = read("index.html");
-  const live = [...html.matchAll(LIVE_ROW)].map(([row]) => row);
-  assert.ok(live.length > 0, "positive control: live rows exist");
-  for (const row of live) assert.ok(!row.includes("notify"), "live row");
-  const featured = html.match(FEATURED_CARD)?.[0];
-  assert.ok(featured, "featured card exists");
-  assert.ok(!featured.includes("notify"), "featured card");
+test("live apps have no Notify me form", () => {
+  const tiles = tilesIn(read("index.html"));
+  assert.ok(tiles.length > 0, "positive control: tiles exist");
+  for (const { name, tile } of tiles)
+    assert.ok(!tile.includes("notify"), `${name} tile`);
 });
 
 test("Notify me markup carries no inline style, script or event handler", () => {
@@ -817,7 +973,7 @@ test("Notify me markup carries no inline style, script or event handler", () => 
     const card =
       html.match(
         new RegExp(
-          `<li class="soon-card" data-app-id="${id}"[\\s\\S]*?</li>`,
+          `<li class="soon-card" data-soon-id="${id}"[\\s\\S]*?</li>`,
           "u"
         )
       )?.[0] ?? "";
@@ -926,8 +1082,8 @@ test("the token gate waits only when Turnstile is on and no token is held", () =
 });
 
 test("with a site key the store renders forms; without one it renders links only", () => {
-  const withKey = renderStore(appCatalogue, launcherTiles(), { notify: true });
-  const withoutKey = renderStore(appCatalogue, launcherTiles(), {
+  const withKey = renderStore(appCatalogue, { notify: true });
+  const withoutKey = renderStore(appCatalogue, {
     notify: false,
   });
   assert.equal(
@@ -1019,92 +1175,169 @@ test("only catalogue apps appear: no hidden or unlisted id is in the built site"
   }
 });
 
-test("the store shows featured, available, coming soon and business sections", () => {
+test("the home page has a name, a search, four bands and Coming soon", () => {
   const html = read("index.html");
-  for (const heading of [
-    "Featured",
-    "Available now",
-    "Coming soon",
-    "Put your business on Barrels",
-  ])
-    assert.ok(html.includes(`>${heading}</h2>`), heading);
-  assert.ok(html.includes("Know before you step outside"));
-  assert.match(html, WORK_WITH_US_QUIET);
+  assert.ok(html.includes("<h1>Apps for Grenada</h1>"));
   assert.ok(html.includes('id="store-search-input"'), "search entry");
-  assert.ok(html.includes('href="https://account.barrels.gd">Sign in'));
-  for (const { id } of appCatalogue.categories)
-    assert.ok(html.includes(`data-category="${id}"`), `${id} group`);
-});
-
-test("empty sections stay on the page with a plain message", () => {
-  const empty = renderStore(
-    { apps: [], categories: appCatalogue.categories },
-    {}
-  );
-  for (const heading of [
-    "Featured",
-    "For you",
-    "For your business",
-    "Available now",
-    "Coming soon",
-  ])
-    assert.ok(empty.includes(`>${heading}</h2>`), `${heading} kept`);
-  // Every section of the store shows its empty message: featured, the two
-  // shelves and the two listings.
-  assert.equal(
-    (empty.match(new RegExp(EMPTY_MESSAGE, "gu")) ?? []).length,
-    5,
-    "five empty sections, each with its message"
-  );
-  // A category with no live apps is one honest line that names it (#2746),
-  // and stays on the page.
-  const html = read("index.html");
-  assert.ok(
-    html.includes(`<p class="empty-categories">${EMPTY_MESSAGE}: `),
-    "the empty categories line is on the page"
-  );
   assert.ok(
     html.includes(
-      '<span class="empty-category" data-category="health" id="available-health">Health</span>'
-    ),
-    "Health is named, with its nav target"
+      'href="https://auth.barrels.gd/?returnTo=https://barrels.gd/">Sign in'
+    )
   );
-  assert.ok(
-    !html.includes('<h3 id="available-health">'),
-    "no heading and gap for an empty category"
-  );
+  const bands = html.match(BAND) ?? [];
+  assert.equal(bands.length, 4);
+  for (const [index, { title }] of AREAS.entries())
+    assert.ok(bands[index].includes(`<h2>${title}<`), title);
+  assert.ok(html.includes(">Coming soon</h2>"));
 });
 
-// The empty-category line for a catalogue with nothing in one category, so the
-// line names exactly the categories with no apps.
-test("the empty-category line names every empty category and no filled one", () => {
-  // Within Available now: the listing that the nav's category links point at.
-  const section = sectionOf(read("index.html"), "available");
-  const line = section.match(EMPTY_CATEGORY_LINE)?.[0];
-  assert.ok(line, "the line exists");
-  const named = [...line.matchAll(DATA_CATEGORY)].map(([, id]) => id);
-  const filled = new Set(
-    [...section.matchAll(GROUP_CATEGORY)].map(([, id]) => id)
-  );
-  for (const id of named) assert.ok(!filled.has(id), `${id} has no apps`);
-  for (const { id } of appCatalogue.categories)
-    assert.ok(named.includes(id) || filled.has(id), `${id} is shown`);
+test("bands open without a script, one at a time, the first one open", () => {
+  const bands = read("index.html").match(BAND) ?? [];
+  for (const [index, band] of bands.entries()) {
+    const opening = band.slice(0, band.indexOf(">") + 1);
+    assert.ok(opening.includes('name="band"'), "bands share a name");
+    assert.equal(opening.includes(" open>"), index === 0);
+    assert.ok(band.includes("<summary>"), "a native summary opens it");
+  }
 });
 
-test("tile colours are read from the launcher, not silently neutral", () => {
-  const tiles = launcherTiles();
-  assert.equal(tiles.bookings, "blue", "bookings is the launcher's info tile");
+test("an app moves by itself when its status changes in the catalogue", () => {
+  const soonIds = (html) => [...html.matchAll(SOON_ENTRY)].map(([, id]) => id);
+  const names = (html) => tilesIn(html).map(({ name }) => name);
+  assert.ok(soonIds(homeWith({})).includes("janitor"));
+  const opened = homeWith({ janitor: "live" });
+  assert.ok(!soonIds(opened).includes("janitor"), "no circle once live");
+  assert.ok(names(opened).includes("Janitor"), "a tile once live");
+  const removed = homeWith({ games: "hidden", janitor: "hidden" });
+  assert.ok(!soonIds(removed).includes("janitor"));
+  assert.ok(!names(removed).includes("Games"), "a hidden app has no tile");
+});
+
+test("Learn is open: a tile in everyday life, and no Notify me", () => {
   const html = read("index.html");
+  const band = html.match(BAND)?.[1] ?? "";
   assert.ok(
-    !html.includes('data-app-id="printix"'),
-    "the Scan companion tool has no tile"
+    tilesIn(band).some(({ href }) => href === "https://learn.barrels.gd")
   );
-  assert.ok(html.includes("app-tile app-tile-green"), "green tile rendered");
-  assert.ok(html.includes("app-tile app-tile-blue"), "blue tile rendered");
+  assert.ok(!html.includes('data-soon-id="education"'));
 });
 
-test("the build refuses a catalogue with no live apps, no featured app or a non-https url", () => {
-  const featured = appCatalogue.apps.find((app) => app.id === "weather");
+test("pages of an app show only while that app is live", () => {
+  const path = 'href="https://events.barrels.gd/dash/events"';
+  assert.ok(homeWith({}).includes(path), "positive control");
+  assert.ok(!homeWith({ events: "soon" }).includes(path));
+});
+
+test("the travel band says who owns the service, and staff get one sign-in link", () => {
+  const html = read("index.html");
+  const band = html.match(BAND)?.[2] ?? "";
+  assert.ok(
+    band.includes(
+      "These services belong to the Grenada Airports Authority. Barrels Grenada makes the software."
+    )
+  );
+  assert.deepEqual(
+    footLinksIn(band).map(({ name }) => name),
+    ["Airports Authority", "Airport staff"]
+  );
+  assert.equal(footLinksIn(html).length, 2, "no other band has these links");
+  assert.ok(band.includes('href="https://account.barrels.gd/apps"'));
+});
+
+const pointer = (values) => ({
+  button: 0,
+  buttons: 1,
+  clientX: 0,
+  clientY: 0,
+  pointerId: 1,
+  ...values,
+});
+
+test("a dragged circle is let go even when the release is never heard", () => {
+  const drag = createDrag();
+  const circle = { held: false, x: 50, y: 50 };
+  assert.ok(drag.start(circle, pointer({})));
+  assert.ok(drag.move(pointer({ clientX: 40 })));
+  assert.deepEqual([circle.held, circle.x], [true, 90]);
+
+  assert.ok(drag.move(pointer({ buttons: 0, clientX: 200 })), "drawn again");
+  assert.deepEqual([circle.held, circle.x], [false, 90], "does not follow");
+  assert.ok(!drag.active());
+
+  const other = { held: false, x: 10, y: 10 };
+  drag.start(circle, pointer({}));
+  drag.move(pointer({ clientX: 40 }));
+  drag.start(other, pointer({ pointerId: 2 }));
+  assert.ok(!circle.held, "a new press ends the older one");
+  assert.ok(!drag.release(pointer({})), "the old pointer is no longer known");
+  drag.release(pointer({ pointerId: 2 }));
+  assert.ok(!drag.active());
+});
+
+test("only the main button drags, and only the click of a drag picks nothing", () => {
+  const drag = createDrag();
+  const circle = { held: false, x: 50, y: 50 };
+  assert.ok(!drag.start(circle, pointer({ button: 2, buttons: 2 })));
+  assert.ok(!drag.move(pointer({ buttons: 2, clientX: 40 })));
+
+  const pull = () => {
+    drag.start(circle, pointer({}));
+    drag.move(pointer({ clientX: 40 }));
+    drag.release(pointer({}));
+  };
+  pull();
+  assert.ok(drag.endedBy({ detail: 1 }), "the click that ends the drag");
+  assert.ok(!drag.endedBy({ detail: 1 }), "the next click picks");
+  pull();
+  assert.ok(!drag.endedBy({ detail: 0 }), "Enter picks after a drag");
+
+  drag.start(circle, pointer({}));
+  drag.move(pointer({ clientX: 5 }));
+  drag.release(pointer({}));
+  assert.ok(!drag.endedBy({ detail: 1 }), "a tap that slips is a tap");
+});
+
+test("every size has its own band layout, and a last row is always full", () => {
+  const rules = cssRules(read("home.css"));
+  const across = (list) => declarations(list, ".tiles")["--across"];
+  const columns = (list) =>
+    declarations(list, ".band-body:has(> .is-lead)")["grid-template-columns"];
+  const tablet = mediaRules(rules, "(min-width: 40rem)");
+  const desktop = mediaRules(rules, "(min-width: 64rem)");
+  assert.equal(across(rules), "2");
+  assert.ok(columns(tablet), "the picture stands beside the tiles on a tablet");
+  assert.notEqual(columns(tablet), columns(desktop));
+  assert.ok(
+    declarations(rules, ".tiles .tile-item").flex.startsWith("1 0 "),
+    "tiles grow to fill their row"
+  );
+});
+
+test("a catalogue with nothing coming soon has no Coming soon section", () => {
+  const statuses = Object.fromEntries(
+    SOON_APPS.map(({ id }) => [id, "hidden"])
+  );
+  assert.ok(!homeWith(statuses).includes('id="coming-soon"'));
+});
+
+test("every entry has an icon that exists, a tone with colours, and a line", () => {
+  const css = read("style.css");
+  for (const entry of AREAS.flatMap((area) => area.entries)) {
+    const label = entry.name ?? entry.app;
+    assert.ok(ICONS[entry.icon], `${label} icon`);
+    assert.ok(css.includes(`.${entry.tone} {`), `${label} tone`);
+    assert.ok(entry.line.length > 0, `${label} line`);
+    if (entry.picture) assert.ok(PICTURES[entry.picture], `${label} picture`);
+    if (entry.app && appCatalogue.status[entry.app] !== "hidden")
+      assert.ok(
+        storeApps.some(({ id }) => id === entry.app),
+        `${entry.app} is a catalogue id`
+      );
+  }
+});
+
+test("the build refuses a catalogue with no live apps, no lead app or a non-https url", () => {
+  const lead = appCatalogue.apps.find((app) => app.id === "weather");
   assert.doesNotThrow(() => assertStoreCatalogue(appCatalogue));
   assert.throws(
     () =>
@@ -1118,381 +1351,108 @@ test("the build refuses a catalogue with no live apps, no featured app or a non-
       assertStoreCatalogue({
         apps: appCatalogue.apps.filter((app) => app.id !== "weather"),
       }),
-    FEATURED_ERROR
+    LEAD_ERROR
   );
   assert.throws(
     () =>
       assertStoreCatalogue({
         apps: [
           ...appCatalogue.apps,
-          { ...featured, id: "events", url: "http://events.example" },
+          { ...lead, id: "events", url: "http://events.example" },
         ],
       }),
     HTTPS_ERROR
   );
 });
 
-test("search hides unmatched groups and says when a section has no match", () => {
+test("search finds every tile and every coming-soon app by name and by line", () => {
   const html = read("index.html");
-  // Every store section (featured, the shelves, the two listings) has its line.
+  const items = [...html.matchAll(/data-search="([^"]+)"/gu)];
   assert.equal(
-    (html.match(/<p class="no-match" hidden>No apps match<\/p>/gu) ?? [])
-      .length,
-    (html.match(/data-store-section="/gu) ?? []).length,
-    "each store section has a no-match line"
+    items.length,
+    tilesIn(html).length + footLinksIn(html).length + SOON_APPS.length
   );
-  const script = read("store.mjs");
-  assert.ok(script.includes("group.hidden"), "groups hide during a search");
-  assert.ok(script.includes('".no-match"'), "no-match line toggles");
+  assert.ok(items.some(([, text]) => text.startsWith("airports authority")));
+  assert.ok(items.some(([, text]) => text.includes("credit book")));
+  assert.ok(html.includes("data-search-results hidden"), "results start shut");
 });
 
-// The store home (#2701): a featured strip, shelves, the listing and the nav.
-// Each block is read from the built page by its section id.
-const sectionOf = (html, id) => {
-  const found = html.match(
-    new RegExp(`<section[^>]*\\bid="${id}"[\\s\\S]*?</section>`, "u")
+test("a search result shows the app's icon, never a lead tile's picture", () => {
+  // One piece per app that search can find, the lead tiles included.
+  const pieces = read("index.html").split('data-search="').slice(1);
+  const lead = pieces.filter((piece) =>
+    piece.slice(0, piece.indexOf("</li>")).includes('class="picture')
   );
-  assert.ok(found, `section #${id} is on the page`);
-  return found[0];
+  assert.ok(lead.length > 0, "a lead tile can be found by search");
+  for (const piece of pieces) {
+    const icons = piece
+      .slice(0, piece.indexOf("</li>"))
+      .match(/<svg[^>]* class="glyph"/gu);
+    assert.equal(icons?.length, 1, piece.slice(0, 40));
+  }
+  const script = read("store.mjs");
+  assert.ok(script.includes('item.querySelector("svg.glyph")'));
+  assert.ok(!script.includes('querySelector("svg")'), "the first svg is used");
+});
+
+// Every pair apart and every circle inside, with a pixel for rounding.
+const assertPacked = (circles, width, height, label) => {
+  assert.ok(isApart(circles), `${label}: apart`);
+  for (const { x, y, r } of circles) {
+    assert.ok(x - r >= -1 && x + r <= width + 1, `${label}: inside sideways`);
+    assert.ok(y - r >= -1 && y + r <= height + 1, `${label}: inside upwards`);
+  }
 };
-const idsIn = (text, pattern) =>
-  [...text.matchAll(pattern)].map(([, id]) => id);
-const CARD_APP_ID = /<article class="featured-card" data-app-id="([\w-]+)"/gu;
-const SHELF_APP_ID = /<li class="shelf-item" data-app-id="([\w-]+)"/gu;
-const ANY_APP_ID = /data-app-id="([\w-]+)"/gu;
-const NAV_TARGET = /<a href="#([\w-]+)"/gu;
-const PUBLIC_GUIDES_SHELF_TILE =
-  /<li class="shelf-item" data-app-id="public-guides"[\s\S]*?<\/li>/u;
-const STORE_NAV = /<nav aria-label="Store sections"[\s\S]*?<\/nav>/u;
-const LIVE_APPS = storeApps.filter((app) => app.status === "live");
+const POOLS = [
+  [300, 400],
+  [366, 400],
+  [460, 416],
+  [800, 416],
+];
 
-test("every catalogue app appears exactly once in the main listing", () => {
-  const html = read("index.html");
-  const listing = sectionOf(html, "available") + sectionOf(html, "coming-soon");
-  const listed = idsIn(listing, ANY_APP_ID);
-  const expected = [...LIVE_APPS, ...SOON_APPS].map((app) => app.id);
-  assert.equal(listed.length, expected.length, "one entry per app");
-  assert.deepEqual([...listed].sort(), [...expected].sort());
-  assert.ok(!listed.includes(SELF_ID), "the store does not list itself");
-});
-
-test("the featured strip holds each live app with an address once, weather first", () => {
-  const featured = idsIn(
-    sectionOf(read("index.html"), "featured"),
-    CARD_APP_ID
-  );
-  const expected = LIVE_APPS.filter((app) => app.url).map((app) => app.id);
-  assert.equal(featured[0], FEATURED.id, "the weather service leads");
-  assert.equal(new Set(featured).size, featured.length, "no app twice");
-  assert.deepEqual([...featured].sort(), [...expected].sort());
-});
-
-test("each shelf lists exactly the live apps it names, once", () => {
-  const html = read("index.html");
-  assert.equal(
-    SHELVES.length,
-    2,
-    "For you and For your business (the weather shelf was dropped, #2746)"
-  );
-  for (const shelf of SHELVES) {
-    const listed = idsIn(sectionOf(html, shelf.id), SHELF_APP_ID);
-    const expected = LIVE_APPS.filter(shelf.pick).map((app) => app.id);
-    assert.equal(new Set(listed).size, listed.length, `${shelf.id} once each`);
-    assert.deepEqual([...listed].sort(), [...expected].sort(), shelf.id);
-  }
-});
-
-test("an app with no address shows no action on its shelf", () => {
-  const html = read("index.html");
-  const tile = html.match(PUBLIC_GUIDES_SHELF_TILE)?.[0];
-  assert.ok(tile, "public guides is on the weather shelf");
-  assert.ok(!tile.includes("href="), "no guessed link");
-  assert.ok(tile.includes("shelf-static"), "drawn as text, not a link");
-});
-
-test("an empty shelf shows its empty state and no tiles", () => {
-  const withoutBusiness = {
-    apps: appCatalogue.apps.filter(
-      (app) => !app.audiences.includes("business")
-    ),
-    categories: appCatalogue.categories,
-  };
-  const shelf = sectionOf(renderStore(withoutBusiness, {}), SHELVES[1].id);
-  assert.ok(shelf.includes(`<p class="empty">${EMPTY_MESSAGE}</p>`));
-  assert.ok(!shelf.includes("shelf-item"), "no tiles when there are none");
-});
-
-test("the store nav links every section and every category to a place on the page", () => {
-  const html = read("index.html");
-  const nav = html.match(STORE_NAV)?.[0];
-  assert.ok(nav, "the nav is on the page");
-  const targets = idsIn(nav, NAV_TARGET);
-  const anchors = new Set(idsIn(html, ELEMENT_ID));
-  for (const id of targets)
-    assert.ok(anchors.has(id), `#${id} exists on the page`);
-  for (const { id } of appCatalogue.categories)
-    assert.ok(targets.includes(`available-${id}`), `${id} is in the nav`);
-  for (const id of ["featured", "for-you", "available", "coming-soon"])
-    assert.ok(targets.includes(id), `${id} section is in the nav`);
-});
-
-test("the store script hijacks no keys or wheel and does not auto-advance", () => {
-  const script = read("store.mjs");
-  assert.ok(script.includes("prefers-reduced-motion"), "reduced motion");
-  for (const hijack of ["wheel", "keydown", "preventDefault", "setInterval"])
-    assert.ok(!script.includes(hijack), `no ${hijack}`);
-});
-
-test("the featured strip, the shelves and the nav scroll sideways inside themselves", () => {
-  const rules = cssRules(read("style.css"));
-  for (const selector of [".strip", ".shelf", ".store-nav"]) {
-    assert.equal(
-      declarations(rules, selector)["overflow-x"],
-      "auto",
-      `${selector} scrolls inside itself`
-    );
-    // A positioned row clips its hidden children, so they cannot widen the page
-    // (the 390 px check found a headline placed 2799 px to the right).
-    assert.equal(
-      declarations(rules, selector).position,
-      "relative",
-      `${selector} contains its absolutely placed children`
-    );
-  }
-  assert.equal(
-    declarations(rules, ".strip-item > .featured-card").position,
-    "relative",
-    "a featured card holds its hidden headline"
-  );
-  assert.ok(
-    read("style.css").includes(".shelf-lg-8 {"),
-    "desktop shelves have a grid for every column count"
-  );
-});
-
-// Round 2 of the store review (#2746): the strip's end states, the skip link,
-// the shelf tile names, the nav's dead ends, the count-based grids and the
-// Coming soon slots. Pure rules are tested directly; the rendered page is
-// checked against its markup and CSS here, and at 390 by 844 by a browser run.
-// Patterns for the round 2 store tests (#2746), at module level for the linter.
-const EMPTY_CATEGORY_LINE = /<p class="empty-categories">[\s\S]*?<\/p>/u;
-const DATA_CATEGORY = /data-category="([\w-]+)"/gu;
-const GROUP_CATEGORY = /<div class="store-group" data-category="([\w-]+)"/gu;
-const SHELF_NAME = /<span class="shelf-name">([^<]+)<\/span>/u;
-const DESCRIBED_BY_ID = /aria-describedby="([\w-]+)"/u;
-const SHELF_GRID = /<ul class="shelf shelf-md-\d+ shelf-lg-(\d+)"/gu;
-const SOON_CARD_ID = /<li class="soon-card" data-app-id="([\w-]+)"/gu;
-const RAIL_HEIGHT = /calc\(100vh - 2rem\)/u;
-const SHELF_TILE =
-  /<span aria-hidden="true" class="app-tile[^"]*"><svg[\s\S]*?<\/svg><\/span>/u;
-const SHELF_LINK =
-  /<a class="shelf-link" href="[^"]+"([^>]*)>([\s\S]*?)<\/a>/gu;
-
-test("the strip state is refreshed after every search change, including clearing", () => {
-  const script = read("store.mjs");
-  assert.ok(script.includes("let refreshStrip"), "the strip refresh is shared");
-  assert.ok(
-    script.includes("const shown = filterStore(query);\n    refreshStrip();"),
-    "a search change refreshes the strip, and clearing the search is the same path"
-  );
-});
-
-test("the Featured head wraps rather than overflowing at 320 px", () => {
-  const rules = cssRules(read("style.css"));
-  assert.equal(declarations(rules, ".section-head")["flex-wrap"], "wrap");
-});
-
-test("the featured strip's Previous and Next are named, disabled at an end and hidden without overflow", () => {
-  const script = read("store.mjs");
-  for (const phrase of [
-    "Previous featured app",
-    "Next featured app",
-    "scrollend",
-    "previous.setAttribute",
-    "next.setAttribute",
-    "aria-disabled",
-    "controls.hidden",
-  ])
-    assert.ok(script.includes(phrase), `the script names or sets ${phrase}`);
-});
-
-test("a strip end keeps keyboard focus: aria-disabled, and the click does nothing", () => {
-  const script = read("store.mjs");
-  assert.ok(
-    !script.includes("previous.disabled"),
-    "no native disabled, which drops focus"
-  );
-  assert.ok(
-    script.includes('getAttribute("aria-disabled") !== "true"'),
-    "a click at an end is ignored"
-  );
-  assert.ok(
-    read("style.css").includes('.strip-controls button[aria-disabled="true"]'),
-    "an end looks disabled"
-  );
-});
-
-test("an opened Notify me form scrolls into view, with reduced motion respected, and widens its card without :has()", () => {
-  const forms = read("forms.mjs");
-  assert.ok(
-    forms.includes("form.scrollIntoView"),
-    "the form is brought into view"
-  );
-  assert.ok(
-    forms.includes('reducedMotion.matches ? "auto" : "smooth"'),
-    "reduced motion jumps"
-  );
-  assert.ok(
-    forms.includes('classList.toggle("is-open", open)'),
-    "the open class follows the toggle"
-  );
-  assert.ok(
-    read("style.css").includes(".soon-card.is-open {"),
-    "the class widens the card"
-  );
-});
-
-test("a skip link goes past the store nav to the store content, which stays visible while filtering", () => {
-  const html = read("index.html");
-  assert.ok(
-    html.includes('<a class="skip-link store-skip" href="#store-content">'),
-    "the skip link is there"
-  );
-  assert.ok(
-    html.indexOf('href="#store-content"') <
-      html.indexOf('<nav aria-label="Store sections"'),
-    "the skip link comes before the nav"
-  );
-  assert.equal(
-    (html.match(/id="store-content"/gu) ?? []).length,
-    1,
-    "the target is unique"
-  );
-  // A focusable container, not a card: a search cannot hide it.
-  assert.ok(
-    html.includes('id="store-content" tabindex="-1"'),
-    "it takes programmatic focus"
-  );
-  assert.ok(
-    !html.includes('id="first-featured-app"'),
-    "no card is the target any more"
-  );
-});
-
-test("each shelf tile's link is named by the app name, with its one line described by", () => {
-  const html = read("index.html");
-  const LINK = SHELF_LINK;
-  let checked = 0;
-  for (const [, attributes, inner] of html.matchAll(LINK)) {
-    const name = inner.match(SHELF_NAME)?.[1];
-    assert.ok(name, "the link holds the app name");
-    // The link holds the tile (aria-hidden) and the name, and nothing else.
-    assert.equal(
-      inner.replace(SHELF_TILE, "").trim(),
-      `<span class="shelf-name">${name}</span>`,
-      `${name} is the whole link name`
-    );
-    checked += 1;
-    if (attributes.includes("aria-describedby")) {
-      const id = attributes.match(DESCRIBED_BY_ID)?.[1];
-      assert.ok(html.includes(`id="${id}"`), `${name} line exists`);
+test("the circles rest apart and inside, on every width and for one to nine apps", () => {
+  for (const [width, height] of POOLS)
+    for (let count = 1; count <= 9; count++) {
+      const weights = Array.from({ length: count }, (_, i) => 1 + (i % 3) / 10);
+      const circles = packCircles(weights, width, height);
+      assertPacked(circles, width, height, `${count} in ${width}px`);
+      // All of them together move less than a pixel: nothing to see.
+      assert.ok(step(circles, width, height) < 1, `${count} are at rest`);
     }
+});
+
+test("a held circle stays under the finger, and the circles part again after it", () => {
+  for (const [width, height] of POOLS) {
+    const circles = packCircles([1.2, 1, 1.1, 1, 1], width, height);
+    for (const [index, circle] of circles.entries())
+      for (const [across, down] of [
+        [0, 0],
+        [0.5, 0.5],
+        [1, 0.3],
+        [0.2, 1],
+      ]) {
+        const spot = [width * across, height * down];
+        circle.held = true;
+        for (let count = 0; count < 30; count++) {
+          [circle.x, circle.y] = spot;
+          step(circles, width, height);
+        }
+        circle.held = false;
+        settle(circles, width, height);
+        assertPacked(circles, width, height, `circle ${index} at ${spot}`);
+      }
   }
-  assert.ok(checked >= 10, "the shelves have their links");
 });
 
-test("a category link the search hides is disabled, and the script restores it", () => {
-  const script = read("store.mjs");
-  for (const phrase of [
-    "dataset.href",
-    "aria-disabled",
-    'removeAttribute("href")',
-    "navGroup",
-  ])
-    assert.ok(script.includes(phrase), `the script handles ${phrase}`);
-  const html = read("index.html");
-  assert.equal(
-    (html.match(/data-nav-group="/gu) ?? []).length,
-    appCatalogue.categories.length,
-    "every category link says which group it opens"
+test("home page motion stops for reduced motion", () => {
+  const reduced = mediaRules(
+    cssRules(read("home.css")),
+    "(prefers-reduced-motion: reduce)"
   );
-});
-
-test("shelf grids are sized to their own count, and Coming soon tiles fill the row by width", () => {
-  const html = read("index.html");
-  const css = read("style.css");
-  for (const [, n] of html.matchAll(SHELF_GRID))
-    assert.ok(css.includes(`.shelf-lg-${n} {`), `CSS defines shelf-lg-${n}`);
+  assert.equal(declarations(reduced, ".home *").transition, "none !important");
   assert.ok(
-    css.includes(
-      "grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));"
-    ),
-    "Coming soon tiles fit the available width"
-  );
-  assert.ok(
-    !html.includes("soon-sm-"),
-    "no fixed Coming soon column count is left"
-  );
-  assert.ok(
-    css.includes(".soon-card {\n  padding: var(--line-height-caption);"),
-    "tiles keep room for Notify me"
-  );
-});
-
-test("shelfColumns fills every row: the largest count that divides the tiles, never a stacked column", async () => {
-  const { shelfColumns } = await import("./store.build.mjs");
-  assert.equal(shelfColumns(10, 8), 5, "ten tiles at 8 across: 5 and 5");
-  assert.equal(shelfColumns(5, 8), 5, "five tiles fill one row");
-  assert.equal(shelfColumns(7, 6), 6, "seven tiles at 6 across: 6 and 1");
-  assert.equal(shelfColumns(6, 4), 3, "six tiles at 4 across: 3 and 3");
-  assert.equal(shelfColumns(1, 2), 1, "one tile is one column");
-  assert.equal(shelfColumns(3, 2), 2, "three tiles at 2 across never stack");
-});
-
-test("a Coming soon form stays in its card, and an open card takes a full row", () => {
-  // The Notify me form is inside its own card (the Notify me tests read it
-  // there). The card spans the row while its form is open (#2746 review).
-  const section = sectionOf(read("index.html"), "coming-soon");
-  const cards = [...section.matchAll(SOON_CARD_ID)].map(([, id]) => id);
-  assert.ok(cards.length >= 20, "the Coming soon cards are on the page");
-  for (const id of cards) {
-    const start = section.indexOf(`<li class="soon-card" data-app-id="${id}"`);
-    const end = section.indexOf("</li>", start);
-    assert.ok(
-      section.slice(start, end).includes(`data-notify-form="${id}"`),
-      `${id} form is in its card`
-    );
-  }
-  assert.ok(
-    read("style.css").includes(".soon-card:has(.notify-form:not([hidden])) {"),
-    "an open card takes a full row"
-  );
-});
-
-test("the rail scrolls inside a short window and the phone lead line is dropped", () => {
-  const rules = cssRules(read("style.css"));
-  const desktop = mediaRules(rules, "(min-width: 64rem)");
-  const rail = declarations(desktop, ".store-nav");
-  assert.match(
-    rail["max-height"],
-    RAIL_HEIGHT,
-    "the rail is no taller than the window"
-  );
-  assert.equal(rail["overflow-y"], "auto", "its links scroll inside it");
-  const phone = mediaRules(rules, "not all and (min-width: 40rem)");
-  assert.equal(
-    declarations(phone, ".store-page .hero > .lead").display,
-    "none",
-    "the lead line is hidden below 40rem"
-  );
-  assert.equal(
-    declarations(phone, ".store-page .hero > .eyebrow").display,
-    "none",
-    "the eyebrow is hidden below 40rem, so the first card rises"
-  );
-  assert.ok(
-    read("style.css").includes(".store-skip:not(:focus) {"),
-    "the skip link is off screen until it is focused"
+    read("store.mjs").includes("(prefers-reduced-motion: reduce)"),
+    "the circles jump to their place"
   );
 });
 
@@ -1511,16 +1471,18 @@ const WORK_WITH_US_SITEMAP =
 const SIGNUP_ACTION =
   /class="button-link"\s+href="https:\/\/bookings\.barrels\.gd\/studio\/signup"\s*>Start taking bookings/u;
 test("the business sections lead with self-serve bookings signup (#3348)", () => {
-  for (const page of ["index.html", "work-with-us/index.html"]) {
-    const html = read(page);
-    assert.match(html, SIGNUP_ACTION, `${page} primary signup action`);
-    const at = html.indexOf('id="business-title"');
-    assert.ok(at > 0, `${page} business section`);
-    assert.ok(
-      html.slice(at).indexOf("studio/signup") < 700,
-      `${page} signup sits in the business section`
-    );
-  }
+  const band = read("index.html").match(BAND)?.[3] ?? "";
+  const [first] = tilesIn(band);
+  assert.equal(first.name, "Start taking bookings");
+  assert.equal(first.href, "https://bookings.barrels.gd/studio/signup");
+  const html = read("work-with-us/index.html");
+  assert.match(html, SIGNUP_ACTION, "primary signup action");
+  const at = html.indexOf('id="business-title"');
+  assert.ok(at > 0, "business section");
+  assert.ok(
+    html.slice(at, html.indexOf("</section>", at)).includes("studio/signup"),
+    "signup sits in the business section"
+  );
   assert.match(
     read("llms.txt"),
     WORK_WITH_US_LLMS,
@@ -1528,7 +1490,7 @@ test("the business sections lead with self-serve bookings signup (#3348)", () =>
   );
   assert.match(read("sitemap.xml"), WORK_WITH_US_SITEMAP);
 });
-test("header and footer link to work with us and the services page on every page", () => {
+test("every page links to work with us and the services page on every page", () => {
   for (const page of PAGES) {
     const html = read(page);
     assert.ok(html.includes('href="/services/"'), `${page} links services`);
@@ -1540,16 +1502,28 @@ test("header and footer link to work with us and the services page on every page
   }
 });
 
-test("only the store and work with us pages name a client by brand (Babydoll, owner-approved)", () => {
-  const naming = ["index.html", "work-with-us/index.html"];
-  for (const page of PAGES) {
-    const named = BABYDOLL_NAME.test(read(page));
-    assert.equal(named, naming.includes(page), `${page} client naming`);
-  }
-  assert.ok(
-    mentionsHost(read("work-with-us/index.html"), "babydollbeautybar.com"),
-    "Babydoll links to its site"
+const BUBBLE = /<a class="bubble \w+" href="([^"]+)"/gu;
+test("each bubble on work with us opens a group that exists, or contact", () => {
+  const services = read("services/index.html");
+  const links = [...read("work-with-us/index.html").matchAll(BUBBLE)].map(
+    ([, href]) => href
   );
+  assert.equal(links.length, 7);
+  assert.equal(links.at(-1), "/contact/");
+  for (const href of links.slice(0, -1)) {
+    const [page, id] = href.split("#");
+    assert.equal(page, "/services/");
+    assert.ok(services.includes(`<h2 id="${id}">`), href);
+  }
+});
+
+test("only the home page names a client by brand (Babydoll, owner-approved)", () => {
+  for (const page of PAGES)
+    assert.equal(
+      BABYDOLL_NAME.test(read(page)),
+      page === "index.html",
+      `${page} client naming`
+    );
 });
 
 // Parse every JSON-LD block; a syntax error fails the test.
@@ -1577,16 +1551,6 @@ test("structured data parses and describes the company and services", () => {
   assert.equal(catalog["@type"], "OfferCatalog");
   const names = catalog.itemListElement.map((offer) => offer.itemOffered.name);
   assert.deepEqual(names, [...EXPECTED_SERVICES]);
-  const headings = [
-    ...read("services/index.html").matchAll(/<h2>([^<]+)<\/h2>/gu),
-  ]
-    .map(([, name]) => name)
-    .filter((name) => EXPECTED_SERVICES.includes(name));
-  assert.deepEqual(
-    names,
-    headings,
-    "structured data matches the visible service names"
-  );
 });
 
 test("titles and descriptions are unique and every page sets Open Graph and Twitter tags", () => {
@@ -1760,13 +1724,14 @@ test("text and focus pairs meet WCAG AA in the light and the dark theme", () => 
     ["success rule", "barrels-positive", "barrels-ground", 3],
     ["logo middle bar", "barrels-blue", "barrels-ground", 3],
     ["logo outer bars", "barrels-mark-bar", "barrels-ground", 3],
-    ["blue app tile glyph", "barrels-on-blue", "barrels-blue", 3],
-    ["green app tile glyph", "barrels-on-blue", "barrels-positive", 3],
-    ["red app tile glyph", "barrels-on-blue", "barrels-negative", 3],
-    ["ink app tile glyph", "barrels-ground", "barrels-ink", 3],
-    ["mist app tile glyph", "barrels-ink", "barrels-mist", 3],
-    ["store row button", "barrels-on-blue", "barrels-blue", 4.5],
-    ["empty-section message", "barrels-muted", "barrels-ground", 4.5],
+    // Home page tones: each fill has its own text colour in both themes.
+    ["yellow band and tile text", "barrels-print", "barrels-sun", 4.5],
+    ["coral band and tile text", "barrels-coral-print", "barrels-coral", 4.5],
+    ["sky tile and panel text", "barrels-sky-print", "barrels-sky", 4.5],
+    ["blue band and tile text", "barrels-paper", "barrels-deep", 4.5],
+    ["black tile text", "barrels-paper", "barrels-night", 4.5],
+    ["white tile text", "barrels-print", "barrels-paper", 4.5],
+    ["chosen circle text", "barrels-sky-print", "barrels-paper", 4.5],
   ];
   for (const theme of ["light", "dark"]) {
     const tokens = themes[theme];
@@ -1834,10 +1799,10 @@ test("llms.txt maps the indexable pages, live products and services from the pag
   ].map(([, name]) => name);
   assert.ok(services.length > 0);
   for (const name of services) assert.ok(llms.includes(`- ${name}: `), name);
-  assert.ok(
-    COMING_SOON_LINE.test(llms),
-    "coming-soon products are named without links"
-  );
+  const soon = llms.match(COMING_SOON_LINE)?.[1] ?? "";
+  for (const { name } of SOON_APPS)
+    assert.ok(soon.includes(name), `${name} is named, as on the home page`);
+  assert.ok(!soon.includes("http"), "coming-soon products have no link");
   assert.doesNotMatch(llms, OVERCLAIM);
   assert.doesNotMatch(llms, BABYDOLL_NAME, "llms.txt names no client");
 });
@@ -1860,9 +1825,6 @@ test("every indexable page has a title, description and its own barrels.gd canon
 const CSS_RULE = /([^{}]+)\{([^{}]*)\}/gu;
 const CLASS_SELECTOR = /\.[\w-]+/gu;
 const TYPE_SELECTOR = /(?:^|\s)[a-z][\w-]*/giu;
-const CHIPS_LIST = /<ul class="chips">([\s\S]*?)<\/ul>/u;
-const CHIP_ITEM = /<li>([^<]+)<\/li>/gu;
-const PARENTHETICAL = / \(.*\)$/u;
 
 // Specificity as classes times 10 plus type selectors (enough for these rules).
 const specificity = (selector) =>
@@ -1892,15 +1854,10 @@ test("the live and coming-soon pills win the cascade over the panel paragraph ru
   }
 });
 
-test("the same services in the same order on the work with us chips, its JSON-LD and services page", () => {
-  const home = read("work-with-us/index.html");
-  const chips = [
-    ...(home.match(CHIPS_LIST)?.[1] ?? "").matchAll(CHIP_ITEM),
-  ].map(([, name]) => name);
-  const short = EXPECTED_SERVICES.map((name) =>
-    name.replace(PARENTHETICAL, "")
-  );
-  assert.deepEqual(chips, short, "home chips follow the services order");
+test("the work with us page does not repeat the services, and its JSON-LD keeps their order", () => {
+  const visible = read("work-with-us/index.html").split("<main")[1];
+  for (const name of EXPECTED_SERVICES)
+    assert.ok(!visible.includes(name.replace(PARENTHETICAL, "")), name);
   const [homeGraph] = jsonLd("work-with-us/index.html");
   const org = homeGraph["@graph"].find(
     (node) => node["@id"] === "https://barrels.gd/#organization"
@@ -2143,7 +2100,6 @@ const IMG_TAG = /<img\b[^>]*>/giu;
 const ATTR_WIDTH = /\swidth="\d+"/u;
 const ATTR_HEIGHT = /\sheight="\d+"/u;
 const BRAND_MARK = 'class="brand-mark"';
-const APP_TILE = 'class="app-tile ';
 const COMMENT = /\/\*[\s\S]*?\*\//gu;
 const RUN_OF_SPACE = /\s+/gu;
 // Innermost blocks only: a prelude, then declarations with no braces inside.
@@ -2178,7 +2134,7 @@ function reservesBox(declarations) {
   return has("width") && (has("height") || has("aspect-ratio"));
 }
 
-test("every image declares its size, and inline logos and tiles reserve their box in CSS", () => {
+test("every image declares its size, and inline logos and icons reserve their box in CSS", () => {
   const css = read("style.css");
   const missing = [];
   for (const page of PAGES)
@@ -2190,16 +2146,7 @@ test("every image declares its size, and inline logos and tiles reserve their bo
   for (const page of PAGES)
     assert.ok(read(page).includes(BRAND_MARK), `${page} has the logo`);
 
-  const shown = storeApps.filter(
-    (app) => app.status === "live" || app.status === "soon"
-  ).length;
-  const tiles = read("index.html").split(APP_TILE).length - 1;
-  assert.ok(
-    tiles >= shown,
-    `store home shows a tile for each of ${shown} listed apps (found ${tiles})`
-  );
-
-  for (const selector of [".brand-mark", ".app-tile", ".app-tile svg"])
+  for (const selector of [".brand-mark", ".glyph", ".icon"])
     assert.ok(
       reservesBox(declarationsFor(css, selector)),
       `${selector} reserves its width and height (or aspect-ratio) in CSS`
@@ -2232,9 +2179,13 @@ test("the header shows the lockup: the Bands mark, then the word Barrels", () =>
       header.includes('class="shared-header-grid"'),
       `${page} shared header app grid`
     );
+    const apps = header.match(HEADER_APPS)[1].split("</li>").slice(0, -1);
+    assert.ok(apps.length > 0, `${page} apps in the grid`);
+    for (const app of apps)
+      assert.match(app, HEADER_APP_PICTURE, `${page} each app has a picture`);
     assert.ok(
       header.includes(
-        '<a class="shared-header-signin" href="https://account.barrels.gd">Sign in</a>'
+        '<a class="shared-header-signin" data-account="https://account.barrels.gd" href="https://auth.barrels.gd/?returnTo=https://barrels.gd/">Sign in</a>'
       ),
       `${page} shared header Sign in`
     );
@@ -2246,7 +2197,7 @@ test("the header shows the lockup: the Bands mark, then the word Barrels", () =>
 });
 
 test("the search field uses the brand tokens and drops native search styling", () => {
-  const css = read("style.css");
+  const css = read("home.css");
   const field = declarationsFor(css, ".store-search input");
   const value = (prop) => field.find((d) => d.prop === prop)?.value;
   assert.equal(value("appearance"), "none");
@@ -2263,7 +2214,11 @@ test("keyboard focus stays visible on links, buttons and fields", () => {
   assert.ok(focusRules.length >= 4, "focus rules exist");
   for (const [, selector, body] of focusRules)
     assert.ok(
-      body.includes("var(--barrels-focus)"),
+      body.includes("var(--barrels-focus)") ||
+        // On a coloured block the focus blue can vanish: its text colour.
+        (selector.includes(".offer ") && body.includes("var(--text)")) ||
+        (selector.includes(".sky .bubble") &&
+          body.includes("var(--barrels-print)")),
       `${selector.trim()} draws the focus ring in the focus colour`
     );
   assert.ok(!css.includes("outline: none"), "no rule removes the outline");
@@ -2310,12 +2265,6 @@ test("layout is responsive: centred column, stepped grids and a full-width hero"
   );
   for (const page of PAGES)
     assert.match(read(page), VIEWPORT_COVER, `${page} covers safe areas`);
-});
-
-test("store rows and cards step up from one column on phones", () => {
-  const css = read("style.css");
-  assert.match(css, STORE_ONE_COLUMN);
-  assert.match(css, STORE_HIDDEN_RULE);
 });
 
 // Notches and home indicators: with viewport-fit=cover the top and bottom
@@ -2382,6 +2331,27 @@ test("terms and privacy pages have a title, one h1, the shared footer and legal 
     assert.ok(
       footer.includes('href="/privacy/"'),
       `${page} footer links privacy`
+    );
+  }
+});
+
+// Owner decision, 29 Dec 2026: help is one click away, not in every footer.
+const SUPPORT_PAGES = [
+  "contact/index.html",
+  "privacy/index.html",
+  "privacy/subprocessors/index.html",
+  "terms/index.html",
+];
+
+test("no page credits a person, and only contact and legal pages show the support address", () => {
+  for (const page of PAGES) {
+    const html = read(page);
+    assert.ok(!mentionsHost(html, "eugine.me"), page);
+    assert.ok(!html.includes("Built by"), page);
+    assert.equal(
+      html.includes("support@barrels.gd"),
+      SUPPORT_PAGES.includes(page),
+      page
     );
   }
 });
@@ -2622,9 +2592,10 @@ function pixels(value, tokens) {
 }
 
 const PHONE = "not all and (min-width: 640px)";
+const BACKDROP_WAIT = /--wait: ([\d.]+)s/gu;
+const BACKDROP_MOTION =
+  /pop-in ([\d.]+)s[\s\S]*?bob ([\d.]+)s[^;]*? (\d+) alternate/u;
 const PHONE_HEADER = "not all and (min-width: 36rem)";
-const PHONE_NARROW = "not all and (min-width: 22.5rem)";
-const MEDIA_REM = /min-width: ([\d.]+)rem/u;
 const CARD_OPEN = ".privacy-card:not([hidden])";
 const TOUCH_TARGET_PX = 44;
 
@@ -2720,102 +2691,56 @@ test("prompt buttons are 44px targets, equal in weight, with a focus ring", () =
   assert.ok(focus?.body.includes("var(--barrels-focus)"), "focus ring colour");
 });
 
-// Phone header (#2695): brand and Sign in on the first row, the other links
-// in one row beneath, and no empty band before the page.
-const MAIN_NAV = /<nav aria-label="Main">[\s\S]*?<\/nav>/u;
-const NAV_LINK = /<li><a href="[^"]+">([^<]+)<\/a><\/li>/gu;
-
-test("phone header is two tight rows with Sign in drawn at the top right", () => {
-  const tokens = read("tokens.css");
-  const rules = cssRules(read("style.css"));
-  const header = mediaRules(rules, PHONE_HEADER);
-  assert.equal(declarations(header, ".site-header").position, "relative");
-  assert.equal(
-    pixels(declarations(header, ".site-header")["row-gap"], tokens),
-    0,
-    "no gap between the two rows"
-  );
-  assert.equal(
-    declarations(header, ".shared-header-actions").order,
-    "2",
-    "the grid button and Sign in sit on the brand's row"
-  );
-  assert.equal(declarations(header, ".site-header nav").order, "3");
-  const brand = declarations(header, ".site-header .brand");
-  assert.equal(brand["min-width"], "0");
-  assert.equal(
-    brand["min-height"],
-    "2.75rem",
-    "the home link is a 44px target"
-  );
-  assert.ok(
-    pixels(
-      declarations(header, ".site-header .nav-list a")["min-height"],
-      tokens
-    ) >= TOUCH_TARGET_PX,
-    "header links are 44px targets"
-  );
-  assert.ok(
-    declarations(header, ".site-header a:focus-visible")["outline-offset"],
-    "header links keep a focus ring that fits the tight rows"
-  );
-  // The rule relies on Sign in being the last link, on every page.
+// Owner decision, 30 Dec 2026: the header is the brand, the app grid and Sign
+// in; the page links are in the footer, once.
+test("the header has no page links and the footer has each one once", () => {
   for (const page of PAGES) {
-    const names = [
-      ...read(page).match(SITE_HEADER)[0].match(MAIN_NAV)[0].matchAll(NAV_LINK),
-    ].map(([, name]) => name);
-    assert.deepEqual(
-      names,
-      ["Search apps", "Work with us", "Contact"],
-      `${page} header links`
-    );
+    const html = read(page);
+    assert.ok(!html.match(SITE_HEADER)[0].includes("<nav"), page);
+    const footer = html.match(FOOTER)[0];
+    for (const href of ["/work-with-us/", "/services/", "/contact/"])
+      assert.equal(footer.split(`href="${href}"`).length, 2, `${page} ${href}`);
   }
-  // From 36rem the usual single row applies: nothing else moves Sign in or
-  // pads the brand.
-  const elsewhere = flatRules(rules).filter(
-    (rule) => rule.media !== PHONE_HEADER
-  );
-  assert.ok(
-    !elsewhere.some(
-      (rule) =>
-        (rule.selector.includes(".shared-header-actions") &&
-          rule.body.includes("position")) ||
-        (rule.selector.includes(".brand") &&
-          rule.body.includes("padding-inline-end"))
-    ),
-    "the header change is phone-only"
-  );
+  assert.ok(!read("index.html").includes("home-links"), "no second link list");
 });
 
-test("the narrowest phones step the second header row down to the 14px body size", () => {
-  const tokens = read("tokens.css");
+test("the app list is as tall as its rows, with the same space above and below", () => {
+  const list = declarations(
+    cssRules(read("style.css")),
+    ".shared-header-grid-list"
+  );
+  // Limited by the screen only: a fixed height cut the last row off.
+  assert.equal(list["max-height"], "calc(100dvh - 6.5rem)");
+  assert.equal(list.padding, "var(--barrels-space-4) var(--barrels-space-2)");
+});
+
+test("header and footer links are 44px targets", () => {
   const rules = cssRules(read("style.css"));
-  const links = declarations(
-    mediaRules(rules, PHONE_NARROW),
-    ".site-header .nav-list a"
-  );
-  // Only the size changes.
-  assert.deepEqual(Object.keys(links), ["font-size"]);
-  const size = pixels(links["font-size"], tokens);
-  assert.equal(size, pixels("var(--font-size-body)", tokens));
-  assert.ok(
-    size >= 14 && size < pixels("var(--font-size-body-base)", tokens),
-    `${size}px is one step under the body size and no smaller than 14px`
-  );
-  const rem = (query) => Number(query.match(MEDIA_REM)[1]);
-  assert.ok(
-    rem(PHONE_NARROW) < rem(PHONE_HEADER),
-    "the step applies only inside the phone header range"
-  );
-  assert.ok(
-    !flatRules(rules).some(
-      (rule) =>
-        rule.media !== PHONE_NARROW &&
-        rule.selector.includes(".nav-list") &&
-        "font-size" in declarations([rule], rule.selector)
-    ),
-    "header links keep their size everywhere else"
-  );
+  const heights = [
+    declarations(mediaRules(rules, PHONE_HEADER), ".site-header .brand"),
+    declarations(rules, ".footer-links a, .footer-links .privacy-choices"),
+    declarations(rules, ".footer-brand"),
+  ];
+  for (const found of heights) assert.equal(found["min-height"], "2.75rem");
+});
+
+test("the pictures behind the page name are decoration and stop within five seconds", () => {
+  const html = read("index.html");
+  assert.ok(html.includes('<div aria-hidden="true" class="backdrop">'));
+  for (const name of ["title-backdrop", "search-backdrop"])
+    assert.ok(html.includes(`<div aria-hidden="true" class="${name}">`), name);
+  const css = read("home.css");
+  assert.ok(!css.includes("infinite"), "nothing loops");
+  // 100vw counts a classic scroll bar; without both the page scrolls sideways.
+  for (const part of ["html:has(.home)", "body:has(> .home)"])
+    assert.equal(declarations(cssRules(css), part)["overflow-x"], "clip");
+  // Its own layer, over the bands: the search results open across them.
+  assert.equal(declarations(cssRules(css), ".home-hero")["z-index"], "2");
+  const waits = [...css.matchAll(BACKDROP_WAIT)].map(([, s]) => +s);
+  const [, pop, bob, times] = css.match(BACKDROP_MOTION);
+  assert.ok(Math.max(...waits) + Number(pop) + bob * times <= 5);
+  const reduced = mediaRules(cssRules(css), "(prefers-reduced-motion: reduce)");
+  assert.equal(declarations(reduced, ".home *").animation, "none !important");
 });
 
 test("phones drop the empty band under the header and the hero's doubled gaps", () => {
@@ -2858,74 +2783,6 @@ test("phones space sections one 32px step apart", () => {
   );
   assert.ok(phone < wide, `${phone}px on phones, ${wide}px from 640px`);
   assert.ok(phone >= 24 && phone <= 36, `${phone}px is the 32px step`);
-});
-
-// Featured card on phones (#2695): a compact row (tile, name and summary,
-// then the action) so a whole app card fits the first screen.
-const HEADLINE_TAG = /<h3>([^<]+)<\/h3>/u;
-
-test("the featured card is a compact row on phones and unchanged from 640px", () => {
-  const tokens = read("tokens.css");
-  const rules = cssRules(read("style.css"));
-  const phone = mediaRules(rules, PHONE);
-  const card = declarations(phone, ".featured-card");
-  assert.ok(
-    card["grid-template-columns"].startsWith("auto ") &&
-      card["grid-template-columns"].endsWith("1fr)"),
-    "a tile column at the tile's width, then the text column"
-  );
-  // The app-row padding (its block padding), not the wide card's.
-  assert.equal(
-    pixels(card.padding, tokens),
-    pixels(declarations(rules, ".app-row").padding.split(" ")[0], tokens)
-  );
-  assert.ok(
-    pixels(card.padding, tokens) <
-      pixels(declarations(rules, ".featured-card").padding, tokens),
-    "the wide card keeps its larger padding"
-  );
-  assert.equal(
-    declarations(phone, ".featured-card .app-tile")["grid-row"],
-    "span 2",
-    "the tile sits beside the name and the summary"
-  );
-  assert.equal(
-    declarations(phone, ".featured-card .actions")["grid-column"],
-    "1 / -1",
-    "the action takes its own row"
-  );
-  assert.ok(
-    pixels(
-      declarations(phone, ".featured-card .button-link")["min-height"],
-      tokens
-    ) >= TOUCH_TARGET_PX,
-    "the action is a 44px target"
-  );
-  // The headline is clipped, not removed: screen readers still read it, and
-  // its size is not changed.
-  const headline = declarations(phone, ".featured-card h3");
-  assert.ok(headline["clip-path"], "the headline is clipped on phones");
-  assert.equal(headline.position, "absolute");
-  assert.ok(!("display" in headline), "the headline is not removed");
-  assert.ok(!("font-size" in headline), "the headline keeps its size");
-  assert.ok(
-    !flatRules(rules).some(
-      (rule) =>
-        rule.media !== PHONE &&
-        rule.selector.includes(".featured-card") &&
-        rule.body.includes("clip-path")
-    ),
-    "the headline is drawn from 640px"
-  );
-  // Same content and link in the page at every width.
-  const featured = read("index.html").match(FEATURED_CARD)?.[0];
-  assert.equal(featured.match(HEADLINE_TAG)?.[1], FEATURED.headline);
-  assert.ok(featured.includes('<p class="eyebrow">Weather</p>'));
-  assert.ok(
-    featured.includes(
-      '<a class="button-link" href="https://weather.barrels.gd">Open Weather</a>'
-    )
-  );
 });
 
 // Runs the built analytics module against a small stand-in page (#2703): the
@@ -3206,17 +3063,234 @@ test("the subprocessor list covers every third party the site loads", () => {
     assert.ok(listed.includes(name), `${name} listed`);
 });
 
-test("the home page shows the GMS forecast card, attributed and linked", () => {
+test("the Weather tile shows the GMS forecast, attributed and linked", () => {
   const html = read("index.html");
-  const card = html.match(FORECAST_CARD);
-  assert.ok(card, "forecast card present");
+  const [weather] = tilesIn(html);
+  assert.equal(weather.name, "Weather", "weather leads the page");
+  assert.equal(weather.href, "https://weather.barrels.gd");
   assert.ok(
-    card[0].includes("Forecast by the Grenada Meteorological Service"),
+    weather.tile.includes("Forecast by the Grenada Meteorological Service"),
     "attribution is in the static HTML, so it shows with scripts off"
   );
-  assert.match(card[0], GMS_LINK);
-  assert.match(card[0], NOSCRIPT_TAG);
+  // Each place forecast.mjs fills is in the page.
+  for (const [name] of read("forecast.mjs").matchAll(/data-forecast[\w-]*/gu))
+    assert.ok(html.includes(name), `${name} is on the page`);
+  // The warnings card is there, hidden until a warning is in force.
+  assert.ok(html.includes("data-forecast-alerts-card\n          hidden"));
   assert.ok(html.includes('src="/forecast.mjs"'));
   assert.ok(existsSync(new URL("./dist/forecast.mjs", import.meta.url)));
   assert.ok(existsSync(new URL("./dist/forecast-logic.mjs", import.meta.url)));
+});
+
+// Runs the built forecast.mjs against a stand-in tile and card, with one answer
+// for each of the two feeds (null: that feed fails, "slow": no answer yet).
+// `back` holds the answers after the visitor comes back with the Back button,
+// and `late` what the slow first read answers after that.
+let forecastRuns = 0;
+const forecastPage = async ({ back, late, ...first }) => {
+  let answers = first;
+  const waiting = [];
+  const listeners = {};
+  const part = () => ({ hidden: true, textContent: "" });
+  const tileParts = {
+    "[data-forecast-high]": part(),
+    "[data-forecast-line]": part(),
+    "[data-forecast-alerts-status]": part(),
+  };
+  let headlines = [];
+  const card = {
+    hidden: true,
+    querySelector: () => ({
+      replaceChildren: (...items) => {
+        headlines = items.map((item) => item.textContent);
+      },
+    }),
+  };
+  const tile = {
+    dataset: { forecast: "" },
+    querySelector: (name) => tileParts[name],
+  };
+  const page = {
+    get "[data-forecast]"() {
+      return "forecast" in tile.dataset ? tile : null;
+    },
+    "[data-forecast-alerts-card]": card,
+  };
+  const stand = {
+    document: {
+      querySelector: (name) => page[name],
+      createElement: () => ({ dataset: {}, textContent: "" }),
+    },
+    location: { hostname: "barrels.gd" },
+    addEventListener: (name, listener) => {
+      listeners[name] = listener;
+    },
+    fetch: (url) => {
+      const feed = String(url).includes("latest-active")
+        ? "alerts"
+        : "forecast";
+      const answer = (body) =>
+        body
+          ? Promise.resolve({ ok: true, json: () => Promise.resolve(body) })
+          : Promise.reject(new TypeError("no connection"));
+      if (answers[feed] !== "slow") return answer(answers[feed]);
+      return new Promise((resolve) => {
+        waiting.push(() => resolve(answer(late[feed])));
+      });
+    },
+  };
+  const before = Object.keys(stand).map((name) => [
+    name,
+    Object.getOwnPropertyDescriptor(globalThis, name),
+  ]);
+  for (const [name, value] of Object.entries(stand))
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+  try {
+    forecastRuns += 1;
+    await import(`./dist/forecast.mjs?run=${forecastRuns}`);
+    // The script loads by itself; its answers here are already settled.
+    const settled = () =>
+      new Promise((resolve) => {
+        setTimeout(resolve, 20);
+      });
+    await settled();
+    listeners.pageshow({ persisted: false });
+    if (back) {
+      answers = back;
+      listeners.pageshow({ persisted: true });
+      await settled();
+    }
+    if (late) {
+      for (const arrive of waiting) arrive();
+      await settled();
+    }
+  } finally {
+    for (const [name, descriptor] of before)
+      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+      else delete globalThis[name];
+  }
+  return {
+    card,
+    headlines,
+    line: tileParts["[data-forecast-line]"].textContent,
+    status: tileParts["[data-forecast-alerts-status]"].textContent,
+    unavailable: tile.dataset.forecast === "unavailable",
+  };
+};
+const FORECAST_BODY = {
+  as_of: "2026-12-27T10:00:00Z",
+  base_date: "2026-12-27",
+  periods: [
+    {
+      date: "2026-12-27",
+      high: 31,
+      low: 24,
+      conditions: [
+        { icon: "sun", value: "Mostly sunny", label: "Weather type" },
+      ],
+    },
+  ],
+};
+const NOT_CHECKED = /warnings could not be checked/iu;
+const NO_WARNINGS = /No active warnings/u;
+const NO_FORECAST = /forecast is not available right now/u;
+
+test("warnings that could not be read are never shown as calm weather", async () => {
+  const failed = await forecastPage({ forecast: FORECAST_BODY, alerts: null });
+  assert.equal(failed.line, "High for Sunday. Mostly sunny");
+  assert.match(failed.status, NOT_CHECKED);
+  assert.doesNotMatch(failed.status, NO_WARNINGS);
+  // An answer that is not a list of warnings is a failed read too.
+  const odd = await forecastPage({ forecast: FORECAST_BODY, alerts: {} });
+  assert.match(odd.status, NOT_CHECKED);
+  const nothing = await forecastPage({ forecast: null, alerts: null });
+  assert.match(nothing.status, NOT_CHECKED);
+  assert.ok(nothing.unavailable, "no sunny picture without a forecast");
+  assert.ok(!failed.unavailable, "the forecast itself was read");
+
+  const calm = await forecastPage({
+    forecast: FORECAST_BODY,
+    alerts: { data: [] },
+  });
+  assert.match(calm.status, NO_WARNINGS);
+  assert.ok(calm.card.hidden, "no card without a warning");
+  const warned = await forecastPage({
+    forecast: FORECAST_BODY,
+    alerts: {
+      data: [
+        {
+          status: "Actual",
+          msg_type: "Alert",
+          info: [{ headline: "Small craft warning", severity: "Moderate" }],
+        },
+      ],
+    },
+  });
+  assert.equal(warned.status, "");
+  assert.ok(!warned.card.hidden, "the card shows");
+  assert.deepEqual(warned.headlines, ["Small craft warning"]);
+});
+
+test("a warning waits for no forecast, and is read again after Back", async () => {
+  const warning = (headline) => ({
+    data: [{ status: "Actual", msg_type: "Alert", info: [{ headline }] }],
+  });
+  const slow = await forecastPage({
+    forecast: "slow",
+    alerts: warning("Small craft warning"),
+  });
+  assert.deepEqual(slow.headlines, ["Small craft warning"]);
+  assert.ok(!slow.card.hidden);
+
+  const quiet = { forecast: FORECAST_BODY, alerts: { data: [] } };
+  const storm = { forecast: null, alerts: warning("Storm warning") };
+  const worse = await forecastPage({ ...quiet, back: storm });
+  assert.deepEqual(worse.headlines, ["Storm warning"]);
+  assert.ok(!worse.card.hidden);
+  assert.equal(worse.status, "");
+  assert.ok(worse.unavailable);
+  assert.match(worse.line, NO_FORECAST);
+  const over = await forecastPage({ ...storm, back: quiet });
+  assert.deepEqual(over.headlines, []);
+  assert.ok(over.card.hidden, "an ended warning goes away");
+  assert.match(over.status, NO_WARNINGS);
+  assert.ok(!over.unavailable);
+  const lost = await forecastPage({
+    ...storm,
+    back: { forecast: null, alerts: null },
+  });
+  assert.match(lost.status, NOT_CHECKED);
+});
+
+test("an older answer that arrives last never replaces a newer one", async () => {
+  const storm = {
+    data: [
+      {
+        status: "Actual",
+        msg_type: "Alert",
+        info: [{ headline: "Storm warning" }],
+      },
+    ],
+  };
+  // The first read fails late, or answers late with an old empty list.
+  for (const alerts of [null, { data: [] }]) {
+    const page = await forecastPage({
+      forecast: "slow",
+      alerts: "slow",
+      back: { forecast: FORECAST_BODY, alerts: storm },
+      late: { forecast: null, alerts },
+    });
+    assert.deepEqual(page.headlines, ["Storm warning"]);
+    assert.ok(!page.card.hidden, "the warning stays");
+    assert.equal(page.status, "");
+    assert.equal(page.line, "High for Sunday. Mostly sunny");
+    assert.ok(!page.unavailable);
+  }
+  // Positive control: with no newer read, the late answer does show.
+  const alone = await forecastPage({
+    forecast: "slow",
+    alerts: "slow",
+    late: { forecast: FORECAST_BODY, alerts: storm },
+  });
+  assert.deepEqual(alone.headlines, ["Storm warning"]);
 });

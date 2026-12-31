@@ -10,6 +10,7 @@ from src.domain_manifest import Domain, Mount, PermissionDef
 
 DOMAIN = Domain(
     name="subscriptions",
+    personal_data="src.subscriptions.personal_data:about",
     mounts=(Mount("subscriptions.subscriptions", "src.subscriptions.router:router"),),
     permissions=(
         # Platform — mailing lists

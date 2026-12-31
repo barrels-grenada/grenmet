@@ -21,6 +21,7 @@ type AuthUpdatePasswordMeResponses = {
   "400": ApiError;
   "401": ApiError;
   "403": ApiError;
+  "409": ApiError;
   "422": ValidationErrorResponse;
   "429": ApiError | ErrorMessage;
 };

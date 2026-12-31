@@ -13,7 +13,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import integration_events
 from src.models import BaseModel, UtcDateTime
+from src.utils.datetime import utc_now
 
+from .common import _as_naive
+from .leading import other_parts, part_to_tell, part_withdrawn
 from .models import CapMessageType, CapScope, CapStatus
 from .schemas import CapAlertPublic
 
@@ -40,7 +43,11 @@ class AlertEvent(BaseModel):
     headline: str | None = None
     severity: str | None = None
     area_desc: str | None = None
+    #: Start of the part told here; it can be later than the event.
+    effective: UtcDateTime | None = None
     expires: UtcDateTime | None = None
+    #: The warning has more parts, each with its own level and areas.
+    has_other_parts: bool = False
     note: str | None = None
 
 
@@ -60,11 +67,11 @@ async def publish_alert_step(
     ):
         return False
     name, key = step
-    source = (
-        alert.info[0]
-        if alert.info
-        else (about.info[0] if about and about.info else None)
-    )
+    infos, at = alert.info, utc_now()
+    source = part_to_tell(infos, at)
+    if source is None and about is not None:
+        infos, at = about.info, _as_naive(about.expired_at or alert.sent)
+        source = part_withdrawn(infos, at)
     area = source.areas[0].area_desc if source and source.areas else None
     reference = (
         alert.references[0].identifier
@@ -83,7 +90,9 @@ async def publish_alert_step(
             headline=source.headline if source else None,
             severity=source.severity.value if source else None,
             area_desc=area,
+            effective=source.effective if source else None,
             expires=source.expires if source else None,
+            has_other_parts=bool(other_parts(infos, source, at)),
             note=alert.note,
         ),
         key=f"{alert.id}:{key}",

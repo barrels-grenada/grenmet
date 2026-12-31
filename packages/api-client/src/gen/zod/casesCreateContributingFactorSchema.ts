@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { caseConflictPublicSchema } from "./caseConflictPublicSchema.js";
 import { contributingFactorCreateSchema } from "./contributingFactorCreateSchema.js";
 import { contributingFactorPublicSchema } from "./contributingFactorPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
@@ -60,10 +61,12 @@ export const casesCreateContributingFactorStatus403Schema = apiErrorSchema;
 export const casesCreateContributingFactorStatus404Schema = apiErrorSchema;
 
 /**
- * ApiError
- * Stable error envelope for documented API failures.
+ * CaseConflictPublic
+ * ``updated_at`` comes with a stale ``expected_updated_at``, ``current_band`` with
+ * a stale ``expected_band``; other conflicts carry ``detail`` only.
  */
-export const casesCreateContributingFactorStatus409Schema = apiErrorSchema;
+export const casesCreateContributingFactorStatus409Schema =
+  caseConflictPublicSchema;
 
 /**
  * ValidationErrorResponse

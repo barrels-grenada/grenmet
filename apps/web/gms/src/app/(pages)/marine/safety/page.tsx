@@ -19,7 +19,7 @@ export default function MarineSafetyPage() {
       <PageSection heading="Before you leave">
         <Checklist
           items={[
-            "Check the marine forecast and any advisory in effect — conditions offshore are rarely what they look like from the beach.",
+            "Check the marine forecast and any marine alert or warning in effect — conditions offshore are rarely what they look like from the beach.",
             "Tell someone ashore where you are going and when you expect to be back.",
             "Check fuel, battery and bilge, and carry more fuel than the trip needs.",
             "Carry a lifejacket for every person aboard, and wear them on a crossing.",

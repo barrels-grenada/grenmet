@@ -5,10 +5,14 @@ import type {
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { FlashNotice } from "@/components/flash-notice";
 import { HandoverWarnings } from "@/components/handover-warnings";
 import { Shell } from "@/components/shell";
+import { WriterField, WriterProvider } from "@/components/writer";
 import { HANDOVER_CONFLICTS, loadHandover } from "@/lib/handover";
-import { FLASH_COOKIE, noticeFromFlash } from "@/lib/notice";
+import { menuFor } from "@/lib/menu";
+import { flashOn, noticeFromFlash } from "@/lib/notice";
+import { shortDay } from "@/lib/report-format";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +30,86 @@ function when(iso: string) {
     dateStyle: "short",
     timeStyle: "short",
   });
+}
+
+/** Two updates can carry the same text and second; the list needs them apart. */
+function keyed(updates: OpsLogHandoverItem["updates"]) {
+  const seen = new Map<string, number>();
+  return updates.map((update) => {
+    const base = `${update.created_at} ${update.text}`;
+    const nth = seen.get(base) ?? 0;
+    seen.set(base, nth + 1);
+    return { ...update, key: `${base} ${nth}` };
+  });
+}
+
+/** Who wrote it and where, then who does it and by when. */
+function facts(item: OpsLogHandoverItem) {
+  return [
+    when(item.occurred_at),
+    item.automatic ? "Automatic entry" : (item.author_name ?? "Unknown"),
+    item.category,
+    item.location,
+    item.private ? "Private" : null,
+    item.owner_name ? `for ${item.owner_name}` : null,
+    item.team ? `team ${item.team}` : null,
+    item.due_on ? `by ${shortDay(item.due_on)}` : null,
+    item.started && !item.closed_at ? "in progress" : null,
+    item.late ? "LATE" : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+function Ending({ item }: { item: OpsLogHandoverItem }) {
+  if (!item.closed_at) return null;
+  return (
+    <p className="text-muted-foreground text-xs">
+      {item.dropped_reason ? "Dropped" : "Closed"} {when(item.closed_at)} by{" "}
+      {item.closed_by_name ?? "unknown"}
+      {item.dropped_reason ? `: ${item.dropped_reason}` : ""}
+    </p>
+  );
+}
+
+function HandoverRow({
+  base,
+  item,
+}: {
+  base: string;
+  item: OpsLogHandoverItem;
+}) {
+  return (
+    <li className="bg-card rounded-md border p-3">
+      <p className="text-muted-foreground text-xs">{facts(item)}</p>
+      <a
+        className="block py-1 text-sm whitespace-pre-wrap underline underline-offset-2 max-lg:min-h-11 max-lg:content-center"
+        href={`${base}/log/entries/${encodeURIComponent(item.entry_id)}`}
+      >
+        {item.text}
+      </a>
+      {item.edited_since ? (
+        <p className="text-destructive text-sm">
+          Edited since this handover was made. Open the entry.
+        </p>
+      ) : null}
+      {item.updates_omitted > 0 ? (
+        <p className="text-muted-foreground text-xs">
+          {item.updates_omitted} earlier updates are in the log.
+        </p>
+      ) : null}
+      {item.updates.length > 0 ? (
+        <ul aria-label="Updates" className="border-l pl-3 text-sm break-words">
+          {keyed(item.updates).map((u) => (
+            <li className="whitespace-pre-wrap" key={u.key}>
+              {when(u.created_at)}, {u.author_name ?? "Unknown"}: {u.text}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <Ending item={item} />
+    </li>
+  );
 }
 
 function Items({
@@ -58,59 +142,7 @@ function Items({
       ) : (
         <ul className="space-y-2">
           {items.map((item) => (
-            <li className="bg-card rounded-md border p-3" key={item.entry_id}>
-              <p className="text-muted-foreground text-xs">
-                {[
-                  when(item.occurred_at),
-                  item.automatic
-                    ? "Automatic entry"
-                    : (item.author_name ?? "Unknown"),
-                  item.category,
-                  item.location,
-                  item.private ? "Private" : null,
-                ]
-                  .filter(Boolean)
-                  .join(", ")}
-              </p>
-              <a
-                className="block py-1 text-sm break-words whitespace-pre-wrap underline underline-offset-2"
-                href={`${base}/log/entries/${encodeURIComponent(item.entry_id)}`}
-              >
-                {item.text}
-              </a>
-              {item.edited_since ? (
-                <p className="text-destructive text-sm">
-                  Edited since this handover was made. Open the entry.
-                </p>
-              ) : null}
-              {item.updates_omitted > 0 ? (
-                <p className="text-muted-foreground text-xs">
-                  {item.updates_omitted} earlier updates are in the log.
-                </p>
-              ) : null}
-              {item.updates.length > 0 ? (
-                <ul
-                  aria-label="Updates"
-                  className="border-l pl-3 text-sm break-words"
-                >
-                  {item.updates.map((u) => (
-                    <li
-                      className="whitespace-pre-wrap"
-                      key={`${u.created_at} ${u.text}`}
-                    >
-                      {when(u.created_at)}, {u.author_name ?? "Unknown"}:{" "}
-                      {u.text}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              {item.closed_at ? (
-                <p className="text-muted-foreground text-xs">
-                  Closed {when(item.closed_at)} by{" "}
-                  {item.closed_by_name ?? "unknown"}
-                </p>
-              ) : null}
-            </li>
+            <HandoverRow base={base} item={item} key={item.entry_id} />
           ))}
         </ul>
       )}
@@ -143,6 +175,7 @@ function Acknowledgement({
   if (handover.created_by_me) {
     return (
       <form action={`${api}/take-back`} className="space-y-2" method="post">
+        <WriterField />
         <p className="text-muted-foreground text-sm">
           Waiting for the next shift to acknowledge. Someone else has to do it.
           Made a mistake? Withdraw it and make another; it stays on record.
@@ -155,6 +188,7 @@ function Acknowledgement({
   }
   return (
     <form action={`${api}/acknowledge`} className="space-y-2" method="post">
+      <WriterField />
       <p className="text-sm">
         Acknowledging records your name and the time. It cannot be undone.
       </p>
@@ -172,9 +206,11 @@ export default async function HandoverPage({
 }) {
   const { org, id } = await params;
   const here = `/${org}/log/handovers/${id}`;
-  const flash = (await cookies()).get(FLASH_COOKIE)?.value;
+  const flash = flashOn(await cookies(), here);
   const session = await requireSession(here);
+  const menuRead = menuFor(session.accessToken, org);
   const result = await loadHandover(session.accessToken, org, id);
+  const menu = await menuRead;
   if (result.kind === "signed-out")
     redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
   if (result.kind === "not-found") notFound();
@@ -185,8 +221,7 @@ export default async function HandoverPage({
       ok: "Handover acknowledged.",
       conflict: HANDOVER_CONFLICTS.acknowledge,
     },
-    action: {
-      ok: "Handover withdrawn.",
+    "handover-withdraw": {
       conflict: HANDOVER_CONFLICTS.takeBack,
     },
   });
@@ -194,11 +229,14 @@ export default async function HandoverPage({
   if (result.kind !== "ok") {
     return (
       <Shell
+        account={session.userId}
         email={session.email}
+        menu={menu}
         name={session.name}
         org={org}
         title="Shift handover"
       >
+        <FlashNotice notice={notice} />
         <p role="alert">
           {result.kind === "no-access"
             ? "The ops log is not switched on for this organisation, or your role does not include it."
@@ -211,7 +249,9 @@ export default async function HandoverPage({
 
   return (
     <Shell
+      account={session.userId}
       email={session.email}
+      menu={menu}
       name={session.name}
       org={org}
       title={`${result.organisationName}, shift handover`}
@@ -226,15 +266,14 @@ export default async function HandoverPage({
         <a className={LINK} download href={`${api}/pdf`}>
           Download PDF
         </a>
-      </div>
-      {notice ? (
-        <p
-          className={`rounded-md border px-4 py-2 text-sm ${notice.good ? "border-primary" : "border-destructive"}`}
-          role={notice.good ? "status" : "alert"}
+        <a
+          className={LINK}
+          href={`${base}/actions?kind=opslog.handover&id=${encodeURIComponent(id)}#new`}
         >
-          {notice.text}
-        </p>
-      ) : null}
+          Write an action
+        </a>
+      </div>
+      <FlashNotice notice={notice} />
       <div>
         <h1 className="text-xl font-semibold">{handover.log_name}</h1>
         <p className="text-muted-foreground text-sm">
@@ -282,7 +321,9 @@ export default async function HandoverPage({
         title="Closed in this shift"
         total={handover.closed_count}
       />
-      <Acknowledgement api={api} handover={handover} />
+      <WriterProvider id={session.userId}>
+        <Acknowledgement api={api} handover={handover} />
+      </WriterProvider>
     </Shell>
   );
 }

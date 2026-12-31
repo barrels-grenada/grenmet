@@ -38,6 +38,12 @@ export const capPublishAlertStatus403Schema = apiErrorSchema;
 export const capPublishAlertStatus404Schema = apiErrorSchema;
 
 /**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const capPublishAlertStatus409Schema = apiErrorSchema;
+
+/**
  * ValidationErrorResponse
  * Validation error envelope returned for malformed requests.
  */
@@ -49,6 +55,7 @@ export const capPublishAlertErrorSchema = z.union([
   capPublishAlertStatus401Schema,
   capPublishAlertStatus403Schema,
   capPublishAlertStatus404Schema,
+  capPublishAlertStatus409Schema,
   capPublishAlertStatus422Schema,
 ]);
 

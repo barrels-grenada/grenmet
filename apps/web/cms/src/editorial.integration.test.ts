@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { deletedAccountsRequestSchema } from "@barrelsgd/api-client";
 import { postgresAdapter } from "@payloadcms/db-postgres";
 import { sql } from "@payloadcms/db-postgres/drizzle";
 import { lexicalEditor } from "@payloadcms/richtext-lexical";
@@ -17,6 +18,7 @@ import { Users } from "./collections/users";
 import { testDatabaseUrl } from "./env";
 import { CardPictures } from "./globals/card-pictures";
 import { Homepage } from "./globals/homepage";
+import { forgetDeletedAccounts } from "./lib/deleted-accounts";
 import { readFastApiIdentity } from "./lib/fastapi-identity";
 import { grenadaToday } from "./lib/grenada-day";
 import { findNewsletterItems } from "./lib/newsletter-feed";
@@ -28,7 +30,7 @@ import {
   findQuestions,
   findWeatherNow,
 } from "./lib/public-feed";
-import { publicWhere } from "./lib/publication-window";
+import { isOnSite, publicWhere } from "./lib/publication-window";
 import type { EditorialSlug } from "./lib/reader-fields";
 import { feedRead, READER_FIELDS } from "./lib/reader-fields";
 import { limitSignedOut } from "./lib/signed-out";
@@ -198,6 +200,74 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
         })
       ).user
     ).toBeNull();
+  });
+  it("clears its copy of a deleted account and keeps what the person wrote", async () => {
+    const leaver = await payload.create({
+      draft: true,
+      collection: "users",
+      data: {
+        email: "leaver@example.test",
+        username: "leaver",
+        fastapiUserId: randomUUID(),
+        role: "editor",
+        permissionKeys: ["cms.article.create"],
+      },
+    });
+    const written = await payload.create({
+      draft: true,
+      collection: "desk-updates",
+      overrideAccess: false,
+      user: { ...leaver, shownName: "Asha Example" },
+      data: {
+        title: "Rain gauges",
+        summary: "How we read them.",
+        status: "draft",
+        body: body("Every morning"),
+      },
+    });
+    vi.stubEnv(
+      "CMS_SSO_CLIENT_SECRET",
+      "integration-test-only-client-secret-32"
+    );
+    vi.stubGlobal("fetch", async (input: Request | string, init?: object) => {
+      // As the API: it refuses a request that is not of its form.
+      deletedAccountsRequestSchema.parse(await new Request(input, init).json());
+      return Response.json({ deleted: [leaver.fastapiUserId] });
+    });
+    try {
+      expect(await forgetDeletedAccounts(payload)).toBe(1);
+      // Cleared once: the next look has nothing to do.
+      expect(await forgetDeletedAccounts(payload)).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    const { docs } = await payload.find({
+      collection: "users",
+      pagination: false,
+    });
+    expect(JSON.stringify(docs)).not.toContain("leaver");
+    expect(docs.find(({ id }) => id === leaver.id)).toMatchObject({
+      email: `${leaver.id}@deleted.invalid`,
+      fastapiUserId: leaver.fastapiUserId,
+      permissionKeys: [],
+      role: "author",
+      username: "Deleted account",
+    });
+    expect(docs.find(({ id }) => id === author.id)).toMatchObject({
+      email: "author@example.test",
+      username: "author",
+    });
+    expect(
+      await payload.findByID({
+        collection: "desk-updates",
+        draft: true,
+        id: written.id,
+      })
+    ).toMatchObject({
+      author: { id: leaver.id, username: "Deleted account" },
+      authorName: "Asha Example",
+      title: "Rain gauges",
+    });
   });
   it("keeps designated editorial roles for mirrored staff", () => {
     expect(editor.role).toBe("editor");
@@ -651,7 +721,72 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
     ]);
   });
 
-  // Web requests: signed in as `user`, or signed out without one.
+  it("stops pinning a post in the feeds once its pin ends", async () => {
+    const homepageEditor = {
+      ...editor,
+      permissionKeys: [
+        ...(editor.permissionKeys as string[]),
+        "cms.homepage.manage",
+      ],
+    };
+    const pin = async (title: string, pinUntil: string | null) => {
+      const post = await payload.create({
+        draft: true,
+        collection: "desk-updates",
+        overrideAccess: false,
+        user: author,
+        data: {
+          title,
+          summary: "Pinned for the test.",
+          kind: "service-notice",
+          body: body(title),
+          author: author.id,
+          status: "review",
+          relatedLinks: [
+            {
+              title: "Forecasts",
+              category: "forecast",
+              url: "https://weather.gd/forecasts",
+            },
+          ],
+        },
+      });
+      await payload.update({
+        collection: "desk-updates",
+        id: post.id,
+        overrideAccess: false,
+        user: homepageEditor,
+        data: { status: "published", pinned: true, pinUntil },
+      });
+      return post.id;
+    };
+    const day = 86_400_000;
+    await pin("Pin ends tomorrow", new Date(Date.now() + day).toISOString());
+    await pin("Pin with no end", null);
+    const ended = await pin(
+      "Pin ended yesterday",
+      new Date(Date.now() - day).toISOString()
+    );
+    const lead = await findArticles(payload, "desk-updates", {
+      pinnedOnly: true,
+      limit: 20,
+    });
+    expect(lead.map((article) => article.title).sort()).toEqual([
+      "Pin ends tomorrow",
+      "Pin with no end",
+    ]);
+    const all = await findArticles(payload, "desk-updates", { limit: 100 });
+    expect(
+      all.find((article) => article.title === "Pin ended yesterday")?.pinned
+    ).toBe(false);
+    const raw = await payload.findByID({
+      collection: "desk-updates",
+      id: ended,
+      overrideAccess: false,
+    });
+    expect(raw.pinUntil).toBeUndefined();
+  });
+
   const signIn = (user: User | undefined) =>
     user
       ? { "x-test-user": String(user.fastapiUserId) }
@@ -770,6 +905,18 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
         { alt: "Changed" }
       );
       expect(bulk.status).toBe(403);
+    });
+
+    it("lets staff renew their session and sign out in the admin", async () => {
+      const renewed = await rest("POST", "/users/refresh-token", writer);
+      expect(renewed.status).toBe(200);
+      expect((await renewed.json()).user.id).toBe(writer.id);
+      const left = await rest("POST", "/users/logout", writer);
+      expect(left.status).toBe(200);
+      expect(left.headers.get("set-cookie")).toContain("Expires=");
+      // Without a session there is nothing to renew or to end.
+      for (const path of ["/users/refresh-token", "/users/logout"])
+        expect((await rest("POST", path)).status).toBe(401);
     });
 
     it("keeps a file with no recorded uploader for managers", async () => {
@@ -1001,6 +1148,42 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
         expect((await read(`/${slug}?${all}`, editor)).json.totalDocs).toBe(4);
       }
     );
+
+    it("agrees with the stored-story query at the exact publication boundaries", async () => {
+      const story = await payload.findByID({
+        collection: "stories",
+        id: ids.stories.live,
+        depth: 0,
+      });
+      if (!(story.publishAt && story.unpublishAt)) {
+        throw new Error("The fixture story needs a start and an end.");
+      }
+      const from = Date.parse(story.publishAt);
+      const until = Date.parse(story.unpublishAt);
+      const checks = [
+        [from - 1, false],
+        [from, true],
+        [until - 1, true],
+        [until, false],
+      ] as const;
+
+      for (const [at, visible] of checks) {
+        const now = new Date(at);
+        const result = await payload.find({
+          collection: "stories",
+          // Evaluate this predicate alone at the fixed time.
+          overrideAccess: true,
+          depth: 0,
+          limit: 1,
+          where: publicWhere("stories", now, { id: { equals: story.id } }),
+        });
+
+        expect(isOnSite(story, now)).toBe(visible);
+        expect(result.docs.map(({ id }) => id)).toEqual(
+          visible ? [story.id] : []
+        );
+      }
+    });
 
     /** One signed-out answer in full, but for the address it was asked at. */
     async function answer(

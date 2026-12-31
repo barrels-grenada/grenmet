@@ -5,18 +5,14 @@ import { renderWithGmsCatalogue as render } from "@/test/with-gms-catalogue";
 import { WarningLevelPicker } from "./warning-level-picker";
 
 describe("WarningLevelPicker", () => {
-  it("offers the four GMS products", () => {
+  it("offers Outlook, Watch and Warning only", () => {
     render(
       <WarningLevelPicker colour={null} onChange={vi.fn()} product={null} />
     );
-    for (const name of [
-      "Outlook",
-      "Watch",
-      "Warning",
-      "Small Craft Advisory",
-    ]) {
+    for (const name of ["Outlook", "Watch", "Warning"]) {
       expect(screen.getByRole("radio", { name })).toBeInTheDocument();
     }
+    expect(screen.getAllByRole("radio")).toHaveLength(3);
     expect(
       screen.queryByRole("radio", { name: "Orange" })
     ).not.toBeInTheDocument();

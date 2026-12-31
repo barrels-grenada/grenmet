@@ -16,73 +16,8 @@ from src.audit.models import AuditEntry, SetupAudit
 from src.auth.models import User
 from src.auth.modern_models import AuthChallenge, ExternalIdentity
 from src.baseline.models import ApprovalPolicy
-from src.billing import audit as _billing_audit
-from src.cap.models import (
-    CapAlert,
-    CapArea,
-    CapAuditEvent,
-    CapFeedImport,
-    CapHazardType,
-    CapIncident,
-    CapInfo,
-    CapJobEvent,
-    CapMqttBroker,
-    CapPredefinedArea,
-    CapReference,
-    CapResource,
-    CapSettings,
-    CapSnapshot,
-    CapWebhook,
-)
 from src.config import settings
 from src.domains import import_models, run_registrations
-from src.eregister import audit as _eregister_audit
-from src.events import notifications as _events_notifications
-from src.feature_flags import audit as _feature_flags_audit
-from src.hr import audit as _hr_audit
-from src.hr import notifications as _hr_notifications
-from src.hr.absentee.models import AbsenteeReport
-from src.hr.dailystatus.models import StatusReport, StatusReportEntry
-from src.hr.exchange.models import ShiftSwapRequest
-from src.hr.leave.models import LeaveBalanceEvent, LeaveRequest
-from src.hr.models import (
-    Department,
-    EmploymentRecord,
-    LeaveBalance,
-    LeaveCarryOver,
-    Organisation,
-    RosterPreference,
-    RosterPreferredShift,
-    RosterRestrictedShift,
-    UserAddress,
-    UserProfile,
-)
-from src.hr.roster.models import (
-    PublicHoliday,
-    RosterAssignment,
-    RosterImportJob,
-    RosterImportRow,
-    RosterPeriod,
-    RosterRevision,
-    ShiftCatalog,
-)
-from src.hr.signatures.models import SavedSignature, SignedDocument
-from src.hr.timesheet.models import (
-    DepartmentPolicy,
-    Timesheet,
-    TimesheetEntry,
-    TimesheetSubmission,
-)
-from src.hr.training.models import TrainingRecord
-from src.hr.workflow.models import (
-    ApprovalActionLog,
-    WorkflowInstance,
-    WorkflowStepInstance,
-    WorkflowStepTemplate,
-    WorkflowTemplate,
-)
-from src.notifications import gms as _gms_notifications
-from src.notifications import notices as _notices
 from src.notifications.models import (
     Notification,
     NotificationDelivery,
@@ -90,35 +25,8 @@ from src.notifications.models import (
     NotificationSetting,
     NotificationSnooze,
 )
-from src.organisations import audit as _organisations_audit
-from src.rewards import audit as _rewards_audit
 from src.staff.models import StaffCredential
-from src.stores import audit as _stores_audit
-from src.stores import notifications as _stores_notifications
-from src.stores.models import (
-    Requisition,
-    RequisitionLine,
-    StockLevel,
-    StockMovement,
-    StoreItem,
-    StoreLocation,
-)
-from src.wxwatch import alerts as _wxwatch_alerts
 
-# Modules register what they audit and notify about before any session exists.
-_hr_audit.register()
-_hr_notifications.register()
-_wxwatch_alerts.register()
-_gms_notifications.register()
-_notices.register()
-_events_notifications.register()
-_stores_audit.register()
-_stores_notifications.register()
-_organisations_audit.register()
-_billing_audit.register()
-_rewards_audit.register()
-_eregister_audit.register()
-_feature_flags_audit.register()
 # Domains with an ADR-0031 manifest (src/domains.py) register themselves.
 import_models()
 run_registrations()
@@ -145,11 +53,9 @@ _async_engine_kwargs: dict[str, Any] = {
 def async_pool_options() -> dict[str, Any]:
     """Pool settings for the main async engine outside tests (see Settings.DB_POOL_*)."""
     return {
-        "pool_pre_ping": True,
+        **db_timeouts.async_pool_options(),
         "pool_size": settings.DB_POOL_SIZE,
         "max_overflow": settings.DB_MAX_OVERFLOW,
-        "pool_timeout": settings.DB_POOL_TIMEOUT,
-        "pool_recycle": settings.DB_POOL_RECYCLE,
     }
 
 

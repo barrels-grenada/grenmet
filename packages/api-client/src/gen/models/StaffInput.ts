@@ -18,4 +18,8 @@ export type StaffInput = {
   service_details_source?: string | null;
   supervisor_id?: string | null;
   mailbox_ready?: boolean | null;
+  /**
+   * @description Optional: the version of the row the page showed. When the stored state has changed since, nothing is written and the answer is 409.
+   */
+  expected_version?: string | null;
 };

@@ -28,7 +28,10 @@ _CAP_EVENTS = ("cap.alert_issued", "cap.alert_updated", "cap.alert_cancelled")
 
 DOMAIN = Domain(
     name="opslog",
-    mounts=(Mount("opslog.org", "src.opslog.router:router"),),
+    mounts=(
+        Mount("opslog.org", "src.opslog.router:router"),
+        Mount("opslog.reports_org", "src.opslog.report_router:router"),
+    ),
     events=(
         EventDef(ENTRY_POSTED, "src.opslog.events:OpsLogEntryEvent"),
         EventDef(ENTRY_UPDATED, "src.opslog.events:OpsLogEntryEvent"),
@@ -45,8 +48,15 @@ DOMAIN = Domain(
     ),
     schemas=("opslog",),
     model_modules=("src.opslog.models",),
-    registrations=("src.opslog.audit", "src.opslog.summary"),
+    registrations=(
+        "src.opslog.audit",
+        "src.opslog.summary",
+        "src.opslog.category_follow",
+        "src.opslog.record_links",
+    ),
     worker_modules=("src.opslog.outbox_handlers",),
+    account_deletion=("src.opslog.account_deletion:on_account_deleted",),
+    personal_data="src.opslog.personal_data:about",
     jobs=(
         # Daily summaries at 10:05 UTC, just after 06:00 in the Eastern Caribbean.
         WorkerJob(
@@ -98,6 +108,54 @@ DOMAIN = Domain(
         PermissionDef(
             "opslog.settings.manage",
             "Operations log: create and change logs and their categories",
+            binding="organisation",
+            entitlement="opslog",
+        ),
+        PermissionDef(
+            "opslog.people.read",
+            "Operations log: see which members an action can be given to",
+            binding="organisation",
+            entitlement="opslog",
+        ),
+        PermissionDef(
+            "opslog.actions.assign",
+            "Operations log: write actions, say who does them and by when",
+            binding="organisation",
+            entitlement="opslog",
+        ),
+        PermissionDef(
+            "opslog.actions.drop",
+            "Operations log: drop an action with a reason",
+            binding="organisation",
+            entitlement="opslog",
+        ),
+        PermissionDef(
+            "opslog.reports.read",
+            "Daily operations report: read sent reports and the projects",
+            binding="organisation",
+            entitlement="opslog",
+        ),
+        PermissionDef(
+            "opslog.reports.write",
+            "Daily operations report: prepare a report",
+            binding="organisation",
+            entitlement="opslog",
+        ),
+        PermissionDef(
+            "opslog.reports.submit",
+            "Daily operations report: send a report or a new version",
+            binding="organisation",
+            entitlement="opslog",
+        ),
+        PermissionDef(
+            "opslog.projects.manage",
+            "Daily operations report: add, rename and archive projects",
+            binding="organisation",
+            entitlement="opslog",
+        ),
+        PermissionDef(
+            "opslog.projects.write",
+            "Daily operations report: write a project's weekly note",
             binding="organisation",
             entitlement="opslog",
         ),

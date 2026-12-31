@@ -7,7 +7,7 @@ import { SectionHero } from "@/components/section-hero";
 export const metadata: Metadata = {
   title: "Privacy",
   description:
-    "What the Maurice Bishop International Airport website collects through its contact form, how long it is kept, and how to ask about it.",
+    "What the Maurice Bishop International Airport website collects through its forms, how long it is kept, and how to ask about it.",
 };
 
 export default function PrivacyPage() {
@@ -15,12 +15,11 @@ export default function PrivacyPage() {
     <>
       <SectionHero
         dek="What this website collects, how long we keep it, and how to ask about it."
-        eyebrow="Grenada Airports Authority"
         title="Privacy"
       />
-      <div className="text-gaa-muted mx-auto max-w-3xl space-y-8 px-4 py-14 leading-relaxed lg:px-8">
+      <div className="text-gaa-muted mx-auto max-w-[80rem] space-y-10 px-5 py-12 leading-relaxed lg:py-20 [&>section]:max-w-[70ch]">
         <section>
-          <h2 className="font-display text-gaa-navy text-xl font-semibold">
+          <h2 className="text-gaa-ink text-[1.625rem] leading-tight font-extrabold tracking-[-0.02em]">
             Reading the site
           </h2>
           <p className="mt-2">
@@ -29,7 +28,7 @@ export default function PrivacyPage() {
           </p>
         </section>
         <section>
-          <h2 className="font-display text-gaa-navy text-xl font-semibold">
+          <h2 className="text-gaa-ink text-[1.625rem] leading-tight font-extrabold tracking-[-0.02em]">
             Contact form
           </h2>
           <p className="mt-2">
@@ -39,7 +38,23 @@ export default function PrivacyPage() {
           </p>
         </section>
         <section>
-          <h2 className="font-display text-gaa-navy text-xl font-semibold">
+          <h2 className="text-gaa-ink text-[1.625rem] leading-tight font-extrabold tracking-[-0.02em]">
+            Request forms
+          </h2>
+          <p className="mt-2">
+            When you send a request we store your name, email address, phone
+            number if you give one, and your answers. Staff of the Grenada
+            Airports Authority use them to handle the request and to answer you
+            by email.
+          </p>
+          <p className="mt-2">
+            For passenger assistance we ask which help you need, whether you are
+            arriving or departing, the travel date and the flight number. You
+            can add a short note. Please do not describe a health condition.
+          </p>
+        </section>
+        <section>
+          <h2 className="text-gaa-ink text-[1.625rem] leading-tight font-extrabold tracking-[-0.02em]">
             Page feedback
           </h2>
           <p className="mt-2">
@@ -49,7 +64,7 @@ export default function PrivacyPage() {
           </p>
         </section>
         <section>
-          <h2 className="font-display text-gaa-navy text-xl font-semibold">
+          <h2 className="text-gaa-ink text-[1.625rem] leading-tight font-extrabold tracking-[-0.02em]">
             Spam protection
           </h2>
           <p className="mt-2">
@@ -60,18 +75,24 @@ export default function PrivacyPage() {
           </p>
         </section>
         <section>
-          <h2 className="font-display text-gaa-navy text-xl font-semibold">
+          <h2 className="text-gaa-ink text-[1.625rem] leading-tight font-extrabold tracking-[-0.02em]">
             How long we keep it
           </h2>
           <ul className="mt-2 list-disc space-y-1 pl-5">
             <li>
               Contact messages are deleted 24 months after they are received.
             </li>
+            <li>
+              Requests: your contact details, your answers and our messages are
+              removed a set number of days after the request is closed. Each
+              form shows the number. A request that stays untouched for two
+              years is cleared as well.
+            </li>
             <li>Page feedback comments are deleted after 24 months.</li>
           </ul>
         </section>
         <section>
-          <h2 className="font-display text-gaa-navy text-xl font-semibold">
+          <h2 className="text-gaa-ink text-[1.625rem] leading-tight font-extrabold tracking-[-0.02em]">
             Questions or requests
           </h2>
           <p className="mt-2">
@@ -80,6 +101,12 @@ export default function PrivacyPage() {
               gaa@gaa.gd
             </a>{" "}
             and describe the message. Do not include passwords.
+          </p>
+          <p className="mt-2">
+            A copy of your requests holds everything stored under your email
+            address: what you sent, our answers and the internal notes of staff.
+            We do not check who types an address into a form, so the copy can
+            also hold requests that somebody else sent with yours.
           </p>
         </section>
       </div>

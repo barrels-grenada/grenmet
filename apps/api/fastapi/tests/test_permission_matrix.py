@@ -91,9 +91,24 @@ EXCEPTIONS: dict[tuple[str, str], str] = {
     ("POST", "/subscriptions/admin/newsletter/test"): VALIDATES_FIRST,
 }
 
-#: Self-service reads that name no key on purpose (#4346): each answers only about the
+#: Self-service routes that name no key on purpose (#4346): each acts only for the
 #: caller or hands out what every member of the organisation may already see.
 MEMBER_ROUTES: tuple[tuple[str, str, str], ...] = (
+    (
+        "GET",
+        "/fleet/org/keys/mine",
+        "Members see only keys they hold or have been offered.",
+    ),
+    (
+        "POST",
+        "/fleet/org/keys/{key_id}/accept",
+        "Only the member offered this key can accept the current loan.",
+    ),
+    (
+        "POST",
+        "/fleet/org/keys/{key_id}/decline",
+        "Only the member offered this key can decline the current loan.",
+    ),
     (
         "GET",
         "/organisations/org/team/me",

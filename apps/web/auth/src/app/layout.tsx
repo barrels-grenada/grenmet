@@ -3,17 +3,20 @@ import { SkipLink } from "@barrelsgd/ui/components/ui/skip-link";
 import { defaultConsentForCountry } from "@barrelsgd/ui/lib/consent";
 import { scriptNonceFromHeaders } from "@barrelsgd/ui/lib/content-security-policy";
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import localFont from "next/font/local";
 import { headers } from "next/headers";
 import { env } from "@/lib/env";
 import { Providers } from "./providers";
 import "./globals.css";
 
-// Barrels platform typeface, the same as the account app (docs/design/account.md).
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
+// Manrope, the Barrels "Plain" brand face, self-hosted as in the account app
+// (docs/design/account.md; OFL licence beside the file).
+const manrope = localFont({
+  src: "../fonts/manrope-latin-wght.woff2",
   display: "swap",
+  variable: "--font-manrope",
+  fallback: ["system-ui", "sans-serif"],
+  weight: "200 800",
 });
 
 export const metadata: Metadata = {
@@ -49,7 +52,7 @@ export default async function RootLayout({
   );
   return (
     // next-themes sets the theme class before hydration.
-    <html className={inter.variable} lang="en" suppressHydrationWarning>
+    <html className={manrope.variable} lang="en" suppressHydrationWarning>
       <body>
         <PublicEnvScript />
         <SkipLink />

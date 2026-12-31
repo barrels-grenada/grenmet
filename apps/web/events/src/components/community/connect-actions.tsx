@@ -137,7 +137,8 @@ export function ConnectActions({
           className="flex max-w-md gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            report();
+            // useMemberAction shows a failure and the reason stays typed.
+            void report();
           }}
         >
           <label className="sr-only" htmlFor="report-reason">

@@ -13,13 +13,28 @@ describe("hrNavigation leave approvals", () => {
       keys: new Set(["workflow.instance.action"]),
       orgSlug: "gaa",
     }).flatMap((group) => group.items);
-    expect(items.find((item) => item.id === "leave-approvals")?.url).toBe(
-      "/gaa/leave/approvals"
+    expect(items.find((item) => item.id === "approvals")?.url).toBe(
+      "/gaa/approvals"
     );
   });
 
   it("hides it from everyone else, and when keys could not be read", () => {
-    expect(ids(new Set(["roster.view"]))).not.toContain("leave-approvals");
-    expect(ids(null)).not.toContain("leave-approvals");
+    expect(ids(new Set(["roster.view"]))).not.toContain("approvals");
+    expect(ids(null)).not.toContain("approvals");
+  });
+
+  it("shows phone punches to whoever reviews them, also without approvals", () => {
+    const seen = ids(new Set(["attendance.punches.reject"]));
+    expect(seen).toContain("phone-punches");
+    expect(seen).not.toContain("approvals");
+    expect(ids(new Set(["roster.view"]))).not.toContain("phone-punches");
+  });
+});
+
+describe("hrNavigation read and sign", () => {
+  it("shows everybody their own list, and the follow-up only with a key", () => {
+    expect(ids(null)).toContain("my-read-and-sign");
+    expect(ids(null)).not.toContain("read-and-sign");
+    expect(ids(new Set(["hr.read_sign.read"]))).toContain("read-and-sign");
   });
 });

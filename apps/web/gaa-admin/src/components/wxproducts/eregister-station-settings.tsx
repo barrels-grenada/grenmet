@@ -4,10 +4,17 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import type { FormEvent } from "react";
 import { useState } from "react";
+import { reportError } from "@/lib/report-error";
 import type { StationSettings } from "./eregister-derived";
 import { PendingSettingsNote, SectionCard } from "./eregister-ui";
 
-export type SettingsSaveResult = "saved" | "forbidden" | "error";
+/** "unknown": no answer. "read": nothing written, the station was read instead. */
+export type SettingsSaveResult =
+  | "saved"
+  | "forbidden"
+  | "error"
+  | "unknown"
+  | "read";
 
 interface Props {
   onSave: (settings: StationSettings) => Promise<SettingsSaveResult>;
@@ -18,7 +25,10 @@ const MESSAGES: Record<SettingsSaveResult, string> = {
   error: "The station settings could not be saved. Try again.",
   forbidden:
     "Only register quality control staff can change the station settings.",
+  read: "These are the amounts the station has now. Check them, then save again if needed.",
   saved: "Station settings saved.",
+  unknown:
+    "No answer arrived, so it is not certain that the settings were saved. Press Save settings to read what the station has now.",
 };
 
 // The four fixed amounts, in the order the pressures are worked out.
@@ -45,8 +55,22 @@ function parse(text: string): number | null | "invalid" {
   return Number.isFinite(number) ? number : "invalid";
 }
 
+/** The second decimal of an amount, when there is none to show. */
+const EMPTY_HUNDREDTH = /0$/u;
+
+/**
+ * The station keeps two decimals and a save writes every box back, so a box must
+ * not round: one decimal, or two when the second says something.
+ */
 function show(value: number | null | undefined): string {
-  return value === null || value === undefined ? "" : value.toFixed(1);
+  if (value === null || value === undefined) return "";
+  return value.toFixed(2).replace(EMPTY_HUNDREDTH, "");
+}
+
+function boxes(settings: StationSettings | null): Record<string, string> {
+  return Object.fromEntries(
+    FIELDS.map(({ key }) => [key, show(settings?.[key])])
+  );
 }
 
 /**
@@ -55,9 +79,13 @@ function show(value: number | null | undefined): string {
  * level amount; QNH = sea level + QNH amount.
  */
 export function StationSettingsCard({ onSave, settings }: Props) {
-  const [texts, setTexts] = useState<Record<string, string>>(() =>
-    Object.fromEntries(FIELDS.map(({ key }) => [key, show(settings?.[key])]))
-  );
+  const [texts, setTexts] = useState(() => boxes(settings));
+  // Amounts read or saved again go into the boxes, and the message stays.
+  const [boxed, setBoxed] = useState(settings);
+  if (boxed !== settings) {
+    setBoxed(settings);
+    setTexts(boxes(settings));
+  }
   const [status, setStatus] = useState<
     SettingsSaveResult | "invalid" | "saving" | null
   >(null);
@@ -71,7 +99,13 @@ export function StationSettingsCard({ onSave, settings }: Props) {
     }
     setStatus("saving");
     setStatus(
-      await onSave(Object.fromEntries(parsed) as unknown as StationSettings)
+      await onSave(
+        Object.fromEntries(parsed) as unknown as StationSettings
+      ).catch((caught: unknown): SettingsSaveResult => {
+        // Without a connection the save rejects instead of answering.
+        reportError(caught, "eregister-station-settings");
+        return "unknown";
+      })
     );
   }
 

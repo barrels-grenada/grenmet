@@ -1,8 +1,8 @@
 import { PageHeader } from "@/components/page-header";
+import { Checklist } from "@/components/pages/checklist";
 import { PageSection } from "@/components/pages/page-section";
 import { PlaceholderNotice } from "@/components/pages/placeholder-notice";
 import { Prose } from "@/components/pages/prose";
-import { StatTiles } from "@/components/pages/stat-tiles";
 
 export const metadata = {
   title: "Forecast accuracy",
@@ -17,24 +17,12 @@ export default function PerformancePage() {
         title="Forecast accuracy"
       />
       <PlaceholderNotice product="Forecast verification" />
-      <PageSection heading="Last 12 months">
-        <StatTiles
-          stats={[
-            {
-              label: "Maximum temperature",
-              value: "—",
-              detail: "Share of days within 1°C",
-            },
-            {
-              label: "Rain / no rain",
-              value: "—",
-              detail: "Share of days correct",
-            },
-            {
-              label: "Alerts issued in time",
-              value: "—",
-              detail: "Lead time before impact",
-            },
+      <PageSection heading="What we will publish">
+        <Checklist
+          items={[
+            "Maximum temperature: the share of days within 1 °C.",
+            "Rain or no rain: the share of days we had it right.",
+            "Alerts: how long before the impact they were issued.",
           ]}
         />
       </PageSection>

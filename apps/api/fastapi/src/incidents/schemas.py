@@ -1,14 +1,19 @@
 """Request and response bodies of the incidents domain (ADR-0025 schema names)."""
 
 import uuid
+from typing import Annotated
 
-from pydantic import EmailStr, Field
+from pydantic import EmailStr, Field, StringConstraints
 
-from src.models import BaseModel, UtcDateTime
+from src.models import BaseModel, TextInput, UtcDateTime
 
 from .models import (
     IncidentAffiliation,
+    IncidentKind,
+    IncidentNoteKind,
     IncidentPartyKind,
+    IncidentRecurrence,
+    IncidentSeverity,
     IncidentStatus,
     IncidentTimelineKind,
 )
@@ -71,24 +76,43 @@ class IncidentChecklistItemUpdate(BaseModel):
 # --- incidents ----------------------------------------------------------------------
 
 
-class IncidentCreate(BaseModel):
+class IncidentCreate(TextInput):
     title: str = Field(min_length=1, max_length=200)
     #: When it happened; now when left out. Naive values are read as UTC.
     occurred_at: UtcDateTime | None = None
     category_id: str | None = Field(default=None, max_length=100)
     summary: str | None = Field(default=None, max_length=10000)
     location: str | None = Field(default=None, max_length=200)
+    airport: str | None = Field(
+        default=None,
+        pattern=r"^[A-Z]{4}$",
+        description="ICAO location indicator of the airport it happened at.",
+    )
     exercise: bool = False
+    kind: IncidentKind | None = None
+    severity: IncidentSeverity | None = None
+    immediate_causes: str | None = Field(default=None, max_length=5000)
+    recurrence: IncidentRecurrence | None = None
 
 
-class IncidentUpdate(BaseModel):
-    """Only the fields sent change. The category can change only on a draft."""
+class IncidentUpdate(TextInput):
+    """Only the fields sent change. The category can change only on a draft. Send
+    ``null`` to clear ``kind``, ``severity``, ``immediate_causes`` or ``recurrence``."""
 
     title: str | None = Field(default=None, min_length=1, max_length=200)
     occurred_at: UtcDateTime | None = None
     category_id: str | None = Field(default=None, max_length=100)
     summary: str | None = Field(default=None, max_length=10000)
     location: str | None = Field(default=None, max_length=200)
+    kind: IncidentKind | None = None
+    severity: IncidentSeverity | None = None
+    immediate_causes: str | None = Field(default=None, max_length=5000)
+    recurrence: IncidentRecurrence | None = None
+    airport: str | None = Field(
+        default=None,
+        pattern=r"^[A-Z]{4}$",
+        description="ICAO location indicator of the airport it happened at.",
+    )
 
 
 class IncidentWeather(BaseModel):
@@ -120,6 +144,7 @@ class IncidentPublic(BaseModel):
     title: str
     summary: str | None
     location: str | None
+    airport: str | None = None
     occurred_at: UtcDateTime
     exercise: bool
     status: IncidentStatus
@@ -131,6 +156,16 @@ class IncidentPublic(BaseModel):
     closed_by: uuid.UUID | None
     created_at: UtcDateTime
     updated_at: UtcDateTime
+    kind: IncidentKind | None = None
+    severity: IncidentSeverity | None = None
+    immediate_causes: str | None = None
+    recurrence: IncidentRecurrence | None = None
+    #: When the report is due at the safety office; none for an exercise.
+    report_due_at: UtcDateTime | None = None
+    #: Still a draft and past ``report_due_at``.
+    report_overdue: bool = False
+    #: Handed over (opened) after ``report_due_at``.
+    reported_late: bool = False
 
 
 class IncidentPage(BaseModel):
@@ -182,6 +217,17 @@ class IncidentNotePublic(BaseModel):
     text: str
     private: bool
     created_at: UtcDateTime
+    #: ``note``, or ``department`` / ``safety`` for the two comments.
+    kind: IncidentNoteKind = IncidentNoteKind.NOTE
+
+
+class IncidentCommentCreate(TextInput):
+    """A comment of the department or of the safety office (never private). The latest
+    one stands on the report, so a comment of spaces only is refused."""
+
+    text: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=5000)
+    ]
 
 
 class IncidentReopen(BaseModel):
@@ -195,6 +241,10 @@ class IncidentDetail(IncidentPublic):
     checks: list[IncidentCheckPublic]
     timeline: list[IncidentTimelinePublic]
     notes: list[IncidentNotePublic]
+    #: The latest comment of each kind (also in ``notes``); a later one stands
+    #: above the earlier ones, which stay readable there.
+    department_comment: IncidentNotePublic | None = None
+    safety_comment: IncidentNotePublic | None = None
     attachments: list[IncidentAttachmentPublic] = []
     parties: list[IncidentPartyPublic] = []
     damage: list[IncidentDamagePublic] = []
@@ -221,7 +271,7 @@ class IncidentAttachmentPublic(BaseModel):
 # --- persons, damage and resources (slice 2) ----------------------------------------
 
 
-class IncidentPartyCreate(BaseModel):
+class IncidentPartyCreate(TextInput):
     kind: IncidentPartyKind
     name: str = Field(min_length=1, max_length=120)
     affiliation: IncidentAffiliation = IncidentAffiliation.OTHER
@@ -230,10 +280,12 @@ class IncidentPartyCreate(BaseModel):
     contact_email: EmailStr | None = None
     injured: bool = False
     injury_notes: str | None = Field(default=None, max_length=1000)
+    treatment: str | None = Field(default=None, max_length=1000)
+    treated_by: str | None = Field(default=None, max_length=120)
     statement: str | None = Field(default=None, max_length=20000)
 
 
-class IncidentPartyUpdate(BaseModel):
+class IncidentPartyUpdate(TextInput):
     """Only the fields sent change; the earlier values stay in the history."""
 
     name: str | None = Field(default=None, min_length=1, max_length=120)
@@ -243,12 +295,14 @@ class IncidentPartyUpdate(BaseModel):
     contact_email: EmailStr | None = None
     injured: bool | None = None
     injury_notes: str | None = Field(default=None, max_length=1000)
+    treatment: str | None = Field(default=None, max_length=1000)
+    treated_by: str | None = Field(default=None, max_length=120)
     statement: str | None = Field(default=None, max_length=20000)
 
 
 class IncidentPartyPublic(BaseModel):
-    """``contact_*``, ``injury_notes`` and ``statement`` are null unless the viewer
-    holds ``incidents.incidents.private``."""
+    """``contact_*``, ``injury_notes``, ``treatment``, ``treated_by`` and
+    ``statement`` are null unless the viewer holds ``incidents.incidents.private``."""
 
     id: str
     kind: IncidentPartyKind
@@ -262,6 +316,8 @@ class IncidentPartyPublic(BaseModel):
     statement: str | None
     created_at: UtcDateTime
     updated_at: UtcDateTime
+    treatment: str | None = None
+    treated_by: str | None = None
 
 
 class IncidentDamageCreate(BaseModel):

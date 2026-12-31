@@ -6,7 +6,10 @@ needs the ``incidents`` entitlement and the caller the key each route names:
 - ``incidents.incidents.read``: list and read incidents and categories;
 - ``incidents.incidents.write``: report, edit and open an incident, add timeline
   actions and notes, tick checklist items;
-- ``incidents.incidents.private``: see and write private notes;
+- ``incidents.incidents.private``: see and write private notes, and see a person's
+  contact details, injury notes and treatment;
+- ``incidents.department.comment`` and ``incidents.safety.comment``: the two
+  comments of the report, each its own key;
 - ``incidents.incidents.close`` and ``.reopen``: close and reopen (each its own key; ``.manage`` is retired from routes);
 - ``incidents.settings.manage``: categories, managers and checklists.
 
@@ -24,16 +27,22 @@ from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUN
 from src.organisations import grants
 from src.organisations.dependencies import OrgContext, require_org_permission
 from src.pagination import PaginationDep
+from src.utils.datetime import utc_now
 
-from . import attachments, details, service, weather
+from . import attachments, details, reporting, service, weather
 from .exceptions import IncidentForbiddenError
 from .models import (
     Incident,
     IncidentAffiliation,
     IncidentCategory,
     IncidentChecklistItem,
+    IncidentKind,
+    IncidentNote,
+    IncidentNoteKind,
     IncidentParty,
     IncidentPartyKind,
+    IncidentRecurrence,
+    IncidentSeverity,
     IncidentStatus,
     IncidentTimelineEntry,
     IncidentTimelineKind,
@@ -50,6 +59,7 @@ from .schemas import (
     IncidentChecklistItemUpdate,
     IncidentCheckPublic,
     IncidentCheckUpdate,
+    IncidentCommentCreate,
     IncidentCreate,
     IncidentDamageCreate,
     IncidentDamagePublic,
@@ -86,6 +96,12 @@ IncidentsCloser = Annotated[
 ]
 IncidentsReopener = Annotated[
     OrgContext, Depends(require_org_permission("incidents.incidents.reopen"))
+]
+DepartmentCommenter = Annotated[
+    OrgContext, Depends(require_org_permission("incidents.department.comment"))
+]
+SafetyCommenter = Annotated[
+    OrgContext, Depends(require_org_permission("incidents.safety.comment"))
 ]
 IncidentsSettings = Annotated[
     OrgContext, Depends(require_org_permission("incidents.settings.manage"))
@@ -126,6 +142,7 @@ def _incident(incident: Incident, reporter_name: str | None) -> IncidentPublic:
         title=incident.title,
         summary=incident.summary,
         location=incident.location,
+        airport=incident.airport,
         occurred_at=incident.occurred_at,
         exercise=incident.exercise,
         status=IncidentStatus(incident.status),
@@ -147,7 +164,36 @@ def _incident(incident: Incident, reporter_name: str | None) -> IncidentPublic:
         closed_by=incident.closed_by,
         created_at=incident.created_at,
         updated_at=incident.updated_at,
+        kind=IncidentKind(incident.kind) if incident.kind else None,
+        severity=IncidentSeverity(incident.severity) if incident.severity else None,
+        immediate_causes=incident.immediate_causes,
+        recurrence=(
+            IncidentRecurrence(incident.recurrence) if incident.recurrence else None
+        ),
+        report_due_at=reporting.due_at(incident),
+        report_overdue=reporting.is_overdue(incident, now=utc_now()),
+        reported_late=reporting.was_reported_late(incident),
     )
+
+
+def _note(note: IncidentNote, name: str | None) -> IncidentNotePublic:
+    return IncidentNotePublic(
+        id=note.id,
+        author_id=note.author_id,
+        author_name=name,
+        text=note.text,
+        private=note.private,
+        created_at=note.created_at,
+        kind=IncidentNoteKind(note.kind),
+    )
+
+
+def _latest_comment(
+    view: service.IncidentDetailView, kind: IncidentNoteKind
+) -> IncidentNotePublic | None:
+    """The newest comment of one kind (notes arrive oldest first)."""
+    found = [n for n in view.notes if n.kind == kind.value]
+    return _note(found[-1], view.names.get(found[-1].author_id)) if found else None
 
 
 def _timeline(entry: IncidentTimelineEntry, name: str | None) -> IncidentTimelinePublic:
@@ -171,17 +217,9 @@ def _detail(view: service.IncidentDetailView) -> IncidentDetail:
             for c in view.checks
         ],
         timeline=[_timeline(t, view.names.get(t.author_id)) for t in view.timeline],
-        notes=[
-            IncidentNotePublic(
-                id=n.id,
-                author_id=n.author_id,
-                author_name=view.names.get(n.author_id),
-                text=n.text,
-                private=n.private,
-                created_at=n.created_at,
-            )
-            for n in view.notes
-        ],
+        notes=[_note(n, view.names.get(n.author_id)) for n in view.notes],
+        department_comment=_latest_comment(view, IncidentNoteKind.DEPARTMENT),
+        safety_comment=_latest_comment(view, IncidentNoteKind.SAFETY),
     )
 
 
@@ -198,6 +236,8 @@ def _party(party: IncidentParty, *, private: bool) -> IncidentPartyPublic:
         contact_email=party.contact_email if private else None,
         injured=party.injured,
         injury_notes=party.injury_notes if private else None,
+        treatment=party.treatment if private else None,
+        treated_by=party.treated_by if private else None,
         statement=party.statement if private else None,
         created_at=party.created_at,
         updated_at=party.updated_at,
@@ -358,7 +398,9 @@ async def update_checklist_item(
     summary="List incidents",
     description=(
         "Newest first. `q` searches the title and reference. `exercise` filters "
-        "training exercises in or out."
+        "training exercises in or out. `kind` and `severity` filter by the report's "
+        "classification. `report_overdue=true` lists drafts past their 48-hour due "
+        "time at the safety office (never an exercise)."
     ),
     operation_id="incidentsListIncidents",
     responses=READ_ERRORS,
@@ -372,6 +414,9 @@ async def list_incidents(
     category_id: Annotated[str | None, Query(max_length=100)] = None,
     exercise: bool | None = None,
     q: Annotated[str | None, Query(max_length=200)] = None,
+    kind: IncidentKind | None = None,
+    severity: IncidentSeverity | None = None,
+    report_overdue: bool | None = None,
 ) -> Any:
     rows, count = await service.list_incidents(
         session,
@@ -381,6 +426,9 @@ async def list_incidents(
         exercise=exercise,
         q=q,
         pagination=pagination,
+        kind=kind,
+        severity=severity,
+        report_overdue=report_overdue,
     )
     reporters = await service.names(session, {r.reported_by for r in rows})
     size = pagination.size
@@ -602,14 +650,73 @@ async def create_note(
         private=payload.private,
     )
     await session.commit()
-    return IncidentNotePublic(
-        id=note.id,
-        author_id=note.author_id,
-        author_name=shown_names.name_of(org.user),
-        text=note.text,
-        private=note.private,
-        created_at=note.created_at,
+    return _note(note, shown_names.name_of(org.user))
+
+
+@router.post(
+    "/org/incidents/{incident_id}/department/comments",
+    response_model=IncidentNotePublic,
+    status_code=status.HTTP_201_CREATED,
+    summary="Add the department's comment",
+    description=(
+        "The comment of the department concerned. Insert only: a later comment "
+        "stands above the earlier one, and both stay readable in `notes`. Needs "
+        "`incidents.department.comment`. A closed incident refuses (409)."
+    ),
+    operation_id="incidentsCreateDepartmentComment",
+    responses=WRITE_ERRORS,
+)
+async def create_department_comment(
+    *,
+    session: SessionDep,
+    org: DepartmentCommenter,
+    incident_id: str,
+    payload: IncidentCommentCreate,
+) -> Any:
+    note = await service.add_note(
+        session,
+        organisation_id=org.organisation_id,
+        incident_id=incident_id,
+        author=org.user,
+        text=payload.text,
+        private=False,
+        kind=IncidentNoteKind.DEPARTMENT,
     )
+    await session.commit()
+    return _note(note, shown_names.name_of(org.user))
+
+
+@router.post(
+    "/org/incidents/{incident_id}/safety/comments",
+    response_model=IncidentNotePublic,
+    status_code=status.HTTP_201_CREATED,
+    summary="Add the safety office's comment",
+    description=(
+        "The comment of the safety office. Insert only: a later comment stands "
+        "above the earlier one, and both stay readable in `notes`. Needs "
+        "`incidents.safety.comment`. A closed incident refuses (409)."
+    ),
+    operation_id="incidentsCreateSafetyComment",
+    responses=WRITE_ERRORS,
+)
+async def create_safety_comment(
+    *,
+    session: SessionDep,
+    org: SafetyCommenter,
+    incident_id: str,
+    payload: IncidentCommentCreate,
+) -> Any:
+    note = await service.add_note(
+        session,
+        organisation_id=org.organisation_id,
+        incident_id=incident_id,
+        author=org.user,
+        text=payload.text,
+        private=False,
+        kind=IncidentNoteKind.SAFETY,
+    )
+    await session.commit()
+    return _note(note, shown_names.name_of(org.user))
 
 
 @router.patch(

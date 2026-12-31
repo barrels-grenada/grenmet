@@ -57,6 +57,9 @@ class SecuritySessionPublic(BaseModel):
     ip_address: str | None = None
     last_used_at: UtcDateTime
     expires_at: UtcDateTime
+    # Began with the sign-in that asks: the account app itself and every app opened
+    # from the same sign-in of this browser.
+    current_sign_in: bool = False
 
 
 class AccountSecurityPublic(BaseModel):

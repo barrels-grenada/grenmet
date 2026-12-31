@@ -1,0 +1,359 @@
+"use client";
+
+import { checkSignIn } from "@barrelsgd/admin-kit/lib/session-lock";
+import { useEffect, useRef, useState } from "react";
+import { holdUnsaved, useUnsavedText } from "@/components/use-unsent-photo";
+import { WriterField } from "@/components/writer";
+import type { Again } from "@/lib/actions";
+import { goTo, nextPage } from "@/lib/next-page";
+import { SEND_AGAIN } from "@/lib/once";
+import { underWay, unsaved, unsentPhotos } from "@/lib/unsaved";
+
+/** Longer than the server waits for FastAPI, twice. */
+const STAY_TIMEOUT_MS = 30_000;
+
+interface Said {
+  good?: boolean;
+  /** What helps now: this page in a new tab, or read again in this one. */
+  next?: "look" | "reload";
+  text: string;
+}
+
+/** For a form that is one of many on its page: saving it leaves the page open. */
+export interface Stay {
+  /**
+   * Called when somebody else was first, with what stands now and what was sent.
+   * The page then shows both, so no link to a new tab is needed.
+   */
+  overtaken?: (again: Again, data: FormData, form: HTMLFormElement) => void;
+  /** Puts in what is only known at the moment of sending. */
+  prepare: (data: FormData) => void;
+  /** Called once it is saved, with what was sent; returns the words to show. */
+  saved: (data: FormData) => string;
+}
+
+interface Answer {
+  again?: Again;
+  kind?: string;
+  message?: string;
+  to?: string;
+}
+
+const TYPED_SINCE: Said = {
+  next: "reload",
+  text: "Saved as it was when you pressed the button. What you typed after that is not saved: copy it, then read the page again.",
+};
+const TYPED_SINCE_HERE: Said = {
+  text: "Saved as it was when you pressed the button. What you changed after that is not saved yet: save again.",
+};
+const OTHER_FORM: Said = {
+  text: "Saved. Another part of this page has text or a photo that is not saved yet, so the page was not refreshed. Save that too, or copy the text if this record is closed now.",
+};
+const OTHER_FORM_LAST: Said = {
+  next: "reload",
+  text: "Saved. Another part of this page has unsaved text or a photo. Copy the text before you read the page again.",
+};
+const STILL_SENDING: Said = {
+  text: "Another part of this page is still being saved, so nothing was sent. Wait a moment, then press the button again.",
+};
+const PHOTO_WAITS: Said = {
+  text: "A photo on this page did not go out yet, so nothing was sent. Wait for it, send it again or leave it out first.",
+};
+const LEAVING: Said = {
+  text: "This is not saved yet. Save it first, or press the link again to leave without it.",
+};
+const NO_ANSWER: Said = {
+  next: "look",
+  text: "No answer came back, so we do not know whether this was saved. Your text is still here. Check your connection, then look at the page in a new tab before you send it again.",
+};
+
+function post(action: string, data: FormData, bounded: boolean) {
+  return fetch(action, {
+    body: JSON.stringify(Object.fromEntries(data)),
+    headers: { "content-type": "application/json" },
+    method: "POST",
+    // The form is locked meanwhile, so the wait must end.
+    ...(bounded ? { signal: AbortSignal.timeout(STAY_TIMEOUT_MS) } : {}),
+  });
+}
+
+/** Sends it, and counts it as under way until the answer is read. */
+async function ask(
+  form: HTMLFormElement,
+  action: string,
+  data: FormData,
+  bounded: boolean,
+  last: boolean
+) {
+  underWay.set(form, last);
+  try {
+    const response = await post(action, data, bounded);
+    const answer = (await response.json().catch(() => null)) as Answer | null;
+    return { answer, status: response.status };
+  } finally {
+    underWay.delete(form);
+  }
+}
+
+/** After these the page has changed or may have; reading it here would drop the text. */
+const LOOK_FIRST: ReadonlySet<string | undefined> = new Set([
+  "conflict",
+  "unsure",
+]);
+
+function refused(status: number, answer: Answer | null): Said {
+  if (status === 401) {
+    if (checkSignIn()) return { text: "Not saved yet. Send it again." };
+    return { text: "Your session ended. Copy your text, then sign in again." };
+  }
+  const text = answer?.message ?? "That did not go through. Try again.";
+  if (answer?.kind === "partial") return { next: "reload", text };
+  return LOOK_FIRST.has(answer?.kind) ? { next: "look", text } : { text };
+}
+
+/** Holds one typed field over a reload: the API stores the rest, not this one. */
+const keptKey = (action: string) => `kept:${action}`;
+
+function holdField(form: HTMLFormElement, action: string, name: string) {
+  const data = new FormData(form);
+  const kept = { text: data.get(name), writer: data.get("writer") };
+  try {
+    sessionStorage.setItem(keptKey(action), JSON.stringify(kept));
+  } catch {
+    // Storage can be off or full: the page still has to be read again.
+  }
+}
+
+function putBack(form: HTMLFormElement, action: string, name: string) {
+  const field = form.elements.namedItem(name);
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(keptKey(action)) ?? "null");
+    sessionStorage.removeItem(keptKey(action));
+    // On a shared computer it may be another person's.
+    const same = kept?.writer === new FormData(form).get("writer");
+    if (field instanceof HTMLInputElement && same && kept.text) {
+      field.value = kept.text;
+    }
+  } catch {
+    // Nothing to put back.
+  }
+}
+
+function Way({
+  next,
+  onReload,
+}: Readonly<{ next: Said["next"]; onReload: () => void }>) {
+  if (next === "reload") {
+    return (
+      <button
+        className="min-h-11 underline underline-offset-2"
+        onClick={() => {
+          onReload();
+          window.location.reload();
+        }}
+        type="button"
+      >
+        Read the page again
+      </button>
+    );
+  }
+  return next === "look" ? (
+    <a
+      className="inline-flex min-h-11 items-center underline underline-offset-2"
+      href={`${window.location.pathname}${window.location.search}`}
+      rel="noopener"
+      target="_blank"
+    >
+      See the page as it is now, in a new tab
+    </a>
+  ) : null;
+}
+
+/**
+ * A plain form that keeps what was typed when the server refuses it. Without
+ * scripts it posts like any form; with them it sends the same fields, shows the
+ * reason beside the buttons, leaves the text where it is and warns before the
+ * page is left with text that is not saved.
+ */
+export function KeptForm({
+  action,
+  children,
+  className,
+  ends = false,
+  keep,
+  once,
+  last = false,
+  stay,
+}: Readonly<{
+  action: string;
+  children: React.ReactNode;
+  className?: string;
+  /** Saving it leaves the other forms of the page without a purpose. */
+  ends?: boolean;
+  /** An input that a part save does not store, so a reload must bring it back. */
+  keep?: string;
+  /** For a form that makes a record: its own id, so a second send makes no second one. */
+  once?: string;
+  /** For a form that ends or pauses the record: what still waits would be lost. */
+  last?: boolean;
+  stay?: Stay;
+}>) {
+  const [said, setSaid] = useState<Said | null>(null);
+  const [busy, setBusy] = useState(false);
+  /** Saved, while another form keeps the page open: it must not go in twice. */
+  const [done, setDone] = useState(false);
+  // State arrives one render late; the ref stops a second press at once.
+  const sending = useRef(false);
+  const own = useRef<HTMLFormElement>(null);
+  const words = useRef<HTMLParagraphElement>(null);
+  const [request] = useState(once);
+
+  useEffect(() => {
+    const form = own.current;
+    const warn = (event: BeforeUnloadEvent) => {
+      if (form && unsaved.has(form)) event.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      if (form) unsaved.delete(form);
+      if (form) underWay.delete(form);
+    };
+  }, []);
+
+  function savedHere(form: HTMLFormElement, data: FormData, same: boolean) {
+    const text = stay?.saved(data) ?? "";
+    if (same) unsaved.delete(form);
+    setSaid(same ? { good: true, text } : TYPED_SINCE_HERE);
+  }
+
+  function wentIn(form: HTMLFormElement, to: string | undefined) {
+    unsaved.delete(form);
+    if (unsaved.size === 0) {
+      goTo(nextPage(to, window.location.href));
+      return;
+    }
+    setDone(true);
+    setBusy(false);
+    setSaid(last || ends ? OTHER_FORM_LAST : OTHER_FORM);
+  }
+
+  // A new object each time, so that the focus comes back to the words.
+  useUnsavedText(own, () => setSaid({ ...LEAVING }));
+
+  useEffect(() => {
+    if (keep && own.current) putBack(own.current, action, keep);
+  }, [action, keep]);
+
+  // The answer stands under the button, which can be at the edge of the screen: the
+  // focus brings it into view, as in the safety forms.
+  useEffect(() => {
+    // Saved in place: the pressed button may be gone, but nothing should move.
+    if (said) words.current?.focus({ preventScroll: said.good });
+  }, [said]);
+
+  function notSaved(
+    status: number,
+    answer: Answer | null,
+    data: FormData,
+    form: HTMLFormElement
+  ): Said {
+    if (answer?.again && stay?.overtaken) {
+      stay.overtaken(answer.again, data, form);
+      return { text: answer.message ?? "" };
+    }
+    if (once && answer?.kind === "unsure") return { text: SEND_AGAIN };
+    return refused(status, answer);
+  }
+
+  async function send(event: React.SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    setSaid(null);
+    const form = event.currentTarget;
+    const { submitter } = event.nativeEvent;
+    const typed = () => JSON.stringify([...new FormData(form, submitter)]);
+    const data = new FormData(form, submitter);
+    const sent = typed();
+    stay?.prepare(data);
+    try {
+      const { answer, status } = await ask(
+        form,
+        action,
+        data,
+        stay !== undefined,
+        last
+      );
+      const same = typed() === sent;
+      if (answer?.kind === "ok" && same && !stay) {
+        wentIn(form, answer.to);
+        return;
+      }
+      // Only a part went through, but the text did.
+      if (answer?.kind === "partial" && same) unsaved.delete(form);
+      if (answer?.kind === "ok" && stay) savedHere(form, data, same);
+      else if (answer?.kind === "ok") setSaid(TYPED_SINCE);
+      else setSaid(notSaved(status, answer, data, form));
+    } catch {
+      setSaid(once ? { text: SEND_AGAIN } : NO_ANSWER);
+    }
+    sending.current = false;
+    setBusy(false);
+  }
+
+  function start(event: React.SubmitEvent<HTMLFormElement>) {
+    const others = [...underWay].some(
+      ([form, ends]) => form !== event.currentTarget && (last || ends)
+    );
+    const waits = others ? STILL_SENDING : PHOTO_WAITS;
+    if (!(others || (last && unsentPhotos.size > 0))) {
+      send(event);
+      return;
+    }
+    event.preventDefault();
+    // A new object each time, so that the focus comes back to the words.
+    setSaid({ ...waits });
+  }
+
+  return (
+    <form
+      action={action}
+      aria-busy={busy}
+      className={className ?? "space-y-3"}
+      method="post"
+      onInput={(event) => holdUnsaved(event.currentTarget)}
+      onReset={(event) => {
+        // The form takes its own fields back; here only the warning goes.
+        if (!stay) return;
+        event.preventDefault();
+        unsaved.delete(event.currentTarget);
+      }}
+      onSubmit={start}
+      ref={own}
+    >
+      <WriterField />
+      {request ? <input name="request" type="hidden" value={request} /> : null}
+      <div className="space-y-4" inert={done || (busy && stay !== undefined)}>
+        {children}
+      </div>
+      {said ? (
+        <p
+          className={`scroll-my-24 rounded-md border px-4 py-3 outline-none ${done || said.good ? "border-primary" : "border-destructive"}`}
+          ref={words}
+          role={done || said.good ? "status" : "alert"}
+          tabIndex={-1}
+        >
+          {said.text}{" "}
+          <Way
+            next={said.next}
+            onReload={() => {
+              if (keep && own.current) holdField(own.current, action, keep);
+            }}
+          />
+        </p>
+      ) : null}
+    </form>
+  );
+}

@@ -34,7 +34,7 @@ export const JOURNEYS = [
 const PACKAGE_PATH = /^(packages\/[^/]+)\//u;
 const all = () => JOURNEYS.map((journey) => journey.id);
 
-const DOCS_ONLY =
+export const DOCS_ONLY =
   /^(docs\/|\.devcontainer\/|\.vscode\/|\.agents\/|\.claude\/|\.codex\/)|\.md$/u;
 
 export function selectJourneys(paths) {

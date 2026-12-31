@@ -28,7 +28,7 @@ KEY = "operations.test_email.send"
 RECIPIENT = "someone@example.com"
 URL = f"/api/v1/utils/test-email/?email_to={RECIPIENT}"
 
-pytestmark = pytest.mark.usefixtures("encryption_keys")
+pytestmark = pytest.mark.usefixtures("encryption_keys", "production_delivery")
 
 
 @pytest.fixture(autouse=True)

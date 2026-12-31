@@ -72,6 +72,18 @@ for (const [name, component] of [
   });
 }
 
+it("gives the desk page one main heading and no link back to itself", async () => {
+  vi.mocked(fetchPublishedContent).mockResolvedValue({
+    status: "ok",
+    articles: [],
+  });
+  render(await GmsNews());
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+    "From the Desk"
+  );
+  expect(screen.queryByRole("link", { name: "All updates" })).toBeNull();
+});
+
 it("lets Latest visitors copy the article link when native sharing is unavailable", async () => {
   const writeText = vi.fn().mockResolvedValue(undefined);
   vi.stubGlobal("navigator", { clipboard: { writeText } });

@@ -58,7 +58,7 @@ const featureCollectionSchema = z.object({
 export type AlertFeature = z.infer<typeof alertFeatureSchema>;
 export type AlertFeatures = z.infer<typeof featureCollectionSchema>;
 
-/** Active public alerts (all statuses; only Actual alerts are served). */
+/** Published alerts that are not over, also those that start later; Actual only. */
 export const fetchActive = cache(
   (): Promise<FeedResult<CapAlertPublicView[]>> =>
     client

@@ -40,6 +40,12 @@ it("builds a complete METAR line with the UTC time group", () => {
   expect(metarFromCoded("2023-03-30T06:30:00.000Z", row)).toContain("300630Z");
 });
 
+it("marks the METAR of a corrected hour", () => {
+  expect(metarFromCoded("2023-03-30T12:00:00.000Z", row, true)).toBe(
+    "METAR COR TGPY 301200Z 07015KT 9999 FEW018 28/21 Q1016="
+  );
+});
+
 it("shows missing data as placeholders, never as calm or Q1000", () => {
   expect(windGroup({})).toBe("/////KT");
   expect(pressureGroup("")).toBe("Q////");
@@ -60,6 +66,17 @@ it("reports calm, variable, north and m/s wind", () => {
 it("adds a gust only when it exceeds the mean by 10 kt", () => {
   expect(wind("09", "12", "4", "22")).toBe("09012G22KT");
   expect(wind("09", "12", "4", "18")).toBe("09012KT");
+  expect(wind("99", "15", "4", "26")).toBe("VRB15G26KT");
+  expect(wind("99", "15", "4", "24")).toBe("VRB15KT");
+  expect(wind("99", "05", " 1 ", "10")).toBe("VRB10KT");
+  expect(wind("99", "05", "1", "11")).toBe("VRB10G21KT");
+});
+
+it("uses the server's wind groups for calm and three-digit speeds", () => {
+  expect(wind("00", "00", "4", "26")).toBe("00000KT");
+  expect(wind("99", "00")).toBe("00000KT");
+  expect(wind("09", "100", "4", "110")).toBe("090100G110KT");
+  expect(wind("99", "100", "4", "110")).toBe("VRB100G110KT");
 });
 
 it("maps visibility code table 4377 to METAR metres", () => {

@@ -17,10 +17,10 @@ export default function HistoryPage() {
         description="How meteorological observation and forecasting developed in Grenada."
         title="Our history"
       />
-      <PlaceholderNotice product="The dated milestones on this page" />
+      <PlaceholderNotice product="The dated milestones" />
       <PageSection heading="Milestones">
         <InfoTable
-          caption="Dates to be confirmed with the Grenada Meteorological Service before publication"
+          caption="Milestones in outline"
           headers={["Period", "Development"]}
           rows={[
             [
@@ -43,6 +43,20 @@ export default function HistoryPage() {
               "Digital era",
               "Automatic weather stations, digital product issue and machine-readable warning dissemination",
             ],
+            [
+              "October 2026",
+              <>
+                Grenada becomes the 194th Member of the World Meteorological
+                Organization (
+                <a
+                  className="text-gm-blue-ink underline"
+                  href="https://wmo.int/media/news/wmo-welcomes-grenada-194th-member"
+                >
+                  WMO announcement
+                </a>
+                )
+              </>,
+            ],
           ]}
         />
       </PageSection>
@@ -51,7 +65,7 @@ export default function HistoryPage() {
           paragraphs={[
             "Hurricane Janet in 1955 struck Grenada directly and remains one of the most severe events in the island's record.",
             "Hurricane Ivan in September 2004 caused catastrophic damage across Grenada, destroying or damaging the large majority of housing stock and devastating the nutmeg industry. It reshaped how the country thinks about warning lead time, building standards and recovery.",
-            "Hurricane Beryl in July 2024 passed close to the tri-island state as an exceptionally early major hurricane, causing severe damage on Carriacou and Petite Martinique.",
+            "Hurricane Beryl made landfall on Carriacou on 1 July 2024 as a Category 4 hurricane, exceptionally early in the season, and devastated Carriacou and Petite Martinique.",
             "Each of these events changed what the service is expected to deliver — not only the accuracy of a forecast, but how clearly the consequence is communicated and how early it reaches people.",
           ]}
         />
@@ -59,7 +73,7 @@ export default function HistoryPage() {
       <PageSection heading="A note on this page">
         <Prose
           paragraphs={[
-            "The Grenada Meteorological Service holds the authoritative account of its own history. The milestones above are a working outline and will be replaced with confirmed dates and detail from the service's records.",
+            "The Grenada Meteorological Service holds the authoritative account of its own history. The milestones above are an outline; confirmed dates and detail will be added from the service's records.",
           ]}
         />
       </PageSection>

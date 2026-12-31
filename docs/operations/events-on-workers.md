@@ -65,7 +65,7 @@ Secrets and variables the Worker reads (names match `docs/env.md`):
 
 ## Deploy
 
-Staging deploys when the `staging` branch moves. Production deploys only for a published release on a `v*` tag, behind the `production` environment's reviewer. Manual run: Actions, "Deploy Events to Cloudflare Workers", from `staging` or a `v*` tag.
+Staging deploys when the `staging` branch moves. Production deploys only from a `v*` tag, behind the `production` environment's reviewer: a published release deploys it from the `Production Pipeline` run, under that run's one approval, and a manual run asks for its own. Manual run: Actions, "Deploy Events to Cloudflare Workers", from `staging` or a `v*` tag.
 
 From a laptop (no custom domain is touched):
 

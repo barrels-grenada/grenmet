@@ -142,3 +142,79 @@ describe("rainBetween with coarse steps", () => {
     ).toBeNull();
   });
 });
+
+describe("msToKnots at rounding edges", () => {
+  it.each([
+    // [m/s, knots]: 1 m/s is 1.943844 kt.
+    [0.25, 0],
+    [0.26, 1],
+    [17.2, 33],
+    [17.3, 34],
+    [24.4, 47],
+    [24.5, 48],
+    [32.6, 63],
+    [33, 64],
+  ])("%f m/s reads %i kt", (ms, knots) => {
+    expect(msToKnots(ms)).toBe(knots);
+  });
+});
+
+describe("summariseRun with zero, missing and old values", () => {
+  it("keeps a measured zero as zero", () => {
+    const r = run(3);
+    r.wind_speed_ms = [0, 0, 0];
+    r.wind_gust_ms = [0, 0, 0];
+    r.wind_direction_deg = [0, 0, 0];
+    r.temperature_c = [0, 0, 0];
+    r.precipitation_mm = [0, 0, 0];
+    const s = summariseRun(r, T0);
+    expect(s.start).toEqual({
+      directionDeg: 0,
+      gustKt: 0,
+      temperatureC: 0,
+      time: T0,
+      windKt: 0,
+    });
+    expect(s.peak).toEqual({ kt: 0, time: T0 });
+    expect(s.rainMm).toBe(0);
+  });
+
+  it("does not invent a gust from the wind, or a wind from the gust", () => {
+    const r = run(2);
+    r.wind_gust_ms = [null, 8];
+    r.wind_speed_ms = [7, null];
+    const s = summariseRun(r, T0);
+    expect(s.hours.map((h) => [h.windKt, h.gustKt])).toEqual([
+      [14, null],
+      [null, 16],
+    ]);
+  });
+
+  it("does not borrow a later value for a step that has none", () => {
+    const r = run(3);
+    r.temperature_c = [null, 30, 30];
+    r.wind_direction_deg = [null, 90, 90];
+    const s = summariseRun(r, T0);
+    expect(s.start?.temperatureC).toBeNull();
+    expect(s.start?.directionDeg).toBeNull();
+  });
+
+  it("keeps a step in force for 6 hours and not a moment longer", () => {
+    // One step, then nothing until 12 h later.
+    const r = run(2);
+    r.valid_times = [T0, T0 + 12 * HOUR].map((t) => new Date(t).toISOString());
+    expect(summariseRun(r, T0 + 6 * HOUR).start?.time).toBe(T0);
+    expect(summariseRun(r, T0 + 6 * HOUR + 1).start?.time).toBe(T0 + 12 * HOUR);
+  });
+
+  it("gives Grenada hours across midnight and new year", () => {
+    const r = run(3);
+    r.valid_times = [
+      "2027-01-01T03:00:00Z",
+      "2027-01-01T04:00:00Z",
+      "2027-01-01T05:00:00Z",
+    ];
+    const s = summariseRun(r, Date.parse("2027-01-01T03:00:00Z"));
+    expect(s.hours.map((h) => h.hour)).toEqual(["23", "00", "01"]);
+  });
+});

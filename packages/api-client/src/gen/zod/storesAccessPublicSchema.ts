@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { budgetStepSchema } from "./budgetStepSchema.js";
 
 /**
  * StoresAccessPublic
@@ -34,4 +35,29 @@ export const storesAccessPublicSchema = z.object({
    * Can Manage
    */
   can_manage: z.boolean(),
+  /**
+   * Can Read Budget Requests
+   */
+  can_read_budget_requests: z.boolean().optional().default(false),
+  /**
+   * Can Write Budget Requests
+   */
+  can_write_budget_requests: z.boolean().optional().default(false),
+  /**
+   * Budget Steps Held
+   * Approval steps of a budget request the caller may sign for at least one department
+   */
+  budget_steps_held: z.array(budgetStepSchema).optional(),
+  /**
+   * Is Budget Deputy
+   */
+  is_budget_deputy: z.boolean().optional().default(false),
+  /**
+   * Can Receive Budget Requests
+   */
+  can_receive_budget_requests: z.boolean().optional().default(false),
+  /**
+   * Can Manage Budget Deputy
+   */
+  can_manage_budget_deputy: z.boolean().optional().default(false),
 });

@@ -38,17 +38,29 @@ export function isDeleteConfirmed(typed: string): boolean {
 
 /** What is removed when the account is deleted (ADR-0058 section 7). */
 export const REMOVED = [
-  "Your name, email address, phone number and photo. Your account is closed and cannot be signed in to again.",
-  "Every sign-in on every device, your password, two-step sign-in and recovery codes, and Google sign-in.",
+  "Your name, email address, phone number, address, date of birth and photo on this account. It is closed and cannot be signed in to again.",
+  "Every sign-in on every device, your password, passkeys, two-step sign-in and recovery codes, and Google sign-in.",
   "Your roles, app access and organisation memberships. Invitations sent to you are withdrawn.",
-  "Your notifications and notification preferences, and any mailing list you joined.",
-  "Open reward redemption codes.",
+  "Your notifications and notification preferences, your name in the notices that colleagues got about your requests, and any mailing list you joined.",
+  "Your Events profile, the events you saved or said you would go to, and the text of your messages.",
+  "Your name on leaderboards, and open reward redemption codes.",
+  "The signature you saved for work forms. Forms you already signed keep it, and keep what was written in them, such as a phone number or address on a leave or permit form.",
 ] as const;
 
-/** What is kept, and why. */
+/**
+ * What is kept, and why. This names every place that keeps something: the API's own list
+ * of these places is held against these sentences (`test_deletion_page_words.py`).
+ */
 export const KEPT = [
   "An anonymous record that the account existed, so bookings, tickets, rewards and the audit trail stay consistent. It carries no name, email or phone number.",
-  "Each business you booked or bought from keeps its own record of you, no longer linked to your account, unless you ask below for those records to be erased too.",
+  "Each business you booked or bought from keeps its own record of you, no longer linked to your account, unless you ask below for those records to be erased too. A business you worked for keeps your name in its own list of staff.",
   "A record that you agreed to our Terms and Privacy Notice: which version, and when. It is linked only to the anonymous account record, carries no name, email or phone number, and is our proof of the agreement.",
-  "If you worked for an organisation on Barrels: employment, pay, leave and attendance records, which the law requires. Your date of birth and address are kept with them for six years after the employment ended; other contact details are removed.",
+  "If you worked for an organisation on Barrels: its employment, pay, leave, attendance, training, permit and document records, which the law or your employer requires. Your date of birth and the addresses in them are kept with them for six years after the employment ended; phone numbers and your roster name are removed. A parking permit keeps the name of whoever collected the decal, unless it is your name as on this account. Documents you confirmed at work keep your name, as proof that you were told.",
+  "What an organisation keeps in its own files and notes stays as it was written, also where it names you: an uploaded list such as a roster, a log entry, a report, a note from a check on who has access, or the reason typed for an invitation to manage Barrels itself.",
+  "Your name on what you wrote for the weather service: articles, also those that were not published, and older forecasts. Newer forecasts, and the entries you made in a log, no longer show who wrote them.",
+  "A message or a data request you sent through a contact form, with the name and address you typed, for 24 months.",
+  "A request you sent through a form on an organisation's website, such as an airport's, if the address you typed is not the confirmed address of this account. Also what was written about a found item that was handed over without a request, or not yet. Each is removed when the time that organisation keeps it has passed.",
+  "Your email address, if a mail to it came back or was reported as spam, so that we do not write to it again.",
+  "A report you made on Events about a person or an event, with the words you wrote. It stays so that the report can still be checked. An event you suggested stays without your name.",
+  "Copies that end by themselves: for a day in our record of recent requests; for up to 90 days in our list of sent mail, an address you used earlier and the subject of a mail to somebody else that names you; for 90 days an ended invitation to manage Barrels itself, with your address; and in our backups until each one expires.",
 ] as const;

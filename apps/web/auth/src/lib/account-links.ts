@@ -11,11 +11,14 @@ export const ACCOUNT_PAGE_PATHS = [
   "/delete-account",
   "/organisations",
   "/organisations/accept",
+  "/organisations/join",
   "/rewards",
   "/security",
   "/security/password",
   "/security/sessions",
   "/tickets",
+  "/welcome/work",
+  "/work",
 ] as const;
 
 export type AccountPagePath = (typeof ACCOUNT_PAGE_PATHS)[number];
@@ -69,6 +72,23 @@ export function accountPageUrl(
     env.ACCOUNT_APP_URL ??
     (env.NODE_ENV === "development" ? DEV_ACCOUNT_URL : undefined);
   return base ? new URL(path, base).toString() : null;
+}
+
+/**
+ * The same page for the account that is signed in here. It goes through the account
+ * app's own sign-in: that app keeps its own session, which can be of another person.
+ * Also when `account` is not known (null): the sign-in then finds out who it is.
+ */
+export function accountPageUrlFor(
+  account: string | null,
+  path: AccountPagePath
+): string | null {
+  const page = accountPageUrl(path);
+  if (!page) return null;
+  const start = new URL("/auth/start", page);
+  start.searchParams.set("returnTo", path);
+  if (account) start.searchParams.set("account", account);
+  return start.toString();
 }
 
 /** A link to a moved page. Without a known host it points at auth's home, which only links back. */

@@ -58,6 +58,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from src import outbox
 from src.domain_manifest import Domain, resolve_function
+from src.module_layers import REMOVED_PRODUCTS
 from src.orm import Base
 from src.utils.datetime import utc_now
 
@@ -168,6 +169,9 @@ class EventCatalogue:
             for consumer in domain.consumes:
                 declared = events.get(consumer.event)
                 if declared is None:
+                    # A product taken out on purpose publishes nothing (#2873).
+                    if consumer.event.split(".", 1)[0] in REMOVED_PRODUCTS:
+                        continue
                     raise EventCatalogueError(
                         f"{domain.name} consumes {consumer.event!r}, which no "
                         "module declares"

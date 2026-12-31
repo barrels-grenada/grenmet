@@ -10,8 +10,9 @@ restorable; it skips incomplete sets and accepts an older migration revision
 (issue #1416).
 
 Reads backups only. It never connects to a live database, keeps the restored data
-in a tmpfs-backed container, prints table names and row counts but never row
-contents, and always removes the container and the downloaded dumps.
+in a tmpfs-backed container with no network and fixed memory, CPU and process limits,
+prints table names and row counts but never row contents, and always removes the
+container and the downloaded dumps. It fails if one of them cannot be removed.
 
 With --api-check it also starts the release's API image against the restored
 databases on an internal Docker network (no route to any other service), requires
@@ -20,6 +21,7 @@ the health check and a few authenticated reads to pass, and removes it again.
 
 import argparse
 import base64
+import builtins
 import datetime
 import email.utils
 import json
@@ -27,18 +29,82 @@ import os
 import re
 import resource
 import secrets
+import selectors
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
 import time
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 
 DB_NAME = re.compile(r"[a-zA-Z_][a-zA-Z0-9_]*")
 VERSION_TABLE = re.compile(r"(?:[a-z0-9_]+_)?alembic_version")
-REVISION = re.compile(r"[0-9A-Za-z_]+")
+REVISION = re.compile(r"[0-9A-Za-z_]{1,64}")
+WORK_DIRECTORY_PREFIX = "restore-drill-"
+WORK_DIRECTORY_NAME = re.compile(WORK_DIRECTORY_PREFIX + r"[a-z0-9_]{8}")
+TABLE = re.compile(r"[0-9A-Za-z_]+\.[0-9A-Za-z_]+")
+# Lines of ``pg_restore --list --create``, such as "9; 1262 5 DATABASE - app app_user" and
+# "8; 1259 7 TABLE public staff app_user": the number of the catalogue (0 for none), the
+# kind, the schema, the name and the owner. The list quotes nothing, so a space in a name
+# or an owner could hide who the owner is. A line that fits none of these is refused.
+LISTED_DATABASE = re.compile(r"\d+; 1262 \d+ DATABASE - \S+ ([0-9A-Za-z_]+)")
+LISTED_OBJECT = re.compile(
+    r"\d+; [1-9]\d* \d+ "
+    r"(?:(AGGREGATE|FUNCTION|PROCEDURE) (\S+) ([^\s()]+\([^()]*\))"
+    r"|(COLLATION|DOMAIN|FOREIGN TABLE|MATERIALIZED VIEW|OPERATOR(?: CLASS| FAMILY)?"
+    r"|PUBLICATION|SCHEMA|SEQUENCE|STATISTICS|TABLE|TYPE|VIEW) (\S+) (\S+))"
+    r" ([0-9A-Za-z_]+)"
+)
+# These have no owner of their own: the list gives the owner of their table or
+# publication, or the login whose later objects a default privilege is about.
+LISTED_PART = re.compile(
+    r"\d+; [1-9]\d* \d+ (?:(?:CHECK |FK )?CONSTRAINT|DEFAULT|DEFAULT ACL|INDEX|POLICY"
+    r"|PUBLICATION TABLE|PUBLICATION TABLES IN SCHEMA|RULE|TRIGGER) .+"
+)
+# The list leaves the owner of these empty.
+LISTED_WITHOUT_OWNER = re.compile(
+    r"\d+; [1-9]\d* \d+ (?:EXTENSION - \S+|CAST - CAST \([^()]+\)) "
+)
+# These are in no catalogue: they say something about an object that has its own line.
+LISTED_NOTE = re.compile(
+    r"\d+; 0 \d+ (?:ACL|COMMENT|DATABASE PROPERTIES|INDEX ATTACH|MATERIALIZED VIEW DATA"
+    r"|ROW SECURITY|SEQUENCE OWNED BY|SEQUENCE SET|TABLE ATTACH|TABLE DATA) .+"
+)
+LISTED_LINES = (LISTED_DATABASE, LISTED_OBJECT, LISTED_PART, LISTED_WITHOUT_OWNER)
+LISTED_LINES += (LISTED_NOTE, re.compile(r"(?:;.*)?"))
+# The owner of the schema "public" since PostgreSQL 15. Whoever owns the database is a
+# member of it, and so may change what it owns.
+DATABASE_OWNER_ROLE = "pg_database_owner"
+PLAIN_NAME = re.compile(r"[0-9A-Za-z_]+")
+# What the log may repeat of an API container that stopped: a kind of error from this
+# list, and a setting that the deploy file, which is public, names as well.
+ERROR_KINDS = {
+    name
+    for name, kind in vars(builtins).items()
+    if isinstance(kind, type) and issubclass(kind, Exception)
+} | {
+    "ArgumentError",  # SQLAlchemy and psycopg
+    "DataError",
+    "DatabaseError",
+    "IntegrityError",
+    "InterfaceError",
+    "InternalError",
+    "NotSupportedError",
+    "OperationalError",
+    "ProgrammingError",
+    "CommandError",  # Alembic
+    "SettingsError",  # Pydantic
+    "ValidationError",
+    "StartupSecretsError",  # the API's own check of its secrets
+}
+SETTING = re.compile(r"\b[A-Z][A-Z0-9_]{3,}\b")
+DEPLOY_FILE = (
+    Path(__file__).resolve().parents[2] / "infra/docker/docker-compose.deploy.yml"
+)
 DEFAULT_MAX_SECONDS = 2 * 60 * 60
 DEFAULT_MAX_AGE_HOURS = 24
 MIB = 1024 * 1024
@@ -48,6 +114,17 @@ MAX_MARKER_BYTES = MIB  # a real marker is under 2 KB
 MAX_DATABASES = 50  # there are seven
 # Choosing and downloading the backup takes seconds; it runs on the production host.
 DOWNLOAD_SECONDS = 15 * 60
+# From starting the database to the last check; the real one takes a minute or two.
+RESTORE_SECONDS = 30 * 60
+# Each container ends itself after this, even when the drill was killed.
+CONTAINER_SECONDS = RESTORE_SECONDS + 5 * 60
+CLEANUP_SECONDS = 60  # for each container or network
+STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT)
+# The drill holds a command's output in memory. The longest real one, the list of every
+# kept dump, is about 30 KB.
+MAX_OUTPUT_BYTES = 4 * MIB
+# On everything the drill creates in Docker, so a job can find what its drill left.
+DRILL_LABEL = f"gd.barrels.restore-drill={os.environ.get('GITHUB_RUN_ID') or 'local'}"
 # Payload CMS tracks its own migrations; it has no Alembic version table.
 DEFAULT_NON_ALEMBIC = "cms"
 # The scheduled production backup (backup-database.yml) writes one dump per database
@@ -71,9 +148,23 @@ ENCRYPTED_SINCE = datetime.datetime(2026, 12, 14, tzinfo=datetime.UTC)
 PICKS = ("newest", "oldest")
 # Optional API check (--api-check, ADR-0021 step 4).
 DEFAULT_API_TIMEOUT = 300
+DEFAULT_MAX_REVISION_SECONDS = 30
+REHEARSAL_IMAGE = re.compile(r"[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}")
+REHEARSAL_MEMORY = "768m"
 API_PORT = 8000
 API_PYTHON = "/app/.venv/bin/python"
 DEFAULT_MAIN_DATABASE = "app_prod"
+# The scheduled drill runs on the production host, so its database gets a share of that
+# host and no more. The in-memory disk counts towards the memory. The numbers are worked
+# out in docs/operations/restore-drill.md, "Database limits".
+DEFAULT_TMPFS_SIZE = "768m"
+DEFAULT_MEMORY = "1g"
+DATABASE_CPUS = "1"
+DATABASE_PIDS = "100"
+# The API check's container, on top of the database.
+API_MEMORY = "1g"  # as the deploy file gives it
+API_CPUS = "0.5"
+API_PIDS = "100"
 # The only images the drill may run: the core PostgreSQL 18 and PostGIS 18 images the
 # repo already pins by digest (ci-api.yml, ci-web.yml, docker-compose*.yml). Keep in
 # step with the options of postgres_image in .github/workflows/restore-drill.yml.
@@ -83,6 +174,26 @@ ALLOWED_POSTGRES_IMAGES = frozenset(
         DEFAULT_IMAGE,
         "postgis/postgis:18-3.7@sha256:c5d1ba4292ff7b4471ff41cd515c677633797b72cdd2a7bb691cadaab91f1a1f",
     }
+)
+# A rehearsal runs on what production runs: the reviewed 17 image of
+# restore-live-rehearsal.sh, until the upgrade (docs/operations/postgres-18-upgrade.md).
+# Only a rehearsal may use it. 17 cannot read a dump of 18, so a forgotten change stops
+# the rehearsal and never passes it.
+REHEARSAL_POSTGRES_IMAGE = "postgres:17@sha256:67f41722b7a8cbdb868a44a4995c846eddfdc2973bccb291ce937dce88ad5675"
+
+# The rows of every table, counted one by one. A partitioned table counts its partitions.
+EXACT_COUNTS_SQL = """
+SELECT n.nspname || '.' || c.relname,
+  (xpath('/row/c/text()', query_to_xml(
+    format('SELECT count(*) AS c FROM %I.%I', n.nspname, c.relname), false, true, ''
+  )))[1]::text
+FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE c.relkind IN ('r', 'p') AND n.nspname <> 'information_schema'
+  AND n.nspname !~ '^pg_'
+"""
+# The ordinary drill only asks whether the tables are there and filled: an estimate does.
+ESTIMATES_SQL = (
+    "SELECT schemaname || '.' || relname, n_live_tup FROM pg_stat_user_tables"
 )
 
 # The API's variable for each separate-database domain (docker-compose.deploy.yml)
@@ -94,6 +205,78 @@ API_DATABASE_VARIABLES = {
     "JANITORIAL_DATABASE_URL": "janitorial",
     "TRANSPORT_DATABASE_URL": "transport",
 }
+# In prestart.sh order. The main database takes its name from --main-database.
+HISTORIES = {
+    "main": (None, "alembic.ini", "alembic_version"),
+    **{
+        name: (name, f"src/{name}/alembic.ini", f"{name}_alembic_version")
+        for name in API_DATABASE_VARIABLES.values()
+    },
+}
+
+REHEARSAL_PLAN_SCRIPT = """
+import json, os
+from alembic.config import Config
+from alembic.script import ScriptDirectory
+from alembic.util import CommandError
+
+plan = {}
+for name, (ini, start) in json.loads(os.environ["DRILL_HISTORIES"]).items():
+    scripts = ScriptDirectory.from_config(Config(ini))
+    heads = scripts.get_heads()
+    try:
+        revision = scripts.get_revision(start)
+        known = revision is not None and revision.revision == start
+    except CommandError:
+        known = False
+    pending = []
+    if known and len(heads) == 1:
+        # Like Alembic upgrade, include branches that meet above the start.
+        steps = scripts.iterate_revisions(heads[0], start, implicit_base=True)
+        pending = [step.revision for step in steps]
+        pending.reverse()
+    plan[name] = dict(heads=heads, known=known, pending=pending)
+print(json.dumps(plan))
+"""
+
+REHEARSAL_RUN_SCRIPT = """
+import json, sys, time
+from alembic import command
+from alembic.config import Config
+from alembic.runtime.environment import EnvironmentContext
+from sqlalchemy.exc import DBAPIError
+
+applied = []
+configure = EnvironmentContext.configure
+
+def timed_configure(self, *args, **kwargs):
+    global last
+    last = time.monotonic()
+
+    def record(*, step, **kw):
+        global last
+        now = time.monotonic()
+        applied.append([step.up_revision_id, now - last])
+        last = now
+
+    callbacks = kwargs.get("on_version_apply") or ()
+    if callable(callbacks):
+        callbacks = (callbacks,)
+    kwargs["on_version_apply"] = (*callbacks, record)
+    return configure(self, *args, **kwargs)
+
+EnvironmentContext.configure = timed_configure
+error = None
+try:
+    command.upgrade(Config(sys.argv[1]), "head")
+    if applied:
+        applied[-1][1] += time.monotonic() - last
+except Exception as exc:
+    cause = exc.orig if isinstance(exc, DBAPIError) else exc
+    error = dict(kind=type(cause).__name__, sqlstate=getattr(cause, "sqlstate", None))
+print(json.dumps(dict(applied=applied, error=error)))
+"""
+
 # Read-only GET endpoints from apps/api/fastapi/openapi.json: the current user (main
 # database) and one list from each of the events, eregister and wxwatch databases.
 # Each asks for one row. Events staff routes need an Events role that a superuser
@@ -150,18 +333,183 @@ DAILY_REQUIRED = (
 )
 
 
-def run(args, **kwargs):
-    return subprocess.run(args, check=True, **kwargs)
+def run(args, *, check=True, capture_output=False, text=False, **kwargs):
+    """``subprocess.run``, but captured output cannot outgrow ``MAX_OUTPUT_BYTES``."""
+    if not capture_output:
+        return subprocess.run(args, check=check, **kwargs)
+    pipe = subprocess.PIPE
+    with subprocess.Popen(args, stdout=pipe, stderr=pipe, **kwargs) as process:
+        output = {process.stdout: bytearray(), process.stderr: bytearray()}
+        try:
+            read_output(process, output)
+            process.wait()
+        except BaseException:  # the time limit too: never leave the command running
+            process.kill()
+            raise
+    stdout, stderr = (o.decode() if text else bytes(o) for o in output.values())
+    result = subprocess.CompletedProcess(args, process.returncode, stdout, stderr)
+    if check:
+        result.check_returncode()
+    return result
 
 
-def start_time_limit(seconds, task):
+def read_output(process, output):
+    """Fill ``output`` ({pipe: bytearray}) until the command closes both pipes."""
+    with selectors.DefaultSelector() as pipes:
+        for pipe in output:
+            pipes.register(pipe, selectors.EVENT_READ)
+        while pipes.get_map():
+            for ready, _ in pipes.select():
+                chunk = os.read(ready.fd, 64 * 1024)
+                output[ready.fileobj] += chunk
+                if not chunk:
+                    pipes.unregister(ready.fileobj)
+            if sum(len(part) for part in output.values()) > MAX_OUTPUT_BYTES:
+                raise RuntimeError(
+                    f"{Path(process.args[0]).name} wrote more than "
+                    f"{MAX_OUTPUT_BYTES // MIB} MiB of output"
+                )
+
+
+class StopNow(RuntimeError):
+    """A time limit or a signal: nothing may come between this and the cleanup."""
+
+
+def _raise_stop(reason):
+    raise StopNow(reason)
+
+
+def start_time_limit(seconds, task, stop=_raise_stop):
     """Stop the drill if ``task`` is not done in time; ``signal.alarm(0)`` ends it."""
 
-    def stop(_signal, _frame):
-        raise TimeoutError(f"{task} took longer than {seconds // 60} minutes")
+    def expired(_signal, _frame):
+        stop(f"{task} took longer than {seconds // 60} minutes")
 
-    signal.signal(signal.SIGALRM, stop)
+    signal.signal(signal.SIGALRM, expired)
     signal.alarm(seconds)
+
+
+def clean_up_when_stopped(stop=_raise_stop):
+    """A cancelled drill still cleans up: raise, instead of ending on the spot."""
+
+    def interrupted(number, _frame):
+        stop(f"stopped by {signal.Signals(number).name}")
+
+    for number in STOP_SIGNALS:
+        # `nohup` ignores SIGHUP, so that the drill outlives a closed terminal.
+        if number != signal.SIGHUP or signal.getsignal(number) != signal.SIG_IGN:
+            signal.signal(number, interrupted)
+
+
+def remove(removal, listing, name):
+    """Remove a container or network. Returns [a problem] when it is still there."""
+    deadline = time.monotonic() + CLEANUP_SECONDS
+    while (left := deadline - time.monotonic()) > 0:
+        try:
+            # Its exit code is no answer: Docker may be removing the container by itself.
+            subprocess.run(
+                ["docker", *removal, name],
+                check=False,
+                timeout=left,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            found = subprocess.run(
+                ["docker", *listing, "--quiet", "--filter", f"name={name}"],
+                check=True,
+                timeout=left,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+            )
+            if not found.stdout.strip():
+                return []
+        except (OSError, subprocess.SubprocessError):  # fmt: skip
+            pass
+        time.sleep(1)
+    problem = (
+        f"{name} was not removed. Remove it by hand: docker {' '.join(removal)} {name}"
+    )
+    try:
+        print(problem, file=sys.stderr)
+    except (OSError, ValueError):  # fmt: skip
+        pass  # The terminal is gone: the rest must still be removed.
+    return [problem]
+
+
+def warn_about_other_work_directories(work):
+    """Count other same-user drill directories without opening them."""
+    count = 0
+    owner = os.geteuid()
+    try:
+        with os.scandir(work.parent) as siblings:
+            for entry in siblings:
+                if entry.name == work.name or not WORK_DIRECTORY_NAME.fullmatch(
+                    entry.name
+                ):
+                    continue
+                try:
+                    metadata = entry.stat(follow_symlinks=False)
+                except OSError:
+                    continue
+                if stat.S_ISDIR(metadata.st_mode) and metadata.st_uid == owner:
+                    count += 1
+        if count:
+            print(
+                f"Found {count} possible leftover restore drill work directories. "
+                "Check whether another drill is active before cleanup.",
+                file=sys.stderr,
+            )
+    except (OSError, ValueError):  # fmt: skip
+        pass  # Directory inspection and warning output are best-effort.
+
+
+def remove_container(name):
+    # -v also removes an anonymous volume, so no restored data is left on the runner.
+    return remove(["rm", "-f", "-v"], ["ps", "--all"], name)
+
+
+DRILL_ERRORS = (
+    OSError,
+    ValueError,
+    KeyError,
+    AttributeError,
+    TypeError,
+    RuntimeError,
+    subprocess.SubprocessError,
+)
+
+
+@contextmanager
+def cleanup_step(problems, action):
+    try:
+        yield
+    except DRILL_ERRORS as error:
+        problems.append(f"{action}: {describe(error)}")
+
+
+def clean_up(work, postgres, api):
+    """Remove all that the drill made. Returns the problems."""
+    problems = []
+    with cleanup_step(problems, "could not disarm the drill time limit"):
+        signal.alarm(0)
+    # The decrypted dumps before anything that waits for Docker.
+    with cleanup_step(problems, "could not remove the downloaded dumps"):
+        shutil.rmtree(work, ignore_errors=True)
+        try:
+            work.stat()
+        except FileNotFoundError:
+            pass
+        else:
+            problems.append(f"the downloaded dumps are still in {work}")
+    if api:
+        with cleanup_step(problems, "could not remove the API container"):
+            problems += api.stop()
+    with cleanup_step(problems, "could not remove the database container"):
+        problems += postgres.stop()
+    if api:
+        with cleanup_step(problems, "could not remove the drill network"):
+            problems += api.remove_network()
+    return problems
 
 
 class NoCompleteSet(ValueError):
@@ -548,6 +896,7 @@ def render_summary(
     problems,
     api_checks=None,
     backup=None,
+    rehearsal=None,
 ):
     """``api_checks`` is None when --api-check was off, else a list of
     ``{"name", "status": "pass"|"fail"|"skipped", "detail"}`` (paths and codes only).
@@ -557,7 +906,10 @@ def render_summary(
     # Nothing restored (encrypted backups, no key): never headline that as a pass.
     headline = (
         "ENCRYPTED, NOT RESTORED"
-        if verdict == "PASSED" and backup and backup.get("encrypted_only") and not results
+        if verdict == "PASSED"
+        and backup
+        and backup.get("encrypted_only")
+        and not results
         else verdict
     )
     lines = [
@@ -592,6 +944,8 @@ def render_summary(
         lines.append(
             f"| {name} | {info['tables']} | {info['rows']} | {info['revision'] or 'none'} |"
         )
+    if rehearsal is not None:
+        lines += rehearsal_lines(rehearsal)
     if total > max_seconds:
         problems = [*problems, f"total time {total:.0f}s exceeded {max_seconds}s"]
     if problems:
@@ -603,6 +957,8 @@ def describe(error):
     """A log-safe description: tool output and arguments can quote data or secrets."""
     if isinstance(error, subprocess.CalledProcessError):
         return f"{Path(str(error.cmd[0])).name} exited with {error.returncode}"
+    if isinstance(error, subprocess.TimeoutExpired):
+        return "command timed out"
     return f"{type(error).__name__}: {error}"
 
 
@@ -795,12 +1151,30 @@ class Source:
         )
 
 
+def listed_name(kind, schema, name):
+    """How the log names an object of a dump list. The names come from the backup, so
+    only plain ones are repeated, and a function without its arguments."""
+    if kind in ("FUNCTION", "PROCEDURE", "AGGREGATE"):
+        name = name.partition("(")[0]
+    # Schemas and a few others are in no schema: the list has "-" there.
+    parts = [name] if schema == "-" else [schema, name]
+    if not all(PLAIN_NAME.fullmatch(part) for part in parts):
+        return f"{kind.lower()} (not a plain name)"
+    return f"{kind.lower()} {'.'.join(parts)}"
+
+
 class ThrowawayPostgres:
-    def __init__(self, image, tmpfs_size):
+    def __init__(self, image, tmpfs_size, memory):
         self.name = f"restore-drill-{secrets.token_hex(4)}"
         self.image = image
         self.tmpfs_size = tmpfs_size
+        self.memory = memory
+        self.network = ["--network", "none"]  # every command goes through docker exec
         self.password = secrets.token_urlsafe(24)
+        # Database -> its ordinary owner, for a rehearsal (see restore).
+        self.owners = {}
+        self.owner_password = secrets.token_urlsafe(24)
+        self.created = False
 
     def data_mounts(self):
         """tmpfs mount for every path the image declares as a VOLUME.
@@ -811,7 +1185,7 @@ class ThrowawayPostgres:
         is in 18/docker below it), so one fixed path is wrong for one of them: restored
         production data would land on the runner's disk, or 18 would refuse to start.
         """
-        inspected = subprocess.run(
+        inspected = run(
             [
                 "docker",
                 "image",
@@ -864,6 +1238,8 @@ class ThrowawayPostgres:
             )
 
     def start(self):
+        mounts = self.data_mounts()
+        self.created = True
         run(
             [
                 "docker",
@@ -872,20 +1248,67 @@ class ThrowawayPostgres:
                 "--rm",
                 "--name",
                 self.name,
+                "--label",
+                DRILL_LABEL,
                 # Passed by name so the value stays out of the command line and of
                 # any CalledProcessError message.
                 "-e",
                 "POSTGRES_PASSWORD",
-                *self.data_mounts(),
+                *self.network,
+                "--memory",
+                self.memory,
+                "--memory-swap",  # the same value: no swap on top
+                self.memory,
+                "--cpus",
+                DATABASE_CPUS,
+                "--pids-limit",
+                DATABASE_PIDS,
+                "--ulimit",
+                "core=0:0",
+                "--security-opt",
+                "no-new-privileges",
+                # Nothing on the host's disk but a small log.
+                "--read-only",
+                "--tmpfs",
+                "/tmp:rw,size=16m",
+                "--tmpfs",
+                "/var/run/postgresql:rw,size=16m",
+                "--log-opt",
+                "max-size=10m",
+                "--log-opt",
+                "max-file=1",
+                *mounts,
+                # Its own time limit, for a drill that is killed before it can clean up.
+                "--entrypoint",
+                "timeout",
                 self.image,
+                "--kill-after=30",
+                str(CONTAINER_SECONDS),
+                "docker-entrypoint.sh",
+                "postgres",
+                "-c",
+                # The write-ahead log shares the data limit; the default would let it take
+                # 1 GB of it.
+                "max_wal_size=128MB",
             ],
             stdout=subprocess.DEVNULL,
             env={**os.environ, "POSTGRES_PASSWORD": self.password},
         )
         self.assert_memory_only()
         for _ in range(90):
-            ready = subprocess.run(
-                ["docker", "exec", self.name, "pg_isready", "-U", "postgres"],
+            # Over TCP: while the image sets itself up, a temporary server answers on the
+            # socket only and is stopped again before the real one starts.
+            ready = run(
+                [
+                    "docker",
+                    "exec",
+                    self.name,
+                    "pg_isready",
+                    "-h",
+                    "127.0.0.1",
+                    "-U",
+                    "postgres",
+                ],
                 capture_output=True,
                 check=False,
             )
@@ -894,7 +1317,7 @@ class ThrowawayPostgres:
             time.sleep(1)
         # The server log names the cause (bad data directory, out of memory);
         # it never contains the generated password.
-        logs = subprocess.run(
+        logs = run(
             ["docker", "logs", "--tail", "20", self.name],
             capture_output=True,
             text=True,
@@ -927,13 +1350,112 @@ class ThrowawayPostgres:
             text=True,
         ).stdout.splitlines()
 
-    def restore(self, database, dump):
+    def create_owner(self, database):
+        """The kind of login that infra/postgres/init-databases.sh makes: it owns its
+        database and has no other right."""
+        owner = f"{database}_owner"
         run(
-            ["docker", "exec", self.name, "createdb", "-U", "postgres", database],
+            [
+                "docker",
+                "exec",
+                "-i",
+                self.name,
+                "psql",
+                "-X",
+                "-q",
+                "-v",
+                "ON_ERROR_STOP=1",
+                "-U",
+                "postgres",
+                "-d",
+                "postgres",
+            ],
+            # Not an argument: the password stays out of the command line.
+            input=(
+                f'CREATE ROLE "{owner}" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE '
+                f"NOREPLICATION NOBYPASSRLS PASSWORD '{self.owner_password}';\n"
+            ).encode(),
             stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        self.owners[database] = owner
+        return owner
+
+    def check_owners(self, database, dump):
+        """Refuse a dump in which anything with an owner, such as a schema, table, type or
+        function, has another owner than the database. A restore gives everything to one
+        login, so a migration would pass here and be refused on live. A deploy demands that
+        the login that migrates a domain database owns it
+        (infra/postgres/init-databases.sh)."""
+        with Path(dump).open("rb") as source:
+            listed = run(
+                [
+                    "docker",
+                    "exec",
+                    "-i",
+                    self.name,
+                    "pg_restore",
+                    "--list",
+                    "--create",  # the database itself, with its owner
+                ],
+                stdin=source,
+                capture_output=True,
+                check=False,
+            )
+        if listed.returncode:
+            raise RuntimeError(
+                f"pg_restore --list failed for {database} (exit {listed.returncode})"
+            )
+        # Not splitlines(): a name may hold what Python also takes for the end of a line.
+        lines = listed.stdout.decode(errors="replace").split("\n")
+        owners = [m[1] for line in lines if (m := LISTED_DATABASE.fullmatch(line))]
+        if len(owners) != 1:
+            raise ValueError(f"{database}: the dump does not name one database owner")
+        unread = sum(
+            not any(known.fullmatch(line) for known in LISTED_LINES) for line in lines
+        )
+        if unread:
+            # The lines come from the backup, so the log gives only their number.
+            raise ValueError(
+                f"{database}: the owner cannot be read from {unread} lines of the "
+                "dump's list"
+            )
+        others = [
+            (m[1] or m[4], m[2] or m[5], m[3] or m[6])
+            for line in lines
+            if (m := LISTED_OBJECT.fullmatch(line))
+            and m[7] not in (owners[0], DATABASE_OWNER_ROLE)
+        ]
+        if others:
+            names = [listed_name(*other) for other in others]
+            more = f" and {len(names) - 10} more" if len(names) > 10 else ""
+            raise ValueError(
+                f"{database}: not owned by the login that migrates it: "
+                + ", ".join(names[:10])
+                + more
+            )
+
+    def restore(self, database, dump, *, ordinary_owner=False):
+        """Restore as the administrator, or as an ordinary owner made for this database:
+        its tables then belong to that owner, and its migrations run with that login."""
+        user = self.create_owner(database) if ordinary_owner else "postgres"
+        run(
+            [
+                "docker",
+                "exec",
+                self.name,
+                "createdb",
+                "-U",
+                "postgres",
+                "-O",
+                user,
+                database,
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
         )
         with Path(dump).open("rb") as source:
-            result = subprocess.run(
+            result = run(
                 [
                     "docker",
                     "exec",
@@ -941,7 +1463,7 @@ class ThrowawayPostgres:
                     self.name,
                     "pg_restore",
                     "-U",
-                    "postgres",
+                    user,
                     "--no-owner",
                     "--no-privileges",
                     "--exit-on-error",
@@ -953,12 +1475,17 @@ class ThrowawayPostgres:
                 check=False,
             )
         if result.returncode:
-            # pg_restore errors can quote data; report only that it failed.
+            # pg_restore errors can quote data; report only that it failed, and whether
+            # the restored data outgrew its limit.
+            full = b"No space left on device" in result.stderr
             raise RuntimeError(
                 f"pg_restore failed for {database} (exit {result.returncode})"
+                + (": the data is over --tmpfs-size" if full else "")
             )
 
-    def inspect(self, database):
+    def inspect(self, database, *, rehearsal=False):
+        """Row counts, version table and revision. For a rehearsal the counts are exact
+        and there is exactly one revision."""
         self.psql(database, "ANALYZE")
         version_tables = self.psql(
             database,
@@ -967,18 +1494,24 @@ class ThrowawayPostgres:
         )
         counts = {}
         for line in self.psql(
-            database,
-            "SELECT schemaname || '.' || relname, n_live_tup FROM pg_stat_user_tables",
+            database, EXACT_COUNTS_SQL if rehearsal else ESTIMATES_SQL
         ):
-            table, rows = line.rsplit("|", 1)
+            table, _, rows = line.rpartition("|")
+            # Both go into the log or the result file, and the names come from the
+            # backup.
+            if not (TABLE.fullmatch(table) and rows.isascii() and rows.isdigit()):
+                raise ValueError(
+                    f"{database} has a table without a plain name or row count"
+                )
             counts[table] = int(rows)
         version_table = version_table_of(version_tables)
         revision = None
         if version_table:
-            revision = (
-                self.psql(database, f"SELECT version_num FROM public.{version_table}")
-                or [None]
-            )[0]
+            sql = f"SELECT version_num FROM public.{version_table}"
+            revisions = self.psql(database, sql)
+            if rehearsal and len(revisions) != 1:
+                raise ValueError(f"{database}: expected one migration revision")
+            revision = (revisions or [None])[0]
         if revision and not REVISION.fullmatch(revision):
             raise ValueError(
                 f"{database} has a migration revision that is not a plain name"
@@ -986,10 +1519,7 @@ class ThrowawayPostgres:
         return counts, version_table, revision
 
     def stop(self):
-        # -v also removes an anonymous volume, so no restored data is left on the runner.
-        subprocess.run(
-            ["docker", "rm", "-f", "-v", self.name], capture_output=True, check=False
-        )
+        return remove_container(self.name) if self.created else []
 
 
 class ApiUnderTest:
@@ -999,9 +1529,13 @@ class ApiUnderTest:
     uses in-memory rate limiting and no lockout store. Every secret is random and
     exists only for this run."""
 
+    prefix = "restore-drill-api-"
+    memory = API_MEMORY
+    cpus = API_CPUS
+
     def __init__(self, image, postgres, databases, main_database):
         suffix = secrets.token_hex(4)
-        self.name = f"restore-drill-api-{suffix}"
+        self.name = f"{self.prefix}{suffix}"
         self.network = f"restore-drill-net-{suffix}"
         self.image = image
         self.postgres = postgres
@@ -1009,6 +1543,7 @@ class ApiUnderTest:
         self.main_database = main_database
         self.secret_key = "drill-" + secrets.token_urlsafe(48)
         self.superuser_password = "drill-" + secrets.token_urlsafe(24)
+        self.created = False
         self.network_created = False
 
     def _environment(self):
@@ -1046,33 +1581,63 @@ class ApiUnderTest:
         }
         for variable, database in API_DATABASE_VARIABLES.items():
             if database in self.databases:
-                secret[variable] = (
-                    f"postgresql://postgres:{self.postgres.password}"
-                    f"@drill-db:5432/{database}"
+                owner = self.postgres.owners.get(database)
+                login = (
+                    f"{owner}:{self.postgres.owner_password}"
+                    if owner
+                    else f"postgres:{self.postgres.password}"
                 )
+                secret[variable] = f"postgresql://{login}@drill-db:5432/{database}"
         return plain, secret
 
-    def start(self):
-        run(
-            ["docker", "network", "create", "--internal", self.network],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
+    def create_network(self):
+        """Call before the database starts: a container without a network cannot join one."""
         self.network_created = True
         run(
             [
                 "docker",
                 "network",
-                "connect",
-                "--alias",
-                "drill-db",
+                "create",
+                "--label",
+                DRILL_LABEL,
+                "--internal",
+                # No address of the host on it either (Docker 28 and later).
+                "--opt",
+                "com.docker.network.bridge.gateway_mode_ipv4=isolated",
                 self.network,
-                self.postgres.name,
             ],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
+        self.postgres.network = [
+            "--network",
+            self.network,
+            "--network-alias",
+            "drill-db",
+        ]
+
+    def image_command(self):
+        """What the image itself would run."""
+        inspected = run(
+            [
+                "docker",
+                "image",
+                "inspect",
+                "--format",
+                "[{{json .Config.Entrypoint}}, {{json .Config.Cmd}}]",
+                self.image,
+            ],
+            capture_output=True,
+            text=True,
+        )
+        entrypoint, command = json.loads(inspected.stdout)
+        if not (entrypoint or command):
+            raise RuntimeError("The API image names no command")
+        return [*(entrypoint or []), *(command or [])]
+
+    def start(self):
         plain, secret = self._environment()
+        image_command = self.image_command()
         command = [
             "docker",
             "run",
@@ -1081,28 +1646,56 @@ class ApiUnderTest:
             "never",
             "--name",
             self.name,
+            "--label",
+            DRILL_LABEL,
             "--network",
             self.network,
+            "--memory",
+            self.memory,
+            "--memory-swap",  # the same value: no swap on top
+            self.memory,
+            "--cpus",
+            self.cpus,
+            "--pids-limit",
+            API_PIDS,
+            "--ulimit",
+            "core=0:0",
             "--cap-drop",
             "ALL",
             "--security-opt",
             "no-new-privileges",
+            # Nothing on the host's disk but a small log.
+            "--read-only",
             "--tmpfs",
-            "/tmp",
+            "/tmp:rw,size=64m",
+            "--log-opt",
+            "max-size=10m",
+            "--log-opt",
+            "max-file=1",
+            # Its own time limit, as for the database.
+            "--entrypoint",
+            "timeout",
         ]
         for key, value in plain.items():
             command += ["-e", f"{key}={value}"]
         for key in secret:
             command += ["-e", key]
+        self.created = True
         run(
-            [*command, self.image],
+            [
+                *command,
+                self.image,
+                "--kill-after=30",
+                str(CONTAINER_SECONDS),
+                *image_command,
+            ],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             env={**os.environ, **secret},
         )
 
     def running(self):
-        result = subprocess.run(
+        result = run(
             ["docker", "inspect", "-f", "{{.State.Running}}", self.name],
             capture_output=True,
             text=True,
@@ -1110,25 +1703,56 @@ class ApiUnderTest:
         )
         return result.returncode == 0 and result.stdout.strip() == "true"
 
+    def why_it_stopped(self):
+        """The exit code, and what the log says that cannot be restored data."""
+        state = run(
+            [
+                "docker",
+                "inspect",
+                "-f",
+                "{{.State.ExitCode}} {{.State.OOMKilled}}",
+                self.name,
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        code, _, out_of_memory = state.stdout.strip().partition(" ")
+        why = [f"exit {code}" if code.isdigit() else "exit code unknown"]
+        # 137: killed. Docker does not always say that it was for the memory.
+        if out_of_memory == "true" or code == "137":
+            why.append(f"probably over its {self.memory} memory limit")
+        logs = run(
+            ["docker", "logs", "--tail", "200", self.name],
+            capture_output=True,
+            check=False,
+        )
+        return log_details(why, logs)
+
+    def explain(self, error):
+        """``describe``, and why the container stopped or its command was killed."""
+        said = describe(error)
+        if isinstance(error, StopNow):
+            return said
+        try:
+            if not self.running():
+                return f"{said} (container stopped: {self.why_it_stopped()})"
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):  # fmt: skip
+            return said
+        # The database has a limit of its own, so only for a command in this container.
+        if getattr(error, "returncode", None) == 137 and self.name in error.cmd:
+            return f"{said} (probably over its {self.memory} memory limit)"
+        return said
+
     def wait_healthy(self, timeout):
         deadline = time.monotonic() + timeout
         while True:
             if not self.running():
-                # Show why it stopped: the last log lines (settings errors name the
-                # missing variable, never its value).
-                logs = subprocess.run(
-                    ["docker", "logs", "--tail", "40", self.name],
-                    capture_output=True,
-                    text=True,
-                    check=False,
+                raise RuntimeError(
+                    "API container exited before it became healthy "
+                    f"({self.why_it_stopped()})"
                 )
-                print(
-                    "API container log (last 40 lines):\n"
-                    + (logs.stdout + logs.stderr)[-6000:],
-                    file=sys.stderr,
-                )
-                raise RuntimeError("API container exited before it became healthy")
-            result = subprocess.run(
+            result = run(
                 [
                     "docker",
                     "exec",
@@ -1207,19 +1831,319 @@ class ApiUnderTest:
         return statuses
 
     def stop(self):
-        subprocess.run(
-            ["docker", "rm", "-f", self.name], capture_output=True, check=False
-        )
+        return remove_container(self.name) if self.created else []
 
     def remove_network(self):
         """Call after the PostgreSQL container is gone, so nothing is attached."""
-        if self.network_created:
-            subprocess.run(
-                ["docker", "network", "rm", self.network],
+        if not self.network_created:
+            return []
+        return remove(["network", "rm"], ["network", "ls"], self.network)
+
+
+def log_details(why, logs):
+    """``why``, and what the output says that cannot be restored data."""
+    text = (logs.stdout + b"\n" + logs.stderr).decode(errors="replace")
+    public = set(SETTING.findall(DEPLOY_FILE.read_text()))
+    # The log is JSON, so a line break inside a message is written as "\\n".
+    words = dict.fromkeys(re.findall(r"\w+", text.replace("\\n", " ")))
+    kinds = [word for word in words if word in ERROR_KINDS]
+    settings = [word for word in words if word in public]
+    for label, found in (("errors", kinds), ("settings named", settings)):
+        if found:
+            why.append(f"{label}: {', '.join(found[-10:])}")
+    return "; ".join(why)
+
+
+class Rehearsal(ApiUnderTest):
+    """The next release's image beside the restored copy. It only waits; every step is a
+    command in it, so each has its own exit code and its own output."""
+
+    prefix = "restore-drill-rehearsal-"
+    memory = REHEARSAL_MEMORY
+    cpus = "1"
+
+    def _environment(self):
+        """The settings of the prestart service in docker-compose.deploy.yml, no others: a
+        migration that needs one more must fail here first."""
+        plain, secret = super()._environment()
+        del plain["TELEMETRY_ENABLED"]
+        for name in ("GAA_ADMIN_SSO_CLIENT_SECRET", "CMS_SSO_CLIENT_SECRET"):
+            del secret[name]
+        plain |= {
+            "EREGISTER_DB_NAME": "eregister",
+            "WXPRODUCTS_DB_NAME": "wxproducts",
+            "ORG_SECRET_ENCRYPTION_KEYS": "[]",
+            "MIGRATION_LOCK_TIMEOUT": "10s",
+            "DB_IDLE_IN_TRANSACTION_TIMEOUT": "300",
+        }
+        return plain, secret
+
+    def image_command(self):
+        return ["sleep", "infinity"]
+
+    def script(self, step, script, *args, **settings):
+        """The JSON object on the script's last line; ``step`` names it in an error."""
+        command = ["docker", "exec"]
+        for key in settings:
+            command += ["-e", key]
+        try:
+            result = run(
+                [*command, self.name, API_PYTHON, "-c", script, *args],
                 capture_output=True,
-                check=False,
+                env={**os.environ, **settings},
             )
-            self.network_created = False
+        except subprocess.CalledProcessError as error:
+            raise RuntimeError(f"{step}: {self.explain(error)}") from None
+        # Earlier lines and even decoding errors can quote data.
+        try:
+            return json.loads(result.stdout.rstrip().rpartition(b"\n")[2])
+        except (ValueError, RecursionError):  # fmt: skip
+            raise ValueError(f"{step}: no readable result") from None
+
+    def prestart(self):
+        result = run(
+            ["docker", "exec", self.name, "bash", "scripts/prestart.sh"],
+            capture_output=True,
+            check=False,
+        )
+        if result.returncode:
+            why = log_details([f"exit {result.returncode}"], result)
+            return [f"prestart failed ({why})"]
+        return []
+
+
+def revision_list(items):
+    return (
+        isinstance(items, list)
+        and all(isinstance(item, str) and REVISION.fullmatch(item) for item in items)
+        and len(set(items)) == len(items)
+    )
+
+
+def check_plan(plan, histories):
+    """Check every history before changing the first one."""
+    if not isinstance(plan, dict) or plan.keys() != HISTORIES.keys():
+        raise ValueError("Invalid rehearsal plan")
+    problems = []
+    for name, history in histories.items():
+        item = plan[name]
+        start = history["start"]
+        if not (
+            isinstance(item, dict)
+            and item.keys() == {"heads", "known", "pending"}
+            and isinstance(item["known"], bool)
+            and revision_list(item["heads"])
+            and revision_list(item["pending"])
+        ):
+            raise ValueError(f"{name}: invalid rehearsal plan")
+        heads, pending = item["heads"], item["pending"]
+        if len(heads) != 1:
+            problems.append(
+                f"{name}: expected one image head, found {', '.join(heads) or 'none'}"
+            )
+        else:
+            history["head"] = heads[0]
+        if not item["known"]:
+            problems.append(f"{name}: image does not know {start}")
+        elif len(heads) == 1:
+            if start in pending or (pending or [start])[-1] != heads[0]:
+                raise ValueError(f"{name}: invalid pending revisions")
+            history["pending"] = pending
+    return problems
+
+
+def check_run(result, pending):
+    """The revisions with their seconds, and the error. After an error they were only
+    attempted, and only a prefix of the plan can have run."""
+    invalid = ValueError("Invalid migration result")
+    if not isinstance(result, dict) or result.keys() != {"applied", "error"}:
+        raise invalid
+    applied, error = result["applied"], result["error"]
+    if not isinstance(applied, list) or len(applied) > len(pending):
+        raise invalid
+    for index, pair in enumerate(applied):
+        if not (
+            isinstance(pair, list)
+            and len(pair) == 2
+            and pair[0] == pending[index]
+            and type(pair[1]) in (int, float)
+            and 0 <= pair[1] <= CONTAINER_SECONDS
+        ):
+            raise invalid
+    if error is None:
+        if len(applied) != len(pending):
+            raise invalid
+        return applied, None
+    if not isinstance(error, dict) or error.keys() != {"kind", "sqlstate"}:
+        raise invalid
+    kind, state = error["kind"], error["sqlstate"]
+    if not isinstance(kind, str) or not re.fullmatch(
+        r"[A-Za-z_][A-Za-z0-9_]{0,127}", kind
+    ):
+        raise invalid
+    if state is not None:
+        if not isinstance(state, str) or not re.fullmatch(r"[0-9A-Z]{5}", state):
+            raise invalid
+        kind += f" ({state})"
+    # A callback does not prove a commit. The transaction may have rolled back.
+    if len(applied) == len(pending):
+        return applied, f"finishing after {pending[-1]} failed: {kind}"
+    # The first one may not have begun: the connection and the settings come before it.
+    where = "" if applied else "before or in "
+    return applied, f"{where}{pending[len(applied)]} failed: {kind}"
+
+
+def compare_tables(report, name, before, after):
+    report["tables"][name] = {
+        table: [count, after.get(table, "gone")]
+        for table, count in sorted(before.items())
+        if table not in after or after[table] < count
+    }
+    report["new_tables"][name] = len(after.keys() - before.keys())
+
+
+def rehearse(api, results, versions, report, limit):
+    """Run the image's new migrations on the restored copy, fill ``report``, and return
+    the problems. A migration that fails ends it; a slow one does not."""
+    histories = report["histories"]
+    databases = {}
+    configs = {}
+    problems = []
+    for name, (database, ini, table) in HISTORIES.items():
+        database = database or api.main_database
+        databases[name] = database
+        if database not in results:
+            problems.append(f"{name}: not restored")
+            continue
+        start = results[database]["revision"]
+        if versions[database] != table or not start:
+            problems.append(f"{name}: expected a revision in {table}")
+            continue
+        configs[name] = [ini, start]
+        histories[name] = {
+            "start": start,
+            "head": None,
+            "pending": [],
+            "applied": [],
+            "result": "not run",
+        }
+    if problems:
+        return problems
+
+    api.databases = set(results)
+    api.start()
+    plan = api.script(
+        "rehearsal plan", REHEARSAL_PLAN_SCRIPT, DRILL_HISTORIES=json.dumps(configs)
+    )
+    problems = check_plan(plan, histories)
+    if problems:
+        return problems
+    for name, history in histories.items():
+        if not history["pending"]:
+            history["result"] = "nothing new"
+            continue
+        history["result"] = "stopped"  # until its result is known
+        result = api.script(name, REHEARSAL_RUN_SCRIPT, configs[name][0])
+        applied, error = check_run(result, history["pending"])
+        if error:
+            history["attempted"] = applied
+            history["result"] = error
+            problems.append(f"{name}: {error}")
+            return problems
+        history["applied"] = applied
+        history["result"] = "passed"
+        for revision, seconds in applied:
+            if seconds > limit:
+                history["result"] = "too slow"
+                problems.append(
+                    f"{name}: {revision} took {seconds:.2f}s, over {limit}s"
+                )
+
+    problems += api.prestart()
+    for name, database in databases.items():
+        counts, table, revision = api.postgres.inspect(database, rehearsal=True)
+        history = histories[name]
+        if table != HISTORIES[name][2] or revision != history["head"]:
+            history["result"] = "wrong revision"
+            problems.append(
+                f"{name}: expected {history['head']}, found {revision or 'none'}"
+            )
+        compare_tables(report, name, results[database]["counts"], counts)
+    return problems
+
+
+def rehearsal_lines(report):
+    lines = [
+        "",
+        "### Migration rehearsal",
+        "",
+        f"Image: `{report['image']}`",
+        "",
+        f"PostgreSQL: `{report['postgres_image']}`",
+        "",
+        (
+            "For the domain databases the rehearsal checks who owns the objects, except "
+            "extensions. Production's privileges are not restored, so a migration that "
+            "lacks one on live can pass here."
+        ),
+        "",
+        "| History | From | To | New revisions | Seconds | Result |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
+    histories = report["histories"]
+    slow = []
+    for name, history in histories.items():
+        total = sum(seconds for _, seconds in history["applied"])
+        lines.append(
+            f"| {name} | {history['start']} | {history['head'] or '-'} | "
+            f"{len(history['pending'])} | {total:.2f} | {history['result']} |"
+        )
+        slow.extend(
+            f"| {name} | {revision} | {seconds:.2f} |"
+            for revision, seconds in history["applied"]
+            if seconds > 1
+        )
+    if report.get("skipped"):
+        lines += ["", report["skipped"]]
+    elif histories and all(h["result"] == "nothing new" for h in histories.values()):
+        lines += ["", "This image has no new migrations: nothing was rehearsed"]
+    if slow:
+        lines += [
+            "",
+            "Revisions over one second",
+            "",
+            "| History | Revision | Seconds |",
+            "| --- | --- | --- |",
+            *slow,
+        ]
+    attempted = [
+        f"- {name}: {revision}, {seconds:.2f} s"
+        for name, history in histories.items()
+        for revision, seconds in history.get("attempted", ())
+    ]
+    if attempted:
+        lines += [
+            "",
+            "Attempted before the failure, maybe rolled back:",
+            "",
+            *attempted,
+        ]
+    changes = [
+        f"| {name} | {table} | {before} | {after} |"
+        for name, tables in report["tables"].items()
+        for table, (before, after) in tables.items()
+    ]
+    if changes:
+        lines += [
+            "",
+            "| History | Table | Before | After |",
+            "| --- | --- | --- | --- |",
+            *changes,
+        ]
+    if report["new_tables"]:
+        counts = report["new_tables"].items()
+        lines += ["", "New tables: " + ", ".join(f"{n} {c}" for n, c in counts)]
+    return lines
 
 
 def run_api_check(api, postgres, main_database, timings, timeout):
@@ -1268,6 +2192,8 @@ def run_api_check(api, postgres, main_database, timings, timeout):
             token = api.mint_token(str(uuid.UUID(ids[0].strip())))
             passed("authenticate", "15-minute token for a restored superuser")
             statuses = api.read(token, list(API_READ_PATHS))
+            if not api.running():
+                raise RuntimeError("no more answers")
             for path in API_READ_PATHS:
                 code = statuses.get(path)
                 if code == 200:
@@ -1275,7 +2201,7 @@ def run_api_check(api, postgres, main_database, timings, timeout):
                 else:
                     failed(f"GET {path}", f"expected 200, got {code or 'no response'}")
     except caught as error:
-        failed("authenticated reads", describe(error))
+        failed("authenticated reads", api.explain(error))
     timings["authenticated_reads"] = time.monotonic() - started
     return checks, problems
 
@@ -1290,24 +2216,50 @@ def drill(args):
     )
     non_alembic = [item for item in args.non_alembic.split(",") if item]
     source = Source(environment, args.source_dir)
-    work = Path(tempfile.mkdtemp(prefix="restore-drill-"))
+    work = Path(tempfile.mkdtemp(prefix=WORK_DIRECTORY_PREFIX))
     work.chmod(0o700)
-    postgres = ThrowawayPostgres(args.image, args.tmpfs_size)
-    api = (
-        ApiUnderTest(args.api_image, postgres, [], args.main_database)
-        if args.api_check
-        else None
-    )
+    postgres = ThrowawayPostgres(args.image, args.tmpfs_size, args.memory)
+    api = None
+    rehearsal = None
+    versions = {}
+    if args.api_check:
+        api = ApiUnderTest(args.api_image, postgres, [], args.main_database)
+    elif args.rehearse_image:
+        api = Rehearsal(args.rehearse_image, postgres, [], args.main_database)
+        rehearsal = {
+            "image": args.rehearse_image,
+            "postgres_image": args.image,
+            "histories": {},
+            "tables": {},
+            "new_tables": {},
+            "skipped": "Rehearsal not run: restore or migration checks failed first",
+        }
     api_checks = None
     timings, results, problems = {}, {}, []
     backup = {"pick": args.pick}
     required = tuple(item for item in args.required.split(",") if item)
+    phase = "work"
+    stop_error = None
+    failure = None
+
+    def stop(reason):
+        nonlocal stop_error
+        if phase == "report":
+            return
+        error = StopNow(reason)
+        if stop_error is None:
+            stop_error = error
+        if phase == "work":
+            raise error
+
     try:
+        clean_up_when_stopped(stop)
         started = time.monotonic()
-        start_time_limit(DOWNLOAD_SECONDS, "Choosing and downloading the backup")
+        start_time_limit(DOWNLOAD_SECONDS, "Choosing and downloading the backup", stop)
         now = datetime.datetime.now(datetime.UTC)
         marker_key = f"{environment}/core/latest-success.json"
         oldest = None
+        warn_about_other_work_directories(work)
         has_marker = source.exists(marker_key)
 
         def load(key):
@@ -1406,7 +2358,11 @@ def drill(args):
             encrypted.unlink()
         if sealed:
             backup["encrypted_only"] = sorted(sealed)
-            if api:
+            if rehearsal:
+                problems.append(
+                    "the rehearsal needs --age-identity: encrypted backups cannot be restored without the private key"
+                )
+            elif api:
                 problems.append(
                     "the API check needs --age-identity: encrypted backups cannot be restored without the private key"
                 )
@@ -1416,19 +2372,32 @@ def drill(args):
         timings["download"] = time.monotonic() - started
 
         started = time.monotonic()
+        start_time_limit(RESTORE_SECONDS, "Restoring and checking the databases", stop)
         if dumps:
+            if api:
+                api.create_network()
             postgres.start()
         timings["start database"] = time.monotonic() - started
 
         started = time.monotonic()
+        # Like production's prestart service (docker-compose.deploy.yml): each domain
+        # database by its ordinary owner, the main one by the server's administrator, who
+        # may change a table of any owner.
+        ordinary = set(API_DATABASE_VARIABLES.values()) if rehearsal else set()
         for name, dump in dumps.items():
-            postgres.restore(name, dump)
+            if name in ordinary:
+                postgres.check_owners(name, dump)
+        for name, dump in dumps.items():
+            postgres.restore(name, dump, ordinary_owner=name in ordinary)
             dump.unlink()
         timings["restore"] = time.monotonic() - started
 
         started = time.monotonic()
         for name in dumps:
-            counts, version_table, revision = postgres.inspect(name)
+            counts, version_table, revision = postgres.inspect(
+                name, rehearsal=rehearsal is not None
+            )
+            versions[name] = version_table
             results[name] = {
                 "tables": len(counts),
                 "rows": sum(counts.values()),
@@ -1447,7 +2416,17 @@ def drill(args):
             )
         timings["verify"] = time.monotonic() - started
 
-        if api:
+        if rehearsal:
+            if not problems and sum(timings.values()) <= args.max_seconds:
+                rehearsal.pop("skipped")
+                started = time.monotonic()
+                try:
+                    problems += rehearse(
+                        api, results, versions, rehearsal, args.max_revision_seconds
+                    )
+                finally:
+                    timings["rehearsal"] = time.monotonic() - started
+        elif api:
             api.databases = set(dumps)
             if problems:
                 api_checks = [
@@ -1462,43 +2441,48 @@ def drill(args):
                     api, postgres, args.main_database, timings, args.api_timeout
                 )
                 problems += api_problems
-    except (
-        OSError,
-        ValueError,
-        KeyError,
-        # A marker with the wrong JSON types: report it like any other bad marker.
-        AttributeError,
-        TypeError,
-        RuntimeError,
-        subprocess.SubprocessError,
-    ) as error:
-        problems.append(f"drill stopped: {describe(error)}")
+    except DRILL_ERRORS as error:
+        failure = error
     finally:
-        signal.alarm(0)
-        if api:
-            api.stop()
-        postgres.stop()
-        if api:
-            api.remove_network()
-        shutil.rmtree(work, ignore_errors=True)
+        phase = "cleanup"
+        with cleanup_step(problems, "drill cleanup failed"):
+            problems += clean_up(work, postgres, api)
+        phase = "report"
+    if stop_error is not None:
+        problems.append(f"drill stopped: {describe(stop_error)}")
+    if failure is not None and (stop_error is None or not isinstance(failure, StopNow)):
+        problems.append(f"drill stopped: {describe(failure)}")
     summary, passed = render_summary(
-        environment, results, timings, args.max_seconds, problems, api_checks, backup
+        environment,
+        results,
+        timings,
+        args.max_seconds,
+        problems,
+        api_checks,
+        backup,
+        rehearsal,
     )
-    print(summary)
-    target = os.environ.get("GITHUB_STEP_SUMMARY")
-    if target:
-        with open(target, "a") as output:
-            output.write(summary)
-    if args.result_file:
-        report = {
-            "passed": passed,
-            "backup": backup,
-            "timings": timings,
-            "databases": results,
-        }
-        if api_checks is not None:
-            report["api_checks"] = api_checks
-        Path(args.result_file).write_text(json.dumps(report, indent=2) + "\n")
+    try:
+        try:
+            print(summary)
+        finally:
+            target = os.environ.get("GITHUB_STEP_SUMMARY")
+            if target:
+                with open(target, "a") as output:
+                    output.write(summary)
+    finally:
+        if args.result_file:
+            report = {
+                "passed": passed,
+                "backup": backup,
+                "timings": timings,
+                "databases": results,
+            }
+            if api_checks is not None:
+                report["api_checks"] = api_checks
+            if rehearsal is not None:
+                report["rehearsal"] = rehearsal
+            Path(args.result_file).write_text(json.dumps(report, indent=2) + "\n")
     return 0 if passed else 1
 
 
@@ -1525,9 +2509,12 @@ def main(argv=None):
         "--result-file", help="Write counts and timings as JSON (no row contents)"
     )
     parser.add_argument(
-        "--image", default=os.environ.get("CORE_POSTGRES_IMAGE", DEFAULT_IMAGE)
+        "--image",
+        help="PostgreSQL image (default: CORE_POSTGRES_IMAGE or PostgreSQL 18; for a "
+        "rehearsal always the version that production runs)",
     )
-    parser.add_argument("--tmpfs-size", default="4g")
+    parser.add_argument("--tmpfs-size", default=DEFAULT_TMPFS_SIZE)
+    parser.add_argument("--memory", default=DEFAULT_MEMORY)
     parser.add_argument("--max-seconds", type=int, default=DEFAULT_MAX_SECONDS)
     parser.add_argument("--max-age-hours", type=int, default=DEFAULT_MAX_AGE_HOURS)
     parser.add_argument(
@@ -1551,6 +2538,12 @@ def main(argv=None):
         "--api-image", help="API image to start; required with --api-check"
     )
     parser.add_argument("--api-timeout", type=int, default=DEFAULT_API_TIMEOUT)
+    parser.add_argument(
+        "--rehearse-image", help="Rehearse the next API image's migrations by digest"
+    )
+    parser.add_argument(
+        "--max-revision-seconds", type=int, default=DEFAULT_MAX_REVISION_SECONDS
+    )
     parser.add_argument("--main-database", default=DEFAULT_MAIN_DATABASE)
     parser.add_argument(
         "--age-identity",
@@ -1558,18 +2551,35 @@ def main(argv=None):
         "Scheduled CI runs have none: they only check the age header",
     )
     args = parser.parse_args(argv)
-    if args.image not in ALLOWED_POSTGRES_IMAGES:
+    if args.rehearse_image is not None:
+        if args.image not in (None, REHEARSAL_POSTGRES_IMAGE):
+            parser.error("--rehearse-image chooses the PostgreSQL image itself")
+        args.image = REHEARSAL_POSTGRES_IMAGE
+    elif args.image is None:
+        args.image = os.environ.get("CORE_POSTGRES_IMAGE", DEFAULT_IMAGE)
+    if args.rehearse_image is None and args.image not in ALLOWED_POSTGRES_IMAGES:
         # The drill holds the production backup, so it only ever runs a reviewed
         # image (#3426). Checked before any docker command.
         parser.error(
             "--image must be one of the pinned PostgreSQL images: "
             + ", ".join(sorted(ALLOWED_POSTGRES_IMAGES))
         )
+    if args.max_revision_seconds <= 0:
+        parser.error("--max-revision-seconds must be a positive whole number")
+    if args.rehearse_image is not None:
+        if not REHEARSAL_IMAGE.fullmatch(args.rehearse_image):
+            parser.error("--rehearse-image needs an image by sha256 digest")
+        if args.api_check or args.pick != "newest" or args.environment != "production":
+            parser.error(
+                "--rehearse-image needs production and --pick newest without --api-check"
+            )
     if args.api_check and not args.api_image:
         parser.error("--api-check requires --api-image")
     if args.api_check and args.pick == "oldest":
         # The release's API needs its own schema; an old copy is behind it.
         parser.error("--api-check needs --pick newest")
+    # A core file of the drill, aws, age or docker could hold a key or restored data.
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     return drill(args)
 
 

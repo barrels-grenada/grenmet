@@ -4,14 +4,19 @@ import Link from "next/link";
 import { AddTrainingRecord } from "@/components/add-training-record";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
+import { TrainingTabs } from "@/components/training-tabs";
 import { env } from "@/env";
 import { portalHref } from "@/lib/advanced-links";
 import {
   loadTrainingEmployees,
   loadTrainingRecords,
+  loadTrainingRequirements,
   TRAINING_PAGE_SIZE,
 } from "@/lib/hr-training";
+import { lessonsOn } from "@/lib/lessons-switch";
 import { formatRecordDate } from "@/lib/my-record-format";
+import type { QueryValue } from "@/lib/page-query";
+import { first, hrefWith, isUuid, pickPage } from "@/lib/page-query";
 
 export const metadata: Metadata = {
   title: "Training",
@@ -22,30 +27,15 @@ export const dynamic = "force-dynamic";
 interface TrainingProps {
   params: Promise<{ orgSlug: string }>;
   searchParams: Promise<{
-    archived?: string;
-    page?: string;
-    person?: string;
-    search?: string;
+    archived?: QueryValue;
+    page?: QueryValue;
+    person?: QueryValue;
+    search?: QueryValue;
   }>;
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
-
-function pickPage(raw: string | undefined): number {
-  const page = Number(raw);
-  return Number.isInteger(page) && page >= 1 && page <= 10_000 ? page : 1;
-}
-
 function href(slug: string, params: Record<string, string | undefined>): Route {
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (value) {
-      query.set(key, value);
-    }
-  }
-  const text = query.toString();
-  const suffix = text ? `?${text}` : "";
-  return `/${slug}/training${suffix}` as Route;
+  return hrefWith(`/${slug}/training`, params);
 }
 
 /**
@@ -65,7 +55,7 @@ export default async function TrainingPage({
   }
   const { accessToken, organisation, organisations } = gate;
   const portal = portalHref(env.GAA_ADMIN_APP_URL, "/hr/training");
-  const search = (query.search ?? "").trim().slice(0, 100);
+  const search = (first(query.search) ?? "").trim().slice(0, 100);
   const page = pickPage(query.page);
   const people = await loadTrainingEmployees(
     accessToken,
@@ -73,18 +63,27 @@ export default async function TrainingPage({
     search,
     page
   );
-  const personId = query.person && UUID.test(query.person) ? query.person : "";
+  const person = first(query.person) ?? "";
+  const personId = isUuid(person) ? person : "";
   const records = personId
     ? await loadTrainingRecords(
         accessToken,
         organisation.id,
         personId,
-        query.archived === "1"
+        first(query.archived) === "1"
       )
     : null;
+  // Only suggestions for the course name; the form works without them.
+  const required = personId
+    ? await loadTrainingRequirements(accessToken, organisation.id)
+    : null;
+  const courses = required?.ok
+    ? [...new Set(required.value.data.map((item) => item.course_name))].sort()
+    : [];
 
+  const lessons = await lessonsOn();
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}
@@ -95,6 +94,11 @@ export default async function TrainingPage({
           competency for a duty.
         </p>
       </MyScreenHeader>
+      <TrainingTabs
+        current="records"
+        lessons={lessons}
+        orgSlug={organisation.slug}
+      />
       {people.ok ? (
         <>
           <form
@@ -129,17 +133,19 @@ export default async function TrainingPage({
           />
           {personId && records ? (
             <History
-              archived={query.archived === "1"}
+              archived={first(query.archived) === "1"}
               canCreate={
                 people.value.data.find((p) => p.user_id === personId)
                   ?.can_create ?? false
               }
+              courses={courses}
+              lessons={lessons}
               personId={personId}
               personName={
                 people.value.data.find((p) => p.user_id === personId)?.name
               }
               portal={portal}
-              query={{ page: query.page, search: query.search }}
+              query={{ page: first(query.page), search: first(query.search) }}
               records={records}
               slug={organisation.slug}
             />
@@ -244,6 +250,8 @@ function People({
 function History({
   archived,
   canCreate,
+  courses,
+  lessons,
   personId,
   personName,
   portal,
@@ -253,6 +261,8 @@ function History({
 }: {
   archived: boolean;
   canCreate: boolean;
+  courses: string[];
+  lessons: boolean;
   personId: string;
   personName: string | undefined;
   portal: string | undefined;
@@ -272,6 +282,14 @@ function History({
       >
         {archived ? "Hide archived records" : "Include archived records"}
       </Link>
+      {lessons ? (
+        <Link
+          className="ml-6 inline-flex min-h-11 items-center text-sm underline underline-offset-4"
+          href={`/${slug}/training/lessons/record?person=${personId}` as Route}
+        >
+          Lesson record to print
+        </Link>
+      ) : null}
       {records.ok ? (
         <>
           {records.value.data.length === 0 ? (
@@ -328,7 +346,12 @@ function History({
         </p>
       )}
       {canCreate ? (
-        <AddTrainingRecord key={personId} orgSlug={slug} userId={personId} />
+        <AddTrainingRecord
+          courses={courses}
+          key={personId}
+          orgSlug={slug}
+          userId={personId}
+        />
       ) : null}
     </section>
   );

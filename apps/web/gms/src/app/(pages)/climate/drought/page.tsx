@@ -16,7 +16,7 @@ export default function DroughtPage() {
         description="Dry-spell status across the tri-island state."
         title="Drought monitoring"
       />
-      <PlaceholderNotice product="The drought status on this page" />
+      <PlaceholderNotice product="The drought status" />
       <PageSection heading="Why Carriacou and Petite Martinique are more exposed">
         <Prose
           paragraphs={[

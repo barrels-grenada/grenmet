@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import dns from "node:dns";
 import { existsSync, readdirSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
@@ -7,10 +8,13 @@ import { after, before, test } from "node:test";
 import { chromium } from "@playwright/test";
 import { accessRouteHandler } from "./access-headers.ts";
 
-// A real Chromium against local servers: `*.localhost` names resolve to the
-// loopback in both Chromium and Node, so no hosts file or resolver rule is
-// needed. The policy below (http, one port) is test-only; production keeps
-// https on the default port. The test skips where no Chromium is installed.
+// A real Chromium against local servers on names under `.localhost`, which are
+// the loopback by definition (RFC 6761). Chromium answers them itself. The route
+// handler's requests go through Node, which asks the system, and not every system
+// knows them: under WSL the question goes out to Windows and comes back "not
+// found" about one time in three. So the test answers them itself (below). The
+// policy (http, one port) is test-only; production keeps https on the default
+// port. The test skips where no Chromium is installed.
 const DOMAIN = "staging.localhost";
 const CREDENTIALS = {
   clientId: "access-test-client-id-01",
@@ -34,6 +38,14 @@ function findChromium() {
   const configured = chromium.executablePath();
   if (existsSync(configured)) return configured;
 }
+
+// Playwright looks names up with dns.promises.lookup, in this process.
+const LOOPBACK = { address: "127.0.0.1", family: 4 };
+const systemLookup = dns.promises.lookup;
+dns.promises.lookup = (name, options) => {
+  if (!name.endsWith(".localhost")) return systemLookup(name, options);
+  return Promise.resolve(options?.all ? [LOOPBACK] : LOOPBACK);
+};
 
 const executablePath = findChromium();
 const skip = executablePath ? false : "no Chromium installed";

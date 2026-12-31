@@ -15,11 +15,17 @@ const mocks = vi.hoisted(() => ({
 const { FakeResponseError } = vi.hoisted(() => {
   class HoistedResponseError extends Error {
     data: unknown;
+    headers: Headers;
     status: number;
-    constructor(status: number, data: unknown) {
+    constructor(
+      status: number,
+      data: unknown,
+      headers: Record<string, string> = {}
+    ) {
       super(`failed with status ${status}`);
       this.status = status;
       this.data = data;
+      this.headers = new Headers(headers);
     }
   }
   return { FakeResponseError: HoistedResponseError };
@@ -60,8 +66,12 @@ const EMPLOYED =
   "You are still employed. Contact HR before deleting your account.";
 const REDIRECTED = "REDIRECT /account-deleted";
 
+const ANN = "11111111-1111-4111-8111-111111111111";
+const BEN = "22222222-2222-4222-8222-222222222222";
+
 function form(confirmation: string, erase = false): FormData {
   const data = new FormData();
+  data.set("account", ANN);
   data.set("confirmation", confirmation);
   if (erase) data.set("erase_business_contacts", "on");
   return data;
@@ -73,7 +83,10 @@ function apiAnswers(result: Promise<unknown>) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.session.mockResolvedValue({ accessToken: "account-token" });
+  mocks.session.mockResolvedValue({
+    accessToken: "account-token",
+    userId: ANN,
+  });
   mocks.client.mockImplementation((config: unknown) => ({
     config,
     interceptors: { request: { use: vi.fn() } },
@@ -110,6 +123,37 @@ describe("deleteMyAccountAction", () => {
     expect(mocks.redirect).toHaveBeenCalledWith("/account-deleted");
   });
 
+  it("deletes nothing when another account is signed in now", async () => {
+    mocks.session.mockResolvedValue({ accessToken: "ben-token", userId: BEN });
+    const state = await deleteMyAccountAction(
+      DELETE_IDLE,
+      form("DELETE", true)
+    );
+    expect(state).toEqual({
+      status: "error",
+      message:
+        "Nothing was deleted: another account is signed in now than the one this page was opened for. Reload the page to see which one.",
+    });
+    expect(mocks.del).not.toHaveBeenCalled();
+    expect(mocks.clear).not.toHaveBeenCalled();
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  it.each(["missing", "empty"])(
+    "deletes nothing when the account of the page is %s",
+    async (kind) => {
+      const data = form("DELETE");
+      if (kind === "missing") data.delete("account");
+      else data.set("account", "");
+      expect(await deleteMyAccountAction(DELETE_IDLE, data)).toEqual({
+        status: "error",
+        message:
+          "Nothing was deleted: this page is out of date. Reload it, then try again.",
+      });
+      expect(mocks.del).not.toHaveBeenCalled();
+    }
+  );
+
   it("does not erase business contacts unless the box is ticked", async () => {
     await expect(
       deleteMyAccountAction(DELETE_IDLE, form("DELETE"))
@@ -117,6 +161,30 @@ describe("deleteMyAccountAction", () => {
     expect(mocks.del).toHaveBeenCalledWith(
       expect.objectContaining({ body: { erase_business_contacts: false } })
     );
+  });
+
+  it("reports an outage, which names no time to come back", async () => {
+    apiAnswers(Promise.reject(new FakeResponseError(503, {})));
+    const state = await deleteMyAccountAction(DELETE_IDLE, form("DELETE"));
+    expect(state).toEqual({
+      status: "error",
+      message: "Your account could not be deleted. Try again in a moment.",
+    });
+    expect(mocks.report).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks to try again in a minute when the API is busy, and reports no fault", async () => {
+    apiAnswers(
+      Promise.reject(new FakeResponseError(503, {}, { "Retry-After": "60" }))
+    );
+    const state = await deleteMyAccountAction(DELETE_IDLE, form("DELETE"));
+    expect(state).toEqual({
+      status: "error",
+      message:
+        "Your account is not deleted yet: something is being saved right now. Try again in a minute.",
+    });
+    expect(mocks.report).not.toHaveBeenCalled();
+    expect(mocks.clear).not.toHaveBeenCalled();
   });
 
   it("still reports success when the cookie cannot be cleared", async () => {
@@ -135,8 +203,7 @@ describe("deleteMyAccountAction", () => {
     const state = await deleteMyAccountAction(DELETE_IDLE, form("DELETE"));
     expect(state).toEqual({
       status: "error",
-      message:
-        "Your sign-in has ended. Sign in again, then delete your account.",
+      message: "Your sign-in has ended. Sign in again to continue.",
     });
     expect(mocks.del).not.toHaveBeenCalled();
   });
@@ -185,6 +252,23 @@ describe("deleteMyAccountAction", () => {
     );
   });
 
+  it("says that the sign-in has ended when it ends during the lookup, and reports nothing", async () => {
+    mocks.security.mockReturnValue({
+      unwrap: () => Promise.reject(new FakeResponseError(401, {})),
+    });
+    apiAnswers(
+      Promise.reject(
+        new FakeResponseError(403, { code: "recent_sign_in_required" })
+      )
+    );
+    const state = await deleteMyAccountAction(DELETE_IDLE, form("DELETE"));
+    expect(state).toEqual({
+      status: "error",
+      message: "Your sign-in has ended. Sign in again to continue.",
+    });
+    expect(mocks.report).not.toHaveBeenCalled();
+  });
+
   it("shows the API's reason for another 403 (still employed) and keeps the session", async () => {
     apiAnswers(
       Promise.reject(new FakeResponseError(403, { detail: EMPLOYED }))
@@ -222,9 +306,32 @@ describe("deleteMyAccountAction", () => {
 describe("confirming it's you", () => {
   function proof(values: Record<string, string>): FormData {
     const data = new FormData();
+    data.set("account", ANN);
     for (const [key, value] of Object.entries(values)) data.set(key, value);
     return data;
   }
+
+  it.each([
+    [BEN, "another account is signed in now"],
+    ["", "this page is out of date"],
+  ])(
+    "checks nothing and sends no code for a page of %j",
+    async (account, why) => {
+      const confirmed = await confirmItsYouAction(
+        proof({ account, password: "my-password-01" })
+      );
+      expect(confirmed).toEqual({
+        ok: false,
+        message: expect.stringContaining(`Nothing was confirmed: ${why}`),
+      });
+      expect(await sendConfirmCodeAction(account)).toEqual({
+        ok: false,
+        message: expect.stringContaining(`No code was sent: ${why}`),
+      });
+      expect(mocks.confirm).not.toHaveBeenCalled();
+      expect(mocks.sendCode).not.toHaveBeenCalled();
+    }
+  );
 
   it("sends the password exactly as typed, with no trimming", async () => {
     mocks.confirm.mockReturnValue({ unwrap: () => Promise.resolve({}) });
@@ -269,14 +376,14 @@ describe("confirming it's you", () => {
     expect((await confirmItsYouAction(proof({ password: "x" }))).ok).toBe(
       false
     );
-    expect((await sendConfirmCodeAction()).ok).toBe(false);
+    expect((await sendConfirmCodeAction(ANN)).ok).toBe(false);
     expect(mocks.confirm).not.toHaveBeenCalled();
     expect(mocks.sendCode).not.toHaveBeenCalled();
   });
 
   it("emails a code, or says to wait", async () => {
     mocks.sendCode.mockReturnValueOnce({ unwrap: () => Promise.resolve({}) });
-    expect(await sendConfirmCodeAction()).toEqual({ ok: true });
+    expect(await sendConfirmCodeAction(ANN)).toEqual({ ok: true });
     mocks.sendCode.mockReturnValueOnce({
       unwrap: () =>
         Promise.reject(
@@ -285,7 +392,7 @@ describe("confirming it's you", () => {
           })
         ),
     });
-    expect(await sendConfirmCodeAction()).toEqual({
+    expect(await sendConfirmCodeAction(ANN)).toEqual({
       ok: false,
       message: "Wait a minute before asking for another code.",
     });

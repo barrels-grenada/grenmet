@@ -1,3 +1,4 @@
+import { OVERVIEW } from "./app-words";
 import {
   appUrl,
   expect,
@@ -16,7 +17,6 @@ import {
  * show here. No account is needed, so this journey always runs.
  */
 
-const OVERVIEW = /^overview$/iu;
 const AUTH_HOST_URL = appUrl("auth");
 
 test.describe("Admin console, signed out", {

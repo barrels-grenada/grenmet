@@ -10,6 +10,11 @@ and JSON body on that row. The claim commits or rolls back with the work itself:
 * concurrent duplicates: the second insert waits on the unique constraint until
   the first transaction ends, then replays (or runs, if the first rolled back).
 
+The handler runs with the claim held, so it must not wait for an outside service
+(#2842): a caller that has to ask one (a CAPTCHA check) calls ``find_stored`` first,
+asks only when it returns None, asks before ``run_idempotent``, and lets the handler
+only judge the answer it got.
+
 Errors are never stored: a failed attempt rolls back its claim, so a retry runs
 again. Stored bodies may hold personal data or one-time secrets (a booking's
 manage token), so they live for ``TTL`` only; ``src.worker.retention`` purges
@@ -156,6 +161,43 @@ def required_idempotency_key(
 
 OptionalIdempotencyKey = Annotated[str | None, Depends(optional_idempotency_key)]
 RequiredIdempotencyKey = Annotated[str, Depends(required_idempotency_key)]
+
+
+async def find_stored(
+    session: AsyncSession,
+    *,
+    scope: str,
+    organisation_id: str,
+    key: str,
+    request_body: Any,
+    now: datetime | None = None,
+) -> IdempotentResult | None:
+    """The finished answer stored for this scope, organisation, key and request, or None.
+
+    A read only: it claims nothing and writes nothing. A caller that must ask an outside
+    service before it creates something calls it first, so a retry whose answer is already
+    stored replays without asking again (a CAPTCHA token is good once), and asks the
+    service before the claim, so no claim row or lock is held while it answers (#2842).
+    The same key with a different request is refused as ``run_idempotent`` refuses it.
+    An expired row, a missing one, or a claim still being worked on (not visible until
+    its transaction commits) is None; ``run_idempotent`` then decides, as before."""
+    now = now or utc_now()
+    existing = await session.scalar(
+        select(IdempotencyKey)
+        .where(
+            IdempotencyKey.scope == scope,
+            IdempotencyKey.organisation_id == organisation_id,
+            IdempotencyKey.key == key,
+        )
+        .execution_options(populate_existing=True)
+    )
+    if existing is None or existing.expires_at <= now:
+        return None
+    if existing.request_hash != hash_request(request_body):
+        raise IdempotencyKeyReuseError
+    if existing.status_code is None or existing.response is None:
+        return None
+    return IdempotentResult(existing.status_code, existing.response, replayed=True)
 
 
 async def run_idempotent(

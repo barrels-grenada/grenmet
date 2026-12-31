@@ -1,5 +1,6 @@
 """Request/response shapes for app-scoped sign-in (src/auth/apps.py)."""
 
+import uuid
 from typing import Annotated, Literal, Self
 
 from pydantic import EmailStr, Field, model_validator
@@ -162,6 +163,17 @@ class AppHandoffRedeem(BaseModel):
     redirect_uri: str | None = Field(default=None, max_length=500)
 
 
+class DeletedAccountsRequest(BaseModel):
+    """The accounts a staff app keeps a copy of. The app proves itself with its secret."""
+
+    client_secret: str = Field(min_length=1, max_length=200)
+    account_ids: list[uuid.UUID] = Field(min_length=1, max_length=500)
+
+
+class DeletedAccountsPublic(BaseModel):
+    deleted: list[uuid.UUID]
+
+
 class AccountSessionRequest(BaseModel):
     #: The auth.barrels.gd account session secret (never an app session).
     session_token: str = Field(min_length=1, max_length=500)
@@ -174,6 +186,8 @@ ConnectionSource = Literal["sign_in", "store", "invite", "account", "backfill"]
 class AccountAppPublic(BaseModel):
     key: str
     label: str
+    #: Where the app lives in this environment, so staging links to staging.
+    url: str
     #: Whether this account can use the app now.
     joined: bool
     #: Whether "Join" is offered: instant for self-service apps, an access

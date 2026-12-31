@@ -156,6 +156,30 @@ async def test_a_stored_metar_that_is_not_text_is_skipped(
     assert response.json()["metar"]["raw_text"] == METAR.rstrip("=")
 
 
+async def test_reads_the_metar_of_the_workbook_that_was_checked(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, register: AsyncSession
+) -> None:
+    """An entry with its groups under ``workbook``: a METAR beside them was not checked."""
+    await _put(register, minutes_ago=60)
+    entry = await _put(register, minutes_ago=5, kind="SYNOP", metar="07099KT 9999=")
+    nest = text(
+        "UPDATE register_observations SET body = body || CAST(:nested AS jsonb)"
+        " WHERE id = :id"
+    )
+
+    async def shown(nested: str) -> str:
+        await register.execute(nest, {"id": entry, "nested": nested})
+        await register.commit()
+        response = await async_client.get(URL, headers=headers)
+        return response.json()["metar"]["raw_text"]
+
+    headers = await _headers(db_async)
+    assert await shown('{"workbook": {}}') == METAR.rstrip("=")
+    checked = "METAR TGPY 191200Z 09008KT 3000 BR OVC004 25/24 Q1011"
+    nested = f'{{"workbook": {{"metar_text": "{checked}"}}}}'
+    assert await shown(nested) == checked
+
+
 async def test_reads_a_synop_entrys_typed_metar_and_skips_a_corrected_original(
     async_client: httpx.AsyncClient, db_async: AsyncSession, register: AsyncSession
 ) -> None:
@@ -172,3 +196,21 @@ async def test_reads_a_synop_entrys_typed_metar_and_skips_a_corrected_original(
     assert metar["visibility_m"] == 3000
     assert metar["ceiling_ft"] == 400
     assert metar["flight_category"] == "LIFR"
+
+
+async def test_an_unobserved_ceiling_is_not_sent_as_no_ceiling(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, register: AsyncSession
+) -> None:
+    headers = await _headers(db_async)
+    seen = []
+    for minutes_ago, cloud in ((30, "BKN///"), (20, "NSC"), (10, "BKN025")):
+        await _put(
+            register,
+            minutes_ago=minutes_ago,
+            metar=f"METAR TGPY 191200Z 09008KT 9999 {cloud} 28/24 Q1011=",
+        )
+        metar = (await async_client.get(URL, headers=headers)).json()["metar"]
+        seen.append(
+            (metar["ceiling_ft"], metar["ceiling_unknown"], metar["flight_category"])
+        )
+    assert seen == [(None, True, None), (None, False, "VFR"), (2500, False, "MVFR")]

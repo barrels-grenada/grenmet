@@ -1,10 +1,10 @@
-# Barrels Events Scanner app: decisions and specifications
+# Scanner app: decisions and specifications
 
-Formerly the Printix Scanner (`apps/pwa/printix`, package `@barrelsgd/pwa-printix`).
+Formerly Printix Scanner, then Barrels Events Scanner (`apps/pwa/printix`, package `@barrelsgd/pwa-printix`).
 
 **Status:** Active reference  
-**Owner:** Barrels product (Barrels Events Scanner)  
-**Last updated:** 2026-12-09
+**Owner:** Barrels product (Scanner)  
+**Last updated:** 2026-12-27
 
 > Moved from `apps/pwa/printix/AGENTS.md` (#3145) to keep the Codex instruction budget free. Every
 > rule below is still in force. The short invariants an agent needs before
@@ -14,7 +14,7 @@ Port **3064** (local dev only). A React app built with Vite (app-first, no
 Next.js: owner decision, 16 Nov 2026), written to `out/` as files only.
 Entry page `index.html`, start file `src/main.tsx`, install manifest
 `public/manifest.webmanifest`, Inter shipped in `public/fonts/` (SIL Open Font
-License). Live at `https://scan.barrels.gd` (Cloudflare Pages
+License). Live at `https://scan.barrels.gd`, last uploaded on 18 Nov 2026 (Cloudflare Pages
 project `printix-scanner`, direct upload of `out/`. Build with the API
 address, then upload: `VITE_API_URL=https://api.barrels.gd pnpm --filter
 @barrelsgd/pwa-printix build`, then from `apps/pwa/printix`
@@ -25,11 +25,11 @@ project create` now tries to convert the app to a Worker). See "Address and API
 origin" below. Response headers live in `public/_headers`. Lane spec:
 `docs/design/printix.md`. Rehearsal and event-day steps: `docs/archive/printix-rehearsal-checklist.md`. Decision record: `docs/adr/0060-printix-ticket-registry-and-pairing-auth.md`.
 
-The Printix brand was retired on 7 Dec 2026 (ADR-0076): this is the Barrels
-Events Scanner, security-printed event tickets and the gate scanner, owned and run
+The Printix brand was retired on 7 Dec 2026 (ADR-0076): this is
+Scanner, security-printed event tickets and the gate scanner, owned and run
 by Barrels Grenada with Barrels branding (the code rename continues, #2851). Never add GAA or GMS marks or `--gm-*` tokens. Barrels
 Events keeps selling online tickets; this app does all gate scanning. The icons
-in `public/icons/` are placeholders until final Barrels Events Scanner artwork is supplied.
+in `public/icons/` are placeholders until final Scanner artwork is supplied.
 
 ## What exists
 
@@ -99,18 +99,24 @@ in `public/icons/` are placeholders until final Barrels Events Scanner artwork i
   `vite.config.ts`; tested), so the committed file stays production-only. A local API on
   `http://localhost` only works with `pnpm dev:pwa:printix` (or `vite preview`), which send no
   `_headers` CSP.
-- **Staging copy** (`https://scan.staging.barrels.gd`; it sits behind the staging Cloudflare Access gate; the steps below are kept for a rebuild). The origin is already in `BACKEND_CORS_ORIGINS`
+- **Staging copy** (`https://scan.staging.barrels.gd`, behind Cloudflare Access). Since 27 Dec 2026 it is
+  the Pages project `events-scanner-staging` (name from ADR-0076), which Cloudflare builds from
+  the `staging` branch; nobody uploads it. The origin is in `BACKEND_CORS_ORIGINS`
   (`infra/docker/staging.env`) and the API's `PRINTIX_APP_URL` is `https://scan.${BASE_DOMAIN}`
-  (`docker-compose.deploy.yml`). Steps for a rebuild:
-  1. Create Pages project `printix-scanner-staging` through the Cloudflare API (production
-     branch `main`).
-  2. `STAGING_GATE=1 VITE_API_URL=https://api.staging.barrels.gd VITE_AUTH_URL=https://auth.staging.barrels.gd pnpm --filter @barrelsgd/pwa-printix build`,
-     then check `out/_headers` names `https://api.staging.barrels.gd` and not `api.barrels.gd`, and that `out/_headers` carries `X-Robots-Tag: noindex, nofollow` (staging has no password and no `_worker.js`: the host sits behind the Cloudflare Access gate, see `docs/deployment.md`).
-  3. From `apps/pwa/printix`: `wrangler pages deploy out --project-name printix-scanner-staging
-     --branch main`. Add custom domain `scan.staging.barrels.gd` to the project.
-  4. The DNS record (already in place): CNAME `scan.staging` to
-     `printix-scanner-staging.pages.dev`, proxied.
-  Never upload a staging build to `printix-scanner` (production).
+  (`docker-compose.deploy.yml`). Settings for a rebuild:
+  - Production branch `staging`, branch previews off, output `apps/pwa/printix/out`, build command
+    and watch paths as for the other phone apps with `apps/pwa/printix/**`
+    ([deployment.md](../deployment.md#shop-keeper-and-salesbus-cloudflare-pages)).
+  - `VITE_API_URL=https://api.staging.barrels.gd`, `VITE_AUTH_URL=https://auth.staging.barrels.gd`,
+    `NODE_VERSION=24`, `SKIP_DEPENDENCY_INSTALL=1`.
+  - Put a Cloudflare Access application on its `pages.dev` addresses before the first build ends.
+    Then the custom domain, and the CNAME `scan.staging` to `events-scanner-staging.pages.dev`, proxied.
+  - Check that `out/_headers` names `https://api.staging.barrels.gd`, not `api.barrels.gd`, and has
+    `X-Robots-Tag: noindex, nofollow`.
+- **Live follows later.** A project made for uploads cannot be connected to the repository, so
+  live needs a new project `events-scanner` (branch `main`) with the owner's approval. Keep the
+  address: a phone's pairing is stored for `scan.barrels.gd`. The old staging project
+  `printix-scanner-staging` is not used. Never upload a staging build to `printix-scanner`.
 
 ## Offline (ADR-0060, offline amendment)
 
@@ -208,7 +214,7 @@ the gate with its pairing secret (`scan-api.ts`), the organiser with its session
   `https://auth.barrels.gd`; staging builds set `https://auth.staging.barrels.gd`).
   Errors map to plain
   words in `errors.ts` (`problemOf`, `problemMessage`): a refused redeem (403,
-  or any other status as "did not finish"), not set up for Printix (403),
+  or any other status as "did not finish"), not set up for Scanner (403),
   no authenticator (403 with a structured `code` of `authenticator_required` or
   `mfa_enrolment_required`, or text ending with one of those codes; a structured
   code is preferred over text, and the code is never shown), rate limit (429,
@@ -243,7 +249,7 @@ the gate with its pairing secret (`scan-api.ts`), the organiser with its session
     to `localStorage` (a test checks this).
   - The chosen organisation id is kept in `sessionStorage` under
     `printix-organiser.organisation`, per tab.
-- **Screens** (`organiser-app.tsx`): choose an organisation (none: "no Printix role
+- **Screens** (`organiser-app.tsx`): choose an organisation (none: "no Scanner role
   yet"; one: opened straight away; several: a picker, with "Switch organisation"
   afterwards), events (paged 50, with the person's role; empty state), one event
   (`CountBar` from the scanner, plus void, refused duplicates and offline

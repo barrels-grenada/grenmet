@@ -63,6 +63,10 @@ export const investigationPublicSchema = z.object({
    */
   returned_by: z.union([z.uuid(), z.null().nullable()]),
   /**
+   * Returned By Name
+   */
+  returned_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Returned At
    */
   returned_at: z.union([z.iso.datetime(), z.null().nullable()]),
@@ -70,6 +74,10 @@ export const investigationPublicSchema = z.object({
    * Submitted By
    */
   submitted_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Submitted By Name
+   */
+  submitted_by_name: z.union([z.string(), z.null().nullable()]).optional(),
   /**
    * Submitted At
    */
@@ -79,9 +87,18 @@ export const investigationPublicSchema = z.object({
    */
   decided_by: z.union([z.uuid(), z.null().nullable()]),
   /**
+   * Decided By Name
+   */
+  decided_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Decided At
    */
   decided_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Can Decide
+   * Whether the caller may approve or return it now.
+   */
+  can_decide: z.boolean().optional().default(false),
   /**
    * Created At
    */

@@ -16,7 +16,7 @@ export default function NetworkPage() {
         description="Where our observations come from."
         title="Observing network"
       />
-      <PlaceholderNotice product="The station list on this page" />
+      <PlaceholderNotice product="The station list" />
       <PageSection heading="Why the network matters">
         <Prose
           paragraphs={[

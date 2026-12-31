@@ -1,6 +1,6 @@
 ---
 name: file-friction
-description: "Files friction worked around during a task as deduplicated GitHub issues. Use when finishing /commit, before ending a task that hit a flaky gate, confusing convention, stale docs or tooling failure, or when the user says \"file friction\"."
+description: "Use when finishing /commit, before ending a task that hit a flaky gate, confusing convention, stale docs or tooling failure, or when the user says \"file friction\". Files friction worked around during a task as deduplicated GitHub issues."
 ---
 
 # File Friction

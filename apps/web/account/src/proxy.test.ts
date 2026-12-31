@@ -54,15 +54,36 @@ describe("proxy", () => {
     expect(location.searchParams.get("returnTo")).toBe("/?tab=photo");
   });
 
+  it("still redirects a document load of sign-in (#2348)", () => {
+    const response = proxy(
+      request("/auth/start", undefined, { "sec-fetch-dest": "document" })
+    );
+    expect(response.status).not.toBe(204);
+  });
+
+  it("still sends a signed-out router fetch of a protected page to sign-in (#2348)", () => {
+    const response = proxy(
+      request("/", undefined, { "sec-fetch-dest": "empty" })
+    );
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toContain("/signin");
+  });
+
   it("answers a client fetch of sign-in with a plain page, never a cross-origin redirect (#2348)", () => {
     for (const path of ["/signin", "/auth/start?returnTo=%2F"]) {
       const response = proxy(request(path, undefined, { rsc: "1" }));
-      expect(response.status, path).toBe(200);
+      expect(response.status, path).toBe(204);
       expect(response.headers.get("location"), path).toBeNull();
-      expect(response.headers.get("content-type"), path).toContain(
-        "text/plain"
-      );
+      expect(response.body, path).toBeNull();
     }
+  });
+
+  it("knows a router fetch from Sec-Fetch-Dest, all that Next leaves a proxy (#2348)", () => {
+    const response = proxy(
+      request("/signin", undefined, { "sec-fetch-dest": "empty" })
+    );
+    expect(response.status).toBe(204);
+    expect(response.headers.get("location")).toBeNull();
   });
 
   it("lets a request with the account session cookie through", () => {

@@ -64,7 +64,7 @@ export function hrUpdateStaffSetupMutationOptions<TContext = unknown>(
 
 /**
  * `PUT /api/v1/hr/setup/staff/{user_id}`
- * @description Complete or update staff onboarding, including separately verified continuous service and probation facts with their HR source. Does not infer eligibility or alter role assignments. Needs hr.setup.manage for the organisation; superusers may act for any organisation.
+ * @description Complete or update staff onboarding, including separately verified continuous service and probation facts with their HR source. Does not infer eligibility. A move to another department ends the person's role assignments in the organisation except their own staff access and the member account; an older console role that is linked to the account itself stays. Nothing else here changes a role. Needs hr.setup.manage for the organisation; superusers may act for any organisation.
  * @summary Complete or update staff onboarding
  */
 export function useHrUpdateStaffSetup<TContext>(

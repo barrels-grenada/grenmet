@@ -213,8 +213,8 @@ and only the reviewed events of `analytics-policy.ts`.
 
 | Site | Consent-gated PostHog |
 | --- | --- |
-| Events discovery, Signal | On after Accept, once the key is deployed: `web-events` and `web-signal` receive both names, and their security policy lists the PostHog ingest hosts in `connect-src`. Both privacy pages name PostHog |
-| Weather, MBIA | Off. They are GAA's and GMS's sites, whose data those clients own (ADR-0033), and their analytics stay separate from Barrels' own (#2672). They wait for the owner's decision on a separate PostHog project and key per client; `web-gms` and `web-mbia` receive no key and the code ignores one if it arrives |
+| Events discovery, Signal | On after Accept, once the key is deployed: `web-events` receives both names, Signal reads them from its Pages build variables, and their security policy lists the PostHog ingest hosts in `connect-src`. Both privacy pages name PostHog |
+| Weather, MBIA | Off. They are GAA's and GMS's sites, whose data those clients own (ADR-0033), and their analytics stay separate from Barrels' own (#2672). They wait for the owner's decision on a separate PostHog project and key per client; `web-gms` and the MBIA build receive no key and the code ignores one if it arrives |
 | Docs, Elections | Off: static exports have no `/runtime-env.js`, so no key reaches them |
 | barrels.gd | Off: the static build has no run-time settings |
 
@@ -292,8 +292,14 @@ counters use status classes and coarse timings, with 14-day expiration and a
 Next.js/PostHog producer was removed: API status totals are the available auth
 aggregate, not a claim of end-to-end workflow completion.
 
-ARQ records four scheduled job completion/failure totals after the operation,
-with atomic Redis deduplication by a hash of the execution ID. A worker heartbeat
+ARQ records completion and failure totals for the job names in
+`operational_metrics.COUNTED_JOBS`. Daily totals expire after 14 days.
+Redis counts the same job, execution and outcome only once within an hour.
+Each marker uses a hash of the job name and execution ID. The one-hour expiry
+limits memory use on the queue server, so a later replay can count again.
+Delivery retries still follow the durable outbox rules.
+
+A worker heartbeat
 means a successful CAP polling run, not startup and not proof that every queued
 business operation succeeded. Individual delivery failures remain in their
 existing durable outboxes/Sentry. Outbox dead letters and backlog are now
@@ -307,8 +313,9 @@ TELEMETRY_ENABLED=true TELEMETRY_ENVIRONMENT=development \
   TELEMETRY_REDIS_URL=redis://host.docker.internal:6379/0 \
   uv run --frozen --package fast-back python -m src.metrics_report --days 1
 # --days is a rolling window and never "complete". --complete-day reads only the
-# previous full UTC day of job counters; it is "complete" when all four tracked
-# jobs ran. The daily monitoring receipts (#646) use that rule; see
+# previous full UTC day of job counters; it is "complete" when every job in
+# operational_metrics.JOBS ran. The daily monitoring receipts (#646) read the same
+# counters but need only their four tracked jobs; see
 # docs/operations/launch-monitoring-inputs.md.
 
 # From the repository root; outputs are new governed datasets:
@@ -326,6 +333,35 @@ observed zero remains zero. Stale probe data cannot imply current health.
 The CLI evidence export uses read-only GitHub/Sentry access, excludes issue text
 and identities, and keeps legacy mixed-project Sentry counts unattributed.
 It does not pretend that an empty production error query proves working delivery.
+
+### Database check-up (#2196)
+
+Once a month, and after an incident with slow pages, look at the databases themselves:
+
+```bash
+docker exec <api container> python -m src.operations.database_report
+```
+
+It only reads, takes a few seconds, and prints names, counts and sizes: no row, no
+stored value and no address. `--json` is for a program, `--min-rows` says from which
+size a table counts (1,000 rows): on a small one a missing or idle index makes no
+difference. The output describes a running database: keep it out of public issues and pull
+requests. The exit code is 1 when a database could not be read. The addresses come from
+the environment, as for the migrations at the start; a database without one is named at
+the end, and one where our migrations never ran is not looked at. (On a development machine that keeps them in `.env.local`, export them first.)
+
+| Part | What to do with it |
+| --- | --- |
+| Different from what our migrations build | Somebody changed it by hand, a migration did not finish, or the table is older than our migrations and has another name for the same thing. A later migration that uses the name fails there and passes in the tests, so repair it in a migration. |
+| Foreign keys without an index | Add the index where rows of the other table are deleted. The automatic test knows all of them; this part says which are on tables of some size. |
+| Rules the database does not hold up | A key or check that is not applied, or was added without a look at the old rows, an index whose build failed, an id with no key, a status that takes any text. Check the rows first, then repair the rule in a migration. |
+| Indexes nobody has read | Drop one only when it was counted for a whole month. The heading of each database says since when it counts; a new index counts from its own first day. |
+| Two indexes for the same columns | Drop one in a migration. |
+| Largest tables, tables searched without an index, statements that took the most time | Where to look when a page is slow. Statements are counted only where the extension `pg_stat_statements` is installed; the report says what one does and to which tables, never its text. |
+
+What is known and may stay for now is in
+`apps/api/fastapi/src/operations/schema_checks_known.txt`, each line with its reason. The
+CMS has its own database, which this command does not know.
 
 ## Production monitoring as code (2026-10-20)
 
@@ -362,7 +398,7 @@ changes the settings it declares, so it never sends or overwrites the header.
 monitor (the staff-portal monitor probes `gms.barrels.gd`); it is covered by the
 probe runner and reports to the shared Sentry projects (`SENTRY_DSN_ADMIN`, rendered
 from the environment's DSN secret). Babydoll (`babydoll.barrels.gd`), Commit
-(`commit.barrels.gd`) and the Printix scanner (`scan.barrels.gd`) are Cloudflare
+(`commit.barrels.gd`) and the Scanner (`scan.barrels.gd`) are Cloudflare
 Pages sites without Sentry, in the service catalogue and covered by the probe runner only.
 Shop Keeper, Salesbus and Janitor are in the catalogue with their staging and production
 addresses and `deployment: pending`, so the probe runner skips them until each host
@@ -408,6 +444,16 @@ reads a secret of the same name from the `production` environment for its own
 backup run; if that workflow is ever scheduled for production, give it a separate
 Better Stack heartbeat, because two jobs pinging one heartbeat hide each other's
 failures.
+
+### Server errors from the web apps
+
+`src/instrumentation.ts` starts Sentry on each web server and reports errors that
+happen before a page reaches the browser. One server process sends the same fault at
+most 3 times an hour and 10 events an hour in all
+(`packages/ui/src/lib/sentry-server-limit.ts`), so an API outage does not
+quickly use up the monthly allowance. On Workers the limit counts per isolate, so there it
+is no firm cap. The server log names the place of a fault that was not sent. Counts in
+Sentry are a sign of a fault, not its size.
 
 ### Sentry releases, crons and alert rules
 

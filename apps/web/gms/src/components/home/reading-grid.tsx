@@ -12,13 +12,13 @@ import {
   EyeIcon,
   GaugeIcon,
   LeafIcon,
+  NavigationIcon,
   SunMediumIcon,
   SunriseIcon,
   SunsetIcon,
   ThermometerSnowflakeIcon,
   ThermometerSunIcon,
   UmbrellaIcon,
-  WavesHorizontalIcon,
   WavesIcon,
   WindArrowDownIcon,
   WindIcon,
@@ -26,6 +26,7 @@ import {
 import type { ReactNode } from "react";
 import { Measure } from "@/components/measure";
 import type { PressureTrend, Reading, ReadingIcon } from "@/lib/hero-readings";
+import { swellArrow } from "@/lib/swell-arrow";
 import { cn } from "@/lib/utils";
 
 const ICONS: Record<ReadingIcon, LucideIcon> = {
@@ -40,7 +41,7 @@ const ICONS: Record<ReadingIcon, LucideIcon> = {
   seas: WavesIcon,
   sunrise: SunriseIcon,
   sunset: SunsetIcon,
-  swell: WavesHorizontalIcon,
+  swell: NavigationIcon,
   "temp-high": ThermometerSunIcon,
   "temp-low": ThermometerSnowflakeIcon,
   "tide-high": ArrowUpToLineIcon,
@@ -58,13 +59,13 @@ const TINT: Partial<Record<ReadingIcon, string>> = {
   rainfall: "text-gm-sky",
   seas: "text-gm-sky",
   swell: "text-gm-sky",
-  "temp-high": "text-gm-lime",
+  "temp-high": "text-gm-icon-sun",
   "temp-low": "text-gm-sky",
   "tide-high": "text-gm-sky",
   "tide-low": "text-gm-sky",
-  sunrise: "text-gm-lime",
-  sunset: "text-gm-lime",
-  uv: "text-gm-lime",
+  sunrise: "text-gm-icon-sun",
+  sunset: "text-gm-icon-sun",
+  uv: "text-gm-icon-sun",
 };
 
 const TREND: Record<PressureTrend, LucideIcon> = {
@@ -79,7 +80,7 @@ function Trend({ trend }: { trend: PressureTrend }) {
     <>
       <Arrow
         aria-hidden="true"
-        className="text-gm-lime ml-1 inline size-4 align-[-0.125em]"
+        className="text-gm-accent ml-1 inline size-4 align-[-0.125em]"
         strokeWidth={2.6}
       />
       <span className="sr-only">, {trend}</span>
@@ -93,23 +94,6 @@ function Trend({ trend }: { trend: PressureTrend }) {
  */
 function valueText(reading: Reading): ReactNode {
   if (!reading.unavailable) {
-    if (reading.rows) {
-      // Several items (each tide): side by side, each its time over its height.
-      return (
-        <span className="flex flex-wrap gap-x-4 gap-y-1">
-          {reading.rows.map((row) => (
-            <span className="flex flex-col" key={row.time}>
-              <span>{row.time}</span>
-              {row.measure && (
-                <span className="text-body-sm text-gm-text-inverse/80 leading-body-sm font-normal">
-                  <Measure measure={row.measure} />
-                </span>
-              )}
-            </span>
-          ))}
-        </span>
-      );
-    }
     if (!reading.measures) return reading.value;
     return reading.measures.map((measure, index) => (
       <span key={`${measure.quantity}-${measure.low}`}>
@@ -143,7 +127,7 @@ export function ReadingGrid({
   return (
     <dl
       className={cn(
-        "border-gm-text-inverse/15 grid grid-cols-2 gap-x-3 gap-y-3 border-t pt-4 lg:grid-cols-4",
+        "border-gm-text-inverse/15 max-2xs:grid-cols-1 grid grid-cols-2 gap-x-3 gap-y-1.5 border-t pt-4 sm:gap-y-3 lg:grid-cols-3",
         className
       )}
     >
@@ -153,9 +137,9 @@ export function ReadingGrid({
         return (
           <div
             className={cn(
-              "grid min-w-0 grid-cols-[1.75rem_minmax(0,1fr)_auto] content-start items-start gap-x-2.5 lg:grid-cols-[2rem_minmax(0,1fr)_auto]",
+              "grid min-w-0 grid-cols-[1.75rem_minmax(0,1fr)_auto] content-start items-start gap-x-3 lg:grid-cols-[2rem_minmax(0,1fr)_auto]",
               quality &&
-                "bg-gm-scrim col-span-2 items-center rounded-lg px-3 py-2.5 sm:col-span-1 sm:bg-transparent sm:p-0"
+                "bg-gm-scrim col-span-2 items-center rounded-lg px-3 py-3 sm:col-span-1 sm:bg-transparent sm:p-0"
             )}
             key={reading.label}
           >
@@ -166,12 +150,14 @@ export function ReadingGrid({
                 TINT[reading.icon] ?? "text-gm-text-inverse"
               )}
               strokeWidth={1.6}
+              style={
+                reading.icon === "swell" ? swellArrow(reading.value) : undefined
+              }
             />
             <dd
               className={cn(
                 "text-body-base leading-body-base col-start-2 row-start-1 font-bold tabular-nums",
-                reading.unavailable &&
-                  "text-body-sm text-gm-text-inverse/85 leading-body-sm lg:text-body-base lg:leading-body-base font-normal"
+                reading.unavailable && "text-gm-text-inverse/85 font-normal"
               )}
             >
               {quality ? reading.tag : valueText(reading)}
@@ -182,7 +168,11 @@ export function ReadingGrid({
                 {reading.detail}
               </dd>
             )}
-            <dt className="text-body-sm text-gm-text-inverse/85 leading-body-sm col-start-2 row-start-3">
+            <dt className="text-body-sm text-gm-text-inverse/85 leading-body-sm col-start-2 row-start-3 whitespace-nowrap">
+              {/* The waves icon says "seas"; the words say how rough. */}
+              {reading.icon === "seas" && reading.label !== "Seas" && (
+                <span className="sr-only">Seas: </span>
+              )}
               {reading.label}
             </dt>
             {quality && (

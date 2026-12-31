@@ -113,7 +113,7 @@ staff app also admit holders of one permission key while a feature flag is on. O
 
 Tests: `tests/auth/test_console_admission.py`.
 
-Printix is switched on in `src/auth/apps.py` with `require_authenticator=True, privileged_members=True` (enrolment rules only; its sessions use the everyday lifetime, #3757) (tests:
+Scanner is switched on in `src/auth/apps.py` with `require_authenticator=True, privileged_members=True` (enrolment rules only; its sessions use the everyday lifetime, #3757) (tests:
 `test_printix_*` in `tests/auth/test_app_session_safeguards.py`). Every other app keeps the
 defaults.
 
@@ -165,8 +165,8 @@ venue code end to end with a real account-app token and an organisation header.
 
 ## Session lifetimes (#2915)
 
-Owner decision, 9 Dec 2026: staff and admin sessions last 12 hours absolute with a
-30-minute idle timeout; ordinary account sessions 30 days absolute with a 14-day idle
+Owner decision, 27 Dec 2026 (ADR-0086): work sessions last 12 hours absolute with a
+1-hour idle timeout, after which a staff app is locked, not signed out; ordinary account sessions 30 days absolute with a 14-day idle
 timeout. `src/auth/session_policy.py` is the one place that applies them; the values
 are `SESSION_PRIVILEGED_ABSOLUTE_HOURS`, `SESSION_PRIVILEGED_IDLE_MINUTES`,
 `SESSION_EXPIRE_DAYS` and `SESSION_IDLE_DAYS`. An app's `max_session_hours` still
@@ -182,15 +182,55 @@ shortens the absolute lifetime.
 - Absolute: counted from `signed_in_at`, carried through refresh and handoff, so
   refreshing never extends it. Applied to rows issued earlier too (computed live).
 - Idle: `last_used_at`, written by the server on each access-token exchange, refresh and
-  (at most once a minute) cookie request. A client cannot move it.
+  (at most once a minute) cookie request, and for typing that a staff app reports to
+  `/auth/sessions/state` (`active: true`). A client cannot choose the time.
+- Shared: activity in one staff app also moves the other staff apps and the account
+  session of the same sign-in (`sessions.share_activity`), found by their equal
+  `signed_in_at`. It never moves a session that is already idle.
 - Polling: on the exchange and cookie routes (refresh always counts as activity), a request sent with `X-Background-Request: 1` (the gaa-admin proxy sets it for the
-  notification bell's unread count, from a server-side list) is checked but does not move
-  the idle clock. The header can only shorten a session, so it cannot be abused.
+  notification bell's unread count, from a server-side list, and the TAF desk sends it with
+  the reads it makes by the clock) is checked but does not move the idle clock. The header can only shorten a session, so it cannot be abused.
 - Bounds: absolute hours 1 to 24, idle minutes 1 to 240, days 1 to 90.
 - Refusal: `is_session_active` is false; exchange, refresh, cookie routes and bearer
   tokens answer 401 with `code` `session_expired` or `session_idle`, and the session is
-  revoked. A handoff into an app past its lifetime also ends the account session, so
+  revoked. An idle session of a staff app answers `session_locked` and is kept, and so is
+  the idle account session of a privileged person (`session_idle`). A handoff into an app past its lifetime also ends the account session, so
   the person signs in again instead of looping.
 - Gap: an account session (no app) used directly as a bearer on staff routes is
   bounded by the ordinary lifetime; staff web apps always use a handoff session.
+
 Tests: `tests/auth/test_session_lifetimes.py`.
+
+### Lock and unlock of staff apps
+
+`src/auth/session_lock.py`, three routes, each called by the app's own server with the
+session secret from its cookie (`packages/auth`, `sessionLockResponse`):
+
+| Route | Does |
+| --- | --- |
+| `POST /auth/sessions/state` | Open or locked, the seconds to both limits, and what can unlock it. Reading is no activity; `active: true` is. |
+| `POST /auth/sessions/unlock/options` | Starts the passkey ceremony, for a locked session only. |
+| `POST /auth/sessions/unlock` | One proof: `password`, or `ceremony_token` with `credential`. |
+
+- 401: the session is over, sign in in full. 404: not a staff app. 409 `other_account`:
+  the page was opened for another account. 429: locked out.
+- A wrong password counts on the sign-in lockout, a wrong passkey on the factor lockout.
+  Both are written to the security record (`unlock_failed`, `session_unlocked`).
+- The passkey challenge is bound to the person and the session, works once, and accepts
+  the origin of that session's app only. Each session has its own, so one person can
+  unlock two devices at the same time.
+- An unlock and the other apps it opens are one transaction: all of them or none.
+- `state` has a limit of 300 a minute and each unlock route of 30, for each session and
+  not for each address: a staff app
+  asks from its own server, so its address is shared by everybody at work.
+- An unlock changes the idle clock only: not `signed_in_at`, not the authenticator or
+  "Confirm it's you" stamps. A session revoked or over during the check stays so.
+- `POST /auth/sessions/logout` of a staff app ends every session of the same sign-in
+  (`sessions.end_sign_in`); of the account session, that session and the staff apps
+  opened from it. `auth.barrels.gd` does this with the session a new sign-in replaces.
+  Other devices keep theirs. "Your devices" in the account app ends a session of another
+  device the same way.
+- A read that nobody asked for is no activity: a timer sends `X-Background-Request: 1`,
+  and GMS Admin does not read again by itself when the connection returns.
+
+Tests: `tests/auth/test_session_lock.py`.

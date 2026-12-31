@@ -1,14 +1,24 @@
-import type { PublicMonthSummary, SectorOutlook } from "@barrelsgd/api-client";
-import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import type {
+  PublicMonthSummary,
+  PublicPublishedProduct,
+  SectorOutlook,
+} from "@barrelsgd/api-client";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   GrenadaInData,
+  MonthFigures,
   SectorDeskCard,
   SectorWeek,
 } from "@/components/home/data-sections";
 import type { HomeContent } from "@/lib/cms";
 import { fetchHomeContent } from "@/lib/cms";
-import { fetchMonthSummary, fetchSectorOutlook } from "@/lib/products";
+import {
+  fetchMonthSummary,
+  fetchPublishedProducts,
+  fetchSectorOutlook,
+} from "@/lib/products";
+import { setStoppedClock } from "@/lib/stopped-clock";
 
 vi.mock("@/lib/cms", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/cms")>();
@@ -24,13 +34,32 @@ vi.mock("@/lib/cms", async (importOriginal) => {
 });
 vi.mock("@/lib/products", () => ({
   fetchMonthSummary: vi.fn(),
+  fetchPublishedProducts: vi.fn(),
   fetchSectorOutlook: vi.fn(),
 }));
+
+/** A morning forecast issued on the day the tests run, so it is in force. */
+const morningForecast: PublicPublishedProduct = {
+  id: "11111111-1111-4111-8111-111111111111",
+  kind: "morning",
+  revision: 1,
+  publishedAt: "2026-10-28T11:00:00Z",
+  values: { issuedAt: "2026-10-28T07:00" },
+};
+beforeEach(() => {
+  vi.setSystemTime(new Date("2026-10-28T15:00:00Z"));
+  vi.mocked(fetchPublishedProducts).mockResolvedValue({
+    status: "ok",
+    products: [morningForecast],
+  });
+});
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.useRealTimers();
 });
 
+const QUIET_WEEK = /no alerts or warnings|nothing this week|plan as normal/iu;
 const RAIN_UNIT = "mm";
 const SUMMARY: PublicMonthSummary = {
   station_id: "78958",
@@ -225,6 +254,24 @@ it("says once for the week when no sector has an alert or warning", async () => 
   expect(screen.getAllByText("Nothing this week")).toHaveLength(6);
 });
 
+it("claims no quiet week on a page that gets no answer", async () => {
+  vi.mocked(fetchHomeContent).mockResolvedValue(home({}));
+  vi.mocked(fetchSectorOutlook).mockResolvedValue(outlook([]));
+  render(
+    <>
+      {await SectorWeek()}
+      {await SectorDeskCard()}
+    </>
+  );
+  const text = () => document.body.textContent;
+  expect(text()).toMatch(QUIET_WEEK);
+  act(() => setStoppedClock(Date.now()));
+  expect(text()).not.toMatch(QUIET_WEEK);
+  expect(screen.getAllByText("Not known now")).toHaveLength(6);
+  act(() => setStoppedClock(null));
+  expect(text()).toMatch(QUIET_WEEK);
+});
+
 it("says so when the feed is unavailable or only partly read, and shows no all-clear", async () => {
   vi.mocked(fetchHomeContent).mockResolvedValue(home({}));
   vi.mocked(fetchSectorOutlook).mockResolvedValue(null);
@@ -280,7 +327,7 @@ it("shows the live month summary with its provisional label", async () => {
     ...SUMMARY,
     last_observation_at: new Date().toISOString(),
   });
-  render(await GrenadaInData());
+  render(await MonthFigures());
   expect(screen.getByText("12.3")).toBeInTheDocument();
   expect(screen.getByText("32.6")).toBeInTheDocument();
   // No "Month to date · … · provisional · to 18 October" line (owner, 28 Oct 2026).
@@ -292,17 +339,38 @@ it("shows a figure not reported yet as words only, without a dash", async () => 
   vi.mocked(fetchHomeContent).mockResolvedValue(home({}));
   // The fixture has no heavy rain days, wind or gusts.
   vi.mocked(fetchMonthSummary).mockResolvedValue({ ...SUMMARY });
-  const { container } = render(await GrenadaInData());
+  const { container } = render(await MonthFigures());
   expect(screen.getAllByText("Not reported yet").length).toBeGreaterThan(0);
   expect(container.textContent).not.toContain("\u2014");
   // Every label stays, so readers see which figures are still to come.
   expect(screen.getByText("Strongest gust")).toBeInTheDocument();
 });
 
+it("explains why one rain report cannot establish a dry spell", async () => {
+  vi.mocked(fetchHomeContent).mockResolvedValue(home({}));
+  vi.mocked(fetchMonthSummary).mockResolvedValue({
+    ...SUMMARY,
+    days_elapsed: 22,
+    rain_report_days: 1,
+    rain_days: 0,
+    rainfall_mm: 0,
+    longest_dry_spell_days: 1,
+    current_dry_spell_days: 1,
+  });
+  render(await MonthFigures());
+  expect(screen.queryByText("Longest dry spell")).toBeNull();
+  expect(
+    screen.getByText(
+      "Too few rain reports to show spells. 1 of 22 days reported."
+    )
+  ).toBeVisible();
+  expect(screen.getByText("32.6")).toBeVisible();
+});
+
 it("never calls a month summary an old reading", async () => {
   vi.mocked(fetchHomeContent).mockResolvedValue(home({}));
   vi.mocked(fetchMonthSummary).mockResolvedValue({ ...SUMMARY });
-  render(await GrenadaInData());
+  render(await MonthFigures());
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
   expect(screen.queryByText(OLD_READING)).not.toBeInTheDocument();
 });
@@ -310,10 +378,19 @@ it("never calls a month summary an old reading", async () => {
 it("shows an unavailable state instead of figures when the summary is missing", async () => {
   vi.mocked(fetchHomeContent).mockResolvedValue(home({}));
   vi.mocked(fetchMonthSummary).mockResolvedValue(null);
-  render(await GrenadaInData());
+  render(await MonthFigures());
   expect(screen.getByRole("status")).toHaveTextContent("not available");
   expect(screen.queryByText("32.6")).not.toBeInTheDocument();
   expect(screen.queryByText(RAIN_UNIT)).not.toBeInTheDocument();
+});
+
+it("names its section on the home page and leads to Climate", async () => {
+  vi.mocked(fetchHomeContent).mockResolvedValue(home({}));
+  const section = await GrenadaInData();
+  expect(section?.props).toMatchObject({
+    link: { href: "/climate" },
+    title: "Grenada in data",
+  });
 });
 
 it.each([
@@ -453,13 +530,13 @@ it("says when the outlook was read, in Grenada time", async () => {
   ).toBeInTheDocument();
 });
 
-it("groups the notices in one status region when several apply", async () => {
+it("says the outlook is incomplete without claiming an empty week", async () => {
   vi.mocked(fetchHomeContent).mockResolvedValue(home({}));
   vi.mocked(fetchSectorOutlook).mockResolvedValue(outlook([], false));
   await renderWeek();
   const status = screen.getByRole("status");
-  expect(status).toHaveTextContent("No alerts or warnings are published");
   expect(status).toHaveTextContent("may be incomplete");
+  expect(screen.queryAllByText(NO_IMPACTS)).toHaveLength(0);
 });
 
 it("says so on the card when the feed is unavailable, with no all-clear", async () => {
@@ -484,6 +561,7 @@ it("never reads as an all-clear when the feed was only partly read", async () =>
     screen.getByRole("heading", { name: "This week's alerts and warnings" })
   ).toBeInTheDocument();
   expect(screen.getByRole("status")).toHaveTextContent("may be incomplete");
+  expect(screen.queryAllByRole("link", { name: QUIET_WEEK })).toHaveLength(0);
 });
 
 it("says all sectors when an untagged warning affects everyone, and writes each level", async () => {
@@ -497,4 +575,36 @@ it("says all sectors when an untagged warning affects everyone, and writes each 
   ).toBeInTheDocument();
   const row = screen.getByRole("list", { name: "Sectors this week" });
   expect(within(row).getAllByText("Orange")).toHaveLength(6);
+});
+
+it.each([
+  ["no forecast is published", { status: "ok" as const, products: [] }],
+  [
+    "the last forecast has expired",
+    {
+      status: "ok" as const,
+      products: [
+        {
+          ...morningForecast,
+          publishedAt: "2026-10-20T11:00:00Z",
+          values: { issuedAt: "2026-10-20T07:00" },
+        },
+      ],
+    },
+  ],
+  [
+    "the forecasts cannot be read",
+    { status: "unavailable" as const, products: [] as [] },
+  ],
+])("never says anyone can plan as normal when %s", async (_case, result) => {
+  vi.mocked(fetchHomeContent).mockResolvedValue(home({}));
+  vi.mocked(fetchSectorOutlook).mockResolvedValue(outlook([]));
+  vi.mocked(fetchPublishedProducts).mockResolvedValue(result);
+  await renderCard();
+  const article = screen.getByRole("article");
+  expect(article).toHaveAccessibleName("No alerts or warnings this week");
+  expect(article).toHaveTextContent(
+    "There is no current public forecast to show."
+  );
+  expect(article).not.toHaveTextContent("plan as normal");
 });

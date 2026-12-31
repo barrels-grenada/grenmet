@@ -30,4 +30,8 @@ export const caseRiskGridPublicSchema = z.object({
    * Custom
    */
   custom: z.boolean(),
+  /**
+   * Updated At
+   */
+  updated_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

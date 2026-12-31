@@ -1,11 +1,12 @@
-// Run after `next build`: adds the CSP report address to out/_headers when the
-// build has NEXT_PUBLIC_SENTRY_DSN (#2901). public/_headers is the policy for a
-// build without one. No Sentry SDK runs on this static site.
+// Run after `next build`: writes out/_headers from public/_headers with any CSP
+// report address removed. A static site has no report intake, and a browser must
+// not report straight to the error service (ADR-0037, #2348). No Sentry SDK runs
+// on this static site. On a test copy it also replaces the booking address
+// (test-copy.mjs).
 import { readFileSync, writeFileSync } from "node:fs";
-import {
-  cspReportingFromEnv,
-  withCspReporting,
-} from "../../../../scripts/ops/csp-report-headers.mjs";
+import { fileURLToPath } from "node:url";
+import { withCspReporting } from "../../../../scripts/ops/csp-report-headers.mjs";
+import { rewriteTestCopy } from "./test-copy.mjs";
 
 const base = readFileSync(
   new URL("../public/_headers", import.meta.url),
@@ -13,5 +14,9 @@ const base = readFileSync(
 );
 writeFileSync(
   new URL("../out/_headers", import.meta.url),
-  withCspReporting(base, cspReportingFromEnv())
+  withCspReporting(base)
+);
+rewriteTestCopy(
+  fileURLToPath(new URL("../out", import.meta.url)),
+  process.env.CF_PAGES_BRANCH
 );

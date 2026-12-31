@@ -22,6 +22,9 @@ describe("ConsolePager", () => {
     expect(
       screen.getByRole("link", { name: "Go to next page" }).getAttribute("href")
     ).toBe("/organisations?page=3");
+    // The name comes from a label: look at what stands in the buttons too.
+    expect(screen.getByText("Previous")).toBeTruthy();
+    expect(screen.getByText("Next")).toBeTruthy();
   });
 
   it("keeps both controls in place and disabled on a single page", () => {

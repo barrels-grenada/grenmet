@@ -7,6 +7,8 @@ import { HrDashboard } from "./hr-dashboard";
 // callout appears only for people who can approve. The signed-in user feeds
 // the greeting, so the hook is mocked.
 const OTHER_FORMS = /Other forms/u;
+const LEAVE_APPLICATION = /Leave application/u;
+const TIMESHEET_ITEM = /Timesheet/u;
 const OPEN_APPROVALS = /Open approvals/u;
 const NEEDS_APPROVAL = /needs your approval/u;
 
@@ -70,29 +72,32 @@ const data: HrDashboardPublic = {
   ],
 };
 
+const NOT_YET = /not shown on this page yet/u;
+
 describe("HrDashboard", () => {
-  it("greets the user and offers one primary Request leave action", () => {
+  it("is titled Human Resources and offers the timesheet as its main action", () => {
     render(<HrDashboard data={data} />);
 
     expect(
-      screen.getByRole("heading", { name: "Welcome back, Aiyana" })
+      screen.getByRole("heading", { level: 1, name: "Human Resources" })
     ).toBeInTheDocument();
     expect(screen.getByText("Sunday, 6 September")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Timesheet" })).toHaveAttribute(
+      "href",
+      "/hr/timesheet"
+    );
+  });
+
+  it("shows balance and next shift, and no unfinished timesheet card", () => {
+    render(<HrDashboard data={data} />);
+
+    expect(screen.getByText("18.0")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Request leave" })).toHaveAttribute(
       "href",
       "/hr/leave"
     );
-  });
-
-  it("shows balance, next shift and a timesheet link at a glance", () => {
-    render(<HrDashboard data={data} />);
-
-    expect(screen.getByText("18.0")).toBeInTheDocument();
     expect(screen.getByText("Thu 9 Oct · Day")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Review hours" })).toHaveAttribute(
-      "href",
-      "/hr/timesheet"
-    );
+    expect(screen.queryByText(NOT_YET)).not.toBeInTheDocument();
   });
 
   it("lists the user's requests with their status", () => {
@@ -114,14 +119,19 @@ describe("HrDashboard", () => {
     expect(screen.queryByText("Scheduled Colleague")).not.toBeInTheDocument();
   });
 
-  it("keeps other forms in the launcher, without a second Leave entry", () => {
+  it("keeps leave and the other forms in the launcher, without a second Timesheet entry", () => {
     render(<HrDashboard data={data} />);
 
     expect(screen.queryByText("Shift exchange")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: OTHER_FORMS }));
     expect(screen.getByText("Shift exchange")).toBeInTheDocument();
     expect(screen.getByText("Daily status report")).toBeInTheDocument();
-    expect(screen.queryByText("Leave application")).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("menuitem", { name: LEAVE_APPLICATION })
+    ).toHaveAttribute("href", "/hr/leave");
+    expect(
+      screen.queryByRole("menuitem", { name: TIMESHEET_ITEM })
+    ).not.toBeInTheDocument();
   });
 
   it("replaces the Staff / Admin toggle with an approvals callout for approvers", () => {

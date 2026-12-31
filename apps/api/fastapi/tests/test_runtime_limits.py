@@ -5,6 +5,8 @@
 - uvicorn's keep-alive must exceed Traefik's backend idle timeout, or Traefik can
   reuse a connection the API already closed (an occasional 502).
 - Postgres gets a grace period too, so a deploy never SIGKILLs it mid-checkpoint.
+
+The same file holds one rule about what the production image carries.
 """
 
 import re
@@ -56,6 +58,14 @@ def test_the_database_has_a_grace_period_and_is_spared_by_the_oom_killer() -> No
     db = _service("db")
     assert _seconds(_setting(db, "stop_grace_period")) >= 60
     assert int(_setting(db, "oom_score_adj")) < 0
+
+
+def test_the_production_image_ships_without_uv() -> None:
+    """uv builds the venv in the builder stage. Nothing runs it afterwards, so a
+    copy in the runtime stage only adds its scanner findings."""
+    runtime = DOCKERFILE.read_text().split("\nFROM ")[-1]
+    assert "/bin/uv" not in runtime
+    assert "UV_" not in runtime
 
 
 def test_the_api_keeps_connections_longer_than_traefik() -> None:

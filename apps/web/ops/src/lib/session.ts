@@ -1,13 +1,12 @@
 import "server-only";
 
 import { isAuthApiError } from "@barrelsgd/auth";
+import { redirect } from "next/navigation";
+import { cache } from "react";
 import {
   exchangeSessionForAccessToken,
   readSessionCookie,
-} from "@barrelsgd/auth/server";
-import { redirect } from "next/navigation";
-import { cache } from "react";
-import { getAuthConfig } from "@/lib/auth-config";
+} from "@/lib/server-session";
 
 export interface OpsSession {
   accessToken: string;
@@ -21,14 +20,21 @@ export interface OpsSession {
  * check in `proxy.ts` is routing only; FastAPI re-checks the token, the
  * organisation membership and the `opspicture` entitlement on every call.
  */
-export const getSession = cache(async (): Promise<OpsSession | null> => {
-  const config = getAuthConfig();
-  const sessionToken = await readSessionCookie(config);
+export const getSession = cache(() => readSession(false));
+
+/**
+ * The same for a read the page makes by the clock. Nobody has to be there for it, so it
+ * is no activity and the page still locks (ADR-0086).
+ */
+export const getSessionForPoll = () => readSession(true);
+
+async function readSession(background: boolean): Promise<OpsSession | null> {
+  const sessionToken = await readSessionCookie();
   if (!sessionToken) return null;
   try {
     const { access_token, user } = await exchangeSessionForAccessToken(
-      config,
-      sessionToken
+      sessionToken,
+      background
     );
     if (!user.is_active) return null;
     return {
@@ -47,7 +53,7 @@ export const getSession = cache(async (): Promise<OpsSession | null> => {
     }
     throw error;
   }
-});
+}
 
 /** For pages: send signed-out visitors to sign in, hand back the session otherwise. */
 export async function requireSession(returnTo = "/"): Promise<OpsSession> {

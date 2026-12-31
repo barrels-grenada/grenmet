@@ -9,6 +9,8 @@ interface OfficialProductProps {
   readonly issuer: string;
   /** What the product is: "Marine bulletin", "METAR TGPY". */
   readonly title: string;
+  /** Start of the period it covers (ISO 8601). */
+  readonly validFrom?: string;
   /** End of the period it covers (ISO 8601). */
   readonly validUntil?: string;
 }
@@ -28,6 +30,7 @@ export function OfficialProduct({
   issuedAt,
   issuer,
   title,
+  validFrom,
   validUntil,
 }: OfficialProductProps) {
   return (
@@ -44,6 +47,7 @@ export function OfficialProduct({
         <p className="text-muted-foreground text-sm">
           Issued by <strong>{issuer}</strong>
           {issuedAt ? <>, issued {stamp(issuedAt)}</> : null}
+          {validFrom ? <>, valid from {stamp(validFrom)}</> : null}
           {validUntil ? <>, valid until {stamp(validUntil)}</> : null}
         </p>
       </header>

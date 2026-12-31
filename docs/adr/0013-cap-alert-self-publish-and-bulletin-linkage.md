@@ -1,10 +1,12 @@
 # ADR-0013: Self-Publish CAP Alerts And Link Them To Their Source Bulletin
 
+> **Note, 22 December 2026:** ADR-0023 no longer requires a different person to
+> approve. A warning's author may approve and publish it while the CAP approval policy allows self-approval (on by default for GMS), and a second person is asked to review it afterwards (not enforced): [ADR-0023, amendment of 20 December 2026](0023-cap-approval-before-publish.md#amendment-2026-12-20-self-approval-follows-the-policy-with-a-follow-up-review).
+
 ## Status
 
 Accepted, except decisions 1 and 2 (self-publish with no approval gate), which
-[ADR-0023](0023-cap-approval-before-publish.md) superseded on 2026-10-18: a CAP
-alert again needs approval by a different person before publish. The other
+[ADR-0023](0023-cap-approval-before-publish.md) superseded on 2026-10-18 (since amended). The other
 decisions (bulletin linkage and the rest) stand, as do the CAP-XML, audit and
 public-feed decisions of [ADR-0007](0007-cap-warning-lifecycle.md).
 Also reverses the "linking is deferred" stance in

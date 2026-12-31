@@ -9,6 +9,7 @@ import {
   aftnTextError,
   errorStatus,
   formatDesk,
+  NOT_THIS_ACCOUNT,
   parseUtcInput,
 } from "./warnings";
 
@@ -19,9 +20,9 @@ import {
  */
 
 const HOUR_MS = 3_600_000;
-export const VALIDITY_MS = 24 * HOUR_MS;
+const VALIDITY_MS = 24 * HOUR_MS;
 export const START_HOURS = [0, 6, 12, 18] as const;
-export const MAX_START_AHEAD_MS = 24 * HOUR_MS;
+const MAX_START_AHEAD_MS = 24 * HOUR_MS;
 export const MAX_CHANGES = 12;
 
 export const TAF_READ_KEY = "aviationmet.tafs.read";
@@ -30,12 +31,14 @@ export const TAF_CHECK_KEY = "aviationmet.tafs.check";
 export const TAF_ISSUE_KEY = "aviationmet.tafs.issue";
 export const TAF_AMEND_KEY = "aviationmet.tafs.amend";
 export const TAF_CANCEL_KEY = "aviationmet.tafs.cancel";
+export const SETTINGS_KEY = "aviationmet.settings.manage";
 
 export interface TafAccess {
   canAmend: boolean;
   canCancel: boolean;
   canCheck: boolean;
   canIssue: boolean;
+  canManage: boolean;
   canRead: boolean;
   canWrite: boolean;
 }
@@ -51,6 +54,7 @@ export function tafAccess(keys: readonly string[] | undefined): TafAccess {
     canCancel: held.has(TAF_CANCEL_KEY),
     canCheck: held.has(TAF_CHECK_KEY),
     canIssue: held.has(TAF_ISSUE_KEY),
+    canManage: held.has(SETTINGS_KEY),
     canRead: held.has(TAF_READ_KEY),
     canWrite: held.has(TAF_WRITE_KEY),
   };
@@ -62,6 +66,8 @@ export const CHANGE_INDICATORS = [
   "FM",
   "PROB30",
   "PROB40",
+  "PROB30 TEMPO",
+  "PROB40 TEMPO",
 ] as const;
 
 export interface GroupValues {
@@ -116,7 +122,10 @@ export const EMPTY_CHANGE: ChangeValues = {
 };
 
 export type GroupErrors = Partial<
-  Record<keyof GroupValues | "fromTime" | "toTime" | "group", string>
+  Record<
+    keyof GroupValues | "fromTime" | "toTime" | "group" | "indicator",
+    string
+  >
 >;
 
 export interface TafFormErrors {
@@ -131,9 +140,12 @@ export type TafMode = { kind: "new" } | { kind: "amend"; original: TafPublic };
 
 const ICAO = /^[A-Z]{4}$/u;
 const DIGITS = /^\d+$/u;
-const WEATHER = /^[-+]?[A-Z]{2,8}$/u;
+/** The weather groups the API accepts (`_is_weather` in aviationmet's schemas_taf.py). */
+const WEATHER =
+  /^(?=[-+]?[A-Z]{2,8}$)(?:NS[WC]|VCSH|(?:[-+]|VC)?(?:TS|(?:MI|BC|PR|DR|BL|SH|TS|FZ)?(?:(?:DZ|RA|SN|SG|PL|GR|GS|UP)+|BR|FG|FU|VA|DU|SA|HZ|PO|SQ|FC|SS|DS)))$/u;
 const SPLIT = /[\s,]+/u;
 const CLOUD = /^(FEW|SCT|BKN|OVC)(\d{3})(CB|TCU)?$/u;
+const VERTICAL_VISIBILITY = /^VV(0\d{2}|100)$/u;
 
 /** A new TAF is valid for 24 hours from 00, 06, 12 or 18Z. Null when it is. */
 export function routineWindowError(from: Date, to: Date): string | null {
@@ -162,15 +174,25 @@ function hhmm(date: Date): string {
 export function parseClouds(text: string): {
   error?: string;
   layers?: CloudLayer[];
+  /** Feet, from VV: the sky cannot be seen. */
+  verticalVisibility?: number;
 } {
   const words = text.split(SPLIT).filter((word) => word !== "");
+  const [vertical] = words.flatMap(
+    (word) => VERTICAL_VISIBILITY.exec(word.toUpperCase())?.[1] ?? []
+  );
+  if (vertical !== undefined) {
+    return words.length > 1
+      ? { error: "VV is given instead of cloud layers" }
+      : { layers: [], verticalVisibility: Number(vertical) * 100 };
+  }
   if (words.length > 4) return { error: "At most four cloud layers" };
   const layers: CloudLayer[] = [];
   for (const word of words) {
     const match = CLOUD.exec(word.toUpperCase());
     if (!match) {
       return {
-        error: `${word} is not a cloud group; write amount, height in hundreds of feet and type, such as BKN020CB`,
+        error: `${word} is not a cloud group; write amount, height in hundreds of feet and type, such as BKN020CB, or VV002 when the sky cannot be seen`,
       };
     }
     const height = Number(match[2]) * 100;
@@ -270,7 +292,11 @@ function requiredErrors(
   return out;
 }
 
-function parseGroup(values: GroupValues, base: boolean): GroupResult {
+function parseGroup(
+  values: GroupValues,
+  base: boolean,
+  codeRules: boolean
+): GroupResult {
   const speed = whole(values.speed, "Wind speed", 250);
   const gust = whole(values.gust, "Gust", 250);
   const direction = whole(values.direction, "Wind direction", 360);
@@ -281,8 +307,13 @@ function parseGroup(values: GroupValues, base: boolean): GroupResult {
   if (visibility.error) errors.visibility = visibility.error;
   if (weather.error) errors.weather = weather.error;
   if (clouds.error) errors.clouds = clouds.error;
+  if (clouds.verticalVisibility !== undefined && !codeRules) {
+    errors.clouds = "Vertical visibility needs the TAF coding rules to be on.";
+  }
   const hasWxOrCloud =
-    (weather.codes?.length ?? 0) > 0 || (clouds.layers?.length ?? 0) > 0;
+    (weather.codes?.length ?? 0) > 0 ||
+    (clouds.layers?.length ?? 0) > 0 ||
+    clouds.verticalVisibility !== undefined;
   if (values.cavok && (visibility.value !== undefined || hasWxOrCloud)) {
     errors.cavok = "CAVOK excludes visibility, weather and cloud";
   }
@@ -302,6 +333,9 @@ function parseGroup(values: GroupValues, base: boolean): GroupResult {
       cavok: values.cavok,
       clouds: clouds.layers ?? [],
       gust_kt: gust.value ?? null,
+      ...(clouds.verticalVisibility === undefined
+        ? {}
+        : { vertical_visibility_ft: clouds.verticalVisibility }),
       visibility_m: visibility.value ?? null,
       weather: weather.codes ?? [],
       wind_direction_deg: direction.value ?? null,
@@ -340,29 +374,67 @@ function windowErrors(
   return out;
 }
 
+function hourOf(time: Date): Date {
+  return new Date(Math.floor(time.getTime() / HOUR_MS) * HOUR_MS);
+}
+
+/** A time that is not given has its own message. */
+function isWholeHour(time: Date | null): boolean {
+  return time === null || time.getTime() % HOUR_MS === 0;
+}
+
+interface ChangeTimes {
+  end: Date | null;
+  from: Date | null;
+  /** The text of a TEMPO, BECMG or PROB gives hours only; an FM gives minutes. */
+  hoursOnly: boolean;
+  start: Date | null;
+  to: Date | null;
+}
+
+function fromTimeError(times: ChangeTimes): string | null {
+  const { end, from, hoursOnly, start, to } = times;
+  if (!start) return "Give the start time in UTC";
+  if (hoursOnly && !(isWholeHour(start) && isWholeHour(end))) {
+    return "TEMPO, BECMG and PROB times are whole hours";
+  }
+  if (!(from && to)) return null;
+  // A group may begin in the hour the TAF begins: an amendment begins now, not on
+  // the hour.
+  const earliest = hoursOnly ? hourOf(from) : from;
+  if (start < earliest || start >= to || (end ?? start) > to) {
+    return "A change group must lie inside the TAF's validity";
+  }
+  return null;
+}
+
+function toTimeError(times: ChangeTimes, given: boolean): string | null {
+  const { end, hoursOnly, start } = times;
+  if (!hoursOnly) return given ? "FM has a start time only" : null;
+  if (end === null || (start && end <= start)) {
+    return "A change group needs an end time after its start";
+  }
+  return null;
+}
+
 function changeErrors(
   change: ChangeValues,
   from: Date | null,
-  to: Date | null
+  to: Date | null,
+  codeRules: boolean
 ): { errors: GroupErrors; parsed?: TafChange } {
-  const result = parseGroup(change, false);
+  const result = parseGroup(change, false, codeRules);
   const errors = { ...result.errors };
+  if (!codeRules && change.indicator.endsWith(" TEMPO")) {
+    errors.indicator = "PROB TEMPO needs the TAF coding rules to be on.";
+  }
   const start = parseUtcInput(change.fromTime);
   const end = change.toTime === "" ? null : parseUtcInput(change.toTime);
-  if (!start) errors.fromTime = "Give the start time in UTC";
-  if (change.indicator === "FM") {
-    if (change.toTime !== "") errors.toTime = "FM has a start time only";
-  } else if (end === null) {
-    errors.toTime = "A change group needs an end time after its start";
-  } else if (start && end <= start) {
-    errors.toTime = "A change group needs an end time after its start";
-  }
-  if (start && from && to) {
-    const last = end ?? start;
-    if (start < from || last > to) {
-      errors.fromTime = "A change group must lie inside the TAF's validity";
-    }
-  }
+  const times = { end, from, hoursOnly: change.indicator !== "FM", start, to };
+  const fromTime = fromTimeError(times);
+  const toTime = toTimeError(times, change.toTime !== "");
+  if (fromTime) errors.fromTime = fromTime;
+  if (toTime) errors.toTime = toTime;
   if (Object.keys(errors).length > 0 || !(start && result.group)) {
     return { errors };
   }
@@ -380,7 +452,8 @@ function changeErrors(
 export function validateTafForm(
   values: TafFormValues,
   mode: TafMode,
-  now: Date
+  now: Date,
+  codeRules = false
 ): { errors: TafFormErrors; payload?: TafCreate } {
   const errors: TafFormErrors = {};
   const aerodrome = values.aerodrome.trim().toUpperCase();
@@ -391,7 +464,7 @@ export function validateTafForm(
   const to = parseUtcInput(values.validTo);
   Object.assign(errors, windowErrors(mode, from, to, now));
 
-  const base = parseGroup(values.base, true);
+  const base = parseGroup(values.base, true, codeRules);
   if (Object.keys(base.errors).length > 0) errors.base = base.errors;
 
   const changes: TafChange[] = [];
@@ -401,7 +474,7 @@ export function validateTafForm(
       errors.validFrom ?? `At most ${MAX_CHANGES} change groups`;
   }
   for (const change of values.changes) {
-    const result = changeErrors(change, from, to);
+    const result = changeErrors(change, from, to, codeRules);
     changeProblems.push(result.errors);
     if (result.parsed) changes.push(result.parsed);
   }
@@ -423,15 +496,21 @@ export function validateTafForm(
   };
 }
 
+function hundreds(feet: number): string {
+  return String(feet / 100).padStart(3, "0");
+}
+
 function groupValues(group: TafGroup): GroupValues {
   return {
     cavok: group.cavok ?? false,
-    clouds: (group.clouds ?? [])
-      .map(
-        (c) =>
-          `${c.amount}${String(c.height_ft / 100).padStart(3, "0")}${c.cloud_type ?? ""}`
-      )
-      .join(" "),
+    clouds:
+      group.vertical_visibility_ft == null
+        ? (group.clouds ?? [])
+            .map(
+              (c) => `${c.amount}${hundreds(c.height_ft)}${c.cloud_type ?? ""}`
+            )
+            .join(" ")
+        : `VV${hundreds(group.vertical_visibility_ft)}`,
     direction:
       group.wind_direction_deg == null
         ? ""
@@ -466,6 +545,7 @@ export interface Reason {
   reason?: string;
 }
 
+const STOPPED = "Correct the errors of the coding check first.";
 const ENDED =
   "This TAF's validity has ended, so it can no longer be checked or issued.";
 
@@ -478,6 +558,7 @@ export function checkRule(
 ): Reason {
   if (taf.status !== "draft") return { allowed: false };
   if (new Date(taf.valid_to) <= now) return { allowed: false, reason: ENDED };
+  if (taf.stopped) return { allowed: false, reason: STOPPED };
   if (me === null) return { allowed: false, reason: "Checking who you are" };
   if (secondPerson && taf.drafted_by === me) {
     return {
@@ -509,6 +590,19 @@ export function issueRule(
     };
   }
   if (taf.status !== "checked") return { allowed: false };
+  if (taf.stopped) {
+    return {
+      allowed: false,
+      reason:
+        "The coding check found an error. The person who drafted this TAF can discard it and write it again.",
+    };
+  }
+  if (taf.issue_from && now < new Date(taf.issue_from)) {
+    return {
+      allowed: false,
+      reason: `This TAF can be issued from ${formatDesk(taf.issue_from)}.`,
+    };
+  }
   if (me === null) return { allowed: false, reason: "Checking who you are" };
   // The database still refuses an issuer who also checked until the contract
   // migration of #4115 ships, so the desk offers no self-issue even when off.
@@ -523,38 +617,110 @@ export function issueRule(
   return { allowed: true };
 }
 
-function open(taf: TafPublic, now: Date): boolean {
-  return (
-    taf.status === "issued" &&
-    taf.message_type !== "CNL" &&
-    new Date(taf.valid_to) > now
-  );
+/** Where a TAF stands. The API says it (`taf_in_force.py`); the desk works out nothing. */
+export type TafPlace = NonNullable<TafPublic["place"]>;
+/** Null: not known, so no TAF is called in force and none can be amended or cancelled. */
+export type TafPlaces = ReadonlyMap<string, TafPlace> | null;
+
+/** A TAF begins or ends at a full hour, whether or not the desk was read since. */
+const PLACE_HOLDS_MS = 2 * 60_000;
+
+/** The places in a reading: `current` holds every TAF that is in force, next or cancelled. */
+export function placesIn(
+  current: TafPublic[],
+  others: TafPublic[],
+  readAt: number,
+  now: Date
+): TafPlaces {
+  if (now.getTime() - readAt > PLACE_HOLDS_MS) return null;
+  // During a release the page can be newer than the API.
+  if (current.some((taf) => taf.place === undefined)) return null;
+  const places = new Map<string, TafPlace>();
+  // The lists are not read in one moment, so the others only say what was replaced.
+  for (const { id, place } of others) {
+    if (place === "replaced") places.set(id, place);
+  }
+  for (const { id, place } of current) {
+    if (place) places.set(id, place);
+  }
+  return places;
 }
 
-/** Only an issued TAF or AMD that has not ended can be amended. */
-export function amendRule(taf: TafPublic, now: Date): boolean {
-  return open(taf, now);
+/** A TAF or AMD that is in force or will be. Only that one can be cancelled. */
+export function cancelRule(taf: TafPublic, places: TafPlaces): boolean {
+  const place = places?.get(taf.id);
+  return taf.status === "issued" && (place === "in_force" || place === "next");
 }
 
-/** Only an issued TAF or AMD that has not ended can be cancelled. */
-export function cancelRule(taf: TafPublic, now: Date): boolean {
-  return open(taf, now);
+/**
+ * It can be amended too. So can a cancelled TAF while its cancellation counts, or the
+ * aerodrome would have none until the next routine TAF.
+ */
+export function amendRule(taf: TafPublic, places: TafPlaces): boolean {
+  if (taf.status !== "cancelled") return cancelRule(taf, places);
+  return places?.get(taf.id) === "cancelled";
+}
+
+/** Why a TAF that could be amended or cancelled no longer can. */
+export function notStandingReason(taf: TafPublic, places: TafPlaces): string {
+  if (places === null) return "We cannot tell which TAF is in force.";
+  const place = places.get(taf.id);
+  if (taf.status === "cancelled" || place === "cancelled") {
+    return "This TAF was cancelled.";
+  }
+  if (taf.status === "superseded" || place === "replaced") {
+    return "A later TAF replaced this one.";
+  }
+  return "This TAF is no longer in force.";
+}
+
+/** Whether the lists say something else about a TAF than the page that shows it. */
+export function hasMoved(
+  shown: TafPublic,
+  listed: TafPublic | undefined
+): boolean {
+  const place = shown.place ?? null;
+  // Only a TAF that counts is always listed; an old one leaves the newest fifty.
+  if (!listed) return place !== null && place !== "replaced";
+  return listed.status !== shown.status || (listed.place ?? null) !== place;
 }
 
 export function canEditDraft(taf: TafPublic, me: string | null): boolean {
   return taf.status === "draft" && me !== null && taf.drafted_by === me;
 }
 
-export type TafSection = "waiting" | "issued" | "recent";
+/** A draft, or a TAF that can no longer be issued, also after its check. */
+export function canDiscard(
+  taf: TafPublic & { overtaken?: boolean },
+  me: string | null
+): boolean {
+  if (canEditDraft(taf, me)) return true;
+  const stranded =
+    taf.status === "checked" &&
+    (taf.overtaken === true || taf.stopped === true);
+  return stranded && me !== null && taf.drafted_by === me;
+}
 
-export function sectionOf(taf: TafPublic, now: Date): TafSection {
+export type TafSection = "waiting" | "issued" | "upcoming" | "recent";
+
+export function sectionOf(
+  taf: TafPublic,
+  now: Date,
+  places: TafPlaces
+): TafSection {
   if (taf.status === "draft" || taf.status === "checked") {
     return new Date(taf.valid_to) > now ? "waiting" : "recent";
   }
-  return open(taf, now) ? "issued" : "recent";
+  if (!cancelRule(taf, places)) return "recent";
+  return places?.get(taf.id) === "next" ? "upcoming" : "issued";
 }
 
-export function statusLabel(taf: TafPublic, now: Date): string {
+export function statusLabel(
+  taf: TafPublic,
+  now: Date,
+  place?: TafPlace
+): string {
+  if (place === "replaced") return "Replaced by a later TAF";
   switch (taf.status) {
     case "draft":
       return "Draft, waiting for a check";
@@ -583,6 +749,31 @@ export function leadTimeText(minutes: number | null): string {
     return `issued ${hoursMinutes(minutes)} late, after its validity began`;
   }
   return `issued ${hoursMinutes(minutes)} before validity`;
+}
+
+/**
+ * The lead time of an issued TAF, in words. An amendment of a running TAF begins at
+ * the moment it is drafted, so it is always issued after that: it is not late.
+ */
+export function issuedLeadText(taf: TafPublic): string {
+  const minutes = taf.lead_time_minutes;
+  if (taf.message_type === "AMD" && minutes !== null && minutes < 0) return "";
+  return leadTimeText(minutes);
+}
+
+/** The parts of a TAF that an amendment can change, in the words of the form. */
+const PART_WORDS: Record<string, string> = {
+  base: "base forecast",
+  changes: "change groups",
+  valid_from: "start of validity",
+  valid_to: "end of validity",
+};
+
+export function changedText(delta: NonNullable<TafPublic["delta"]>): string {
+  const parts = Object.values(delta).flat();
+  if (parts.length === 0) return "Nothing";
+  const text = parts.map((part) => PART_WORDS[part] ?? part).join(", ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 /** The lead time an issue made right now would record. */
@@ -618,6 +809,8 @@ export function tafActionError(error: unknown): string {
       return detail ?? "You are not allowed to do that.";
     case 404:
       return "This TAF no longer exists. Reload the list.";
+    case 412:
+      return detail ?? NOT_THIS_ACCOUNT;
     case 409:
       return `${detail ?? "This TAF changed after you read it."} Reload it and read it again before you continue.`;
     case 422:

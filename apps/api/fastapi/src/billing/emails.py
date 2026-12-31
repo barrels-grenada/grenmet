@@ -90,6 +90,7 @@ def _queue(
     return notifications_service.enqueue_email(
         session=session,
         to_email=to_email,
+        kind="broadcast",
         subject=card.subject,
         transactional=True,
         template=layout.CARD_TEMPLATE,

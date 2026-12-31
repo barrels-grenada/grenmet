@@ -5,11 +5,13 @@
 
 import * as z from "zod";
 import { capDeliveryChannelPublicPropertiesStatusEnumSchema } from "./capDeliveryChannelPublicPropertiesStatusEnumSchema.js";
+import { capDeliveryRecipientsPublicSchema } from "./capDeliveryRecipientsPublicSchema.js";
 
 /**
  * CapDeliveryChannelPublic
- * One delivery channel of one warning. Never carries a provider message,
- * a URL or a recipient: the last error is its class name only.
+ * One delivery channel of one warning. Only a successful email job has
+ * counts. If it queued mail and retention removed all rows, recipients is
+ * null and the status stays succeeded. Errors show only the class name.
  */
 export const capDeliveryChannelPublicSchema = z.object({
   /**
@@ -21,6 +23,9 @@ export const capDeliveryChannelPublicSchema = z.object({
    */
   label: z.string(),
   status: capDeliveryChannelPublicPropertiesStatusEnumSchema,
+  recipients: z
+    .union([capDeliveryRecipientsPublicSchema, z.null().nullable()])
+    .optional(),
   /**
    * Attempts
    */

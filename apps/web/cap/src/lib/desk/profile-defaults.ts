@@ -46,8 +46,8 @@ export function starterProfile(): CapProfileDefinition {
       "River Flood",
       "Urban Flood",
     ].map((name) => emptySubtype(name)),
-    templates: ["Advisory", "Watch", "Warning"].map((level) => ({
-      level: level as "Advisory" | "Watch" | "Warning",
+    templates: ["Watch", "Warning"].map((level) => ({
+      level: level as "Watch" | "Warning",
       headline: "",
       description: "",
       instruction: "",

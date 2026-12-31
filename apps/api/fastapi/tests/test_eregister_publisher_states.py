@@ -424,7 +424,8 @@ async def test_a_lost_release_leaves_a_busy_hour_for_the_next_run(
     client, _ = send_client
     original = await _reject_and_crash_before_the_release(client, db_async, monkeypatch)
     row = await superseded._wis2_row(db_async, original)
-    sink = publisher.directory_sink(sends.wis2box_settings)
+    sink = publisher.default_sink(sends.wis2box_settings)
+    assert sink is not None
     async with async_session_factory() as other:
         await sends.lock_wis2_hour(other, row.station_id, send_tests.OBSERVED)
         run = await asyncio.wait_for(_publish_on_its_own_connection(sink), 20)

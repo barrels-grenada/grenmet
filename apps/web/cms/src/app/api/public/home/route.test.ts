@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("payload", async (importOriginal) => ({
   ...(await importOriginal<typeof import("payload")>()),
@@ -8,6 +8,7 @@ vi.mock("../../../../payload.config", () => ({ default: {} }));
 vi.mock("../../../../lib/report-error", () => ({ reportError: vi.fn() }));
 
 import { getPayload } from "payload";
+import { publicWhere } from "../../../../lib/publication-window";
 import { GET } from "./route";
 
 /** The kind a live-post query asks for, read from inside its window clause. */
@@ -20,6 +21,8 @@ function kindOf(where: unknown): string {
 }
 
 describe("public home feed", () => {
+  afterEach(() => vi.useRealTimers());
+
   it("keeps working sections when one part fails", async () => {
     const find = vi.fn(({ collection }: { collection: string }) =>
       collection === "stories"
@@ -66,6 +69,41 @@ describe("public home feed", () => {
     vi.mocked(getPayload).mockResolvedValue({ find, findGlobal } as never);
     const body = await (await GET()).json();
     expect(body.stories.items).toHaveLength(7);
+  });
+
+  it("the pinned-only query leaves out ended pins", async () => {
+    const now = new Date("2026-12-22T16:00:00.000Z");
+    vi.useFakeTimers({ now });
+    const find = vi.fn().mockResolvedValue({ docs: [] });
+    const findGlobal = vi.fn().mockResolvedValue({});
+    vi.mocked(getPayload).mockResolvedValue({ find, findGlobal } as never);
+    const body = await (await GET()).json();
+    expect(body.deskUpdates).toEqual({ status: "ok", items: [] });
+    const active = publicWhere(
+      "desk-updates",
+      now,
+      { pinned: { equals: true } },
+      {
+        or: [
+          { pinUntil: { exists: false } },
+          { pinUntil: { greater_than: now.toISOString() } },
+        ],
+      }
+    );
+    expect(find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        collection: "desk-updates",
+        limit: 6,
+        where: active,
+      })
+    );
+    expect(find).toHaveBeenCalledWith(
+      expect.objectContaining({
+        collection: "desk-updates",
+        limit: 8,
+        where: publicWhere("desk-updates", now),
+      })
+    );
   });
 
   it("keeps an older pinned desk post behind eight newer unpinned ones", async () => {

@@ -113,6 +113,36 @@ it("routes archive downloads to FastAPI without stripping their path", () => {
   );
 });
 
+describe("the account of the page on a write through /_backend/", () => {
+  const call = (path: string, method: string, account?: string) =>
+    proxy(
+      new NextRequest(`https://admin.test/_backend/${path}`, {
+        headers: account ? { "x-page-account": account } : {},
+        method,
+      })
+    );
+
+  it.each([
+    "weather/products",
+    "weather/products/preview",
+    "weather/aviation/drafts",
+    "wxwatch/nhc/pulls",
+  ])("passes %s on only when the page names it", async (path) => {
+    for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+      const refused = call(path, method);
+      expect(refused.status).toBe(409);
+      expect(refused.headers.get("x-middleware-rewrite")).toBeNull();
+      expect(await refused.json()).toEqual({
+        detail: expect.stringContaining("reload the page"),
+      });
+      expect(
+        call(path, method, "ann").headers.get("x-middleware-rewrite")
+      ).toContain("http://trusted-api:8000/api/v1/");
+    }
+    expect(call(path, "GET").status).toBe(200);
+  });
+});
+
 describe("address headers on the rewrites to FastAPI", () => {
   const paths = [
     "/_backend/browser-session",
@@ -167,6 +197,19 @@ describe("address headers on the rewrites to FastAPI", () => {
       expect(
         call(path).headers.get("x-middleware-override-headers")
       ).toBeNull();
+    }
+  );
+});
+
+describe("staff documentation", () => {
+  it.each(["/docs", "/docs/pre-season/general"])(
+    "sends a signed-out visitor of %s to sign-in and back",
+    (path) => {
+      expect(runsProxyOn(path)).toBe(true);
+      const response = proxy(new NextRequest(`https://admin.test${path}`));
+      expect(response.headers.get("location")).toBe(
+        `https://admin.test/signin?returnTo=${encodeURIComponent(path)}`
+      );
     }
   );
 });
@@ -268,11 +311,13 @@ describe("cross-origin redirects are never a client fetch (#2348)", () => {
     for (const [path, headers] of [
       ["/cap/alerts/urn%3Aexample?_rsc=abc12", {}],
       ["/cap/profiles", { rsc: "1", "next-router-prefetch": "1" }],
+      // All that Next leaves a proxy of a router fetch.
+      ["/cap/areas", { "sec-fetch-dest": "empty" }],
     ] as const) {
       const response = clientFetch(path, headers);
-      expect(response.status).toBe(200);
+      expect(response.status).toBe(204);
       expect(response.headers.get("location")).toBeNull();
-      expect(response.headers.get("content-type")).toContain("text/plain");
+      expect(response.body).toBeNull();
     }
     // A full page load still gets the redirect.
     expect(clientFetch("/cap/profiles").status).toBe(307);
@@ -281,7 +326,7 @@ describe("cross-origin redirects are never a client fetch (#2348)", () => {
   it("answers a client fetch of sign-in with a plain page", () => {
     for (const path of ["/signin?returnTo=%2Fhr", "/auth/start?_rsc=abc12"]) {
       const response = clientFetch(path, { rsc: "1" });
-      expect(response.status).toBe(200);
+      expect(response.status).toBe(204);
       expect(response.headers.get("location")).toBeNull();
     }
   });
@@ -293,9 +338,7 @@ describe("cross-origin redirects are never a client fetch (#2348)", () => {
 
   it("lets the expired sign-in page render on a client fetch", () => {
     const response = clientFetch("/signin?sign_in=expired", { rsc: "1" });
-    expect(response.headers.get("content-type") ?? "").not.toContain(
-      "text/plain"
-    );
+    expect(response.status).not.toBe(204);
   });
 
   it("leaves client fetches of other pages alone", () => {
@@ -303,6 +346,17 @@ describe("cross-origin redirects are never a client fetch (#2348)", () => {
       clientFetch("/hr/forms", { rsc: "1" }).headers.get("location")
     ).toContain("/signin");
   });
+});
+
+it("lets the server decide between unlock and sign-in when there is a session", () => {
+  const response = proxy(
+    new NextRequest("https://admin.test/signin?returnTo=%2Fhr", {
+      headers: { cookie: "test-session=abc" },
+    })
+  );
+  expect(response.headers.get("location")).toBe(
+    "https://admin.test/auth/start?returnTo=%2Fhr"
+  );
 });
 
 it("sends signed-out /signin visitors to auth in one hop, keeping the return path and state cookie", () => {

@@ -139,5 +139,6 @@ async def send_my_data_request(
         payload=body,
         name=name or current_user.username,
         email=current_user.email,
+        kind="requested",
     )
     return ContactMessageAccepted(ok=True)

@@ -7,6 +7,7 @@ import { selectApiTests } from "./select-api-tests.mjs";
 import { apiMatrix } from "./select-images.mjs";
 
 const API = "apps/api/fastapi";
+const SHARDED = /sharded run instead/u;
 
 /** A small API tree: hr imports auth, billing imports hr, stores is isolated. */
 function tree() {
@@ -34,8 +35,10 @@ function tree() {
   return root;
 }
 
-const run = (paths, options = { maxShare: 1 }) => {
+const run = (paths, options = {}, extra = {}) => {
   const root = tree();
+  for (const [path, body] of Object.entries(extra))
+    writeFileSync(join(root, API, path), body);
   try {
     return selectApiTests(
       paths.map((p) => `${API}/${p}`),
@@ -119,12 +122,19 @@ test("a narrowed matrix is shard 1 with the fuzz leg only when asked", () => {
   );
 });
 
-test("a selection covering most of the suite falls back to the full run", () => {
-  // auth is imported by hr and billing: 4 of the fixture's 6 test files.
-  const result = run(["src/auth/service.py"], {});
+test("a selection with too many tests in few files runs the full suite", () => {
+  // Two of the fixture's six test files, holding more than one job can run.
+  const result = run(
+    ["src/stores/service.py"],
+    {},
+    {
+      "tests/stores/test_s.py": `from src.stores.service import x\n${"def test_a():\n    pass\n".repeat(1500)}`,
+      "tests/test_stores_flat.py": `from src.stores.service import x\n${"async def test_b():\n    pass\n".repeat(501)}`,
+    }
+  );
   assert.equal(result.targets, null);
   assert.equal(result.fuzz, true);
-  assert.match(result.reason, /sharded run instead/u);
+  assert.match(result.reason, SHARDED);
   assert.deepEqual(
     apiMatrix("", true)
       .filter((leg) => leg.id !== "fuzz")
@@ -133,7 +143,13 @@ test("a selection covering most of the suite falls back to the full run", () => 
   );
 });
 
-test("a small selection stays narrowed under the default share", () => {
-  const result = run(["src/stores/service.py"], { maxShare: 0.6 });
+test("a selection within the budget stays in one job", () => {
+  const result = run(
+    ["src/stores/service.py"],
+    {},
+    {
+      "tests/stores/test_s.py": `from src.stores.service import x\n${"def test_a():\n    pass\n".repeat(2000)}`,
+    }
+  );
   assert.notEqual(result.targets, null);
 });

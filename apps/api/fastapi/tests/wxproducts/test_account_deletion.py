@@ -72,6 +72,17 @@ async def test_handler_clears_only_the_deleted_persons_draft_name(
     assert rows == {str(gone): None, str(kept): "Legacy Name"}
 
 
+async def test_missing_deployed_database_leaves_draft_cleanup_to_retry(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.config import settings
+
+    monkeypatch.setattr(settings, "ENVIRONMENT", "staging")
+    monkeypatch.setattr(database, "create_session", lambda: None)
+    with pytest.raises(RuntimeError, match="WXPRODUCTS_DATABASE_URL"):
+        await outbox_handlers.clear_draft_names(db_async, _message(uuid4()))
+
+
 async def test_a_weather_failure_is_logged_with_the_id_and_left_to_retry(
     db_async: AsyncSession,
     monkeypatch: pytest.MonkeyPatch,

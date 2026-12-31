@@ -11,6 +11,7 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { OpsLogActionConflict } from "../models/OpsLogActionConflict.js";
 import type { OpsLogEntryPublic } from "../models/OpsLogEntryPublic.js";
 import type { OpsLogFollowUpUpdate } from "../models/OpsLogFollowUpUpdate.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -21,13 +22,13 @@ type OpslogSetEntryFollowUpResponses = {
   "401": ApiError;
   "403": ApiError;
   "404": ApiError;
-  "409": ApiError;
+  "409": OpsLogActionConflict;
   "422": ValidationErrorResponse;
 };
 
 /**
  * `PUT /api/v1/opslog/org/entries/{entry_id}/follow-up`
- * @description An open item is listed on every shift handover until it is closed. The entry's text does not change, so every edit rule allows this; archived logs refuse. Repeating a call changes nothing.
+ * @description An open item is listed on every shift handover until it is closed. The entry's text does not change, so every edit rule allows this; archived logs refuse. Repeating a call changes nothing. With `expected_updated_at`, a call that would change an item somebody changed since is 409.
  * @summary Mark an entry as an open item, or close it
  */
 export function opslogSetEntryFollowUp<ThrowOnError extends boolean = true>(

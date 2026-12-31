@@ -25,8 +25,8 @@ type AviationmetGmsProLatestTafsResponses = {
 
 /**
  * `GET /api/v1/aviationmet/gmspro/tafs/latest`
- * @description The most recently issued TAF or AMD of each aerodrome, issued messages only. Requires GMS Pro access (`X-Barrels-Organisation` of an entitled organisation, or GMS staff with `gmsdash.guidance.view`).
- * @summary Latest issued TAF per aerodrome (GMS Pro)
+ * @description The TAF or AMD in force at each aerodrome. One that was issued ahead appears when it begins. Requires GMS Pro access (`X-Barrels-Organisation` of an entitled organisation, or GMS staff with `gmsdash.guidance.view`).
+ * @summary TAF in force per aerodrome (GMS Pro)
  */
 export function aviationmetGmsProLatestTafs<
   ThrowOnError extends boolean = true,

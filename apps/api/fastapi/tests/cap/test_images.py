@@ -4,7 +4,7 @@ import io
 import json
 import logging
 import math
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from PIL import Image, ImageDraw, ImageFont
@@ -20,6 +20,7 @@ _IDENTIFIER = "EXERCISE-GRD-2026-001"
 _SENT = datetime(2026, 12, 21, 19, 0, tzinfo=UTC)
 # Naive means UTC, as some stored values are.
 _ENDS = datetime(2026, 12, 22, 1, 0, tzinfo=UTC).replace(tzinfo=None)
+_NOW = datetime(2026, 12, 21, 20, 0, tzinfo=UTC)  # the clock the pictures get
 _TEXT_ONLY = "See the full warning for the area."
 _SEVERITIES = ["Extreme", "Severe", "Moderate", "Minor"]
 _PARISHES = {
@@ -77,6 +78,7 @@ def _draw(
         sent=_SENT,
         message_type="Cancel" if cancelled else message_type,
         blocks=blocks,
+        now=_NOW,
     )
 
 
@@ -209,7 +211,7 @@ def test_circle_is_shaded_up_to_its_radius(monkeypatch: pytest.MonkeyPatch) -> N
         _block(_area(circles=[{"lat": lat, "lon": lon, "radius": radius}])),
     )
     shaded = _shade(images._SEA, "Severe")
-    degrees = radius / images._KM_PER_DEGREE
+    degrees = radius / 110.63  # km per degree of latitude here
     across = degrees / math.cos(math.radians(lat))
     for d_lon, d_lat in ((across, 0), (-across, 0), (0, degrees), (0, -degrees)):
         _assert_pixel(img, project, lon + d_lon * 0.85, lat + d_lat * 0.85, shaded)
@@ -268,7 +270,7 @@ def test_area_that_cannot_be_shown_gives_the_text_picture(
     assert not _is_map(_draw(_block(*areas)))
     drawn = _drawn_text(monkeypatch, _block(*areas))
     assert {"SEVERE ALERT", "Flash Flood Warning", _TEXT_ONLY} <= set(drawn)
-    assert images.MAP_CREDIT not in drawn
+    assert not set(images.MAP_CREDIT) & set(drawn)
 
 
 def test_warning_with_no_area_has_no_picture() -> None:
@@ -443,7 +445,7 @@ def _expected_pixel(lon: float, lat: float) -> tuple[int, int]:
     """Where a place belongs, worked out here and not by the drawing code.
 
     The map shows all the islands with a 0.02 degree margin, north up, between a
-    140 pixel header and a 170 pixel footer.
+    140 pixel header and a 206 pixel footer.
     """
     rings = [
         ring
@@ -460,10 +462,10 @@ def _expected_pixel(lon: float, lat: float) -> tuple[int, int]:
     west, east = min(lons) - 0.02, max(lons) + 0.02
     south, north = min(lats) - 0.02, max(lats) + 0.02
     squeeze = math.cos(math.radians((south + north) / 2))
-    scale = min(1000 / ((east - west) * squeeze), 690 / (north - south))
+    scale = min(1000 / ((east - west) * squeeze), 654 / (north - south))
     return (
         round(500 + (lon - (west + east) / 2) * squeeze * scale),
-        round(140 + 345 - (lat - (south + north) / 2) * scale),
+        round(140 + 327 - (lat - (south + north) / 2) * scale),
     )
 
 
@@ -712,7 +714,11 @@ def test_extreme_date_does_not_fail_the_picture(moment: datetime) -> None:
     for polygons in ([_SEA_BOX], []):
         block = _block(_area(polygons=polygons), expires=moment, starts=moment)
         png = render_area_map(
-            identifier=_IDENTIFIER, sent=moment, message_type="Alert", blocks=[block]
+            identifier=_IDENTIFIER,
+            sent=moment,
+            message_type="Alert",
+            blocks=[block],
+            now=_NOW,
         )
         _open(png)
 
@@ -806,6 +812,7 @@ def _card(
             message_type=message_type,
             parts=parts or (_part(),),
             standing=standing,
+            now=_NOW,
         )
     assert png[:8] == _PNG_MAGIC
     img = Image.open(io.BytesIO(png))
@@ -820,6 +827,8 @@ def _card(
         ("Alert", "cancelled", "CANCELLED"),
         ("Alert", "replaced", "REPLACED. See the latest warning."),
         ("Update", "replaced", "REPLACED. See the latest warning."),
+        ("Alert", "ended", "ENDED"),
+        ("Update", "ended", "ENDED"),
     ],
 )
 def test_card_of_a_withdrawn_warning_is_grey_and_says_so(
@@ -957,7 +966,7 @@ def test_picture_font_has_accented_letters_and_dashes(letter: str) -> None:
 # --- the map follows the same rules as the card ---
 
 
-@pytest.mark.parametrize("standing", ["current", "cancelled", "replaced"])
+@pytest.mark.parametrize("standing", ["current", "cancelled", "replaced", "ended"])
 @pytest.mark.parametrize("message_type", ["Alert", "Update", "Cancel"])
 @pytest.mark.parametrize(
     "severities", [("Minor", "Extreme"), ("Severe", "Moderate"), ("Unknown",)]
@@ -969,7 +978,7 @@ def test_card_and_map_choose_the_same_words_and_colour(
     severities: tuple[str, ...],
 ) -> None:
     said = picture.summarise(
-        [_part(s) for s in severities], message_type, standing=standing
+        [_part(s) for s in severities], message_type, standing=standing, now=_NOW
     )
     words, color = _card(
         monkeypatch,
@@ -997,6 +1006,7 @@ def test_card_and_map_choose_the_same_words_and_colour(
             message_type=message_type,
             blocks=blocks,
             standing=standing,
+            now=_NOW,
         )
     assert said.title in seen
     assert _open(png).getpixel((5, 5)) == said.color
@@ -1030,6 +1040,7 @@ def test_replaced_map_is_grey() -> None:
         message_type="Alert",
         blocks=[_block(_area(polygons=[_SEA_BOX]))],
         standing="replaced",
+        now=_NOW,
     )
     img = _open(png)
     assert img.getpixel((5, 5)) == picture.GREY
@@ -1061,3 +1072,136 @@ def test_all_clear_part_is_grey_and_does_not_set_the_level(
         for c, b in zip(picture.GREY, images._SEA, strict=True)
     )
     _assert_pixel(img, project, -61.62, 12.35, grey)
+
+
+def test_two_hazards_at_one_level_send_the_reader_on() -> None:
+    said = picture.summarise(
+        [_part(headline="Flood"), _part(headline="Landslides")], "Alert", now=_NOW
+    )
+    assert said.headline == "Flood (see the full warning)"
+
+
+def test_area_cut_from_a_long_list_is_not_listed_at_a_lower_level() -> None:
+    high = [f"High {n}" for n in range(picture.MAX_NAMES + 20)]
+    said = picture.summarise(
+        [_part("Extreme", *high), _part("Minor", high[-1], "Low")], "Alert", now=_NOW
+    )
+    assert said.others == (("MINOR", ("Low",)),)
+
+
+def test_date_that_cannot_be_written_is_put_in_words() -> None:
+    assert picture.when(datetime(1, 1, 1, tzinfo=UTC)) == (
+        "a date given in the full warning"
+    )
+
+
+@pytest.mark.parametrize(
+    ("lat", "north_south", "east_west"),
+    # Kilometres in one degree, from published WGS 84 tables.
+    [(0.0, 110.574, 111.320), (12.0, 110.624, 108.904), (60.0, 111.412, 55.800)],
+)
+def test_circle_is_round_on_the_earth(
+    lat: float, north_south: float, east_west: float
+) -> None:
+    ring = images._circle({"lat": lat, "lon": -61.7, "radius": 100})
+    height = max(p[1] for p in ring) - min(p[1] for p in ring)
+    width = max(p[0] for p in ring) - min(p[0] for p in ring)
+    assert height * north_south == pytest.approx(200, rel=0.001)
+    assert width * east_west == pytest.approx(200, rel=0.001)
+
+
+def test_credit_names_every_source_and_is_drawn_large(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    credit = " ".join(images.MAP_CREDIT)
+    for source in ("geoBoundaries", "OpenStreetMap", "Wikipedia", "by-sa/2.0"):
+        assert source in credit
+    drawn = _drawn_text(monkeypatch, _block(_area(polygons=[_SEA_BOX])))
+    for line in images.MAP_CREDIT:
+        assert drawn[line][3] - drawn[line][1] >= 16
+
+
+def test_text_picture_that_fails_gives_no_picture_and_no_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def broken(_: object) -> bytes:
+        raise OSError("invented")
+
+    monkeypatch.setattr(images, "_render_text", broken)
+    assert _draw(_block(_area("EXERCISE: no shape"))) is None
+
+
+def test_label_work_does_not_grow_with_the_number_of_shapes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    measured: list[str] = []
+    real = ImageDraw.ImageDraw.textbbox
+
+    def record(
+        self: ImageDraw.ImageDraw,
+        xy: tuple[float, float],
+        text: str,
+        **kwargs: object,
+    ) -> tuple[float, float, float, float]:
+        measured.append(text)
+        return real(self, xy, text, **kwargs)
+
+    monkeypatch.setattr(ImageDraw.ImageDraw, "textbbox", record)
+
+    def measurements(shapes: int) -> int:
+        measured.clear()
+        circles = [{"lat": 12.36, "lon": -61.56, "radius": 0.1}] * shapes
+        assert _draw(_block(_area(circles=circles))) is not None
+        return len(measured)
+
+    one = measurements(1)
+    assert measurements(images.MAX_SHAPES) <= one * 1.1
+
+
+# --- only what is still in force ---
+
+_SIX = datetime(2026, 12, 21, 22, 0, tzinfo=UTC)
+_MIDNIGHT = datetime(2026, 12, 22, 4, 0, tzinfo=UTC)
+
+
+@pytest.mark.parametrize(
+    ("now", "title", "color"),
+    [
+        (_SIX - timedelta(seconds=1), "EXTREME ALERT", "Extreme"),
+        (_SIX, "MINOR ALERT", "Minor"),
+        (_MIDNIGHT, "ENDED", None),
+    ],
+)
+def test_a_part_that_has_ended_leaves_the_card_and_the_map(
+    now: datetime, title: str, color: str | None
+) -> None:
+    want = picture.SEVERITY_COLORS[color] if color else picture.GREY
+    said = picture.summarise(
+        [
+            _part("Extreme", "St. George", expires=_SIX),
+            _part("Minor", "Carriacou", expires=_MIDNIGHT),
+        ],
+        "Alert",
+        now=now,
+    )
+    assert (said.title, said.color) == (title, want)
+    assert said.until == {"Extreme": _SIX, "Minor": _MIDNIGHT, None: None}[color]
+    assert ("St. George" in said.areas) == (color != "Minor")
+    blocks = [
+        _block(
+            _area("St. George", polygons=[_SEA_BOX]), severity="Extreme", expires=_SIX
+        ),
+        _block(
+            _area("Carriacou", geocodes=_codes("george")),
+            severity="Minor",
+            expires=_MIDNIGHT,
+        ),
+    ]
+    png = render_area_map(
+        identifier=_IDENTIFIER,
+        sent=_SENT,
+        message_type="Alert",
+        blocks=blocks,
+        now=now,
+    )
+    assert _open(png).getpixel((5, 5)) == want

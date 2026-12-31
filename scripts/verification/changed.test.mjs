@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import test from "node:test";
 import {
   apiTestTargets,
   apiWorkers,
   formatSeconds,
   planChecks,
+  WHOLE_SERVER_TESTS,
 } from "./changed.mjs";
 
 const HR_TESTS = /pytest -q tests\/hr$/u;
@@ -233,7 +235,7 @@ test("changes under governed parents run the portfolio coverage check", () => {
   ])
     assert.ok(names(planChecks([file])).includes("portfolio coverage"), file);
   assert.ok(
-    !names(planChecks(["docs/agents/journal.md"])).includes(
+    !names(planChecks(["docs/agents/primitives.md"])).includes(
       "portfolio coverage"
     )
   );
@@ -306,4 +308,28 @@ test("the summary shows how long each check took", () => {
   assert.equal(formatSeconds(42), "42s");
   assert.equal(formatSeconds(65), "1m 05s");
   assert.equal(formatSeconds(1625), "27m 05s");
+});
+
+test("a change in one API domain also runs the rules over the whole server", () => {
+  const rules = (files) =>
+    find(
+      planChecks(files, { testFiles: TEST_FILES }),
+      "api whole-server rules"
+    );
+  const domain = rules(["apps/api/fastapi/src/hr/service.py"]);
+  assert.ok(domain.args.at(-1).endsWith(WHOLE_SERVER_TESTS.join(" ")));
+  // A migration on its own has no tests of a domain, but can break a table rule.
+  assert.ok(rules(["apps/api/fastapi/alembic/versions/0001_x.py"]));
+  // Only tests changed: the rules read the server, not the tests.
+  assert.equal(rules(["apps/api/fastapi/tests/hr/test_x.py"]), undefined);
+  // The whole suite already holds them.
+  assert.equal(rules(["apps/api/fastapi/src/main.py"]), undefined);
+});
+
+test("every whole-server test exists, so a rename cannot drop one", () => {
+  for (const file of WHOLE_SERVER_TESTS)
+    assert.ok(
+      existsSync(new URL(`../../apps/api/fastapi/${file}`, import.meta.url)),
+      file
+    );
 });

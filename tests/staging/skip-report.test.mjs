@@ -89,3 +89,77 @@ test("a run where every journey skipped is flagged in the summary", () => {
     !formatSummary({ passed: 3, skipped: 1, total: 4 }, "").includes("WARNING")
   );
 });
+
+test("the report says which skips are accepted and which block the release", () => {
+  const found = secretSkips(SKIPS);
+  const flags = { requireAccount: false, requireAdminAccount: false };
+  const accepted = [
+    {
+      journey: "admin-people > lists people",
+      issue: 4343,
+      reviewBy: "2027-01-31",
+    },
+  ];
+  const text = formatSkipReport(found, flags, accepted, "2027-01-31");
+  assert.ok(
+    text.includes(
+      "- admin-people > lists people [accepted skip: #4343, review by 2027-01-31]"
+    )
+  );
+  assert.ok(
+    text.includes(
+      "- signed-in > opens the account [NOT an accepted skip: release readiness will say NOT READY]"
+    )
+  );
+});
+
+test("an accepted skip past its review date is not labelled accepted", () => {
+  const found = secretSkips(SKIPS);
+  const flags = { requireAccount: false, requireAdminAccount: false };
+  const accepted = [
+    {
+      journey: "admin-people > lists people",
+      issue: 4343,
+      reviewBy: "2027-01-31",
+    },
+  ];
+  assert.ok(
+    formatSkipReport(found, flags, accepted, "2027-02-01").includes(
+      "- admin-people > lists people [NOT an accepted skip: review date 2027-01-31 passed, #4343]"
+    )
+  );
+});
+
+test("an impossible or far review date is not labelled accepted", () => {
+  const found = secretSkips(SKIPS);
+  const flags = { requireAccount: false, requireAdminAccount: false };
+  for (const reviewBy of ["9999-99-99", "2027-02-31", "2027-12-31"])
+    assert.ok(
+      !formatSkipReport(
+        found,
+        flags,
+        [{ journey: "admin-people > lists people", issue: 4343, reviewBy }],
+        "2027-01-31"
+      ).includes("[accepted skip"),
+      reviewBy
+    );
+});
+
+test("a date that cannot be read labels nothing accepted", () => {
+  const found = secretSkips(SKIPS);
+  const flags = { requireAccount: false, requireAdminAccount: false };
+  const accepted = [
+    {
+      journey: "admin-people > lists people",
+      issue: 4343,
+      reviewBy: "2027-01-31",
+    },
+  ];
+  for (const today of ["", "soon", "2027-02-31"])
+    assert.ok(
+      !formatSkipReport(found, flags, accepted, today).includes(
+        "[accepted skip"
+      ),
+      today
+    );
+});

@@ -67,7 +67,7 @@ async def test_end_date_on_start_date_is_allowed_and_returned(
     superuser = await make_user(db_async, superuser=True)
     user, record = await _record_with_start(db_async, department.id, date(2026, 1, 10))
 
-    profile = await service.update_employment_for_user(
+    changed = await service.update_employment_for_user(
         session=db_async,
         current_user=superuser,
         target_user_id=user.id,
@@ -77,7 +77,7 @@ async def test_end_date_on_start_date_is_allowed_and_returned(
 
     await db_async.refresh(record)
     assert record.end_date == date(2026, 1, 10)
-    assert profile.employment.end_date == date(2026, 1, 10)
+    assert changed.end_date == date(2026, 1, 10)
 
 
 async def test_end_date_can_be_set_without_a_start_date(db_async: AsyncSession) -> None:
@@ -104,7 +104,7 @@ async def test_end_date_can_be_cleared(db_async: AsyncSession) -> None:
     record.end_date = date(2027, 3, 1)
     await db_async.commit()
 
-    profile = await service.update_employment_for_user(
+    changed = await service.update_employment_for_user(
         session=db_async,
         current_user=superuser,
         target_user_id=user.id,
@@ -114,7 +114,7 @@ async def test_end_date_can_be_cleared(db_async: AsyncSession) -> None:
 
     await db_async.refresh(record)
     assert record.end_date is None
-    assert profile.employment.end_date is None
+    assert changed.end_date is None
 
 
 async def test_database_refuses_end_date_before_start_date(

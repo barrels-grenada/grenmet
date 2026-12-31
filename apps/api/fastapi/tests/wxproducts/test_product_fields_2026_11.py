@@ -2,6 +2,7 @@
 sun times, marine units and order, alert validity, level and references.
 Older revisions must still open and render."""
 
+from typing import Any
 from uuid import uuid4
 
 import pytest
@@ -91,6 +92,10 @@ def test_marine_forecast_fields_follow_the_decided_order():
     ]
 
 
+def cells(context: dict[str, Any]) -> list[tuple[str, str]]:
+    return [(cell["label"], cell["value"]) for cell in context["cells"]]
+
+
 def test_older_moon_phase_revision_still_renders_with_its_stored_date():
     # An older revision keeps its phase and the date as it was typed.
     values = validation.normalize(
@@ -100,15 +105,13 @@ def test_older_moon_phase_revision_still_renders_with_its_stored_date():
         | {"moonPhase": "Full moon", "moonPhaseDate": "8 Sep 2026"},
     )
     context = forecast_pdf.marine_forecast_context(values, status="", revision="r1")
-    assert ("Moon phase", "Full moon. Next principal phase: 8 Sep 2026") in (
-        context["astronomy"]
-    )
+    assert ("Moon, next main phase 8 Sep 2026", "Full moon") in cells(context)
     phase_only = validation.normalize(
         "marine-forecast",
         complete("marine-forecast") | MARINE | {"moonPhase": "Full moon"},
     )
     context = forecast_pdf.marine_forecast_context(phase_only, status="", revision="r1")
-    assert ("Moon phase", "Full moon") in context["astronomy"]
+    assert ("Moon", "Full moon") in cells(context)
 
 
 def test_marine_sheet_prints_weather_tides_and_astronomy():
@@ -129,17 +132,29 @@ def test_marine_sheet_prints_weather_tides_and_astronomy():
     )
     assert values["weatherTypeText"] == "Haze and isolated light showers."
     context = forecast_pdf.marine_forecast_context(values, status="", revision="r1")
-    assert context["weather"] == "Haze and isolated light showers."
-    assert ("Moonrise", "21:14") in context["astronomy"]
-    assert (
-        "Moon phase",
-        "Waning gibbous. Next principal phase: Tue 8 Sep",
-    ) in context["astronomy"]
-    assert context["tide_tiles"][0]["value"] == "04:10"
-    html = forecast_pdf._environment().get_template("marine.html.j2").render(**context)
-    assert html.index("Alerts and advisories in force") < html.index(MARINE["synopsis"])
-    assert html.index("Wind (knots)") < html.index("Swell") < html.index("Small craft")
-    assert "predicted, not for navigation" in html
+    assert cells(context) == [
+        ("Wind", "E to ENE 15–22 kt"),
+        ("Gusts", "28 kt"),
+        ("Seas", "Moderate"),
+        ("Waves, 5–8 ft", "1.5–2.5 m"),
+        ("Swell, NE every 9 s, 6 ft", "1.8 m"),
+        ("Visibility, 4.3 nmi, moderate", "8 km"),
+        ("High tide, 2 ft", "4:10 a.m."),
+        ("Moonrise", "9:14 p.m."),
+        ("Moon, next main phase Tue 8 Sep", "Waning gibbous"),
+    ]
+    html = forecast_pdf.weather_html(context)
+    # Overview, figures, impacts, then small craft with the weather.
+    order = [
+        MARINE["synopsis"],
+        "E to ENE 15–22 kt",
+        "Impact-based forecast",
+        "Small craft and weather",
+        "Haze and isolated light showers.",
+        MARINE["outlook"],
+    ]
+    assert sorted(order, key=html.index) == order
+    assert "not for navigation" in html
     pdf = forecast_pdf.render_sheet_pdf(
         "marine-forecast", values, status="", revision="r1"
     )
@@ -149,8 +164,13 @@ def test_marine_sheet_prints_weather_tides_and_astronomy():
 def test_older_marine_forecast_revision_without_new_fields_renders():
     values = complete("marine-forecast") | MARINE
     context = forecast_pdf.marine_forecast_context(values, status="", revision="r1")
-    assert context["astronomy"] == []
-    assert context["tide_tiles"] == []
+    assert [label.split(",")[0] for label, _ in cells(context)] == [
+        "Wind",
+        "Seas",
+        "Waves",
+        "Swell",
+    ]
+    assert context["tide_list"] == []
     pdf = forecast_pdf.render_sheet_pdf(
         "marine-forecast", values, status="", revision="r1"
     )
@@ -167,8 +187,9 @@ def test_alert_validity_is_rendered_from_the_machine_fields():
     )
     assert values["level"] == "Green"
     context = forecast_pdf.bulletin_context("marine", values, status="", revision="r1")
-    assert context["valid"].endswith("or until superseded by the next issue")
-    assert all(label != "Archive reference" for label, _ in context["details"])
+    facts = dict(context["facts"])
+    assert facts["Alert period"].endswith("or until superseded by the next issue")
+    assert "Archive reference" not in facts
 
 
 def test_alert_purpose_label_and_marine_units_in_bulletins():

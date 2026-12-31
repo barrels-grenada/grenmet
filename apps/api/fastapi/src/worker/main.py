@@ -18,7 +18,7 @@ from arq import cron
 from arq.connections import RedisSettings
 
 from src import operational_metrics
-from src.domains import job_schedule, worker_jobs, worker_modules
+from src.domains import installed, job_schedule, worker_jobs, worker_modules
 from src.logging_config import configure_logging
 from src.redis_config import redis_config
 from src.telemetry import sentry_options
@@ -41,7 +41,7 @@ async def startup(ctx: dict[str, Any]) -> None:  # noqa: ARG001 - arq passes ctx
     # probes only need Redis settings and must not repeat these imports.
     for module in (
         "src.database",
-        "src.cap.service",
+        *(("src.cap.service",) if installed("cap") else ()),
         "src.notifications.dispatch",
         "src.notifications.scheduler",
         "src.billing.reminders",

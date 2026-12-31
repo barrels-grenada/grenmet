@@ -4,6 +4,8 @@ Also covers the publish response's ``schema_mismatch`` notice for the emergency 
 which the CAP desk shows as "published with a format problem".
 """
 
+from typing import Any
+
 import httpx
 import pytest
 from sqlalchemy import select
@@ -103,6 +105,30 @@ async def test_issue_update_copies_the_warning_and_references_it(
         .one()
     )
     assert audit.payload["update_alert_id"] == str(draft.id)
+
+
+async def test_an_update_is_saved_with_its_audit_entry_or_not_at_all(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = await make_user(db_async, superuser=True)
+    original = await _published(db_async, user)
+    record = cap_service._record_audit
+
+    def fails_on_the_original(**entry: Any) -> None:
+        if entry["action"] == "update_started":
+            raise RuntimeError("the audit trail cannot be written")
+        record(**entry)
+
+    monkeypatch.setattr(cap_service, "_record_audit", fails_on_the_original)
+    with pytest.raises(RuntimeError):
+        await cap_service.issue_update(
+            session=db_async, current_user=user, alert_id=original.id
+        )
+    await db_async.rollback()
+    drafts = await db_async.scalars(
+        select(CapAlert.identifier).where(CapAlert.msg_type == CapMessageType.UPDATE)
+    )
+    assert drafts.all() == []
 
 
 async def test_publishing_the_update_supersedes_the_original(

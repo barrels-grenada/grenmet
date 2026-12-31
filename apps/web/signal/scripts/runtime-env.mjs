@@ -1,9 +1,8 @@
 // The body of /runtime-env.js for the static export.
 //
-// The container reads its public settings from its own environment when it
-// starts, so one image serves staging and production (issue #1019). A Pages
-// build writes the same file into out/ from its build variables. Node
-// built-ins only: the runner image has no node_modules.
+// The Pages build writes it into out/ from its build variables. `pnpm start`
+// (serve-out.mjs) writes it from its own environment when it starts. Node
+// built-ins only.
 //
 // Keep PUBLIC_ENV_KEYS and the output shape the same as
 // packages/ui/src/lib/public-env.ts (runtime-env.test.mjs compares them).
@@ -17,6 +16,7 @@ export const PUBLIC_ENV_KEYS = [
   "NEXT_PUBLIC_RELEASE",
   "NEXT_PUBLIC_TURNSTILE_SITE_KEY",
   "NEXT_PUBLIC_AUTH_TURNSTILE_SITE_KEY",
+  "NEXT_PUBLIC_GMS_APP_URL",
   "NEXT_PUBLIC_FUNNEL_ANALYTICS_KEY",
   "NEXT_PUBLIC_FUNNEL_ANALYTICS_HOST",
   "NEXT_PUBLIC_FUNNEL_ANALYTICS_ENABLED",

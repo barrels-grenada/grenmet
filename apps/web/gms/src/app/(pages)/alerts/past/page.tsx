@@ -29,13 +29,13 @@ export default async function PastAlertsPage() {
       />
       <PageSection heading="Ended in the last 30 days">
         {result.status === "unavailable" ? (
-          <p className="rounded-gm-card border-gm-risk-amber bg-gm-surface text-body text-gm-text-secondary leading-body border p-4 lg:p-5">
+          <p className="ui-note border-gm-risk-amber text-body text-gm-text-secondary leading-body p-4 lg:p-5">
             Past warnings cannot be retrieved right now. This does not mean
             there were none — check the Grenada Meteorological Service directly.
           </p>
         ) : null}
         {result.status === "ok" && ended.length === 0 ? (
-          <p className="rounded-gm-card border-gm-border bg-background text-body text-gm-text-secondary leading-body border p-4 lg:p-5">
+          <p className="ui-card text-body text-gm-text-secondary leading-body p-4 lg:p-5">
             No warning has ended in the last 30 days.
           </p>
         ) : null}
@@ -44,10 +44,10 @@ export default async function PastAlertsPage() {
             {ended.map((warning) => (
               <li key={warning.identifier}>
                 <Link
-                  className="rounded-gm-card border-gm-border bg-background hover:border-gm-blue-ink focus-visible:border-gm-blue-ink flex flex-col gap-1 border p-4 lg:p-5"
+                  className="ui-card hover:border-gm-blue-ink focus-visible:border-gm-blue-ink flex flex-col gap-1 p-4 lg:p-5"
                   href={warningHref(warning.identifier) as Route}
                 >
-                  <span className="text-gm-text-secondary text-label leading-label font-bold tracking-wider uppercase">
+                  <span className="ui-kicker text-gm-text-secondary">
                     {warning.how === "cancelled" ? "Cancelled" : "Expired"}
                     {" · "}
                     {warning.endedAt}

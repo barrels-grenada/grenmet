@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Classifies a change as low, standard or high risk from its paths, so
-// unattended agent PRs can be routed: high always needs a human reviewer.
+// unattended agent PRs can be routed: high needs a full security review.
 // Usage: node scripts/guardrails/risk-tier.mjs --staged | --base <ref> [--head <ref>]
 //        | --pr-files <json> [--expected <count>]
 // --pr-files reads `gh api --paginate --slurp repos/<repo>/pulls/<n>/files`

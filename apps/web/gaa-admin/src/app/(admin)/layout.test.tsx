@@ -1,18 +1,29 @@
 // @vitest-environment jsdom
 
 import { AuthApiError } from "@barrelsgd/auth";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { redirect } from "next/navigation";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MENU_SWITCHES } from "@/navigation/sidebar-items";
 import AdminLayout from "./layout";
 
 const exchange = vi.hoisted(() => vi.fn());
 const requestHeaders = vi.hoisted(() => ({ current: new Headers() }));
 const readCookie = vi.hoisted(() => vi.fn());
 const staffCheck = vi.hoisted(() => vi.fn());
+const myAccess = vi.hoisted(() => vi.fn());
+const shell = vi.hoisted(() => ({
+  menuRights: undefined as unknown,
+  switchedOn: undefined as unknown,
+}));
+const askSwitches = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/switched-on", () => ({ switchedOn: askSwitches }));
+const moved = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/services-moved", () => ({ servicesMoved: moved }));
 vi.mock("@/lib/server-session", () => ({
   isAuthApiError: (error: unknown) => error instanceof AuthApiError,
   authApiFetch: staffCheck,
+  readMyAccess: myAccess,
   readSessionCookie: readCookie,
   exchangeSessionForAccessToken: exchange,
 }));
@@ -20,8 +31,27 @@ vi.mock("@/lib/auth-config", () => ({
   getAuthConfig: () => ({ authAppUrl: "https://auth.example.com" }),
 }));
 vi.mock("@/components/layout/gms-admin-shell", () => ({
-  GmsAdminShell: ({ children }: { children: React.ReactNode }) => (
-    <div>{children}</div>
+  GmsAdminShell: (props: {
+    children: React.ReactNode;
+    menuRights: unknown;
+    switchedOn: unknown;
+  }) => {
+    shell.menuRights = props.menuRights;
+    shell.switchedOn = props.switchedOn;
+    return (
+      <div>
+        <button type="button">Notifications</button>
+        {props.children}
+      </div>
+    );
+  },
+}));
+vi.mock("@/components/account-changed/account-changed", () => ({
+  AccountChanged: () => <p>account message</p>,
+}));
+vi.mock("@/components/account-changed/per-account", () => ({
+  PerAccount: ({ children }: { children: React.ReactNode }) => (
+    <section aria-label="per account">{children}</section>
   ),
 }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
@@ -40,6 +70,8 @@ beforeEach(() => {
   requestHeaders.current = new Headers();
   readCookie.mockResolvedValue("admin-session");
   staffCheck.mockResolvedValue({});
+  askSwitches.mockResolvedValue(new Set());
+  moved.mockResolvedValue(false);
 });
 
 describe("shared staff MFA admission", () => {
@@ -99,6 +131,83 @@ it("checks staff admission for a legacy account-session cookie", async () => {
   expect(
     screen.getByRole("link", { name: "Sign in again" })
   ).toBeInTheDocument();
+});
+
+describe("the menu of the signed-in person", () => {
+  const signIn = () =>
+    exchange.mockResolvedValue({
+      access_token: "account-token",
+      user: { email: "staff@example.com", full_name: "Staff" },
+    });
+
+  it("gets Janitor for a supervisor", async () => {
+    signIn();
+    staffCheck.mockResolvedValue({});
+    myAccess.mockResolvedValue({
+      is_superuser: false,
+      permission_keys: ["janitorial.view", "janitorial.shifts.manage"],
+    });
+    render(await AdminLayout({ children: <p>page</p> }));
+    expect(shell.menuRights).toEqual({ janitor: true, janitorProblems: true });
+  });
+
+  it("has no Janitor once it has moved to Operations", async () => {
+    signIn();
+    moved.mockResolvedValue(true);
+    myAccess.mockResolvedValue({
+      is_superuser: false,
+      permission_keys: ["janitorial.view"],
+    });
+    render(await AdminLayout({ children: <p>page</p> }));
+    expect(shell.menuRights).toEqual({
+      janitor: false,
+      janitorProblems: false,
+    });
+  });
+
+  it("asks nothing about the move for people without Janitor", async () => {
+    signIn();
+    myAccess.mockResolvedValue({ is_superuser: false, permission_keys: [] });
+    render(await AdminLayout({ children: <p>page</p> }));
+    expect(moved).not.toHaveBeenCalled();
+  });
+
+  it("has the message about another account beside the page", async () => {
+    signIn();
+    myAccess.mockRejectedValue(new Error("unavailable"));
+    render(await AdminLayout({ children: <p>page</p> }));
+    expect(screen.getByText("account message")).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "per account" })
+    ).toHaveTextContent("page");
+    // The bell of the person before is not left beside the question.
+    expect(
+      within(screen.getByRole("region", { name: "per account" })).getByRole(
+        "button",
+        { name: "Notifications" }
+      )
+    ).toBeInTheDocument();
+  });
+
+  it("gets the release switches that are on", async () => {
+    signIn();
+    askSwitches.mockResolvedValue(new Set(["met-shift-page"]));
+    render(await AdminLayout({ children: <p>page</p> }));
+    expect(askSwitches).toHaveBeenCalledWith(MENU_SWITCHES);
+    expect(shell.switchedOn).toEqual(new Set(["met-shift-page"]));
+  });
+
+  it("opens the page without it when the rights cannot be read", async () => {
+    signIn();
+    staffCheck.mockResolvedValue({});
+    myAccess.mockRejectedValue(new Error("unavailable"));
+    render(await AdminLayout({ children: <p>page</p> }));
+    expect(screen.getByText("page")).toBeInTheDocument();
+    expect(shell.menuRights).toEqual({
+      janitor: false,
+      janitorProblems: false,
+    });
+  });
 });
 
 describe("signed-out visitors", () => {

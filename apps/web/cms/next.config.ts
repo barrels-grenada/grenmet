@@ -5,11 +5,14 @@ import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
 const config: NextConfig = {
+  // Next.js must not write to AGENTS.md (scripts/guardrails/next-agent-settings.test.mjs).
+  agentRules: false,
   // Do not advertise the framework in every response.
   poweredByHeader: false,
   output: "standalone",
   reactCompiler: true,
   experimental: {
+    agentUpgrade: false,
     // One styled 404 for every unmatched URL. The CMS has two root layouts
     // (sign-in, and the Payload editor), so a single layout cannot host it.
     globalNotFound: true,

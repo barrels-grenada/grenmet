@@ -2,13 +2,19 @@
 
 import uuid
 from datetime import date, timedelta
+from types import SimpleNamespace
 
+import httpx
 import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth import apps
+from src.auth import service as auth_service
+from src.auth.config import auth_settings
 from src.auth.models import User
 from src.cases import overdue
+from src.cases.case_links import case_link
 from src.cases.models import Case, CaseAction, CaseActionStatus, CaseStatus
 from src.notifications.models import Notification
 from src.organisations.models import (
@@ -23,10 +29,11 @@ from src.organisations.models import (
 )
 from src.utils.datetime import utc_now
 from tests.factories import make_user
-from tests.organisations.support import make_org
+from tests.organisations.support import headers_for, make_org
 
 pytestmark = pytest.mark.asyncio
 
+API = "/api/v1/cases/org/safety"
 TODAY = date(2026, 12, 17)
 OWNER_EVENT = "cases.action_overdue"
 APPROVER_EVENT = "cases.action_overdue_approvers"
@@ -140,6 +147,42 @@ async def test_overdue_open_action_is_reminded_once_a_day(
     assert row.organisation_id == world.org_id
 
 
+@pytest.mark.parametrize(
+    ("environment", "url", "has_link"),
+    [
+        ("local", "http://localhost:3044", True),
+        ("staging", "https://ops.test", True),
+        ("staging", "http://localhost:3044", False),
+        ("staging", "", False),
+    ],
+)
+async def test_a_reminder_leads_to_the_case_in_the_operations_app(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    environment: str,
+    url: str,
+    has_link: bool,
+) -> None:
+    monkeypatch.setattr(auth_settings, "ENVIRONMENT", environment)
+    monkeypatch.setattr(apps, "get_app", lambda _key: SimpleNamespace(url=url))
+    world = await _world(db_async)
+    action = await _action(db_async, world, days_overdue=overdue.APPROVER_GRACE_DAYS)
+    await overdue.remind_overdue_actions(db_async, today=TODAY)
+    org = await db_async.get(PlatformOrganisation, world.org_id)
+    assert org is not None
+    links = await db_async.scalars(
+        select(Notification.link_path).where(Notification.entity_id == action.id)
+    )
+    page = f"{url}/{org.slug}/safety/safety/{action.case_id}" if has_link else None
+    assert links.all() == [page, page]
+
+
+async def test_a_programme_without_pages_has_no_link() -> None:
+    assert (
+        case_link("https://ops.test/airport/safety", "aviation_security", "c") is None
+    )
+
+
 async def test_approvers_are_told_after_the_grace_period(
     db_async: AsyncSession,
 ) -> None:
@@ -251,3 +294,28 @@ async def test_disabled_product_gets_no_reminders(db_async: AsyncSession) -> Non
     assert result.notified == 0
     assert await _told(db_async, OWNER_EVENT) == 0
     assert await _told(db_async, APPROVER_EVENT) == 0
+
+
+async def test_an_action_of_a_deleted_owner_stays_in_the_offices_sight(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    """The action keeps the id of an account without a name; the office still reads it
+    as overdue and is reminded, so that it can give it to somebody else."""
+    world = await _world(db_async)
+    action = await _action(db_async, world, days_overdue=overdue.APPROVER_GRACE_DAYS)
+    case_id, action_id, manager_id = action.case_id, action.id, world.manager.id
+    headers = headers_for(world.manager, world.org_id)
+    await auth_service.delete_user(session=db_async, user=world.owner)
+    db_async.expire_all()
+
+    listed = await async_client.get(f"{API}/cases", headers=headers)
+    assert listed.status_code == 200, listed.text
+    assert [(c["id"], c["overdue_actions"]) for c in listed.json()["data"]] == [
+        (case_id, 1)
+    ]
+    detail = await async_client.get(f"{API}/cases/{case_id}", headers=headers)
+    [shown] = detail.json()["actions"]
+    assert (shown["id"], shown["overdue"]) == (action_id, True)
+
+    await overdue.remind_overdue_actions(db_async, today=TODAY)
+    assert await _told(db_async, APPROVER_EVENT, manager_id) == 1

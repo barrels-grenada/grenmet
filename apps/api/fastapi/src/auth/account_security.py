@@ -26,12 +26,16 @@ from src.auth.lockout import (
 )
 from src.auth.models import Session as LoginSession
 from src.auth.models import User
+from src.auth.sessions import end_sign_in, is_session_active
 from src.auth.utils import decode_access_token, verify_password_async
 from src.exceptions import AppException
 from src.utils.datetime import utc_now
 
 
-async def record_security(session: AsyncSession, user: User, action: str) -> None:
+async def record_security(
+    session: AsyncSession, user: User, action: str, *, app: str | None = None
+) -> None:
+    """``app`` names the app of the session, where that decides what the action opens."""
     from src.audit import service as audit
 
     audit.set_actor(session, user.id)
@@ -42,7 +46,10 @@ async def record_security(session: AsyncSession, user: User, action: str) -> Non
         record_type="account_security",
         record_id=str(user.id),
         action=action,
-        changes={"security": (None, action)},
+        changes={
+            "security": (None, action),
+            **({"app": (None, app)} if app else {}),
+        },
     )
 
 
@@ -130,12 +137,23 @@ def recent_sign_in_required_error(message: str | None = None) -> AppException:
     return error
 
 
+def session_id_of(token: str) -> uuid.UUID | None:
+    """The session an access token was made for; None when it names none."""
+    try:
+        sid = decode_access_token(token).get("sid")
+        return uuid.UUID(str(sid)) if sid is not None else None
+    except jwt.InvalidTokenError, ValueError:
+        return None
+
+
 async def require_recent_sign_in(
     session: AsyncSession,
     user: User,
     token: str,
     *,
     accept_confirmation: bool = True,
+    message: str | None = None,
+    read_again: bool = False,
 ) -> None:
     """Refuse (403, ``recent_sign_in_required``) unless the token's session belongs
     to ``user`` and was first signed in to no more than ``RECENT_SIGN_IN_WINDOW`` ago,
@@ -146,17 +164,23 @@ async def require_recent_sign_in(
 
     ``accept_confirmation=False`` ignores the confirm stamp: that proof can be earned
     without a second factor (password or emailed code only), so changes to the second
-    factor itself (passkeys, ADR-0082 decision 7) need a real recent sign-in."""
-    try:
-        sid = decode_access_token(token).get("sid")
-        session_id = uuid.UUID(str(sid)) if sid is not None else None
-    except jwt.InvalidTokenError, ValueError:
-        session_id = None
+    factor itself (passkeys, ADR-0082 decision 7) need a real recent sign-in.
+
+    ``read_again=True`` reads the session row from the database even when this
+    transaction has loaded it before, so a session that ended while the caller waited
+    for a lock is seen as ended."""
+    session_id = session_id_of(token)
     if session_id is None:
-        raise recent_sign_in_required_error()
-    login_session = await session.get(LoginSession, session_id)
+        raise recent_sign_in_required_error(message)
+    login_session = await session.get(
+        LoginSession, session_id, populate_existing=read_again
+    )
     if login_session is None or login_session.user_id != user.id:
-        raise recent_sign_in_required_error()
+        raise recent_sign_in_required_error(message)
+    # Read again under the lock: a password change on another device, "sign out this
+    # device" and an ended lifetime only set ``revoked_at`` or pass the end date.
+    if read_again and not is_session_active(login_session):
+        raise recent_sign_in_required_error(message)
     signed_in = login_session.signed_in_at or login_session.created_at
     if utc_now() - signed_in <= RECENT_SIGN_IN_WINDOW:
         return
@@ -166,7 +190,7 @@ async def require_recent_sign_in(
 
     if accept_confirmation and step_up.is_fresh(login_session.identity_confirmed_at):
         return
-    raise recent_sign_in_required_error()
+    raise recent_sign_in_required_error(message)
 
 
 async def require_confirmation(
@@ -181,11 +205,7 @@ async def require_confirmation(
     ``session.identity_confirmed_at`` counts: not the admin authenticator step-up
     (``step_up_verified_at``, which a console session also holds) and not a passkey's
     stamp. ``message`` replaces the sentence in the 403 (the code is the same)."""
-    try:
-        sid = decode_access_token(token).get("sid")
-        session_id = uuid.UUID(str(sid)) if sid is not None else None
-    except jwt.InvalidTokenError, ValueError:
-        session_id = None
+    session_id = session_id_of(token)
     login_session = await session.get(LoginSession, session_id) if session_id else None
     if login_session is None or login_session.user_id != user.id:
         raise recent_sign_in_required_error(message)
@@ -266,7 +286,10 @@ async def new_recovery_codes(
     await record_security(session, user, "recovery_replaced")
     session.add(user)
     account_notices.notify(
-        session, email=user.email, change=account_notices.Change.RECOVERY_CODES
+        session,
+        email=user.email,
+        change=account_notices.Change.RECOVERY_CODES,
+        kind="requested",
     )
     await session.commit()
     return codes
@@ -275,11 +298,17 @@ async def new_recovery_codes(
 async def revoke_owned_session(
     session: AsyncSession, user: User, session_id: uuid.UUID
 ) -> None:
+    # Account before session (src/auth/AGENTS.md, Lock order), as an unlock does.
+    await session.execute(select(User.id).where(User.id == user.id).with_for_update())
     target = (
         (
             await session.execute(
                 select(LoginSession)
-                .where(LoginSession.id == session_id, LoginSession.user_id == user.id)
+                .where(
+                    LoginSession.id == session_id,
+                    LoginSession.user_id == user.id,
+                    LoginSession.revoked_at.is_(None),
+                )
                 .with_for_update()
             )
         )
@@ -288,8 +317,8 @@ async def revoke_owned_session(
     )
     if target is None:
         raise AppException("Session not found", 404)
-    target.revoked_at = utc_now()
-    session.add(target)
+    # A staff app alone would be opened again from the same sign-in without a proof.
+    await end_sign_in(session=session, db_session=target)
     await record_auth_event(
         session, user, SESSION_REVOKED, method="account", session_id=target.id
     )

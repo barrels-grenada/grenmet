@@ -1,7 +1,10 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { gmsCatalogueFixture } from "@/test/cap-gms-catalogue.fixture";
 import { renderWithGmsCatalogue as render } from "@/test/with-gms-catalogue";
 import { AreaPicker } from "./area-picker";
+import { GmsCatalogueProvider } from "./gms-catalogue";
 
 vi.mock("react-map-gl/maplibre", () => ({
   Map: ({ children }: { children?: React.ReactNode }) => (
@@ -15,6 +18,27 @@ vi.mock("react-map-gl/maplibre", () => ({
 }));
 
 describe("AreaPicker", () => {
+  it("shows parish choices at full opacity before hydration", () => {
+    const html = renderToStaticMarkup(
+      <GmsCatalogueProvider catalogue={gmsCatalogueFixture}>
+        <AreaPicker onAreasChange={vi.fn()} severity="Unknown" />
+      </GmsCatalogueProvider>
+    );
+    const container = document.createElement("div");
+    container.append(document.createRange().createContextualFragment(html));
+    const parish = within(container).getByRole("button", {
+      name: "St. Andrew",
+    });
+    // Motion can render a nearly transparent wrapper that still passes toBeVisible.
+    for (
+      let node: HTMLElement | null = parish;
+      node;
+      node = node.parentElement
+    ) {
+      expect(Number(node.style.opacity || 1)).toBe(1);
+    }
+  });
+
   it("defaults to the parish (geocode) mode with nothing selected", () => {
     const onAreasChange = vi.fn();
     render(<AreaPicker onAreasChange={onAreasChange} severity="Severe" />);

@@ -52,7 +52,7 @@ export function hrRemoveHolidayMutationOptions<TContext = unknown>(
 
 /**
  * `DELETE /api/v1/hr/rosters/public-holidays/{holiday_id}`
- * @description Remove a public holiday. Requires roster.manage permission.
+ * @description Remove a public holiday shared by every organisation. Requires roster.holidays.remove without a scope.
  * @summary Delete public holiday
  */
 export function useHrRemoveHoliday<TContext>(

@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { downloadHrPdf, HrPdfPreview } from "./hr-pdf-preview";
+import { nameAccountOfTab } from "@/lib/api";
+import { hrApiErrorMessage } from "./api-error";
+import { downloadHrPdf, fetchHrPdf, HrPdfPreview } from "./hr-pdf-preview";
 
 const report = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/report-error", () => ({ reportError: report }));
@@ -73,6 +75,48 @@ it("downloads the edited PDF without invoking browser print", async () => {
   } finally {
     click.mockRestore();
   }
+});
+
+it.each([
+  [
+    "the reason of our API",
+    () =>
+      Response.json(
+        { detail: "The employee does not belong to this department" },
+        { status: 403 }
+      ),
+    "The employee does not belong to this department",
+  ],
+  [
+    "what to check when there is no reason",
+    () => new Response("<html>", { status: 413 }),
+    "The PDF could not be rendered. Check the form fields and try again.",
+  ],
+  [
+    "to try again when the server is down, not to check what was saved",
+    () => new Response("<html>", { status: 503 }),
+    "The server did not answer. Try again in a minute.",
+  ],
+])("a refused download says %s", async (_what, answer, words) => {
+  request.mockResolvedValue(answer());
+  const failure: unknown = await downloadHrPdf({
+    payload: {},
+    previewPath: "/api/v1/hr/absentee-reports/preview-pdf",
+    filename: "absentee-report.pdf",
+  }).catch((error: unknown) => error);
+  expect(hrApiErrorMessage(failure)).toBe(words);
+});
+
+it("a download without a connection says to try again", async () => {
+  request.mockRejectedValue(new TypeError("Failed to fetch"));
+  const failure: unknown = await downloadHrPdf({
+    payload: {},
+    previewPath: "/api/v1/hr/absentee-reports/preview-pdf",
+    filename: "absentee-report.pdf",
+  }).catch((error: unknown) => error);
+  expect(hrApiErrorMessage(failure)).toBe(
+    "The server did not answer. Try again in a minute."
+  );
 });
 
 it("uses the saved signed document for downloads after submission", async () => {
@@ -206,4 +250,20 @@ it("loads the immutable signed PDF after submission without a click", async () =
     "/api/v1/hr/signed-documents/signed-1/pdf"
   );
   expect(request.mock.calls[0]?.[1]?.method).toBe("GET");
+});
+
+it.each([
+  ["a preview", null],
+  ["a signed document", "signed-1"],
+])("names the account of the tab when it asks for %s", async (_what, id) => {
+  request.mockImplementation(() => Promise.resolve(pdfResponse()));
+  nameAccountOfTab("account-ann");
+  await fetchHrPdf({
+    payload: "{}",
+    previewPath: "/api/v1/hr/absentee-reports/preview-pdf",
+    signedDocumentId: id,
+  });
+  expect(request.mock.lastCall?.[1]?.headers).toMatchObject({
+    "x-page-account": "account-ann",
+  });
 });

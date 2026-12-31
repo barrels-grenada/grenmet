@@ -131,7 +131,11 @@ function Row({
   return (
     <li className="flex items-center gap-3 p-3">
       <PersonAvatar name={name} size="lg" />
-      <Link className="min-w-0 flex-1" href={`/people/${handle}`}>
+      <Link
+        className="min-w-0 flex-1"
+        href={`/people/${handle}`}
+        prefetch={false}
+      >
         <p className="text-body truncate font-medium hover:underline">{name}</p>
         <p className="text-caption text-muted-foreground truncate">
           {headline}

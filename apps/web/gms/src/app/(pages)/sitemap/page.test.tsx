@@ -1,11 +1,11 @@
 import { render, screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
-import { isComing, NAV_SECTIONS, sectionLinks } from "@/lib/nav-sections";
+import { isUnfinishedPath, PUBLIC_NAV_SECTIONS } from "@/lib/nav-sections";
 import SitemapPage from "./page";
 
-it("links every section heading to its page and marks coming pages", () => {
+it("links every section heading to its page and lists no unfinished page", () => {
   render(<SitemapPage />);
-  for (const section of NAV_SECTIONS) {
+  for (const section of PUBLIC_NAV_SECTIONS) {
     const heading = screen.getByRole("heading", {
       level: 2,
       name: section.label,
@@ -15,8 +15,8 @@ it("links every section heading to its page and marks coming pages", () => {
       section.href
     );
   }
-  const coming = NAV_SECTIONS.flatMap((section) =>
-    sectionLinks(section).filter(isComing)
-  );
-  expect(screen.getAllByText("Coming")).toHaveLength(coming.length);
+  const hrefs = screen
+    .getAllByRole("link")
+    .map((link) => link.getAttribute("href") ?? "");
+  expect(hrefs.filter(isUnfinishedPath)).toEqual([]);
 });

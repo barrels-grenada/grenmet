@@ -41,9 +41,12 @@ export function climateDailyRows(series: readonly ClimateDay[]) {
 export async function ClimateDailyNasa() {
   const result = await fetchClimateDaily();
   return (
-    <section aria-labelledby="nasa-power-daily" className="space-y-3">
+    <section
+      aria-labelledby="nasa-power-daily"
+      className="mb-8 space-y-3 lg:mb-12"
+    >
       <h2
-        className="font-gm-display text-gm-heading text-heading-sm leading-heading-sm font-bold"
+        className="font-gm-heading text-gm-heading text-heading-sm leading-heading-sm font-bold"
         id="nasa-power-daily"
       >
         Daily rainfall and sunshine from satellite estimates
@@ -52,7 +55,7 @@ export async function ClimateDailyNasa() {
         <Body data={result.data} />
       ) : (
         <p
-          className="rounded-gm-card border-gm-border text-body leading-body text-gm-text-secondary border p-4"
+          className="ui-card text-body leading-body text-gm-text-secondary p-4"
           role="status"
         >
           Satellite rainfall and solar data are not available right now. Check
@@ -78,10 +81,7 @@ function Body({ data }: { data: ClimateDailyResponse }) {
         kilowatt-hours per square metre per day.
       </p>
       {data.stale && (
-        <p
-          className="rounded-gm-card border-gm-border bg-gm-surface text-body-sm leading-body-sm border p-3"
-          role="status"
-        >
+        <p className="ui-note text-body-sm leading-body-sm p-3" role="status">
           These figures are older than usual
           {latest ? `. The latest day shown is ${dayLabel(latest)}` : ""}
           {fetchedAt ? `. Last updated ${stampLabel(fetchedAt)}` : ""}. A newer

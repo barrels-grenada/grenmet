@@ -15,6 +15,7 @@ import { Input } from "@barrelsgd/ui/components/ui/input";
 import { NativeSelect } from "@barrelsgd/ui/components/ui/native-select";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import { readAllPages } from "@/lib/read-pages";
 import {
   isStepUpRequired,
   STEP_UP_AGAIN_MESSAGE,
@@ -57,7 +58,8 @@ function WorkflowEditor({
       return next;
     });
   }
-  const stepUp = useStepUpRetry();
+  const saving = useRef<HTMLDivElement>(null);
+  const stepUp = useStepUpRetry(saving);
   const retried = useRef(false);
   const save = useMutation({
     mutationFn: () =>
@@ -84,10 +86,14 @@ function WorkflowEditor({
       const wasRetry = retried.current;
       retried.current = false;
       if (!isStepUpRequired(error) || wasRetry) return;
-      stepUp.ask(() => {
-        retried.current = true;
-        save.mutate();
-      });
+      stepUp.ask(
+        () => {
+          retried.current = true;
+          save.mutate();
+        },
+        // A cancelled change is not a failed one.
+        { onCancel: () => save.reset() }
+      );
     },
     onSuccess: () => {
       retried.current = false;
@@ -260,27 +266,29 @@ function WorkflowEditor({
           reject a request. Saved rules apply to new workflow snapshots;
           existing requests retain their rules.
         </p>
-        <Button
-          disabled={save.isPending || !steps.length}
-          onClick={() => {
-            // A prompt left by an earlier refusal must not send this save again.
-            stepUp.cancel();
-            save.mutate();
-          }}
-        >
-          Save workflow
-        </Button>
-        {save.isSuccess && (
-          <p role="status">Workflow saved for future requests.</p>
-        )}
-        {save.isError && !stepUp.waiting && (
-          <p role="alert">
-            {isStepUpRequired(save.error)
-              ? STEP_UP_AGAIN_MESSAGE
-              : "Unable to save. Choose an assignee for every stage and keep at least one blocking approval or review."}
-          </p>
-        )}
-        {stepUp.prompt}
+        <div className="space-y-4" ref={saving} tabIndex={-1}>
+          <Button
+            disabled={save.isPending || !steps.length}
+            onClick={() => {
+              // A prompt left by an earlier refusal must not send this save again.
+              stepUp.cancel();
+              save.mutate();
+            }}
+          >
+            Save workflow
+          </Button>
+          {save.isSuccess && (
+            <p role="status">Workflow saved for future requests.</p>
+          )}
+          {save.isError && !stepUp.waiting && (
+            <p role="alert">
+              {isStepUpRequired(save.error)
+                ? STEP_UP_AGAIN_MESSAGE
+                : "Unable to save. Choose an assignee for every stage and keep at least one blocking approval or review."}
+            </p>
+          )}
+          {stepUp.prompt}
+        </div>
       </div>
     </details>
   );
@@ -296,18 +304,12 @@ export function WorkflowPanel() {
   });
   const people = useQuery({
     queryKey: ["workflow-people"],
+    // readAllPages tries each page twice itself, and never a refusal.
+    retry: false,
     queryFn: async () => {
-      const first = await authGetUsers({
-        query: { page: 1, size: 100 },
-      }).unwrap();
-      const all = [...first.data];
-      for (let page = 2; all.length < first.count; page++) {
-        const next = await authGetUsers({
-          query: { page, size: 100 },
-        }).unwrap();
-        if (!next.data.length) break;
-        all.push(...next.data);
-      }
+      const all = await readAllPages((page, size) =>
+        authGetUsers({ query: { page, size } }).unwrap()
+      );
       return all.filter((person) => person.is_active);
     },
   });

@@ -1,3 +1,4 @@
+import { BOARD_HEADING } from "./app-words";
 import { appUrl, expect, host, test } from "./staging";
 
 const AUTH_HOST_URL = appUrl("auth");
@@ -7,8 +8,6 @@ const AUTH_HOST_URL = appUrl("auth");
  * desk. A signed-out visitor never sees the board; the desk sends them to the
  * Barrels sign-in instead. No account is needed, so this journey always runs.
  */
-
-const BOARD_HEADING = /^warning board$/iu;
 
 test.describe("CAP desk, signed out", {
   tag: "@journey-cap-desk-signed-out",

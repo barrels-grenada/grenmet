@@ -57,15 +57,16 @@ const COARSE_STEP_KM = 5;
 const COARSE_MAX_KM = 70;
 const OVER_70KM_CODE = 89;
 const KM_CODE_OFFSET = 50;
-const KM_LIMIT = 1000;
+// The same limit as VISIBILITY_MAX_KM in the API's eregister/value_limits.py.
+const KM_MAX = 300;
 
-/** Typed kilometres to Code table 4377 VV; "" while empty, null if not a number. */
+/** Typed kilometres to Code table 4377 VV; "" while empty, null if not a possible number. */
 export function visibilityCodeFromKm(text: string | undefined): string | null {
   const value = (text ?? "").trim();
   if (value === "") return "";
   if (!KM_PATTERN.test(value)) return null;
   const km = Number(value);
-  if (km >= KM_LIMIT) return null;
+  if (km > KM_MAX) return null;
   let code: number;
   if (km <= FINE_MAX_KM) code = Math.floor(km * 10 + FLOAT_GUARD);
   else if (km < FINE_MAX_KM + 1)

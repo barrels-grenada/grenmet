@@ -2,6 +2,7 @@ import type {
   TicketingEventPublic,
   TicketingOrganiserOrganisation,
 } from "@barrelsgd/api-client";
+import { leaveApp } from "@barrelsgd/pwa-kit/lib/back-step";
 import type { PendingStorage } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import {
   cleanCallbackUrl,
@@ -10,6 +11,7 @@ import {
   startSignIn,
 } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { APP_NAME } from "@/app-name";
 import { ChooseOrganisation } from "@/organiser/choose-organisation";
 import { CreateEventScreen } from "@/organiser/create-event";
 import type { Problem } from "@/organiser/errors";
@@ -103,7 +105,7 @@ export function OrganiserApp({
     return (
       <main className={PAGE}>
         <h1 className="text-2xl font-semibold tracking-tight">
-          Printix organiser
+          {APP_NAME} organiser
         </h1>
         <p className={ALERT} role="alert">
           The organiser screens are not connected to their server, so nothing
@@ -210,7 +212,8 @@ function ConnectedOrganiser({
         cleanCallbackUrl(window.location.href)
       );
       attempt?.removeItem(PENDING_KEY);
-      enterOrganisations();
+      // enterOrganisations never rejects: it puts a failure on the screen.
+      void enterOrganisations();
       return;
     }
     const returned = readCallback(
@@ -220,24 +223,27 @@ function ConnectedOrganiser({
     );
     if (returned.kind === "code") {
       setPhase({ kind: "choosing", organisations: null, problem: null });
-      redeemSignIn(session, apiOrigin, authOrigin, returned).then((outcome) => {
-        if (outcome.ok && heldGrant(browserSessionStorage()) !== null) {
-          // The person came here from a Scan link: back to it, now signed in.
-          navigate(OPEN_PATH);
-        } else if (outcome.ok) {
-          enterOrganisations();
-        } else {
-          setPhase({
-            kind: "signed-out",
-            notice: null,
-            problem: outcome.problem,
-          });
+      // redeemSignIn never rejects: a failure is an outcome, shown at sign-in.
+      void redeemSignIn(session, apiOrigin, authOrigin, returned).then(
+        (outcome) => {
+          if (outcome.ok && heldGrant(browserSessionStorage()) !== null) {
+            // The person came here from a Scan link: back to it, now signed in.
+            leaveApp(OPEN_PATH, navigate);
+          } else if (outcome.ok) {
+            void enterOrganisations();
+          } else {
+            setPhase({
+              kind: "signed-out",
+              notice: null,
+              problem: outcome.problem,
+            });
+          }
         }
-      });
+      );
     } else if (returned.kind === "invalid") {
       setPhase({ kind: "signed-out", notice: NOT_FINISHED_NOTICE });
     } else if (session.hasSession()) {
-      enterOrganisations();
+      void enterOrganisations();
     }
   }, [session, enterOrganisations, apiOrigin, authOrigin, navigate]);
 
@@ -254,7 +260,7 @@ function ConnectedOrganiser({
         redirectUri: returnAddress(),
       },
       attempt,
-      navigate
+      (url) => leaveApp(url, navigate)
     );
   }
 
@@ -278,7 +284,7 @@ function ConnectedOrganiser({
     // account session too (ADR-0086). Offline, the fresh-credential flag set by
     // `signOut` makes the next sign-in ask for one.
     if (navigator.onLine) {
-      navigate(signedOutAddress(authOrigin));
+      leaveApp(signedOutAddress(authOrigin), navigate);
     }
   }, [session, authOrigin, navigate]);
 
@@ -316,7 +322,8 @@ function ConnectedOrganiser({
         <OrganiserHeader
           email={email}
           onSignOut={() => {
-            signOut();
+            // A failed logout is reported, and this tab is signed out anyway.
+            void signOut();
           }}
           onSwitch={null}
           organisationName={null}
@@ -326,7 +333,7 @@ function ConnectedOrganiser({
             pick(organisation, phase.organisations ?? [organisation])
           }
           onRetry={() => {
-            enterOrganisations();
+            void enterOrganisations();
           }}
           organisations={phase.organisations}
           problem={phase.problem}
@@ -341,7 +348,8 @@ function ConnectedOrganiser({
       <OrganiserHeader
         email={email}
         onSignOut={() => {
-          signOut();
+          // A failed logout is reported, and this tab is signed out anyway.
+          void signOut();
         }}
         onSwitch={
           organisations.length > 1

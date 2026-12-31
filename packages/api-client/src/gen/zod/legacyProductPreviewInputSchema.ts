@@ -12,6 +12,10 @@ import { productGuidanceSchema } from "./productGuidanceSchema.js";
 export const legacyProductPreviewInputSchema = z.strictObject({
   guidance: z.union([productGuidanceSchema, z.null().nullable()]).optional(),
   /**
+   * Id
+   */
+  id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
    * Values
    */
   values: z.record(z.string().max(80), z.string().max(12000)),

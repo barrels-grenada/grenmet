@@ -1,7 +1,7 @@
 import type { CapPostEventReviewPublic } from "@barrelsgd/api-client";
-import { grenadaTime } from "@/components/desk/desk-panels";
 import { PostEventReviewForm } from "@/components/desk/post-event-review-form";
 import { STAFF_ACTOR_LABEL } from "@/lib/desk/audit-labels";
+import { grenadaTime } from "@/lib/desk/board-time";
 
 export interface PostEventReviewsProps {
   alertId: string;

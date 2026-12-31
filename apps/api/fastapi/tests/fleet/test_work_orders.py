@@ -1,0 +1,246 @@
+from typing import Any
+from uuid import UUID, uuid4
+
+import pytest
+from sqlalchemy import select
+
+from src.fleet import messages, work_orders
+from src.fleet.models import Defect
+from src.integration_events import IntegrationEvent
+from src.organisations import entitlements, service
+from src.outbox import Outbox
+from src.utils.datetime import utc_now
+
+from . import senders
+from .support import World, phone
+
+
+async def reply(
+    w: World,
+    row: dict[str, Any],
+    version: int | None,
+    status: str,
+    kind: str = messages.SOURCE,
+    org: str | None = None,
+    repaired_by: UUID | None = None,
+) -> None:
+    data = senders.OrderChanged(
+        organisation_id=w.org,
+        repaired_by=repaired_by,
+        source_kind=kind,
+        source_id=UUID(row["id"]),
+        request_id=UUID(row["request_id"]),
+        order_id=None if status == "refused" else "wo_1",
+        order_number=None if status == "refused" else "WO-2026-0001",
+        version=version,
+        status=status,
+        reason="Private reply",
+    )
+    event = IntegrationEvent(
+        uuid4(),
+        "workorders.order_changed",
+        1,
+        "workorders",
+        org or w.org,
+        utc_now(),
+        data,
+    )
+    await work_orders.receive(w.db, event)
+    await w.db.commit()
+
+
+@pytest.mark.parametrize("known", [False, True])
+async def test_product_off(
+    w: World, monkeypatch: pytest.MonkeyPatch, known: bool
+) -> None:
+    if known:
+        monkeypatch.setitem(entitlements.PRODUCTS, "workorders", "Work orders")
+        await service.set_app_enabled(
+            w.db, organisation_id=w.org, app_key="workorders", enabled=False
+        )
+        await w.db.commit()
+    else:
+        monkeypatch.delitem(entitlements.PRODUCTS, "workorders", raising=False)
+    path = await w.vehicle()
+    await w.call(path + "/defects", phone(safety=True, note="Fault"), code=201)
+    row = (await w.call("/defects"))["data"][0]
+    assert row["work_order_status"] == "not_asked"
+    assert row["request_id"] is None
+    assert (await w.call(path))["status"] == "blocked"
+    refused = await w.call("/defects/" + row["id"] + "/work-order", {}, code=409)
+    assert "switched off" in refused["detail"]
+    manual = await w.call(path + "/defects", phone(safety=False, note="Dent"), code=201)
+    await w.call("/defects/" + manual["id"] + "/work-order", {}, code=409)
+    assert (
+        await w.db.scalar(select(Outbox.id).where(Outbox.topic == messages.TOPIC))
+        is None
+    )
+
+
+async def test_requests_refusal_and_stale_events(
+    w: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(entitlements.PRODUCTS, "workorders", "Work orders")
+    await service.set_app_enabled(
+        w.db, organisation_id=w.org, app_key="workorders", enabled=True
+    )
+    await w.db.commit()
+    path = await w.vehicle()
+    for safety in (True, False):
+        await w.call(
+            path + "/defects", phone(safety=safety, note="Private note"), code=201
+        )
+    safety_row = (await w.call("/defects?safety=true"))["data"][0]
+    ordinary = (await w.call("/defects?safety=false"))["data"][0]
+    assert ordinary["request_id"] is None
+    await w.call("/defects/" + ordinary["id"] + "/work-order", {})
+    order = "/defects/" + safety_row["id"] + "/work-order"
+    await w.call(order, {}, code=409)
+    await reply(w, safety_row, None, "refused")
+    await reply(w, safety_row, None, "refused")
+    refused = (await w.call("/defects?safety=true"))["data"][0]
+    assert refused["work_order_reason"] == "Private reply"
+    assert refused["work_order_version"] is None
+    assert refused["work_order_status"] == "refused"
+    current = await w.call(order, {})
+    assert current["request_id"] != safety_row["request_id"]
+    await reply(w, current, 2, "finished")
+    await reply(w, current, 1, "open")
+    await reply(w, current, 2, "open")
+    await reply(w, safety_row, None, "refused")
+    await reply(w, current, None, "refused")
+    await reply(w, current, 7, "open", kind="other")
+    await reply(w, current, 8, "open", org="other")
+    row = (await w.call("/defects?safety=true"))["data"][0]
+    assert row["work_order_status"] == "finished"
+    assert row["status"] == "open"
+    assert (await w.call(path))["status"] == "blocked"
+    queued = (
+        await w.db.scalars(select(Outbox.payload).where(Outbox.topic == messages.TOPIC))
+    ).all()
+    assert sorted(msg["priority"] for msg in queued) == ["normal", "urgent", "urgent"]
+    assert all(msg["title"] == "Vehicle 3: Defect" for msg in queued)
+    assert all(msg["description"] == "Private note" for msg in queued)
+    assert all("reported_by" not in msg and "holder_name" not in msg for msg in queued)
+    assert str(w.owner.id) not in str(queued)
+    assert {msg["place"] for msg in queued} == {"Depot"}
+
+
+async def test_cancelled_retry_and_external_repairer(
+    w: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(entitlements.PRODUCTS, "workorders", "Work orders")
+    await service.set_app_enabled(
+        w.db, organisation_id=w.org, app_key="workorders", enabled=True
+    )
+    await w.db.commit()
+    path = await w.vehicle()
+    await w.call(path + "/block", phone(reason="Hold"))
+    defect = await w.call(path + "/defects", phone(safety=False, note="Dent"), code=201)
+    route = "/defects/" + defect["id"]
+    first = await w.call(route + "/work-order", {})
+    await reply(w, first, 1, "cancelled")
+    current = await w.call(route + "/work-order", {})
+    assert current["request_id"] != first["request_id"]
+    await reply(w, current, 2, "finished", repaired_by=w.owner.id)
+    row = (await w.call("/defects"))["data"][0]
+    assert row["work_order_repaired_by"] == str(w.owner.id)
+    await w.grant(w.driver, "workshop")
+    await w.call(route + "/repair", {"note": "Fixed"}, by=w.driver)
+    await w.call(path + "/release", await w.release(path), code=409)
+    await w.call(path + "/release", await w.release(path), by=w.manager)
+    await w.call(path + "/block", phone(reason="Hold"))
+    await w.call(path + "/release", await w.release(path))
+
+
+async def test_everybody_who_repaired_is_kept_from_releasing(
+    w: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The order is sent back after the first repair and done again by another."""
+    monkeypatch.setitem(entitlements.PRODUCTS, "workorders", "Work orders")
+    await service.set_app_enabled(
+        w.db, organisation_id=w.org, app_key="workorders", enabled=True
+    )
+    await w.db.commit()
+    path = await w.vehicle()
+    await w.call(path + "/block", phone(reason="Hold"))
+    defect = await w.call(path + "/defects", phone(safety=False, note="Dent"), code=201)
+    route = "/defects/" + defect["id"]
+    asked = await w.call(route + "/work-order", {})
+    await reply(w, asked, 2, "done", repaired_by=w.owner.id)
+    await reply(w, asked, 3, "in_progress")
+    row = (await w.call("/defects"))["data"][0]
+    assert row["work_order_repaired_by"] is None
+    await reply(w, asked, 4, "done", repaired_by=w.driver.id)
+    # The same news again with a later version is not another repair.
+    await reply(w, asked, 5, "closed", repaired_by=w.driver.id)
+    await w.grant(w.driver, "workshop")
+    await w.call(route + "/repair", {"note": "Fixed"}, by=w.driver)
+    refused = await w.call(path + "/release", await w.release(path), code=409)
+    assert "You repaired this vehicle" in refused["detail"]
+    await w.call(path + "/release", await w.release(path), by=w.manager)
+    # A repair from before the last release does not count for the next one.
+    await w.call(path + "/block", phone(reason="Hold"))
+    await w.call(path + "/release", await w.release(path))
+
+
+async def test_text_the_database_cannot_keep_is_refused(w: World) -> None:
+    path = await w.vehicle()
+    await w.call(path + "/defects", phone(safety=False, note="Bad\x00"), code=422)
+
+
+@pytest.mark.parametrize("asked_again", [False, True])
+async def test_news_that_arrives_late_still_names_the_first_repairer(
+    w: World, monkeypatch: pytest.MonkeyPatch, asked_again: bool
+) -> None:
+    """The first completion is delivered after the send-back, or after the order was
+    cancelled and asked for again. Whoever did that repair does not release."""
+    monkeypatch.setitem(entitlements.PRODUCTS, "workorders", "Work orders")
+    await service.set_app_enabled(
+        w.db, organisation_id=w.org, app_key="workorders", enabled=True
+    )
+    await w.db.commit()
+    path = await w.vehicle()
+    await w.call(path + "/block", phone(reason="Hold"))
+    defect = await w.call(path + "/defects", phone(safety=False, note="Dent"), code=201)
+    route = "/defects/" + defect["id"]
+    first = asked = await w.call(route + "/work-order", {})
+    await reply(w, asked, 3, "cancelled" if asked_again else "in_progress")
+    if asked_again:
+        asked = await w.call(route + "/work-order", {})
+    await reply(w, first, 2, "done", repaired_by=w.owner.id)
+    row = (await w.call("/defects"))["data"][0]
+    # It names a person and moves nothing else.
+    assert row["work_order_status"] == ("requested" if asked_again else "in_progress")
+    assert row["work_order_repaired_by"] is None
+    await reply(w, asked, 4, "done", repaired_by=w.driver.id)
+    stored = await w.db.scalar(select(Defect).where(Defect.id == UUID(defect["id"])))
+    assert stored is not None
+    await w.db.refresh(stored)
+    assert sorted(entry["by"] for entry in stored.work_order_repairs) == sorted(
+        [str(w.owner.id), str(w.driver.id)]
+    )
+    await w.grant(w.driver, "workshop")
+    await w.call(route + "/repair", {"note": "Fixed"}, by=w.driver)
+    refused = await w.call(path + "/release", await w.release(path), code=409)
+    assert "You repaired this vehicle" in refused["detail"]
+    await w.call(path + "/release", await w.release(path), by=w.manager)
+
+
+async def test_each_request_for_a_defect_has_a_higher_number(
+    w: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(entitlements.PRODUCTS, "workorders", "Work orders")
+    await service.set_app_enabled(
+        w.db, organisation_id=w.org, app_key="workorders", enabled=True
+    )
+    await w.db.commit()
+    path = await w.vehicle()
+    defect = await w.call(path + "/defects", phone(safety=False, note="Dent"), code=201)
+    for _ in range(3):
+        asked = await w.call("/defects/" + defect["id"] + "/work-order", {})
+        await reply(w, asked, None, "refused")
+    queued = await w.db.scalars(
+        select(Outbox.payload).where(Outbox.topic == messages.TOPIC)
+    )
+    assert sorted(message["request_number"] for message in queued) == [1, 2, 3]

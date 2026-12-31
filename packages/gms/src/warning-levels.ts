@@ -8,6 +8,7 @@
  */
 export type WarningLevel =
   | "none"
+  | "all-clear"
   | "green"
   | "be-aware"
   | "be-prepared"
@@ -26,6 +27,7 @@ export type WarningSeverity =
 /** Action words: Yellow "Be aware", Orange "Be prepared", Red "Take action now". */
 export const WARNING_LEVEL_LABEL: Record<WarningLevel, string> = {
   none: "No active alerts",
+  "all-clear": "All clear",
   green: "Green alert",
   "be-aware": "Be aware",
   "be-prepared": "Be prepared",
@@ -37,6 +39,7 @@ export const WARNING_LEVEL_LABEL: Record<WarningLevel, string> = {
 /** The issued colour as a word, printed beside the action words. */
 export const WARNING_LEVEL_COLOUR_NAME: Record<WarningLevel, string> = {
   none: "Green",
+  "all-clear": "",
   green: "Green",
   "be-aware": "Yellow",
   "be-prepared": "Orange",
@@ -51,6 +54,7 @@ export const WARNING_LEVEL_COLOUR_NAME: Record<WarningLevel, string> = {
  */
 export const WARNING_LEVEL_SURFACE: Record<WarningLevel, string> = {
   none: "bg-gm-warning-green-bg text-gm-warning-green-fg",
+  "all-clear": "bg-gm-warning-green-bg text-gm-warning-green-fg",
   green: "bg-gm-warning-green-bg text-gm-warning-green-fg",
   "be-aware": "bg-gm-warning-yellow-bg text-gm-warning-yellow-fg",
   "be-prepared": "bg-gm-warning-amber-bg text-gm-warning-amber-fg",
@@ -62,6 +66,7 @@ export const WARNING_LEVEL_SURFACE: Record<WarningLevel, string> = {
 /** One line of public guidance per level, for legends and status bands. */
 export const WARNING_LEVEL_GUIDANCE: Record<WarningLevel, string> = {
   none: "Nothing in effect. Plan as normal.",
+  "all-clear": "The danger has passed for these areas.",
   green: "Low impact expected. Stay informed.",
   "be-aware": "Weather could affect some activities. Stay informed.",
   "be-prepared": "Disruption is likely. Plan ahead and prepare.",
@@ -73,6 +78,7 @@ export const WARNING_LEVEL_GUIDANCE: Record<WarningLevel, string> = {
 /** Solid swatch per level, for legends and card stripes. */
 export const WARNING_LEVEL_SWATCH: Record<WarningLevel, string> = {
   none: "bg-gm-warning-green-bg",
+  "all-clear": "bg-gm-warning-green-bg",
   green: "bg-gm-warning-green-bg",
   "be-aware": "bg-gm-warning-yellow-bg",
   "be-prepared": "bg-gm-warning-amber-bg",
@@ -84,6 +90,7 @@ export const WARNING_LEVEL_SWATCH: Record<WarningLevel, string> = {
 /** Map fill and outline per level, from the same tokens as the surfaces. */
 export const WARNING_LEVEL_MAP_FILL: Record<WarningLevel, string> = {
   none: "fill-gm-warning-green-bg stroke-gm-warning-green-border",
+  "all-clear": "fill-gm-warning-green-bg stroke-gm-warning-green-border",
   green: "fill-gm-warning-green-bg stroke-gm-warning-green-border",
   "be-aware": "fill-gm-warning-yellow-bg stroke-gm-warning-yellow-border",
   "be-prepared": "fill-gm-warning-amber-bg stroke-gm-warning-amber-border",

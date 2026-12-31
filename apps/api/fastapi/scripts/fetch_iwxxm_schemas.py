@@ -13,11 +13,13 @@ Run it from apps/api/fastapi with the project environment (``uv run --frozen --p
 fast-back python -m scripts.fetch_iwxxm_schemas``); the Docker and CI steps do that.
 
 Download resilience (the image build runs this as its last layer, and raw.githubusercontent
-.com sometimes answers 503 or 429): each file is tried up to 5 times. Retries happen on
+.com sometimes answers 503 or 429): each file is tried up to 9 times. Retries happen on
 HTTP 5xx, HTTP 429 and transport errors (connection, timeout, server disconnect); any other
 4xx, and client-side protocol errors (an unsupported URL), fail at once. The wait is
-exponential (1 s, 2 s, 4 s, 8 s, capped at 60 s) with equal jitter, and a Retry-After header
-(seconds or HTTP date) is honoured as a minimum wait, capped at 60 s. At most 8 requests run
+exponential (1 s doubling to 32 s, then 60 s) with equal jitter, so a file is given up after
+between one and a half and three minutes of waiting: a busy spell of GitHub is often longer
+than a few seconds. A Retry-After header (seconds or HTTP date) is honoured as a minimum wait,
+capped at 60 s. At most 8 requests run
 at once. When the retries are spent the script exits 1 and names the file and the last
 status or error. The first file to fail stops the others: waiting downloads wake up and
 stop, so a failing run ends promptly. Nothing about what is fetched changes: the same pinned tag, the
@@ -48,7 +50,7 @@ DESTINATION = API_ROOT / "src" / "iwxxm" / "iwxxm_xsd" / "2025-2"
 TIMEOUT_SECONDS = 60
 MAX_FILE_BYTES = 8 * 1024 * 1024
 CHUNK_BYTES = 1024 * 1024
-RETRY_ATTEMPTS = 5
+RETRY_ATTEMPTS = 9
 RETRY_BASE_SECONDS = 1.0
 RETRY_CAP_SECONDS = 60.0
 MAX_PARALLEL_DOWNLOADS = 8

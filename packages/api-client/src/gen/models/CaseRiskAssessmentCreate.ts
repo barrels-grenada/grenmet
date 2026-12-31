@@ -3,9 +3,14 @@
  * Do not edit manually.
  */
 
+import type { CaseRiskBand } from "./CaseRiskBand.js";
 import type { CaseRiskKind } from "./CaseRiskKind.js";
 
 export type CaseRiskAssessmentCreate = {
+  /**
+   * @description Echo the case's updated_at exactly, so that a correction of the case stops a decision about it. Omit for no check.
+   */
+  expected_case_updated_at?: string | null;
   /**
    * @description ``initial`` is before controls; ``residual`` is after them.
    */
@@ -20,4 +25,16 @@ export type CaseRiskAssessmentCreate = {
    */
   severity: string;
   rationale?: string | null;
+  /**
+   * @description The band the page showed for this square. 409 when the grid gives another by now.
+   */
+  expected_band?: CaseRiskBand | null;
+  /**
+   * @description Echo the updated_at of the grid the page showed; null is the example grid. 409 when the grid changed since. Omit to skip the check.
+   */
+  expected_grid_updated_at?: string | null;
+  /**
+   * @description The newest assessment of either kind the page showed; null expects none. 409 when there is another by now. Omit to skip the check.
+   */
+  expected_latest_id?: string | null;
 };

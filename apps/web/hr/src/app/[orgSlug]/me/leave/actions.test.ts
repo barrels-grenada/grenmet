@@ -1,13 +1,22 @@
 import { revalidatePath } from "next/cache";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { submitLeaveRequest } from "@/lib/hr-leave-request";
+import {
+  resubmitLeaveRequest,
+  submitLeaveRequest,
+} from "@/lib/hr-leave-request";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
+import { loadMyLeaveRequests } from "@/lib/hr-my-leave";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { requestLeaveAction } from "./actions";
 
+vi.mock("next/navigation", () => ({
+  redirect: (to: string) => {
+    throw new Error(`redirect:${to}`);
+  },
+}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/session", () => ({
-  requireSession: vi.fn(async () => ({
+  getSession: vi.fn(async () => ({
     accessToken: "tok-1",
     userId: "22222222-2222-4222-8222-222222222222",
   })),
@@ -16,7 +25,11 @@ vi.mock("@/lib/organisation-access", () => ({
   resolveOrganisationAccess: vi.fn(),
 }));
 vi.mock("@/lib/hr-me-employment", () => ({ loadMyEmployment: vi.fn() }));
-vi.mock("@/lib/hr-leave-request", () => ({ submitLeaveRequest: vi.fn() }));
+vi.mock("@/lib/hr-leave-request", () => ({
+  resubmitLeaveRequest: vi.fn(),
+  submitLeaveRequest: vi.fn(),
+}));
+vi.mock("@/lib/hr-my-leave", () => ({ loadMyLeaveRequests: vi.fn() }));
 
 const ORG = { id: "org-1", slug: "gaa", name: "GAA", scope: "SELF" as const };
 const NO_DEPARTMENT_RE = /no department/u;
@@ -39,6 +52,7 @@ const VALID = {
 
 function form(values: Record<string, string>, coApprovers: string[] = []) {
   const data = new FormData();
+  data.set("page_account", "22222222-2222-4222-8222-222222222222");
   for (const [key, value] of Object.entries(values)) {
     data.set(key, value);
   }
@@ -277,6 +291,71 @@ describe("requestLeaveAction", () => {
       ).toEqual({ status: "error", message });
     }
     expect(loadMyEmployment).not.toHaveBeenCalled();
+    expect(submitLeaveRequest).not.toHaveBeenCalled();
+  });
+});
+
+describe("requestLeaveAction for a returned request", () => {
+  const RETURNED = {
+    id: "req-1",
+    leave_type: "PROFESSIONAL_APPOINTMENT",
+    status: "RETURNED",
+    updated_at: "2026-12-10T10:00:00Z",
+  };
+  const change = (values: Record<string, string> = {}) =>
+    requestLeaveAction(
+      "gaa",
+      IDLE,
+      form({
+        ...VALID,
+        request_id: "req-1",
+        shown_at: RETURNED.updated_at,
+        ...values,
+      })
+    );
+  const mine = (request: object) =>
+    vi.mocked(loadMyLeaveRequests).mockResolvedValue({
+      list: { count: 1, data: [request] } as never,
+      ok: true,
+    });
+
+  beforeEach(() => {
+    vi.mocked(resubmitLeaveRequest)
+      .mockReset()
+      .mockResolvedValue({ ok: true, request: {} as never });
+    mine(RETURNED);
+  });
+
+  it("changes and sends the person's own request, and makes no new one", async () => {
+    await expect(change()).rejects.toThrow("redirect:/gaa/me/leave?sent=1");
+    expect(resubmitLeaveRequest).toHaveBeenCalledWith(
+      "tok-1",
+      RETURNED,
+      expect.objectContaining({ departmentId: "dept-1", endDate: "2026-12-24" })
+    );
+    expect(submitLeaveRequest).not.toHaveBeenCalled();
+    // A kind this form does not offer may stay what it was.
+    await expect(
+      change({ leave_type: "PROFESSIONAL_APPOINTMENT" })
+    ).rejects.toThrow("redirect:");
+  });
+
+  it("refuses somebody else's, one that was sent and an old tab", async () => {
+    const refusals = [
+      change({ request_id: "someone-elses" }),
+      change({ shown_at: "2026-12-09T10:00:00Z" }),
+    ];
+    for (const answer of await Promise.all(refusals)) {
+      expect(answer.status).toBe("error");
+    }
+    mine({ ...RETURNED, status: "SUBMITTED" });
+    expect((await change()).status).toBe("error");
+    vi.mocked(loadMyLeaveRequests).mockResolvedValue({
+      ok: false,
+      reason: "unavailable",
+    });
+    expect((await change()).message).toMatch(TRY_AGAIN_RE);
+    expect(resubmitLeaveRequest).not.toHaveBeenCalled();
     expect(submitLeaveRequest).not.toHaveBeenCalled();
   });
 });

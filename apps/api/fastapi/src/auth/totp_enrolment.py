@@ -431,7 +431,10 @@ async def activate_totp_with_codes(
             session.add(fresh)
         # A privileged account gets the authenticator-added alert below instead.
         account_notices.notify(
-            session, email=user.email, change=account_notices.Change.TWO_STEP_ON
+            session,
+            email=user.email,
+            change=account_notices.Change.TWO_STEP_ON,
+            kind="requested",
         )
     await session.commit()
     await session.refresh(user)
@@ -571,6 +574,7 @@ async def _send_enrolment_code(*, email: str, code: str) -> None:
         try:
             await run_send(
                 send_email,
+                kind="requested",
                 email_to=email,
                 subject=f"{code} is your two-step verification code",
                 html_content=(
@@ -613,7 +617,10 @@ async def disable_totp(*, session: AsyncSession, user: User) -> None:
     )
     session.add(user)
     account_notices.notify(
-        session, email=user.email, change=account_notices.Change.TWO_STEP_OFF
+        session,
+        email=user.email,
+        change=account_notices.Change.TWO_STEP_OFF,
+        kind="requested",
     )
     await session.commit()
     await session.refresh(user)

@@ -11,6 +11,7 @@ import { Input } from "@barrelsgd/ui/components/ui/input";
 import Link from "next/link";
 import { useActionState, useId } from "react";
 import { saveDateOfBirthAction } from "@/app/profile/actions";
+import { PageAccountField } from "@/components/page-account";
 import type { DateOfBirthFormState } from "@/lib/profile-form";
 import { DOB_PURPOSE, DOB_RULES } from "@/lib/profile-form";
 
@@ -64,6 +65,7 @@ export function DateOfBirthForm({
 
   return (
     <form action={action} className="flex max-w-sm flex-col gap-4" noValidate>
+      <PageAccountField />
       {onboarding ? <input name="onboarding" type="hidden" value="1" /> : null}
       <Field data-invalid={error ? true : undefined}>
         <FieldLabel htmlFor={id}>Date of birth</FieldLabel>

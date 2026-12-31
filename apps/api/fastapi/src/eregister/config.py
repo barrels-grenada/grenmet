@@ -1,4 +1,7 @@
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from src.storage.wis2box_incoming import Wis2boxIncomingConfig
 
 
 class ERegisterConfig(BaseSettings):
@@ -17,6 +20,10 @@ class ERegisterConfig(BaseSettings):
     # for internal use (marked provisional). WIS2 publication always requires
     # "accepted", whatever this says.
     SEND_REQUIRE_ACCEPTED: bool = True
+    # How long an observation email is worth sending, counted from the moment it is
+    # queued. After that it is given up and duty staff decide about it. One hour,
+    # because the next hourly report replaces it.
+    OBS_EMAIL_USEFUL_MINUTES: int = Field(default=60, ge=15, le=1440)
 
     @property
     def recipients(self) -> list[str]:
@@ -28,19 +35,17 @@ class ERegisterConfig(BaseSettings):
         return list(seen)
 
 
-class Wis2boxConfig(BaseSettings):
-    """Where the SYNOP CSV for wis2box's csv2bufr goes (no prefix: WIS2BOX_*)."""
+# BaseSettings is named again because the settings reference (scripts/docs) looks for it.
+class Wis2boxConfig(Wis2boxIncomingConfig, BaseSettings):
+    """What the SYNOP CSV for wis2box's csv2bufr needs (no prefix: WIS2BOX_*).
 
-    model_config = SettingsConfigDict(
-        env_file=".env.local", extra="ignore", env_ignore_empty=True
-    )
-    # Local drop directory (a bind mount of the wis2box incoming data), or ...
-    WIS2BOX_INCOMING_DIR: str | None = None
-    # ... the wis2box MinIO/S3 `wis2box-incoming` bucket.
-    WIS2BOX_S3_ENDPOINT_URL: str | None = None
-    WIS2BOX_S3_BUCKET: str = "wis2box-incoming"
-    WIS2BOX_S3_ACCESS_KEY_ID: str | None = None
-    WIS2BOX_S3_SECRET_ACCESS_KEY: str | None = None
+    Where it goes is the shared module's part.
+    """
+
+    # Said again: the second base brings its own defaults and would win. A deployment
+    # passes what nobody set as an empty text, and that must mean the value below.
+    model_config = Wis2boxIncomingConfig.model_config
+
     # Must equal the wis2box dataset topic exactly (object key prefix).
     WIS2BOX_TOPIC_HIERARCHY: str = (
         "origin/a/wis2/gd-metservice/data/core/weather/surface-based-observations/synop"
@@ -54,19 +59,6 @@ class Wis2boxConfig(BaseSettings):
     WIS2BOX_BAROMETER_HEIGHT_M: float = 12.2
     WIS2BOX_THERMOMETER_HEIGHT_M: float = 1.7
     WIS2BOX_ANEMOMETER_HEIGHT_M: float = 10.0
-
-    @property
-    def sink(self) -> str | None:
-        """Return "dir", "s3" or None when publication is not configured."""
-        if self.WIS2BOX_INCOMING_DIR:
-            return "dir"
-        if (
-            self.WIS2BOX_S3_ENDPOINT_URL
-            and self.WIS2BOX_S3_ACCESS_KEY_ID
-            and self.WIS2BOX_S3_SECRET_ACCESS_KEY
-        ):
-            return "s3"
-        return None
 
 
 class AwcConfig(BaseSettings):

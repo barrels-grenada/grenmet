@@ -19,7 +19,7 @@ mechanics, Sentry on workerd, known risks). This page lists what differs.
 - Images: every `<Image>` is `unoptimized`, so no Images binding and no cost.
 - Headers: the Report-Only CSP comes from `next.config.ts`, not Traefik. Compare `curl -sI` with the Docker host on staging before cutover.
 - Not found handling for missing storefronts and booking links is done in `src/proxy.ts` (Node middleware; OpenNext marks this experimental, as for Events). Check a missing storefront answers 404.
-- Workflow: `.github/workflows/deploy-bookings-workers.yml` (staging when the `staging` branch moves, production on a published `v*` release behind the `production` reviewer, manual run from `staging` or a tag).
+- Workflow: `.github/workflows/deploy-bookings-workers.yml` (staging when the `staging` branch moves, production as part of the `Production Pipeline` run of a published `v*` release, behind its one `production` approval; manual run from `staging` or a tag).
 
 ## Owner steps
 

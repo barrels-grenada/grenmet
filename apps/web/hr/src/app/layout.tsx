@@ -9,6 +9,7 @@ import { RootSkipLink } from "@/components/root-skip-link";
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
+  fallback: ["system-ui", "sans-serif"],
   display: "swap",
 });
 

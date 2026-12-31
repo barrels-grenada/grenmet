@@ -5,6 +5,8 @@ import re
 import time
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from importlib import import_module
+from types import ModuleType
 from typing import Any, cast
 
 import sentry_sdk
@@ -26,12 +28,13 @@ from src import database as main_database
 from src import idempotency, operational_metrics, rls, turnstile
 from src.auth import app_service, devices, modern_service
 from src.auth.config import auth_settings
+from src.auth.constants import SCANNER_APP_NAME
 from src.auth.lockout import rate_limit_store_warning
 from src.auth.startup_secrets import check_api_secrets
+from src.cases.report_schemas import PublicReportForm
 from src.config import settings
 from src.domain_manifest import resolve_router
-from src.domains import ordered_mounts
-from src.eregister import database as eregister_database
+from src.domains import installed, ordered_mounts
 from src.exceptions import (
     AppException,
     app_exception_handler,
@@ -40,7 +43,6 @@ from src.exceptions import (
     request_validation_exception_handler,
 )
 from src.iwxxm.document import preload_schema_in_background
-from src.janitorial import database as janitorial_database
 from src.logging_config import configure_logging
 from src.models import ValidationErrorResponse
 from src.monitoring.schemas import ClientErrorReport
@@ -54,13 +56,22 @@ from src.request_context import (
     resolve_request_id,
 )
 from src.telemetry import sentry_options
-from src.transport import database as transport_database
-from src.wxproducts import database as wxproducts_database
-from src.wxwatch import database as wxwatch_database
 
 configure_logging()
 # Outside local, refuse to start with a missing or weak secret (#2369).
 check_api_secrets(settings, auth_settings)
+
+
+def _database_of(product: str) -> ModuleType | None:
+    """A product's own database module, or None when it was taken out (#2873)."""
+    return import_module(f"src.{product}.database") if installed(product) else None
+
+
+eregister_database = _database_of("eregister")
+janitorial_database = _database_of("janitorial")
+transport_database = _database_of("transport")
+wxproducts_database = _database_of("wxproducts")
+wxwatch_database = _database_of("wxwatch")
 
 
 def _camel_case(value: str) -> str:
@@ -125,8 +136,32 @@ SHOW_DOCS_ENVIRONMENTS = ("local", "staging")
 
 OPENAPI_TAGS = [
     {
+        "name": "carpark",
+        "description": "Barrels Parking: an organisation's car parks and how full they are (carpark entitlement, organisation-bound keys), and what its public site shows.",
+    },
+    {
+        "name": "fleet",
+        "description": "Organisation keys, vehicle checks and repairs.",
+    },
+    {
         "name": "cases",
         "description": "Case engine (safety management first): cases, the ICAO Doc 9859 risk grid, risk assessments and corrective actions for an organisation, one programme per path and product (ADR-0069).",
+    },
+    {
+        "name": "workorders",
+        "description": "Organisation work orders, assets and preventive maintenance.",
+    },
+    {
+        "name": "inspections",
+        "description": "Inspections: checklist templates, plans, inspections made offline on a phone and findings for an organisation (inspections entitlement, organisation-bound keys).",
+    },
+    {
+        "name": "tenancies",
+        "description": "Airport units, tenants, tenancy agreements and handovers for explicitly assigned members.",
+    },
+    {
+        "name": "requests",
+        "description": "Public requests: typed forms on an organisation's site, a state lookup, and the staff inbox with found items (requests entitlement, organisation-bound keys).",
     },
     {
         "name": "incidents",
@@ -141,24 +176,28 @@ OPENAPI_TAGS = [
         "description": "Forecast verification: published forecasts scored against approved MBIA observations, daily rows and a summary (gaa-admin entitlement, organisation-bound key).",
     },
     {
+        "name": "passes",
+        "description": "Organisation access passes, visitor returns and security desk checks.",
+    },
+    {
         "name": "opslog",
         "description": "Operations log: named logbooks, categories, time-stamped entries and comments for an organisation (opslog entitlement, organisation-bound keys).",
     },
     {
         "name": "ticketing-me",
-        "description": "Printix self service: the organisations the signed-in organiser may run Printix for (printix app session).",
+        "description": f"{SCANNER_APP_NAME} self service: the organisations the signed-in organiser may run {SCANNER_APP_NAME} for (printix app session).",
     },
     {
         "name": "ticketing-org",
-        "description": "Printix organiser access: read-only event list and summary for an organisation's members (printix app, authenticator session).",
+        "description": f"{SCANNER_APP_NAME} organiser access: read-only event list and summary for an organisation's members (printix app, authenticator session).",
     },
     {
         "name": "ticketing-admin",
-        "description": "Printix ticket registry: events, ticket import, tickets and gate pairings (superuser with two-step sign-in).",
+        "description": f"{SCANNER_APP_NAME} ticket registry: events, ticket import, tickets and gate pairings (superuser with two-step sign-in).",
     },
     {
         "name": "ticketing-scanner",
-        "description": "Printix gate scanner: admit a scanned ticket and read the live count, authenticated by a gate pairing secret.",
+        "description": f"{SCANNER_APP_NAME} at the gate: admit a scanned ticket and read the live count, authenticated by a gate pairing secret.",
     },
     {"name": "audit", "description": "Record change history."},
     {
@@ -363,13 +402,17 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
         # Return every pooled connection to Postgres on shutdown or redeploy;
         # one engine failing to close is logged and never stops the others.
         closers: list[tuple[str, Callable[[], Awaitable[None]]]] = [
-            ("wxproducts", wxproducts_database.close_engine),
-            ("eregister", eregister_database.close_engine),
-            ("wxwatch", wxwatch_database.close_engine),
-            ("janitorial", janitorial_database.close_engine),
-            ("transport", transport_database.close_engine),
-            ("main", main_database.async_engine.dispose),
+            (name, database.close_engine)
+            for name, database in (
+                ("wxproducts", wxproducts_database),
+                ("eregister", eregister_database),
+                ("wxwatch", wxwatch_database),
+                ("janitorial", janitorial_database),
+                ("transport", transport_database),
+            )
+            if database
         ]
+        closers.append(("main", main_database.async_engine.dispose))
         for name, close in closers:
             try:
                 await close()
@@ -682,6 +725,12 @@ def _custom_openapi() -> dict[str, Any]:
     )
     components.update(report.pop("$defs", {}))
     components["ClientErrorReport"] = report
+    # The report form without sign-in is read by hand as well (cases' public router).
+    form = PublicReportForm.model_json_schema(
+        mode="validation", ref_template="#/components/schemas/{model}"
+    )
+    components.update(form.pop("$defs", {}))
+    components["PublicReportForm"] = form
     app.openapi_schema = schema
     return schema
 

@@ -107,6 +107,21 @@ class HrMeEmploymentPublic(BaseModel):
     leave_note_required_types: list[LeaveType]
 
 
+class HrMyWorkPublic(BaseModel):
+    """Where the caller works and whom to ask; read by the account app too.
+
+    Names only: no dates, leave, pay or contact details.
+    """
+
+    organisation_id: str
+    organisation_name: str
+    department_name: str
+    position: str | None = None
+    grade_label: str | None = None
+    #: The caller's supervisor, while that person is active.
+    supervisor_name: str | None = None
+
+
 class DepartmentPublic(BaseModel):
     organisation_id: str
     code: str
@@ -302,8 +317,8 @@ class ProfileDetailsUpdate(BaseModel):
     nationality: str | None = Field(default=None, max_length=100)
     gender: Gender | None = None
     #: A Grenadian local form or a valid E.164 number is saved as the Account number;
-    #: any other text is kept as typed in the legacy profile column and shown in place
-    #: of it. Blank removes both. No new refusal (#2732).
+    #: any other text is kept as typed in the legacy profile column and shown only
+    #: while the account has no number. Blank removes both. No new refusal (#2732).
     phone: str | None = Field(default=None, max_length=30)
 
     @field_validator("middle_name", mode="before")

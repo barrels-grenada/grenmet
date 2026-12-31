@@ -8,6 +8,8 @@ export interface NavLink {
   /** One line, shown under the name in the sitemap and section pages. */
   description: string;
   href: string;
+  /** What an unfinished page will hold, for the team; the site does not show it. */
+  later?: string;
   name: string;
   /**
    * Not built yet. The planned-page route serves it as a "not yet available"
@@ -37,6 +39,8 @@ export type NavFeature =
 export interface NavSection {
   /** One sentence under the section name in the menu and on its index page. */
   blurb: string;
+  /** What is inside, in a few words: one line under the name in the phone menu. */
+  brief: string;
   featured: NavFeature;
   groups: NavGroup[];
   /** The section's URL root and index page. */
@@ -44,23 +48,31 @@ export interface NavSection {
   label: string;
 }
 
-const link = (name: string, href: string, description: string): NavLink => ({
+/*
+ * The helper name is the page's status, and its only record: the menus, the
+ * footer and the section pages all read it. They take the
+ * same arguments, so a finished page moves by changing `coming` to `link`.
+ * `later` is read only while the page is unfinished.
+ */
+const link = (
+  name: string,
+  href: string,
+  description: string,
+  later?: string
+): NavLink => ({
   name,
   href,
   description,
+  later,
 });
 
-const planned = (name: string, href: string, description: string): NavLink => ({
-  name,
-  href,
-  description,
+const planned = (...page: Parameters<typeof link>): NavLink => ({
+  ...link(...page),
   planned: true,
 });
 
-const coming = (name: string, href: string, description: string): NavLink => ({
-  name,
-  href,
-  description,
+const coming = (...page: Parameters<typeof link>): NavLink => ({
+  ...link(...page),
   coming: true,
 });
 
@@ -73,6 +85,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     label: "Alerts",
     href: "/alerts",
+    brief: "Warnings, hazards, how to prepare",
     blurb:
       "Official alerts, warnings and bulletins for Grenada, Carriacou and Petite Martinique.",
     featured: { kind: "alerts" },
@@ -94,6 +107,11 @@ export const NAV_SECTIONS: NavSection[] = [
             "Past alerts",
             "/alerts/past",
             "Warnings that ended in the last 30 days"
+          ),
+          link(
+            "All GMS alerts",
+            "/alerts/bulletins",
+            "Green-level alerts issued by GMS for nine hazards"
           ),
         ],
       },
@@ -120,7 +138,7 @@ export const NAV_SECTIONS: NavSection[] = [
           link(
             "Marine",
             "/alerts/bulletins/marine",
-            "Small craft advisories and rough seas"
+            "Small craft alerts and rough seas"
           ),
           link(
             "Coastal",
@@ -141,16 +159,6 @@ export const NAV_SECTIONS: NavSection[] = [
             "Earthquakes & natural events",
             "/alerts/natural-hazards",
             "Earthquakes, volcanoes and space weather from USGS, NASA and NOAA"
-          ),
-        ],
-      },
-      {
-        heading: "GMS alerts",
-        links: [
-          link(
-            "All GMS alerts",
-            "/alerts/bulletins",
-            "Green-level alerts issued by GMS for nine hazards"
           ),
         ],
       },
@@ -220,7 +228,8 @@ export const NAV_SECTIONS: NavSection[] = [
           coming(
             "GMS app",
             "/app-guide",
-            "Warnings and forecasts on your phone"
+            "Warnings and forecasts on your phone",
+            "There is no GMS phone app to download yet; get alerts through the channels on this site."
           ),
           link(
             "CAP feeds",
@@ -234,6 +243,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     label: "Weather",
     href: "/weather",
+    brief: "Forecasts, satellite, tropics",
     blurb: "Forecasts, what is happening now, maps and observations.",
     featured: { kind: "forecast" },
     groups: [
@@ -258,7 +268,8 @@ export const NAV_SECTIONS: NavSection[] = [
           coming(
             "Nowcast",
             "/weather/nowcast",
-            "Rain and wind over the next six hours"
+            "Rain and wind over the next six hours",
+            "There is no forecast for the next six hours yet; read today's forecast."
           ),
           link(
             "Issued forecasts",
@@ -268,12 +279,8 @@ export const NAV_SECTIONS: NavSection[] = [
           coming(
             "Product archive",
             "/weather/archive",
-            "Past forecasts, warnings and bulletins"
-          ),
-          link(
-            "Tropical Weather Outlook",
-            "/weather/tropics",
-            "Systems that could affect us in the next seven days"
+            "Past forecasts, warnings and bulletins",
+            "Past warnings and bulletins cannot yet be searched in one place."
           ),
         ],
       },
@@ -285,7 +292,12 @@ export const NAV_SECTIONS: NavSection[] = [
             "/weather/conditions",
             "The latest observations from Point Salines"
           ),
-          coming("Radar", "/weather/radar", "Rainfall over Grenada right now"),
+          coming(
+            "Radar",
+            "/weather/radar",
+            "Rainfall over Grenada right now",
+            "This site shows no rain radar yet; the satellite picture is the closest view."
+          ),
           link(
             "Satellite",
             "/weather/satellite",
@@ -294,28 +306,42 @@ export const NAV_SECTIONS: NavSection[] = [
           coming(
             "Lightning",
             "/weather/lightning",
-            "Recent lightning strikes around the islands"
+            "Recent lightning strikes around the islands",
+            "Lightning strikes are not mapped here yet."
           ),
           coming(
             "Rainfall",
             "/weather/rainfall",
-            "Rain totals from the last 24 hours"
+            "Rain totals from the last 24 hours",
+            "Rain totals for the last 24 hours are not shown yet."
           ),
           planned(
             "Audio forecast",
             "/weather/audio",
-            "Listen to the latest forecast"
+            "Listen to the latest forecast",
+            "There is no page of audio forecasts yet."
           ),
           planned(
             "Video forecast",
             "/weather/video",
-            "Watch the latest weather briefing"
+            "Watch the latest weather briefing",
+            "There is no page of video briefings yet."
+          ),
+          link(
+            "All observations",
+            "/weather/observations",
+            "Latest readings from across the network"
           ),
         ],
       },
       {
         heading: "Tropical weather",
         links: [
+          link(
+            "Tropical Weather Outlook",
+            "/weather/tropics",
+            "Systems that could affect us in the next seven days"
+          ),
           link(
             "Tropical waves",
             "/weather/tropics/waves",
@@ -334,13 +360,20 @@ export const NAV_SECTIONS: NavSection[] = [
           coming(
             "Saharan dust",
             "/weather/dust",
-            "Five-day dust outlook and visibility"
+            "Five-day dust outlook and visibility",
+            "There is no dust outlook yet; GMS dust alerts appear under Alerts."
           ),
-          coming("UV index", "/weather/uv", "How strong the sun is today"),
+          coming(
+            "UV index",
+            "/weather/uv",
+            "How strong the sun is today",
+            "No UV figure for today is published here yet."
+          ),
           coming(
             "Heat index",
             "/weather/heat",
-            "How hot it feels, and when to take care"
+            "How hot it feels, and when to take care",
+            "No heat index for today is published here yet; GMS heat alerts appear under Alerts."
           ),
         ],
       },
@@ -350,62 +383,65 @@ export const NAV_SECTIONS: NavSection[] = [
           planned(
             "Interactive map",
             "/weather/map",
-            "Satellite, radar, rain and wind on one map"
+            "Satellite, radar, rain and wind on one map",
+            "There is no single map of satellite, radar, rain and wind yet."
           ),
           coming(
             "Model guidance",
             "/weather/models",
-            "The numerical guidance behind the forecast"
+            "The numerical guidance behind the forecast",
+            "Forecast model charts are not shown here yet."
           ),
           coming(
             "Surface analysis",
             "/weather/analyses",
-            "The features driving today's weather"
+            "The features driving today's weather",
+            "The surface chart is not shown here yet."
           ),
         ],
       },
       {
         heading: "Observations",
         links: [
-          link(
-            "All observations",
-            "/weather/observations",
-            "Latest readings from across the network"
-          ),
           coming(
             "Stations",
             "/weather/observations/stations",
-            "Every station, what it measures and where"
+            "Every station, what it measures and where",
+            "The list of weather stations and what each one measures is not ready."
           ),
           coming(
             "Weather cameras",
             "/weather/observations/cameras",
-            "Live views of sky and sea"
+            "Live views of sky and sea",
+            "There are no weather cameras to view yet."
           ),
           coming(
             "Water levels",
             "/weather/observations/water-levels",
-            "River and coastal water level sensors"
+            "River and coastal water level sensors",
+            "River and sea level readings are not shown yet."
           ),
           coming(
             "Upper air",
             "/weather/observations/upper-air",
-            "Soundings through the atmosphere"
+            "Soundings through the atmosphere",
+            "Soundings are not shown here yet."
           ),
           coming(
             "School stations",
             "/weather/observations/school-stations",
-            "Student-run stations in the network"
+            "Student-run stations in the network",
+            "No school station sends readings to this site yet."
           ),
         ],
       },
       {
         heading: "Sun & sky",
         links: [
-          coming(
+          link(
             "Sunrise, sunset and moon",
             "/weather/sun-and-sky",
-            "Sun times, twilight and moon phase"
+            "Sun times and day length for seven days"
           ),
           link(
             "Night sky",
@@ -419,6 +455,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     label: "Marine",
     href: "/marine",
+    brief: "Sea state, tides, safety",
     blurb: "Sea state, beaches, fishing, ocean and marine safety.",
     featured: {
       kind: "link",
@@ -439,28 +476,37 @@ export const NAV_SECTIONS: NavSection[] = [
           coming(
             "Coastal waters",
             "/marine/coastal",
-            "Conditions by zone within 12 nautical miles"
+            "Conditions by zone within 12 nautical miles",
+            "There is no zone by zone forecast yet; read the marine forecast."
           ),
           coming(
             "Sea conditions",
             "/marine/sea-conditions",
-            "Observed sea state around the islands"
+            "Observed sea state around the islands",
+            "Observed sea state is not shown yet."
           ),
           coming(
             "Waves & swell",
             "/marine/wave-swell",
-            "Significant height, period and direction"
+            "Significant height, period and direction",
+            "A separate wave and swell page is not ready; the marine forecast gives both."
           ),
           link("Tides", "/marine/tides", "Predicted high and low water"),
           coming(
             "Nearshore wave model",
             "/marine/wave-model",
-            "High-resolution wave modelling"
+            "High-resolution wave modelling",
+            "Detailed wave model maps are not shown yet."
           ),
           link(
-            "Small craft advisories",
+            "Small craft alerts and warnings",
             "/marine/small-craft",
-            "Advisories in effect for small vessels"
+            "Marine alerts and warnings for small vessels"
+          ),
+          link(
+            "Fisher's forecast",
+            "/marine/fishing",
+            "Sea, wind and weather for a day's fishing"
           ),
         ],
       },
@@ -470,17 +516,8 @@ export const NAV_SECTIONS: NavSection[] = [
           coming(
             "Beach conditions",
             "/marine/beaches",
-            "Surf, UV and water quality at popular beaches"
-          ),
-        ],
-      },
-      {
-        heading: "Fishing",
-        links: [
-          link(
-            "Fisher's forecast",
-            "/marine/fishing",
-            "Sea, wind and weather for a day's fishing"
+            "Surf, UV and water quality at popular beaches",
+            "There are no beach by beach conditions yet."
           ),
         ],
       },
@@ -490,12 +527,14 @@ export const NAV_SECTIONS: NavSection[] = [
           coming(
             "Sea temperature",
             "/marine/ocean/sea-temperature",
-            "How warm the water is, and against normal"
+            "How warm the water is, and against normal",
+            "Sea temperature is not shown yet."
           ),
           coming(
             "Coral heat stress",
             "/marine/ocean/coral",
-            "Bleaching risk for Grenada's reefs"
+            "Bleaching risk for Grenada's reefs",
+            "Reef bleaching risk is not shown yet."
           ),
         ],
       },
@@ -505,7 +544,8 @@ export const NAV_SECTIONS: NavSection[] = [
           coming(
             "Sargassum outlook",
             "/marine/sargassum",
-            "Where seaweed may reach the coast"
+            "Where seaweed may reach the coast",
+            "There is no seaweed outlook yet."
           ),
         ],
       },
@@ -525,6 +565,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     label: "Climate",
     href: "/climate",
+    brief: "Outlooks, data and records",
     blurb: "Grenada's climate now, outlooks, data and records.",
     featured: {
       kind: "link",
@@ -545,27 +586,30 @@ export const NAV_SECTIONS: NavSection[] = [
           coming(
             "Drought status",
             "/climate/drought",
-            "Dry-spell status across the tri-island state"
+            "Dry-spell status across the tri-island state",
+            "No current dry spell status is published here yet."
           ),
           coming(
             "Climate dashboard",
             "/climate/dashboard",
-            "Rain, temperature and sea at a glance"
+            "Rain, temperature and sea at a glance",
+            "There is no one page view of rain, temperature and sea yet."
           ),
-        ],
-      },
-      {
-        heading: "Outlooks",
-        links: [
           coming(
             "Seasonal outlook",
             "/climate/seasonal",
-            "Rainfall and temperature for the months ahead"
+            "Rainfall and temperature for the months ahead",
+            "No outlook for the months ahead is published here yet."
           ),
           link(
             "El Niño & La Niña",
             "/climate/enso",
             "How the Pacific shapes our seasons"
+          ),
+          link(
+            "GMS Weather Brief",
+            "/climate/newsletter",
+            "Daily alerts, forecast and posts by email"
           ),
         ],
       },
@@ -575,39 +619,14 @@ export const NAV_SECTIONS: NavSection[] = [
           coming(
             "Climate normals",
             "/climate/normals",
-            "What a typical month looks like"
+            "What a typical month looks like",
+            "The table of a typical month is not ready."
           ),
           link(
             "Weather by month",
             "/climate/by-month",
             "What to expect each month of the year"
           ),
-        ],
-      },
-      {
-        heading: "Climate data",
-        links: [
-          coming("Rainfall", "/climate/rainfall", "Monthly and daily totals"),
-          coming(
-            "Temperature",
-            "/climate/temperature",
-            "Highs, lows and averages"
-          ),
-          coming(
-            "Historical data",
-            "/climate/historical",
-            "Past observations through the record"
-          ),
-          coming(
-            "Records",
-            "/climate/records",
-            "Hottest, wettest and windiest on record"
-          ),
-        ],
-      },
-      {
-        heading: "Climate change",
-        links: [
           link(
             "Grenada trends",
             "/climate/change",
@@ -621,22 +640,41 @@ export const NAV_SECTIONS: NavSection[] = [
         ],
       },
       {
-        heading: "Reports",
+        heading: "Data",
         links: [
           coming(
-            "Publications",
-            "/climate/publications",
-            "Reports, bulletins and studies"
+            "Rainfall",
+            "/climate/rainfall",
+            "Monthly and daily totals",
+            "Monthly and daily rain totals do not have their own page yet."
           ),
           coming(
-            "GMS Weather Brief",
-            "/climate/newsletter",
-            "Daily alerts, forecast and posts by email"
+            "Temperature",
+            "/climate/temperature",
+            "Highs, lows and averages",
+            "Highs, lows and averages do not have their own page yet."
+          ),
+          link(
+            "Historical data",
+            "/climate/historical",
+            "Past observations through the record"
+          ),
+          coming(
+            "Records",
+            "/climate/records",
+            "Hottest, wettest and windiest on record",
+            "The hottest, wettest and windiest records are not listed yet."
           ),
           link(
             "Request data",
             "/climate/data-request",
             "Climate data for research or business"
+          ),
+          coming(
+            "Publications",
+            "/climate/publications",
+            "Reports, bulletins and studies",
+            "Reports and studies are not collected here yet."
           ),
         ],
       },
@@ -645,6 +683,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     label: "Services",
     href: "/services",
+    brief: "Aviation, data and API",
     blurb: "Specialist weather services for sectors and partners.",
     featured: {
       kind: "link",
@@ -662,7 +701,7 @@ export const NAV_SECTIONS: NavSection[] = [
             "/services/aviation",
             "Aerodromes, products and briefings"
           ),
-          coming(
+          link(
             "METAR and TAF",
             "/services/aviation/metar-taf",
             "Current observations and terminal forecasts"
@@ -670,12 +709,14 @@ export const NAV_SECTIONS: NavSection[] = [
           coming(
             "Flight winds",
             "/services/aviation/flight-winds",
-            "Wind and temperature at flight levels"
+            "Wind and temperature at flight levels",
+            "Winds and temperatures at flight levels are not shown here yet."
           ),
           coming(
             "Significant weather",
             "/services/aviation/sigwx",
-            "Regional significant weather"
+            "Regional significant weather",
+            "Regional significant weather charts are not shown here yet."
           ),
           link(
             "Pre-flight briefing",
@@ -690,7 +731,8 @@ export const NAV_SECTIONS: NavSection[] = [
           coming(
             "Agriculture weather",
             "/services/agriculture",
-            "Rainfall and dry-spell outlooks for growers"
+            "Rainfall and dry-spell outlooks for growers",
+            "There is no forecast written for growers yet."
           ),
         ],
       },
@@ -700,12 +742,14 @@ export const NAV_SECTIONS: NavSection[] = [
           coming(
             "Visitor weather",
             "/services/tourism",
-            "Planning weather for visitors"
+            "Planning weather for visitors",
+            "There is no page written for visitors yet; the daily forecast covers the islands."
           ),
           coming(
             "Event forecasts",
             "/services/tourism/events",
-            "Venue forecasts for Grenada's calendar"
+            "Venue forecasts for Grenada's calendar",
+            "There are no forecasts for particular events yet."
           ),
         ],
       },
@@ -715,7 +759,8 @@ export const NAV_SECTIONS: NavSection[] = [
           coming(
             "Health weather",
             "/services/health",
-            "Heat, dust and air-quality guidance"
+            "Heat, dust and air-quality guidance",
+            "There is no health guidance page yet."
           ),
         ],
       },
@@ -725,7 +770,8 @@ export const NAV_SECTIONS: NavSection[] = [
           planned(
             "Roads & transport",
             "/services/roads-transport",
-            "Flooding, landslides and travel after heavy rain"
+            "Flooding, landslides and travel after heavy rain",
+            "There is no page on road conditions after heavy rain yet."
           ),
         ],
       },
@@ -744,6 +790,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     label: "Learn & Explore",
     href: "/explore",
+    brief: "Stories and explainers",
     blurb:
       "Stories and explainers about Grenada's weather, ocean, climate and sky.",
     featured: {
@@ -755,7 +802,7 @@ export const NAV_SECTIONS: NavSection[] = [
     },
     groups: [
       {
-        heading: "Earth & Weather",
+        heading: "News from the desk",
         links: [
           link(
             "Latest news",
@@ -775,7 +822,7 @@ export const NAV_SECTIONS: NavSection[] = [
         ],
       },
       {
-        heading: "Explained by GMS",
+        heading: "Understand the weather",
         links: [
           link(
             "All explainers",
@@ -787,6 +834,13 @@ export const NAV_SECTIONS: NavSection[] = [
             "/explore/ask",
             "Send us a question about the weather"
           ),
+          link(
+            "How forecasts are made",
+            "/explore/how-forecasts-are-made",
+            "From observation to bulletin"
+          ),
+          link("Glossary", "/explore/glossary", "The terms we use"),
+          link("FAQs", "/explore/faqs", "Common questions about our services"),
         ],
       },
       {
@@ -805,16 +859,6 @@ export const NAV_SECTIONS: NavSection[] = [
         ],
       },
       {
-        heading: "Behind the forecast",
-        links: [
-          link(
-            "How forecasts are made",
-            "/explore/how-forecasts-are-made",
-            "From observation to bulletin"
-          ),
-        ],
-      },
-      {
         heading: "Schools & kids",
         links: [
           link(
@@ -822,22 +866,16 @@ export const NAV_SECTIONS: NavSection[] = [
             "/explore/school",
             "Lesson material about Grenada's weather"
           ),
-        ],
-      },
-      {
-        heading: "Interactive",
-        links: [
           link(
             "Weather quiz",
             "/explore/quiz",
             "Test what you know about the weather"
           ),
-          link("Glossary", "/explore/glossary", "The terms we use"),
-          link("FAQs", "/explore/faqs", "Common questions about our services"),
           coming(
             "Downloads",
             "/explore/downloads",
-            "Forms, posters and guides to keep"
+            "Forms, posters and guides to keep",
+            "There are no forms or posters to download yet."
           ),
         ],
       },
@@ -846,6 +884,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     label: "About",
     href: "/about",
+    brief: "Our service, people and contacts",
     blurb:
       "The Grenada Meteorological Service, its people, network and partners.",
     featured: {
@@ -863,7 +902,8 @@ export const NAV_SECTIONS: NavSection[] = [
           coming(
             "Our history",
             "/about/history",
-            "How meteorology in Grenada developed"
+            "How meteorology in Grenada developed",
+            "The history of the service is not written yet."
           ),
           link("Careers", "/about/careers", "Working at GMS"),
           link(
@@ -879,12 +919,13 @@ export const NAV_SECTIONS: NavSection[] = [
           coming(
             "Observing network",
             "/about/network",
-            "Where our observations come from"
+            "Where our observations come from",
+            "The description of our observing network is not ready."
           ),
         ],
       },
       {
-        heading: "Public services",
+        heading: "Who we work with",
         links: [
           link(
             "Disaster management",
@@ -894,7 +935,8 @@ export const NAV_SECTIONS: NavSection[] = [
           coming(
             "Construction",
             "/about/construction",
-            "Wind and rain windows for site planning"
+            "Wind and rain windows for site planning",
+            "There is no page for building site planning yet."
           ),
           link(
             "Education",
@@ -904,13 +946,9 @@ export const NAV_SECTIONS: NavSection[] = [
           coming(
             "Media",
             "/about/media",
-            "Broadcast-ready data, graphics and interviews"
+            "Broadcast-ready data, graphics and interviews",
+            "There is no media kit yet; reach GMS through Contact."
           ),
-        ],
-      },
-      {
-        heading: "Standards & partners",
-        links: [
           link(
             "Standards and partners",
             "/about/standards",
@@ -929,7 +967,8 @@ export const NAV_SECTIONS: NavSection[] = [
           coming(
             "Forecast accuracy",
             "/about/performance",
-            "How well our forecasts verify"
+            "How well our forecasts verify",
+            "No scores for past forecasts are published yet."
           ),
         ],
       },
@@ -977,6 +1016,15 @@ export function sectionLinks(section: NavSection): NavLink[] {
 /** Whether a menu entry carries the "Coming" label (not issued or not built yet). */
 export function isComing(link: NavLink): boolean {
   return Boolean(link.planned || link.coming);
+}
+
+/** Whether an address is a page the navigation marks as not ready. */
+export function isUnfinishedPath(path: string): boolean {
+  return NAV_SECTIONS.some((section) =>
+    sectionLinks(section).some(
+      (entry) => entry.href === path && isComing(entry)
+    )
+  );
 }
 
 /**

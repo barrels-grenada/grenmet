@@ -127,3 +127,25 @@ export function PortalNote({ href }: { href?: string | null }) {
     </p>
   );
 }
+
+/** In place of a pay period that could not be read. */
+export function PeriodUnavailable({ notGranted }: { notGranted: boolean }) {
+  if (notGranted) {
+    return (
+      <PayrollSection
+        id="no-period-heading"
+        title="No access to this pay period"
+      >
+        <p className="text-muted-foreground">
+          The pay period is not here, or payroll is not open to you in this
+          organisation. Ask the owner of this organisation if you need it.
+        </p>
+      </PayrollSection>
+    );
+  }
+  return (
+    <p className="text-muted-foreground" role="alert">
+      We could not load this pay period just now. Refresh the page to try again.
+    </p>
+  );
+}

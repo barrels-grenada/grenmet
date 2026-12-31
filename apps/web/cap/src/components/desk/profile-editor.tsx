@@ -19,6 +19,7 @@ import { ProfileSubtypeEditor } from "@/components/desk/profile-editor-subtype";
 import { ProfileField } from "@/components/desk/profile-field";
 import type { GmsProduct } from "@/lib/desk/cap/cap-levels";
 import type { DeskError } from "@/lib/desk/errors";
+import { pageAccount } from "@/lib/desk/page-account";
 import { emptySubtype, starterProfile } from "@/lib/desk/profile-defaults";
 import type { DeskCheck } from "@/lib/desk/profiles";
 
@@ -129,14 +130,18 @@ function ProfileEditor({
   onSaved: (profile: CapProfilePublic) => void;
 }) {
   const catalogue = useGmsCatalogue();
-  /** GMS products from the catalogue; Advisory is the Small Craft Advisory. */
-  const levels = catalogue.products.map((item) => item.key as GmsProduct);
+  const offered = catalogue.products.map((item) => item.key as GmsProduct);
   const [key, setKey] = useState(source?.key ?? "");
   const [definition, setDefinition] = useState<CapProfileDefinition>(
     () => source?.definition ?? starterProfile()
   );
   const [error, setError] = useState<DeskError | null>(null);
   const [pending, startTransition] = useTransition();
+  // A stored template for a retired product stays visible until it is removed.
+  const retired = (definition.templates ?? [])
+    .map((t) => t.level as GmsProduct)
+    .filter((level) => !offered.includes(level));
+  const levels = [...retired, ...offered];
 
   const keyLocked = source !== null;
   const trimmedKey = key.trim();
@@ -163,11 +168,14 @@ function ProfileEditor({
     if (!canSave) return;
     setError(null);
     startTransition(async () => {
-      const outcome = await saveHazardProfileVersionAction({
-        baseVersion: source?.version ?? 0,
-        definition,
-        key: trimmedKey,
-      });
+      const outcome = await saveHazardProfileVersionAction(
+        {
+          baseVersion: source?.version ?? 0,
+          definition,
+          key: trimmedKey,
+        },
+        pageAccount()
+      );
       if (!outcome.ok) {
         setError(outcome.error);
         return;
@@ -303,7 +311,8 @@ function ProfileEditor({
                       })
                     }
                   />
-                  {level} template
+                  {retired.includes(level) ? `${level} (retired)` : level}{" "}
+                  template
                 </Label>
                 {template
                   ? (["headline", "description", "instruction"] as const).map(

@@ -12,7 +12,11 @@ import { apiOptions } from "@/lib/api";
 import { reportError } from "@/lib/report-error";
 import { SIGN_IN_REQUIRED } from "./action-result";
 import { resolveOrgContext } from "./org-context";
-import { SCAN_FORBIDDEN } from "./scan-messages";
+import {
+  COULDNT_LIST_INVITES,
+  COULDNT_REVOKE_INVITE,
+  SCAN_FORBIDDEN,
+} from "./scan-messages";
 import { detailOfData } from "./validation-detail";
 
 /**
@@ -78,9 +82,7 @@ const NO_ORGANISATION =
 const NOT_CONFIGURED = "Scan isn't set up on this server yet. Try again later.";
 const EVENT_OVER =
   "This event has ended, so no new volunteer links can be made.";
-const COULDNT_LIST = "Couldn't load the volunteer links. Try again.";
 const COULDNT_CREATE = "Couldn't make the volunteer link. Try again.";
-const COULDNT_REVOKE = "Couldn't take the link back. Try again.";
 const NOT_FOUND = "That event isn't in your organisation.";
 
 const uuid = z.uuid();
@@ -202,7 +204,7 @@ export async function listVolunteerInvites(
 ): Promise<InviteListResult> {
   const parsed = uuid.safeParse(listingId);
   if (!parsed.success) {
-    return { ok: false, error: COULDNT_LIST };
+    return { ok: false, error: COULDNT_LIST_INVITES };
   }
   const context = await resolveOrgContext();
   if (!context.ok) {
@@ -232,10 +234,10 @@ export async function listVolunteerInvites(
     };
   } catch (error) {
     if (error instanceof ResponseError) {
-      return refusal(error, COULDNT_LIST);
+      return refusal(error, COULDNT_LIST_INVITES);
     }
     reportError(error, "events-volunteer-invite");
-    return { ok: false, error: COULDNT_LIST };
+    return { ok: false, error: COULDNT_LIST_INVITES };
   }
 }
 
@@ -247,7 +249,7 @@ export async function revokeVolunteerInvite(
   const listing = uuid.safeParse(listingId);
   const invite = uuid.safeParse(inviteId);
   if (!(listing.success && invite.success)) {
-    return { ok: false, error: COULDNT_REVOKE };
+    return { ok: false, error: COULDNT_REVOKE_INVITE };
   }
   const context = await resolveOrgContext();
   if (!context.ok) {
@@ -266,9 +268,9 @@ export async function revokeVolunteerInvite(
     return { ok: true };
   } catch (error) {
     if (error instanceof ResponseError) {
-      return refusal(error, COULDNT_REVOKE);
+      return refusal(error, COULDNT_REVOKE_INVITE);
     }
     reportError(error, "events-volunteer-invite");
-    return { ok: false, error: COULDNT_REVOKE };
+    return { ok: false, error: COULDNT_REVOKE_INVITE };
   }
 }

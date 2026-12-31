@@ -13,6 +13,10 @@ import { productGuidanceSchema } from "./productGuidanceSchema.js";
 export const outlookProductPreviewInputSchema = z.strictObject({
   guidance: z.union([productGuidanceSchema, z.null().nullable()]).optional(),
   /**
+   * Id
+   */
+  id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
    * OutlookValuesDraft
    */
   values: outlookValuesDraftSchema,

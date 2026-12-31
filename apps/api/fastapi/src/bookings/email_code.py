@@ -42,7 +42,7 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Protocol, cast
 
 from redis.asyncio import Redis
@@ -60,6 +60,7 @@ from src.auth.models import User
 from src.exceptions import AppException
 from src.notifications import outbox_handlers
 from src.redis_config import redis_config
+from src.utils.datetime import utc_now
 from src.utils.email_hash import hash_email, normalise_email
 
 from . import emails
@@ -321,9 +322,11 @@ async def request_code(
         props=layout.to_props(message),
         transactional=True,
         dedupe_key=f"booking-email-code:{uuid.uuid4().hex}",
+        kind="requested",
         organisation_id=binding.organisation_id,
         from_name=from_name,
         reply_to=reply_to,
+        useless_after=utc_now() + timedelta(seconds=CODE_TTL),
     )
     return CODE_TTL
 

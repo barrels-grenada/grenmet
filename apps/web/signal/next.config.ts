@@ -4,6 +4,9 @@ import type { NextConfig } from "next";
 import { apiBaseUrl } from "./scripts/static-export.mjs";
 
 const nextConfig: NextConfig = {
+  // Next.js must not write to AGENTS.md (scripts/guardrails/next-agent-settings.test.mjs).
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   // Link hrefs are checked against the app's routes at build time.
   typedRoutes: true,
   // Do not advertise the framework in every response.
@@ -12,7 +15,7 @@ const nextConfig: NextConfig = {
   // A static site on Cloudflare Pages (out/). Nothing here may run on a server:
   // no route handlers except the prerendered llms.txt, no server actions, no
   // cookies. Response headers live in public/_headers; the build then adds the
-  // Sentry report endpoint to them.
+  // Sentry ingest origin to them (no report address, #2348).
   output: "export",
   images: { unoptimized: true },
   // The FastAPI origin is inlined into the client bundle, so it is chosen here,

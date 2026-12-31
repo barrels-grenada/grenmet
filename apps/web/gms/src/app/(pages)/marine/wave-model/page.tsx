@@ -1,5 +1,4 @@
 import { PageHeader } from "@/components/page-header";
-import { ImageryFrame } from "@/components/pages/imagery-frame";
 import { PageSection } from "@/components/pages/page-section";
 import { PlaceholderNotice } from "@/components/pages/placeholder-notice";
 import { Prose } from "@/components/pages/prose";
@@ -18,18 +17,6 @@ export default function WaveModelPage() {
         title="Nearshore wave model"
       />
       <PlaceholderNotice product="The wave model output" />
-      <PageSection>
-        <div className="grid gap-4 lg:grid-cols-2">
-          <ImageryFrame
-            caption="Significant wave height"
-            label="Model output will appear here once the nearshore model is connected."
-          />
-          <ImageryFrame
-            caption="Wave energy flux"
-            label="Model output will appear here once the nearshore model is connected."
-          />
-        </div>
-      </PageSection>
       <PageSection heading="Why nearshore modelling is different">
         <Prose
           paragraphs={[

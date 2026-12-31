@@ -5,13 +5,15 @@
  * - `/delete-account`: only the fallback now; deleting the account, changing the
  *   email or password and the two-step changes use the inline "Confirm it's you"
  *   (#3083) and never sign anyone out.
- * - `/notifications`, `/security`: staff whose session lacks the authenticator
- *   check (#2366). Ending every session makes the next sign-in ask for it.
+ * - `/notifications`, `/security`, `/your-data`: staff whose session lacks the
+ *   authenticator check (#2366). Ending every session makes the next sign-in ask
+ *   for it.
  */
 export const REAUTH_RETURN_PATHS = [
   "/delete-account",
   "/notifications",
   "/security",
+  "/your-data",
 ] as const;
 
 export type ReauthReturnPath = (typeof REAUTH_RETURN_PATHS)[number];
@@ -43,8 +45,16 @@ export const MFA_ENROLMENT_REQUIRED_CODE = "mfa_enrolment_required";
  */
 export const SIGN_OUT_FAILED_NOTICE = "sign-out-failed";
 
+/**
+ * Another account is signed in now than the one the form names (or it names none): nothing
+ * was ended, and the page that asked is shown for the account signed in now.
+ */
+export const ACCOUNT_CHANGED_NOTICE = "account-changed";
+
 /** The `?notice=` sentences of the pages in `REAUTH_RETURN_PATHS`. */
 const REAUTH_NOTICES: Readonly<Record<string, string>> = {
+  [ACCOUNT_CHANGED_NOTICE]:
+    "Nobody was signed out, because another account may be signed in on this browser now. Check the name in the account menu, then try again.",
   [SIGN_OUT_FAILED_NOTICE]: "We could not sign you out everywhere. Try again.",
 };
 

@@ -18,7 +18,7 @@ export default function StationsPage() {
         title="Stations"
       />
       <PlaceholderNotice
-        product="The station details on this page"
+        product="The station details"
         source={{
           href: "/weather/conditions",
           label: "current conditions at MBIA",

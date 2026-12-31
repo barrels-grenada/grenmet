@@ -1,0 +1,44 @@
+[
+  {
+    "spec": "shopkeeper-sale.spec.ts",
+    "issue": 2530,
+    "reviewBy": "2027-01-31",
+    "reason": "Shop Keeper is a parked product."
+  },
+  {
+    "spec": "games-bingo.spec.ts",
+    "issue": 4336,
+    "reviewBy": "2027-01-31",
+    "reason": "Games is a parked product."
+  },
+  {
+    "spec": "salesbus-today.spec.ts",
+    "issue": 2931,
+    "reviewBy": "2027-01-31",
+    "reason": "Salesbus is a parked product."
+  },
+  {
+    "spec": "printix-rehearsal.spec.ts",
+    "issue": 2851,
+    "reviewBy": "2027-01-31",
+    "reason": "The Events Scanner rehearsal belongs to a parked product."
+  },
+  {
+    "spec": "bookings-front-door.spec.ts",
+    "issue": 1808,
+    "reviewBy": "2027-01-31",
+    "reason": "Bookings is a parked product."
+  },
+  {
+    "spec": "bookings-front-door.signed-in.spec.ts",
+    "issue": 1808,
+    "reviewBy": "2027-01-31",
+    "reason": "Bookings is a parked product."
+  },
+  {
+    "spec": "events-signed-out.spec.ts",
+    "issue": 3242,
+    "reviewBy": "2027-01-31",
+    "reason": "Events is a parked product."
+  }
+]

@@ -44,6 +44,7 @@ export function hrActionLeaveRequestMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
+      | ApiError
       | RosterRuleWarningsErrorPublic
       | ValidationErrorResponse
     >,
@@ -72,6 +73,7 @@ export function useHrActionLeaveRequest<TContext>(
     mutation?: UseMutationOptions<
       LeaveRequestPublic,
       ResponseErrorConfig<
+        | ApiError
         | ApiError
         | ApiError
         | ApiError
@@ -108,6 +110,7 @@ export function useHrActionLeaveRequest<TContext>(
       | ApiError
       | ApiError
       | ApiError
+      | ApiError
       | RosterRuleWarningsErrorPublic
       | ValidationErrorResponse
     >,
@@ -118,6 +121,7 @@ export function useHrActionLeaveRequest<TContext>(
   return useMutation<
     LeaveRequestPublic,
     ResponseErrorConfig<
+      | ApiError
       | ApiError
       | ApiError
       | ApiError
@@ -136,6 +140,7 @@ export function useHrActionLeaveRequest<TContext>(
   ) as UseMutationResult<
     LeaveRequestPublic,
     ResponseErrorConfig<
+      | ApiError
       | ApiError
       | ApiError
       | ApiError

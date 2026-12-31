@@ -13,8 +13,8 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { authResetPassword } from "../clients/authResetPassword.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { ErrorMessage } from "../models/ErrorMessage.js";
-import type { Message } from "../models/Message.js";
 import type { NewPassword } from "../models/NewPassword.js";
+import type { PasswordResetResponse } from "../models/PasswordResetResponse.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type AuthResetPasswordStatus429 = ApiError | ErrorMessage;
@@ -39,7 +39,7 @@ export function authResetPasswordMutationOptions<TContext = unknown>(
 ) {
   const mutationKey = authResetPasswordMutationKey();
   return mutationOptions<
-    Message,
+    PasswordResetResponse,
     ResponseErrorConfig<ValidationErrorResponse | AuthResetPasswordStatus429>,
     AuthResetPasswordOptions,
     TContext
@@ -57,13 +57,15 @@ export function authResetPasswordMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/auth/password/reset`
- * @description Reset password.
+ * @description Reset the password with the emailed link. Every session ends and none opens:
+ * the person signs in with the new password, and with a second step where one is set
+ * (OWASP, Forgot Password).
  * @summary Reset Password
  */
 export function useAuthResetPassword<TContext>(
   options: {
     mutation?: UseMutationOptions<
-      Message,
+      PasswordResetResponse,
       ResponseErrorConfig<ValidationErrorResponse | AuthResetPasswordStatus429>,
       AuthResetPasswordOptions,
       TContext
@@ -90,14 +92,14 @@ export function useAuthResetPassword<TContext>(
   const baseOptions = authResetPasswordMutationOptions(
     config
   ) as UseMutationOptions<
-    Message,
+    PasswordResetResponse,
     ResponseErrorConfig<ValidationErrorResponse | AuthResetPasswordStatus429>,
     AuthResetPasswordOptions,
     TContext
   >;
 
   return useMutation<
-    Message,
+    PasswordResetResponse,
     ResponseErrorConfig<ValidationErrorResponse | AuthResetPasswordStatus429>,
     AuthResetPasswordOptions,
     TContext
@@ -109,7 +111,7 @@ export function useAuthResetPassword<TContext>(
     },
     queryClient
   ) as UseMutationResult<
-    Message,
+    PasswordResetResponse,
     ResponseErrorConfig<ValidationErrorResponse | AuthResetPasswordStatus429>,
     AuthResetPasswordOptions,
     TContext

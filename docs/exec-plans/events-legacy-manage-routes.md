@@ -87,7 +87,7 @@ Things that need a decision, not just a port:
 
 Additive routes under `/events/org/*` (each with `require_org_permission(..., session_app="events")`,
 cross-organisation 404 test, entitlement-off 403 test), then move callers, then mark the legacy route
-`deprecated`. Web files to change (hand to `web-engineer`):
+`deprecated`. Web files to change (hand to `designer`):
 
 1. `apps/web/events/src/data/events-api.ts`: `getManagedOrganiser`, `getListingActivity`, `getDoorManifest`,
    `getOutlet`, `getOutletSale`, `getSettlement`, `getSettlementSummaries` switch to `eventsOrg*` operations

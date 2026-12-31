@@ -1,15 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { qrMatrix, qrPayload } from "./qr";
+import { labelLink, qrMatrix } from "./qr";
 
-describe("qrPayload", () => {
-  it("links into the janitor app when its origin is known", () => {
-    expect(qrPayload("GND-A0010", "https://janitor.example.com/")).toBe(
-      "https://janitor.example.com/a/GND-A0010"
+const SIGNED = "/a/v1.GND-A0010.c2lnbmF0dXJl";
+
+describe("labelLink", () => {
+  it("puts the signed path behind the app's address", () => {
+    expect(labelLink(SIGNED, "https://janitor.example.com/")).toBe(
+      `https://janitor.example.com${SIGNED}`
     );
   });
 
-  it("falls back to the bare area code", () => {
-    expect(qrPayload("CRU-A0501")).toBe("CRU-A0501");
+  it("keeps the signed path, never the bare code, without an address", () => {
+    expect(labelLink(SIGNED)).toBe(SIGNED);
   });
 });
 

@@ -60,7 +60,7 @@ export async function proxy(request: NextRequest) {
   // A server redirect to /sign-in (a signed-out soft navigation or prefetch)
   // ends at the Barrels sign-in host. A client fetch must not follow it:
   // connect-src is enforced here, so the fetch is blocked and the page breaks.
-  // A plain 200 makes Next load the address as a full page instead.
+  // A bare 204 makes Next load the address as a full page instead.
   if (
     isClientFetch(request) &&
     SIGN_IN_PATHS.includes(request.nextUrl.pathname)

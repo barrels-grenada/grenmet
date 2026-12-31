@@ -19,7 +19,9 @@ from tests.wxproducts.test_forecast_pdf import ITEM
 from tests.wxproducts.test_preview import payload
 from tests.wxproducts.test_validation import NOW, body, complete
 
-SNAPSHOT = json.dumps({"complete": True, "items": [ITEM]})
+SNAPSHOT = json.dumps(
+    {"capturedAt": "2026-09-24T10:55:00+00:00", "complete": True, "items": [ITEM]}
+)
 MARINE = {
     "synopsis": "A ridge north of the islands keeps the trades fresh.",
     "outlook": "Seas stay moderate through tomorrow.",
@@ -101,7 +103,7 @@ def test_each_new_kind_renders_a_pdf(kind):
 def test_marine_sheet_shows_synopsis_winds_seas_advisories_and_outlook():
     values = validation.normalize(
         "marine-forecast",
-        complete("marine-forecast") | MARINE,
+        complete("marine-forecast") | MARINE | {"issuedAt": "2026-09-25T05:00"},
         forecaster="Signed In",
         advisories=SNAPSHOT,
     )
@@ -110,27 +112,23 @@ def test_marine_sheet_shows_synopsis_winds_seas_advisories_and_outlook():
     )
     assert context["title"] == "Marine Forecast"
     assert context["product_code"] == "GMS-MWF-MARINE"
-    assert context["next_update"] == "05:00 AST"
-    assert context["synopsis"] == MARINE["synopsis"]
-    assert context["outlook"] == MARINE["outlook"]
-    winds = {tile["label"]: tile["value"] for tile in context["wind_tiles"]}
-    seas = {tile["label"]: tile["value"] for tile in context["sea_tiles"]}
-    # Marine units (owner, 9 Nov 2026): knots, metres with feet in brackets.
-    assert winds["Wind speed"] == "15–22 kt"
-    assert winds["Gusts"] == "28 kt"
-    assert winds["Wind direction"] == "E to ENE"
-    assert seas["Wave height"] == "1.5–2.5 m (5–8 ft)"
-    swell = {tile["label"]: tile["value"] for tile in context["swell_tiles"]}
-    assert swell["Swell · NE every 9 s"] == "1.8 m (6 ft)"
+    assert context["next_update"] == "5:00 a.m. tomorrow"
+    assert context["summary"] == MARINE["synopsis"]
+    # Marine units (owner, 9 Nov 2026): knots, metres with feet beside them.
+    assert [(cell["label"], cell["value"]) for cell in context["cells"]] == [
+        ("Wind, gusts 28 kt", "E to ENE 15–22 kt"),
+        ("Seas", "Moderate"),
+        ("Waves, 5–8 ft", "1.5–2.5 m"),
+        ("Swell, NE every 9 s, 6 ft", "1.8 m"),
+    ]
     assert values["wind"] == "E to ENE 15–22 kt, gusts 28 kt"
-    assert "a marine alert is in force" in context["small_craft"]
-    assert "Wave height" not in winds
     assert [item["title"] for item in context["advisories"]] == [ITEM["title"]]
-    html = forecast_pdf._environment().get_template("marine.html.j2").render(**context)
+    html = forecast_pdf.weather_html(context)
     for text in (
         MARINE["synopsis"],
         MARINE["outlook"],
-        "Alerts and advisories in force",
+        "Impact-based forecast",
+        "a marine alert is in force",
         "Waters of Grenada, Carriacou and Petite Martinique",
     ):
         assert text in html
@@ -141,11 +139,13 @@ def test_marine_sheet_says_when_no_advisories_were_in_force():
     values = validation.normalize(
         "marine-forecast",
         complete("marine-forecast") | MARINE,
-        advisories=json.dumps({"complete": True, "items": []}),
+        advisories=json.dumps(
+            {"capturedAt": "2026-09-24T10:55:00+00:00", "complete": True, "items": []}
+        ),
     )
     context = forecast_pdf.marine_forecast_context(values, status="", revision="r1")
-    html = forecast_pdf._environment().get_template("marine.html.j2").render(**context)
-    assert "No CAP alerts or GMS bulletins were in force at issue." in html
+    html = forecast_pdf.weather_html(context)
+    assert "No alert in force" in html
 
 
 def test_older_marine_revision_with_small_craft_fields_still_renders():
@@ -285,7 +285,7 @@ async def test_published_legacy_revision_can_be_withdrawn(weather_sessions, acto
 
 def _marine_html(values):
     context = forecast_pdf.marine_forecast_context(values, status="", revision="r1")
-    return forecast_pdf._environment().get_template("marine.html.j2").render(**context)
+    return forecast_pdf.weather_html(context)
 
 
 def test_marine_sheet_never_claims_none_in_force_without_a_snapshot():
@@ -293,19 +293,37 @@ def test_marine_sheet_never_claims_none_in_force_without_a_snapshot():
     # Revision saved before alerts were captured.
     html = _marine_html(base | {"advisories": ""})
     assert "Alerts were not captured for this revision." in html
-    assert "were in force at issue" not in html
+    assert "No alert in force" not in html
     # Snapshot taken, nothing in force.
     html = _marine_html(
-        base | {"advisories": json.dumps({"complete": True, "items": []})}
+        base
+        | {
+            "advisories": json.dumps(
+                {
+                    "capturedAt": "2026-09-24T10:55:00+00:00",
+                    "complete": True,
+                    "items": [],
+                }
+            )
+        }
     )
-    assert "No CAP alerts or GMS bulletins were in force at issue." in html
+    assert "No alert in force" in html
     assert "not captured" not in html
     # Snapshot taken but a source was unreadable: no "none in force" claim.
     html = _marine_html(
-        base | {"advisories": json.dumps({"complete": False, "items": []})}
+        base
+        | {
+            "advisories": json.dumps(
+                {
+                    "capturedAt": "2026-09-24T10:55:00+00:00",
+                    "complete": False,
+                    "items": [],
+                }
+            )
+        }
     )
-    assert "were in force at issue" not in html
-    assert "Some warning sources were unavailable at issue" in html
+    assert "No alert in force" not in html
+    assert "Some warnings could not be read at issue" in html
     # Normal snapshot with an item.
     html = _marine_html(base | {"advisories": SNAPSHOT})
     assert ITEM["title"] in html
@@ -327,15 +345,21 @@ def test_land_sheet_without_a_snapshot_is_not_a_false_negative():
         context = forecast_pdf.forecast_context(
             "morning", values, status="", revision="r1"
         )
-        return (
-            forecast_pdf._environment()
-            .get_template("forecast.html.j2")
-            .render(**context)
-        )
+        return forecast_pdf.weather_html(context)
 
     assert "Alerts were not captured for this revision." in html({})
-    captured = html({"advisories": json.dumps({"complete": True, "items": []})})
-    assert "No CAP alerts or GMS bulletins were in force at issue." in captured
+    captured = html(
+        {
+            "advisories": json.dumps(
+                {
+                    "capturedAt": "2026-09-24T10:55:00+00:00",
+                    "complete": True,
+                    "items": [],
+                }
+            )
+        }
+    )
+    assert "No alert in force" in captured
 
 
 def test_a_cap_text_containing_example_does_not_block_publishing():

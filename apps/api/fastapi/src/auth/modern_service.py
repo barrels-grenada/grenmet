@@ -17,10 +17,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 
+from src import recipients
 from src.auth import account_notices, breached_passwords, service, terms
 from src.auth.account_security import (
     has_usable_password,
     record_factor_failure,
+    session_id_of,
     verify_factor,
 )
 from src.auth.audit_events import (
@@ -96,7 +98,23 @@ async def issue(
     return raw
 
 
+async def lock_challenge_account(session: AsyncSession, token_hash: str) -> None:
+    """Lock the account a challenge belongs to, before the challenge itself (#3357).
+
+    ``set_password`` holds the account while it deletes the account's challenges, so
+    a path that took its challenge first could deadlock with it. NO KEY UPDATE does
+    not block rows that only reference the account."""
+    user_id = await session.scalar(
+        select(AuthChallenge.user_id).where(AuthChallenge.token_hash == token_hash)
+    )
+    if user_id is not None:
+        await session.execute(
+            select(User.id).where(User.id == user_id).with_for_update(key_share=True)
+        )
+
+
 async def consume(session: AsyncSession, token: str, purpose: str) -> AuthChallenge:
+    await lock_challenge_account(session, digest(token))
     result = await session.execute(
         select(AuthChallenge)
         .where(
@@ -130,6 +148,10 @@ class VerificationDeliveryError(RuntimeError):
     """The verification provider could not deliver the requested message."""
 
 
+class VerificationHeldError(VerificationDeliveryError):
+    """A test environment writes only to the people on its list (``src/recipients.py``)."""
+
+
 _GENERIC_LINK_REPLY = "If your account is ready, a verification link has been sent."
 # Password-setup mail in flight. Held so the tasks are not garbage collected.
 _pending_setup_emails: set[asyncio.Task[None]] = set()
@@ -143,6 +165,7 @@ async def _deliver_setup_email(*, email: str, url: str) -> None:
     try:
         await run_send(
             send_email,
+            kind="requested",
             email_to=email,
             subject="Verify your email and set your password",
             html_content=_setup_mail_html(url),
@@ -180,8 +203,12 @@ async def email_request(
     """Request a verification link. The public route never waits on mail.
 
     ``await_delivery=True`` is for an administrator's resend, which must report
-    a failed delivery; it sends first and raises VerificationDeliveryError.
+    a failed delivery; it sends first and raises VerificationDeliveryError. The
+    receiver did not ask for that mail, so outside production it goes to the list only.
+    That is decided first: a held one counts against no limit and ends no older link.
     """
+    if await_delivery and recipients.held("broadcast", email=str(body.email)):
+        raise VerificationHeldError(recipients.HELD)
     # Same reply, same limits and no SMTP wait for every address, so the reply
     # reveals nothing: known, unknown, capped and failed delivery all look alike.
     ip = mail_limit_address(request)
@@ -246,6 +273,7 @@ async def _deliver_setup_link_now(
     try:
         await run_send(
             send_email,
+            kind="broadcast",
             email_to=email,
             subject="Verify your email and set your password",
             html_content=_setup_mail_html(_setup_url(token)),
@@ -273,12 +301,17 @@ async def email_confirm(
     _ = request
     # A made-up or spent link makes no outbound call; a refused password keeps the link.
     await peek(session, body.token, "email")
-    await breached_passwords.refuse_if_breached(body.new_password)
+    await breached_passwords.refuse_if_breached(body.new_password, session=session)
     challenge = await consume(session, body.token, "email")
     user = await session.get(User, challenge.user_id)
     if not user or not user.is_active or user.email != challenge.data.get("email"):
         raise AppException("Account is not available for verification", 400)
     first_password = user.password_setup_pending
+    # Lazy import: app_service imports this module.
+    from src.auth import app_service
+
+    # The first proof of the mailbox: the same set-up as after the first emailed code.
+    await app_service._retire_unverified_password(session, user)
     user.hashed_password = await get_password_hash_async(body.new_password)
     user.password_changed_at = utc_now()
     user.email_verified_at = utc_now()
@@ -292,6 +325,7 @@ async def email_confirm(
         session,
         email=user.email,
         change=account_notices.password_change(was_pending=first_password),
+        kind="requested",
     )
     await session.commit()
     return Message(message="Email verified. You can now sign in.")
@@ -699,6 +733,12 @@ async def account_security(
         .scalars()
         .all()
     )
+    # What began with the sign-in that asks. Ending one staff app ends all of these
+    # (``sessions.end_sign_in``), so the page keeps them apart from other devices.
+    here = session_id_of(token) if token else None
+    this_sign_in = {
+        row.signed_in_at or row.created_at for row in sessions if row.id == here
+    }
     return AccountSecurityPublic(
         privileged_mfa_required=await service.holds_user_admin_key(session, user),
         privileged_mfa_enforced=auth_settings.AUTH_PRIVILEGED_MFA_MODE == "enforce",
@@ -726,6 +766,7 @@ async def account_security(
                 ip_address=row.ip_address,
                 last_used_at=row.last_used_at,
                 expires_at=row.expires_at,
+                current_sign_in=(row.signed_in_at or row.created_at) in this_sign_in,
             )
             for row in sessions
         ],

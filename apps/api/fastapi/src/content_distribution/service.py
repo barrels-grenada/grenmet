@@ -11,7 +11,7 @@ from sqlalchemy import and_, func, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src import outbox
+from src import outbox, recipients
 from src.feature_flags import service as flag_service
 from src.outbox import Outbox, OutboxMessage, OutboxStatus
 from src.utils.datetime import utc_now
@@ -425,6 +425,9 @@ async def post_delivery(session: AsyncSession, message: OutboxMessage) -> None:
             external_id=f"dry-run:{row.id}",
             reason=reason,
         )
+        return
+    if recipients.held("social"):
+        _settle(row, message, status=STATUS_SKIPPED, reason=recipients.HELD)
         return
     problem = _delivery_problem(_text(row.payload.get("url")), image_url)
     if problem is not None:

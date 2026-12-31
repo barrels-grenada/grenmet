@@ -5,7 +5,7 @@ the ``forecasts`` module imports no wxproducts code (see
 ``src/published_products.py``).
 """
 
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Sequence
 from contextlib import aclosing
 from datetime import datetime
 
@@ -28,14 +28,19 @@ def issue(product: PublishedProduct) -> PublishedIssue:
 
 
 async def list_current(
-    session: AsyncSession, now: datetime | None
+    session: AsyncSession,
+    now: datetime | None,
+    also_at: Sequence[datetime] = (),
+    at_the_read: bool = False,
 ) -> list[PublishedIssue]:
     # Imported when called: registration runs while ``src.database`` is loading.
     from . import service
 
     return [
         issue(product)
-        for product in await service.list_published_products(session, None, now=now)
+        for product in await service.list_published_products(
+            session, None, now=now, also_at=also_at, at_the_read=at_the_read
+        )
     ]
 
 

@@ -2,8 +2,9 @@ import type { Metadata, Route } from "next";
 import { unstable_noStore as noStore } from "next/cache";
 import { redirect } from "next/navigation";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";
+import { accountOfReturn, returnForAccount } from "@/lib/return-for-account";
 import { readQueryParam } from "@/lib/return-to";
-import { readSessionCookie } from "@/lib/session";
+import { signedInPerson, whoIsSigningInPath } from "@/lib/signed-in-person";
 import { SecondStepForm } from "./second-step-form";
 import { localReturnTo } from "./second-step-state";
 
@@ -24,10 +25,17 @@ export default async function SecondStepPage({ searchParams }: PageProps) {
   noStore();
   const params = await searchParams;
   const returnTo = localReturnTo(readQueryParam(params.returnTo));
-  if (!(await readSessionCookie())) {
+  // Unknown leaves the id empty, which the actions answer with the question.
+  const person = await signedInPerson().catch(() => undefined);
+  if (person === null) {
     redirect(
       `/?${new URLSearchParams({ returnTo: `/second-step?${new URLSearchParams({ returnTo })}` })}` as Route
     );
+  }
+  // This step, or the app it leads to, is for another account: ask who it is.
+  const account = readQueryParam(params.account) ?? accountOfReturn(returnTo);
+  if (person && account && account !== person.id) {
+    redirect(whoIsSigningInPath(returnTo));
   }
   return (
     <AuthShell>
@@ -35,7 +43,14 @@ export default async function SecondStepPage({ searchParams }: PageProps) {
         Use your passkey to finish signing in. If you lost it, use a saved
         recovery code.
       </AuthHeading>
-      <SecondStepForm returnTo={returnTo} />
+      <SecondStepForm
+        account={person?.id ?? ""}
+        returnTo={
+          person
+            ? (returnForAccount(returnTo as Route, person.id) ?? "/")
+            : returnTo
+        }
+      />
     </AuthShell>
   );
 }

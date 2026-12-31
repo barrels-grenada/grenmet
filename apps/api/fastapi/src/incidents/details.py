@@ -73,6 +73,8 @@ async def add_party(
         contact_email=str(payload.contact_email) if payload.contact_email else None,
         injured=payload.injured,
         injury_notes=_clean(payload.injury_notes),
+        treatment=_clean(payload.treatment),
+        treated_by=_clean(payload.treated_by),
         statement=_clean(payload.statement),
         added_by=author.id,
     )
@@ -121,6 +123,10 @@ async def update_party(
         party.injured = payload.injured
     if "injury_notes" in sent:
         party.injury_notes = _clean(payload.injury_notes)
+    if "treatment" in sent:
+        party.treatment = _clean(payload.treatment)
+    if "treated_by" in sent:
+        party.treated_by = _clean(payload.treated_by)
     if "statement" in sent:
         party.statement = _clean(payload.statement)
     await session.flush()

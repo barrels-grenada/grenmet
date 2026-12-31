@@ -17,7 +17,7 @@ export default function TourismPage() {
         description="Planning weather for visitors and outdoor events."
         title="Tourism and events weather"
       />
-      <PlaceholderNotice product="Event forecasts on this page" />
+      <PlaceholderNotice product="Event forecasts" />
       <PageSection heading="Event forecasting">
         <Prose
           paragraphs={[

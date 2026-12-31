@@ -65,7 +65,7 @@ export function aviationmetDiscardTafMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/aviationmet/org/tafs/{taf_id}/discard`
- * @description Sets a draft aside; the record is kept as `discarded`. Only its drafter may (403), and only while it is a draft (409).
+ * @description Sets a draft aside; the record is kept as `discarded`. Only its drafter may (403), and only while it is a draft (409), or a checked TAF that cannot be issued (`stopped`, or an amendment that is `overtaken`).
  * @summary Discard a draft TAF
  */
 export function useAviationmetDiscardTaf<TContext>(

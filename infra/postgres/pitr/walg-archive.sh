@@ -22,6 +22,10 @@ set -u
 . /opt/grenmet/pitr/pitr-env.sh || exit 1
 file="$1"
 name=$(basename "$file")
+# Only this segment, never the next ones in the background: for those WAL-G leaves a mark on
+# the data volume and later answers "done" without looking at the store. On a volume that was
+# put back, or in a new generation, that segment would be stored nowhere.
+export TOTAL_BG_UPLOADED_LIMIT=0
 if wal-g wal-push "$file"; then
   exit 0
 fi
@@ -37,6 +41,9 @@ written=$(stat -c %Y "$file") || exit 1
 # 60 seconds allows for a difference between this host's clock and the store's.
 if [ "$((uploaded + 60))" -ge "$written" ]; then
   echo "wal-push failed but $object is already archived; treating as done" >&2
+  # Nobody reads that line, so leave a record for the health check. It never changes the answer.
+  echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $name" >>"$PITR_ALREADY_ARCHIVED" ||
+    echo "cannot write $PITR_ALREADY_ARCHIVED" >&2
   exit 0
 fi
 echo "$object is older than this segment, so this database is a restored or rolled-back copy writing into its old archive: raise PITR_WALG_GENERATION (docs/operations/pitr.md, Stuck archive)" >&2

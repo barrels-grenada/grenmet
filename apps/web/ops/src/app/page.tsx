@@ -1,8 +1,10 @@
 import type { Route } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { ServiceLinks } from "@/components/services/service-links";
 import { Shell } from "@/components/shell";
 import { listMyMemberships } from "@/lib/api";
+import { hasServices, readServiceRights } from "@/lib/service-rights";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -20,16 +22,29 @@ export default async function Home() {
     redirect(`/${active[0].organisation.slug}` as Route);
   }
 
+  const services = await readServiceRights();
   return (
-    <Shell email={session.email} name={session.name} title="Your organisations">
-      <Organisations memberships={memberships === null ? null : active} />
+    <Shell
+      account={session.userId}
+      email={session.email}
+      name={session.name}
+      title="Your organisations"
+    >
+      <ServiceLinks rights={services} />
+      <Organisations
+        hasServices={hasServices(services)}
+        memberships={memberships === null ? null : active}
+      />
     </Shell>
   );
 }
 
 function Organisations({
+  hasServices: services,
   memberships,
 }: {
+  /** The person has an airport service, which needs no organisation. */
+  hasServices: boolean;
   memberships: Awaited<ReturnType<typeof listMyMemberships>> | null;
 }) {
   if (memberships === null) {
@@ -40,6 +55,7 @@ function Organisations({
     );
   }
   if (memberships.length === 0) {
+    if (services) return null;
     return (
       <p>No organisation yet. Ask your organisation's owner to add you.</p>
     );

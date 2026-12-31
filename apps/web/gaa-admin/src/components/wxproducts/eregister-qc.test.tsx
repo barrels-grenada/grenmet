@@ -1,6 +1,7 @@
 import type { RegisterObservationRead } from "@barrelsgd/api-client";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { codedReport } from "@/test/coded-report";
 
 const ALL_DECISIONS = {
   data: {
@@ -23,6 +24,10 @@ const mocks = vi.hoisted(() => ({
   review: vi.fn(),
 }));
 
+// Stands for the client that names the account of the page (tested in account-changed.test.tsx).
+vi.mock("@/lib/page-account-client", () => ({
+  useAccountClient: () => "page-client",
+}));
 vi.mock("@barrelsgd/api-client", () => ({
   eregisterAcceptRegisterObservation: mocks.accept,
   eregisterListRegisterObservations: mocks.list,
@@ -68,10 +73,11 @@ function observation(
 }
 
 const REASON_LABEL = /Reason \(required\)/u;
+const SAM_OBSERVER = /Sam Observer/u;
+const NOTE_OR_REASON = /Note \(optional\)|Reason \(required\)/u;
 const NOTE_LABEL = /Note \(optional\)/u;
 const RECORDED_BY = /Recorded by Pat Observer/u;
 const STANDARD_HOURS = /standard hours/u;
-const ERROR_NOT_LISTED = /error is not listed/u;
 const CHANGED_MESSAGE = /saved or decided since you opened it/u;
 const OWN_HINT = /another person reviews it/u;
 const BLOCKED_NOTE = /not available for this observation/u;
@@ -148,7 +154,7 @@ describe("QcQueue", () => {
     ).toBeTruthy();
   });
 
-  it("shows the coded row, warnings and who recorded each item", async () => {
+  it("shows the coded row, errors, warnings and who recorded each item", async () => {
     serve({
       awaiting: [
         observation({
@@ -160,9 +166,9 @@ describe("QcQueue", () => {
               severity: "warning",
             },
             {
-              code: "x",
-              field: "air_temp",
-              message: "an error is not listed as a warning",
+              code: "out_of_range",
+              field: "metar_text",
+              message: "METAR gust 300 kt is not possible",
               severity: "error",
             },
           ],
@@ -170,26 +176,36 @@ describe("QcQueue", () => {
       ],
     });
     render(<QcQueue onDecided={vi.fn()} userId={ME} />);
-    expect(
-      await screen.findByText("AAXX 18124 78958 11468 10715=")
-    ).toBeTruthy();
+    const coded = await screen.findByText(
+      codedReport("AAXX 18124 78958 11468 10715=")
+    );
+    expect(coded).toHaveClass("whitespace-pre-wrap");
+    expect(coded).not.toHaveClass("overflow-x-auto");
+    expect(coded).not.toHaveAttribute("tabindex");
     expect(screen.getByText(RECORDED_BY)).toBeTruthy();
     expect(screen.getByText(STANDARD_HOURS)).toBeTruthy();
-    expect(screen.queryByText(ERROR_NOT_LISTED)).toBeNull();
+    // A refused entry says so before anybody presses Accept.
+    expect(
+      screen.getByText("Error: METAR gust 300 kt is not possible")
+    ).toBeTruthy();
   });
 
-  it("lets the observer accept their own draft", async () => {
+  it("accepts the version of the observer's own draft shown in the queue", async () => {
     const updated = observation({ actor_id: ME, id: MINE, state: "accepted" });
     mocks.accept.mockResolvedValue({ data: updated, error: undefined });
     serve({ awaiting: [observation({ actor_id: ME, id: MINE })] });
     const onDecided = vi.fn();
     render(<QcQueue onDecided={onDecided} userId={ME} />);
     fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain(
+      "WIS2 and email require station sending to be on."
+    );
     expect(screen.getByText(NOTE_LABEL)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Accept observation" }));
     await waitFor(() => expect(onDecided).toHaveBeenCalledWith(updated));
     expect(mocks.accept.mock.calls[0]?.[0]).toMatchObject({
-      body: { reason: null },
+      body: { reason: null, updated_at: "2026-10-18T12:01:00" },
       path: { observation_id: MINE },
     });
     // The queues are read again after the decision.
@@ -327,19 +343,97 @@ describe("QcQueue", () => {
     });
   });
 
-  it("shows the conflict message when the record changed since it was opened", async () => {
-    mocks.review.mockResolvedValue({
+  it("reads the record again when it changed since it was opened, so the next try counts", async () => {
+    const accepted = observation({ state: "accepted" });
+    const changed = {
+      ...accepted,
+      coded: "AAXX 18124 78958 11468 10720=",
+      updated_at: "2026-10-18T12:05:00",
+    };
+    mocks.review.mockImplementation(({ body }) =>
+      Promise.resolve(
+        body.updated_at === changed.updated_at
+          ? { data: changed, error: undefined }
+          : {
+              data: undefined,
+              error: {
+                detail:
+                  "The observation was saved or decided since you opened it",
+              },
+              response: { status: 409 },
+            }
+      )
+    );
+    serve({ review: [accepted] });
+    const onDecided = vi.fn();
+    render(<QcQueue onDecided={onDecided} userId={ME} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Review" }));
+    serve({ review: [changed] });
+    fireEvent.click(screen.getByRole("button", { name: "Save review" }));
+    const refusal = await screen.findByText(CHANGED_MESSAGE);
+    expect(refusal.textContent).toContain(
+      "2026-10-18 12:00 UTC, nothing was changed"
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(onDecided).not.toHaveBeenCalled();
+
+    await screen.findByText(codedReport(changed.coded));
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    expect(screen.queryByText(CHANGED_MESSAGE)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save review" }));
+    await waitFor(() => expect(onDecided).toHaveBeenCalledWith(changed));
+  });
+
+  it("keeps the typed reason of a refused decision for the next try of the same decision", async () => {
+    mocks.reject.mockResolvedValue({
       data: undefined,
       error: {
         detail: "The observation was saved or decided since you opened it",
       },
       response: { status: 409 },
     });
-    serve({ review: [observation({ state: "accepted" })] });
+    serve({ awaiting: [observation({})] });
     render(<QcQueue onDecided={vi.fn()} userId={ME} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Review" }));
-    fireEvent.click(screen.getByRole("button", { name: "Save review" }));
-    expect(await screen.findByText(CHANGED_MESSAGE)).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
+    fireEvent.change(screen.getByLabelText(REASON_LABEL), {
+      target: { value: "Wrong station" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Reject observation" }));
+    await screen.findByText(CHANGED_MESSAGE);
+
+    const typed = () =>
+      (screen.getByLabelText(NOTE_OR_REASON) as HTMLTextAreaElement).value;
+    // A reason to reject is no note for an acceptance.
+    fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
+    expect(typed()).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
+    expect(typed()).toBe("Wrong station");
+  });
+
+  it("does not take the typed reason over to another entry of the same hour", async () => {
+    mocks.reject.mockImplementation(() => {
+      serve({
+        awaiting: [
+          observation({ actor_name: "Sam Observer", id: "another-entry" }),
+        ],
+      });
+      return Promise.resolve({
+        data: undefined,
+        error: { detail: "The observation was corrected meanwhile" },
+        response: { status: 409 },
+      });
+    });
+    serve({ awaiting: [observation({})] });
+    render(<QcQueue onDecided={vi.fn()} userId={ME} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
+    fireEvent.change(screen.getByLabelText(REASON_LABEL), {
+      target: { value: "Wrong station" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Reject observation" }));
+    await screen.findByText(SAM_OBSERVER);
+    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+    expect(screen.getByLabelText(NOTE_OR_REASON)).toHaveProperty("value", "");
   });
 
   it("needs a reason before rejecting", async () => {
@@ -359,7 +453,7 @@ describe("QcQueue", () => {
     fireEvent.click(confirm);
     await waitFor(() => expect(mocks.reject).toHaveBeenCalledTimes(1));
     expect(mocks.reject.mock.calls[0]?.[0]).toMatchObject({
-      body: { reason: "Wrong station" },
+      body: { reason: "Wrong station", updated_at: "2026-10-18T12:01:00" },
     });
   });
 
@@ -411,5 +505,11 @@ describe("QcQueue", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Reopen observation" }));
     await waitFor(() => expect(mocks.reopen).toHaveBeenCalledTimes(1));
+    expect(mocks.reopen.mock.calls[0]?.[0]).toMatchObject({
+      body: {
+        reason: "Observer corrected it",
+        updated_at: "2026-10-18T12:01:00",
+      },
+    });
   });
 });

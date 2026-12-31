@@ -21,7 +21,24 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
+from .models import User
+from .utils import ANONYMISED_PASSWORD_MARKER
+
+
+async def account_exists(session: AsyncSession, user_id: uuid.UUID) -> bool:
+    """Whether a current reference can still name the account. For writes, callers
+    hold the account lock before this read and before locking their own rows."""
+    return (
+        await session.scalar(
+            select(User.id).where(
+                User.id == user_id, User.hashed_password != ANONYMISED_PASSWORD_MARKER
+            )
+        )
+        is not None
+    )
 
 
 @dataclass(frozen=True)

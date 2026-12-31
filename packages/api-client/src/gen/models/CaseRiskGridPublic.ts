@@ -18,4 +18,5 @@ export type CaseRiskGridPublic = {
     [key: string]: CaseRiskBand;
   };
   custom: boolean;
+  updated_at?: string | null;
 };

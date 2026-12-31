@@ -3,10 +3,19 @@
  * Do not edit manually.
  */
 
+import type { CaseCurrentRisk } from "./CaseCurrentRisk.js";
 import type { CaseSourcePublic } from "./CaseSourcePublic.js";
 import type { CaseStatus } from "./CaseStatus.js";
+import type { InvestigationStatus } from "./InvestigationStatus.js";
 
 export type CasePublic = {
+  current_risk?: CaseCurrentRisk | null;
+  /**
+   * @default 0
+   */
+  overdue_actions?: number;
+  next_due_date?: string | null;
+  investigation_status?: InvestigationStatus | null;
   id: string;
   programme: string;
   reference: string;
@@ -21,6 +30,10 @@ export type CasePublic = {
    */
   reported_by: string;
   reported_by_name: string | null;
+  /**
+   * @description When the case was last opened again. Closing needs a residual assessment made since.
+   */
+  reopened_at?: string | null;
   closed_at: string | null;
   closed_by: string | null;
   closed_no_risk: boolean;

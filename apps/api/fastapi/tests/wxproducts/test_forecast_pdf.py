@@ -79,6 +79,7 @@ def test_rain_chance_shows_the_word_or_an_older_percentage():
     assert ("umbrella", "Medium", "Chance of rain") in word
     older = presentation.conditions({"rainChance": "40"})
     assert ("umbrella", "40%", "Chance of rain") in older
+    assert presentation.conditions({"rainChance": "Not given"}) == []
 
 
 def test_conditions_fall_back_to_legacy_free_text():
@@ -93,12 +94,10 @@ def test_matrix_matches_standard_ibf_layout():
 
 
 def test_advisory_validity_is_shown_in_grenada_time():
-    item = ITEM | {
-        "validFrom": "2026-09-24T12:00:00+00:00",
-        "validTo": "2026-09-25T00:00:00+00:00",
-    }
-    assert forecast_pdf._advisory_valid(item) == "08:00 Thu 24 Sep to 20:00 Thu 24 Sep"
-    assert forecast_pdf._advisory_valid({}) == "Until further notice"
+    assert forecast_pdf.warning_period(
+        "2026-09-24T12:00:00+00:00", "2026-09-25T00:00:00+00:00"
+    ) == ("From 8:00 a.m., Thu 24 Sep until 8:00 p.m., Thu 24 Sep")
+    assert forecast_pdf.warning_period("", "") == "Until further notice"
 
 
 @pytest.mark.parametrize(("kind", "pages"), [("morning", 1), ("evening", 2)])
@@ -106,7 +105,13 @@ def test_renders_forecast_sheet(kind, pages):
     values = validation.normalize(
         kind,
         complete(kind) | STRUCTURED,
-        advisories=json.dumps({"complete": True, "items": [ITEM, ITEM]}),
+        advisories=json.dumps(
+            {
+                "capturedAt": "2026-09-24T10:55:00+00:00",
+                "complete": True,
+                "items": [ITEM, ITEM],
+            }
+        ),
     )
     options = {"status": "DRAFT PREVIEW — NOT FOR ISSUE", "revision": "preview"}
     document = forecast_pdf.render_forecast_document(kind, values, **options)
@@ -143,7 +148,13 @@ def test_evening_day_cards_carry_their_own_sun_times():
 def test_context_escapes_and_marks_matrix():
     values = STRUCTURED | {
         "summary": "<b>not markup</b>",
-        "advisories": json.dumps({"complete": False, "items": [ITEM]}),
+        "advisories": json.dumps(
+            {
+                "capturedAt": "2026-09-24T10:55:00+00:00",
+                "complete": False,
+                "items": [ITEM],
+            }
+        ),
     }
     context = forecast_pdf.forecast_context(
         "morning", values, status="PUBLISHED ISSUE", revision="r1"
@@ -152,9 +163,7 @@ def test_context_escapes_and_marks_matrix():
     assert context["complete"] is False
     medium_row = context["matrix"][1]  # rows run from High down to Very low
     assert medium_row[1]["marks"] == [1]
-    html = (
-        forecast_pdf._environment().get_template("forecast.html.j2").render(**context)
-    )
+    html = forecast_pdf.weather_html(context)
     assert "&lt;b&gt;not markup&lt;/b&gt;" in html
 
 
@@ -172,6 +181,7 @@ def test_all_clear_is_an_information_line_not_an_advisory():
     values = STRUCTURED | {
         "advisories": json.dumps(
             {
+                "capturedAt": "2026-09-24T10:55:00+00:00",
                 "complete": True,
                 "items": [ITEM, ALL_CLEAR | {"noticeType": " All clear"}],
             }
@@ -190,43 +200,51 @@ def test_all_clear_is_an_information_line_not_an_advisory():
         mark for row in context["matrix"] for cell in row for mark in cell["marks"]
     ]
     assert marks == [1]
-    html = (
-        forecast_pdf._environment().get_template("forecast.html.j2").render(**context)
+    html = forecast_pdf.weather_html(context)
+    assert html.count("<h3>") == 1
+    assert (
+        "All clear (information): Marine bulletin, From 7:00 a.m., Thu 24 Sep" in html
     )
-    assert html.count('<article class="alert">') == 1
-    assert "All clear (information): Marine bulletin, 07:00 Thu 24 Sep" in html
 
 
 def test_all_clear_without_validity_reads_until_further_notice():
     item = ALL_CLEAR | {"validFrom": "", "validTo": ""}
     values = STRUCTURED | {
-        "advisories": json.dumps({"complete": True, "items": [item]}),
+        "advisories": json.dumps(
+            {
+                "capturedAt": "2026-09-24T10:55:00+00:00",
+                "complete": True,
+                "items": [item],
+            }
+        ),
     }
     context = forecast_pdf.forecast_context(
         "morning", values, status="PUBLISHED ISSUE", revision="r1"
     )
-    assert [entry["valid"] for entry in context["all_clear"]] == [
+    assert [entry["period"] for entry in context["all_clear"]] == [
         "Until further notice"
     ]
-    html = (
-        forecast_pdf._environment().get_template("forecast.html.j2").render(**context)
-    )
+    html = forecast_pdf.weather_html(context)
     assert "All clear (information): Marine bulletin, Until further notice" in html
 
 
 def test_only_all_clear_reads_as_nothing_in_force():
     values = STRUCTURED | {
-        "advisories": json.dumps({"complete": True, "items": [ALL_CLEAR]}),
+        "advisories": json.dumps(
+            {
+                "capturedAt": "2026-09-24T10:55:00+00:00",
+                "complete": True,
+                "items": [ALL_CLEAR],
+            }
+        ),
     }
     context = forecast_pdf.forecast_context(
         "morning", values, status="PUBLISHED ISSUE", revision="r1"
     )
     assert context["advisories"] == []
-    html = (
-        forecast_pdf._environment().get_template("forecast.html.j2").render(**context)
-    )
-    assert "No CAP alerts or GMS bulletins were in force at issue." in html
-    assert "Alerts and advisories in force" not in html
+    html = forecast_pdf.weather_html(context)
+    assert html.count("No alert in force at") == 1
+    assert "<h3>" not in html
     assert "All clear (information): Marine bulletin" in html
 
 
@@ -235,7 +253,13 @@ def test_all_clear_above_green_stays_an_advisory():
     item = ALL_CLEAR | {"colour": "yellow"}
     assert not advisories.is_all_clear(item)
     values = STRUCTURED | {
-        "advisories": json.dumps({"complete": True, "items": [item]}),
+        "advisories": json.dumps(
+            {
+                "capturedAt": "2026-09-24T10:55:00+00:00",
+                "complete": True,
+                "items": [item],
+            }
+        ),
     }
     context = forecast_pdf.forecast_context(
         "morning", values, status="PUBLISHED ISSUE", revision="r1"
@@ -250,7 +274,9 @@ async def test_preview_pdf_endpoint(async_client, actor, monkeypatch):
         return ProductAuthor(actor, ["morning", "marine"])
 
     async def no_advisories(*_):
-        return json.dumps({"complete": True, "items": []})
+        return json.dumps(
+            {"capturedAt": "2026-09-24T10:55:00+00:00", "complete": True, "items": []}
+        )
 
     monkeypatch.setattr(advisories, "capture", no_advisories)
     app.dependency_overrides[get_author] = author
@@ -294,15 +320,15 @@ def test_bulletin_sheet_context_and_render():
     assert values["forecaster"] == "Signed In"
     # Marine alerts give wind in knots (owner, 9 Nov 2026).
     assert values["wind"] == "E 15–22 kt"
-    assert context["level_colour"] == "orange"
+    assert context["alert"]["colour"] == "orange"
     assert context["product_code"] == "GMS-BUL-MARINE"
-    assert ("Moonrise", "21:14") in context["details"]
-    assert all(label != "Wind summary" for label, _ in context["details"])
+    assert ("Moonrise", "9:14 p.m.") in context["facts"]
+    assert all(label != "Wind summary" for label, _ in context["facts"])
     assert {
         "icon": "eye",
         "value": "8–12 km (4.3–6.5 nmi), moderate to good",
         "label": "Visibility",
-    } in context["tiles"]
+    } in context["cells"]
     document = forecast_pdf.render_document(
         "marine", values, status="DRAFT — NOT FOR ISSUE", revision="r1"
     )
@@ -335,6 +361,22 @@ def test_icons_carry_their_colour_for_weasyprint():
     assert 'stroke="#ffffff"' in red
 
 
+@pytest.mark.parametrize(
+    ("kind", "condition", "icon"),
+    [
+        ("evening", "Fair", "moon"),
+        ("evening", "Partly cloudy", "cloud-moon"),
+        ("evening", "", "cloud-moon"),
+        ("evening", "Overcast", "cloud"),
+        ("morning", "Fair", "sun"),
+        ("midday", "Partly cloudy", "cloud-sun"),
+    ],
+)
+def test_the_evening_forecast_shows_a_moon_and_never_a_sun(kind, condition, icon):
+    assert forecast_pdf._condition_icon(kind, condition) == icon
+    assert "<svg" in forecast_pdf.icon(icon, "lead-icon", "sky-ink")
+
+
 def test_saved_revisions_are_archival_pdf_a():
     values = validation.normalize("morning", STRUCTURED)
     options = {"status": "PUBLISHED ISSUE", "revision": "r1"}
@@ -351,10 +393,10 @@ def test_saved_revisions_are_archival_pdf_a():
 @pytest.mark.parametrize(
     ("percent", "expected"),
     [
-        (10, ("Low", "yellow")),
-        (40, ("Medium", "orange")),
-        (60, ("Medium", "orange")),
-        (70, ("High", "red")),
+        (10, "Low"),
+        (40, "Medium"),
+        (60, "Medium"),
+        (70, "High"),
     ],
 )
 def test_outlook_formation_categories(percent, expected):
@@ -366,10 +408,10 @@ def test_outlook_context_lists_formation_chances():
         "formationChance48h": "10",
         "formationChance7d": "40",
     }
-    chances = forecast_pdf.outlook_context(values, status="", revision="r1")["chances"]
-    assert [(c["window"], c["percent"], c["category"]) for c in chances] == [
-        ("48 hours", "10%", "Low"),
-        ("7 days", "40%", "Medium"),
+    context = forecast_pdf.outlook_context(values, status="", revision="r1")
+    assert [(c["window"], c["text"]) for c in context["chances"]] == [
+        ("48 hours", "10%"),
+        ("7 days", "40%"),
     ]
 
 
@@ -387,7 +429,5 @@ def test_word_of_the_day_prints_only_with_both_parts(word, definition, printed):
         "definition": definition,
     }
     context = forecast_pdf.forecast_context("morning", values, status="", revision="r1")
-    html = (
-        forecast_pdf._environment().get_template("forecast.html.j2").render(**context)
-    )
+    html = forecast_pdf.weather_html(context)
     assert ("Word of the day" in html) is printed

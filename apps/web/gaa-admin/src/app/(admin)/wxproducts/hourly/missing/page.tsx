@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { MissingHoursDay } from "@/components/missing-hours/missing-hours-day";
-import { cleanDay, loadMissingHours } from "@/lib/missing-hours/missing-hours";
+import {
+  cleanDay,
+  FIRST_DAY,
+  loadMissingHours,
+} from "@/lib/missing-hours/missing-hours";
 
 export const metadata: Metadata = {
   title: "Missing hours",
@@ -15,7 +19,7 @@ interface Props {
 
 export default async function MissingHoursPage({ searchParams }: Props) {
   const day = cleanDay((await searchParams).day);
-  const report = await loadMissingHours(day);
+  const read = await loadMissingHours(day);
   return (
     <div className="space-y-5">
       <PageHeader
@@ -34,7 +38,8 @@ export default async function MissingHoursPage({ searchParams }: Props) {
           <span className="block">Day (UTC)</span>
           <input
             className="rounded-md border px-2 py-1"
-            defaultValue={report.start}
+            defaultValue={day}
+            min={FIRST_DAY}
             name="day"
             type="date"
           />
@@ -46,7 +51,11 @@ export default async function MissingHoursPage({ searchParams }: Props) {
           Show
         </button>
       </form>
-      <MissingHoursDay report={report} />
+      {read.ok ? (
+        <MissingHoursDay report={read.data} />
+      ) : (
+        <p role="alert">{read.message}</p>
+      )}
     </div>
   );
 }

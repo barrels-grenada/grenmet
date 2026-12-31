@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TodayTab } from "@/components/today-tab";
+import { CleanerWork } from "@/components/cleaner-work";
 import {
   dropPendingLabel,
   keepLabelFromPath,
@@ -21,8 +21,8 @@ vi.mock("@barrelsgd/pwa-kit/components/barcode-camera", () => ({
   BarcodeCamera: () => null,
 }));
 
+const SETUP = "GET /api/v1/janitorial/me/photo-upload";
 const START = "POST /api/v1/janitorial/me/visits";
-const RE_STARTED = /Visit started at Washroom 1/u;
 
 describe("area label opened with the phone's camera", () => {
   beforeEach(() => window.sessionStorage.clear());
@@ -34,31 +34,32 @@ describe("area label opened with the phone's camera", () => {
   it("keeps only a label address, once", () => {
     expect(keepLabelFromPath("/")).toBe(false);
     expect(keepLabelFromPath("/example-org")).toBe(false);
-    expect(keepLabelFromPath("/a/token-1")).toBe(true);
-    expect(takePendingLabel()).toBe("token-1");
+    expect(keepLabelFromPath("/a/v1.t1.sig")).toBe(true);
+    expect(takePendingLabel()).toBe("v1.t1.sig");
     expect(takePendingLabel()).toBeNull();
-    keepLabelFromPath("/a/token-2");
+    keepLabelFromPath("/a/v1.t2.sig");
     dropPendingLabel();
     expect(takePendingLabel()).toBeNull();
   });
 
   it("ignores a label that has waited more than five minutes", () => {
     const opened = new Date("2026-12-10T10:00:00Z");
-    keepLabelFromPath("/a/token-1", opened);
+    keepLabelFromPath("/a/v1.t1.sig", opened);
     expect(takePendingLabel(new Date("2026-12-10T10:06:00Z"))).toBeNull();
-    keepLabelFromPath("/a/token-1", opened);
-    expect(takePendingLabel(new Date("2026-12-10T10:04:00Z"))).toBe("token-1");
+    keepLabelFromPath("/a/v1.t1.sig", opened);
+    expect(takePendingLabel(new Date("2026-12-10T10:04:00Z"))).toBe(
+      "v1.t1.sig"
+    );
     window.sessionStorage.setItem("janitor.label", "not json");
     expect(takePendingLabel()).toBeNull();
   });
 
   it("starts the visit once Today has loaded, and not again", async () => {
-    keepLabelFromPath("/a/token-1");
+    keepLabelFromPath("/a/v1.t1.sig");
     const spy = routeFetch({
       "GET /api/v1/janitorial/me/shift-assignments": () => json(200, []),
       "GET /api/v1/janitorial/me/visits": () => json(200, []),
-      "GET /api/v1/janitorial/me/photo-upload": () =>
-        json(200, { ready: false, organisationId: null }),
+      [SETUP]: () => json(200, { ready: false, organisationId: null }),
       [START]: () =>
         json(201, {
           id: "11111111-2222-4333-8444-555555555555",
@@ -72,8 +73,15 @@ describe("area label opened with the phone's camera", () => {
     });
     const session = new JanitorSession({ origin: ORIGIN, storage: null });
     session.adopt(parseLogin(loginBody({})));
-    render(<TodayTab session={session} />);
-    expect(await screen.findByText(RE_STARTED)).toBeInTheDocument();
+    // A label waits while another tab is open: its screen would be hidden there.
+    const view = render(<CleanerWork session={session} tab="me" />);
+    await waitFor(() => expect(countCalls(spy, SETUP)).toBe(1));
+    view.rerender(<CleanerWork session={session} tab="reports" />);
+    expect(countCalls(spy, START)).toBe(0);
+    view.rerender(<CleanerWork session={session} tab="today" />);
+    expect(
+      await screen.findByRole("heading", { name: "You are in Washroom 1" })
+    ).toBeInTheDocument();
     expect(countCalls(spy, START)).toBe(1);
     expect(takePendingLabel()).toBeNull();
   });

@@ -130,6 +130,28 @@ on what terms.
      month; item 5 covers the immediate need.
    - Their station vendor connectors: none until the station make is known.
 
+## Amendment, 22 December 2026: item 1 is a file drop
+
+Item 1 publishes a warning by writing its stored CAP XML as one file into the wis2box
+incoming storage (the route the wis2box CAP guide describes for "any other data type"),
+not by the one-message MQTT format. No MQTT client and no new dependency are needed.
+
+- Job `publish.wis2box` (`src/cap/publish/wis2_channel.py`) runs after the publish
+  commit and writes `<prefix>/<msgtype>_<sent>_<slug>.xml` through
+  `src/storage/wis2box_incoming.py`. A failure never holds up a publish or a cancel.
+- It is queued only while `WIS2BOX_CAP_TOPIC_HIERARCHY` and a wis2box storage target
+  are both set, and only for Actual, Public Alert, Update and Cancel messages. The
+  job takes status, scope and message type from the database row, fails (permanently, reported as a failed hand-off) an alert whose sender differs from the configured CAP sender, so changing the sender stops the hand-off of updates and cancellations of warnings already out until they are handled by hand, and refuses a
+  document that does not itself state the same identifier, status, scope, message type
+  and sent time.
+- An unsafe key or a mismatching document is a permanent failure: it is not retried.
+- **Open decision (policy, for the service):** alerts imported from another sender
+  (`import_source` set) are left out. Publishing another sender's warning under the
+  GMS topic is a choice for GMS; until it is made the answer is no.
+- Order of hand-off (#913 slice 3): an Update or Cancel names the message it replaces first, then every earlier message of the same warning that has not expired, newest first (an earlier message with no `expires` stays in). The server reads this from its own records and never from a payload: it follows an Update only to messages that publishing that Update ended, never the references of an Alert, and it names at most 25 of them (the log and the audit entry say when that left some out). If the chain cannot be read, the message goes out with its direct reference, and the log and the audit entry say so: a Cancel never waits. The WIS2 job writes nothing for a message once a later Update or Cancel that names it was handed over, also on a retry by hand; the reason is in the job's result. While that later hand-off is running, the earlier one waits; waiting is not an attempt. **Still open, and to be closed before the channel is switched on:** the check and the write are two steps, so two worker runs that overlap can still write in the wrong order; and when a later message could not name the whole chain, a dropped Update leaves the first Alert in force at receivers until it expires. Sources: CAP 1.2 section 3.2.1 (`references` may hold several messages, separated by whitespace); the Canadian profile rule "An Update or Cancel message should minimally include references to all active messages"; Google's public alerts guide on event changes, whose sample Update names three earlier messages.
+- Not settled by the documentation: how wis2box treats an Update or a Cancel (each
+  message is written as its own file), and the folder layout of a CAP dataset.
+
 ## Consequences
 
 - One stack stays one stack; every item above lands in an existing domain

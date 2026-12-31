@@ -17,6 +17,7 @@ CODE = "wrong_type"
 WORKBOOK = "workbook"
 
 _NAMES: dict[type, str] = {
+    str: "text",
     bool: "true or false",
     int: "a number",
     float: "a number",
@@ -32,12 +33,14 @@ def _issue(field: str, expected: str, value: object) -> SynopValidationIssue:
     )
 
 
-def check(body: dict[str, Any]) -> list[SynopValidationIssue]:
+def check(body: Any) -> list[SynopValidationIssue]:
     """One error per field with a value of the wrong type.
 
     Fields can be flat or under ``workbook``, and some readers take the flat ones
     either way, so both places are checked.
     """
+    if not isinstance(body, dict):
+        return [_issue("body", "an object", body)]
     nested = body.get(WORKBOOK)
     if nested is not None and not isinstance(nested, dict):
         return [_issue(WORKBOOK, "an object", nested)]

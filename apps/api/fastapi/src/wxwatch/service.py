@@ -36,7 +36,7 @@ def group_images(images: list[WeatherImage], day: date) -> SynopticImageGroups:
             continue
         name = (
             PREFIX.sub(r"\1", image.name)
-            if image.spider_name == "goes19"
+            if image.spider_name in {"goes19", "ecmwf_charts"}
             else image.name
         )
         groups.setdefault(
@@ -46,7 +46,7 @@ def group_images(images: list[WeatherImage], day: date) -> SynopticImageGroups:
     for product_key, rows in sorted(groups.items()):
         name = (
             PREFIX.sub(r"\1", rows[0].name or "")
-            if rows[0].spider_name == "goes19"
+            if rows[0].spider_name in {"goes19", "ecmwf_charts"}
             else rows[0].name or product_key
         )
         slots: dict[str, WeatherImage | None] = dict.fromkeys(HOURS)
@@ -58,7 +58,7 @@ def group_images(images: list[WeatherImage], day: date) -> SynopticImageGroups:
                 and row.observation_time.astimezone(UTC).hour // 3 * 3 == int(hour)
             ]
             if candidates:
-                if rows[0].spider_name == "goes19":
+                if rows[0].spider_name in {"goes19", "ecmwf_charts"}:
                     target = start + timedelta(hours=int(hour))
                     slots[hour] = min(
                         candidates,

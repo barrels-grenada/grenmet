@@ -1,9 +1,8 @@
 """``src/iwxxm`` is a platform module with no product dependency (ADR-0077, #4101).
 
-Reads every ``src/iwxxm/*.py`` with ``ast`` and fails on an import of ``eregister``,
-``aviationmet`` (or any other product), SQLAlchemy or FastAPI. The layer ratchet in
-``test_module_boundaries.py`` also covers products; this names the two the module was
-split from, and keeps the module free of I/O frameworks.
+Reads every ``src/iwxxm/*.py`` with ``ast`` and fails on an import of anything else in
+``src``, of SQLAlchemy or of FastAPI. Even a shared helper of ``src`` can bring a framework
+with it (``src.models`` imports FastAPI), so the module uses none.
 """
 
 import ast
@@ -18,7 +17,7 @@ BANNED_TOP = {"sqlalchemy", "fastapi"}
 
 
 def _imported_modules(path: Path) -> set[str]:
-    """First segment under ``src`` (or the top package) of every import in a file."""
+    """Every module a file imports; ``from src import x`` counts as ``src.x``."""
     found: set[str] = set()
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
         if isinstance(node, ast.Import):
@@ -27,6 +26,8 @@ def _imported_modules(path: Path) -> set[str]:
             if node.level >= 2:
                 # ``from .. import x`` leaves src.iwxxm for src or a sibling module.
                 found.add("src.." + (node.module or ""))
+            elif node.level == 0 and node.module == "src":
+                found.update(f"src.{alias.name}" for alias in node.names)
             elif node.level == 0:
                 found.add(node.module or "")
     return found
@@ -37,19 +38,13 @@ def test_iwxxm_is_a_platform_module() -> None:
     assert "iwxxm" not in module_layers.PRODUCT_MODULES
 
 
-def test_iwxxm_imports_no_product_sqlalchemy_or_fastapi() -> None:
-    products = module_layers.PRODUCT_MODULES
+def test_iwxxm_imports_nothing_else_of_src_nor_a_framework() -> None:
     offences: list[str] = []
     for path in sorted(MODULE.glob("*.py")):
         for name in _imported_modules(path):
-            parts = name.split(".")
-            top = parts[1] if parts[0] == "src" and len(parts) > 1 else ""
-            if (
-                name.startswith("src..")
-                or top in products
-                or top == "eregister"
-                or parts[0] in BANNED_TOP
-            ):
+            top, _, rest = name.partition(".")
+            outside = top == "src" and rest.split(".")[0] != "iwxxm"
+            if outside or top in BANNED_TOP:
                 offences.append(f"{path.name}: {name}")
     assert not offences, offences
 

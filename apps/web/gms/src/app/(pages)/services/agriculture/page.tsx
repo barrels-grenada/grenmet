@@ -17,7 +17,7 @@ export default function AgriculturePage() {
         description="Rainfall and dry-spell outlooks for growers."
         title="Agriculture weather"
       />
-      <PlaceholderNotice product="Agricultural guidance on this page" />
+      <PlaceholderNotice product="Agricultural guidance" />
       <PageSection heading="Who this is for">
         <Prose
           paragraphs={[

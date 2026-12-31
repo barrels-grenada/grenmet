@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { NavDrawer } from "@/components/nav-drawer";
 import {
   isComing,
+  isUnfinishedPath,
   NAV_SECTIONS,
   PUBLIC_NAV_SECTIONS,
   sectionLinks,
@@ -42,6 +43,23 @@ describe("NavDrawer", () => {
     }
   });
 
+  it("has shortcuts to finished pages only, then the social accounts", () => {
+    render(<NavDrawer onClose={() => undefined} open />);
+    const hrefs = screen
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("href") ?? "");
+    expect(hrefs.filter(isUnfinishedPath)).toEqual([]);
+    expect(screen.getByRole("link", { name: "Satellite" })).toHaveAttribute(
+      "href",
+      "/weather/satellite"
+    );
+    for (const name of ["Facebook", "Instagram", "WhatsApp"]) {
+      expect(
+        screen.getByRole("link", { name: `GMS on ${name}` })
+      ).toBeInTheDocument();
+    }
+  });
+
   it("hides Coming and planned links from the menu", async () => {
     const user = userEvent.setup();
     render(<NavDrawer onClose={() => undefined} open />);
@@ -70,7 +88,9 @@ describe("NavDrawer", () => {
     await user.click(screen.getByText(FIRST_SECTION.label));
 
     for (const group of FIRST_SECTION.groups) {
-      expect(screen.getByText(group.heading)).toBeInTheDocument();
+      expect(
+        screen.getByText(group.heading, { selector: "p" })
+      ).toBeInTheDocument();
       for (const link of group.links) {
         // A "Coming" label is part of the accessible name, so match the start.
         const hrefs = screen
@@ -282,11 +302,11 @@ describe("NavDrawer fade", () => {
     const guarded = css.slice(
       css.indexOf("@media (prefers-reduced-motion: no-preference)")
     );
-    expect(guarded).toContain("animation: gm-menu-in 150ms ease-out");
+    expect(guarded).toContain("animation: gm-menu-in 280ms cubic-bezier");
     expect(guarded).toContain(
       '.gm-menu-sheet[data-state="open"]:not([data-resumed])'
     );
-    expect(guarded).toContain("animation: gm-menu-out 150ms ease-out forwards");
+    expect(guarded).toContain("animation: gm-menu-out 200ms cubic-bezier");
     // Nothing outside that block animates the sheet.
     const before = css.slice(0, css.length - guarded.length);
     expect(before).not.toContain(".gm-menu-sheet");

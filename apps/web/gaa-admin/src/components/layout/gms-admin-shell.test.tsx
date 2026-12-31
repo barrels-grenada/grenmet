@@ -3,6 +3,7 @@
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
+import { NO_MENU_RIGHTS } from "@/navigation/sidebar-items";
 import { GmsAdminShell } from "./gms-admin-shell";
 
 const captured = vi.hoisted(() => ({
@@ -25,9 +26,31 @@ vi.mock("@/lib/fonts/registry", () => ({
 vi.mock("@/lib/env", () => ({ getCapDeskUrl: () => "https://cap.test/desk" }));
 
 describe("GmsAdminShell", () => {
+  it("shows Janitor to a person with the janitor rights", () => {
+    render(
+      <GmsAdminShell
+        menuRights={{ janitor: true, janitorProblems: true }}
+        switchedOn={new Set()}
+        user={{ email: "staff@example.com", id: "ann", name: "Staff" }}
+      >
+        <p>x</p>
+      </GmsAdminShell>
+    );
+    const groups = captured.props?.navigation as {
+      items: { id: string }[];
+    }[];
+    expect(
+      groups.flatMap((group) => group.items.map((item) => item.id))
+    ).toContain("janitor");
+  });
+
   it("renders the page inside the shared admin shell with the GMS brand", () => {
     render(
-      <GmsAdminShell user={{ email: "staff@example.com", name: "Staff" }}>
+      <GmsAdminShell
+        menuRights={NO_MENU_RIGHTS}
+        switchedOn={new Set()}
+        user={{ email: "staff@example.com", id: "ann", name: "Staff" }}
+      >
         <p>page body</p>
       </GmsAdminShell>
     );
@@ -40,19 +63,25 @@ describe("GmsAdminShell", () => {
 
   it("keeps the bell, both sign-out choices and the profile link", () => {
     render(
-      <GmsAdminShell user={{ email: "staff@example.com", name: "Staff" }}>
+      <GmsAdminShell
+        menuRights={NO_MENU_RIGHTS}
+        switchedOn={new Set()}
+        user={{ email: "staff@example.com", id: "ann", name: "Staff" }}
+      >
         <p>x</p>
       </GmsAdminShell>
     );
     const user = captured.props?.user as {
       links: { href: string }[];
-      signOut: { action: string }[];
+      signOut: { action: string; fields?: Record<string, string> }[];
     };
     expect(user.links.map((link) => link.href)).toEqual(["/profile"]);
     expect(user.signOut.map((entry) => entry.action)).toEqual([
       "/auth/logout",
       "/auth/logout-all",
     ]);
+    // Signing out everywhere is for the person this page was drawn for.
+    expect(user.signOut[1]?.fields).toEqual({ account: "ann" });
     expect(captured.props?.notifications).toBeTruthy();
     expect(captured.props?.layoutControls).toEqual({
       fontOptions: [{ key: "inter", label: "Inter" }],
@@ -61,7 +90,11 @@ describe("GmsAdminShell", () => {
 
   it("passes the filtered navigation and keeps the off-nav pages searchable", () => {
     render(
-      <GmsAdminShell user={{ email: "staff@example.com", name: "Staff" }}>
+      <GmsAdminShell
+        menuRights={NO_MENU_RIGHTS}
+        switchedOn={new Set()}
+        user={{ email: "staff@example.com", id: "ann", name: "Staff" }}
+      >
         <p>x</p>
       </GmsAdminShell>
     );
@@ -75,6 +108,10 @@ describe("GmsAdminShell", () => {
       extraEntries: { id: string }[];
     };
     expect(search.extraEntries.map((entry) => entry.id)).toEqual([
+      "organisation-settings",
+      "staff",
+      "climate-bulletin",
+      "taf-metar",
       "hr-setup",
       "hr-reports",
     ]);

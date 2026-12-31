@@ -29,6 +29,7 @@ import {
   copyFileSync,
   existsSync,
   constants as fsConstants,
+  lstatSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -37,6 +38,7 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import {
+  basename,
   delimiter,
   dirname,
   isAbsolute,
@@ -51,6 +53,7 @@ import { findPrivateContent } from "../guardrails/check-private-content.mjs";
 import { DEFAULT_BASE } from "../verification/receipt.mjs";
 import { scrubbedEnv } from "./benchmark.mjs";
 import { collect, render } from "./review-handoff.mjs";
+import { AUTOMATIC_REVIEW_HEADING } from "./review-lines.mjs";
 import {
   acquireReviewLock,
   clearReviewReceipt,
@@ -64,7 +67,6 @@ import {
   writeReviewReceipt,
 } from "./review-receipt.mjs";
 
-const COMMENT_HEADER = "Codex read-only review (fresh context)";
 const CODEX_TIMEOUT_MS = 15 * 60 * 1000;
 const MAX_CODEX_DIAGNOSTIC_LINES = 8;
 const MAX_CODEX_DIAGNOSTIC_CHARS = 2000;
@@ -76,11 +78,11 @@ const SANDBOX_STOP_GRACE_MS = 30_000;
 const REVIEW_HOST_PATHS = [
   "/mnt",
   "/media",
-  "/run/docker.sock",
-  "/var/run/docker.sock",
-  "/run/containerd/containerd.sock",
-  "/run/dbus/system_bus_socket",
-  "/var/run/dbus/system_bus_socket",
+  // Every socket of a service on this host. The review's own directories and the
+  // resolver file are bound back in.
+  "/run",
+  // The system logs, which some accounts may read.
+  "/var/log",
 ];
 
 const PUSHED_LINE = /^Pushed: .*$/mu;
@@ -128,6 +130,13 @@ const CAPABILITY_PROPERTIES = [
 const CAPABILITY_PROBE_TIMEOUT_MS = 15_000;
 // systemd exit status for a CAPABILITIES step failure.
 const CAPABILITY_UNSUPPORTED_STATUS = 218;
+// Exit status when the diff is over the size limit: the review cannot run, and
+// repeating it cannot help, so callers tell it apart from other failures. It
+// must stay outside systemd's range (200 to 245). Only the final mapping in
+// `run` can produce it, from the private marker the oversize path returns, so
+// no process status (the reviewer's, gh's) can be mistaken for it.
+export const DIFF_TOO_LARGE_STATUS = 4;
+const DIFF_TOO_LARGE_MARKER = Symbol("diff-too-large");
 const capabilityProbeCache = new WeakMap();
 
 function isWithin(child, parent) {
@@ -243,7 +252,8 @@ export function reviewConfig({
   }
   const roots = [...new Set([workspaceRoot, pinnedRoot])];
   return [
-    'model = "gpt-6-luna"',
+    'model = "gpt-6.3-astra"',
+    'model_reasoning_effort = "high"',
     `default_permissions = ${tomlString(REVIEW_PERMISSION_PROFILE)}`,
     "",
     `[permissions.${REVIEW_PERMISSION_PROFILE}]`,
@@ -268,7 +278,7 @@ export function reviewConfig({
   ].join("\n");
 }
 
-function systemdClientEnv(source = process.env) {
+export function systemdClientEnv(source = process.env) {
   const env = {};
   for (const key of [
     "DBUS_SESSION_BUS_ADDRESS",
@@ -382,7 +392,7 @@ export function probeCapabilityProperties({
   return selection.supported;
 }
 
-function stopReviewUnit(unitName, spawn, cwd) {
+export function stopReviewUnit(unitName, spawn, cwd) {
   try {
     spawn(SYSTEMCTL, ["--user", "stop", unitName], {
       cwd,
@@ -417,6 +427,7 @@ export function buildIsolatedCodexArgs({
   resolverPath = "/etc/resolv.conf",
   platform = process.platform,
   capabilityProperties = CAPABILITY_PROPERTIES,
+  timeoutMs = CODEX_TIMEOUT_MS,
 } = {}) {
   if (platform !== "linux") {
     throw new Error(
@@ -457,6 +468,8 @@ export function buildIsolatedCodexArgs({
     "--property=ProtectSystem=strict",
     "--property=ProtectHome=tmpfs",
     "--property=PrivateTmp=yes",
+    // PrivateTmp leaves the shared-memory folder of the host in view.
+    "--property=TemporaryFileSystem=/dev/shm:rw,nosuid,nodev,size=64M",
     "--property=PrivateUsers=yes",
     "--property=ProtectProc=invisible",
     "--property=ProcSubset=pid",
@@ -468,7 +481,7 @@ export function buildIsolatedCodexArgs({
     // RestrictRealtime=yes breaks Codex workspace routing under WSL systemd.
     // Keep RT scheduling unavailable through its per-user resource limit.
     "--property=LimitRTPRIO=0",
-    `--property=RuntimeMaxSec=${CODEX_TIMEOUT_MS / 1000}s`,
+    `--property=RuntimeMaxSec=${timeoutMs / 1000}s`,
     "--property=TimeoutStopSec=5s",
     ...capabilityProperties.map((property) => `--property=${property}`),
   ];
@@ -479,7 +492,8 @@ export function buildIsolatedCodexArgs({
   args.push(`--property=BindReadOnlyPaths=${pinnedRoot}`);
   if (toolchain) args.push(`--property=BindReadOnlyPaths=${toolchain}`);
   for (const path of hiddenPaths) {
-    if (resolverMount.hiddenPaths.includes(path)) {
+    // An empty folder, not a closed one, when something below it is bound back in.
+    if (resolverMount.hiddenPaths.includes(path) || isWithin(runtime, path)) {
       args.push(`--property=TemporaryFileSystem=${path}:ro`);
     } else {
       args.push(`--property=InaccessiblePaths=${path}`);
@@ -544,6 +558,17 @@ export function createReviewCodexHome({
   };
 }
 
+/**
+ * A file from a folder that the unit could write, read after the unit has ended:
+ * a link there could name any file of the user.
+ */
+export function readWritten(path) {
+  if (!lstatSync(path).isFile()) {
+    throw new Error(`${basename(path)} is not a regular file`);
+  }
+  return readFileSync(path, "utf8");
+}
+
 /** Collect the exact diff outside the sandbox; git metadata is not exposed. */
 export function collectReviewDiff(root, info, spawn = spawnSync) {
   const diffBase = info.reviewBase ?? info.mergeBase;
@@ -566,11 +591,15 @@ export function collectReviewDiff(root, info, spawn = spawnSync) {
   );
   const diff = String(result.stdout ?? "");
   if (
-    result.status !== 0 ||
-    result.error ||
-    Buffer.byteLength(diff, "utf8") > REVIEW_DIFF_MAX_BYTES ||
-    diff.length === 0
+    result.error?.code === "ENOBUFS" ||
+    (result.status === 0 &&
+      Buffer.byteLength(diff, "utf8") > REVIEW_DIFF_MAX_BYTES)
   ) {
+    const error = new Error("The diff is over the review size limit.");
+    error.diffTooLarge = true;
+    throw error;
+  }
+  if (result.status !== 0 || result.error || diff.length === 0) {
     throw new Error("Could not collect a complete bounded diff for review.");
   }
   return diff;
@@ -742,6 +771,21 @@ function checkReview(root, info, spawn) {
   return 0;
 }
 
+/** The CLI is signed in with ChatGPT, not with an API key that would be billed. */
+export function hasChatgptLogin(spawn, { bin = "codex", cwd, env }) {
+  // Never print login output: API login may include key details.
+  const auth = spawn(bin, ["login", "status"], {
+    cwd,
+    encoding: "utf8",
+    env,
+    timeout: 30_000,
+  });
+  return (
+    auth.status === 0 &&
+    CHATGPT_LOGIN.test(`${auth.stdout ?? ""}\n${auth.stderr ?? ""}`)
+  );
+}
+
 function subscriptionHome({
   workspaceRoot,
   pinnedRoot,
@@ -758,27 +802,12 @@ function subscriptionHome({
     );
     return null;
   }
-  let auth;
   try {
-    // Never print login output: API login may include key details.
-    auth = spawn("codex", ["login", "status"], {
-      cwd: workspaceRoot,
-      encoding: "utf8",
-      env: isolated.env,
-      timeout: 30_000,
-    });
+    if (hasChatgptLogin(spawn, { cwd: workspaceRoot, env: isolated.env })) {
+      return isolated;
+    }
   } catch {
-    isolated.release();
-    console.error(
-      "Review not started: sign in to the Codex CLI with ChatGPT. API-key billing is not enabled by this runner."
-    );
-    return null;
-  }
-  if (
-    auth.status === 0 &&
-    CHATGPT_LOGIN.test(`${auth.stdout ?? ""}\n${auth.stderr ?? ""}`)
-  ) {
-    return isolated;
+    // Not provably a ChatGPT login: refused below.
   }
   isolated.release();
   console.error(
@@ -810,7 +839,7 @@ function postFindings({ findings, info, pr, root, spawn }) {
     );
     return 1;
   }
-  const body = `**${COMMENT_HEADER}** at \`${info.head}\` (base \`${info.mergeBase}\`)\n\n${findings}`;
+  const body = `${AUTOMATIC_REVIEW_HEADING} at \`${info.head}\` (base \`${info.mergeBase}\`)\n\n${findings}`;
   const post = spawn("gh", ["pr", "comment", pr, "--body-file", "-"], {
     cwd: root,
     encoding: "utf8",
@@ -893,7 +922,7 @@ export function run(args, deps = {}) {
       );
       return 1;
     }
-    return runReview({
+    const status = runReview({
       root,
       spawn,
       info,
@@ -902,6 +931,10 @@ export function run(args, deps = {}) {
       runtimeRoot,
       createHome: deps.createReviewCodexHome ?? createReviewCodexHome,
     });
+    // The one place the oversize status is produced: a plain number equal to
+    // it (from a process) becomes 1.
+    if (status === DIFF_TOO_LARGE_MARKER) return DIFF_TOO_LARGE_STATUS;
+    return status === DIFF_TOO_LARGE_STATUS ? 1 : status;
   } finally {
     release();
   }
@@ -964,7 +997,13 @@ function runReview({
     let diff;
     try {
       diff = collectReviewDiff(root, info, spawn);
-    } catch {
+    } catch (error) {
+      if (error?.diffTooLarge) {
+        console.error(
+          "Review not started: the diff for the pinned head is over the size limit."
+        );
+        return DIFF_TOO_LARGE_MARKER;
+      }
       console.error(
         "Review not started: could not collect a complete bounded diff for the pinned head."
       );
@@ -1026,7 +1065,7 @@ function runReview({
     }
     let review;
     try {
-      review = parseReview(readFileSync(outFile, "utf8"));
+      review = parseReview(readWritten(outFile));
     } catch {
       console.error(
         "Review failed: output is empty or malformed; no review receipt was written."

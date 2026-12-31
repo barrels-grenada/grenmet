@@ -8,6 +8,7 @@ import {
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
+import { readAllPages } from "@/lib/read-pages";
 import { isStepUpRequired } from "../users/superuser-action-error";
 import { useStepUpRetry } from "../users/use-step-up-retry";
 import type { CatalogPermission } from "./group-permissions";
@@ -23,7 +24,8 @@ function PermissionEditor({
   const client = useQueryClient();
   const groups = useMemo(() => groupPermissions(catalog), [catalog]);
   const [keys, setKeys] = useState(role.permission_keys);
-  const stepUp = useStepUpRetry();
+  const saving = useRef<HTMLDivElement>(null);
+  const stepUp = useStepUpRetry(saving);
   const retried = useRef(false);
   const save = useMutation({
     mutationFn: () =>
@@ -36,10 +38,14 @@ function PermissionEditor({
       const wasRetry = retried.current;
       retried.current = false;
       if (!isStepUpRequired(error) || wasRetry) return;
-      stepUp.ask(() => {
-        retried.current = true;
-        save.mutate();
-      });
+      stepUp.ask(
+        () => {
+          retried.current = true;
+          save.mutate();
+        },
+        // A cancelled change is not a failed one.
+        { onCancel: () => save.reset() }
+      );
     },
     onSuccess: () => {
       retried.current = false;
@@ -101,14 +107,23 @@ function PermissionEditor({
           );
         })}
       </div>
-      <Button disabled={save.isPending} onClick={() => save.mutate()}>
-        Save {role.name} permissions
-      </Button>
-      {save.isSuccess && <p role="status">Permissions saved.</p>}
-      {save.isError && !stepUp.waiting && (
-        <p role="alert">Unable to save permissions.</p>
-      )}
-      {stepUp.prompt}
+      <div ref={saving} tabIndex={-1}>
+        <Button
+          disabled={save.isPending}
+          onClick={() => {
+            // A prompt left by an earlier refusal must not send this save again.
+            stepUp.cancel();
+            save.mutate();
+          }}
+        >
+          Save {role.name} permissions
+        </Button>
+        {save.isSuccess && <p role="status">Permissions saved.</p>}
+        {save.isError && !stepUp.waiting && (
+          <p role="alert">Unable to save permissions.</p>
+        )}
+        {stepUp.prompt}
+      </div>
     </details>
   );
 }
@@ -119,20 +134,12 @@ export function PermissionSetsPanel() {
   });
   const permissions = useQuery({
     queryKey: ["permission-catalogue"],
-    queryFn: async () => {
-      const first = await authGetPermissions({
-        query: { page: 1, size: 100 },
-      }).unwrap();
-      const all = [...first.data];
-      for (let page = 2; all.length < first.count; page++) {
-        const next = await authGetPermissions({
-          query: { page, size: 100 },
-        }).unwrap();
-        if (!next.data.length) break;
-        all.push(...next.data);
-      }
-      return all;
-    },
+    // readAllPages tries each page twice itself, and never a refusal.
+    retry: false,
+    queryFn: () =>
+      readAllPages((page, size) =>
+        authGetPermissions({ query: { page, size } }).unwrap()
+      ),
   });
   if (roles.isPending || permissions.isPending)
     return <p>Loading permissions…</p>;

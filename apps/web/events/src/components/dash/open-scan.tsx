@@ -4,8 +4,11 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { ScanLine } from "lucide-react";
 import { useState } from "react";
 import { SIGN_IN_REQUIRED } from "@/data/action-result";
+import type { OpenScanResult } from "@/data/scan-actions";
 import { openScan } from "@/data/scan-actions";
+import { COULDNT_OPEN_SCAN } from "@/data/scan-messages";
 import { goToScan, goToSignIn } from "@/lib/navigation";
+import { reportError } from "@/lib/report-error";
 
 /**
  * "Open Scan" on an event's door page: asks the server for a single-use link
@@ -29,7 +32,12 @@ export function OpenScan({
     }
     setPending(true);
     setError(null);
-    const result = await openScan(listingId);
+    const result = await openScan(listingId).catch(
+      (thrown: unknown): OpenScanResult => {
+        reportError(thrown, "events-open-scan");
+        return { ok: false, error: COULDNT_OPEN_SCAN };
+      }
+    );
     if (result.ok) {
       goToScan(result.grantLink);
       return;

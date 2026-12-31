@@ -1,85 +1,78 @@
-{% extends "base.html.j2" %}
+{% extends "weather.html.j2" %}
+{% from "_weather.html.j2" import alert_cards, conditions_box, headline, impact_box, number, unread %}
 {% block content %}
-    <section class="card headline">
-      {{ icon(condition_icon, "headline-icon", "sky-ink") }}
-      <div>
-        <p class="eyebrow sky">{{ period }}</p>
-        <p class="summary">{{ summary or "—" }}</p>
+{% set total = advisories | length %}
+{% set several = total > 1 %}
+{# With no alert known for any day, one line in the heading says it for all four. #}
+{% set days_named = days | selectattr("alerts") | list | length %}
+{% set missing = unread(captured, complete, not_known) | trim %}
+{# With the longest texts, four days leave no room for the word of the day on page 1. #}
+{% set word_on_two = dense and days and several %}
+{% set word_line %}
+  {% if word %}<section><p class="word"><b>Word of the day: {{ word }}.</b> {{ definition }}</p></section>{% endif %}
+{% endset %}
+{{ headline(sky_picture(symbol, symbol_name), period, summary, weather_note, advisories, none_in_force) }}
+  <section class="row">
+{{ conditions_box(cells) }}
+{{ impact_box(matrix, advisories, none_in_force) }}
+  </section>
+
+  {% if days %}
+  <section>
+    <div class="head"><h2>Next four days</h2><span>{% if not days_named %}Alerts for these days: weather.gd{% elif several %}Numbers match the alerts {{ "below" if first else "on page 2" }}{% endif %}</span></div>
+    <table class="days">
+      <thead><tr>{% for day in days %}<th scope="col">{{ day.label }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        <tr>{% for day in days %}<td>{% if day.icon %}{{ sky_picture(day.icon, "Weather symbol") }}{% endif %}<b class="degrees">{{ day.temperatures or "—" }}</b></td>{% endfor %}</tr>
+        <tr>{% for day in days %}<td>{% if day.weather %}<b>{{ day.weather }}</b>{% endif %}{% for name, text in day.lines %}<p>{{ name }}: {{ text }}</p>{% endfor %}</td>{% endfor %}</tr>
+        {% if days_named %}
+        <tr>{% for day in days %}<td class="day-alerts">{% for item in day.alerts %}<p class="day-tag risk-{{ item.colour or 'grey' }}">{{ number(item, several) }}{{ item.tag }}</p>{% endfor %}<p>See weather.gd</p></td>{% endfor %}</tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
+
+  {% if texts %}
+  <section class="texts{% if texts | string | length > long_summary %} long{% endif %}">
+    {% for text in texts %}
+    <div class="box">
+      <h2 class="head">{{ text.heading }}</h2>
+      <div class="text">
+        {% if text.lead %}<p><b>{{ text.lead }}</b></p>{% endif %}
+        {% for line in text.lines if line %}<p>{{ line }}</p>{% endfor %}
       </div>
-    </section>
-
-    <div class="row">
-      <section class="card conditions">
-        <h2 class="eyebrow">Conditions</h2>
-        <ul class="tiles">
-          {% for tile in tiles %}
-          <li>
-            {{ icon(tile.icon, "tile-icon") }}
-            <div><strong>{{ tile.value }}</strong><span>{{ tile.label }}</span></div>
-          </li>
-          {% else %}
-          <li class="empty">No conditions supplied.</li>
-          {% endfor %}
-        </ul>
-      </section>
-
-      <section class="card ibf">
-        <h2 class="eyebrow">Impact-based forecast</h2>
-        <div class="matrix-wrap">
-          <span class="axis-y">Likelihood</span>
-          <div class="matrix">
-            {% for row in matrix %}{% for cell in row %}
-            <div class="cell risk-{{ cell.colour }}">
-              {% for mark in cell.marks %}<span class="mark">{{ mark }}</span>{% endfor %}
-            </div>
-            {% endfor %}{% endfor %}
-          </div>
-          <span class="axis-x">Impact</span>
-        </div>
-        <ol class="caption">
-          {% for item in advisories %}
-          <li><b>{{ loop.index }}</b> {{ item.title }} ({{ item.product | lower }}): {{ (item.likelihood or "unassessed") | lower }} likelihood, {{ (item.impact or "unassessed") | lower }} impacts</li>
-          {% else %}
-          <li class="none">{% if captured %}No CAP alerts or GMS bulletins were in force at issue.{% else %}Alerts were not captured for this revision.{% endif %}</li>
-          {% endfor %}
-          {% for item in all_clear %}
-          <li class="info">All clear (information): {{ item.title }} bulletin, {{ item.valid }}</li>
-          {% endfor %}
-          {% if not complete %}<li class="none">Some warning sources were unavailable at issue; check weather.gd.</li>{% endif %}
-        </ol>
-      </section>
     </div>
+    {% endfor %}
+  </section>
+  {% endif %}
 
-    {% include "_advisories.html.j2" %}
-
-    {% if outlook %}
-    <section class="outlook">
-      <h2 class="eyebrow">Next four days</h2>
-      <div class="days">
-        {% for day in outlook %}
-        <article class="card day-card">
-          <h3>{{ day.label }}</h3>
-          <p class="day-weather">{{ day.weather }}</p>
-          {% if day.tiles %}
-          <ul class="tiles compact">
-            {% for tile in day.tiles %}
-            <li>
-              {{ icon(tile.icon, "tile-icon") }}
-              <div><strong>{{ tile.value }}</strong><span>{{ tile.label }}</span></div>
-            </li>
-            {% endfor %}
-          </ul>
-          {% endif %}
-        </article>
-        {% endfor %}
-      </div>
-    </section>
-    {% endif %}
-
-    {% if word %}
-    <section class="card word">
-      <p class="eyebrow">Word of the day · {{ word }}</p>
-      <p>{{ definition }}</p>
-    </section>
-    {% endif %}
+  {% if first %}
+{{ alert_cards(advisories[:first], total, alerts_as_of, total - first, false) }}
+  {% elif word_on_two %}{# The table's heading names page 2. #}
+  {% elif total %}
+  <section><p class="note">What to expect and what to do for {{ "each alert" if several else "this alert" }}: page 2.</p></section>
+  {% elif none_in_force and not days %}
+  <section>
+    <div class="head"><h2>Alerts and advisories</h2><span>As of {{ none_in_force }}</span></div>
+    <div class="none"><p><b>No alert was in force at {{ none_in_force }}.</b></p><p>An alert can start at any time. Check weather.gd/alerts before you travel, go to sea or plan outdoor work.</p></div>
+  </section>
+  {% elif none_in_force %}
+  <section><p class="note">An alert can start at any time. Check weather.gd/alerts before you travel, go to sea or plan outdoor work.</p></section>
+  {% endif %}
+  {% if omitted or missing or all_clear %}
+  <section class="notices">
+    {% if missing %}<p class="note">{{ missing }}</p>{% endif %}
+    {% if omitted %}<p class="note">{{ omitted }} more in force: see weather.gd</p>{% endif %}
+    {% for item in all_clear %}
+    <p>All clear (information): {{ item.title }} bulletin, {{ item.period }}</p>
+    {% endfor %}
+  </section>
+  {% endif %}
+  {% if not word_on_two %}{{ word_line }}{% endif %}
+  <p class="small-print">{% if captured %}Summary only. CAP alerts and GMS hazard bulletins are the authoritative warnings; see weather.gd.{% endif %}{% if tide_list %} Tides: predicted for Prickly Bay, not for navigation.{% endif %}</p>
+  {% if first < total %}
+{{ alert_cards(advisories[first:], total, alerts_as_of, 0, true) }}
+  {% if word_on_two %}{{ word_line }}{% endif %}
+  {% endif %}
 {% endblock %}

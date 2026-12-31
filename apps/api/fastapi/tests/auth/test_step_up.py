@@ -28,6 +28,8 @@ from src.auth.lockout import factor_lockout, login_lockout
 from src.auth.models import Permission, Role, User
 from src.auth.models import Session as LoginSession
 from src.auth.utils import create_access_token
+from src.janitorial.dependencies import get_session as get_janitorial_session
+from src.janitorial.exceptions import CatalogueUnavailableError
 from src.rate_limit import limiter
 from src.utils.datetime import utc_now
 from tests.factories import make_user
@@ -49,6 +51,17 @@ def setup(monkeypatch: pytest.MonkeyPatch) -> None:
     for lock in (login_lockout, factor_lockout):
         monkeypatch.setattr(lock, "_client", FakeAsyncRedis(decode_responses=True))
         monkeypatch.setattr(lock, "_enabled", True)
+
+
+@pytest.fixture(autouse=True)
+def no_janitorial_database(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These requests may write, and a developer's settings can name a real database."""
+    from src.main import app
+
+    async def unavailable() -> None:
+        raise CatalogueUnavailableError()
+
+    monkeypatch.setitem(app.dependency_overrides, get_janitorial_session, unavailable)
 
 
 class Admin:
@@ -124,6 +137,15 @@ async def test_a_right_code_stamps_the_session_and_is_audited(
     assert body["expires_at"]
     assert await stamp(db_async, admin) is not None
     assert "step_up" in await audit_actions(db_async, admin.user)
+    entry = (
+        await db_async.scalars(
+            select(AuditEntry).where(
+                AuditEntry.action == "step_up",
+                AuditEntry.record_id == str(admin.user.id),
+            )
+        )
+    ).one()
+    assert (ADMIN_APP, "app") in [(c["new"], c["field"]) for c in entry.changes]
 
 
 async def test_a_wrong_code_is_refused_counted_and_audited(
@@ -219,6 +241,28 @@ async def test_an_hr_session_steps_up_with_its_own_code_and_a_stamp_stays_in_its
             db_async, hr.user, hr.headers["Authorization"][7:]
         )
     assert getattr(caught.value, "status_code", None) == 403
+
+
+@pytest.mark.parametrize("app_key", ["ops", None])
+async def test_an_operations_stamp_opens_only_what_asks_for_it(
+    db_async: AsyncSession, app_key: str | None
+) -> None:
+    """A staff token names no app, so ``None`` is what real callers pass (#5225)."""
+    ops = await make_admin(db_async, app_name="ops", stepped_up=True)
+    token = ops.headers["Authorization"][7:]
+    for refused in (
+        step_up.require_step_up(db_async, ops.user, token, app_key=app_key),
+        step_up.require_step_up_on_console(db_async, ops.user, token),
+        step_up.require_step_up_on_portal(db_async, ops.user, token),
+        step_up.require_step_up_on_console(
+            db_async, ops.user, token, console_only=True, include_ops=True
+        ),
+    ):
+        with pytest.raises(step_up.StepUpRequiredError):
+            await refused
+    await step_up.require_step_up_on_console(
+        db_async, ops.user, token, include_ops=True
+    )
 
 
 @pytest.mark.usefixtures("db_async")
@@ -365,6 +409,11 @@ ROUTES = [
     ("POST", f"/api/v1/organisations/admin/push-agents/{ID}/revoke", None),
     (
         "POST",
+        f"/api/v1/organisations/admin/join-requests/{ID}/decision",
+        {"accept": False},
+    ),
+    (
+        "POST",
         "/api/v1/organisations/admin/sites",
         {"organisation_id": "o", "key": "k", "name": "N", "turnstile_secret": "s"},
     ),
@@ -378,6 +427,13 @@ ROUTES = [
     ("PATCH", f"/api/v1/auth/roles/{ID}", {}),
     ("DELETE", f"/api/v1/auth/roles/{ID}", None),
     ("PUT", f"/api/v1/hr/setup/roles/{ID}", {"permission_keys": []}),
+    ("PUT", "/api/v1/hr/setup/job-roles/missing", {}),
+    ("POST", "/api/v1/hr/setup/job-roles/starter", {"department_id": "missing"}),
+    (
+        "POST",
+        f"/api/v1/hr/setup/staff/{ID}/job-roles",
+        {"grade_id": "missing", "revision": "none"},
+    ),
     (
         "PATCH",
         f"/api/v1/auth/admin/people/{ID}/username",
@@ -402,6 +458,59 @@ ROUTES = [
     ("POST", "/api/v1/auth/role-assignments", {}),
     ("PATCH", f"/api/v1/auth/role-assignments/{ID}", {}),
     ("DELETE", f"/api/v1/auth/role-assignments/{ID}", None),
+    # The staff screens' role grant and sign-in link (#2274).
+    (
+        "POST",
+        "/api/v1/hr/org/staff",
+        {
+            "email": "a@b.co",
+            "department_id": "d",
+            "grade_id": "g",
+            "role_ids": [str(ID)],
+        },
+    ),
+    (
+        "POST",
+        f"/api/v1/auth/onboarding/{ID}/sign-in-setup",
+        {"identity_confirmed": True},
+    ),
+    # Who sees janitorial records, and an app switched on by approving its request.
+    (
+        "POST",
+        "/api/v1/janitorial/grants",
+        {"email": "a@b.co", "buildingIds": [1]},
+    ),
+    ("POST", f"/api/v1/janitorial/grants/{ID}/revoke", None),
+    (
+        "POST",
+        "/api/v1/janitorial/contractors",
+        {"name": "C", "organisationSlug": "c"},
+    ),
+    (
+        "PUT",
+        f"/api/v1/janitorial/contractors/{ID}/organisation",
+        {"organisationSlug": "c", "expectedRevision": 1},
+    ),
+    (
+        "POST",
+        "/api/v1/janitorial/staff",
+        {"email": "a@b.co", "contractorId": str(ID)},
+    ),
+    (
+        "PUT",
+        "/api/v1/janitorial/sites/1/client",
+        {"organisationSlug": "c", "expectedRevision": 1},
+    ),
+    (
+        "PUT",
+        f"/api/v1/janitorial/sites/1/contractors/{ID}",
+        {"startsOn": "2026-12-01"},
+    ),
+    (
+        "POST",
+        f"/api/v1/models/access-requests/{ID}/decision",
+        {"decision": "approve"},
+    ),
     # Organisation grants (ADR-0070 section 3, access rule): apps, sign-in state,
     # verification, members and Printix access.
     ("PUT", f"/api/v1/organisations/{ORG}/apps/bookings", {"enabled": True}),
@@ -432,6 +541,16 @@ ROUTES = [
         "POST",
         f"/api/v1/ticketing/admin/organisations/{ORG}/members",
         {"email": "a@b.co", "access": "gate_lead", "reason": REASON},
+    ),
+    (
+        "PUT",
+        f"/api/v1/carpark/admin/organisations/{ORG}/members/{ID}/access",
+        {"access": "attendant", "reason": REASON},
+    ),
+    (
+        "POST",
+        f"/api/v1/carpark/admin/organisations/{ORG}/members",
+        {"email": "a@b.co", "access": "attendant", "reason": REASON},
     ),
     ("POST", f"/api/v1/admin/moderation/organisers/{ORG}/approve", {"reason": REASON}),
     ("PATCH", f"/api/v1/events/moderation/organisers/{ID}", {"verified": True}),
@@ -592,6 +711,19 @@ async def test_gms_portal_session_needs_step_up_for_role_writes(
         method, path, json=body, headers=admin.headers
     )
     assert _needs_step_up(response), response.text
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    # Janitor's own are in tests/janitorial/test_access_recent_code.py.
+    [r for r in ROUTES if not r[1].startswith("/api/v1/janitorial/")],
+)
+async def test_no_other_gated_route_takes_an_operations_code(
+    async_client, db_async: AsyncSession, method: str, path: str, body: object
+) -> None:
+    ops = await make_admin(db_async, app_name="ops", stepped_up=True)
+    response = await async_client.request(method, path, json=body, headers=ops.headers)
+    assert response.status_code == 403, response.text
 
 
 @pytest.mark.parametrize(("method", "path", "body"), ROUTES)
@@ -779,6 +911,8 @@ def test_every_route_with_a_step_up_dependency_is_in_the_enforced_list() -> None
         "require_console_step_up",
         "require_holder_step_up",
         "require_portal_holder_step_up",
+        "require_access_step_up",
+        "require_contractor_step_up",
     }
     listed = [(m, p) for m, p, _ in ROUTES]
     gated = {
@@ -826,6 +960,9 @@ ADR_SECTION_3_REQUIRED = [
     ("PATCH", "/api/v1/auth/roles/{}"),
     ("DELETE", "/api/v1/auth/roles/{}"),
     ("PUT", "/api/v1/hr/setup/roles/{}"),
+    ("PUT", "/api/v1/hr/setup/job-roles/{}"),
+    ("POST", "/api/v1/hr/setup/job-roles/starter"),
+    ("POST", "/api/v1/hr/setup/staff/{}/job-roles"),
     ("POST", "/api/v1/auth/role-assignments"),
     ("PATCH", "/api/v1/auth/role-assignments/{}"),
     ("DELETE", "/api/v1/auth/role-assignments/{}"),
@@ -838,6 +975,8 @@ ADR_SECTION_3_REQUIRED = [
     ("DELETE", "/api/v1/organisations/{}/admin/members/{}"),
     ("PUT", "/api/v1/ticketing/admin/organisations/{}/members/{}/access"),
     ("POST", "/api/v1/ticketing/admin/organisations/{}/members"),
+    ("PUT", "/api/v1/carpark/admin/organisations/{}/members/{}/access"),
+    ("POST", "/api/v1/carpark/admin/organisations/{}/members"),
     ("POST", "/api/v1/admin/moderation/organisers/{}/approve"),
     ("PATCH", "/api/v1/events/moderation/organisers/{}"),
     ("POST", "/api/v1/ticketing/admin/events"),
@@ -847,14 +986,31 @@ ADR_SECTION_3_REQUIRED = [
     ("DELETE", "/api/v1/auth/users/{}"),
     ("POST", "/api/v1/auth/onboarding/{}/activation"),
     ("POST", "/api/v1/auth/onboarding/{}/admin-activate"),
+    ("POST", "/api/v1/auth/onboarding/{}/sign-in-setup"),
+    ("POST", "/api/v1/hr/org/staff"),
     ("POST", "/api/v1/auth/access-reviews/{}"),
     ("PUT", "/api/v1/hr/setup/product-access/{}"),
+    ("POST", "/api/v1/janitorial/grants"),
+    ("POST", "/api/v1/janitorial/grants/{}/revoke"),
+    ("POST", "/api/v1/janitorial/contractors"),
+    ("PATCH", "/api/v1/janitorial/contractors/{}"),
+    ("PUT", "/api/v1/janitorial/contractors/{}/organisation"),
+    ("POST", "/api/v1/janitorial/staff"),
+    ("PATCH", "/api/v1/janitorial/staff/{}"),
+    ("PUT", "/api/v1/janitorial/sites/{}/client"),
+    ("PUT", "/api/v1/janitorial/sites/{}/contractors/{}"),
+    ("POST", "/api/v1/models/access-requests/{}/decision"),
 ]
 
 
 #: Routes whose handler delegates the step-up call to a service function the source
 #: scan cannot see. The tests at the end of this file exercise each one for real.
-GATED_IN_SERVICE = {("POST", "/api/v1/auth/access-reviews/{}")}
+#: The janitorial ones ask only when access changes: tests/janitorial/test_access_recent_code.py.
+GATED_IN_SERVICE = {
+    ("POST", "/api/v1/auth/access-reviews/{}"),
+    ("PATCH", "/api/v1/janitorial/contractors/{}"),
+    ("PATCH", "/api/v1/janitorial/staff/{}"),
+}
 
 
 def _gated_routes() -> set[tuple[str, str]]:
@@ -865,6 +1021,8 @@ def _gated_routes() -> set[tuple[str, str]]:
         "require_console_step_up",
         "require_holder_step_up",
         "require_portal_holder_step_up",
+        "require_access_step_up",
+        "require_contractor_step_up",
     }
     return GATED_IN_SERVICE | {
         (method, _template(path))
@@ -1383,6 +1541,10 @@ WIDENED_UNGATED_WRITES: dict[tuple[str, str], str] = {
         "/api/v1/hr/setup/staff/{}/offboard",
     ): "offboarding removes access; a superuser target also needs a two-step superuser (#1491)",
     ("PUT", "/api/v1/hr/setup/grades/{}"): "grade configuration; no access",
+    (
+        "POST",
+        "/api/v1/hr/setup/job-import",
+    ): "adds missing jobs (grades) of the airport structure, as creating a grade by hand does; no person, role or access. Choosing or confirming the roles of a job is gated",
     (
         "PUT",
         "/api/v1/hr/setup/policies/{}",

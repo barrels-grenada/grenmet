@@ -6,6 +6,7 @@ from sqlalchemy.pool import NullPool
 
 from alembic import context
 from src import db_timeouts
+from src.config import settings
 from src.eregister.config import eregister_settings
 
 
@@ -43,6 +44,9 @@ else:
     )
     try:
         with engine.begin() as connection:
+            db_timeouts.set_migration_lock_timeout(
+                connection, settings.MIGRATION_LOCK_TIMEOUT
+            )
             migrate(connection)
     finally:
         engine.dispose()

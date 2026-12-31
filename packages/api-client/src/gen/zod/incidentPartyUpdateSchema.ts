@@ -39,6 +39,14 @@ export const incidentPartyUpdateSchema = z.object({
    */
   injury_notes: z.union([z.string().max(1000), z.null().nullable()]).optional(),
   /**
+   * Treatment
+   */
+  treatment: z.union([z.string().max(1000), z.null().nullable()]).optional(),
+  /**
+   * Treated By
+   */
+  treated_by: z.union([z.string().max(120), z.null().nullable()]).optional(),
+  /**
    * Statement
    */
   statement: z.union([z.string().max(20000), z.null().nullable()]).optional(),

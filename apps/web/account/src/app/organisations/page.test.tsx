@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const listMyOrganisations = vi.hoisted(() => vi.fn());
 const canManageRewards = vi.hoisted(() => vi.fn());
@@ -8,7 +8,20 @@ vi.mock("@/lib/session", () => ({
   requireSession: vi.fn().mockResolvedValue({ accessToken: "access" }),
 }));
 vi.mock("@/lib/account-organisations", () => ({ listMyOrganisations }));
+const listMyWork = vi.hoisted(() => vi.fn(async () => [] as unknown[]));
+vi.mock("@/lib/work", () => ({ listMyWork }));
 vi.mock("@/lib/org-rewards", () => ({ canManageRewards }));
+const listMyJoinRequests = vi.hoisted(() => vi.fn());
+const listJoinRequestsTo = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/join-requests", () => ({
+  listJoinRequestsTo,
+  listMyJoinRequests,
+}));
+vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
+vi.mock("@/app/organisations/join-actions", () => ({
+  answerJoinRequestAction: vi.fn(),
+  withdrawJoinRequestAction: vi.fn(),
+}));
 vi.mock("@/components/account-page", () => ({
   AccountPage: ({ children }: { children: React.ReactNode }) => (
     <main>{children}</main>
@@ -65,6 +78,10 @@ function membership(overrides: Record<string, unknown> = {}) {
   };
 }
 
+beforeEach(() => {
+  listMyJoinRequests.mockResolvedValue([]);
+  listJoinRequestsTo.mockResolvedValue([]);
+});
 afterEach(() => vi.clearAllMocks());
 
 function rewardsLink(name: string) {
@@ -105,7 +122,7 @@ describe("/organisations", () => {
     await show();
     expect(
       screen.getByText(
-        "You are not part of an organisation yet. Ask an owner or admin to invite you, then open the link in your email."
+        "You are not part of an organisation yet. Open the link in your invitation email, or ask to join one below."
       )
     ).toBeTruthy();
   });
@@ -200,5 +217,67 @@ describe("/organisations", () => {
       expect(rewardsLink("Frozen Ltd")).toBeNull();
       expect(canManageRewards).not.toHaveBeenCalled();
     });
+  });
+
+  it("shows an administrator who asks to join, and a member nothing", async () => {
+    listMyOrganisations.mockResolvedValue([
+      membership(),
+      membership({
+        membership_id: "mem_2",
+        role: "member",
+        organisation: {
+          id: "org_2",
+          kind: "client",
+          name: "Grenada Airports",
+          slug: "gaa",
+          status: "active",
+          verified_at: null,
+        },
+      }),
+    ]);
+    listJoinRequestsTo.mockResolvedValue([
+      {
+        already_member: false,
+        app_label: "Shopkeeper",
+        created_at: "2027-01-05T12:00:00Z",
+        email: "ana@example.com",
+        full_name: "Ana Joseph",
+        id: "jreq_0123456789abcdef01234567",
+        user_id: "7f3c1c1e-0000-4000-8000-000000000001",
+      },
+    ]);
+    await show();
+    expect(listJoinRequestsTo.mock.calls).toEqual([["access", "org_1"]]);
+    const ana = within(screen.getByTestId("Ana Joseph"));
+    expect(ana.getByRole("button", { name: "Accept Ana Joseph" })).toBeTruthy();
+    expect(
+      ana.getByRole("button", { name: "Decline Ana Joseph" })
+    ).toBeTruthy();
+    expect(ana.getByText("ana@example.com")).toBeTruthy();
+  });
+
+  it("repeats my own request, and still opens when requests cannot be read", async () => {
+    listMyOrganisations.mockResolvedValue([]);
+    listMyJoinRequests.mockResolvedValue([
+      {
+        app_label: null,
+        typed_name: "spice shop",
+        created_at: "2027-01-05T12:00:00Z",
+        id: "jreq_0123456789abcdef01234567",
+        status: "pending",
+      },
+    ]);
+    await show();
+    const mine = within(screen.getByTestId("spice shop"));
+    expect(mine.getByText("Waiting for an answer")).toBeTruthy();
+    expect(
+      mine.getByRole("button", { name: "Cancel the request to spice shop" })
+    ).toBeTruthy();
+
+    listMyJoinRequests.mockRejectedValue(new Error("down"));
+    await show();
+    expect(
+      screen.getAllByRole("link", { name: "Ask to join an organisation" })
+    ).toHaveLength(2);
   });
 });

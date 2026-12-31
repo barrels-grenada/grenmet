@@ -32,9 +32,9 @@ def endpoint_is_allowed(endpoint: str) -> bool:
     sees the host ``fcm.googleapis.com`` but urllib3 treats the backslash as the end
     of the authority and connects to ``evil.example`` (#2389). So a backslash,
     whitespace or a control character anywhere, any ``@`` in the authority
-    (credentials), a port other than 443 and any other scheme are refused, the host
-    must be a plain DNS name (letters, digits, dots and hyphens), and urllib3's host
-    must equal urlsplit's host and be on the list."""
+    (credentials), an empty port or one other than 443 and any other scheme are
+    refused, the host must be a plain DNS name (letters, digits, dots and hyphens),
+    and urllib3's host must equal urlsplit's host and be on the list."""
     if _UNSAFE_CHARACTERS.search(endpoint):
         return False
     try:
@@ -43,7 +43,7 @@ def endpoint_is_allowed(endpoint: str) -> bool:
         connect_host = parse_url(endpoint).host
     except ValueError, LocationParseError:
         return False
-    if parts.scheme != "https" or "@" in parts.netloc:
+    if parts.scheme != "https" or "@" in parts.netloc or parts.netloc.endswith(":"):
         return False
     if parts.username is not None or parts.password is not None:
         return False

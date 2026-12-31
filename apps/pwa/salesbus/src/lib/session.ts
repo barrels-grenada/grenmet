@@ -1,14 +1,5 @@
-// The person's sign-in state (docs/adr/0061-browser-only-app-sign-in.md, as the
-// Printix organiser does it: docs/adr/0060).
-//
-// - The access token lives in memory only and is renewed before it ends.
-// - The session token lives in localStorage under one key (ADR-0086, owner
-//   decision 11 Dec 2026: 30 days, 14 idle, not tab-close), so a reload or a
-//   restart of the home-screen app keeps the person signed in. The server ends
-//   it at either limit, and every refresh replaces it.
-// - Each refresh returns a NEW session token that replaces the stored one.
-// - Refreshes are serialised: concurrent callers share one request.
-// - Nothing else goes in localStorage, and nothing in IndexedDB, a cache or a URL.
+// Salesbus on the shared phone session: the rules are in the kit's phone-session.ts,
+// the app gives its name and the API client. docs/web/phone-sign-in-session.md.
 
 import type { SessionLoginResponse } from "@barrelsgd/api-client";
 import {
@@ -17,49 +8,27 @@ import {
   configureApiClient,
   sessionLoginResponseSchema,
 } from "@barrelsgd/api-client";
-import { invalidResponse, isHttpError, sessionEnded } from "@/lib/problems";
-import { reportError } from "@/lib/report-error";
+import type { SessionStorageLike } from "@barrelsgd/pwa-kit/lib/phone-session";
+import {
+  PhoneSession,
+  sessionKeys,
+} from "@barrelsgd/pwa-kit/lib/phone-session";
+import { invalidResponse } from "@/lib/problems";
 
-/** The only localStorage key for the session token. */
-export const SESSION_STORAGE_KEY = "salesbus.session";
-/** The business the person chose on this phone. An id, never a secret. */
-export const BUSINESS_STORAGE_KEY = "salesbus.business";
+export type {
+  EndReason,
+  SessionStorageLike,
+  SignedIn,
+} from "@barrelsgd/pwa-kit/lib/phone-session";
+export { browserLocalStorage } from "@barrelsgd/pwa-kit/lib/phone-session";
 
-/**
- * Set by Sign out, cleared by the next sign-in (ADR-0086): while it is set the
- * round trip asks auth.barrels.gd for a fresh credential (`prompt=login`), so the
- * next person on a shared phone cannot continue as the last. Not a secret.
- */
-export const FRESH_SIGN_IN_KEY = "salesbus.fresh-sign-in";
+const APP = "salesbus";
 
-/** Renew this long before the access token ends. */
-const RENEW_MARGIN_MS = 60_000;
-const REQUEST_TIMEOUT_MS = 15_000;
-const LOGOUT_TIMEOUT_MS = 10_000;
-
-/** The part of Web Storage the session needs; tests pass a Map-backed fake. */
-export interface SessionStorageLike {
-  getItem: (key: string) => string | null;
-  removeItem: (key: string) => void;
-  setItem: (key: string, value: string) => void;
-}
-
-/** This browser's localStorage, or null where it blocks it. */
-export function browserLocalStorage(): SessionStorageLike | null {
-  try {
-    return typeof window === "undefined" ? null : window.localStorage;
-  } catch {
-    return null;
-  }
-}
-
-/** Why the session ended. "dropped": a refresh answer was lost, so the person signs in again. */
-export type EndReason = "dropped" | "expired";
-
-interface AccessToken {
-  readonly expiresAt: number;
-  readonly token: string;
-}
+export const {
+  business: BUSINESS_STORAGE_KEY,
+  fresh: FRESH_SIGN_IN_KEY,
+  session: SESSION_STORAGE_KEY,
+} = sessionKeys(APP);
 
 /** Validates a sign-in or refresh answer. A response that does not match is a failure. */
 export function parseLogin(data: unknown): SessionLoginResponse {
@@ -73,391 +42,29 @@ export function parseLogin(data: unknown): SessionLoginResponse {
   return parsed.data;
 }
 
-export class VanSession {
-  private readonly origin: string;
-  private readonly storage: SessionStorageLike | null;
-  private readonly now: () => number;
-  private readonly listeners = new Set<(reason: EndReason) => void>();
-  private token: string | null;
-  private access: AccessToken | null = null;
-  private email: string | null = null;
-  /** True once the session token was written to storage (or read from it). */
-  private persisted = false;
-  private pending: Promise<void> | null = null;
-  /** Set when a refresh answer was lost; cleared on a good answer or sign-out. */
-  private refreshMayBeLost = false;
-  /** Bumped on sign-out, so a refresh that finishes afterwards is discarded. */
-  private epoch = 0;
-
+export class VanSession extends PhoneSession<SessionLoginResponse> {
   constructor(options: {
     readonly origin: string;
     readonly storage: SessionStorageLike | null;
     readonly now?: () => number;
   }) {
-    this.origin = options.origin;
-    this.storage = options.storage;
-    this.now = options.now ?? Date.now;
-    this.token = this.readStoredToken();
-    this.persisted = this.token !== null;
-  }
-
-  /** Whether this tab holds a session token (possibly from before a reload). */
-  hasSession(): boolean {
-    return this.token !== null;
-  }
-
-  /** The signed-in person's email, once a sign-in or refresh has answered. */
-  personEmail(): string | null {
-    return this.email;
-  }
-
-  /** The headers the shared client adds: the access token, if there is one. */
-  authorisation(): Record<string, string> {
-    return this.access ? { Authorization: `Bearer ${this.access.token}` } : {};
-  }
-
-  /** Points the shared API client at this session before a call. */
-  prepare(): void {
-    configureApiClient({
-      baseURL: this.origin,
-      getHeaders: () => this.authorisation(),
+    super({
+      api: {
+        connect: (getHeaders) =>
+          configureApiClient({ baseURL: options.origin, getHeaders }),
+        logout: (session_token, signal) =>
+          authLogoutSession({ body: { session_token }, signal }),
+        refresh: async (session_token, signal) => {
+          const { data } = await authRefreshSession({
+            body: { session_token },
+            signal,
+          });
+          return parseLogin(data);
+        },
+      },
+      app: APP,
+      now: options.now,
+      storage: options.storage,
     });
   }
-
-  /** Called when the server ends the session. */
-  onEnded(listener: (reason: EndReason) => void): () => void {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
-  }
-
-  /**
-   * Follows the token another instance of the app writes (a second tab, or the
-   * installed app beside the browser): localStorage is shared, and each refresh
-   * replaces the token, so using a stale copy would look like a replay and end
-   * the session. A new token is adopted; a removed one means the other instance
-   * signed out or was refused, so this one ends too. Returns the stop function.
-   */
-  watchStorage(target: {
-    addEventListener: (
-      type: "storage",
-      listener: (e: StorageEvent) => void
-    ) => void;
-    removeEventListener: (
-      type: "storage",
-      listener: (e: StorageEvent) => void
-    ) => void;
-  }): () => void {
-    const onStorage = (event: StorageEvent) => {
-      if (event.key !== null && event.key !== SESSION_STORAGE_KEY) {
-        return;
-      }
-      const stored = this.readStoredToken();
-      if (stored === this.token) {
-        return;
-      }
-      if (stored === null) {
-        this.end(this.epoch);
-        return;
-      }
-      this.token = stored;
-      this.persisted = true;
-    };
-    target.addEventListener("storage", onStorage);
-    return () => target.removeEventListener("storage", onStorage);
-  }
-
-  /** Whether the next sign-in must show a fresh credential (set by Sign out). */
-  needsFreshCredential(): boolean {
-    try {
-      return this.storage?.getItem(FRESH_SIGN_IN_KEY) === "1";
-    } catch {
-      return false;
-    }
-  }
-
-  /** The business id this tab last chose, if any. */
-  chosenBusiness(): string | null {
-    try {
-      return this.storage?.getItem(BUSINESS_STORAGE_KEY) ?? null;
-    } catch {
-      return null;
-    }
-  }
-
-  chooseBusiness(organisationId: string): void {
-    try {
-      this.storage?.setItem(BUSINESS_STORAGE_KEY, organisationId);
-    } catch (error) {
-      reportError(error, "salesbus-storage");
-    }
-  }
-
-  /** Stores a sign-in: the session token in localStorage, the rest in memory. */
-  adopt(login: SessionLoginResponse): void {
-    this.token = login.session_token;
-    this.access = {
-      token: login.access_token,
-      expiresAt: Date.parse(login.access_token_expires_at),
-    };
-    this.email = login.user.email;
-    this.refreshMayBeLost = false;
-    try {
-      this.storage?.removeItem(FRESH_SIGN_IN_KEY);
-      this.storage?.setItem(SESSION_STORAGE_KEY, login.session_token);
-      this.persisted = this.storage !== null;
-    } catch (error) {
-      // The session still works in memory; only a reload would lose it.
-      reportError(error, "salesbus-storage");
-    }
-  }
-
-  /**
-   * Runs one call. Renews the access token first when it is near its end. On a
-   * 401 it refreshes once and retries once; a second 401 ends the session.
-   */
-  async call<T>(run: () => Promise<T>): Promise<T> {
-    this.prepare();
-    await this.renewIfNeeded();
-    const used = this.access?.token ?? null;
-    try {
-      return await run();
-    } catch (error) {
-      if (!isUnauthorised(error)) {
-        throw error;
-      }
-      await this.refresh(used);
-      this.prepare();
-      try {
-        return await run();
-      } catch (retryError) {
-        if (isUnauthorised(retryError)) {
-          this.end(this.epoch);
-          throw sessionEnded();
-        }
-        throw retryError;
-      }
-    }
-  }
-
-  /**
-   * Signs out: revokes the session on the server, then clears this tab even if
-   * that fails. It runs inside the refresh lock and revokes the token read from
-   * storage under that lock, so a refresh in another instance finishes first and
-   * its new token is the one revoked, not the old one it replaced (#3780).
-   */
-  async signOut(): Promise<void> {
-    this.prepare();
-    this.epoch += 1;
-    try {
-      await withRefreshLock(async () => {
-        const token = this.readStoredToken() ?? this.token;
-        // Out of storage first: a refresh in another instance that was waiting
-        // for the lock then finds it empty and ends, and one that answers later
-        // is revoked (it only adopts a token that is still stored).
-        this.removeStoredToken();
-        if (token !== null) {
-          await requestLogout(token);
-        }
-      });
-    } catch (error) {
-      reportError(error, "salesbus-sign-out");
-    } finally {
-      this.clear();
-      try {
-        this.storage?.setItem(FRESH_SIGN_IN_KEY, "1");
-      } catch (error) {
-        reportError(error, "salesbus-storage");
-      }
-    }
-  }
-
-  private async renewIfNeeded(): Promise<void> {
-    if (this.access && this.access.expiresAt - this.now() > RENEW_MARGIN_MS) {
-      return;
-    }
-    await this.refresh(this.access?.token ?? null);
-  }
-
-  /**
-   * Renews the session. `stale` is the access token the caller used. When a newer
-   * one is already in place, no second refresh runs.
-   */
-  refresh(stale: string | null): Promise<void> {
-    if (this.pending) {
-      return this.pending;
-    }
-    if (stale !== null && this.access && this.access.token !== stale) {
-      return Promise.resolve();
-    }
-    const run: Promise<void> = this.renew().finally(() => {
-      if (this.pending === run) {
-        this.pending = null;
-      }
-    });
-    this.pending = run;
-    return run;
-  }
-
-  private async renew(): Promise<void> {
-    this.prepare();
-    // One refresh at a time across every instance on this phone (Web Locks),
-    // and the newest stored token each time, never a copy another instance has
-    // already replaced.
-    await withRefreshLock(() => this.renewWithLatestToken());
-  }
-
-  private async renewWithLatestToken(): Promise<void> {
-    const epoch = this.epoch;
-    const stored = this.readStoredToken();
-    if (stored !== null) {
-      this.token = stored;
-    } else if (this.persisted) {
-      // The stored token was removed: another instance signed out (or was
-      // refused). Do not bring a signed-out session back from memory.
-      this.end(epoch);
-      throw sessionEnded();
-    }
-    const sessionToken = this.token;
-    if (sessionToken === null) {
-      throw sessionEnded();
-    }
-    let login: SessionLoginResponse;
-    try {
-      login = await requestRefresh(sessionToken);
-    } catch (error) {
-      if (isRefusedSession(error)) {
-        this.end(epoch);
-        throw sessionEnded();
-      }
-      // The answer may have been lost after the server revoked the old token.
-      if (isLostAnswer(error)) {
-        this.refreshMayBeLost = true;
-      }
-      throw error;
-    }
-    if (epoch !== this.epoch) {
-      // Signed out while this request was in flight: revoke what it issued.
-      revokeIssued(login.session_token);
-      throw sessionEnded();
-    }
-    const now = this.readStoredToken();
-    if ((this.persisted || now !== null) && now !== sessionToken) {
-      // Another instance signed out (or signed someone else in) while this request
-      // was in flight (#3780): the storage no longer holds the token this refresh
-      // replaced. Revoke the new one rather than write it back over theirs.
-      revokeIssued(login.session_token);
-      if (now === null) {
-        this.end(epoch);
-      }
-      throw sessionEnded();
-    }
-    this.adopt(login);
-  }
-
-  /** The server refused the session: clear this tab and tell the screen. */
-  private end(epoch: number): void {
-    if (epoch !== this.epoch) {
-      return;
-    }
-    const hadSession = this.token !== null;
-    const reason: EndReason = this.refreshMayBeLost ? "dropped" : "expired";
-    this.clear();
-    if (hadSession) {
-      for (const listener of this.listeners) {
-        listener(reason);
-      }
-    }
-  }
-
-  private clear(): void {
-    this.epoch += 1;
-    this.token = null;
-    this.persisted = false;
-    this.access = null;
-    this.email = null;
-    this.pending = null;
-    this.refreshMayBeLost = false;
-    try {
-      this.storage?.removeItem(SESSION_STORAGE_KEY);
-      this.storage?.removeItem(BUSINESS_STORAGE_KEY);
-    } catch (error) {
-      reportError(error, "salesbus-storage");
-    }
-  }
-
-  private removeStoredToken(): void {
-    try {
-      this.storage?.removeItem(SESSION_STORAGE_KEY);
-    } catch (error) {
-      reportError(error, "salesbus-storage");
-    }
-  }
-
-  private readStoredToken(): string | null {
-    try {
-      return this.storage?.getItem(SESSION_STORAGE_KEY) ?? null;
-    } catch {
-      return null;
-    }
-  }
-}
-
-/** Runs `task` under a cross-instance lock where the browser has Web Locks. */
-async function withRefreshLock<T>(task: () => Promise<T>): Promise<T> {
-  const locks =
-    typeof navigator === "undefined"
-      ? undefined
-      : (navigator as { locks?: LockManager }).locks;
-  if (!locks) {
-    return await task();
-  }
-  return await locks.request("salesbus.session.refresh", task);
-}
-
-/** Revokes a session token a refresh issued but this instance will not keep. */
-function revokeIssued(sessionToken: string): void {
-  void requestLogout(sessionToken).catch((error: unknown) =>
-    reportError(error, "salesbus-sign-out")
-  );
-}
-
-/** No answer, or a request the phone gave up on: the server may have acted anyway. */
-function isLostAnswer(error: unknown): boolean {
-  if (error instanceof TypeError) {
-    return true;
-  }
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "name" in error &&
-    (error.name === "TimeoutError" || error.name === "AbortError")
-  );
-}
-
-function isUnauthorised(error: unknown): boolean {
-  return isHttpError(error) && error.status === 401;
-}
-
-/** The server no longer knows this session (or the token is unusable). */
-function isRefusedSession(error: unknown): boolean {
-  return isHttpError(error) && (error.status === 401 || error.status === 422);
-}
-
-async function requestRefresh(
-  sessionToken: string
-): Promise<SessionLoginResponse> {
-  const { data } = await authRefreshSession({
-    body: { session_token: sessionToken },
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-  });
-  return parseLogin(data);
-}
-
-async function requestLogout(sessionToken: string): Promise<void> {
-  await authLogoutSession({
-    body: { session_token: sessionToken },
-    signal: AbortSignal.timeout(LOGOUT_TIMEOUT_MS),
-  });
 }

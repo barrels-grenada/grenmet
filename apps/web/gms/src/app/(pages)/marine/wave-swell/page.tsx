@@ -1,5 +1,4 @@
 import { PageHeader } from "@/components/page-header";
-import { ImageryFrame } from "@/components/pages/imagery-frame";
 import { PageSection } from "@/components/pages/page-section";
 import { PlaceholderNotice } from "@/components/pages/placeholder-notice";
 import { Prose } from "@/components/pages/prose";
@@ -18,12 +17,6 @@ export default function WaveSwellPage() {
         title="Wave and swell forecast"
       />
       <PlaceholderNotice product="The wave and swell forecast" />
-      <PageSection>
-        <ImageryFrame
-          caption="Nearshore wave model output — model not yet connected"
-          label="Wave model output will appear here once the nearshore model is connected."
-        />
-      </PageSection>
       <PageSection heading="North swell events">
         <Prose
           paragraphs={[

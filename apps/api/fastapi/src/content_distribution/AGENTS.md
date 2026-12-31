@@ -165,8 +165,8 @@ for 30 seconds in each worker.
 
 - Captions are posted as written. The host lists restrict the link card and the image,
   not a link typed into the caption text. The CMS approval step is the control.
-- The publish runs in the shared `drain_outbox` job (twice a minute, up to 50 rows, 300 s
-  job timeout). A slow Meta answer delays other outbox work in that job, email included.
+- The publish runs in the shared `drain_outbox` job (twice a minute, 50 rows plus warning
+  mail, 240 s). A slow Meta answer delays other outbox work in that job, email included.
   A job cancelled while a publish is in flight leaves the in-flight marker, so its retry
   ends as `ERROR_OUTCOME_UNKNOWN`.
 

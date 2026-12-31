@@ -62,8 +62,9 @@ export function SetupManager({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-muted-foreground text-sm">
-          {buildings.length} buildings at {siteName}. Areas get a printable code
-          when they are added; edit an area's details from its page.
+          {buildings.length} {buildings.length === 1 ? "building" : "buildings"}{" "}
+          at {siteName}. Areas get a printable code when they are added; edit an
+          area's details from its page.
         </p>
         {canAddBuildings ? (
           <Button
@@ -97,8 +98,8 @@ export function SetupManager({
                 <InactiveBadge active={building.active} />
               </h2>
               <p className="text-muted-foreground text-xs">
-                {building.areas.filter((area) => area.active).length} active
-                areas · {building.sections.length} sections ·{" "}
+                {areaCount(building.areas)} · {building.sections.length}{" "}
+                sections ·{" "}
                 <Link
                   className="text-primary hover:underline"
                   href={`/janitor/areas?site=${siteCode}&building=${building.id}`}
@@ -331,6 +332,11 @@ function SectionDialog({
       ) : null}
     </SaveDialog>
   );
+}
+
+function areaCount(areas: readonly { readonly active: boolean }[]): string {
+  const count = areas.filter((area) => area.active).length;
+  return `${count} active ${count === 1 ? "area" : "areas"}`;
 }
 
 /** Form state → create body; an empty space type lets the API infer it. */

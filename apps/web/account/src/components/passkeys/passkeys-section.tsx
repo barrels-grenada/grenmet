@@ -7,15 +7,15 @@ import {
 } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { notSentMessage } from "@barrelsgd/ui/lib/not-sent";
+import { QueryClientProvider } from "@tanstack/react-query";
 import type { FormEvent } from "react";
 import { useId, useState } from "react";
+import { usePageClient } from "@/components/page-account";
 import { SignInAgainForm } from "@/components/sign-in-again-form";
-import { ensureSameOriginApiClient } from "@/lib/api-client-setup";
+import { accountChangedMessage } from "@/lib/page-account";
 import { needsFreshSignIn, passkeyDate, passkeyKind } from "@/lib/passkeys";
-
-// The browser calls /api/v1/* on this host; the proxy adds the session token.
-ensureSameOriginApiClient();
+import { createPanelQueryClient } from "@/lib/query-client";
 
 const outlineLink =
   "inline-flex min-h-11 items-center rounded-lg border border-border px-3 font-medium text-foreground text-sm transition hover:bg-muted md:min-h-0 md:py-1.5";
@@ -39,8 +39,9 @@ function PasskeyRow({
   const [mode, setMode] = useState<"view" | "rename" | "remove">("view");
   const [nickname, setNickname] = useState(passkey.nickname);
   const inputId = useId();
-  const rename = useAuthRenamePasskey();
-  const remove = useAuthRemovePasskey();
+  const client = usePageClient();
+  const rename = useAuthRenamePasskey({ client: { client } });
+  const remove = useAuthRemovePasskey({ client: { client } });
   const busy = rename.isPending || remove.isPending;
 
   async function submitRename(event: FormEvent<HTMLFormElement>) {
@@ -62,10 +63,13 @@ function PasskeyRow({
       onChanged(saved);
       setMode("view");
       onNotice({ tone: "success", text: `Renamed to "${saved.nickname}".` });
-    } catch {
+    } catch (error) {
       onNotice({
         tone: "error",
-        text: "The passkey could not be renamed. Try again.",
+        text:
+          accountChangedMessage(error) ??
+          notSentMessage(error) ??
+          "The passkey could not be renamed. Try again.",
       });
     }
   }
@@ -88,7 +92,10 @@ function PasskeyRow({
       setMode("view");
       onNotice({
         tone: "error",
-        text: "The passkey could not be removed. Try again.",
+        text:
+          accountChangedMessage(error) ??
+          notSentMessage(error) ??
+          "The passkey could not be removed. Try again.",
       });
     }
   }
@@ -208,9 +215,12 @@ function PasskeyRow({
 }
 
 function PasskeysList({
+  account,
   addUrl,
   initial,
 }: {
+  /** The account this page was drawn for. */
+  readonly account: string;
   readonly addUrl: string;
   readonly initial: PasskeyPublic[];
 }) {
@@ -262,7 +272,11 @@ function PasskeysList({
             To change passkeys, sign in again first. Signing in again signs you
             out on every device, then brings you back here.
           </p>
-          <SignInAgainForm label="Sign in again" returnTo="/security" />
+          <SignInAgainForm
+            account={account}
+            label="Sign in again"
+            returnTo="/security"
+          />
         </div>
       ) : null}
 
@@ -282,10 +296,12 @@ function PasskeysList({
 
 /** The panel owns its client cache: only mutations use it. */
 export function PasskeysSection(props: {
+  /** The account this page was drawn for. */
+  readonly account: string;
   readonly addUrl: string;
   readonly initial: PasskeyPublic[];
 }) {
-  const [client] = useState(() => new QueryClient());
+  const [client] = useState(createPanelQueryClient);
   return (
     <QueryClientProvider client={client}>
       <PasskeysList {...props} />

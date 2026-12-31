@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const actions = vi.hoisted(() => ({
@@ -93,14 +99,36 @@ describe("PasskeySignIn", () => {
     fireEvent.click(await screen.findByRole("button", BUTTON));
 
     await waitFor(() =>
-      expect(actions.finishPasskeySignIn).toHaveBeenCalledWith(
-        CREDENTIAL,
-        "/continue?app=events",
-        ""
-      )
+      expect(actions.finishPasskeySignIn).toHaveBeenCalledWith(CREDENTIAL, {
+        askWhenSignedIn: false,
+        returnTo: "/continue?app=events",
+        totpCode: "",
+      })
     );
     expect(webauthn.startAuthentication).toHaveBeenCalledWith({
       optionsJSON: OPTIONS,
+    });
+  });
+
+  it("tells both steps when the page would send a signed-in visitor on", async () => {
+    supportedBrowser({ autofill: false });
+    actions.finishPasskeySignIn.mockResolvedValue({
+      ok: false,
+      error: PASSKEY_SIGN_IN_FAILED,
+    });
+    render(<PasskeySignIn askWhenSignedIn returnTo="/" />);
+    fireEvent.click(await screen.findByRole("button", BUTTON));
+
+    await waitFor(() =>
+      expect(actions.finishPasskeySignIn).toHaveBeenCalledWith(CREDENTIAL, {
+        askWhenSignedIn: true,
+        returnTo: "/",
+        totpCode: "",
+      })
+    );
+    expect(actions.beginPasskeySignIn).toHaveBeenLastCalledWith({
+      askWhenSignedIn: true,
+      returnTo: "/",
     });
   });
 
@@ -124,11 +152,11 @@ describe("PasskeySignIn", () => {
     fireEvent.click(screen.getByRole("button", BUTTON));
 
     await waitFor(() =>
-      expect(actions.finishPasskeySignIn).toHaveBeenLastCalledWith(
-        CREDENTIAL,
-        null,
-        "123456"
-      )
+      expect(actions.finishPasskeySignIn).toHaveBeenLastCalledWith(CREDENTIAL, {
+        askWhenSignedIn: false,
+        returnTo: null,
+        totpCode: "123456",
+      })
     );
     // Each try is a fresh ceremony: the first one was spent by the refusal.
     expect(actions.beginPasskeySignIn).toHaveBeenCalledTimes(3);
@@ -180,10 +208,40 @@ describe("PasskeySignIn", () => {
       expect(screen.getByRole("button", BUTTON)).not.toBeDisabled()
     );
     expect(actions.finishPasskeySignIn).toHaveBeenCalledTimes(1);
-    expect(actions.finishPasskeySignIn).toHaveBeenCalledWith(
-      CREDENTIAL,
-      null,
-      ""
+    expect(actions.finishPasskeySignIn).toHaveBeenCalledWith(CREDENTIAL, {
+      askWhenSignedIn: false,
+      returnTo: null,
+      totpCode: "",
+    });
+  });
+
+  it("stays quiet when the browser refuses the autofill offer nobody asked for", async () => {
+    supportedBrowser({ autofill: true });
+    webauthn.startAuthentication.mockRejectedValue(
+      Object.assign(new Error("not here"), { name: "NotSupportedError" })
+    );
+    render(<PasskeySignIn returnTo={null} />);
+    await screen.findByRole("button", BUTTON);
+    await waitFor(() =>
+      expect(webauthn.startAuthentication).toHaveBeenCalledTimes(1)
+    );
+    await act(async () => undefined);
+
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(captureClientException).not.toHaveBeenCalled();
+  });
+
+  it("says so when the browser refuses the ceremony of the button", async () => {
+    supportedBrowser({ autofill: false });
+    webauthn.startAuthentication.mockRejectedValue(
+      Object.assign(new Error("not here"), { name: "NotSupportedError" })
+    );
+    render(<PasskeySignIn returnTo={null} />);
+
+    fireEvent.click(await screen.findByRole("button", BUTTON));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      PASSKEY_SIGN_IN_FAILED
     );
   });
 
@@ -219,6 +277,27 @@ describe("PasskeySignIn", () => {
         "We couldn’t sign you in with a passkey. Use an email code instead."
       )
     ).toBeInTheDocument();
+  });
+
+  it("opens a closed 'More ways to sign in' when the email box started a passkey that needs an answer", async () => {
+    supportedBrowser({ autofill: true });
+    webauthn.startAuthentication.mockResolvedValue(CREDENTIAL);
+    actions.finishPasskeySignIn.mockResolvedValue({
+      ok: false,
+      error: PASSKEY_CODE_NEEDED,
+      needsCode: true,
+    });
+    const { container } = render(
+      <details>
+        <summary>More ways to sign in</summary>
+        <PasskeySignIn returnTo={null} />
+      </details>
+    );
+    await screen.findByLabelText(CODE_LABEL);
+    // The box is drawn before the effect that opens the list has run.
+    await waitFor(() =>
+      expect(container.querySelector("details")).toHaveAttribute("open")
+    );
   });
 
   it("reports an unexpected browser error and still shows the fallback", async () => {

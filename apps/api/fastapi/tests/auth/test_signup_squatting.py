@@ -6,18 +6,23 @@ an account, and the first verified emailed code clears any password that was
 set before the mailbox was proven, revokes every session and audits it.
 """
 
-import time
+import threading
 from datetime import timedelta
 
 import pytest
 from fakeredis import FakeAsyncRedis
-from sqlalchemy import select
+from sqlalchemy import func, select
 
+from src.audit import service as audit
 from src.audit.models import AuditEntry
 from src.auth import app_service, modern_service
 from src.auth.app_schemas import AccountEmailCodeStart
 from src.auth.lockout import LoginLockout, normalised_address
+from src.auth.models import User
+from src.auth.modern_models import ExternalIdentity
 from src.auth.modern_service import drain_setup_emails
+from src.auth.passkeys.models import PasskeyCredential
+from src.utils.datetime import utc_now
 from tests.auth.test_account_lifecycle import make_self_signup_user
 
 BASE = "/api/v1/auth"
@@ -98,6 +103,114 @@ async def test_squatted_password_is_cleared_by_the_owners_first_code(
     )
     assert entries
     assert all(attacker_password not in str(entry.changes) for entry in entries)
+
+
+async def _confirm_by_link(client, db, user: User, password: str) -> None:
+    token = await modern_service.issue(
+        db, "email", user_id=user.id, data={"email": user.email}
+    )
+    await db.commit()
+    answer = await client.post(
+        f"{BASE}/password/setup/confirm",
+        json={"token": token, "new_password": password},
+    )
+    assert answer.status_code == 200, answer.text
+    await db.refresh(user)
+
+
+async def _add_ways_in(db, user: User) -> None:
+    user.totp_enabled = True
+    user.totp_secret = "an-authenticator"
+    user.mfa_recovery_hashes = ["hash"]
+    user.known_device_keys = ["device"]
+    db.add(
+        PasskeyCredential(
+            user_id=user.id,
+            credential_id=user.id.bytes,
+            public_key=b"key",
+            sign_count=0,
+            backup_eligible=False,
+            backup_state=False,
+            user_handle=user.id.bytes,
+            nickname="Key",
+        )
+    )
+    db.add(ExternalIdentity(subject=f"g-{user.id}", provider="google", user_id=user.id))
+    await db.commit()
+
+
+async def _links(db, user: User) -> tuple[int, int]:
+    counts = [
+        await db.scalar(select(func.count()).where(model.user_id == user.id))
+        for model in (PasskeyCredential, ExternalIdentity)
+    ]
+    return counts[0], counts[1]
+
+
+@pytest.mark.asyncio
+async def test_the_password_link_sets_an_account_up_like_the_first_code(
+    async_client, db_async
+):
+    user_id = await make_self_signup_user(
+        db_async,
+        email="link.first@example.com",
+        username="linkfirst",
+        password="the-first-password",
+        first_name="Link",
+        last_name="Owner",
+    )
+    user = await db_async.get(User, user_id)
+    await _add_ways_in(db_async, user)
+
+    await _confirm_by_link(async_client, db_async, user, "The-owners-password-1!")
+
+    assert (user.totp_enabled, user.totp_secret) == (False, None)
+    assert (user.mfa_recovery_hashes, user.known_device_keys) == ([], [])
+    assert await _links(db_async, user) == (0, 0)
+    assert user.email_verified_at is not None
+    assert user.password_setup_pending is False
+    owner = await async_client.post(
+        f"{BASE}/sessions",
+        json={"email": user.email, "password": "The-owners-password-1!"},
+    )
+    assert owner.status_code == 200, owner.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("why", ["approved", "proved before", "activated"])
+async def test_the_password_link_leaves_what_a_code_leaves(async_client, db_async, why):
+    """Staff and administrators are approved; a proved owner set these themselves."""
+    user_id = await make_self_signup_user(
+        db_async,
+        email=f"{why.replace(' ', '.')}@example.com",
+        username=why.replace(" ", ""),
+        password="their-own-password",
+        first_name="Link",
+        last_name="Holder",
+    )
+    user = await db_async.get(User, user_id)
+    if why == "approved":
+        user.registration_pending = False
+    elif why == "proved before":
+        user.email_verified_at = utc_now()
+    else:
+        user.email_verification_required = False
+        await audit.record_change(
+            db_async,
+            entity_type="account",
+            entity_id=str(user.id),
+            record_type="account_activation",
+            record_id=str(user.id),
+            action="activated",
+            changes={},
+        )
+    await _add_ways_in(db_async, user)
+
+    await _confirm_by_link(async_client, db_async, user, "Their-new-password-1!")
+
+    assert user.totp_enabled
+    assert user.mfa_recovery_hashes == ["hash"]
+    assert await _links(db_async, user) == (1, 1)
 
 
 def test_mailbox_keys_fold_aliases_and_keep_other_domains() -> None:
@@ -194,19 +307,24 @@ async def test_password_setup_reply_does_not_wait_for_the_mail_provider(
         first_name="S",
         last_name="L",
     )
-    monkeypatch.setattr(
-        modern_service,
-        "send_email",
-        lambda **_kwargs: time.sleep(1.5),  # sleep-ok: stub slow mail provider
-    )
-    started = time.perf_counter()
-    response = await async_client.post(
-        f"{BASE}/password/setup", json={"email": "slow.setup@example.com"}
-    )
-    elapsed = time.perf_counter() - started
-    assert response.status_code == 200
-    assert elapsed < 1.0, f"reply waited {elapsed:.2f}s on the mail provider"
+    let_go = threading.Event()
+    answered: list[bool] = []
+
+    def held_provider(**_kwargs: object) -> None:
+        # The limit only ends a reply that does wait: the test then fails, not hangs.
+        answered.append(let_go.wait(30))
+
+    monkeypatch.setattr(modern_service, "send_email", held_provider)
+    try:
+        response = await async_client.post(
+            f"{BASE}/password/setup", json={"email": "slow.setup@example.com"}
+        )
+        assert response.status_code == 200
+        assert answered == [], "the reply waited on the mail provider"
+    finally:
+        let_go.set()
     await drain_setup_emails()
+    assert answered == [True]
 
 
 @pytest.mark.asyncio

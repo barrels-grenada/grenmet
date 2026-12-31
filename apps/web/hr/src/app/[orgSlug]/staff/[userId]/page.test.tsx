@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
 import { loadSetupDepartments } from "@/lib/hr-setup";
@@ -16,6 +16,9 @@ vi.mock("@/lib/session", () => ({
 }));
 vi.mock("@/lib/hr-organisations", () => ({
   loadMyOrganisations: vi.fn(),
+}));
+vi.mock("@/lib/hr-job-roles", () => ({
+  jobRolesOffered: vi.fn(async () => false),
 }));
 vi.mock("@/lib/hr-setup", () => ({
   loadSetupDepartments: vi.fn(),
@@ -53,7 +56,7 @@ const ADA = {
   mailbox_ready: true,
   email_verified: true,
   employment_ready: true,
-  status: "active",
+  status: "ready",
   account_active: true,
   registration_pending: false,
   employee_number: "E-100",
@@ -126,29 +129,60 @@ describe("staff record (/<orgSlug>/staff/<userId>)", () => {
     // Read with the id from the person's own organisation, after the slug check.
     expect(loadStaffRecord).toHaveBeenCalledWith("tok-1", GAA.id, ADA_ID);
 
-    const access = screen.getByRole("heading", {
-      name: "Account and access",
-    });
-    expect(access.parentElement).toHaveTextContent("Active");
-    expect(access.parentElement).toHaveTextContent("Account:enabled");
-    expect(access.parentElement).toHaveTextContent("Email:verified");
-    expect(access.parentElement).toHaveTextContent("Staff access:approved");
-
-    const employment = within(
-      screen.getByRole("heading", { name: "Employment and service" })
+    const account = within(
+      screen.getByRole("heading", { name: "Account" })
         .parentElement as HTMLElement
     );
-    expect(employment.getByText("Air Traffic Services")).toBeInTheDocument();
-    expect(employment.getByText("Officer II")).toBeInTheDocument();
-    expect(employment.getByText("Full time")).toBeInTheDocument();
-    expect(employment.getByText("Active")).toBeInTheDocument();
-    // Start and continuous service are both 4 March 2019 for Ada.
-    expect(employment.getAllByText("4 March 2019")).toHaveLength(2);
-    expect(employment.getByText("Sam Supervisor")).toBeInTheDocument();
-    expect(employment.getByText("Personnel file, 2019")).toBeInTheDocument();
-    expect(employment.getByText("E-100")).toBeInTheDocument();
-    // Probation dates and the last day are empty for Ada: shown as not set, not hidden.
-    expect(employment.getAllByText("Not set")).toHaveLength(3);
+    expect(account.getByText("ada@example.com")).toBeInTheDocument();
+    expect(account.getByText("Approved")).toBeInTheDocument();
+    const job = within(
+      screen.getByRole("heading", { name: "Job" }).parentElement as HTMLElement
+    );
+    expect(job.getByText("Air Traffic Services")).toBeInTheDocument();
+    expect(job.getByText("Officer II")).toBeInTheDocument();
+    expect(job.getByText("Full time")).toBeInTheDocument();
+    expect(job.getByText("4 March 2019")).toBeInTheDocument();
+    expect(job.getByText("Sam Supervisor")).toBeInTheDocument();
+    expect(job.getByText("E-100")).toBeInTheDocument();
+
+    const more = screen.getByText("More details", { selector: "summary" });
+    fireEvent.click(more);
+    const service = within(more.parentElement as HTMLElement);
+    expect(service.getByText("Enabled")).toBeInTheDocument();
+    expect(service.getByText("Confirmed")).toBeInTheDocument();
+    expect(service.getByText("Ready")).toBeInTheDocument();
+    expect(service.getByText("Active")).toBeInTheDocument();
+    expect(service.getByText("4 March 2019")).toBeInTheDocument();
+    expect(service.getByText("Personnel file, 2019")).toBeInTheDocument();
+    expect(service.getAllByText("Not set")).toHaveLength(3);
+    expect(screen.getByRole("link", { name: "Staff" })).toHaveAttribute(
+      "href",
+      "/gaa/staff"
+    );
+  });
+
+  it("puts the first warning before Job, then Account", async () => {
+    givenOrganisations();
+    vi.mocked(loadStaffRecord).mockResolvedValue({
+      ok: true,
+      record: { ...ADA, email_verified: false },
+    });
+    render(await StaffRecordPage(params("gaa", ADA_ID)));
+    const warning = screen.getByText("Email not confirmed");
+    const job = screen.getByRole("heading", { name: "Job" });
+    const account = screen.getByRole("heading", { name: "Account" });
+    expect(warning.compareDocumentPosition(job)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
+    expect(job.compareDocumentPosition(account)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
+    const edit = screen.getByText("Edit", { selector: "summary" });
+    fireEvent.click(edit);
+    expect(edit.parentElement).toHaveAttribute("open");
+    expect(
+      screen.getByRole("button", { name: "Save status" })
+    ).toBeInTheDocument();
   });
 
   it("shows the last day of employment and the ended status for someone who has left", async () => {
@@ -158,16 +192,82 @@ describe("staff record (/<orgSlug>/staff/<userId>)", () => {
       record: {
         ...ADA,
         end_date: "2026-11-30",
+        status: "inactive",
+        employment_ready: false,
         employment_status: "TERMINATED",
       },
     });
     render(await StaffRecordPage(params("gaa", ADA_ID)));
 
     expect(screen.getByText("30 November 2026")).toBeInTheDocument();
+    expect(screen.getByText("Staff credential withdrawn")).toBeInTheDocument();
     expect(screen.getAllByText("Ended").length).toBeGreaterThan(0);
     expect(screen.getByLabelText("Employment status")).toHaveValue(
       "TERMINATED"
     );
+  });
+
+  it("does not end the employment of someone whose account was deleted", async () => {
+    givenOrganisations();
+    vi.mocked(loadStaffRecord).mockResolvedValue({
+      ok: true,
+      // The credential is revoked, the employment is still active.
+      record: { ...ADA, account_active: false, status: "inactive" },
+    });
+    render(await StaffRecordPage(params("gaa", ADA_ID)));
+    expect(screen.getByText("Staff credential withdrawn")).toBeInTheDocument();
+    const account = screen.getByRole("heading", { name: "Account" });
+    expect(account.parentElement).not.toHaveTextContent("Staff access");
+    expect(screen.getByLabelText("Employment status")).toHaveValue("ACTIVE");
+  });
+
+  it("does not guess the access of an offboarded person whose account is active again", async () => {
+    givenOrganisations();
+    vi.mocked(loadStaffRecord).mockResolvedValue({
+      ok: true,
+      record: { ...ADA, account_active: true, status: "inactive" },
+    });
+    render(await StaffRecordPage(params("gaa", ADA_ID)));
+    expect(screen.getByText("Staff credential withdrawn")).toBeInTheDocument();
+    expect(screen.getByText("Enabled")).toBeInTheDocument();
+    expect(screen.queryByText("Staff access")).toBeNull();
+  });
+
+  it.each(["INACTIVE", "TERMINATED"] as const)(
+    "never calls a full record incomplete when the employment is %s",
+    async (employment_status) => {
+      givenOrganisations();
+      vi.mocked(loadStaffRecord).mockResolvedValue({
+        ok: true,
+        // What the API sends: "draft" covers an employment that is not active.
+        record: {
+          ...ADA,
+          employment_ready: false,
+          employment_status,
+          status: "draft",
+        },
+      });
+      render(await StaffRecordPage(params("gaa", ADA_ID)));
+      expect(screen.getByText("Employment not active")).toBeInTheDocument();
+      expect(screen.getByText("Ready")).toBeInTheDocument();
+      expect(screen.queryByText("Incomplete")).not.toBeInTheDocument();
+    }
+  );
+
+  it("distinguishes incomplete HR details from active employment", async () => {
+    givenOrganisations();
+    vi.mocked(loadStaffRecord).mockResolvedValue({
+      ok: true,
+      record: {
+        ...ADA,
+        employee_number: null,
+        employment_ready: false,
+        status: "draft",
+      },
+    });
+    render(await StaffRecordPage(params("gaa", ADA_ID)));
+    expect(screen.getByText("No employee number set")).toBeInTheDocument();
+    expect(screen.getByLabelText("Employment status")).toHaveValue("ACTIVE");
   });
 
   it("says a supervisor who is not on this staff list is set, without showing a raw id", async () => {

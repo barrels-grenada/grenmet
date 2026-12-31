@@ -16,7 +16,7 @@ export default function SchoolStationsPage() {
         description="Student-run stations adding density to the network."
         title="School stations"
       />
-      <PlaceholderNotice product="The school station listing on this page" />
+      <PlaceholderNotice product="The school station listing" />
       <PageSection heading="Two purposes at once">
         <Prose
           paragraphs={[

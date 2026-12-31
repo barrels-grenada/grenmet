@@ -21,13 +21,14 @@ the instructions require digits. A wrong rejection costs only the summary.
 
 import hashlib
 import re
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from . import summary_phenomena
 from .schemas_summary import HEADLINE_MAX, SummaryText
 
-_WIND = re.compile(r"^(?:\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?(?:KT|MPS)$")
-_DIRECTION = re.compile(r"^(\d{3})\d{2,3}(?:G\d{2,3})?(?:KT|MPS)$")
+_WIND = re.compile(r"^(?:\d{3}|VRB)(P99|\d{2,3})(?:G(P99|\d{2,3}))?(?:KT|MPS)$")
+_DIRECTION = re.compile(r"^(\d{3})(?:P99|\d{2,3})(?:G(?:P99|\d{2,3}))?(?:KT|MPS)$")
 _VIS_M = re.compile(r"^\d{4}$")
 _CLOUD = re.compile(r"^(?:FEW|SCT|BKN|OVC|VV)(\d{3})(?:CB|TCU)?$")
 _TEMP = re.compile(r"^(M?\d{2})/(M?\d{2})$")
@@ -71,8 +72,9 @@ def _structured(token: str, kinds: Kinds) -> bool:
     not allow "180 knots".
     """
     if match := _WIND.match(token):
-        speed, gust = match.groups()
-        _add(kinds, "speed", int(speed), *([int(gust)] if gust else []))
+        for speed in filter(None, match.groups()):
+            # P99: "more than 99" and "100 or more" both say it.
+            _add(kinds, "speed", *((99, 100) if speed == "P99" else (int(speed),)))
         if direction := _DIRECTION.match(token):
             _add(kinds, "direction", int(direction.group(1)))
         return True
@@ -109,6 +111,32 @@ def _structured(token: str, kinds: Kinds) -> bool:
         _add(kinds, "sm", int(token[:-2]))
         return True
     return False
+
+
+#: A validity or change period that ends at midnight (1800/1824), and its last day.
+_ENDS_AT_24 = re.compile(r"^\d{4}/(\d{2})24$")
+#: The end of a text up to a number that is named as a day: "until 00:00 UTC on day ".
+_DAY_BEFORE = re.compile(r"\bday ?$", re.IGNORECASE)
+#: What makes the number after "day" an hour: "the next day 20:00 UTC".
+_HOUR_AFTER = re.compile(r"^(?::\d{2}| ?(?:UTC|Z)\b)", re.IGNORECASE)
+#: A TAF covers at most 30 hours, so any of its periods ends within this many days.
+_DAYS_COVERED = 3
+
+
+def days_after_midnight(taf: str, ends: datetime | None) -> set[Decimal]:
+    """The day numbers a summary may give for an hour 24 in the TAF: hour 24 of the 18th
+    is hour 00 of the 19th. ``ends`` is the end of the TAF, which names the month; without
+    it there are none."""
+    days: set[Decimal] = set()
+    if ends is None:
+        return days
+    for token in normalise(taf).split():
+        if match := _ENDS_AT_24.match(token):
+            for back in range(_DAYS_COVERED):
+                day = ends - timedelta(days=back)
+                if day.day == int(match.group(1)):
+                    days.add(_num((day + timedelta(days=1)).day))
+    return days
 
 
 def allowed_by_kind(*reports: str) -> Kinds:
@@ -158,15 +186,21 @@ def _unit_kind(match: re.Match[str]) -> str | None:
     return None
 
 
-def _invented(text: str, kinds: Kinds) -> bool:
-    """Whether the text holds a number its reports do not allow, for the unit it names."""
+def _invented(text: str, kinds: Kinds, days: set[Decimal]) -> bool:
+    """Whether the text holds a number its reports do not allow, for the unit it names.
+    ``days`` are allowed after the word "day" only: as an hour they would be wrong."""
     cleaned = re.sub(r"\bminus\s+(?=\d)", "-", _THOUSANDS.sub("", text))
     everything = allowed_numbers_from(kinds)
     for match in _QUANTITY.finditer(cleaned):
         value = _num(match.group("n"))
         kind = _unit_kind(match)
         if kind is None:
-            if value not in everything:
+            named = (
+                value in days
+                and _DAY_BEFORE.search(cleaned[: match.start()])
+                and not _HOUR_AFTER.match(cleaned[match.end() :])
+            )
+            if value not in everything and not named:
                 return True
         elif kind == "temp":
             signed = -value if match.group("sign") else value
@@ -185,17 +219,21 @@ def _fields(summary: SummaryText) -> list[str]:
     return [summary.headline, summary.now, *summary.next_hours, *summary.hazards]
 
 
-def rejection_reason(summary: SummaryText, *, taf: str, metar: str) -> str | None:
-    """Why this summary must not be shown, or ``None`` when it passes."""
+def rejection_reason(
+    summary: SummaryText, *, taf: str, metar: str, taf_ends: datetime | None = None
+) -> str | None:
+    """Why this summary must not be shown, or ``None`` when it passes. ``taf_ends`` is the
+    end of the TAF as stored: its text does not name the month."""
     if len(summary.headline) > HEADLINE_MAX:
         return "headline too long"
     kinds = allowed_by_kind(taf, metar)
+    days = days_after_midnight(taf, taf_ends)
     for text in _fields(summary):
         if not text.strip():
             return "empty field"
         if _ADVICE.search(text):
             return "advice"
-        if _invented(text, kinds):
+        if _invented(text, kinds, days):
             return "number not in report"
     texts = _fields(summary)
     present, required = summary_phenomena.stated(taf, metar)

@@ -15,24 +15,24 @@ export default function WarningsGuidePage() {
         description="How to read a warning and act on it."
         title="Understanding warnings"
       />
-      <PageSection heading="Advisory, watch, warning">
+      <PageSection heading="Outlook, watch, warning">
         <InfoTable
           headers={["Term", "Means", "Do"]}
           rows={[
             [
-              "Advisory",
-              "Hazardous conditions are possible for some activities",
-              "Be aware; monitor updates",
+              "Outlook",
+              "A hazard is being monitored ahead of a possible event",
+              "Read the stated impact and likelihood; check for updates",
             ],
             [
               "Watch",
-              "Hazardous conditions are likely across a broad area",
-              "Prepare; review your plans",
+              "A hazardous event is possible or becoming more likely",
+              "Prepare for the stated impacts",
             ],
             [
               "Warning",
-              "Hazardous conditions are expected or occurring",
-              "Take protective action now",
+              "A hazardous event is expected or occurring",
+              "Follow the specific instructions in the alert",
             ],
           ]}
         />

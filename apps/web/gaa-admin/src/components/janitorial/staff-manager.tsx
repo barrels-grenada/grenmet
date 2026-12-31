@@ -8,7 +8,6 @@ import type {
 } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import { Button } from "@barrelsgd/ui/components/ui/button";
-import { Checkbox } from "@barrelsgd/ui/components/ui/checkbox";
 import { Field, FieldLabel } from "@barrelsgd/ui/components/ui/field";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import {
@@ -23,22 +22,29 @@ import {
   TableHeader,
   TableRow,
 } from "@barrelsgd/ui/components/ui/table";
+import type { TwoStepProblem } from "@barrelsgd/ui/lib/two-step-refusal";
 import { useMutation } from "@tanstack/react-query";
 import { Pencil, Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Panel, PanelEmpty } from "@/app/(admin)/_components/panel";
 import {
-  errorMessage,
+  STEP_UP_AGAIN_MESSAGE,
+  TWO_STEP_NEEDED,
+} from "@/components/users/superuser-action-error";
+import { TwoStepNotice } from "@/components/users/two-step-notice";
+import { useStepUpRetry } from "@/components/users/use-step-up-retry";
+import {
   grantBuildings,
   linkContractorOrganisation,
   revokeGrant,
   saveContractor,
   saveStaff,
 } from "./api";
-import { InactiveBadge } from "./portal";
-import { ActiveCheckbox, SaveDialog } from "./save-dialog";
+import { ASK_FOR_BUILDING, InactiveBadge, NO_BUILDING } from "./portal";
+import { ActiveCheckbox, DialogCheckbox, SaveDialog } from "./save-dialog";
+import { SaveProblem, saveFailure } from "./save-failure";
 
 type Role = JanitorialStaffMember["role"];
 
@@ -91,6 +97,7 @@ export function StaffManager({
   canManageStaff,
   contractors,
   grants,
+  hasBuilding,
   staff,
 }: {
   buildings: JanitorialBuilding[];
@@ -98,10 +105,13 @@ export function StaffManager({
   canManageStaff: boolean;
   contractors: JanitorialContractor[];
   grants: JanitorialGrant[] | null;
+  /** False when the reader sees nobody because no building is assigned to them. */
+  hasBuilding: boolean;
   staff: JanitorialStaffMember[];
 }) {
   const [editing, setEditing] = useState<Editing | null>(null);
   const close = () => setEditing(null);
+  const noBuilding = `${NO_BUILDING}. ${ASK_FOR_BUILDING}`;
   const contractorName = (id: string) =>
     contractors.find((contractor) => contractor.id === id)?.name ?? "—";
 
@@ -112,7 +122,9 @@ export function StaffManager({
         title="Contractor"
       >
         {contractors.length === 0 ? (
-          <PanelEmpty>No contractor registered yet.</PanelEmpty>
+          <PanelEmpty>
+            {hasBuilding ? "No contractor registered yet." : noBuilding}
+          </PanelEmpty>
         ) : (
           <ul className="divide-border divide-y">
             {contractors.map((contractor) => (
@@ -178,7 +190,9 @@ export function StaffManager({
           </div>
         ) : null}
         {staff.length === 0 ? (
-          <PanelEmpty>No staff added yet.</PanelEmpty>
+          <PanelEmpty>
+            {hasBuilding ? "No staff added yet." : noBuilding}
+          </PanelEmpty>
         ) : (
           <Table>
             <TableHeader>
@@ -277,16 +291,41 @@ function GrantsPanel({
 }) {
   const router = useRouter();
   const revoke = useMutation({ mutationFn: revokeGrant });
+  const people = useRef<HTMLDivElement>(null);
+  const stepUp = useStepUpRetry(people, { offerPasskey: false });
+  const [removing, setRemoving] = useState("");
+  const [twoStep, setTwoStep] = useState<TwoStepProblem | null>(null);
   const buildingName = (id: number) =>
     buildings.find((building) => building.id === id)?.name ?? `Building ${id}`;
 
-  async function onRevoke(grant: JanitorialGrant) {
+  /** `what` names the building and the person, for the code prompt. */
+  async function onRevoke(
+    grant: JanitorialGrant,
+    what: string,
+    afterCode = false
+  ) {
+    setTwoStep(null);
     try {
       await revoke.mutateAsync(grant.id);
       toast.success(`${buildingName(grant.buildingId)} access removed`);
       router.refresh();
     } catch (caught) {
-      toast.error(errorMessage(caught, "Could not remove access"));
+      const failure = saveFailure(caught, {
+        fallback: "Could not remove access",
+        what: `the removal of ${what} was saved`,
+      });
+      if (failure.kind === "two-step") {
+        // The page was left while it was sent: a toast is all that is still read.
+        if (stepUp.isGone()) toast.error(TWO_STEP_NEEDED[failure.problem]);
+        else setTwoStep(failure.problem);
+      } else if (failure.kind === "message") {
+        toast.error(failure.message);
+        if (failure.maybeSaved) router.refresh();
+      } else if (afterCode) toast.error(STEP_UP_AGAIN_MESSAGE);
+      else {
+        setRemoving(what);
+        stepUp.ask(() => void onRevoke(grant, what, true));
+      }
     }
   }
 
@@ -296,49 +335,102 @@ function GrantsPanel({
       title="Building access"
     >
       <div className="mb-3 flex justify-end">
-        <Button onClick={onGrant} size="sm" variant="outline">
+        <Button
+          disabled={revoke.isPending}
+          onClick={() => {
+            // One change at a time: a removal still waiting for its code ends here.
+            stepUp.dismiss();
+            setTwoStep(null);
+            onGrant();
+          }}
+          size="sm"
+          variant="outline"
+        >
           <Plus data-icon="inline-start" />
           Grant buildings
         </Button>
       </div>
-      {grants.length === 0 ? (
-        <PanelEmpty>No building grants yet.</PanelEmpty>
-      ) : (
-        <ul className="divide-border divide-y">
-          {groupGrants(grants).map((holder) => (
-            <li className="space-y-2 py-3" key={holder.userId}>
-              <p className="text-sm">
-                <span className="font-medium">
-                  {holder.name ?? "Unknown account"}
-                </span>{" "}
-                <span className="text-muted-foreground text-xs">
-                  {holder.email}
-                </span>
-              </p>
-              <ul className="flex flex-wrap gap-2">
-                {holder.grants.map((grant) => (
-                  <li key={grant.id}>
-                    <Badge className="gap-1 pr-0.5" variant="light-light">
-                      {buildingName(grant.buildingId)}
-                      <button
-                        aria-label={`Remove ${buildingName(grant.buildingId)} from ${holder.name ?? holder.email}`}
-                        className="hover:bg-background focus-visible:ring-ring rounded-full p-0.5 outline-none focus-visible:ring-2"
-                        disabled={revoke.isPending}
-                        onClick={() => onRevoke(grant)}
-                        type="button"
-                      >
-                        <X aria-hidden="true" className="size-3" />
-                      </button>
-                    </Badge>
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
-      )}
+      {stepUp.waiting ? (
+        <p className="text-sm font-medium">Removing {removing}.</p>
+      ) : null}
+      {stepUp.prompt}
+      {twoStep ? <TwoStepNotice problem={twoStep} /> : null}
+      <section aria-label="Building grants" ref={people} tabIndex={-1}>
+        {grants.length === 0 ? (
+          <PanelEmpty>No building grants yet.</PanelEmpty>
+        ) : (
+          <ul className="divide-border divide-y">
+            {groupGrants(grants).map((holder) => (
+              <li className="space-y-2 py-3" key={holder.userId}>
+                <p className="text-sm">
+                  <span className="font-medium">
+                    {holder.name ?? "Unknown account"}
+                  </span>{" "}
+                  <span className="text-muted-foreground text-xs">
+                    {holder.email}
+                  </span>
+                </p>
+                <ul className="flex flex-wrap gap-2">
+                  {holder.grants.map((grant) => {
+                    const what = `${buildingName(grant.buildingId)} from ${holder.name ?? holder.email}`;
+                    return (
+                      <li key={grant.id}>
+                        <Badge className="gap-1 pr-0.5" variant="light-light">
+                          {buildingName(grant.buildingId)}
+                          <button
+                            aria-label={`Remove ${what}`}
+                            className="hover:bg-background focus-visible:ring-ring rounded-full p-0.5 outline-none focus-visible:ring-2"
+                            disabled={revoke.isPending || stepUp.waiting}
+                            onClick={() => onRevoke(grant, what)}
+                            type="button"
+                          >
+                            <X aria-hidden="true" className="size-3" />
+                          </button>
+                        </Badge>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </Panel>
   );
+}
+
+/**
+ * The organisation is a request of its own, so it is saved alone: after the first of two
+ * requests the second can fail, and half of what was asked would be stored.
+ */
+function saveChanges(
+  contractor: JanitorialContractor,
+  changed: { active: boolean; name: string; organisationSlug: string }
+) {
+  const { active, name, organisationSlug } = changed;
+  const before = contractor.organisationSlug ?? "";
+  if (organisationSlug === before) {
+    return saveContractor(contractor.id, {
+      name,
+      active,
+      expectedRevision: contractor.revision,
+    });
+  }
+  if (!organisationSlug) {
+    throw new SaveProblem(
+      `Nothing was saved. The organisation can be changed here, not removed. It was: ${before}`
+    );
+  }
+  if (name !== contractor.name || active !== contractor.active) {
+    throw new SaveProblem(
+      "Nothing was saved. Save the organisation on its own, and the company name and Active before or after it."
+    );
+  }
+  return linkContractorOrganisation(contractor.id, {
+    organisationSlug,
+    expectedRevision: contractor.revision,
+  });
 }
 
 function ContractorDialog({
@@ -357,25 +449,20 @@ function ContractorDialog({
     contractor?.organisationSlug ?? ""
   );
   const save = async () => {
-    const slug = organisation.trim();
-    if (!contractor) {
-      return saveContractor(null, {
-        name: name.trim(),
-        ...(canManageScope && slug ? { organisationSlug: slug } : {}),
+    const newName = name.trim();
+    const organisationSlug = organisation.trim();
+    if (!newName) throw new SaveProblem("Enter the company name.");
+    if (contractor) {
+      return await saveChanges(contractor, {
+        active,
+        name: newName,
+        organisationSlug,
       });
     }
-    const saved = await saveContractor(contractor.id, {
-      name: name.trim(),
-      active,
-      expectedRevision: contractor.revision,
+    return await saveContractor(null, {
+      name: newName,
+      ...(canManageScope && organisationSlug ? { organisationSlug } : {}),
     });
-    if (canManageScope && slug && slug !== contractor.organisationSlug) {
-      return linkContractorOrganisation(contractor.id, {
-        organisationSlug: slug,
-        expectedRevision: saved.revision,
-      });
-    }
-    return saved;
   };
 
   return (
@@ -593,7 +680,7 @@ function GrantDialog({
                 htmlFor={`${id}-b${building.id}`}
                 key={building.id}
               >
-                <Checkbox
+                <DialogCheckbox
                   checked={selected.has(building.id)}
                   id={`${id}-b${building.id}`}
                   onCheckedChange={(value) =>

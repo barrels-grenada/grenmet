@@ -3,7 +3,8 @@ import { renderTemplate } from "./render";
 
 const MSO_PADDING = /mso-padding-alt:\s*12px 24px/u;
 const INVITATION_EXPIRY = /expires in (<!-- -->)?24(<!-- -->)? hours/u;
-const RESET_EXPIRY = /expires in (<!-- -->)?48(<!-- -->)? hours/u;
+const RESET_EXPIRY =
+  /works once and expires in (<!-- -->)?1 hour(<!-- -->)?\./u;
 const WELCOME_BUTTON = /href="https:\/\/auth\.example\.test"/u;
 const ROLE_ROW = /Your role[\s\S]*?member/u;
 const INVITED_BY_ROW = /Invited by[\s\S]*?Alex Example/u;
@@ -147,7 +148,7 @@ describe("account and invitation templates on the shared layout", () => {
       projectName: "Barrels Grenada",
       resetLink: "https://auth.example.test/reset-password?token=t&x=1",
       username: "jane@example.test",
-      validHours: 48,
+      validHours: 1,
     };
     const { html, subject, text } = await renderTemplate(
       "reset-password",
@@ -167,7 +168,7 @@ describe("account and invitation templates on the shared layout", () => {
         projectName: "Barrels Grenada",
         resetLink: "",
         username: "jane@example.test",
-        validHours: 48,
+        validHours: 1,
       })
     ).rejects.toThrow("reset-password requires");
   });
@@ -225,7 +226,7 @@ describe("account and invitation templates on the shared layout", () => {
       projectName: "Barrels Grenada",
       resetLink: "javascript:alert(1)",
       username: "jane@example.test",
-      validHours: 48,
+      validHours: 1,
     });
     expect(html).not.toContain("javascript:");
   });
@@ -595,5 +596,63 @@ describe("letter template validation and links", () => {
       expect(html).not.toContain("Manage preferences");
       expect(html).not.toContain(`href="${url}"`);
     }
+  });
+});
+
+describe("cap-alert template", () => {
+  const cancellation = {
+    alertLink: "https://weather.example.test/alerts/x",
+    areas: "Grenada",
+    capLink: "https://api.example.test/api/cap/x.xml",
+    certainty: "Likely",
+    event: "Flooding is over",
+    headline: "Flood warning lifted",
+    instruction: "You can go home.",
+    label: "Weather alert cancelled",
+    listName: "GMS weather alerts",
+    projectName: "Barrels Grenada",
+    reason: "The rain has moved away",
+    severity: "Minor",
+    unsubscribeLink: base.unsubscribeLink,
+    urgency: "Past",
+  };
+
+  it("says that there are other parts only when there are", async () => {
+    const more =
+      "Other parts have their own area, level or time. Read the full warning.";
+    const several = await renderTemplate("cap-alert", {
+      ...cancellation,
+      otherParts: more,
+    });
+    expect(several.html).toContain(more);
+    const one = await renderTemplate("cap-alert", cancellation);
+    expect(one.html).not.toContain("Other parts");
+  });
+
+  it("keeps the reason of a cancellation apart from what to do now", async () => {
+    const { html } = await renderTemplate("cap-alert", cancellation);
+    expect(html).toContain(
+      "<strong>Reason:</strong> <!-- -->The rain has moved away"
+    );
+    expect(html).toContain(
+      "<strong>What to do:</strong> <!-- -->You can go home."
+    );
+  });
+
+  it("gives advice with the time in which it counts", async () => {
+    const { html } = await renderTemplate("cap-alert", {
+      ...cancellation,
+      advice: "What the message said to do",
+    });
+    expect(html).toContain("<strong>What the message said to do:</strong>");
+    expect(html).not.toContain("What to do");
+  });
+
+  it("has no reason line for a warning", async () => {
+    const { html } = await renderTemplate("cap-alert", {
+      ...cancellation,
+      reason: null,
+    });
+    expect(html).not.toContain("Reason:");
   });
 });

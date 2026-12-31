@@ -1,14 +1,17 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { JanitorApp } from "@/components/janitor-app";
+import { keepLabelFromPath, takePendingLabel } from "@/lib/pending-label";
 import { FRESH_SIGN_IN_KEY, SESSION_STORAGE_KEY } from "@/lib/session";
 import { countCalls, json, loginBody, routeFetch } from "@/test/janitor-fetch";
 
@@ -27,8 +30,12 @@ const RE_HAS_CODE = /code=/u;
 
 // Cleaners never read an issue number; those stay in code comments.
 const RE_ISSUE_NUMBER = /#\d/u;
-const RE_ASK_YOUR_SUPERVISOR = /Ask your supervisor/u;
+const RE_ASK_YOUR_SUPERVISOR = /Ask to join, and your supervisor/u;
 const RE_NOT_CONNECTED = /not connected to its service/u;
+const RE_SECOND_SIGNED_IN = /Second Cleaner signed in on this phone/u;
+const RE_WAITING_OF_FIRST = /1 waiting to send for Test Cleaner/u;
+const RE_TWO_OF_FIRST = /2 waiting to send for Test Cleaner/u;
+const RE_WAITING_OF_SECOND = /Signing Second Cleaner out deletes it/u;
 const RE_SESSION_ENDED = /session has ended/u;
 
 /** A sign-in attempt waiting for its return, as startSignIn leaves it. */
@@ -48,6 +55,9 @@ function comeBackWith(query: string) {
 }
 
 beforeEach(() => {
+  window.dispatchEvent(
+    new PageTransitionEvent("pageshow", { persisted: true })
+  );
   env.API_URL = "https://api.example.test";
   window.sessionStorage.clear();
   window.localStorage.clear();
@@ -188,8 +198,8 @@ describe("Janitor sign-in at auth.barrels.gd", () => {
 
     it("cannot replace the session of a cleaner who is already signed in", async () => {
       window.localStorage.setItem(SESSION_STORAGE_KEY, "s-3");
-      const attempt = pendingAttempt();
-      comeBackWith(`?code=attacker-code-0123456789&state=${attempt.state}`);
+      pendingAttempt();
+      comeBackWith("?code=attacker-code-0123456789&state=attackers-state-0123");
       const spy = routeFetch({
         [REFRESH]: () => json(200, loginBody({ sessionToken: "s-4" })),
       });
@@ -299,7 +309,12 @@ describe("Janitor Me", () => {
       [REFRESH]: () => json(200, loginBody({ sessionToken: "s-2" })),
       [LOGOUT]: () => new Response(null, { status: 204 }),
     });
-    const navigate = vi.fn();
+    const go = vi
+      .spyOn(window.history, "go")
+      .mockImplementation(() => undefined);
+    const navigate = vi.fn((_url: string) => {
+      go.mockClear();
+    });
     render(<JanitorApp navigate={navigate} />);
 
     const meTab = await screen.findByRole("button", { name: "Me" });
@@ -325,11 +340,14 @@ describe("Janitor Me", () => {
     expect(screen.queryByRole("region", { name: "Payslips" })).toBeNull();
     expect(document.body.textContent).not.toMatch(RE_ISSUE_NUMBER);
 
+    await waitFor(() => expect(window.history.state?.pwaStep).toBe(1));
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
 
     // Online, Sign out goes on to auth.barrels.gd, which can end the Barrels
     // account session on this phone too.
     await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
+    await new Promise<void>((resolve) => setTimeout(resolve));
+    expect(go).not.toHaveBeenCalled();
     const url = new URL(navigate.mock.calls[0]?.[0] as string);
     expect(url.origin).toBe("https://auth.example.test");
     expect(url.pathname).toBe("/signed-out");
@@ -341,7 +359,7 @@ describe("Janitor Me", () => {
   });
 
   it("asks auth for a fresh credential (prompt=login) after an offline Sign out, until the next sign-in lands", async () => {
-    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
     routeFetch({
       [REFRESH]: () => json(200, loginBody({ sessionToken: "s-2" })),
@@ -351,9 +369,13 @@ describe("Janitor Me", () => {
     render(<JanitorApp navigate={navigate} />);
     fireEvent.click(await screen.findByRole("button", { name: "Me" }));
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Sign in with Barrels" })
-    );
+    const signIn = await screen.findByRole("button", {
+      name: "Sign in with Barrels",
+    });
+    onLine.mockReturnValue(true);
+    window.dispatchEvent(new Event("online"));
+    await waitFor(() => expect(signIn).toBeEnabled());
+    fireEvent.click(signIn);
     await waitFor(() => expect(navigate).toHaveBeenCalledTimes(1));
     const url = new URL(navigate.mock.calls[0]?.[0] as string);
     expect(url.searchParams.get("prompt")).toBe("login");
@@ -384,6 +406,149 @@ describe("Janitor Me", () => {
     expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
   });
 
+  describe("when a renewal answers for somebody else", () => {
+    const first = loginBody({ accessExpiresInMs: 1000, sessionToken: "s-2" });
+    const second = loginBody({ sessionToken: "s-4" });
+    const SECOND_ID = "11111111-1f2a-4b3c-8d4e-5f6a7b8c9d0e";
+    const KEPT = `janitor.work.${first.user.id}`;
+
+    /** The first person's window, with one scan waiting and a label just opened. */
+    function open(beforeSecond: () => void = () => undefined) {
+      window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
+      const storedAt = new Date().toISOString();
+      const job = {
+        key: "k",
+        kind: "scan",
+        ownerId: first.user.id,
+        payload: { qrToken: "v1.a7.sig", type: "scan" },
+        status: "pending",
+        storedAt,
+      };
+      window.localStorage.setItem(KEPT, JSON.stringify([job]));
+      keepLabelFromPath("/a/v1.a7.sig");
+      const user = {
+        ...second.user,
+        full_name: "Second Cleaner",
+        id: SECOND_ID,
+      };
+      // The third answer is for a second window.
+      const logins = [first, { ...second, user }, { ...second, user }];
+      const spy = routeFetch({
+        [LOGOUT]: () => new Response(null, { status: 204 }),
+        [REFRESH]: () => {
+          if (logins.length === 2) {
+            beforeSecond();
+          }
+          return json(200, logins.shift());
+        },
+      });
+      const navigate = vi.fn();
+      render(<JanitorApp navigate={navigate} />);
+      return { navigate, spy };
+    }
+
+    it("closes the first person's screens and says what going on deletes", async () => {
+      open();
+      expect(await screen.findByText(RE_SECOND_SIGNED_IN)).toBeInTheDocument();
+      expect(screen.getByText(RE_WAITING_OF_FIRST)).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "Today" })).toBeNull();
+      expect(screen.queryByRole("navigation")).toBeNull();
+      expect(takePendingLabel()).toBeNull();
+      fireEvent.click(
+        screen.getByRole("button", { name: "Go on as Second Cleaner" })
+      );
+      fireEvent.click(await screen.findByRole("button", { name: "Me" }));
+      expect(await screen.findByText("Second Cleaner")).toBeInTheDocument();
+      expect(window.localStorage.getItem(KEPT)).toBeNull();
+    });
+
+    it("keeps the first person's work while the other one's own window hears of the sign-out", async () => {
+      const { navigate } = open();
+      const signOut = await screen.findByRole("button", {
+        name: "Sign Second Cleaner out",
+      });
+      const kept = window.localStorage.getItem(KEPT) ?? "";
+      const other = render(<JanitorApp navigate={vi.fn()} />);
+      const theirs = within(other.container);
+      expect(
+        await theirs.findByRole("heading", { name: "Today" })
+      ).toBeInTheDocument();
+      // Made in the first window after the second person had come in.
+      window.localStorage.setItem(KEPT, kept);
+      fireEvent.click(signOut);
+      await waitFor(() => expect(navigate).toHaveBeenCalled());
+      // jsdom has one window; a browser tells the others of the removed token.
+      act(() => {
+        window.dispatchEvent(
+          new StorageEvent("storage", { key: SESSION_STORAGE_KEY })
+        );
+      });
+      expect(
+        await theirs.findByRole("heading", { name: "Sign in to Janitor" })
+      ).toBeInTheDocument();
+      expect(window.localStorage.getItem(KEPT)).toBe(kept);
+    });
+
+    it("asks again when work came in after the screen had said how much", async () => {
+      const theirs = `janitor.work.${SECOND_ID}`;
+      const { navigate, spy } = open();
+      const button = await screen.findByRole("button", {
+        name: "Sign Second Cleaner out",
+      });
+      expect(screen.queryByText(RE_WAITING_OF_SECOND)).toBeNull();
+      // Reported in the second person's own window, after this screen was up.
+      const [job] = JSON.parse(window.localStorage.getItem(KEPT) ?? "[]");
+      window.localStorage.setItem(
+        theirs,
+        JSON.stringify([{ ...job, key: "later", ownerId: SECOND_ID }])
+      );
+      fireEvent.click(button);
+      expect(await screen.findByText(RE_WAITING_OF_SECOND)).toBeInTheDocument();
+      expect(countCalls(spy, LOGOUT)).toBe(0);
+      expect(window.localStorage.getItem(theirs)).toContain("later");
+      fireEvent.click(button);
+      await waitFor(() => expect(navigate).toHaveBeenCalled());
+      expect(window.localStorage.getItem(theirs)).toBeNull();
+    });
+
+    it("asks again before going on deletes more than it said", async () => {
+      open();
+      const button = await screen.findByRole("button", {
+        name: "Go on as Second Cleaner",
+      });
+      const [job] = JSON.parse(window.localStorage.getItem(KEPT) ?? "[]");
+      window.localStorage.setItem(
+        KEPT,
+        JSON.stringify([job, { ...job, key: "later" }])
+      );
+      fireEvent.click(button);
+      expect(await screen.findByText(RE_TWO_OF_FIRST)).toBeInTheDocument();
+      expect(window.localStorage.getItem(KEPT)).toContain("later");
+      fireEvent.click(button);
+      await waitFor(() => expect(window.localStorage.getItem(KEPT)).toBeNull());
+    });
+
+    it("says what signing the other one out deletes, and deletes only that", async () => {
+      const theirs = `janitor.work.${SECOND_ID}`;
+      const { navigate, spy } = open(() => {
+        const [job] = JSON.parse(window.localStorage.getItem(KEPT) ?? "[]");
+        window.localStorage.setItem(
+          theirs,
+          JSON.stringify([{ ...job, ownerId: SECOND_ID }])
+        );
+      });
+      expect(await screen.findByText(RE_WAITING_OF_SECOND)).toBeInTheDocument();
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Sign Second Cleaner out" })
+      );
+      await waitFor(() => expect(navigate).toHaveBeenCalled());
+      expect(countCalls(spy, LOGOUT)).toBe(1);
+      expect(window.localStorage.getItem(SESSION_STORAGE_KEY)).toBeNull();
+      expect(window.localStorage.getItem(theirs)).toBeNull();
+      expect(window.localStorage.getItem(KEPT)).toContain("v1.a7.sig");
+    });
+  });
+
   it("offers a retry when there is no signal while resuming", async () => {
     window.localStorage.setItem(SESSION_STORAGE_KEY, "s-1");
     let offline = true;
@@ -395,7 +560,9 @@ describe("Janitor Me", () => {
     });
     render(<JanitorApp />);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("No connection");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "No answer from Barrels"
+    );
     offline = false;
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
 

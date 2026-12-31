@@ -3,7 +3,7 @@ import type { ClimateDailyResponse } from "@barrelsgd/api-client";
 import { climateDailyResponseSchema } from "@barrelsgd/api-client";
 import { cache } from "react";
 import { endpoint } from "@/lib/products";
-import { reportError } from "@/lib/report-error";
+import { reportReadError } from "@/lib/report-read-error";
 
 /** The point the public pages use: St George's, the capital. */
 export const CLIMATE_POINT = "st-georges";
@@ -32,13 +32,13 @@ export const fetchClimateDaily = cache(async function fetchClimateDaily(
       // page view must not call the API (60 a minute per visitor, #4222).
       next: { revalidate: CLIMATE_REVALIDATE_SECONDS },
       credentials: "omit",
-      redirect: "error",
+      redirect: "manual",
       signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) return { status: "unavailable" };
     const parsed = climateDailyResponseSchema.safeParse(await response.json());
     if (!parsed.success) {
-      reportError(parsed.error, "gms-climate-daily-contract");
+      reportReadError(parsed.error, "gms-climate-daily-contract");
       return { status: "unavailable" };
     }
     const data = parsed.data as ClimateDailyResponse;
@@ -47,7 +47,7 @@ export const fetchClimateDaily = cache(async function fetchClimateDaily(
     }
     return { status: "ok", data };
   } catch (error) {
-    reportError(error, "gms-climate-daily");
+    reportReadError(error, "gms-climate-daily");
     return { status: "unavailable" };
   }
 });

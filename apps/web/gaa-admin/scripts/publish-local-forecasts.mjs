@@ -6,6 +6,20 @@ import {
   localDateTime,
 } from "../../../../packages/gms/src/products.ts";
 
+const TIDE_FIELD = /tide\d/iu;
+
+/**
+ * An empty product without its tide fields: these reports carry the tides as typed text,
+ * and with empty tide fields beside it the API empties that text.
+ */
+function emptyReport(kind, date) {
+  return Object.fromEntries(
+    Object.entries(emptyProduct(kind, date)).filter(
+      ([key]) => !TIDE_FIELD.test(key)
+    )
+  );
+}
+
 /** Historical September 10 reports, redated for LOCAL testing, with a synthetic fourth day. */
 export function localForecasts(date) {
   const common = {
@@ -21,7 +35,7 @@ export function localForecasts(date) {
     {
       kind: "morning",
       values: {
-        ...emptyProduct("morning", date),
+        ...emptyReport("morning", date),
         ...common,
         forecaster:
           "LOCAL TEST — adapted from Nicole Jones’s 10 September report",
@@ -36,7 +50,7 @@ export function localForecasts(date) {
     {
       kind: "midday",
       values: {
-        ...emptyProduct("midday", date),
+        ...emptyReport("midday", date),
         ...common,
         forecaster:
           "LOCAL TEST — adapted from Nicole Jones’s 10 September report",
@@ -52,7 +66,7 @@ export function localForecasts(date) {
     {
       kind: "evening",
       values: {
-        ...emptyProduct("evening", date),
+        ...emptyReport("evening", date),
         forecaster:
           "LOCAL TEST — adapted from an Example Forecaster’s 10 September report; fourth day invented",
         summary:

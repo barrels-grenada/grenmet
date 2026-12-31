@@ -3,6 +3,8 @@
  * Do not edit manually.
  */
 
+import type { BudgetStep } from "./BudgetStep.js";
+
 /**
  * @description UI hint: the API still enforces every permission.
  */
@@ -13,4 +15,28 @@ export type StoresAccessPublic = {
   can_request: boolean;
   can_approve: boolean;
   can_manage: boolean;
+  /**
+   * @default false
+   */
+  can_read_budget_requests?: boolean;
+  /**
+   * @default false
+   */
+  can_write_budget_requests?: boolean;
+  /**
+   * @description Approval steps of a budget request the caller may sign for at least one department
+   */
+  budget_steps_held?: BudgetStep[];
+  /**
+   * @default false
+   */
+  is_budget_deputy?: boolean;
+  /**
+   * @default false
+   */
+  can_receive_budget_requests?: boolean;
+  /**
+   * @default false
+   */
+  can_manage_budget_deputy?: boolean;
 };

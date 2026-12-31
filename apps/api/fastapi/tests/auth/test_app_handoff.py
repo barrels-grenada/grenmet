@@ -4,16 +4,16 @@ import secrets
 from dataclasses import replace
 from datetime import timedelta
 
-import jwt
 import pytest
 from pydantic import SecretStr
 from sqlalchemy import select
 
 from src.auth import app_service, apps, service
 from src.auth.config import auth_settings
-from src.auth.models import User
+from src.auth.models import Session, User
 from src.auth.modern_models import AuthChallenge
-from src.auth.utils import ALGORITHM, get_password_hash
+from src.auth.utils import decode_access_token, get_password_hash
+from src.config import settings
 from src.utils.datetime import utc_now
 from tests.factories import make_department, make_employee
 
@@ -97,11 +97,7 @@ async def test_join_once_then_handoff_creates_an_app_session(
     session_body = redeemed.json()
     assert session_body["session"]["app_name"] == "events"
     assert session_body["session_token"] != secret
-    claims = jwt.decode(
-        session_body["access_token"],
-        auth_settings.SECRET_KEY.get_secret_value(),
-        algorithms=[ALGORITHM],
-    )
+    claims = decode_access_token(session_body["access_token"])
     assert claims["app"] == "events"
 
     # Already a member: later handoffs need no join.
@@ -250,11 +246,7 @@ async def test_staff_apps_get_staff_tokens_and_cookie_access(
     assert redeemed.status_code == 200, redeemed.text
     body = redeemed.json()
     assert body["session"]["app_name"] == "gaa-admin"
-    claims = jwt.decode(
-        body["access_token"],
-        auth_settings.SECRET_KEY.get_secret_value(),
-        algorithms=[ALGORITHM],
-    )
+    claims = decode_access_token(body["access_token"])
     assert "app" not in claims
     me = await async_client.get(
         "/api/v1/auth/users/me",
@@ -267,11 +259,7 @@ async def test_staff_apps_get_staff_tokens_and_cookie_access(
         "/api/v1/auth/sessions/access-token",
         json={"session_token": body["session_token"]},
     )
-    assert "app" not in jwt.decode(
-        exchanged.json()["access_token"],
-        auth_settings.SECRET_KEY.get_secret_value(),
-        algorithms=[ALGORITHM],
-    )
+    assert "app" not in decode_access_token(exchanged.json()["access_token"])
     async_client.cookies.set(
         auth_settings.BROWSER_SESSION_COOKIE_NAME, body["session_token"]
     )
@@ -362,11 +350,7 @@ async def test_barrels_admin_signs_in_superusers_with_staff_tokens(
     assert redeemed.status_code == 200, redeemed.text
     body = redeemed.json()
     assert body["session"]["app_name"] == "barrels-admin"
-    claims = jwt.decode(
-        body["access_token"],
-        auth_settings.SECRET_KEY.get_secret_value(),
-        algorithms=[ALGORITHM],
-    )
+    claims = decode_access_token(body["access_token"])
     assert "app" not in claims
 
     # Demoting the account ends the session on its next exchange.
@@ -405,11 +389,7 @@ async def test_cap_desk_signs_in_approved_staff_with_staff_tokens(
     assert redeemed.status_code == 200, redeemed.text
     body = redeemed.json()
     assert body["session"]["app_name"] == "cap"
-    claims = jwt.decode(
-        body["access_token"],
-        auth_settings.SECRET_KEY.get_secret_value(),
-        algorithms=[ALGORITHM],
-    )
+    claims = decode_access_token(body["access_token"])
     assert "app" not in claims
     assert apps.get_app("cap").callback_url.endswith("/auth/callback")
 
@@ -486,11 +466,7 @@ async def test_hr_signs_in_approved_gaa_staff_with_staff_tokens(
     assert redeemed.status_code == 200, redeemed.text
     body = redeemed.json()
     assert body["session"]["app_name"] == "hr"
-    claims = jwt.decode(
-        body["access_token"],
-        auth_settings.SECRET_KEY.get_secret_value(),
-        algorithms=[ALGORITHM],
-    )
+    claims = decode_access_token(body["access_token"])
     assert "app" not in claims
     response = await async_client.get(
         "/api/v1/hr/me/organisations",
@@ -515,7 +491,7 @@ async def test_a_staff_tool_refuses_a_handoff_from_an_old_sign_in(
     """ADR-0086 decision f: staff tools check auth_time, not just a live session."""
     _ = seeded
     secret = await _account_session(db_async)
-    await _age_sign_in(db_async, secret, minutes=11)
+    await _age_sign_in(db_async, secret, minutes=61)
 
     started = await _start(async_client, secret, _state(), base=ADMIN)
 
@@ -527,7 +503,7 @@ async def test_a_staff_tool_refuses_a_handoff_from_an_old_sign_in(
 async def test_a_staff_tool_accepts_a_recent_sign_in(async_client, db_async, seeded):
     _ = seeded
     secret = await _account_session(db_async)
-    await _age_sign_in(db_async, secret, minutes=9)
+    await _age_sign_in(db_async, secret, minutes=59)
 
     started = await _start(async_client, secret, _state(), base=ADMIN)
 
@@ -542,10 +518,10 @@ async def test_a_staff_tool_rechecks_auth_time_when_the_code_is_redeemed(
     sign-in was already too old when it is redeemed (beyond the one-minute code)."""
     _ = seeded
     secret = await _account_session(db_async)
-    await _age_sign_in(db_async, secret, minutes=9)
+    await _age_sign_in(db_async, secret, minutes=59)
     state = _state()
     code = (await _start(async_client, secret, state, base=ADMIN)).json()["code"]
-    await _age_sign_in(db_async, secret, minutes=12)
+    await _age_sign_in(db_async, secret, minutes=62)
 
     redeemed = await _redeem(async_client, code, state, base=ADMIN)
 
@@ -566,10 +542,90 @@ async def test_everyday_apps_do_not_ask_for_a_fresh_sign_in(
     assert started.status_code == 200, started.text
 
 
-def test_the_scanner_and_every_staff_app_carry_the_step_up_window():
+def test_the_scanner_asks_for_ten_minutes_and_a_staff_app_for_a_work_session():
     assert apps.get_app("ticketing").fresh_login_seconds == apps.FRESH_LOGIN_SECONDS
     for app in apps.registered_apps():
         if app.scope == "staff":
-            assert app.fresh_login_seconds == apps.FRESH_LOGIN_SECONDS, app.key
+            assert app.fresh_login_seconds == 12 * 3600, app.key
     for key in ("events", "salesbus", "janitor", "shopkeeper"):
         assert apps.get_app(key).fresh_login_seconds is None, key
+
+
+# --- The address on the session record of an app that runs on Workers ----------
+
+WEB_SECRET = "w" * 40
+
+
+async def _recorded_address(async_client, db_async, monkeypatch, headers) -> str | None:
+    """Redeem a code as the HR web server would and read the session it made."""
+    monkeypatch.setattr(settings, "TRUSTED_WEB_SECRET", WEB_SECRET)
+    state = _state()
+    started = await _start(
+        async_client, await _account_session(db_async), state, base=HR
+    )
+    assert started.status_code == 200, started.text
+    redeemed = await async_client.post(
+        f"{HR}/handoff/redeem",
+        json={
+            "code": started.json()["code"],
+            "state": state,
+            "client_secret": CLIENT_SECRET,
+        },
+        headers=headers,
+    )
+    assert redeemed.status_code == 200, redeemed.text
+    return (
+        await db_async.execute(
+            select(Session.ip_address).where(Session.app_name == "hr")
+        )
+    ).scalar_one()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("visitor", ["203.0.113.7", "2001:db8::7"])
+async def test_redeem_records_the_visitor_the_web_server_names(
+    async_client, db_async, seeded, monkeypatch, visitor
+):
+    _ = seeded
+    headers = {"X-Visitor-IP": visitor, "X-Visitor-Secret": WEB_SECRET}
+    recorded = await _recorded_address(async_client, db_async, monkeypatch, headers)
+    assert recorded == visitor
+
+
+@pytest.mark.asyncio
+async def test_a_token_exchange_keeps_the_visitor(
+    async_client, db_async, seeded, monkeypatch
+):
+    """Every page of a web app exchanges the session, which writes the address again."""
+    _ = seeded
+    monkeypatch.setattr(settings, "TRUSTED_WEB_SECRET", WEB_SECRET)
+    secret = await _account_session(db_async)
+    visitor = {"X-Visitor-IP": "203.0.113.7", "X-Visitor-Secret": WEB_SECRET}
+    for headers, expected in ((visitor, "203.0.113.7"), ({}, "127.0.0.1")):
+        exchanged = await async_client.post(
+            "/api/v1/auth/sessions/access-token",
+            json={"session_token": secret},
+            headers=headers,
+        )
+        assert exchanged.status_code == 200, exchanged.text
+        recorded = await db_async.execute(
+            select(Session.ip_address).execution_options(populate_existing=True)
+        )
+        assert recorded.scalar_one() == expected
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {"X-Visitor-IP": "203.0.113.7"},
+        {"X-Visitor-IP": "203.0.113.7", "X-Visitor-Secret": "x" * 40},
+        {"X-Visitor-IP": "not-an-address", "X-Visitor-Secret": WEB_SECRET},
+    ],
+)
+async def test_redeem_records_the_connection_without_a_valid_pair(
+    async_client, db_async, seeded, monkeypatch, headers
+):
+    _ = seeded
+    recorded = await _recorded_address(async_client, db_async, monkeypatch, headers)
+    assert recorded == "127.0.0.1"

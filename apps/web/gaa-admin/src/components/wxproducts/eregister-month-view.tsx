@@ -19,8 +19,10 @@ import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
+import { useAccountClient } from "@/lib/page-account-client";
+import { reportError } from "@/lib/report-error";
 import { useEregisterCan } from "./eregister-access";
 import type {
   Filters,
@@ -71,6 +73,14 @@ interface Loaded {
   complete: boolean;
   rows: Observation[];
 }
+
+interface MonthResult {
+  month: string;
+  refreshFailed?: boolean;
+  value: Loaded | LoadState;
+}
+
+const EMPTY_OBSERVATIONS: Observation[] = [];
 
 /** Every SYNOP row of the month, all pages. */
 async function loadMonth(month: string): Promise<Loaded | LoadState> {
@@ -310,6 +320,7 @@ function DayReview({
   /** The records and versions on screen; the server skips any saved since. */
   seen: { id: string; updated_at: string }[];
 }) {
+  const client = useAccountClient();
   const [outcome, setOutcome] = useState<"reviewed" | "query">("reviewed");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -327,9 +338,20 @@ function DayReview({
         seen,
         station_id: STATION_ID,
       },
+      client,
       throwOnError: false,
+    }).catch((caught: unknown) => {
+      // Without a connection the call rejects, whatever throwOnError says.
+      reportError(caught, "eregister-review-day");
+      return null;
     });
     setBusy(false);
+    if (result === null) {
+      setMessage(
+        "No answer arrived, so it is not certain that the day was reviewed. Try again: records already reviewed are left alone."
+      );
+      return;
+    }
     if (result.response?.status === 403) {
       setMessage("Your account cannot review the register.");
       return;
@@ -412,51 +434,61 @@ function DayReview({
   );
 }
 
+/** The table has nothing in it to focus: this stop lets the arrow keys scroll it. */
+const SCROLL_AREA = {
+  "aria-label": "Hourly register scroll area",
+  role: "region",
+  tabIndex: 0,
+};
+
 export function MonthWorkbook({ month, day, filters }: MonthViewProps) {
   const router = useRouter();
   const can = useEregisterCan();
-  const [state, setState] = useState<LoadState>("loading");
-  const [observations, setObservations] = useState<Observation[]>([]);
-  const [complete, setComplete] = useState(true);
-  const [refreshFailed, setRefreshFailed] = useState(false);
+  const [result, setResult] = useState<MonthResult | null>(null);
+  const activeMonth = useRef<{ month: string; read: () => void }>(null);
 
   useEffect(() => {
-    let active = true;
-    setState("loading");
-    loadMonth(month)
-      .then((result) => {
-        if (!active) return;
-        if (typeof result === "string") {
-          setState(result);
-          return;
-        }
-        setObservations(result.rows);
-        setComplete(result.complete);
-        setState("ready");
-      })
-      .catch(() => {
-        if (active) setState("unavailable");
-      });
+    let newestRequest = 0;
+    function read() {
+      const request = ++newestRequest;
+      loadMonth(month)
+        .catch((): LoadState => "unavailable")
+        .then((value) => {
+          if (request !== newestRequest) return;
+          setResult((previous) => {
+            if (
+              typeof value === "string" &&
+              previous?.month === month &&
+              typeof previous.value !== "string"
+            ) {
+              return { ...previous, refreshFailed: true };
+            }
+            return { month, value };
+          });
+        });
+    }
+
+    activeMonth.current = { month, read };
+    setResult(null);
+    read();
     return () => {
-      active = false;
+      newestRequest++;
+      activeMonth.current = null;
     };
   }, [month]);
 
-  /** Re-read the month after a day review; a failure keeps the grid on screen. */
-  function refresh() {
-    setRefreshFailed(false);
-    loadMonth(month)
-      .then((result) => {
-        if (typeof result === "string") {
-          setRefreshFailed(true);
-          return;
-        }
-        setObservations(result.rows);
-        setComplete(result.complete);
-      })
-      .catch(() => setRefreshFailed(true));
+  function refreshAfterReview() {
+    // This callback retains the month in which the operator saved the review.
+    const selected = activeMonth.current;
+    if (selected?.month === month) selected.read();
   }
 
+  const current = result?.month === month ? result : null;
+  const value = current?.value ?? "loading";
+  const state = typeof value === "string" ? value : "ready";
+  const observations =
+    typeof value === "string" ? EMPTY_OBSERVATIONS : value.rows;
+  const complete = typeof value === "string" || value.complete;
   const allRows = useMemo(
     () => monthRows(month, observations),
     [month, observations]
@@ -656,7 +688,7 @@ export function MonthWorkbook({ month, day, filters }: MonthViewProps) {
           some hours below may show as not recorded when they were.
         </p>
       ) : null}
-      {refreshFailed ? (
+      {current?.refreshFailed ? (
         <p className="rounded-lg border px-4 py-3 text-sm" role="alert">
           The review was saved, but the list could not refresh. Reload the page
           to see the new review states.
@@ -682,7 +714,8 @@ export function MonthWorkbook({ month, day, filters }: MonthViewProps) {
           {day && isDay(day, month) && can("eregister.days.review") ? (
             <DayReview
               day={day}
-              onDone={refresh}
+              key={day}
+              onDone={refreshAfterReview}
               seen={scoped.flatMap((row) =>
                 row.observation
                   ? [
@@ -701,7 +734,10 @@ export function MonthWorkbook({ month, day, filters }: MonthViewProps) {
               No hours match these filters.
             </p>
           ) : (
-            <div className="max-h-[70vh] overflow-auto rounded-lg border">
+            <div
+              className="focus-visible:ring-ring/50 max-h-[70vh] overflow-auto rounded-lg border outline-none focus-visible:ring-3"
+              {...SCROLL_AREA}
+            >
               <table className="text-body-sm w-max border-collapse">
                 <caption className="sr-only">
                   Hourly register for {day ? dayLabel(day) : monthLabel(month)}

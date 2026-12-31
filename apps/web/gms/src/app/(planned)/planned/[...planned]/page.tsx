@@ -4,7 +4,12 @@ import { PageHeader } from "@/components/page-header";
 import { LinkList } from "@/components/pages/link-list";
 import { PageSection } from "@/components/pages/page-section";
 import { PlaceholderNotice } from "@/components/pages/placeholder-notice";
-import { plannedPage, plannedPaths, sectionLinks } from "@/lib/nav-sections";
+import {
+  isComing,
+  plannedPage,
+  plannedPaths,
+  sectionLinks,
+} from "@/lib/nav-sections";
 
 /**
  * Pages the navigation promises but that are not built yet (links marked
@@ -51,7 +56,7 @@ export default async function PlannedPage({ params }: { params: Params }) {
   }
   const { link, section } = page;
   const related = sectionLinks(section)
-    .filter((entry) => !entry.planned)
+    .filter((entry) => !isComing(entry))
     .slice(0, 6);
 
   return (

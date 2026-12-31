@@ -12,6 +12,7 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { casesChangeCaseStatus } from "../clients/casesChangeCaseStatus.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { CaseConflictPublic } from "../models/CaseConflictPublic.js";
 import type { CaseDetail } from "../models/CaseDetail.js";
 import type { CaseStatusChange } from "../models/CaseStatusChange.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -47,7 +48,7 @@ export function casesChangeCaseStatusMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesChangeCaseStatusOptions,
@@ -68,7 +69,7 @@ export function casesChangeCaseStatusMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/cases/org/{programme}/cases/{case_id}/status`
- * @description Reported, assessing, investigating, actions, monitoring, closed. Closing and reopening need the close key. A case closes only when every corrective action is verified and its latest residual risk is acceptable, or tolerable and accepted; an intolerable risk blocks closing. `no_risk` with a `reason` closes a report in which no hazard was found.
+ * @description Reported, assessing, investigating, actions, monitoring, closed. Closing and reopening need the close key. A case closes only when every corrective action is verified and its latest residual risk is acceptable, or tolerable and accepted; an intolerable risk blocks closing. `no_risk` with a `reason` closes a report in which no hazard was found. `expected_latest_id` refuses (409) when another assessment is the newest by now.
  * @summary Move a case to another stage
  */
 export function useCasesChangeCaseStatus<TContext>(
@@ -80,7 +81,7 @@ export function useCasesChangeCaseStatus<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ApiError
+        | CaseConflictPublic
         | ValidationErrorResponse
       >,
       CasesChangeCaseStatusOptions,
@@ -114,7 +115,7 @@ export function useCasesChangeCaseStatus<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesChangeCaseStatusOptions,
@@ -128,7 +129,7 @@ export function useCasesChangeCaseStatus<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesChangeCaseStatusOptions,
@@ -147,7 +148,7 @@ export function useCasesChangeCaseStatus<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesChangeCaseStatusOptions,

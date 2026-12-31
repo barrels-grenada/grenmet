@@ -10,6 +10,7 @@ from cryptography.fernet import Fernet
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import recipients
 from src.audit.models import AuditEntry
 from src.auth import app_service, service, totp
 from src.auth.assignments import create_user_role_assignment
@@ -22,6 +23,7 @@ from src.auth.email_verification import (
 )
 from src.auth.models import Role, User
 from src.auth.schemas import UserRoleAssignmentCreate
+from src.email_config import email_settings
 from src.organisations.models import (
     Invitation,
     Membership,
@@ -219,6 +221,33 @@ async def test_admin_activate_needs_a_real_reason(
         assert r.status_code == 422
 
 
+@pytest.mark.usefixtures("production_delivery")
+async def test_a_verification_mail_that_is_held_is_told_to_the_administrator(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(recipients.settings, "ENVIRONMENT", "staging")
+    monkeypatch.setattr(email_settings, "NON_PRODUCTION_RECIPIENTS", "")
+    admin, target = await _mfa_superuser(db_async), await _unverified(db_async)
+    r = await async_client.post(
+        f"{ONBOARDING}/{target.id}/resend-verification",
+        headers=_h(admin),
+        json=REASON,
+    )
+    assert r.status_code == 200, r.text
+    assert r.json() == {
+        "delivered": False,
+        "message": (
+            "Held: test environment. The link was not sent: this address is not on "
+            "the list of testers."
+        ),
+    }
+    (entry,) = await _entries(db_async, "account_activation", str(target.id))
+    assert entry.action == "resend_failed"
+
+
+@pytest.mark.usefixtures("production_delivery")
 async def test_resend_verification_reports_failed_delivery_and_audits(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,

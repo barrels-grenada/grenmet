@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { APP_NAME } from "./app-name";
 
 interface ManifestIcon {
   readonly purpose?: string;
@@ -16,6 +17,8 @@ const publicDir = path.resolve(import.meta.dirname, "../public");
 const manifest = (): {
   display: string;
   icons?: ManifestIcon[];
+  name: string;
+  short_name: string;
   start_url: string;
 } =>
   JSON.parse(
@@ -29,6 +32,17 @@ describe("manifest", () => {
   });
 
   const data = manifest();
+
+  it("has one name on the page, on the home screen and in the app", () => {
+    const page = readFileSync(path.resolve(publicDir, "../index.html"), "utf8");
+    expect(data.name).toBe(APP_NAME);
+    expect(data.short_name).toBe(APP_NAME);
+    expect(page).toContain(`<title>${APP_NAME}</title>`);
+    expect(page).toContain(`content="${APP_NAME}" name="application-name"`);
+    expect(page).toContain(
+      `content="${APP_NAME}" name="apple-mobile-web-app-title"`
+    );
+  });
 
   it("opens full screen from the home screen", () => {
     expect(data.display).toBe("standalone");

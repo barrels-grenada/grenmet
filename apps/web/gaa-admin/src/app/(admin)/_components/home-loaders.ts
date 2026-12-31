@@ -11,9 +11,12 @@ import { getImagesByDateAndSynoptic } from "@/db/wxwatch/queries";
 import { getAuthApiBaseUrl, getAuthApiPrefix } from "@/lib/auth-config";
 import type { CapPublicAlertList } from "@/lib/cap-api";
 import { getLatestActiveAlerts } from "@/lib/cap-api";
+import type { AccountChangedBody } from "@/lib/page-account";
 import { reportError } from "@/lib/report-error";
+import { accountRefusal } from "@/lib/request-guards";
 import {
   exchangeSessionForAccessToken,
+  isAuthApiError,
   readSessionCookie,
 } from "@/lib/server-session";
 import { getTodayUTC } from "@/lib/wxwatch/utils";
@@ -58,44 +61,95 @@ export const loadHr = cache(() =>
 );
 
 const API_PREFIX = /\/api\/v1(?=\/|$)/u;
-// The station filter keeps this to TGPY's own reports; a few rows cover
-// rejected or unreadable ones the filter on state does not already drop.
-const METAR_LOOKUP = 5;
+// The station's newest entries of every kind and state: a METAR may be typed in
+// a SYNOP row, and a correction not yet accepted still hides its original. 100
+// rows are about two days of hourly SYNOPs with their METARs.
+const METAR_LOOKUP = 100;
 const DENIED = new Set([401, 403]);
 
-/** The newest accepted METAR for TGPY from the observation register. The
+/** True for an answer that says the account may not read this. */
+export function isDenied(response: { status: number } | undefined): boolean {
+  return response !== undefined && DENIED.has(response.status);
+}
+
+/** An API client for the person who opened the page, shared by the panels. */
+export const signedInClient = cache(async () => {
+  const sessionToken = await readSessionCookie();
+  if (!sessionToken) {
+    throw new Error("Sign in to view this page");
+  }
+  const session = await exchangeSessionForAccessToken(sessionToken);
+  return clientWith(session.access_token);
+});
+
+const NOT_CHECKED: NotSent = {
+  error:
+    "Nothing was sent, because your account could not be checked. Try again. If it keeps failing, sign in again in another tab first.",
+};
+
+/** Why a write did not go out, and who is signed in when that is the reason. */
+export interface NotSent {
+  error: string;
+  signedIn?: AccountChangedBody["signed_in"];
+}
+
+/**
+ * The client for a server action that puts a name on a record. `account` is the one
+ * the page was opened for. The same exchange gives the token the write goes on with,
+ * so nobody can sign in between this check and the write.
+ */
+export async function clientForAccount(
+  account: string
+): Promise<{ client: ReturnType<typeof clientWith> } | NotSent> {
+  try {
+    const sessionToken = await readSessionCookie();
+    if (!sessionToken) return NOT_CHECKED;
+    const session = await exchangeSessionForAccessToken(sessionToken);
+    const refusal = accountRefusal(account, session.user);
+    if (!refusal) return { client: clientWith(session.access_token) };
+    return "signed_in" in refusal
+      ? { error: refusal.detail, signedIn: refusal.signed_in }
+      : { error: refusal.detail };
+  } catch (error) {
+    // A session that ended is no fault of the site.
+    if (!(isAuthApiError(error) && error.status === 401)) {
+      reportError(error, "dashboard");
+    }
+    return NOT_CHECKED;
+  }
+}
+
+function clientWith(accessToken: string) {
+  const client = createClient({
+    baseURL: getAuthApiBaseUrl(),
+    headers: { Authorization: `Bearer ${accessToken}` },
+    options: { cache: "no-store" },
+  });
+  client.interceptors.request.use((request) => ({
+    ...request,
+    url: request.url.replace(API_PREFIX, getAuthApiPrefix()),
+    signal: AbortSignal.timeout(10_000),
+  }));
+  return client;
+}
+
+/** TGPY's newest register entries, for `pickLatestMetar`. The
  *  register needs an observe, QC or send permission. Without one the API
  *  answers 401/403: that is an expected state, shown as a notice and not
  *  reported, so it does not raise a Sentry event on every refresh. */
 export const loadLatestMetar = cache(
   async (): Promise<Loaded<RegisterObservationRead[]>> => {
     try {
-      const sessionToken = await readSessionCookie();
-      if (!sessionToken) {
-        throw new Error("Sign in to view observations");
-      }
-      const session = await exchangeSessionForAccessToken(sessionToken);
-      const client = createClient({
-        baseURL: getAuthApiBaseUrl(),
-        headers: { Authorization: `Bearer ${session.access_token}` },
-        options: { cache: "no-store" },
-      });
-      client.interceptors.request.use((request) => ({
-        ...request,
-        url: request.url.replace(API_PREFIX, getAuthApiPrefix()),
-        signal: AbortSignal.timeout(10_000),
-      }));
+      const client = await signedInClient();
       const result = await eregisterListRegisterObservations({
         client,
         query: {
-          kind: "METAR",
           limit: METAR_LOOKUP,
-          state: "accepted",
           station_id: TGPY_STATION_ID,
         },
         throwOnError: false,
       });
-      if (result.response && DENIED.has(result.response.status)) {
+      if (isDenied(result.response)) {
         return {
           message: "Your account cannot read the observation register",
           ok: false,

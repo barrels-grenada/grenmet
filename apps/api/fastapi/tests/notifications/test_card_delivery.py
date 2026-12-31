@@ -15,6 +15,8 @@ from src import email_layout as layout
 from src.email_config import email_settings
 from src.notifications import dispatch
 
+pytestmark = pytest.mark.usefixtures("production_delivery")
+
 # A transactional row never reads the session (no suppression lookup).
 NO_SESSION: Any = None
 
@@ -40,7 +42,7 @@ def _row() -> Any:
         html=None,
         template=layout.CARD_TEMPLATE,
         props=layout.to_props(card),
-        status="queued",
+        status="pending",
         sent_at=None,
         last_error=None,
         next_retry_at=None,

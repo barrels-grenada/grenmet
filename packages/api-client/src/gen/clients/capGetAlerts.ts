@@ -35,6 +35,7 @@ export function capGetAlerts<ThrowOnError extends boolean = true>(
       query?: {
         lifecycle_state?: CapLifecycleState | null;
         review_pending?: boolean | null;
+        exclude_cancel?: boolean;
         page?: number;
         size?: number;
       };

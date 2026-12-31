@@ -16,6 +16,8 @@ import { reportError } from "@/lib/report-error";
 import { BalanceImport } from "./balance-import";
 import { DepartmentsManager } from "./departments-manager";
 import { HolidaysManager } from "./holidays-manager";
+import { JobRolesSetup } from "./job-roles-setup";
+import { useJobRolesOn } from "./job-roles-switch";
 import { NotificationSettings } from "./notification-settings";
 import { OrganisationIdentity } from "./organisation-identity";
 import { RosterRulesManager } from "./roster-rules-manager";
@@ -24,13 +26,16 @@ import { StaffSetupManager } from "./staff-setup";
 
 export function HrSetupTabs() {
   const actor = useSessionUser();
+  const jobRoles = useJobRolesOn();
   const accessQuery = useAuthGetEffectiveAccess({
     query: { enabled: !actor.is_superuser },
   });
   const allScopeKeys = accessQuery.data?.all_scope_permission_keys ?? [];
   const globalKeys = accessQuery.data?.global_permission_keys ?? [];
-  const canManageSharedShifts =
-    actor.is_superuser || globalKeys.includes("roster.manage");
+  // Shift types and holidays are shared by every organisation: only a key held
+  // without a scope changes them, and each list has its own.
+  const canChangeShared = (key: string) =>
+    actor.is_superuser || globalKeys.includes(key);
   const scopedKeys = accessQuery.data?.permission_keys ?? [];
   const canEditOrganisationRules =
     actor.is_superuser || allScopeKeys.includes("roster.rules.manage");
@@ -74,6 +79,7 @@ export function HrSetupTabs() {
             {actor.is_superuser && (
               <TabsTrigger value="staff">Staff baseline</TabsTrigger>
             )}
+            {jobRoles && <TabsTrigger value="job-roles">Job roles</TabsTrigger>}
             <TabsTrigger value="shifts">Shift types</TabsTrigger>
             <TabsTrigger value="holidays">Holidays</TabsTrigger>
             <TabsTrigger value="departments">Departments</TabsTrigger>
@@ -90,15 +96,25 @@ export function HrSetupTabs() {
               </div>
             </TabsContent>
           )}
+          {jobRoles && (
+            <TabsContent className="w-full min-w-0" value="job-roles">
+              <JobRolesSetup organisationId={organisationId ?? ""} />
+            </TabsContent>
+          )}
           <TabsContent className="w-full min-w-0" value="shifts">
             <p className="mb-3 text-sm">
               Shared shift definitions. Department rosters determine where each
               shift is used.
             </p>
-            <ShiftTypesManager canManage={canManageSharedShifts} />
+            <ShiftTypesManager
+              canManage={canChangeShared("roster.shift_types.manage")}
+            />
           </TabsContent>
           <TabsContent className="w-full min-w-0" value="holidays">
-            <HolidaysManager canManage={canManageSharedShifts} />
+            <HolidaysManager
+              canManage={canChangeShared("roster.holidays.manage")}
+              canRemove={canChangeShared("roster.holidays.remove")}
+            />
           </TabsContent>
           <TabsContent className="w-full min-w-0" value="departments">
             <DepartmentsManager organisationId={organisationId} />

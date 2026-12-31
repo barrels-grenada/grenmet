@@ -18,7 +18,7 @@
     "type-check": "rm -f next-env.d.ts && rm -rf .next/dev/types && next typegen && content-collections build && tsc --noEmit",
     "test": "content-collections build && vitest run",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage",
+    "test:coverage": "content-collections build && vitest run --coverage",
     "test:e2e": "playwright test"
   },
   "dependencies": {

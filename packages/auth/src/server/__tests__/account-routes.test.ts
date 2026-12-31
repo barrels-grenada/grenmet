@@ -13,7 +13,12 @@ vi.mock("next/headers", () => ({
     }),
 }));
 
-import { accountStatusResponse, signOutResponse } from "../account-routes";
+import {
+  accountStatusResponse,
+  refuseSignOutOfOther,
+  signOutOfAllAppsResponse,
+  signOutResponse,
+} from "../account-routes";
 
 const config = {
   appName: "weather",
@@ -133,4 +138,228 @@ describe("signOutResponse", () => {
     );
     expect(response.cookies.get("weather_session")?.value).toBe("");
   });
+});
+
+/** What the API says about the locked session of a staff app. */
+function stateOf(account: string) {
+  return Response.json({
+    account,
+    ends_in_seconds: 3600,
+    locks_in_seconds: 0,
+    name: "Kezia Mitchell",
+    passkey: false,
+    password: true,
+    status: "locked",
+  });
+}
+
+describe("refuseSignOutOfOther", () => {
+  const ANN = "0b1f7c9e-0000-4000-8000-000000000002";
+  const BEN = "0b1f7c9e-0000-4000-8000-000000000009";
+  const press = (account: string) =>
+    refuseSignOutOfOther(
+      config,
+      new Request("http://web:3000/auth/logout", {
+        body: new URLSearchParams({ account }),
+        method: "POST",
+      })
+    );
+
+  it("ends nothing for a page of another account, and says so", async () => {
+    jar.set("weather_session", "secret");
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(stateOf(BEN));
+    const response = await press(ANN);
+    expect(response?.status).toBe(409);
+    expect(await response?.text()).toContain("Nobody was signed out");
+  });
+
+  it.each([
+    ["the person of the page", ANN, () => stateOf(ANN)],
+    ["a page that names nobody", "", () => stateOf(BEN)],
+    [
+      "a session that is over",
+      ANN,
+      () => Response.json({ detail: "x" }, { status: 401 }),
+    ],
+    ["an outage", ANN, () => Response.json({ detail: "x" }, { status: 503 })],
+  ])("lets %s sign out", async (_, account, answer) => {
+    jar.set("weather_session", "secret");
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(answer());
+    expect(await press(account)).toBeNull();
+  });
+});
+
+describe("signOutOfAllAppsResponse", () => {
+  const ANN = "0b1f7c9e-0000-4000-8000-000000000002";
+  const BEN = "0b1f7c9e-0000-4000-8000-000000000009";
+  const ORIGIN = "https://weather.barrels.test";
+
+  /** The API with `signedIn` holding the session; lists the sign-outs it got. */
+  function api(
+    signedIn: string | number,
+    logoutAllStatus = 200,
+    lockedFor: string | null = null
+  ) {
+    const calls: string[] = [];
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const path = new URL(String(input)).pathname.split("/sessions/")[1] ?? "";
+      if (path === "state") {
+        return Promise.resolve(
+          lockedFor
+            ? stateOf(lockedFor)
+            : Response.json({ detail: "x" }, { status: 404 })
+        );
+      }
+      if (path !== "access-token") {
+        calls.push(path);
+        const status = path === "logout-all" ? logoutAllStatus : 200;
+        return Promise.resolve(Response.json({ message: "x" }, { status }));
+      }
+      if (typeof signedIn === "number") {
+        return Promise.resolve(
+          Response.json({ detail: "x" }, { status: signedIn })
+        );
+      }
+      return Promise.resolve(
+        Response.json({
+          access_token: "t",
+          token_type: "bearer",
+          access_token_expires_at: "2030-01-01T00:00:00Z",
+          session_expires_at: "2030-02-01T00:00:00Z",
+          session: {
+            id: "0b1f7c9e-0000-4000-8000-000000000001",
+            user_id: signedIn,
+            client_type: "web",
+            app_name: "weather",
+            user_agent: null,
+            ip_address: null,
+            expires_at: "2030-02-01T00:00:00Z",
+            last_used_at: "2030-01-01T00:00:00Z",
+            revoked_at: null,
+            created_at: "2030-01-01T00:00:00Z",
+            updated_at: "2030-01-01T00:00:00Z",
+          },
+          user: {
+            id: signedIn,
+            email: "kezia@example.com",
+            full_name: "Kezia Mitchell",
+            is_active: true,
+            is_superuser: false,
+          },
+        })
+      );
+    });
+    return calls;
+  }
+
+  function press(body: BodyInit | null, origin: string | null = ORIGIN) {
+    return signOutOfAllAppsResponse(
+      config,
+      new Request("http://web:3000/auth/logout-all", {
+        body,
+        headers: {
+          host: "weather.barrels.test",
+          ...(origin ? { origin } : {}),
+        },
+        method: "POST",
+      }),
+      {
+        signedOutUrl: ({ all }) =>
+          `https://auth.barrels.test/signed-out${all ? "?all=1" : ""}`,
+      }
+    );
+  }
+  const drawnFor = (account: string) => new URLSearchParams({ account });
+  const cookieCleared = (response: Response) =>
+    (response.headers.get("set-cookie") ?? "").includes("weather_session=;");
+
+  it("ends every session of the account the page was drawn for", async () => {
+    jar.set("weather_session", "secret");
+    const calls = api(ANN);
+    const response = await press(drawnFor(ANN));
+    expect(calls).toEqual(["logout-all"]);
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe(
+      "https://auth.barrels.test/signed-out?all=1"
+    );
+    expect(cookieCleared(response)).toBe(true);
+  });
+
+  it("ends nothing for a page of another account, and says so", async () => {
+    jar.set("weather_session", "secret");
+    const calls = api(ANN);
+    const response = await press(drawnFor(BEN));
+    expect(calls).toEqual([]);
+    // Said here: auth's page may be of a release that would call this a sign-out.
+    expect(response.status).toBe(409);
+    expect(response.headers.has("location")).toBe(false);
+    expect(response.headers.get("content-type")).toContain("text/html");
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(await response.text()).toContain("<h1>Nobody was signed out</h1>");
+    expect(response.headers.has("set-cookie")).toBe(false);
+  });
+
+  it("ends nothing when the other account is locked", async () => {
+    jar.set("weather_session", "secret");
+    const calls = api(401, 200, ANN);
+    expect((await press(drawnFor(BEN))).status).toBe(409);
+    expect(calls).toEqual([]);
+  });
+
+  // A page from before an update: somebody who signs out must not stay signed in.
+  it.each([
+    ["names no account", drawnFor("")],
+    ["sends no form", null],
+  ])("signs out here only when the page %s", async (_, body) => {
+    jar.set("weather_session", "secret");
+    const calls = api(ANN);
+    const response = await press(body);
+    expect(calls).toEqual(["logout"]);
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe(
+      "https://auth.barrels.test/signed-out"
+    );
+    expect(cookieCleared(response)).toBe(true);
+  });
+
+  it.each([
+    ["the API can't say who is signed in", 503, 200, ["logout"]],
+    ["the session has ended", 401, 200, ["logout"]],
+    ["the cookie holds no session", 422, 200, ["logout"]],
+    ["this sign-in may not use the app", 403, 200, ["logout"]],
+    ["ending every session fails", ANN, 503, ["logout-all", "logout"]],
+  ])(
+    "signs out here only, and says so, when %s",
+    async (_, signedIn, logoutAllStatus, expected) => {
+      jar.set("weather_session", "secret");
+      const calls = api(signedIn, logoutAllStatus);
+      const response = await press(drawnFor(ANN));
+      expect(calls).toEqual(expected);
+      expect(response.headers.get("location")).toBe(
+        "https://auth.barrels.test/signed-out"
+      );
+      expect(cookieCleared(response)).toBe(true);
+    }
+  );
+
+  it("does not claim every session ended without a cookie", async () => {
+    const calls = api(ANN);
+    const response = await press(drawnFor(ANN));
+    expect(calls).toEqual([]);
+    expect(response.headers.get("location")).toBe(
+      "https://auth.barrels.test/signed-out"
+    );
+  });
+
+  it.each([["https://evil.barrels.test"], [null]])(
+    "refuses a post from origin %s",
+    async (origin) => {
+      jar.set("weather_session", "secret");
+      const calls = api(ANN);
+      const response = await press(drawnFor(ANN), origin);
+      expect(response.status).toBe(403);
+      expect(calls).toEqual([]);
+      expect(response.headers.has("set-cookie")).toBe(false);
+    }
+  );
 });

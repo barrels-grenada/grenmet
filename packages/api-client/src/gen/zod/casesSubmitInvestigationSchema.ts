@@ -5,6 +5,8 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { caseConflictPublicSchema } from "./caseConflictPublicSchema.js";
+import { caseDecisionVersionSchema } from "./caseDecisionVersionSchema.js";
 import { investigationPublicSchema } from "./investigationPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
@@ -61,10 +63,11 @@ export const casesSubmitInvestigationStatus403Schema = apiErrorSchema;
 export const casesSubmitInvestigationStatus404Schema = apiErrorSchema;
 
 /**
- * ApiError
- * Stable error envelope for documented API failures.
+ * CaseConflictPublic
+ * ``updated_at`` comes with a stale ``expected_updated_at``, ``current_band`` with
+ * a stale ``expected_band``; other conflicts carry ``detail`` only.
  */
-export const casesSubmitInvestigationStatus409Schema = apiErrorSchema;
+export const casesSubmitInvestigationStatus409Schema = caseConflictPublicSchema;
 
 /**
  * ValidationErrorResponse
@@ -84,6 +87,13 @@ export const casesSubmitInvestigationErrorSchema = z.union([
   casesSubmitInvestigationStatus409Schema,
   casesSubmitInvestigationStatus422Schema,
 ]);
+
+/**
+ * CaseDecisionVersion
+ * The version of the row that is decided, and of its case.
+ */
+export const casesSubmitInvestigationBodySchema =
+  caseDecisionVersionSchema.optional();
 
 export const casesSubmitInvestigationPathSchema = z.object({
   case_id: casesSubmitInvestigationPathCaseIdSchema,

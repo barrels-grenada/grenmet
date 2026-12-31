@@ -91,7 +91,10 @@ function Button({
       ...(linkProps as Record<string, unknown>),
       className: cn(buttonClass, link.props.className),
       "data-slot": "button",
-      children: asChild ? link.props.children : children,
+      // The text can stand in the link itself (`PaginationLink`): then it stays.
+      children: asChild
+        ? link.props.children
+        : (children ?? link.props.children),
     } as LinkElementProps);
   }
 

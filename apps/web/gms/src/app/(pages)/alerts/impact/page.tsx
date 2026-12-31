@@ -24,29 +24,29 @@ export default function ImpactWarningsPage() {
           ]}
         />
       </PageSection>
-      <PageSection heading="Likelihood × impact">
-        <InfoTable
-          caption="The warning level that results from each combination"
-          headers={[
-            "Likelihood",
-            "Minor impact",
-            "Moderate impact",
-            "Severe impact",
-            "Extreme impact",
-          ]}
-          rows={[
-            ["Very high", "Advisory", "Watch", "Warning", "Extreme"],
-            ["High", "Advisory", "Watch", "Warning", "Warning"],
-            ["Medium", "Green", "Advisory", "Watch", "Warning"],
-            ["Low", "Green", "Green", "Advisory", "Watch"],
-            ["Very low", "Green", "Green", "Green", "Advisory"],
+      <PageSection heading="From likelihood and impact to a colour">
+        <Prose
+          paragraphs={[
+            "Forecasters weigh two questions: how likely is it, and how bad would it be? A likely hazard with small effects and an unlikely one with severe effects can both call for attention. The answer is a colour.",
           ]}
         />
+        <div className="mt-4">
+          <InfoTable
+            caption="The four colours of alerts and warnings"
+            headers={["Colour", "What it asks of you"]}
+            rows={[
+              ["Green", "No protective action needed now"],
+              ["Yellow", "Be aware"],
+              ["Orange", "Be prepared"],
+              ["Red", "Take action now"],
+            ]}
+          />
+        </div>
       </PageSection>
       <PageSection heading="Forecaster judgement">
         <Prose
           paragraphs={[
-            "The matrix is a guide, not a rule. A duty forecaster may raise or lower a level where operational experience justifies it, and records the reason on the warning.",
+            "No table decides alone. A duty forecaster may raise or lower the colour where operational experience justifies it, and records the reason on the warning.",
             "Local knowledge matters here: a river crossing that has failed twice this season carries a higher impact than its rainfall total alone would suggest.",
           ]}
         />

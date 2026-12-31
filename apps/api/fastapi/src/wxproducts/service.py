@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Any
@@ -120,8 +120,17 @@ async def stored_products(rows: list[AuthoredProduct]) -> list[StoredProduct]:
 
 
 async def list_published_products(
-    session: AsyncSession, kind: ProductKind | None, *, now: datetime | None = None
+    session: AsyncSession,
+    kind: ProductKind | None,
+    *,
+    now: datetime | None = None,
+    also_at: Sequence[datetime] = (),
+    at_the_read: bool = False,
 ) -> list[PublishedProduct]:
+    """What is in force at ``now``, or at one of ``also_at``, judged on one read.
+
+    ``at_the_read`` also takes what is in force just after the rows were read.
+    """
     # Public snapshots only; all authoring is owned by this module.
     # Never register weather tables in the main database's Alembic metadata.
     query = "SELECT published FROM authored_products WHERE published IS NOT NULL"
@@ -130,7 +139,10 @@ async def list_published_products(
         query += " AND kind = :kind"
         parameters["kind"] = kind
     rows = await session.execute(text(query), parameters)
-    instant = now if now is not None else datetime.now(UTC)
+    read_at = datetime.now(UTC)
+    instants = [now if now is not None else read_at, *also_at]
+    if at_the_read:
+        instants.append(read_at)
     products: list[PublishedProduct] = []
     for row in await name_forecasters(
         [row for row in rows.scalars() if row is not None]
@@ -140,7 +152,7 @@ async def list_published_products(
         except ValidationError:
             logger.warning("Ignoring invalid published weather product row")
     return sorted(
-        (product for product in products if is_current(product, instant)),
+        (p for p in products if any(is_current(p, instant) for instant in instants)),
         key=lambda product: values_as_dict(product.values).get("issuedAt", ""),
         reverse=True,
     )
@@ -274,6 +286,7 @@ async def list_authored(
     issue_date: date | None,
     *,
     allowed_kinds: list[str] | None = None,
+    include_published_issue_date: bool = False,
     limit: int = 100,
     offset: int = 0,
 ) -> list[AuthoredProduct]:
@@ -286,12 +299,12 @@ async def list_authored(
     if kind is not None:
         statement = statement.where(AuthoredProduct.kind == kind)
     if issue_date is not None:
-        statement = statement.where(
-            or_(
-                func.coalesce(issued, "") == "",
-                func.left(issued, 10) == issue_date.isoformat(),
-            ),
-        )
+        day = issue_date.isoformat()
+        matches = [func.coalesce(issued, "") == "", func.left(issued, 10) == day]
+        if include_published_issue_date:
+            published = AuthoredProduct.published["values"]["issuedAt"].astext
+            matches.append(func.left(published, 10) == day)
+        statement = statement.where(or_(*matches))
     statement = (
         statement.order_by(AuthoredProduct.updated_at.desc(), AuthoredProduct.id.desc())
         .limit(limit)

@@ -24,7 +24,7 @@ URL = "/api/v1/utils/test-email/"
 LOGGER = "src.operations.router"
 REFUSED = "secret-mailbox@example.com is not accepted"
 
-pytestmark = pytest.mark.usefixtures("encryption_keys")
+pytestmark = pytest.mark.usefixtures("encryption_keys", "production_delivery")
 
 
 # Both read at import, before the fixtures replace them.

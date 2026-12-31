@@ -1,3 +1,6 @@
+import logging
+
+import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import service as crud
@@ -23,6 +26,26 @@ async def test_create_user(db_async: AsyncSession) -> None:
     assert verify_password(password, user.hashed_password)
     assert user.is_active is True
     assert user.is_superuser is False
+
+
+async def test_creating_a_user_logs_the_id_and_no_personal_data(
+    db_async: AsyncSession, caplog: pytest.LogCaptureFixture
+) -> None:
+    user_in = UserCreate(
+        email=random_email(),
+        username="u" + random_lower_string()[:12],
+        password=random_lower_string(),
+        first_name="Test",
+        last_name="User",
+    )
+    with caplog.at_level(logging.INFO, logger="src.auth.service"):
+        user = await crud.create_user(session=db_async, user_create=user_in)
+
+    [record] = [r for r in caplog.records if r.getMessage() == "User created"]
+    logged = str(record.__dict__)
+    assert str(user.id) in logged
+    assert user_in.email not in logged
+    assert user_in.username not in logged
 
 
 async def test_check_if_user_is_active_inactive(db_async: AsyncSession) -> None:

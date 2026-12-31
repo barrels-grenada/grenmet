@@ -11,7 +11,7 @@ import {
 } from "@barrelsgd/api-client";
 import type { ZodType } from "zod";
 import { endpoint } from "@/lib/products";
-import { reportError } from "@/lib/report-error";
+import { reportReadError } from "@/lib/report-read-error";
 
 const HAZARD_REVALIDATE_SECONDS = 300;
 
@@ -40,19 +40,19 @@ async function readFeed<T extends { available: boolean }>(
     const response = await fetch(url, {
       next: { revalidate: HAZARD_REVALIDATE_SECONDS },
       credentials: "omit",
-      redirect: "error",
+      redirect: "manual",
       signal: AbortSignal.timeout(5000),
     });
     if (!response.ok) return { status: "unavailable" };
     const parsed = schema.safeParse(await response.json());
     if (!parsed.success) {
-      reportError(parsed.error, `${tag}-contract`);
+      reportReadError(parsed.error, `${tag}-contract`);
       return { status: "unavailable" };
     }
     if (!parsed.data.available) return { status: "unavailable" };
     return { status: "ok", data: parsed.data };
   } catch (error) {
-    reportError(error, tag);
+    reportReadError(error, tag);
     return { status: "unavailable" };
   }
 }

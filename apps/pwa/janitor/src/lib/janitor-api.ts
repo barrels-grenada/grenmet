@@ -4,6 +4,7 @@
 // The cleaner's shift list (`GET /janitorial/me/shift-assignments`) is not in the
 // API yet; it arrives with issue #2892, and Today calls nothing until then.
 
+import type { SessionLoginResponse } from "@barrelsgd/api-client";
 import { redeemCode } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import type { Outcome } from "@/lib/problems";
 import { failed } from "@/lib/problems";
@@ -29,14 +30,14 @@ export function returnAddress(): string {
 
 /**
  * Swaps the one-use code and the PKCE verifier for the app's session (ADR-0086)
- * and stores it on `session`. Called only after the address was cleaned.
+ * and hands it back: the caller decides when it replaces what the phone holds
+ * (`take-over.ts`). Called only after the address was cleaned.
  */
 export async function redeemSignIn(
-  session: JanitorSession,
   origin: string,
   authUrl: string,
   result: SignInReturn
-): Promise<Outcome<Person>> {
+): Promise<Outcome<SessionLoginResponse>> {
   try {
     const login = await redeemCode({
       apiUrl: `${origin}/api/v1`,
@@ -53,8 +54,7 @@ export async function redeemSignIn(
       state: result.state,
       verifier: result.verifier,
     });
-    session.adopt(login);
-    return signedInPerson(session);
+    return { ok: true, value: login };
   } catch (error) {
     return failed(error, "janitor-sign-in");
   }

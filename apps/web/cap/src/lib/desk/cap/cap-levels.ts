@@ -15,6 +15,7 @@ import { formatSectors } from "@barrelsgd/gms/sectors";
  * /api/v1/cap/gms-catalogue, from apps/api/fastapi/src/cap/catalogue.py and
  * levels.py). This file keeps only the presentation and the wire parameter names.
  */
+/** "Advisory" is retired: older records hold it, the catalogue no longer offers it. */
 export type GmsProduct = "Outlook" | "Watch" | "Warning" | "Advisory";
 export type GmsCatalogue = GmsCataloguePublic;
 
@@ -129,8 +130,7 @@ export function productTitle(
     return event.trim();
   }
   const hazard = hazardName(event);
-  const suffix = product === "Advisory" ? "Advisory" : product;
-  return hazard ? `${hazard} ${suffix}` : "";
+  return hazard ? `${hazard} ${product}` : "";
 }
 
 /** Status-band text for a level: "Orange · Heat Watch" or "Outlook · Heat Outlook". */

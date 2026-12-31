@@ -4,7 +4,7 @@
 // state, risk label, check counts, the Security review line, inline review
 // comments on the head, owner-merge and agent-rules paths, one verdict line.
 //
-// Usage: node scripts/agents/land.mjs <pr> [--gate] [--merge] [--json] [--head <sha>]
+// Usage: node scripts/agents/land.mjs <pr> [--gate] [--merge [--no-wait]] [--json] [--head <sha>]
 //          [--repo owner/name]
 //
 // Read-only unless --merge is given (only --merge ever disarms auto-merge). The line after the verdict says what the
@@ -18,13 +18,15 @@
 // re-reads the PR and prints `MERGED <time>`. Where dev has a merge queue that
 // command enqueues the PR; land then waits (up to 9 min, under the
 // 10-minute foreground limit) for the queue to
-// merge it and prints `QUEUED ...` (exit 4) if it is still queued. It never merges a PR that
+// merge it and prints `QUEUED ...` (exit 4) if it is still queued; with --no-wait it
+// stops as soon as GitHub shows the PR in the queue. It never merges a PR that
 // touches an owner-merge path, never arms auto-merge and never merges into
 // anything but dev. Every GitHub call goes through `gh`.
 //
 // Before the merge command it also reads (a) the PR timeline: a PR whose newest
 // queue event is `removed_from_merge_queue` prints `EJECTED` with the failed
-// merge-group run and jobs and is BLOCKED, and (b) the merge result with dev
+// merge-group run and jobs and is BLOCKED (unless only a network fault or a
+// time limit broke that run: then the same head may be queued once more), and (b) the merge result with dev
 // (`git merge-tree --write-tree`, merge-result.mjs): more than one Alembic
 // head, or dev and the PR both changing generated files, is BLOCKED and names
 // merge-dev.mjs as the fix.
@@ -64,6 +66,8 @@ import { requiredContexts } from "./pr-queue.mjs";
 import {
   checkRiskTier,
   classifyPath,
+  readCodeowners,
+  resolveBase,
   riskLabel,
   runGate,
   stripComments,
@@ -171,17 +175,27 @@ export function clean(text, limit = TEXT_LIMIT) {
   return safe.length > limit ? `${safe.slice(0, limit - 1)}…` : safe;
 }
 
+// The merge itself runs as the App barrels-factory (ADR-0084). Without its key
+// the wrapper warns and uses the login of `gh`; with a key but no token it stops. Reads stay on plain `gh`: an App
+// token cannot answer `gh api user`, which land-flow.mjs needs.
+const GH_AS_APP = fileURLToPath(new URL("./gh-as-app", import.meta.url));
+const APP_WARNING = /^gh-as-app: WARNING .*\n?/gmu;
+
 /** Runs `gh`; tests pass their own runner with the same shape. */
 export function defaultGh(args, { input } = {}) {
-  const result = spawnSync("gh", args, {
+  const command = args.includes("--match-head-commit") ? GH_AS_APP : "gh";
+  const result = spawnSync(command, args, {
     encoding: "utf8",
     input,
     maxBuffer: GH_MAX_BUFFER,
     timeout: GH_TIMEOUT_MS,
   });
+  const stderr = result.stderr ?? "";
+  for (const warning of stderr.match(APP_WARNING) ?? [])
+    console.error(warning.trim());
   return {
     status: result.status ?? 1,
-    stderr: result.stderr ?? "",
+    stderr: stderr.replace(APP_WARNING, ""),
     stdout: result.stdout ?? "",
   };
 }
@@ -201,10 +215,10 @@ function ghJson(gh, args, what) {
   }
 }
 
-function reviewedHead(value) {
+export function reviewedHead(value) {
   if (!FULL_SHA.test(value ?? ""))
     throw new Error("--head takes the full 40-character reviewed head sha");
-  return value;
+  return value.toLowerCase();
 }
 
 export function parseArgs(argv) {
@@ -220,6 +234,7 @@ export function parseArgs(argv) {
     if (arg === "--merge") options.merge = true;
     else if (arg === "--json") options.json = true;
     else if (arg === "--gate") options.gate = true;
+    else if (arg === "--no-wait") options.noWait = true;
     else if (arg === "--repo") options.repo = argv[++index] ?? "";
     else if (arg === "--head") options.head = reviewedHead(argv[++index]);
     else if (number === undefined && PR_NUMBER.test(arg)) number = Number(arg);
@@ -289,8 +304,13 @@ export function loadPull(number, repo, gh = defaultGh, wait = pause) {
     ],
     "reading the inline review comments"
   ).flat();
+  // The base branch's current CODEOWNERS, as the review gate reads it.
+  const api = (path) => ghJson(gh, ["api", path], "reading base CODEOWNERS");
+  const base = `repos/${repo}`;
+  const baseSha = resolveBase(api, base, pull.baseRefName);
   return {
     baseGuard,
+    ownersOf: readCodeowners(api, base, baseSha),
     checks: loadChecks(gh, number, repo),
     comments,
     // The hook's own reader: the complete list, with the old name of a
@@ -463,7 +483,7 @@ export function summariseComments(comments, head) {
 }
 
 /**
- * Changed paths the merge hook treats as owner-merge or agent rules. Paths
+ * Changed paths reserved by CODEOWNERS or the merge hook. Paths
  * are classified as GitHub gave them and returned cleaned, so a file name
  * can never add a line or hidden text to the report.
  */
@@ -611,7 +631,7 @@ const VERDICT_EXIT = {
 
 /** One PR's data to the report and its verdict. Pure: no GitHub calls. */
 export function evaluate(
-  { pull, checks: rawChecks, comments, files, baseGuard },
+  { pull, checks: rawChecks, comments, files, baseGuard, ownersOf },
   { repo = DEFAULT_REPO, find = findBlockedPattern } = {}
 ) {
   const head = pull.headRefOid;
@@ -622,7 +642,7 @@ export function evaluate(
   let paths = { owner: [], refused: [], safety: [] };
   try {
     paths = classifyPaths(files ?? [], head, (path, sha) =>
-      classifyPath(path, sha, find)
+      classifyPath(path, sha, find, ownersOf)
     );
   } catch (error) {
     hookError = `the merge hook could not be asked about the paths (${clean(error instanceof Error ? error.message : error)}); a person must check this PR`;
@@ -635,6 +655,7 @@ export function evaluate(
     ...(files === null
       ? ["the changed-file list is unavailable or incomplete"]
       : []),
+    ...(ownersOf ? [] : ["base .github/CODEOWNERS unreadable or invalid"]),
     ...(hookError ? [hookError] : []),
     ...paths.refused.map((entry) => `the merge hook refuses ${entry}`),
     ...checkProblems(checks),
@@ -668,7 +689,7 @@ export function evaluate(
     mergeState: clean(pull.mergeStateStatus),
     number: pull.number,
     paths: {
-      known: files !== null && hookError === "",
+      known: files !== null && hookError === "" && Boolean(ownersOf),
       owner: paths.owner,
       safety: paths.safety,
     },
@@ -744,7 +765,7 @@ function commentLines(comments) {
 
 function pathLines(paths) {
   if (!paths.known)
-    return [row("Paths", "unknown (file list or hook answer unavailable)")];
+    return [row("Paths", "unknown (file list or policy unavailable)")];
   if (paths.owner.length + paths.safety.length === 0)
     return [row("Paths", "no owner-merge or agent-rules paths")];
   const lines = [];
@@ -956,9 +977,15 @@ function settleChecks(report, gh, wait) {
 /**
  * Merges a READY PR pinned to its head, then confirms it from GitHub. Base
  * and head are read again immediately before the merge command; any change
- * since the report stops it.
+ * since the report stops it. `lastWord` is asked directly before the command
+ * and may give a reason to stop.
  */
-export function merge(report, gh = defaultGh, wait = pause) {
+export function merge(
+  report,
+  gh = defaultGh,
+  wait = pause,
+  { lastWord = () => "", noWait = false } = {}
+) {
   const target = [String(report.number), "--repo", report.repo];
   const settled = settleChecks(report, gh, wait);
   if (settled !== null) return settled;
@@ -994,6 +1021,20 @@ export function merge(report, gh = defaultGh, wait = pause) {
       exitCode: EXIT.BLOCKED,
       line: `REFUSED: required checks have not passed on ${report.head}: ${clean(unfinished)}; nothing was changed`,
     };
+  const stop = lastWord();
+  if (stop)
+    return {
+      exitCode: EXIT.BLOCKED,
+      line: `REFUSED: ${clean(stop)}; nothing was changed`,
+    };
+  // Its reads take time: a check that started again meanwhile would make GitHub
+  // arm auto-merge instead of queueing.
+  const { problem: restarted } = readRequired(gh, target, report.head);
+  if (restarted !== undefined)
+    return {
+      exitCode: EXIT.BLOCKED,
+      line: `REFUSED: required checks have not passed on ${report.head}: ${clean(restarted)}; nothing was changed`,
+    };
   const [, ...args] = mergeArgs(report.number, report.repo, report.head);
   const result = gh(args);
   if (result.status !== 0)
@@ -1001,7 +1042,7 @@ export function merge(report, gh = defaultGh, wait = pause) {
       exitCode: EXIT.MERGE_UNCONFIRMED,
       line: `MERGE FAILED: ${firstLine(result.stderr) || "gh pr merge exited non-zero"}`,
     };
-  return confirmMerged(report, gh, wait);
+  return confirmMerged(report, gh, wait, noWait);
 }
 
 /**
@@ -1093,7 +1134,12 @@ function trackQueue(state, gh, report, seen) {
     seen.missing = 0;
     seen.armed = 0;
     seen.unknown = 0;
-    return null;
+    return seen.noWait
+      ? {
+          exitCode: EXIT.WAIT,
+          line: "QUEUED: the PR is in the merge queue; the queue merges it when its checks pass",
+        }
+      : null;
   }
   if (++seen.missing > QUEUE_GRACE_POLLS)
     return {
@@ -1115,10 +1161,10 @@ function droppedLine(sawQueue) {
  * the PRs ahead of it, so wait (bounded) for MERGED, and report QUEUED when
  * the wait ends with the PR still queued.
  */
-function confirmMerged(report, gh, wait) {
+function confirmMerged(report, gh, wait, noWait) {
   const target = [String(report.number), "--repo", report.repo];
   const maxPolls = Math.ceil((QUEUE_WAIT_MINUTES * 60) / QUEUE_POLL_SECONDS);
-  const seen = { armed: 0, missing: 0, queued: false, unknown: 0 };
+  const seen = { armed: 0, missing: 0, noWait, queued: false, unknown: 0 };
   for (let poll = 0; poll <= maxPolls; poll++) {
     let after;
     try {
@@ -1162,7 +1208,7 @@ function confirmMerged(report, gh, wait) {
 }
 
 /** What --merge does: only a READY PR whose review gate passed is merged. */
-function mergeOutcome(report, gateResult, gh, wait) {
+function mergeOutcome(report, gateResult, gh, wait, how) {
   if (report.verdictKind !== "READY")
     return {
       exitCode: report.exitCode,
@@ -1173,7 +1219,7 @@ function mergeOutcome(report, gateResult, gh, wait) {
       exitCode: gateResult.exitCode,
       line: "REFUSED: the review gate did not pass; fix what it names, or the merge needs a person; nothing was changed",
     };
-  return merge(report, gh, wait);
+  return merge(report, gh, wait, how);
 }
 
 /** MERGED or QUEUED for a PR that needs no merge command, else null. */
@@ -1238,10 +1284,19 @@ function blockReport(report, text) {
 function queueChecks(report, options, gh, { ejection, mergeCheck }) {
   if (report.state !== "OPEN" || report.base !== BASE) return;
   const ejected = ejection(gh, options.repo, options.number);
-  if (ejected) {
+  // Perhaps a person took it out: nobody queues it again on a guess.
+  if (ejected?.unread) {
+    if (report.verdictKind === "READY")
+      blockReport(
+        report,
+        "BLOCKED: GitHub did not say whether this PR was removed from the merge queue; run land again"
+      );
+  } else if (ejected) {
     const text = describeEjection(ejected);
     report.queue = `EJECTED: ${text}`;
-    if (report.verdictKind === "READY")
+    if (ejected.retry)
+      report.queue = `RETRY: ${text}; only another service or a time limit broke it, so this head may be queued once more`;
+    else if (report.verdictKind === "READY")
       blockReport(
         report,
         `EJECTED: ${text}; read the run, fix, push, run land again`
@@ -1264,6 +1319,7 @@ export function run(
     find = findBlockedPattern,
     gate = defaultGate,
     cleanup = cleanupAfterMerge,
+    lastWord,
   } = {}
 ) {
   const options = parseArgs(argv);
@@ -1290,7 +1346,10 @@ export function run(
       ? gateFor(report, gate)
       : GATE_NOT_RUN;
   const outcome = options.merge
-    ? mergeOutcome(report, gateResult, gh, wait)
+    ? mergeOutcome(report, gateResult, gh, wait, {
+        lastWord,
+        noWait: options.noWait,
+      })
     : null;
   // Tidy the merged PR's local worktree; a failure here never changes the exit.
   let cleanupLine = null;
@@ -1352,7 +1411,7 @@ if (invokedDirectly()) {
   } catch (error) {
     console.error(`land: ${error instanceof Error ? error.message : error}`);
     console.error(
-      "Usage: node scripts/agents/land.mjs <pr> [--gate] [--merge] [--json] [--head <sha>] [--repo owner/name]"
+      "Usage: node scripts/agents/land.mjs <pr> [--gate] [--merge [--no-wait]] [--json] [--head <sha>] [--repo owner/name]"
     );
     process.exitCode = EXIT.USAGE;
   }

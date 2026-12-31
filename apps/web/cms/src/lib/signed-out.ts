@@ -12,8 +12,6 @@ const SIGNED_OUT = new Set([
   "get /file/:filename",
   "get /init",
   "get /me",
-  "post /logout",
-  "post /refresh-token",
 ]);
 
 const forStaff = (endpoint: Endpoint): Endpoint => ({

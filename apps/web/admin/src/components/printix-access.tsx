@@ -11,7 +11,7 @@ import {
   setPrintixAccessAction,
 } from "@/app/(console)/organisations/printix-actions";
 import type { PrintixAccessValue } from "@/lib/printix-form";
-import { PRINTIX_ACCESS_LABELS } from "@/lib/printix-form";
+import { PRINTIX_ACCESS_LABELS, SCANNER_NAME } from "@/lib/printix-form";
 
 const FIELD = "min-h-11 rounded-md border bg-background px-2.5 py-1.5";
 const BUTTON = "min-h-11 rounded-md border px-3 py-1.5 text-sm hover:bg-muted";
@@ -40,7 +40,9 @@ function AccessForm({
       <input name="organisation_id" type="hidden" value={organisationId} />
       <input name="membership_id" type="hidden" value={member.membership_id} />
       <label className="grid gap-1 text-sm">
-        <span className="sr-only">Printix access for {member.email}</span>
+        <span className="sr-only">
+          {SCANNER_NAME} access for {member.email}
+        </span>
         <select
           className={FIELD}
           defaultValue={member.full_access ? "organiser" : member.access}
@@ -88,9 +90,9 @@ function statusText(member: PrintixMemberRow): string {
 }
 
 /**
- * Printix onboarding for one organisation: who has which Printix access, a form
+ * Scanner onboarding for one organisation: who has which access, a form
  * to change it, and a form to add a person. Plain forms posting to server
- * actions, no client state. Shown only when the organisation has Printix on.
+ * actions, no client state. Shown only when the organisation has the scanner on.
  */
 export function PrintixAccessPanel({
   count,
@@ -106,12 +108,12 @@ export function PrintixAccessPanel({
   return (
     <section aria-labelledby="printix-heading" className="space-y-2">
       <h2 className="font-medium" id="printix-heading">
-        Printix access ({count})
+        {SCANNER_NAME} access ({count})
       </h2>
       <p className="text-muted-foreground text-xs">
         Organisers set up events, import tickets and make gate QR codes. Gate
         leads only make and cancel gate QR codes. Giving access also lets the
-        person sign in to the Printix app; taking away their last access removes
+        person sign in to {SCANNER_NAME}; taking away their last access removes
         that. They still add an authenticator in their Barrels account before
         signing in at scan.barrels.gd/organiser.
       </p>
@@ -134,7 +136,7 @@ export function PrintixAccessPanel({
             <TableRow>
               <TableHead>Name</TableHead>
               <TableHead>Email</TableHead>
-              <TableHead>Printix access</TableHead>
+              <TableHead>{SCANNER_NAME} access</TableHead>
               <TableHead>Sign-in</TableHead>
               <TableHead>Change</TableHead>
             </TableRow>
@@ -163,10 +165,10 @@ export function PrintixAccessPanel({
       ) : null}
       <form
         action={addPrintixMemberAction}
-        aria-label="Add person to Printix"
+        aria-label={`Add person to ${SCANNER_NAME}`}
         className="grid max-w-md gap-3 rounded-md border p-3"
       >
-        <h3 className="text-sm font-medium">Add person to Printix</h3>
+        <h3 className="text-sm font-medium">Add person to {SCANNER_NAME}</h3>
         <p className="text-muted-foreground text-xs">
           Needs two-step verification on your account. The person must already
           have a Barrels account. They join as a member with the access below.
@@ -178,7 +180,7 @@ export function PrintixAccessPanel({
           <input autoComplete="off" className={FIELD} name="user" required />
         </label>
         <label className="grid gap-1 text-sm">
-          Printix access
+          {SCANNER_NAME} access
           <select
             className={FIELD}
             defaultValue="organiser"
@@ -202,7 +204,7 @@ export function PrintixAccessPanel({
         </label>
         <div>
           <button className={BUTTON} type="submit">
-            Add to Printix
+            Add to {SCANNER_NAME}
           </button>
         </div>
       </form>

@@ -38,7 +38,7 @@ from src.rewards_social.models import (
     ScopeKind,
 )
 from src.utils.datetime import utc_now
-from tests.factories import make_user
+from tests.factories import drop_name, make_user
 from tests.organisations.support import headers_for, make_org
 
 API = "/api/v1/rewards"
@@ -658,6 +658,67 @@ async def test_challenge_counts_only_own_window_and_organisation_and_isolates_ad
 async def gifting(db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(rewards_settings, "GIFTING_ENABLED", True)
     await _flags_on(db_async, GIFTING)
+
+
+@pytest.mark.asyncio
+@pytest.mark.usefixtures("gifting")
+@pytest.mark.parametrize(
+    ("first", "last", "expected"),
+    [
+        ("Trail Guide", "Example", "Trail Guide E."),
+        ("", "", "Member"),
+        ("oldaddress", "Example", "Member"),
+        ("Guide", "hidden@example.com", "Member"),
+    ],
+)
+async def test_member_names_on_boards_and_gifts(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    first: str,
+    last: str,
+    expected: str,
+) -> None:
+    await _flags_on(db_async, LEADERBOARDS)
+    org, admin = await _org(db_async)
+    venue = await _venue(db_async, org.id)
+    members = await _cohort(db_async, org.id, 10)
+    receiver = members[0]
+    receiver.first_name, receiver.last_name = first, last
+    await _visit(db_async, receiver, venue)
+    receiver_headers = headers_for(receiver)
+    scope = f"organisation/{org.id}"
+    opted = await async_client.put(
+        f"{API}/me/leaderboard-opt-ins/{scope}",
+        headers=receiver_headers,
+        json={"show_name": True, "display_alias": "Nutmeg"},
+    )
+    assert opted.status_code == 200, opted.text
+    board = await async_client.get(
+        f"{API}/me/leaderboards/{scope}", headers=receiver_headers
+    )
+    assert [row["display_name"] for row in board.json()["rows"]] == [expected]
+    own = await async_client.get(
+        f"{API}/org/leaderboard", headers=headers_for(admin, org.id)
+    )
+    assert [row["display_name"] for row in own.json()["rows"]] == ["Nutmeg"]
+
+    sender = await make_user(db_async)
+    await drop_name(db_async, sender)
+    await _visit(db_async, sender, venue)
+    sender_headers = headers_for(sender)
+    gift = await async_client.post(
+        f"{API}/me/gifts",
+        headers=sender_headers,
+        json={"recipient_email": receiver.email, "venue_id": str(venue.id)},
+    )
+    assert gift.status_code == 201, gift.text
+    assert gift.json()["counterpart_name"] == expected
+    sent = await async_client.get(f"{API}/me/gifts/sent", headers=sender_headers)
+    assert sent.json()[0]["counterpart_name"] == expected
+    received = await async_client.get(
+        f"{API}/me/gifts/received", headers=receiver_headers
+    )
+    assert received.json()[0]["counterpart_name"] == "Member"
 
 
 @pytest.mark.asyncio

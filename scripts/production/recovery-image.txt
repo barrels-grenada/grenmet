@@ -1,0 +1,4 @@
+# The database image a deploy may run while point-in-time recovery is on (#2195), on one
+# line: ghcr.io/barrels-grenada/postgres-walg@sha256:<digest>
+# None is approved yet, so recovery cannot be switched on. A digest gets in by pull
+# request, after docs/operations/pitr.md, "Step 0: image".

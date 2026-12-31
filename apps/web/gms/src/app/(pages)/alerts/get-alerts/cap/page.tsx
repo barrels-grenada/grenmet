@@ -97,7 +97,7 @@ export default function CapAlertsPage() {
             "Show the alert's headline, severity, area and expiry together; never the headline alone.",
             "Treat a feed you cannot reach as unknown, not as “no alerts”.",
             "Respect updates and cancellations: a newer message replaces the earlier one.",
-            "Exercise and test messages are marked as such; never show them as real alerts.",
+            "Exercise and test messages are left out of these feeds. Never show a message with a status other than Actual as a real alert.",
           ]}
         />
       </PageSection>
@@ -112,7 +112,7 @@ export default function CapAlertsPage() {
             {
               question: "Which alerts are included?",
               answer:
-                "Every public alert GMS issues for Grenada, Carriacou and Petite Martinique: weather, marine and hazard warnings, watches and advisories.",
+                "Every public alert GMS issues for Grenada, Carriacou and Petite Martinique: weather, marine and hazard warnings, watches and outlooks.",
             },
           ]}
         />

@@ -21,7 +21,9 @@ const BASE = "http://localhost";
 const EMPLOYEE_SHIFT = /2026-09-26 · N · Test Employee/u;
 const WEEK_LABEL = /Sunday 2026-09-20 to Saturday 2026-09-26/u;
 const SCHEDULE_LABEL = /Scheduled 2026-09-26 22:00 to 2026-09-27 06:00/u;
-const PDF_LABEL = /weekly Python PDF/iu;
+const TRY_AGAIN = /Try again in a minute/u;
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/u;
+const PDF_LABEL = /^Download weekly time sheet \(PDF\)$/u;
 const GRENADA_OFFSET = /-04:00$/u;
 const SHIFT_LABEL = /2026-09-26 · N/u;
 const ACTUAL_HOURS_LABEL =
@@ -99,10 +101,43 @@ describe("AttendanceTimesheet", () => {
     expect(screen.getByLabelText("Departure")).toHaveValue("");
     expect(screen.getByText(WEEK_LABEL)).toBeInTheDocument();
     expect(screen.getByText(SCHEDULE_LABEL)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: PDF_LABEL })).toHaveAttribute(
-      "href",
-      expect.stringContaining("/api/v1/hr/attendance/week/pdf?day=")
+  });
+
+  it("says why the weekly PDF was refused to a page of another account", async () => {
+    const asked: string[] = [];
+    server.use(
+      http.get(`${BASE}/api/v1/hr/attendance/week/pdf`, ({ request }) => {
+        asked.push(new URL(request.url).searchParams.get("day") ?? "");
+        return HttpResponse.json(
+          { code: "account_changed", detail: "Not loaded: Ben is signed in" },
+          { status: 412 }
+        );
+      })
     );
+    renderUi();
+    fireEvent.click(await screen.findByRole("button", { name: PDF_LABEL }));
+    expect(
+      await screen.findByText("Not loaded: Ben is signed in")
+    ).toBeVisible();
+    expect(asked).toEqual([expect.stringMatching(ISO_DAY)]);
+  });
+
+  it("asks to try a failed weekly PDF again, for the week it was asked for only", async () => {
+    server.use(
+      http.get(`${BASE}/api/v1/hr/attendance/week/pdf`, () =>
+        HttpResponse.json({}, { status: 503 })
+      )
+    );
+    renderUi();
+    fireEvent.click(await screen.findByRole("button", { name: PDF_LABEL }));
+    expect(await screen.findByText(TRY_AGAIN)).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Week containing"), {
+      target: { value: "2026-09-15" },
+    });
+    expect(
+      await screen.findByRole("button", { name: PDF_LABEL })
+    ).toBeEnabled();
+    expect(screen.queryByText(TRY_AGAIN)).toBeNull();
   });
 
   it("marks arrival now and immediately saves it with Grenada timezone", async () => {
@@ -448,7 +483,9 @@ describe("AttendanceTimesheet", () => {
           screen.queryByRole("list", { name: "Rule warnings" })
         ).not.toBeInTheDocument()
       );
-      expect(await screen.findByRole("alert")).toHaveTextContent("Down");
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "The server did not answer. Check whether it was saved before you try again."
+      );
 
       await userEvent.click(
         screen.getByRole("button", { name: "Submit shift for review" })

@@ -56,6 +56,7 @@ TWO_STEP_KEYS = {
     "organisations.sites.manage",
     "organisations.api_keys.read",
     "organisations.api_keys.revoke",
+    "organisations.join_requests.decide",
     "organisations.push_agents.pair",
     "organisations.push_agents.read",
     "organisations.push_agents.revoke",
@@ -101,6 +102,7 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
         "organisations.sites.manage": "elevated",
         "organisations.api_keys.read": "elevated",
         "organisations.api_keys.revoke": "elevated",
+        "organisations.join_requests.decide": "elevated",
         "organisations.push_agents.pair": "elevated",
         "organisations.push_agents.read": "elevated",
         "organisations.push_agents.revoke": "elevated",
@@ -154,11 +156,15 @@ def test_risk_is_declared_in_the_manifests_not_in_auth() -> None:
     }
 
 
-def test_only_the_staff_read_key_is_audited_and_none_is_grant_only() -> None:
-    """``grant_only`` is declared for S5; setting it now would claim a behaviour
-    nothing implements. ``audit_reads`` is implemented per route: add a key here
-    only with the route that writes the row (staff reads: #3899)."""
-    assert not [p.key for p in DECLARED_PERMISSIONS if p.grant_only]
+def test_grant_only_keys_are_organisation_keys_and_staff_reads_audited() -> None:
+    """Only the organisation resolver reads ``grant_only``, and an owner needs the
+    team key implicitly to give the first role."""
+    assert not [
+        p.key
+        for p in DECLARED_PERMISSIONS
+        if p.grant_only
+        and (p.binding != "organisation" or p.key.endswith(".team.manage"))
+    ]
     assert [p.key for p in DECLARED_PERMISSIONS if p.audit_reads] == ["hr.staff.read"]
 
 

@@ -27,7 +27,8 @@ import { Field, FieldLabel } from "@barrelsgd/ui/components/ui/field";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { NativeSelect } from "@barrelsgd/ui/components/ui/native-select";
 import { useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { grenadaToday } from "@/components/hr/expiry";
 import type { EmploymentChangeReview } from "@/lib/employment-end";
@@ -38,8 +39,13 @@ import {
   lastDayError,
   reviewEmploymentChange,
 } from "@/lib/employment-end";
-import { invalidateAfterEmploymentChange } from "@/lib/hr-invalidation";
+import {
+  invalidateAfterEmploymentChange,
+  invalidateKeys,
+} from "@/lib/hr-invalidation";
 import { reportError } from "@/lib/report-error";
+import { useOneChange } from "./one-change";
+import { useDateField } from "./use-date-field";
 
 interface EmploymentSectionProps {
   currentEmployment: EmploymentRecordPublic | undefined;
@@ -164,6 +170,24 @@ function StatusField({
   );
 }
 
+/** Said after a move: a grade belongs to one department, so the old one is gone. */
+export const MOVED_GRADE_NOTICE =
+  "The grade of the old department was cleared. Choose the new one in";
+
+/** Said after a saved move: the old grade is gone, the new one is chosen in HR Setup. */
+function MovedNotice({ show }: { show: boolean }) {
+  if (!show) return null;
+  return (
+    <p className="text-sm" role="status">
+      {MOVED_GRADE_NOTICE}{" "}
+      <Link className="underline" href="/hr-setup">
+        HR Setup
+      </Link>
+      .
+    </p>
+  );
+}
+
 /** Shown when the record changed on the server after this form loaded it. */
 export const CHANGED_ELSEWHERE_NOTICE =
   "This record was changed after you opened it, perhaps by another administrator. The form still shows what you loaded; only the fields you edit are saved. Load latest values shows the saved record and discards your unsaved edits.";
@@ -195,6 +219,17 @@ function ChangedElsewhereNotice({
   );
 }
 
+/** Why the last day cannot be saved. A date typed in part would read as "no last day". */
+function lastDayProblem(
+  unfinished: boolean,
+  lastDay: string,
+  firstDay: string | null | undefined
+): string | null {
+  return unfinished
+    ? "The last day is not complete. Finish it, or press Clear last day."
+    : lastDayError(lastDay, firstDay);
+}
+
 /**
  * Department and employment record for one person, as HR administrators edit it
  * in the user dialog. Owns the draft form, the confirmation step before a change
@@ -210,8 +245,7 @@ export function EmploymentSection({
   const queryClient = useQueryClient();
   const createEmploymentMutation = useHrCreateHrEmployment();
   const updateEmploymentMutation = useHrUpdateHrEmployment();
-  const employmentBusy =
-    createEmploymentMutation.isPending || updateEmploymentMutation.isPending;
+  const { locked, start } = useOneChange();
 
   const [emp, setEmp] = useState<EmploymentDraft>({
     department_id: "",
@@ -232,9 +266,19 @@ export function EmploymentSection({
   const [saveError, setSaveError] = useState<string | null>(null);
   // Plain status message, such as "No changes to save". Not an error.
   const [notice, setNotice] = useState<string | null>(null);
+  // Set after a move that was saved; any edit or a reload takes it away.
+  const [moved, setMoved] = useState(false);
   // "Load latest values" removes its own button, so focus moves here instead of
   // falling back to the page.
   const departmentRef = useRef<HTMLSelectElement>(null);
+  // False once the dialog closes: nobody reads what is written on the form then.
+  const isShown = useRef(open);
+  useLayoutEffect(() => {
+    isShown.current = open;
+    return () => {
+      isShown.current = false;
+    };
+  }, [open]);
   // The fetched record the snapshot was last set against (at load or save). Only
   // a record fetched after that can show a change made elsewhere; the stale
   // cached record right after this form's own save is not one.
@@ -244,8 +288,13 @@ export function EmploymentSection({
 
   const today = grenadaToday();
   const draftEndDate = emp.end_date || null;
+  const lastDay = useDateField();
   const endDateProblem = saved
-    ? lastDayError(emp.end_date, currentEmployment?.start_date)
+    ? lastDayProblem(
+        lastDay.unfinished,
+        emp.end_date,
+        currentEmployment?.start_date
+      )
     : null;
   const liveReview =
     saved === null
@@ -296,6 +345,7 @@ export function EmploymentSection({
     setPendingReview(null);
     setSaveError(null);
     setNotice(null);
+    setMoved(false);
   }
 
   /**
@@ -334,15 +384,23 @@ export function EmploymentSection({
     return { fields, hasChanges, next };
   }
 
-  /** Runs one save request. On failure the plain reason goes on the form and this returns false. */
+  /**
+   * Runs one save request. On failure this returns false, and the plain reason goes on the
+   * form, or into a toast when the dialog was closed meanwhile.
+   */
   async function attempt(request: () => Promise<unknown>): Promise<boolean> {
     try {
       await request();
       return true;
     } catch (error) {
       const failure = employmentSaveFailure(error);
-      if (failure.unexpected) reportError(error, "hr-employment");
-      setSaveError(failure.message);
+      if (isShown.current) setSaveError(failure.message);
+      else toast.error(`${user.username}: ${failure.message}`);
+      if (failure.unexpected) {
+        reportError(error, "hr-employment");
+        // If it was stored after all, the form says that the record is a newer one.
+        await readAgain(saved?.departmentId, emp.department_id);
+      }
       return false;
     }
   }
@@ -363,6 +421,7 @@ export function EmploymentSection({
     if (!ok) return;
     setComparedRecord(currentEmployment);
     setSaved(changes.next);
+    setMoved(changes.next.departmentId !== base.departmentId);
     await refreshAfterSave(base.departmentId, changes.next.departmentId);
   }
 
@@ -410,20 +469,22 @@ export function EmploymentSection({
     await createRecord();
   }
 
-  async function refreshAfterSave(
-    previousDepartmentId: string,
-    nextDepartmentId: string
-  ) {
+  async function readAgain(...departmentIds: (string | undefined)[]) {
     // Refresh this user's employment, the users table, and the roster member
     // lists for both the old and new department (moving a person shows in both).
     await invalidateAfterEmploymentChange(queryClient, {
       userId: user.id,
-      departmentIds: [previousDepartmentId, nextDepartmentId],
+      departmentIds,
     });
     // A transfer, a status change or a last day ends roles, so the role list changes too.
-    await queryClient.invalidateQueries({
-      queryKey: authGetRoleAssignmentsQueryKey({ query: { user_id: user.id } }),
-    });
+    await invalidateKeys(queryClient, [authGetRoleAssignmentsQueryKey({})]);
+  }
+
+  async function refreshAfterSave(
+    previousDepartmentId: string,
+    nextDepartmentId: string
+  ) {
+    await readAgain(previousDepartmentId, nextDepartmentId);
     toast.success(`Updated employment for ${user.username}`);
   }
 
@@ -432,6 +493,8 @@ export function EmploymentSection({
     setPendingReview(null);
     setSaveError(null);
     setNotice(null);
+    setMoved(false);
+    lastDay.clear();
     setEmpSeeded(false);
     // The select stays mounted while the form reseeds (no fetch runs).
     departmentRef.current?.focus();
@@ -439,13 +502,13 @@ export function EmploymentSection({
 
   /** Save button: asks for confirmation first when the change ends roles. */
   function requestSave() {
-    if (endDateProblem) return;
+    if (endDateProblem || !lastDay.check()) return;
     if (saved && liveReview?.requiresConfirmation) {
       setPendingReview(liveReview);
       return;
     }
     // saveEmployment() shows its own errors through attempt().
-    void saveEmployment();
+    start(saveEmployment);
   }
 
   if (isFetching && !empSeeded) {
@@ -517,13 +580,22 @@ export function EmploymentSection({
               aria-invalid={endDateProblem ? true : undefined}
               className="w-auto"
               id="mu-end"
-              onChange={(e) => editEmployment({ end_date: e.target.value })}
+              onBlur={lastDay.check}
+              onChange={(e) => {
+                editEmployment({ end_date: e.target.value });
+                lastDay.check();
+              }}
+              onKeyUp={lastDay.check}
+              ref={lastDay.ref}
               type="date"
               value={emp.end_date}
             />
-            {emp.end_date ? (
+            {emp.end_date || lastDay.unfinished ? (
               <Button
-                onClick={() => editEmployment({ end_date: "" })}
+                onClick={() => {
+                  lastDay.clear();
+                  editEmployment({ end_date: "" });
+                }}
                 size="sm"
                 type="button"
                 variant="outline"
@@ -564,8 +636,9 @@ export function EmploymentSection({
           {notice}
         </p>
       ) : null}
+      <MovedNotice show={moved} />
       <Button
-        disabled={employmentBusy || !emp.department_id || !!endDateProblem}
+        disabled={locked || !emp.department_id || !!endDateProblem}
         onClick={requestSave}
         size="sm"
         type="button"
@@ -593,8 +666,8 @@ export function EmploymentSection({
           <AlertDialogFooter>
             <AlertDialogCancel>Go back</AlertDialogCancel>
             <AlertDialogAction
-              disabled={employmentBusy}
-              onClick={saveEmployment}
+              disabled={locked}
+              onClick={() => start(saveEmployment)}
             >
               Confirm and save
             </AlertDialogAction>

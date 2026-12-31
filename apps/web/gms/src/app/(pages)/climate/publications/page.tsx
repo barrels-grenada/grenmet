@@ -17,7 +17,7 @@ export default function PublicationsPage() {
         description="Reports, bulletins and climate studies."
         title="Publications"
       />
-      <PlaceholderNotice product="The publication list on this page" />
+      <PlaceholderNotice product="The publication list" />
       <PageSection heading="Regular publications">
         <LinkList
           links={[

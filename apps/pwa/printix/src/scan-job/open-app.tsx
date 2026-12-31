@@ -1,4 +1,5 @@
 import type { ScanJobOpened } from "@barrelsgd/api-client";
+import { leaveApp } from "@barrelsgd/pwa-kit/lib/back-step";
 import { startSignIn } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { problemMessage } from "@/organiser/errors";
@@ -195,7 +196,8 @@ function ConnectedOpen({
     if (token.current === null) {
       setPhase({ kind: "no-link" });
     } else if (session.hasSession()) {
-      open();
+      // open() never rejects: every refusal has its own sentence on the screen.
+      void open();
     } else {
       setPhase({ kind: "signed-out", notice: null });
     }
@@ -227,7 +229,7 @@ function ConnectedOpen({
         redirectUri: returnAddress(),
       },
       attempt,
-      navigate
+      (url) => leaveApp(url, navigate)
     );
   }
 
@@ -241,10 +243,11 @@ function ConnectedOpen({
       <Heading />
       <Body
         onRetry={() => {
-          open();
+          void open();
         }}
         onSignOut={() => {
-          signOut();
+          // A failed logout is reported, and this tab is signed out anyway.
+          void signOut();
         }}
         onStartSignIn={beginSignIn}
         phase={phase}
@@ -343,7 +346,8 @@ function SignInPrompt({
         className={BUTTON_PRIMARY}
         disabled={busy}
         onClick={() => {
-          start();
+          // start() shows its own failure.
+          void start();
         }}
         type="button"
       >

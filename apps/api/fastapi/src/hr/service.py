@@ -1,10 +1,9 @@
 import uuid
-from typing import Any, cast
 
-from sqlalchemy import delete, select
+from sqlalchemy import and_, delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import aliased
 
 from src.auth import access as auth_access
 from src.auth import policy as auth_policy
@@ -15,7 +14,6 @@ from src.auth.assignments import (
     legacy_link_role_ids_ended_by_employment_end,
 )
 from src.auth.models import (
-    Role,
     RoleAssignmentScope,
     User,
     UserImage,
@@ -36,6 +34,7 @@ from src.hr.organisations import (
     require_organisation_permission,
     resolve_organisation,
 )
+from src.staff.models import Organisation
 from src.utils.datetime import utc_now
 from src.utils.phone import grenada_local_phone, normalise_phone
 from src.utils.timezones import local_today
@@ -73,6 +72,7 @@ from .schemas import (
     EmploymentUpdate,
     HrMeEmploymentPublic,
     HrMeLeaveBalancePublic,
+    HrMyWorkPublic,
     HrRolePublic,
     LeavePublic,
     ProfileAuditPublic,
@@ -257,6 +257,43 @@ async def my_employment(
             NOTE_REQUIRED_LEAVE_TYPES, key=lambda leave_type: leave_type.value
         ),
     )
+
+
+async def my_work(*, session: AsyncSession, current_user: User) -> list[HrMyWorkPublic]:
+    """The caller's own live employment as names; a role alone is not a workplace."""
+    supervisor = aliased(User)
+    rows = await session.execute(
+        select(
+            EmploymentRecord,
+            Organisation.name,
+            Department.name,
+            Grade.label,
+            supervisor,
+        )
+        .join(Organisation, Organisation.id == EmploymentRecord.organisation_id)
+        .join(Department, Department.id == EmploymentRecord.department_id)
+        .outerjoin(Grade, Grade.id == EmploymentRecord.grade_id)
+        .outerjoin(
+            supervisor,
+            and_(supervisor.id == EmploymentRecord.supervisor_id, supervisor.is_active),
+        )
+        .where(
+            EmploymentRecord.user_id == current_user.id,
+            live_employment_clause(local_today()),
+        )
+        .order_by(Organisation.name)
+    )
+    return [
+        HrMyWorkPublic(
+            organisation_id=employment.organisation_id,
+            organisation_name=organisation,
+            department_name=department,
+            position=employment.position,
+            grade_label=grade,
+            supervisor_name=(boss.full_name or None) if boss else None,
+        )
+        for employment, organisation, department, grade, boss in rows
+    ]
 
 
 async def list_departments(
@@ -554,9 +591,9 @@ async def _build_profile_response(
         identity=ProfileIdentityPublic(
             username=user.username,
             email=user.email,
-            # The phone the person saved on the HR profile (#2732): free text kept in
-            # the legacy column is what they see; otherwise the Account number.
-            phone=profile.phone or user.contact_phone,
+            # The Account number (#2732). The older free text in the legacy column
+            # is shown only while the account has no number.
+            phone=user.contact_phone or profile.phone,
             avatar_url=avatar_url,
             status=UserStatus.ACTIVE if user.is_active else UserStatus.INACTIVE,
         ),
@@ -634,7 +671,7 @@ def _save_hr_phone(*, user: User, profile: UserProfile, phone: object) -> None:
     A recognised Grenadian local form, or any valid E.164 number, is the Account
     number: it goes to ``user.contact_phone`` and ``profile.phone`` is cleared. Any
     other text is kept as typed in ``profile.phone`` and the Account number is left
-    alone (it may drive reminders). Blank clears both.
+    alone (it may drive reminders), so it is still the one shown. Blank clears both.
     """
     if not isinstance(phone, str) or not phone.strip():
         user.contact_phone = None
@@ -880,22 +917,15 @@ async def update_employment_for_user(
     target_user_id: uuid.UUID,
     employment_update: EmploymentUpdate | None,
     console_guard: ConsoleCheck,
-) -> UserProfilePublic:
+) -> EmploymentRecord:
+    """Change a person's employment and return that record, as the read does: the
+    right to manage employment is not a right to the person's own profile."""
     # Lock order: user row, then employment row (below). save_staff and offboard take
     # them the same way, so two writers on one person cannot deadlock (#3344).
-    stmt = (
-        select(User)
-        .where(User.id == target_user_id)
-        .with_for_update(of=User)
-        .options(
-            selectinload(cast(Any, User.roles)).selectinload(
-                cast(Any, Role.permissions)
-            ),
-        )
+    target_id = await session.scalar(
+        select(User.id).where(User.id == target_user_id).with_for_update(of=User)
     )
-    result = await session.execute(stmt)
-    target_user = result.scalars().unique().first()
-    if not target_user:
+    if target_id is None:
         raise HRProfileNotFoundError()
 
     if not await _can_manage_employment(
@@ -1141,7 +1171,25 @@ async def update_employment_for_user(
                 # Checked above together with transfer and end date.
                 console_guard=TRUSTED,
             )
+        old_grade = (
+            await session.get(Grade, employment.grade_id)
+            if transfer and employment.grade_id
+            else None
+        )
+        old_position = employment.position
         _apply_employment_update(employment, employment_update)
+        if transfer:
+            # A grade belongs to one department: the old one does not follow the
+            # person. HR Setup writes the grade label into ``position`` and the
+            # profile shows it as the grade, so that label goes too, unless this
+            # request names a position (#2274).
+            employment.grade_id = None
+            if (
+                "position" not in employment_update.model_fields_set
+                and old_grade is not None
+                and old_position == old_grade.label
+            ):
+                employment.position = None
         session.add(employment)
         if transfer:
             await end_assignments_for_employment(
@@ -1151,7 +1199,9 @@ async def update_employment_for_user(
                 organisation_wide=organisation_wide,
             )
 
+    # Read back while the row is still locked: after the commit someone else may have
+    # moved the person to a department this caller does not read.
+    await session.flush()
+    await session.refresh(employment)
     await session.commit()
-    await session.refresh(target_user)
-    await auth_access.load_effective_roles(session, target_user)
-    return await read_profile_for_user(session=session, current_user=target_user)
+    return employment

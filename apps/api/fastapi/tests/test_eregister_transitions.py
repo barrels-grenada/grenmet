@@ -15,6 +15,7 @@ cover it, and the matrix pins that outcome separately.
 """
 
 import json
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -22,7 +23,7 @@ import httpx
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.eregister import transitions
+from src.eregister import entries, transitions
 from src.eregister.models import ERegisterSend
 from src.eregister.schemas import PublicObservation
 from src.main import app
@@ -103,7 +104,7 @@ EXPECTED_ALLOWED_ACTIONS: dict[str, list[str]] = {
     "accepted": ["reopen", "correct"],
     "rejected": ["reopen"],
     "superseded": [],
-    "historical": ["correct"],
+    "historical": [],
 }
 EXPECTED_ALLOWED_ACTIONS_NO_SYNOP: dict[str, list[str]] = {
     state: [action for action in actions if action != "accept"]
@@ -115,7 +116,7 @@ EXPECTED_ALLOWED_ACTIONS_WIS2: dict[str, list[str]] = {
     "accepted": ["correct"],
     "rejected": [],
     "superseded": [],
-    "historical": ["correct"],
+    "historical": [],
 }
 
 
@@ -296,6 +297,12 @@ async def test_each_state_and_send_gets_todays_status_and_result(
         assert response.json()["state"] == "draft"
         assert await _state_of(observation) == state
         return
+    if (state, action) == ("historical", "correct"):
+        # The table allows it; only the approval by a second person does it.
+        assert response.status_code == 409, response.text
+        assert response.json()["detail"] == entries.ARCHIVE_NEEDS_TWO
+        assert await _state_of(observation) == state
+        return
     if not expected_allowed(state, action, sends):
         assert response.status_code == 409, response.text
         assert response.json()["detail"] == _refusal(observation, state, action)
@@ -304,9 +311,7 @@ async def test_each_state_and_send_gets_todays_status_and_result(
     assert response.status_code == SUCCESS_STATUS[action], response.text
     if action == "correct":
         replacement = response.json()
-        assert replacement["state"] == (
-            "historical" if state == "historical" else "draft"
-        )
+        assert replacement["state"] == "draft"
         assert replacement["supersedes_id"] == observation
     else:
         assert response.json()["id"] == observation
@@ -352,3 +357,29 @@ def test_public_routes_do_not_reference_the_staff_read_model() -> None:
     for path, operations in public.items():
         assert "RegisterObservationRead" not in json.dumps(operations), path
         assert "allowed_actions" not in json.dumps(operations), path
+
+
+@pytest.mark.parametrize(
+    ("seen", "changed", "in_a_review"),
+    [
+        (None, False, False),
+        ("2026-10-19T12:01:05.900000+00:00", False, False),
+        ("2026-10-19T08:01:05.900000-04:00", False, False),
+        ("2026-10-19T12:01:05.100000+00:00", True, True),
+        # A page from before the API gave parts of a second has a version only for a review.
+        ("2026-10-19T12:01:05.000000+00:00", True, False),
+        ("2026-10-19T12:01:04+00:00", True, True),
+    ],
+)
+def test_a_version_is_compared_exactly_but_whole_seconds_of_a_review_are_not(
+    seen: str | None, changed: bool, in_a_review: bool
+) -> None:
+    stored = datetime.fromisoformat("2026-10-19T12:01:05.900000+00:00")
+    shown = None if seen is None else datetime.fromisoformat(seen)
+    assert transitions.changed_since(stored, shown) is changed
+    assert transitions.changed_since(stored, shown, older_page=True) is in_a_review
+
+
+def test_a_version_on_the_full_second_is_the_same_version() -> None:
+    stored = datetime.fromisoformat("2026-10-19T12:01:05.000000+00:00")
+    assert transitions.changed_since(stored, stored) is False

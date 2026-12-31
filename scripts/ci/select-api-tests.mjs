@@ -11,7 +11,7 @@
 // reached domain.
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const API = "apps/api/fastapi/";
@@ -142,30 +142,28 @@ function scanTests({ testsDir, domains, affected, targets, covered }) {
   }
 }
 
-// A selection holding more than this share of the suite's test files runs in
-// the single "selected" leg and outlasts the 20 minute job limit (#3915), so
-// it falls back to the full eight-shard run instead.
-export const MAX_SELECTED_SHARE = 0.4;
+// The single "selected" leg runs about 0.25 to 0.3 seconds per test function
+// (six dev runs, 22 Dec 2026), under a 20 minute job limit (#3915). A selection
+// with more functions than this runs as the full eight shards instead, so the
+// one job stays near 10 minutes. Counting files did not hold: a third of the
+// files was about 7,000 tests and timed out (#4686). A parametrised function
+// counts as one test here, however many cases it has.
+export const MAX_SELECTED_TESTS = 2000;
 
-const countTests = (path) =>
-  statSync(path).isDirectory()
-    ? pyFiles(path).filter((file) => TEST_FILE.test(file.split("/").pop()))
-        .length
-    : 1;
+const TEST_FUNCTION = /^\s*(?:async )?def test_/gmu;
 
-/** Share of the suite's test files (fuzz entry excluded) the targets cover. */
-function selectedShare(list, apiRoot) {
-  const testsDir = join(apiRoot, "tests");
-  let total = 0;
-  for (const entry of readdirSync(testsDir, { withFileTypes: true })) {
-    if (entry.name.startsWith("__") || entry.name.startsWith("test_api_fuzz"))
-      continue;
-    if (entry.isDirectory() || TEST_FILE.test(entry.name))
-      total += countTests(join(testsDir, entry.name));
+/** Test functions in the targets (parametrized cases count once). */
+function selectedTests(list, apiRoot) {
+  let count = 0;
+  for (const target of list) {
+    const path = join(apiRoot, target);
+    const files = statSync(path).isDirectory()
+      ? pyFiles(path).filter((file) => TEST_FILE.test(basename(file)))
+      : [path];
+    for (const file of files)
+      count += readFileSync(file, "utf8").match(TEST_FUNCTION)?.length ?? 0;
   }
-  let chosen = 0;
-  for (const target of list) chosen += countTests(join(apiRoot, target));
-  return total === 0 ? 1 : chosen / total;
+  return count;
 }
 
 /** The reason the target list cannot be trusted, or "" when it can. */
@@ -185,7 +183,7 @@ function targetListProblem(list, apiRoot) {
  */
 export function selectApiTests(
   paths,
-  { root, maxShare = MAX_SELECTED_SHARE } = {}
+  { root, maxTests = MAX_SELECTED_TESTS } = {}
 ) {
   const base = root ?? fileURLToPath(new URL("../../", import.meta.url));
   const apiRoot = join(base, API);
@@ -218,10 +216,10 @@ export function selectApiTests(
   const list = [...targets].sort();
   const problem = targetListProblem(list, apiRoot);
   if (problem) return full(problem);
-  const share = selectedShare(list, apiRoot);
-  if (share > maxShare)
+  const tests = selectedTests(list, apiRoot);
+  if (tests > maxTests)
     return full(
-      `${list.length} targets cover ${Math.round(share * 100)}% of the suite; sharded run instead`
+      `${list.length} targets hold ${tests} test functions, over the ${maxTests} one job can run; sharded run instead`
     );
   return {
     targets: list,

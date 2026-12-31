@@ -12,6 +12,7 @@ import { env } from "@/env";
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
+  fallback: ["system-ui", "sans-serif"],
   display: "swap",
 });
 

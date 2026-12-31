@@ -32,10 +32,7 @@ export function WeatherQuiz({
         {questions.map((q, qi) => {
           const choice = picked[qi];
           return (
-            <li
-              className="rounded-gm-card border-gm-border bg-background border p-4 lg:p-5"
-              key={q.question}
-            >
+            <li className="ui-card p-4 lg:p-5" key={q.question}>
               <fieldset>
                 <legend className="text-body-base text-gm-heading leading-body-base font-bold">
                   {qi + 1}. {q.question}
@@ -102,7 +99,7 @@ export function WeatherQuiz({
       </ol>
       <p
         aria-live="polite"
-        className="font-gm-display text-gm-heading text-heading-md leading-heading-md font-bold"
+        className="font-gm-heading text-gm-heading text-heading-md leading-heading-md font-bold"
       >
         {answered === questions.length
           ? `You scored ${score} out of ${questions.length}.`

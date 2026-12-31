@@ -57,9 +57,17 @@ export const caseRiskAssessmentPublicSchema = z.object({
    */
   assessed_by: z.uuid(),
   /**
+   * Assessed By Name
+   */
+  assessed_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Accepted By
    */
   accepted_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Accepted By Name
+   */
+  accepted_by_name: z.union([z.string(), z.null().nullable()]).optional(),
   /**
    * Accepted At
    */
@@ -68,6 +76,10 @@ export const caseRiskAssessmentPublicSchema = z.object({
    * Acceptance Note
    */
   acceptance_note: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Updated At
+   */
+  updated_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   /**
    * Created At
    */

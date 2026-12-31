@@ -11,6 +11,10 @@ vi.mock("@barrelsgd/api-client", () => ({
   sessionLoginResponseSchema: { parse: (value: unknown) => value },
 }));
 vi.mock("@barrelsgd/auth/server", () => ({ authApiFetch: mocks.fetch }));
+vi.mock("@/lib/account-links", () => ({
+  accountPageUrlFor: (account: string | null, path: string) =>
+    `${path}?for=${account}`,
+}));
 vi.mock("@/lib/auth-config", () => ({ getAuthConfig: () => ({}) }));
 vi.mock("@/lib/report-error", () => ({ reportError: mocks.report }));
 vi.mock("@/lib/session", () => ({
@@ -28,6 +32,7 @@ const SENT = "A new code was sent, if the invitation is still open.";
 const SESSION = {
   session_token: "opaque-session-secret",
   session_expires_at: "2026-12-15T00:00:00Z",
+  user: { id: "ann" },
 };
 
 function form(values: Record<string, string>): FormData {
@@ -118,6 +123,8 @@ describe("superuserInviteAction: accept", () => {
       error: null,
       needsTotp: false,
       notice: null,
+      // The account that accepted, whoever signs in after it.
+      securityHref: "/security?for=ann",
       step: "done",
     });
     expect(mocks.fetch).toHaveBeenCalledWith(

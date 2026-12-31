@@ -15,4 +15,11 @@ export const opsLogFollowUpUpdateSchema = z.object({
    * Open
    */
   open: z.boolean(),
+  /**
+   * Expected Updated At
+   * Echo the updated_at you read exactly; 409 with the current one when it was changed since. Omit for an unconditional write.
+   */
+  expected_updated_at: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
 });

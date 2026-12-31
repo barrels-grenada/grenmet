@@ -1,5 +1,6 @@
 import type { Metadata, Route } from "next";
 import Link from "next/link";
+import { DoneMessage } from "@/components/done-message";
 import { HolidayForm } from "@/components/holiday-form";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
@@ -17,7 +18,7 @@ export const dynamic = "force-dynamic";
 
 interface HolidaysProps {
   params: Promise<{ orgSlug: string }>;
-  searchParams: Promise<{ year?: string }>;
+  searchParams: Promise<{ removed?: string; year?: string }>;
 }
 
 function pickYear(raw: string | undefined): number {
@@ -34,7 +35,8 @@ export default async function SetupHolidaysPage({
   searchParams,
 }: HolidaysProps) {
   const { orgSlug } = await params;
-  const year = pickYear((await searchParams).year);
+  const query = await searchParams;
+  const year = pickYear(query.year);
   const gate = await openMyScreen(orgSlug, "setup/holidays");
   if (!gate.ready) {
     return gate.page;
@@ -44,7 +46,7 @@ export default async function SetupHolidaysPage({
   const base = `/${organisation.slug}/setup/holidays`;
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}
@@ -61,9 +63,15 @@ export default async function SetupHolidaysPage({
         </span>
         <BackLink href={`${base}?year=${year + 1}`}>{year + 1}</BackLink>
       </nav>
+      {query.removed === "1" ? (
+        <DoneMessage>Holiday removed.</DoneMessage>
+      ) : null}
       {load.ok ? (
         <>
-          <SharedCatalogueNote noun="Holidays" />
+          <SharedCatalogueNote
+            noun="Holidays"
+            permission="roster.holidays.manage"
+          />
           <HolidayForm orgSlug={organisation.slug} />
           {load.holidays.length === 0 ? (
             <p className="text-muted-foreground">No holidays set for {year}.</p>

@@ -5,7 +5,7 @@
 **Last updated:** 2026-12-06
 
 Moved out of the root `AGENTS.md` (#2765) so it stays a map. The rules are
-unchanged. Read this before writing frontend or backend code; the `web-engineer`
+unchanged. Read this before writing frontend or backend code; the `designer`
 and `api-engineer` briefs carry the same short list.
 
 

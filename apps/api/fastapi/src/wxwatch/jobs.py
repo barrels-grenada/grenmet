@@ -8,7 +8,7 @@ health probe loads ``WorkerSettings`` (and so this module) without them.
 from typing import Any
 
 from src import operational_metrics
-from src.worker.cron_monitor import monitored
+from src.worker.cron_monitor import missing_database, monitored
 
 
 @monitored(schedule="*/5 * * * *", checkin_margin=5, max_runtime=5)
@@ -18,6 +18,7 @@ async def check_nhc_failures(ctx: dict[str, Any]) -> int:
 
     archive = database.create_session()
     if archive is None:
+        await missing_database("check_nhc_failures", "WXWATCH_DATABASE_URL", ctx)
         return 0
     async with archive, async_session_factory() as session:
         try:
@@ -44,6 +45,7 @@ async def check_feed_freshness(ctx: dict[str, Any]) -> int:
 
     archive = database.create_session()
     if archive is None:
+        await missing_database("check_feed_freshness", "WXWATCH_DATABASE_URL", ctx)
         return 0
     async with archive, async_session_factory() as session:
         try:

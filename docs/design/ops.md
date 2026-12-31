@@ -1,11 +1,11 @@
 ---
 colors:
-  primary: "#0b132b"
-  primary-accent: "#0b63ee"
+  primary: "#150578"
+  primary-accent: "#1565e6"
   background: "#ffffff"
   foreground: "#111827"
-  muted-foreground: "#6b7280"
-  border: "#d0d5dd"
+  muted-foreground: "#5d6472"
+  border: "#cfe0f3"
   warning: "#ff9900"
   destructive: "#cc0033"
 ---
@@ -22,52 +22,306 @@ shift. It is a GAA/GMS client surface, so it carries the GMS palette
 
 A duty controller or a supervisor with the screen in the corner of their eye. So:
 
-- The picture is read only: it follows the events. Below it sit two small forms for the duty manager, "Add a log entry" and "Open an incident"; each says plainly what happened (added, refused, or saved as a draft) and keeps what was typed on a failure.
-- A warning is never missed: active met warnings sit in a full-width banner at the
-  top, above every section, in the `destructive` tokens (severe) or `warning`
+- The picture follows events as they happen. Below it sit two forms for the duty manager, "Add a log entry" and "Open an incident". Each reports the outcome. With scripts on, a failed submission keeps the fields on screen while the page stays open.
+- Two panels sit at the top, above every section, side by side (one below the
+  other on a phone): "Aviation warnings" and "Public weather warnings". Each says
+  under its title for whom it is, so an empty one never speaks for the other.
+- An aviation warning uses the `destructive` tokens (severe) or `warning`
   tokens (the rest), with the title, the severity word and the time it was issued.
-  Colour is never the only signal: the severity is written out.
-- Calm when nothing is wrong: no banner, then "No active warnings".
+  A public warning uses the words and colours of the weather site
+  (`@barrelsgd/gms/warning-levels`), then what, where and until when; on the desk
+  its title opens the public page. One that starts later stands under "Starts
+  later" with its start. Colour is never the only signal.
+- "No active aviation warnings" and "No public weather warnings in effect" are
+  said only after a good read. A list that cannot be read says so, with what was
+  known last. Practice (exercise or test) is one plain line without a colour.
+- Now and the wall show all times in Grenada time.
 
 ## Shell
 
 Every screen except the wall screen sits in the shared admin shell
 (`@barrelsgd/admin-kit`, ADR-0068; `docs/web/admin-kit.md`): sidebar with Now,
-Incidents and Ops log (the organisation list at `/`), top bar with the page
+Incidents, Ops log and, for people who may read it, Safety (the organisation list at `/`), top bar with the page
 title, search, theme and layout controls, and the signed-in person with sign-out
 at the foot of the sidebar. Colours stay the GMS palette.
 
 ## Screens
 
-1. **Now (`/<org>`):** the warnings banner, then one card per other section (incidents, ops
-   log; the aerodrome and wind shear warnings are the banner) with its open items, newest first.
+1. **Now (`/<org>`):** the two warning panels, then one card per other section (incidents, ops
+   log) with its open items, newest first.
    A section the organisation has not switched on says "Not switched on"; it is
    never shown as empty.
-2. **Home (`/`):** sends a person with one organisation straight to its Now view,
+2. **Home (`/`):** sends a person with one organisation and no airport service straight to its Now view,
    lists several, and says "No organisation yet" for none. Signed-out visitors go
    to sign-in (a Barrels account is required, no guest view).
 
 3. **Wall screen (`/<org>?wall=1`):** the same picture for a screen on the wall,
    read at 3 m on 1080p: body text 30 px and up (`text-3xl`), titles larger, two
-   columns, no forms, header or sign-out, hidden cursor, "Updated HH:MM" always
+   columns, the public warnings in the right half (at most three, with how many more
+   there are above them), no links to them, no forms, header or sign-out, hidden cursor, "Updated HH:MM" always
    shown. Escape or the "Exit wall screen" link returns to the desk view.
 
 4. **Incidents (`/<org>/incidents`, `/<org>/incidents/<id>`):** a list filtered
    Open (default), Drafts, Closed, then one incident with its checklist and
-   shared timeline. An open incident has two plain forms, "Record an action" and
-   "Close the incident"; a refused close (a required checklist item still open)
-   is worded in the notice, never silent. Same card, border and button tokens as
-   the Now view; no wall variant.
+   shared timeline. Drafts are read only here. On an open incident the officer
+   can tick or undo a check, record an action, add a note or close the incident.
+   Completed checks show the date and time in Grenada. Notes are separate and
+   private notes are labelled. The private checkbox warns that a role without
+   access will be refused and the text discarded.
+
+   Notices appear once. A refused close explains outstanding required checks.
+   If the incident closed while an officer was recording an action, the notice
+   says it is locked and the action was not recorded. If a note or action could
+   not be confirmed, the notice asks the officer to check the list below before
+   trying again. A closed incident offers only reopening with a reason recorded
+   on the timeline and in the ops log. Same tokens as the Now view.
 
 5. **Ops log (`/<org>/log`, `/<org>/log/entries/<id>`):** one day's entries of a log,
    newest first, with a day picker, a search box and (for several logs) a log
    picker, all one plain GET form. An entry shows its updates and a form to add
-   one. Same tokens as the incident screens; no wall variant.
+   one. Same tokens as the incident screens; no wall variant. From it, "Airports of
+   the logs" (`/<org>/log/airports`) lists the open logs, each with an airport choice,
+   a box to confirm it and its own Save; a refusal stands beside that button.
 
 6. **Shift handover (`/<org>/log/handovers`, `.../<id>`):** reached from the ops
    log. A form (shift start and end, note) and past handovers; one handover shows
    open items, items closed in the shift, an acknowledge button for someone else
    and a PDF download. Used on phones too: one column, 44 px controls.
+
+7. **Daily report (`/<org>/daily`, `.../<id>`, `.../<id>/edit`):** the days, one sent
+   version, and the page to complete it. One column of at most 48rem. The day is the
+   24 px heading; parts are separated by rules, not cards. A part with nothing in it
+   says "Not reported" with an icon and the reason, never an empty space. The four own
+   fields and both buttons (send, save) are one form, so a send never loses typed text.
+   What a part leaves out stands under it in a bordered line. Until 06:00 the day offered
+   is the one that ended, while its report is not sent.
+
+8. **Actions (`/<org>/actions`):** to do, mine, done or dropped. State and "Late" are an
+   icon with words; late rows come first. "Done" is the one filled button of a row.
+   Giving and dropping an action open in place and stay away from people without the key.
+   After writing one the page opens at it, marked "Just added".
+
+9. **Projects (`/<org>/projects`):** name, newest weekly note, and a form for this week.
+
+Controls on these three are 48 px high. Refused forms keep the text (`KeptForm`).
+
+**What a form carries.** Forms send back, in hidden fields, what the page put in them.
+Every form that writes carries `writer`, and every route refuses a form without it. The
+report, action, project and safety pages also use the others where they apply.
+
+- `writer`: who opened the page. People share computers, so a form is refused when
+  somebody else signed in meanwhile, or when the field is missing. Pages wrap their
+  forms in `WriterProvider`.
+- `version`: the `updated_at` of an action or log entry as it was shown. An action form
+  also sends only the fields that differ from what it showed.
+- `seen_key`: the gathered part of the report as the sender read it, never from the
+  answer to the save just before the send.
+- `latest`: the note of the project that the form started from. A newer one is not
+  covered: the note is refused and the text stays.
+- `request` (`once={randomUUID()}`): one id for each shown form that makes a record, sent
+  as `Idempotency-Key`, so a second send makes no second record.
+
+A safety step that locks other forms (`submit`, `waive`, `close`) sets `afterOthers`, so
+it waits for text that is not saved yet.
+
+10. **Safety (`/<org>/safety`, `/new`, `/<programme>/<id>`):** the screens of the
+   `cases` module, for safety staff on a laptop and for reporters and action
+   owners on a phone. In the menu, on Now and on an incident only for a person
+   who may read safety issues.
+   - *List:* "Needs you first" (investigations that came back, my actions, then
+     the decisions I may take), then the open issues: late actions on top, then
+     the highest risk, then the oldest. FastAPI counts, orders and filters. Row:
+     title, step, risk now, number of late actions with the first date.
+     Filters: step and risk now.
+   - *Issue:* six steps, one box "What to do now", then report, risk,
+     investigation, corrective actions and closing on one page.
+   - *Risk grid:* a real table with one radio button per square. One Tab stop;
+     the arrows move the way they point. Each square is named in full
+     (likelihood, severity, level). The meaning of each level is ours only for the
+     example grid; an organisation's own grid shows its own names alone.
+   - *Two people:* each form carries a print of what the person saw. If that
+     part changed, nothing is saved and the text stays. A form with text shows
+     beside it what the issue says now, and the next save replaces that. A
+     decision (approve, accept, close) has no such second save: a link opens the
+     issue as it is now. When the risk grid changed, the form shows the new grid
+     with the chosen square kept, because a risk is saved only at the level that
+     was shown.
+     While a form saves, its fields are locked and the focus is on "Saving…".
+   - *From an incident:* the link is made, but title, place and time are copied
+     only with "Use this ...": readers of an issue may not be readers of incidents.
+   - *Failed parts:* when only "what waits for me" or the list of people cannot
+     be read, the rest of the page stays and says what is missing; it never
+     claims "nothing" then.
+   - *Rights:* a button is there only for somebody who may press it. Where a
+     decision waits for somebody else, one line says who that is. A person who
+     only reads sees one line at the top instead of "What to do now".
+   - *Dates:* "Late, was due 3 Dec 2026" or "Due 3 Dec 2026". FastAPI says what
+     is late; the page does not count days.
+   - Browser titles, addresses and logs carry no title, text or name of an issue.
+   - No `loading.tsx`: with scripts off a streamed page would keep its skeleton.
+     The Now card streams, and its waiting state is a working link.
+
+11. **Inspections (`/<org>/inspections`, `.../<id>`):** the rounds of today, in the
+   menu only for a person who may read them. One column. "To do now" (under way, late,
+   due), then later today, missed and done; FastAPI decides the state. A state is an
+   icon with words. A planned round starts with one press: checklist, version, plan and
+   time go along from the page. A round without a plan asks for the checklist and,
+   if it is about one place, the place, with the places of today to pick from. One
+   inspection shows every point; a point without an answer says "Not answered", and a
+   finished one is "in order" only when FastAPI gave it that result.
+   - *Answering:* nothing is chosen beforehand. "In order" saves with one press; a
+     fault, "Not checked" and "Does not apply here" first open what they need. A fault
+     takes its level from the checklist and its place from the inspection, and offers the
+     open faults of earlier rounds. Every point saves by itself, under a key and time
+     that stay the same when the same answer goes again; a wrong device clock is put
+     right with the server's.
+   - *Two people at one point:* each answer names the one its page showed. When another
+     counts by then, also after only a note or photo was changed, nothing is saved: the
+     page shows that answer, keeps what was typed below it, and a second save replaces it.
+   - *Photos:* a photo goes out as soon as it is taken, made smaller by the browser
+     (1600 px, 2 MB at most), and the answer carries its id. One that did not go out stays
+     on the page to be sent again; until it is sent or left out, the answer cannot be
+     saved and a link does not leave the page. The bytes pass through `/api/photos/<org>`, so the page
+     policy stays "nothing beyond self". `proxy.ts` leaves that address out, because it
+     would cut a body at the 64 KB of the forms, and the Worker entry gives it 2 MB; the route checks origin, session, type
+     and size itself. A photo is read through the same address and never cached.
+   - *Finishing (`/finish`):* first what is still needed, then faults (with the
+     reading or the chosen answer), points not checked, and the rest, each a link to its point. The signature is never filled in. It covers
+     the answers that were on the page: a newer one refuses it.
+   - *Pausing:* a paused inspection keeps its answers and shows them without the form,
+     until somebody who may fill it in goes on. FastAPI has no reason and no name for a
+     pause, and the list of the day still says "Under way".
+   - *Corrections:* a finished inspection never changes. A person who may correct adds a
+     text about one point or the whole; it stands under the answers with name and time, the
+     point links to it, and nobody can change it. It changes no result and reports no fault.
+   - *Checklists (`/checklists`, `.../<id>`, `.../points/<key>`):* for the people who set
+     up the rounds. A change goes to the draft of the next version; the version in use never
+     changes. Each point is one form on its own page, saved by itself; a print of what was
+     shown (`drafts.ts`) refuses a save over a change of somebody else to the same point. The
+     level of a fault starts empty on a new point and must be there before publishing, which
+     also asks for a tick that the airport approved the checklist. The ready drafts
+     (`starters.ts`) come with levels: the pages call them suggestions, and say that nobody
+     approved the draft. They were not compared with ICAO Doc 9137: the airport must do that
+     before it approves one, and the pages say so.
+   - *Plans (`/plans`):* which checklist, where, on which days and times, and when a round is
+     late or missed. A plan is for whoever is on duty, or for one person from FastAPI's
+     list of members who may do a round. A new checklist or plan
+     carries the form's request ID, so a second send makes no second one.
+   - *Open findings (`/<org>/inspections/findings`):* every finding that is not solved
+     or accepted, the worst first and then the oldest, 50 at a time: what, where, how
+     serious, who has it, how many days it is open and the day to solve it by. The place
+     filter is a plain form, so the address can be kept; its choices are the places that
+     have an open finding. FastAPI leaves out what the person may not read, and names who
+     has the work order only to somebody who may read work orders. A person who
+     may ask for a work order gets a button on each finding that has none; asking twice
+     makes one order. News of an order travels through the outbox, which runs every 30
+     seconds, so the page says that it shows about a minute later. The link on Inspections shows for a person who may read findings.
+     *Checking:* a work order never closes a finding, so a person who may check says "It is
+     solved" with a note: on a finding without a work order, or once the work is reported
+     done, never about their own repair. After the work they can also say "The fault is
+     still there"; then it is open again and new work can be asked for. That is why a
+     closed work order cannot be opened again here: the first version leaves that out.
+     A second send after a lost answer is known by its note. The form carries how the
+     finding stood on the page (`state_key`), and FastAPI refuses it when that changed:
+     an old page must not close a fault that somebody just called still there. Limit: when Work orders is
+     switched off while work is under way, the finding gets no form here until it is on
+     again, because FastAPI does not tell the page that no news can come.
+
+12. **Work orders (`/<org>/work`, `.../<id>`):** in the menu only for a person who may
+   read them. The list opens with "Yours" and "Nobody has these yet", late ones first;
+   two links show all that is under way and all that is over, 50 at a time. A row has at
+   most one filled button, the next step this person may take. One order: what it is,
+   the next step, the checklist, then notes and photos, and the history closed. Each
+   check saves by itself; the button to finish comes once the needed ones are done, and
+   until then the page names them. A tick goes with how often the order was opened, as
+   the screen showed it; when the answer shows that it was not kept, because the order was
+   opened again or the item changed, the page says so. A photo goes on the order as soon
+   as it is taken; while one waits, the order cannot be finished or closed.
+   Whoever may start work may take an order nobody has.
+   *Giving it out:* a person who may assign work gives it to one member, or to somebody
+   else until it is done. FastAPI's list holds every active member by name, not who may do
+   the work, so the page says to choose somebody whose role allows it. Nobody is chosen
+   beforehand.
+   *Closing:* a person who may close work also gets "Finished, to be checked" on the
+   list. The order offers them "close it" or "send it back" with a reason, never to the
+   person who did the work; FastAPI refuses that too.
+
+13. **Requests (`/<org>/requests`, `.../<id>`):** what the public sent with the website
+   forms. The list opens on "New", with a link for each state, a choice of kind and
+   "Only what is assigned to me". A row without a person or team says "Nobody has it
+   yet". One request shows what was sent, who sent it and the history. Under each step
+   that wrote to the sender stands what became of the mail; "not sent" is bold. Under
+   "Received" stands why no confirmation went out, for example the daily limit.
+   "What to do now" holds only the steps this person may take. "Take it" assigns the
+   request to oneself and starts the work in one press. The answer has one box and two
+   buttons (done or decline, approve or refuse), each saying that it mails. Nothing is
+   filled in for the officer: an answer, a reason and a decision are always their own.
+
+14. **Found items (`/<org>/requests/found-items`, `.../<id>`):** what is in storage, with
+   a choice of state, kind and day, and a form to record one. The day is filled with
+   today and says so; the only airport is filled; the kind of item never is. From a lost
+   property request "Look for it in the found items" opens this list on the same kind,
+   from the day it was lost, and the item offers "This is the item of the request". After
+   the match the request opens, because the sender still has to be told. The name of the
+   person who collects and the look at their photo ID are never filled in.
+
+15. **Request settings (`/<org>/requests/settings`):** one form: which forms are open on
+   the website, the airports, the teams and the days until details are removed. The text
+   above the ticks says that a ticked form is public as soon as it is saved, and opening
+   one needs a second tick that somebody reads its requests every working day. A person
+   who may only read the settings gets them as text.
+
+Inspections and work orders follow the room that is left beside the menu, not the
+screen (`@container`, `FIELDS` and `BESIDE` in `src/components/controls.ts`). A phone
+gets one column. A tablet upright gets the short fields of a form in pairs. A tablet
+sideways and a desktop also get each point beside its answer, and a work order beside
+its notes and photos.
+
+**How the request pages work (#1892).** For whoever changes them:
+
+- Reads are in `src/lib/requests/load.ts` and `found.ts`. Every step on a request is one
+  row of `changeRequestSchema` (`inputs.ts`), sent by `change.ts`. Every code of FastAPI
+  has its words in `words.ts`, where a missing one fails the type check.
+- The menu shows Requests only when FastAPI lets the person read them (`menuFor`).
+- A refused form answers 422 and only a fault answers 502, because monitoring counts
+  every 502. A new refusal of kind `failed` needs `refused: true` (`actions.ts`).
+- A page offers only the `steps` FastAPI returns (`can_add`, `can_change` likewise).
+- Every form carries `writer` and is refused without it. One that decides or mails also
+  carries `seen` (the length of the history).
+  When somebody else did something since, nothing is sent and the text stays. One's own
+  steps do not count. `items` does the same for its found items, and the forms of an item
+  carry the match that was shown. FastAPI compares them under its lock, so two people
+  who press in the same second cannot both go through. The settings
+  and the edit of an item are compared there with what was shown as well.
+- FastAPI leaves passenger assistance out for a person who may not read it. Never say
+  here how many are left out.
+- No name or text of a request in an address, browser title, cookie or log.
+- The pages read on the server for each request and keep no client cache, so one
+  organisation's requests cannot show in another.
+- An item is matched only with `?request=<id>`, on the way from a lost property request.
+- Saving the settings opens and closes the public forms: opening one needs `staffed`.
+
+## Airport services
+
+Bus (`/bus`), Janitor (`/janitor`) and Stores (`/stores`, "Salesbus" in GMS Admin) came
+from GMS Admin, which keeps Met Office work only.
+
+- **Who gets in.** They stand beside `/<org>`, not under it: most airport staff and the
+  cleaning contractor's supervisor are members of no organisation here. The gate is the
+  one of GMS Admin (`GET /auth/staff/me`), and the API decides per call what a person sees
+  and does. Nobody has gained or lost a page by the move.
+- **Menu.** Inside a service its own pages lead and take the phone's tab bar; elsewhere
+  one group "Airport services" lists those the person has a right to. A right that cannot
+  be read hides the link, never the page.
+- **Home (`/`)** lists the person's services above their organisations. Somebody with one
+  organisation and no service still goes straight to the Now view.
+- **Look.** The pages are the ones of GMS Admin, with its small desk controls. Under a
+  finger every button, field and link in a table is at least 44 px (`globals.css`,
+  `[data-service]`). Tables wider than the screen scroll inside their own frame.
+- **Until GMS Admin drops its pages** each repair goes to both apps;
+  `src/services-copy.test.ts` compares them.
+- **Not here:** Resources (all Met Office material) and the IT tickets page (advice only,
+  it files nothing) stay in GMS Admin.
 
 ## States
 
@@ -75,4 +329,5 @@ The view re-reads the picture every 15 seconds. A failed refresh keeps the last
 picture on screen and says "Could not refresh, showing the picture from
 HH:MM" so a stale screen never passes for a live one. Loading, an ended session
 (back to sign-in) and an organisation the person does not belong to ("not found")
-are separate screens.
+are separate screens. If a session ends during a plain form post, sign-in
+returns the officer to the page that held the form without resubmitting it.

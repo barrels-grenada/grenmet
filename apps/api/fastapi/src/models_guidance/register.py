@@ -1,7 +1,5 @@
 """What the models_guidance module adds to the app (ADR-0031 manifest).
 
-Routers and permission keys so far (#2873): its models and registrations
-are still wired in ``src/database.py``.
 Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
 """
@@ -14,8 +12,11 @@ DOMAIN = Domain(
         Mount("models_guidance.models_guidance", "src.models_guidance.router:router"),
     ),
     # Its feed in the staff freshness report (monitoring imports no models_guidance
-    # code).
-    registrations=("src.models_guidance.monitoring_feed",),
+    # code) and its native IFS estimate for forecast verification (#2426).
+    registrations=(
+        "src.models_guidance.monitoring_feed",
+        "src.models_guidance.verification_source",
+    ),
     jobs=(
         # ECMWF IFS/AIFS and NOAA GFS point series: hourly at
         # MODELS_GUIDANCE_POLL_MINUTE, fetches only runs not stored yet; no-op

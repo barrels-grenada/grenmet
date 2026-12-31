@@ -10,6 +10,7 @@ With nothing registered every list behaves as a plain site list.
 
 import logging
 from collections.abc import Awaitable, Callable
+from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -29,12 +30,18 @@ StatusQuery = Callable[[str], dict[str, str]]
 LaunchedName = Callable[[str], str | None]
 OnUnsubscribed = Callable[[AsyncSession, ListSubscription], Awaitable[None]]
 MailStillWanted = Callable[[AsyncSession, str], Awaitable[bool]]
+MailWithdrawn = Callable[[AsyncSession, str], Awaitable[str | None]]
+MailRefresh = Callable[
+    [AsyncSession, str], Awaitable[tuple[str, dict[str, Any]] | None]
+]
 
 _site_key_for: list[SiteKeyFor] = []
 _status_query: list[StatusQuery] = []
 _launched_name: list[LaunchedName] = []
 _on_unsubscribed: list[OnUnsubscribed] = []
 _mail_still_wanted: list[MailStillWanted] = []
+_mail_withdrawn: list[MailWithdrawn] = []
+_mail_refresh: list[MailRefresh] = []
 
 
 def _add[T](hooks: list[T], hook: T) -> None:
@@ -71,6 +78,36 @@ def register_on_unsubscribed(hook: OnUnsubscribed) -> None:
 def register_mail_still_wanted(hook: MailStillWanted) -> None:
     """Send-time check of a queued mail by its dedupe key; False drops the mail."""
     _add(_mail_still_wanted, hook)
+
+
+def register_mail_withdrawn(hook: MailWithdrawn) -> None:
+    """Send-time check of a queued mail whose subject may have ended. Returns why it
+    must not go out, or None."""
+    _add(_mail_withdrawn, hook)
+
+
+async def mail_withdrawn(session: AsyncSession, dedupe_key: str) -> str | None:
+    for hook in _mail_withdrawn:
+        reason = await hook(session, dedupe_key)
+        if reason is not None:
+            return reason
+    return None
+
+
+def register_mail_refresh(hook: MailRefresh) -> None:
+    """The subject and changed props of a queued mail right before it is sent, by its
+    dedupe key; None for "not mine" or "as queued"."""
+    _add(_mail_refresh, hook)
+
+
+async def mail_refresh(
+    session: AsyncSession, dedupe_key: str
+) -> tuple[str, dict[str, Any]] | None:
+    for hook in _mail_refresh:
+        fresh = await hook(session, dedupe_key)
+        if fresh is not None:
+            return fresh
+    return None
 
 
 def site_key_for(list_key: str) -> str:

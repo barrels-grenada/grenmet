@@ -1,103 +1,232 @@
 "use client";
 
-import type { CleanerProblem } from "@barrelsgd/api-client";
-import { useCallback, useEffect, useState } from "react";
+import type { SessionCaller } from "@barrelsgd/pwa-kit/lib/owner-call";
+import type { WorkOutbox } from "@barrelsgd/pwa-kit/lib/work-outbox";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { PRIMARY_BUTTON, SECONDARY_BUTTON } from "@/components/buttons";
-import { CATEGORIES } from "@/components/problem-form";
+import { TickIcon, WaitingIcon } from "@/components/icons";
+import { Foot, ScreenTitle } from "@/components/screen-parts";
+import { useJobs, WaitingWork } from "@/components/waiting-work";
 import { loadMyProblems } from "@/lib/cleaner-api";
 import type { Problem } from "@/lib/problems";
 import { problemMessage } from "@/lib/problems";
-import type { JanitorSession } from "@/lib/session";
+import type { ReportView } from "@/lib/reports";
+import { reportView, waitingReports } from "@/lib/reports";
+import { dayTimeText } from "@/lib/times";
+import type { WorkPayload } from "@/lib/work-queue";
 
-type Load =
-  | { readonly name: "loading" }
-  | { readonly name: "failed"; readonly problem: Problem }
-  | { readonly name: "ready"; readonly reports: readonly CleanerProblem[] };
-
-function kindLabel(report: CleanerProblem): string {
-  return CATEGORIES.find((item) => item.id === report.category)?.label ?? "";
+function statusLine(report: ReportView, now: Date) {
+  if (report.state === "sorted") {
+    return (
+      <>
+        <TickIcon />
+        <span className="min-w-0 break-words">
+          Sorted
+          {report.sortedAt ? ` ${dayTimeText(report.sortedAt, now)}` : ""}
+          {report.sortedBy ? ` by ${report.sortedBy}` : ""}
+        </span>
+      </>
+    );
+  }
+  if (report.state === "waiting") {
+    return (
+      <>
+        <WaitingIcon />
+        Waiting to send
+      </>
+    );
+  }
+  const since = report.handledSince
+    ? `, since ${dayTimeText(report.handledSince, now)}`
+    : "";
+  return (
+    <>
+      <WaitingIcon />
+      <span className="min-w-0 break-words">
+        {report.handler
+          ? `With ${report.handler}${since}`
+          : "Sent to your supervisor"}
+      </span>
+    </>
+  );
 }
 
-/** The cleaner's own reports and whether each is sorted (#2893). Online only. */
+function ReportRow(props: { readonly now: Date; readonly report: ReportView }) {
+  const { report } = props;
+  const photos =
+    report.photos === 1 ? ", 1 photo" : `, ${report.photos} photos`;
+  return (
+    <li className="border-pwa-rule flex flex-col gap-1 border-t py-4 text-base last:border-b">
+      <h4 className="text-lg leading-snug font-bold break-words">
+        {report.kind}, {report.areaName}
+      </h4>
+      {report.words ? <p className="break-words">{report.words}</p> : null}
+      <p className="text-pwa-muted">
+        Reported {dayTimeText(report.reportedAt, props.now)}
+        {report.photos > 0 ? photos : ""}
+      </p>
+      <p className="flex items-start gap-2 font-semibold">
+        {statusLine(report, props.now)}
+      </p>
+    </li>
+  );
+}
+
+/**
+ * The cleaner's own reports: not sorted yet first (with those still on this
+ * phone), then the sorted ones. A list that was loaded once stays when a later
+ * load has no signal.
+ */
 export function MyReports(props: {
-  readonly onClose: () => void;
-  readonly session: JanitorSession;
+  /** A report can be made: today's areas are known. */
+  readonly canReport?: boolean;
+  /** What was loaded before the tab was left. */
+  readonly known?: readonly ReportView[] | null;
+  readonly notice?: string | null;
+  readonly now?: () => Date;
+  readonly onKnown?: (reports: readonly ReportView[]) => void;
+  readonly onReport?: () => void;
+  readonly queue?: WorkOutbox<WorkPayload> | null;
+  readonly session: SessionCaller;
+  readonly takeFocus?: boolean;
 }) {
-  const { session } = props;
-  const [load, setLoad] = useState<Load>({ name: "loading" });
-
-  const refresh = useCallback(async () => {
-    const outcome = await loadMyProblems(session);
-    setLoad(
-      outcome.ok
-        ? { name: "ready", reports: outcome.value }
-        : { name: "failed", problem: outcome.problem }
-    );
-  }, [session]);
-
+  const { onKnown, session } = props;
+  const [reports, setReports] = useState<readonly ReportView[] | null>(
+    props.known ?? null
+  );
+  const [problem, setProblem] = useState<Problem | null>(null);
+  const jobs = useJobs(props.queue);
+  const waiting = waitingReports(jobs);
+  const mounted = useRef(true);
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  // An answer that a newer one has overtaken is old news.
+  const asked = useRef(0);
+  const answered = useRef(0);
+  const refresh = useCallback(async () => {
+    asked.current += 1;
+    const mine = asked.current;
+    const outcome = await loadMyProblems(session);
+    if (!mounted.current || mine < answered.current) {
+      return;
+    }
+    answered.current = mine;
+    if (outcome.ok) {
+      const next = outcome.value.map(reportView);
+      setReports(next);
+      setProblem(null);
+      onKnown?.(next);
+      return;
+    }
+    setProblem(outcome.problem);
+  }, [session, onKnown]);
+
+  // Load on opening, and again when a waiting report has gone out.
+  const waitingCount = waiting.length;
+  const lastWaiting = useRef<number | null>(null);
+  useEffect(() => {
+    if (lastWaiting.current === null || waitingCount < lastWaiting.current) {
+      void refresh();
+    }
+    lastWaiting.current = waitingCount;
+  }, [refresh, waitingCount]);
+
+  const now = props.now?.() ?? new Date();
+  const open = [
+    ...waiting,
+    ...(reports ?? []).filter((report) => report.state !== "sorted"),
+  ];
+  const sorted = (reports ?? []).filter((report) => report.state === "sorted");
 
   return (
     <section
       aria-labelledby="my-reports-title"
-      className="bg-pwa-surface flex flex-col gap-4 rounded-xl p-4"
+      className="flex flex-1 flex-col gap-5"
     >
-      <h3 className="text-lg font-semibold" id="my-reports-title">
+      <ScreenTitle id="my-reports-title" takeFocus={props.takeFocus ?? false}>
         My reports
-      </h3>
-      {load.name === "loading" ? (
+      </ScreenTitle>
+      {props.notice ? (
+        <p className="bg-pwa-surface rounded-xl p-4 text-lg" role="status">
+          {props.notice}
+        </p>
+      ) : null}
+      {props.queue && jobs.some((job) => job.status === "rejected") ? (
+        <WaitingWork queue={props.queue} />
+      ) : null}
+      {reports === null && !problem ? (
         <p className="text-pwa-muted text-lg" role="status">
           Loading your reports…
         </p>
       ) : null}
-      {load.name === "failed" ? (
-        <>
+      {problem ? (
+        <div className="flex flex-col gap-3">
           <p className="text-pwa-bad text-lg" role="alert">
-            {problemMessage(load.problem)}
+            {problemMessage(problem)}
           </p>
           <button
-            className={PRIMARY_BUTTON}
+            className={reports === null ? PRIMARY_BUTTON : SECONDARY_BUTTON}
             onClick={() => {
-              setLoad({ name: "loading" });
+              setProblem(null);
               void refresh();
             }}
             type="button"
           >
             Try again
           </button>
-        </>
+        </div>
       ) : null}
-      {load.name === "ready" && load.reports.length === 0 ? (
+      {reports !== null && open.length === 0 && sorted.length === 0 ? (
         <p className="text-lg" role="status">
           You have not reported anything yet.
         </p>
       ) : null}
-      {load.name === "ready" && load.reports.length > 0 ? (
-        <ul className="flex flex-col gap-3">
-          {load.reports.map((report) => (
-            <li
-              className="border-pwa-rule flex flex-col gap-1 border-t-2 pt-3"
-              key={report.id}
-            >
-              <span className="text-lg font-semibold">{report.areaName}</span>
-              <span className="text-base">{kindLabel(report)}</span>
-              <span className="text-base">{report.description}</span>
-              <span className="text-pwa-muted text-base">
-                {report.status === "resolved" ? "Sorted" : "Sent"}
-              </span>
-            </li>
-          ))}
-        </ul>
+      {open.length > 0 ? (
+        <section aria-labelledby="open-reports">
+          <h3 className="mb-2 text-lg font-semibold" id="open-reports">
+            Not sorted yet, {open.length}
+          </h3>
+          <ul>
+            {open.map((report) => (
+              <ReportRow key={report.id} now={now} report={report} />
+            ))}
+          </ul>
+        </section>
       ) : null}
-      <button
-        className={SECONDARY_BUTTON}
-        onClick={props.onClose}
-        type="button"
-      >
-        Back
-      </button>
+      {sorted.length > 0 ? (
+        <section aria-labelledby="sorted-reports">
+          <h3 className="mb-2 text-lg font-semibold" id="sorted-reports">
+            Sorted
+          </h3>
+          <ul>
+            {sorted.map((report) => (
+              <ReportRow key={report.id} now={now} report={report} />
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {props.onReport ? (
+        <Foot aboveTabs>
+          {props.canReport ? (
+            <button
+              className={SECONDARY_BUTTON}
+              onClick={props.onReport}
+              type="button"
+            >
+              Report a problem
+            </button>
+          ) : (
+            <p className="text-pwa-muted text-base">
+              You can report a problem when you have a shift with areas.
+            </p>
+          )}
+        </Foot>
+      ) : null}
     </section>
   );
 }

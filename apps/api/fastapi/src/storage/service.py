@@ -40,8 +40,12 @@ class StorageNotConfiguredError(RuntimeError):
 
 
 class StorageService:
-    def __init__(self, config: StorageConfig | None = None) -> None:
+    def __init__(
+        self, config: StorageConfig | None = None, *, provider: str = "storage"
+    ) -> None:
+        """``provider`` is the ``provider_health`` name its failures count under."""
         self._config = config or storage_settings
+        self._provider = provider
         self._client: Any | None = None
 
     def _require_configured(self) -> None:
@@ -160,14 +164,22 @@ class StorageService:
         extra: dict[str, Any] = {}
         if content_type:
             extra["ContentType"] = content_type
-        with provider_health.watch("storage", "put", errors=_STORAGE_ERRORS):
+        with provider_health.watch(self._provider, "put", errors=_STORAGE_ERRORS):
             self.client.put_object(Bucket=self.bucket, Key=key, Body=data, **extra)
         logger.info("Stored object", extra={"key": key})
 
-    def get_object(self, key: str) -> bytes:
-        """Object bytes (network I/O — wrap in run_in_threadpool from async code)."""
-        with provider_health.watch("storage", "get", errors=_STORAGE_ERRORS):
-            response = self.client.get_object(Bucket=self.bucket, Key=key)
+    def get_object(self, key: str) -> bytes | None:
+        """Object bytes, or None when absent (network I/O — wrap in run_in_threadpool).
+
+        An absent object is an answer, not a fault of the provider: it is not counted
+        as a failure in the provider health record."""
+        with provider_health.watch(self._provider, "get", errors=_STORAGE_ERRORS):
+            try:
+                response = self.client.get_object(Bucket=self.bucket, Key=key)
+            except ClientError as exc:
+                if _is_absent(exc):
+                    return None
+                raise
             return cast(bytes, response["Body"].read())
 
     def head_object(self, key: str) -> dict[str, Any] | None:
@@ -178,19 +190,20 @@ class StorageService:
                 self.client.head_object(Bucket=self.bucket, Key=key),
             )
         except ClientError as exc:
-            if exc.response.get("Error", {}).get("Code") in {
-                "404",
-                "NoSuchKey",
-                "NotFound",
-            }:
+            if _is_absent(exc):
                 return None
             raise
 
     def delete_object(self, key: str) -> None:
         """Delete an object (network I/O — wrap in run_in_threadpool from async code)."""
-        with provider_health.watch("storage", "delete", errors=_STORAGE_ERRORS):
+        with provider_health.watch(self._provider, "delete", errors=_STORAGE_ERRORS):
             self.client.delete_object(Bucket=self.bucket, Key=key)
         logger.info("Deleted object", extra={"key": key})
+
+
+def _is_absent(exc: ClientError) -> bool:
+    """The store says the key is not there (the same codes for HEAD and GET)."""
+    return exc.response.get("Error", {}).get("Code") in {"404", "NoSuchKey", "NotFound"}
 
 
 storage_service = StorageService()

@@ -7,6 +7,7 @@ together.
 
 from collections.abc import Sequence
 from datetime import UTC, date, datetime
+from typing import Any
 
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,16 +29,26 @@ from .models import (
     WarningKind,
     WarningStatus,
 )
-from .schemas import MAX_LEAD, PAST_TOLERANCE, WarningCreate, WarningUpdate
+from .schemas import (
+    MAX_LEAD,
+    PAST_TOLERANCE,
+    AviationSettingsUpdate,
+    ShiftDuty,
+    WarningCreate,
+    WarningUpdate,
+    zoned,
+)
+from .taf_schedule import TafIssueTime
 
 
 def naive_utc(moment: datetime) -> datetime:
     """Convert a zoned time to UTC and drop the zone: the columns hold naive UTC.
 
     A time without a zone is refused (the schema does too), never read as UTC."""
-    if moment.tzinfo is None:
-        raise ValueError("A time without a time zone is not accepted")
-    return moment.astimezone(UTC).replace(tzinfo=None)
+    try:
+        return zoned(moment).astimezone(UTC).replace(tzinfo=None)
+    except ValueError as exc:
+        raise AppValidationError(str(exc)) from exc
 
 
 def _require_window(warning: AviationWarning) -> None:
@@ -215,20 +226,42 @@ async def second_person_required(session: AsyncSession, organisation_id: str) ->
     return bool(value)
 
 
+async def taf_issue_time(session: AsyncSession, organisation_id: str) -> TafIssueTime:
+    """When the organisation's routine TAFs go out; both are accepted until it chooses."""
+    value = await session.scalar(
+        select(AviationSettings.taf_issue_time).where(
+            AviationSettings.organisation_id == organisation_id
+        )
+    )
+    return TafIssueTime(value or TafIssueTime.UNDECIDED)
+
+
 async def get_settings(session: AsyncSession, organisation_id: str) -> AviationSettings:
     found = await session.get(AviationSettings, organisation_id)
     if found is not None:
         return found
     return AviationSettings(
-        organisation_id=organisation_id, require_second_person=False, updated_by=None
+        organisation_id=organisation_id,
+        require_second_person=False,
+        taf_issue_time=TafIssueTime.UNDECIDED.value,
+        shift_duties=None,
+        updated_by=None,
     )
 
 
-async def set_second_person(
-    session: AsyncSession, *, organisation_id: str, required: bool, actor: User
+def _duties(duties: list[ShiftDuty] | None) -> list[dict[str, Any]] | None:
+    return None if duties is None else [duty.model_dump() for duty in duties]
+
+
+async def update_settings(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    changes: AviationSettingsUpdate,
+    actor: User,
 ) -> AviationSettings:
-    """Turn the rule on or off. The row is locked so two changes settle in order;
-    the change history records who made it (``audit.py``)."""
+    """Change what was sent. The row is locked so two changes settle in order; the
+    change history records who made it (``audit.py``)."""
     row = await session.scalar(
         select(AviationSettings)
         .where(AviationSettings.organisation_id == organisation_id)
@@ -237,7 +270,16 @@ async def set_second_person(
     if row is None:
         row = AviationSettings(organisation_id=organisation_id)
         session.add(row)
-    row.require_second_person = required
+    if changes.require_second_person is not None:
+        row.require_second_person = changes.require_second_person
+    if changes.taf_issue_time is not None:
+        row.taf_issue_time = changes.taf_issue_time.value
+    if "shift_duties" in changes.model_fields_set:
+        if "shift_duties_before" in changes.model_fields_set and (
+            _duties(changes.shift_duties_before) != row.shift_duties
+        ):
+            raise WarningConflictError("Somebody changed what the shifts owe meanwhile")
+        row.shift_duties = _duties(changes.shift_duties)
     row.updated_by = actor.id
     row.updated_at = utc_now()
     await session.flush()

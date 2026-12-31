@@ -1,3 +1,4 @@
+import { HR_SIGN_IN } from "./app-words";
 import {
   appUrl,
   expect,
@@ -8,7 +9,6 @@ import {
 } from "./staging";
 
 const AUTH_HOST_URL = appUrl("auth");
-const HR_SIGN_IN = /^sign in or create an account for barrels hr$/iu;
 const PROTECTED_PATHS = [
   "/",
   "/staging-journey-org/staff",

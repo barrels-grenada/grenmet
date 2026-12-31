@@ -33,13 +33,15 @@ describe("HR document limits (#2351)", () => {
       HR_DOCUMENT_TOO_LARGE_MESSAGE
     );
     expect(HR_DOCUMENT_TOO_LARGE_MESSAGE).toContain(MAX_HR_DOCUMENT_LABEL);
-    expect(HR_DOCUMENT_TOO_LARGE_MESSAGE).toContain("25 MB");
+    expect(HR_DOCUMENT_TOO_LARGE_MESSAGE).toBe(
+      "A document may be at most 25 MB"
+    );
   });
 
   it("refuses a file far over the limit and an empty file", () => {
     expect(hrDocumentSizeProblem(500 * MIB)).toBe(
       HR_DOCUMENT_TOO_LARGE_MESSAGE
     );
-    expect(hrDocumentSizeProblem(0)).toBe("Choose a file that is not empty.");
+    expect(hrDocumentSizeProblem(0)).toBe("The uploaded file is empty");
   });
 });

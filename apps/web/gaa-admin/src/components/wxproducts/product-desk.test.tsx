@@ -2,6 +2,7 @@ import { SessionUserProvider } from "@barrelsgd/auth";
 import type { StoredProduct } from "@barrelsgd/gms/products";
 import { emptyProduct, grenadaDate } from "@barrelsgd/gms/products";
 import {
+  act,
   render as baseRender,
   fireEvent,
   screen,
@@ -12,6 +13,7 @@ import type { ReactElement } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { GmsCatalogueProvider } from "@/components/cap/gms-catalogue";
 import { gmsCatalogueFixture } from "@/test/cap-gms-catalogue.fixture";
+import { PerAccount } from "../account-changed/per-account";
 import { ProductDesk } from "./product-desk";
 
 vi.mock("./eregister-access", () => ({
@@ -21,6 +23,7 @@ vi.mock("./eregister-access", () => ({
 const PUBLICATION_CONFIRMATION = /checked the content/u;
 
 const OPEN_MARINE = /^Open Marine/u;
+const OPEN_MORNING = /^Open Morning Forecast/u;
 const ISSUE_DATE_LABEL = /Issue date and time/u;
 const FORECASTER_LABEL = /Forecaster on duty/u;
 const AREA_LABEL = /Area covered/u;
@@ -53,6 +56,13 @@ const actions = vi.hoisted(() => ({
 vi.mock("@/app/(admin)/wxproducts/product-actions", () => actions);
 vi.mock("@barrelsgd/api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@barrelsgd/api-client")>()),
+  almanacGetAstronomy: () => ({
+    unwrap: async () => ({ days: [], phases: [] }),
+  }),
+  almanacGetTides: () => ({ unwrap: async () => ({ events: [] }) }),
+  eregisterPublicCurrentConditions: () => ({
+    unwrap: async () => ({ observation: null }),
+  }),
   useAuthGetEffectiveAccess: () => ({
     data: {
       is_superuser: false,
@@ -60,6 +70,10 @@ vi.mock("@barrelsgd/api-client", async (importOriginal) => ({
       permission_keys: [],
     },
   }),
+}));
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<object>()),
+  useRouter: () => ({ refresh: vi.fn() }),
 }));
 const picker = vi.hoisted(() => ({ expose: false }));
 // Renders nothing unless a test opts in, so existing tests are unaffected. When
@@ -107,23 +121,19 @@ vi.mock("@barrelsgd/gms/components/product-content", () => ({
   }) => <p>{content.values.summary}</p>,
 }));
 
-function render(ui: ReactElement) {
-  return baseRender(
-    <GmsCatalogueProvider catalogue={gmsCatalogueFixture}>
-      <SessionUserProvider
-        user={{
-          id: "u-1",
-          email: "forecaster@gms.gd",
-          full_name: "Signed In Forecaster",
-          is_active: true,
-          is_superuser: false,
-        }}
-      >
-        {ui}
-      </SessionUserProvider>
-    </GmsCatalogueProvider>
-  );
-}
+const FORECASTER = {
+  id: "u-1",
+  email: "forecaster@gms.gd",
+  full_name: "Signed In Forecaster",
+  is_active: true,
+  is_superuser: false,
+};
+const page = (ui: ReactElement, user = FORECASTER) => (
+  <GmsCatalogueProvider catalogue={gmsCatalogueFixture}>
+    <SessionUserProvider user={user}>{ui}</SessionUserProvider>
+  </GmsCatalogueProvider>
+);
+const render = (ui: ReactElement) => baseRender(page(ui));
 beforeEach(() => {
   picker.expose = false;
   vi.resetAllMocks();
@@ -349,6 +359,8 @@ it("keeps evening periods in subtabs without losing edits or rendering PDFs", as
   });
   fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
   await waitFor(() => expect(actions.saveProductAction).toHaveBeenCalledOnce());
+  // Saved in the name of the account that the desk was opened for.
+  expect(actions.saveProductAction.mock.calls[0]?.[1]?.id).toBe("u-1");
   const saved = actions.saveProductAction.mock.calls[0]?.[0]?.values;
   expect(saved.summary).toBe("Tonight draft");
   expect(saved.day1Weather).toBe("Day one draft");
@@ -491,6 +503,216 @@ it("pages through the archive without filtering by the active editor", async () 
   expect(screen.getByRole("button", { name: "Previous" })).toBeEnabled();
 });
 
+const FULL_PAGE: StoredProduct[] = Array.from({ length: 50 }, (_, index) => ({
+  id: `product-${index}`,
+  kind: "marine",
+  values: { issuedAt: "2026-01-01T05:00" },
+  revision: 1,
+  publishedRevision: null,
+  updatedAt: "2026-01-01T09:00:00Z",
+}));
+const NO_PRODUCTS = "No saved products on this page.";
+const OPEN_ROW = /^Open /u;
+
+it("offers a retry after a failed later read, and brings the products back when it works", async () => {
+  actions.loadProductsAction
+    .mockResolvedValueOnce({ ok: true, products: FULL_PAGE })
+    .mockResolvedValueOnce({
+      ok: false,
+      refused: false,
+      error: "Could not load saved products. Try again.",
+    })
+    .mockResolvedValueOnce({ ok: true, products: FULL_PAGE });
+  await openEditor();
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  expect(
+    await screen.findByText("Could not load saved products. Try again.")
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(
+    await screen.findAllByRole("button", { name: OPEN_ROW })
+  ).not.toHaveLength(0);
+});
+
+it("says why the products cannot be seen after a refusal, and shows none", async () => {
+  actions.loadProductsAction
+    .mockResolvedValueOnce({ ok: true, products: FULL_PAGE })
+    .mockResolvedValueOnce({
+      ok: false,
+      refused: true,
+      error: "You may not see these products.",
+    })
+    .mockResolvedValueOnce({ ok: true, products: [] });
+  await openEditor();
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  expect(
+    await screen.findByText("You may not see these products.")
+  ).toBeInTheDocument();
+  expect(screen.queryAllByRole("button", { name: OPEN_ROW })).toHaveLength(0);
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByText(NO_PRODUCTS)).toBeInTheDocument();
+});
+
+it.each([
+  ["an unchanged product leaves the editor", null, ""],
+  ["what was typed and not saved stays", "Typed today", "Typed today"],
+])("after a refusal %s", async (_rule, typed, left) => {
+  const saved = "Showers over the northern parishes.";
+  actions.loadProductsAction
+    .mockResolvedValueOnce({
+      ok: true,
+      products: [
+        {
+          ...(FULL_PAGE[0] as StoredProduct),
+          kind: "morning",
+          values: { ...emptyProduct("morning", "2026-01-01"), summary: saved },
+        },
+        ...FULL_PAGE.slice(1),
+      ],
+    })
+    .mockResolvedValueOnce({
+      ok: false,
+      refused: true,
+      error: "You may not see these products.",
+    });
+  await openEditor();
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Open Morning Forecast 2026-01-01T07:00",
+    })
+  );
+  expect(screen.getByLabelText(WEATHER_SUMMARY_LABEL)).toHaveValue(saved);
+  if (typed)
+    fireEvent.change(screen.getByLabelText(WEATHER_SUMMARY_LABEL), {
+      target: { value: typed },
+    });
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  expect(
+    await screen.findByText("You may not see these products.")
+  ).toBeInTheDocument();
+  expect(screen.getByLabelText(WEATHER_SUMMARY_LABEL)).toHaveValue(left);
+});
+
+/** Opens a saved morning forecast from a full first page; the next page is refused. */
+async function openSavedMorning() {
+  actions.loadProductsAction
+    .mockResolvedValueOnce({
+      ok: true,
+      products: [
+        {
+          ...(FULL_PAGE[0] as StoredProduct),
+          kind: "morning",
+          values: {
+            ...emptyProduct("morning", "2026-01-01"),
+            summary: "Showers over the northern parishes.",
+          },
+        },
+        ...FULL_PAGE.slice(1),
+      ],
+    })
+    .mockResolvedValueOnce({
+      ok: false,
+      refused: true,
+      error: "You may not see these products.",
+    });
+  await openEditor();
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: "Open Morning Forecast 2026-01-01T07:00",
+    })
+  );
+}
+
+async function refuseTheNextPage() {
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  await screen.findByText("You may not see these products.");
+}
+
+it("a refusal closes the question about the chance of rain for good", async () => {
+  actions.previewProductAction.mockImplementation(async ({ values }) => ({
+    ok: true,
+    preview: { values, errors: [], checked_at: "2026-01-01T12:00:00Z" },
+  }));
+  await openSavedMorning();
+  fireEvent.change(screen.getByLabelText(WEATHER_SUMMARY_LABEL), {
+    target: { value: "Typed today" },
+  });
+  const preview = async () => {
+    fireEvent.click(
+      screen.getByRole("button", { name: "Validate and preview" })
+    );
+    return await screen.findByRole("checkbox", {
+      name: PUBLICATION_CONFIRMATION,
+    });
+  };
+  const next = screen.getByRole("button", { name: "Next" });
+  fireEvent.click(await preview());
+  fireEvent.click(screen.getByRole("button", { name: "Publish to GMS" }));
+  await screen.findByRole("alertdialog");
+  // The list was asked for before the question opened and is refused after it.
+  fireEvent.click(next);
+  await screen.findByText("You may not see these products.");
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  await preview();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+it("a changed product that stays open after a refusal loses its history and previews", async () => {
+  const revision = {
+    revision: 1,
+    action: "save",
+    actorName: "Ann Forecaster",
+    createdAt: "2026-01-01T11:00:00Z",
+    changeSummary: "First wording",
+  };
+  let answerLate: () => void = () => undefined;
+  actions.loadProductHistoryAction
+    .mockResolvedValueOnce({ ok: true, history: [revision] })
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answerLate = () => resolve({ ok: true, history: [revision] });
+        })
+    );
+  actions.previewProductAction.mockImplementation(async ({ values }) => ({
+    ok: true,
+    preview: { values, errors: [], checked_at: "2026-01-01T12:00:00Z" },
+  }));
+  await openSavedMorning();
+  const load = screen.getByRole("button", { name: "View revision history" });
+  fireEvent.click(load);
+  await screen.findByText("First wording");
+  fireEvent.change(screen.getByLabelText(WEATHER_SUMMARY_LABEL), {
+    target: { value: "Typed today" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Validate and preview" }));
+  await screen.findByRole("region", { name: "Publication preview" });
+  await waitFor(() => expect(load).toBeEnabled());
+  // Asked before the refusal, answered after it.
+  fireEvent.click(load);
+
+  await refuseTheNextPage();
+  await act(async () => answerLate());
+  expect(screen.queryByText("First wording")).toBeNull();
+  expect(
+    screen.queryByRole("region", { name: "Publication preview" })
+  ).toBeNull();
+  expect(screen.getByLabelText(WEATHER_SUMMARY_LABEL)).toHaveValue(
+    "Typed today"
+  );
+});
+
+it("a typed change note alone is unsaved work and stays after a refusal", async () => {
+  await openSavedMorning();
+  fireEvent.change(screen.getByLabelText("Issue / revision note"), {
+    target: { value: "Corrected the wind" },
+  });
+  await refuseTheNextPage();
+  expect(screen.getByLabelText("Issue / revision note")).toHaveValue(
+    "Corrected the wind"
+  );
+});
+
 it("opens older products across kinds from the shared archive and starts new forecasts today", async () => {
   const archived: StoredProduct = {
     id: "7d517fe0-a25b-4f12-a2b4-eaaed8116010",
@@ -535,6 +757,8 @@ it("opens older products across kinds from the shared archive and starts new for
   );
 });
 
+const START_FROM = /^Start from /u;
+
 it("starts a new forecast from the last issued one without carrying over its timing or forecaster", async () => {
   const last: StoredProduct = {
     id: "9a517fe0-a25b-4f12-a2b4-eaaed8116011",
@@ -566,14 +790,12 @@ it("starts a new forecast from the last issued one without carrying over its tim
       title="Forecasts"
     />
   );
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Start from last issued" })
-  );
+  fireEvent.click(await screen.findByRole("button", { name: START_FROM }));
   expect(screen.getByLabelText(WEATHER_SUMMARY_LABEL)).toHaveValue(
     "Showers over the northern parishes."
   );
   expect(screen.getByRole("status")).toHaveTextContent(
-    "Copied from the last issued"
+    "Copied from the Morning Forecast issued 1 Jan 2026"
   );
   actions.saveProductAction.mockResolvedValue({
     ok: false,
@@ -608,9 +830,7 @@ it("does not offer to copy the last issued hazard bulletin", async () => {
     />
   );
   await screen.findByRole("button", { name: "Load example draft" });
-  expect(
-    screen.queryByRole("button", { name: "Start from last issued" })
-  ).toBeNull();
+  expect(screen.queryByRole("button", { name: START_FROM })).toBeNull();
 });
 
 it("shows scheduled and fixed issue details only in the text preview", async () => {
@@ -747,6 +967,26 @@ it("gives marine bulletins structured wind while cyclones keep free text", async
   view.unmount();
 });
 
+it("stops at the question of the page when another person's page arrives", async () => {
+  const desk = (
+    <PerAccount>
+      <ProductDesk
+        description="Test desk."
+        kinds={["morning"]}
+        title="Forecasts"
+      />
+    </PerAccount>
+  );
+  const { rerender } = render(desk);
+  const button = await screen.findByRole("button", { name: "Save draft" });
+  await waitFor(() => expect(button).toBeEnabled());
+
+  rerender(page(desk, { ...FORECASTER, full_name: "Ben", id: "u-2" }));
+  expect(screen.getByRole("alert")).toHaveTextContent("Ben is signed in now");
+  expect(screen.queryByRole("button", { name: "Save draft" })).toBeNull();
+  expect(actions.saveProductAction).not.toHaveBeenCalled();
+});
+
 it("validates and publishes a bulletin after saving its draft", async () => {
   actions.saveProductAction.mockImplementation(async (input) => ({
     ok: true,
@@ -792,7 +1032,8 @@ it("validates and publishes a bulletin after saving its draft", async () => {
         action: "publish",
         expectedRevision: 1,
         reviewed: true,
-      })
+      }),
+      expect.objectContaining({ id: "u-1" })
     )
   );
 });
@@ -895,6 +1136,7 @@ it("snapshots reviewed guidance and requires a fresh review after a system edit"
           ],
         }),
       }),
+      expect.objectContaining({ id: "u-1" }),
       expect.any(AbortSignal)
     )
   );
@@ -919,6 +1161,7 @@ it("snapshots reviewed guidance and requires a fresh review after a system edit"
           systems: [expect.objectContaining({ narrative: "Manual override" })],
         }),
       }),
+      expect.objectContaining({ id: "u-1" }),
       expect.any(AbortSignal)
     )
   );
@@ -981,6 +1224,49 @@ it("requires a revision note before withdrawing a published product", async () =
   });
   fireEvent.click(screen.getByRole("button", { name: "Withdraw publication" }));
   expect(await screen.findByRole("alertdialog")).toBeInTheDocument();
+});
+
+it("offers no copy of a withdrawn forecast when the list cannot be reloaded", async () => {
+  const published: StoredProduct = {
+    id: "9a517fe0-a25b-4f12-a2b4-eaaed8116014",
+    kind: "morning",
+    values: {
+      ...emptyProduct("morning", "2026-01-01"),
+      summary: "Withdrawn wording",
+    },
+    revision: 2,
+    publishedRevision: 2,
+    updatedAt: "2026-01-01T11:00:00Z",
+  };
+  actions.loadProductsAction
+    .mockResolvedValueOnce({ ok: true, products: [published] })
+    .mockResolvedValue({ ok: false, error: "Could not load saved products." });
+  actions.saveProductAction.mockResolvedValue({
+    ok: true,
+    product: { ...published, revision: 3, publishedRevision: null },
+  });
+  render(
+    <ProductDesk
+      description="Test desk."
+      kinds={["morning"]}
+      title="Forecasts"
+    />
+  );
+  await screen.findByRole("button", { name: START_FROM });
+  fireEvent.click(screen.getByRole("button", { name: OPEN_MORNING }));
+  fireEvent.change(screen.getByLabelText("Issue / revision note"), {
+    target: { value: "Issued in error" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Withdraw publication" }));
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Confirm withdrawal" })
+  );
+  await screen.findByText("Could not load saved products.");
+
+  fireEvent.click(screen.getByRole("button", { name: "New Morning Forecast" }));
+
+  expect(screen.getByText("New draft")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: START_FROM })).toBeNull();
 });
 
 it("loads the revision history on request, lists each revision and reports a failed load", async () => {

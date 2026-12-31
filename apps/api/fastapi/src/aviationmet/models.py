@@ -122,6 +122,8 @@ class AviationWarning(Base):
             "supersedes_id IS NULL OR supersedes_id <> id", name="supersedes_other"
         ),
         sa.Index("warning_organisation_status_idx", "organisation_id", "status"),
+        # The foreign key's own lookup: the open-amendment index below is partial.
+        sa.Index("warning_supersedes_id_idx", "supersedes_id"),
         # One open amendment (a draft or checked warning) per issued warning.
         sa.Index(
             "warning_one_open_amendment",
@@ -365,6 +367,8 @@ class Taf(Base):
             name="checked_signed",
         ),
         sa.Index("taf_organisation_status_idx", "organisation_id", "status"),
+        # The foreign key's own lookup: the open-amendment index below is partial.
+        sa.Index("taf_supersedes_id_idx", "supersedes_id"),
         sa.Index(
             "taf_aerodrome_issued_idx", "organisation_id", "aerodrome", "issued_at"
         ),
@@ -418,10 +422,17 @@ class Taf(Base):
 
 class AviationSettings(Base):
     """One row per organisation, made on first change (#4115). Absent means every
-    default: the second-person rule is off. Datetimes are naive UTC."""
+    default: the second-person rule is off and no issue time of TAFs is chosen.
+    Datetimes are naive UTC."""
 
     __tablename__ = "settings"
-    __table_args__ = ({"schema": SCHEMA},)
+    __table_args__ = (
+        sa.CheckConstraint(
+            "taf_issue_time IN ('undecided', 'two_hours', 'one_hour')",
+            name="taf_issue_time",
+        ),
+        {"schema": SCHEMA},
+    )
 
     organisation_id: Mapped[str] = mapped_column(
         String(100),
@@ -432,5 +443,228 @@ class AviationSettings(Base):
     require_second_person: Mapped[bool] = mapped_column(
         default=False, server_default=sa.false()
     )
+    #: When routine TAFs go out (``taf_schedule.TafIssueTime``).
+    taf_issue_time: Mapped[str] = mapped_column(
+        String(20), default="undecided", server_default="undecided"
+    )
+    #: The forecasts each shift owes (``schemas.ShiftDuty``). Null: the usual ones,
+    #: which the page knows (``lib/shift/duties.ts``).
+    shift_duties: Mapped[list[dict[str, Any]] | None] = mapped_column(
+        JSONB(none_as_null=True)
+    )
     updated_by: Mapped[uuid.UUID | None]
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
+
+
+def new_handover_id() -> str:
+    return f"avh_{secrets.token_hex(8)}"
+
+
+class ShiftHandover(Base):
+    """What one Met Office shift told the next, signed by who wrote it.
+
+    Insert only. A correction is a new row that names the one it replaces in
+    ``corrects_id``, so the rows of an organisation form one line, newest last. The
+    facts have no end date. The database lets two things change: who signed is removed
+    after ``names_until``, and words are removed from the texts in the transaction
+    that adds a ``ShiftHandoverRemoval``.
+    """
+
+    __tablename__ = "shift_handover"
+    __table_args__ = (
+        sa.CheckConstraint("period_to > period_from", name="period"),
+        sa.UniqueConstraint("corrects_id"),
+        sa.Index(
+            "shift_handover_organisation_time_idx", "organisation_id", "created_at"
+        ),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(100), primary_key=True, default=new_handover_id
+    )
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id", ondelete="RESTRICT")
+    )
+    corrects_id: Mapped[str | None] = mapped_column(
+        String(100), ForeignKey(f"{SCHEMA}.shift_handover.id", ondelete="RESTRICT")
+    )
+    #: The shift in the words of the roster's shift list, as it was then.
+    shift_code: Mapped[str] = mapped_column(String(20))
+    shift_title: Mapped[str] = mapped_column(String(60))
+    period_from: Mapped[datetime]
+    period_to: Mapped[datetime]
+    #: What the system filled in, as the writer saw it (``HandoverLine``).
+    lines: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    #: What the writer added under a heading (``HandoverNote``).
+    notes: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    #: Faults and actions, new and carried over (``HandoverItem``).
+    items: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    created_by: Mapped[uuid.UUID | None]
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    names_until: Mapped[datetime]
+
+
+class ShiftHandoverAcceptance(Base):
+    """The incoming person's signature under one handover. Insert only, one each."""
+
+    __tablename__ = "shift_handover_acceptance"
+    __table_args__ = ({"schema": SCHEMA},)
+
+    handover_id: Mapped[str] = mapped_column(
+        String(100),
+        ForeignKey(f"{SCHEMA}.shift_handover.id", ondelete="RESTRICT"),
+        primary_key=True,
+    )
+    #: What the two agreed or left open while talking it through.
+    remark: Mapped[str | None] = mapped_column(Text)
+    accepted_by: Mapped[uuid.UUID | None]
+    accepted_at: Mapped[datetime] = mapped_column(default=utc_now)
+    names_until: Mapped[datetime]
+
+
+class ShiftHandoverRemoval(Base):
+    """An administrator removed words about a person from one handover. Insert only.
+
+    It never holds the words themselves.
+    """
+
+    __tablename__ = "shift_handover_removal"
+    __table_args__ = (
+        sa.Index("shift_handover_removal_handover_idx", "handover_id"),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    handover_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey(f"{SCHEMA}.shift_handover.id", ondelete="RESTRICT")
+    )
+    #: A ``RemovalReason`` value: free text here could name the person again.
+    reason: Mapped[str] = mapped_column(String(20))
+    #: In how many places of this handover the words stood.
+    places: Mapped[int]
+    removed_by: Mapped[uuid.UUID | None]
+    #: Set by the database: the trigger compares it with the transaction's start.
+    removed_at: Mapped[datetime] = mapped_column(
+        server_default=sa.text("timezone('utc', now())")
+    )
+    names_until: Mapped[datetime]
+
+
+class ReportKind(str, Enum):
+    """The aviation reports that the Met Office sends out by hand."""
+
+    METAR = "METAR"
+    SPECI = "SPECI"
+    TAF = "TAF"
+
+
+class ReportChannel(str, Enum):
+    #: The email to the American gateway (EDIS), which passes a report on worldwide.
+    EDIS = "edis"
+    ATC = "atc"
+    OTHER = "other"
+
+
+def new_sent_report_id() -> str:
+    return f"avs_{secrets.token_hex(8)}"
+
+
+class SentReport(Base):
+    """Somebody says that a report was sent, and when. Insert only.
+
+    A wrong entry is corrected by a newer one for the same report and channel, which
+    names it in ``replaces_id``: with the right time, or with no time when the report
+    was not sent after all. The newest one counts. Who made it is removed after
+    ``names_until``; the facts have no end date.
+    """
+
+    __tablename__ = "sent_report"
+    __table_args__ = (
+        sa.CheckConstraint(f"kind IN ({_values(ReportKind)})", name="kind"),
+        sa.CheckConstraint(f"channel IN ({_values(ReportChannel)})", name="channel"),
+        sa.CheckConstraint(
+            "sent_at IS NOT NULL OR replaces_id IS NOT NULL", name="sent_first"
+        ),
+        sa.UniqueConstraint("replaces_id"),
+        # One line of entries for each report and channel.
+        sa.Index(
+            "sent_report_first_key",
+            "organisation_id",
+            "aerodrome",
+            "kind",
+            "for_at",
+            "channel",
+            unique=True,
+            postgresql_where=sa.text("replaces_id IS NULL"),
+        ),
+        sa.Index("sent_report_time_idx", "organisation_id", "for_at"),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[str] = mapped_column(
+        String(100), primary_key=True, default=new_sent_report_id
+    )
+    organisation_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey("org.organisation.id", ondelete="RESTRICT")
+    )
+    aerodrome: Mapped[str] = mapped_column(String(4))
+    kind: Mapped[str] = mapped_column(String(5))
+    #: Which report: the hour of a METAR, the time of a SPECI, the start of a TAF.
+    for_at: Mapped[datetime]
+    channel: Mapped[str] = mapped_column(String(10))
+    #: Null in a correction: it was not sent after all.
+    sent_at: Mapped[datetime | None]
+    replaces_id: Mapped[str | None] = mapped_column(
+        String(100), ForeignKey(f"{SCHEMA}.sent_report.id", ondelete="RESTRICT")
+    )
+    created_by: Mapped[uuid.UUID | None]
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    names_until: Mapped[datetime]
+
+
+class FoundReport(Base):
+    """A report of our aerodrome as the public aviation weather site showed it.
+
+    Written by the job ``look_for_reports`` only. Insert only: a corrected report has
+    another text and is a row of its own. Public data, so no organisation.
+    """
+
+    __tablename__ = "found_report"
+    __table_args__ = (
+        sa.CheckConstraint(f"kind IN ({_values(ReportKind)})", name="kind"),
+        sa.UniqueConstraint("aerodrome", "kind", "for_at", "text"),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    aerodrome: Mapped[str] = mapped_column(String(4))
+    kind: Mapped[str] = mapped_column(String(5))
+    #: As in ``SentReport``.
+    for_at: Mapped[datetime]
+    text: Mapped[str] = mapped_column(String(1000))
+    #: When the site got it, if it says so.
+    received_at: Mapped[datetime | None]
+    #: When the job first saw it there.
+    found_at: Mapped[datetime]
+
+
+class ReportLookup(Base):
+    """A time without a pause in which the site answered the job.
+
+    Outside of these, "not found" means nothing: the site shows only the newest TAF, so
+    one may have come and gone unseen.
+    """
+
+    __tablename__ = "report_lookup"
+    __table_args__ = (
+        sa.CheckConstraint("list IN ('metar', 'taf')", name="list"),
+        {"schema": SCHEMA},
+    )
+
+    aerodrome: Mapped[str] = mapped_column(String(4), primary_key=True)
+    #: The site keeps METAR and SPECI in one list and TAFs in another.
+    list: Mapped[str] = mapped_column(String(5), primary_key=True)
+    #: The first and the last answer (a pause: ``report_lookup.PAUSE``).
+    answered_since: Mapped[datetime] = mapped_column(primary_key=True)
+    answered_at: Mapped[datetime]

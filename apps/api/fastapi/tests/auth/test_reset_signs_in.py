@@ -12,10 +12,12 @@ import httpx
 import pyotp
 import pytest
 from cryptography.fernet import Fernet
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import modern_service, service
 from src.auth.config import auth_settings
+from src.auth.models import Session as AuthSession
 from src.auth.models import User
 from src.auth.utils import verify_password
 from tests.factories import make_user
@@ -97,6 +99,41 @@ async def test_reset_ends_every_other_session(
         )
         is not None
     )
+
+
+async def test_password_reset_retains_revoked_session_history(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await make_user(db_async)
+    original, _ = await service.create_session(session=db_async, user=user)
+    successor, secret = await service.rotate_session(
+        session=db_async, db_session=original, user=user
+    )
+    rotated_at = original.revoked_at
+    other, _ = await service.create_session(session=db_async, user=user)
+    token = await _link(db_async, user)
+
+    response = await async_client.post(
+        ROUTE, json={"token": token, "new_password": NEW_PASSWORD}
+    )
+    assert response.status_code == 200
+
+    # The lookup must see the reset even with the successor already loaded here.
+    assert (
+        await service.get_active_session_by_secret(
+            session=db_async, session_secret=secret
+        )
+        is None
+    )
+    await db_async.refresh(user)
+    await db_async.refresh(original)
+    assert original.revoked_at == rotated_at
+    assert original.replaced_by_id == successor.id
+    assert user.password_changed_at is not None
+    for previous in (successor, other):
+        await db_async.refresh(previous)
+        assert previous.revoked_at == user.password_changed_at
+        assert previous.updated_at == previous.revoked_at
 
 
 async def test_two_step_account_must_give_its_authenticator_code_first(
@@ -191,3 +228,28 @@ async def test_the_old_reset_route_still_returns_no_session(
     )
     assert response.status_code == 200
     assert "session" not in response.json()
+
+
+async def test_the_plain_reset_opens_no_session_and_names_the_address(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await make_user(db_async)
+    await service.create_session(session=db_async, user=user, enforce_approval=False)
+
+    response = await async_client.post(
+        "/api/v1/auth/password/reset",
+        json={"token": await _link(db_async, user), "new_password": NEW_PASSWORD},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "message": "Password updated successfully",
+        "email": user.email,
+        "password_ready": True,
+    }
+    rows = await db_async.scalars(
+        select(AuthSession)
+        .where(AuthSession.user_id == user.id)
+        .execution_options(populate_existing=True)
+    )
+    assert all(row.revoked_at for row in rows.all())

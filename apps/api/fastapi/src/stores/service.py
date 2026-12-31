@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit import service as audit_service
 from src.auth.models import User
 from src.auth.policy import has_permission
+from src.organisations import grants
 from src.staff.models import Department
 from src.utils.datetime import utc_now
 
@@ -259,7 +260,6 @@ async def list_stock(
 async def record_movement(
     session: AsyncSession, ctx: Context, payload: StockMovementCreate
 ) -> StockMovement:
-    await access.require_organisation_wide_manage(session, ctx)
     item = await _item_in_org(session, ctx, payload.item_id)
     location = await _location_in_org(session, ctx, payload.location_id)
     if not item.is_active or not location.is_active:
@@ -293,8 +293,7 @@ async def record_movement(
         reason=reason,
     )
     assert movement is not None
-    await session.commit()
-    await session.refresh(movement)
+    await session.flush()
     logger.info(
         "Stock movement recorded",
         extra={"item_id": str(item.id), "kind": payload.kind.value, "delta": delta},
@@ -368,6 +367,16 @@ async def _load(
     access.require(ctx, access.VIEW)
     statement = select(Requisition).where(Requisition.id == requisition_id)
     if lock:
+        # The accounts before the row, as in a deletion: the notices of a change name
+        # whoever asked, and read the name after this wait. A deleted person changes and
+        # decides nothing.
+        requester_id = await session.scalar(
+            select(Requisition.requester_user_id).where(
+                Requisition.id == requisition_id
+            )
+        )
+        await grants.hold_accounts(session, ctx.user.id, requester_id or ctx.user.id)
+        await grants.refuse_deleted_account(session, ctx.user.id)
         statement = statement.with_for_update(of=Requisition).execution_options(
             populate_existing=True
         )
@@ -414,6 +423,7 @@ async def create_requisition(
     session: AsyncSession, ctx: Context, payload: RequisitionCreate
 ) -> Requisition:
     access.require(ctx, access.REQUEST)
+    await grants.refuse_deleted_account(session, ctx.user.id)
     lines = await _validated_lines(session, ctx, payload.lines)
     audit_service.set_actor(session, ctx.user.id)
     req = Requisition(
@@ -569,15 +579,18 @@ async def reject_requisition(
     return req
 
 
-async def deliver_requisition(
-    session: AsyncSession,
-    ctx: Context,
-    requisition_id: uuid.UUID,
-    payload: RequisitionDeliver,
+async def lock_for_delivery(
+    session: AsyncSession, ctx: Context, requisition_id: uuid.UUID
 ) -> Requisition:
     req, _, manage = await _load(session, ctx, requisition_id, lock=True)
     if req.department_id not in manage:
         raise StoresPermissionError("No stores authority for this department")
+    return req
+
+
+async def deliver_requisition(
+    session: AsyncSession, ctx: Context, req: Requisition, payload: RequisitionDeliver
+) -> Requisition:
     if req.status not in OPEN_FOR_DELIVERY:
         raise StoresStateError("Only an approved requisition can be delivered")
     location = await _location_in_org(session, ctx, payload.location_id)
@@ -626,8 +639,7 @@ async def deliver_requisition(
     await notifications.delivered(
         session, req, reference(req.number), complete=complete, actor_id=ctx.user.id
     )
-    await session.commit()
-    await session.refresh(req)
+    await session.flush()
     logger.info(
         "Requisition delivered",
         extra={"requisition_id": str(req.id), "status": req.status.value},

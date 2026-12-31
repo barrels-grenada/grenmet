@@ -113,6 +113,8 @@ def test_elements_read_variable_wind_and_leave_unkeyed_groups_empty() -> None:
 
 
 def test_elements_of_nothing_are_all_empty() -> None:
+    assert awc.elements("07015KT 0800NDV")["visibility"] == 800
+    assert awc.elements("07015KT ////NDV")["visibility"] is None
     assert set(awc.elements(None).values()) == {None}
     assert set(awc.elements("").values()) == {None}
 
@@ -335,6 +337,22 @@ async def test_a_stored_metar_that_is_not_text_does_not_count(
     async with client:
         await crosscheck.run(register=register_session, client=client, now=NOW)
     assert (await _outcomes(register_session))["TGPY"][0] == "missing_gms"
+
+
+async def test_the_metar_of_the_workbook_that_was_checked_is_compared(
+    staff_client: httpx.AsyncClient, register_session: AsyncSession
+) -> None:
+    """An entry with its groups under ``workbook``: a METAR beside them was not checked."""
+    await _observe(staff_client, metar_text=TYPED.replace("Q1014", "Q1011"))
+    await register_session.execute(
+        text("UPDATE register_observations SET body = body || CAST(:nested AS jsonb)"),
+        {"nested": json.dumps({"workbook": {"metar_text": TYPED}})},
+    )
+    await register_session.commit()
+    client, _ = _client(_ok(_payload(_report())))
+    async with client:
+        await crosscheck.run(register=register_session, client=client, now=NOW)
+    assert await _outcomes(register_session) == {"TGPY": ("match", {})}
 
 
 async def test_a_rejected_observation_does_not_count(

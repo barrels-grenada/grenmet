@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.hr.exceptions import HRValidationError
-from src.hr.models import EmploymentRecord, EmploymentStatus
+from src.hr.organisations import working_in_department
 from src.hr.roster import service as roster_service
 from src.hr.roster.models import (
     ROSTER_VISIBLE_PERIOD_STATUSES,
@@ -78,22 +78,8 @@ async def validate_participants(
 ) -> None:
     if request.requesting_user_id == request.counterpart_user_id:
         raise HRValidationError("Select another employee for the exchange")
-    employment = list(
-        (
-            await session.execute(
-                select(EmploymentRecord).where(
-                    EmploymentRecord.user_id.in_(
-                        [request.requesting_user_id, request.counterpart_user_id]
-                    ),
-                    EmploymentRecord.department_id == request.department_id,
-                    EmploymentRecord.status == EmploymentStatus.ACTIVE,
-                )
-            )
-        )
-        .scalars()
-        .all()
-    )
-    if len(employment) != 2:
+    parties = {request.requesting_user_id, request.counterpart_user_id}
+    if await working_in_department(session, parties, request.department_id) != parties:
         raise HRValidationError("Both employees must belong to the request department")
     if (
         request.swap_type != SwapType.TEMPORARY
@@ -137,6 +123,7 @@ async def exchange_rows(
                 .where(RosterPeriod.id.in_(period_ids))
                 .order_by(RosterPeriod.id)
                 .with_for_update()
+                .execution_options(populate_existing=True)
             )
         )
         .scalars()
@@ -159,6 +146,7 @@ async def exchange_rows(
                 )
                 .order_by(RosterAssignment.id)
                 .with_for_update()
+                .execution_options(populate_existing=True)
             )
         )
         .scalars()
@@ -407,6 +395,7 @@ async def reverse_exchange(
             select(RosterPeriod)
             .where(RosterPeriod.id == revision.roster_period_id)
             .with_for_update()
+            .execution_options(populate_existing=True)
         )
         if period is None or period.status != RosterPeriodStatus.PUBLISHED:
             raise HRValidationError(
@@ -420,6 +409,7 @@ async def reverse_exchange(
                 select(RosterAssignment)
                 .where(RosterAssignment.id == uuid.UUID(change["id"]))
                 .with_for_update()
+                .execution_options(populate_existing=True)
             )
             if (
                 row is None

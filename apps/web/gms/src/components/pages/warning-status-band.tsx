@@ -1,6 +1,9 @@
+"use client";
+
 import { ShieldCheckIcon, TriangleAlertIcon } from "lucide-react";
+import { useInForce, useStopped } from "@/components/in-force";
 import type { AlertsResult, GreenStatus } from "@/lib/cap-alerts";
-import { alertsLevel, alertsSummary } from "@/lib/cap-alerts";
+import { alertsLevel, alertsSummary, laterWarnings } from "@/lib/cap-alerts";
 import { cn } from "@/lib/utils";
 import type { WarningLevel } from "@/lib/warning-level";
 import {
@@ -47,6 +50,15 @@ function bandCopy(alerts: AlertsResult, green?: GreenStatus): BandCopy {
       headline: alertsSummary(alerts),
       guidance: WARNING_LEVEL_GUIDANCE["be-aware"],
       level: "be-aware",
+      allClear: false,
+      unavailable: false,
+    };
+  }
+  if (laterWarnings(alerts).length > 0) {
+    return {
+      headline: alertsSummary(alerts, green),
+      guidance: "Read below where and when it starts.",
+      level: "unknown",
       allClear: false,
       unavailable: false,
     };
@@ -139,7 +151,7 @@ function greenNoteFor(green: GreenStatus | undefined): string {
  * alerts in the wording.
  */
 export function WarningStatusBand({
-  alerts,
+  alerts: read,
   checkedAt,
   green,
 }: {
@@ -147,9 +159,12 @@ export function WarningStatusBand({
   checkedAt: Date;
   green?: GreenStatus;
 }) {
+  const alerts = useInForce(read);
   const copy = bandCopy(alerts, green);
   const StatusIcon = copy.allClear ? ShieldCheckIcon : TriangleAlertIcon;
-  const greenNote = greenNoteFor(green);
+  // A page without an answer can't say how the Green alerts are now.
+  const stopped = useStopped();
+  const greenNote = stopped ? "" : greenNoteFor(green);
   return (
     <div
       className={cn(
@@ -158,7 +173,7 @@ export function WarningStatusBand({
       )}
       role="status"
     >
-      <p className="font-gm-display text-gm-display flex items-center gap-2 font-bold tracking-wide uppercase">
+      <p className="font-gm-heading text-gm-display flex items-center gap-2 font-bold tracking-wide uppercase">
         <StatusIcon aria-hidden="true" className="size-8 shrink-0" />
         {copy.headline}
       </p>
@@ -167,7 +182,7 @@ export function WarningStatusBand({
       </p>
       <p className="text-body-sm leading-body-sm tabular-nums">
         Last checked {CHECKED.format(checkedAt)} AST · CAP feed{" "}
-        {alerts.status === "unavailable" ? "not responding" : "OK"}
+        {alerts.status === "unavailable" || stopped ? "not responding" : "OK"}
         {greenNote}
       </p>
     </div>

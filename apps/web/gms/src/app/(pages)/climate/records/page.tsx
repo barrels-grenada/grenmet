@@ -1,5 +1,4 @@
 import { PageHeader } from "@/components/page-header";
-import { InfoTable } from "@/components/pages/info-table";
 import { PageSection } from "@/components/pages/page-section";
 import { PlaceholderNotice } from "@/components/pages/placeholder-notice";
 import { Prose } from "@/components/pages/prose";
@@ -17,14 +16,10 @@ export default function RecordsPage() {
         title="Weather records"
       />
       <PlaceholderNotice product="The records table" />
-      <PageSection heading="Station records · MBIA">
-        <InfoTable
-          headers={["Record", "Value", "Date"]}
-          rows={[
-            ["Highest temperature", "To be confirmed", "To be confirmed"],
-            ["Lowest temperature", "To be confirmed", "To be confirmed"],
-            ["Wettest day", "To be confirmed", "To be confirmed"],
-            ["Strongest gust", "To be confirmed", "To be confirmed"],
+      <PageSection heading="Which records">
+        <Prose
+          paragraphs={[
+            "For the station at Maurice Bishop International Airport: the highest and the lowest temperature, the wettest day and the strongest gust, each with its date.",
           ]}
         />
       </PageSection>

@@ -12,6 +12,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { RecordHistoryButton } from "@/components/audit/record-history";
 import { ExpiryBadge, grenadaToday } from "@/components/hr/expiry";
+import { Pager } from "@/components/hr/pager";
+import { pageAccountReason } from "@/lib/page-account";
 
 export function TrainingRecords({
   userId,
@@ -128,9 +130,10 @@ export function TrainingRecords({
               }).unwrap();
               setPage(1);
               await refresh();
-            } catch {
+            } catch (caught) {
               setError(
-                "Unable to save training. Check the details and your access, then retry."
+                pageAccountReason(caught) ??
+                  "Unable to save training. Check the details and your access, then retry."
               );
             } finally {
               setBusy(false);
@@ -264,26 +267,12 @@ export function TrainingRecords({
               </li>
             ))}
           </ul>
-          <div className="flex items-center gap-3">
-            <Button
-              disabled={page <= 1}
-              onClick={() => setPage(page - 1)}
-              variant="outline"
-            >
-              Previous records
-            </Button>
-            <p className="text-sm">
-              Page {page} of {Math.max(1, Math.ceil(query.data.count / 20))} ·{" "}
-              {query.data.count} records
-            </p>
-            <Button
-              disabled={page * 20 >= query.data.count}
-              onClick={() => setPage(page + 1)}
-              variant="outline"
-            >
-              Next records
-            </Button>
-          </div>
+          <Pager
+            count={query.data.count}
+            onPage={setPage}
+            page={page}
+            what="record"
+          />
         </>
       )}
       {archive && (
@@ -308,9 +297,10 @@ export function TrainingRecords({
               }).unwrap();
               if (page > 1 && query.data?.data.length === 1) setPage(page - 1);
               await refresh();
-            } catch {
+            } catch (caught) {
               setError(
-                "Unable to archive this training record. Check your access and retry."
+                pageAccountReason(caught) ??
+                  "Unable to archive this training record. Check your access and retry."
               );
             } finally {
               setBusy(false);

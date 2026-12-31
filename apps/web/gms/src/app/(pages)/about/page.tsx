@@ -15,7 +15,7 @@ export default function AboutPage() {
     <>
       <PageHeader
         description="The national meteorological service of Grenada, Carriacou and Petite Martinique."
-        title="About the Grenada Meteorological Service"
+        title="About GMS"
       />
       <PageSection heading="What we do">
         <Prose
@@ -41,7 +41,7 @@ export default function AboutPage() {
             {
               label: "Aviation",
               value: "TGPY · TGPZ",
-              detail: "Point Salines and Lauriston",
+              detail: "Maurice Bishop International and Herbert A. Blaize",
             },
             {
               label: "Hurricane season",

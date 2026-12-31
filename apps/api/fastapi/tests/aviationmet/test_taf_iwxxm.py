@@ -107,7 +107,7 @@ async def test_a_cnl_is_a_cancel_report(
             json={"reason": "Aerodrome closed"},
         )
     ).json()
-    assert cnl["text"].startswith("TAF CNL TGPY ")
+    assert cnl["text"].startswith("TAF AMD TGPY ")
     body = (await _get(async_client, world, cnl["id"])).json()
     assert body["message_type"] == "CNL"
     assert body["errors"] == [] or all("XSD" not in e for e in body["errors"])

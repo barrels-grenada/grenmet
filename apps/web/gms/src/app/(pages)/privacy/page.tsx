@@ -4,7 +4,11 @@ import { PageHeader } from "@/components/page-header";
 import { PageSection } from "@/components/pages/page-section";
 import { Prose } from "@/components/pages/prose";
 
-export const metadata = { title: "Privacy and site controls" };
+export const metadata = {
+  title: "Privacy and site controls",
+  description:
+    "What this site keeps when you sign up for alerts, and how to change your choices.",
+};
 
 /*
  * REVIEW BEFORE LAUNCH: owner and lawyer to confirm every paragraph below.

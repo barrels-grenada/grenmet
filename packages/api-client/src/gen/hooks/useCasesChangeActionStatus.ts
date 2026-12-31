@@ -14,6 +14,7 @@ import { casesChangeActionStatus } from "../clients/casesChangeActionStatus.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { CaseActionPublic } from "../models/CaseActionPublic.js";
 import type { CaseActionStatusChange } from "../models/CaseActionStatusChange.js";
+import type { CaseConflictPublic } from "../models/CaseConflictPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type CasesChangeActionStatusOptions = {
@@ -52,7 +53,7 @@ export function casesChangeActionStatusMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesChangeActionStatusOptions,
@@ -73,7 +74,7 @@ export function casesChangeActionStatusMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/cases/org/{programme}/cases/{case_id}/actions/{action_id}/status`
- * @description Open, done, verified. Verifying needs the verify key and is done by someone other than the action's owner.
+ * @description Open, done, verified. Verifying needs the verify key and is done by someone who is not the owner and never marked the action done or owned it when it was, also before it was opened again (403).
  * @summary Mark a corrective action done, verified or open again
  */
 export function useCasesChangeActionStatus<TContext>(
@@ -85,7 +86,7 @@ export function useCasesChangeActionStatus<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ApiError
+        | CaseConflictPublic
         | ValidationErrorResponse
       >,
       CasesChangeActionStatusOptions,
@@ -119,7 +120,7 @@ export function useCasesChangeActionStatus<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesChangeActionStatusOptions,
@@ -133,7 +134,7 @@ export function useCasesChangeActionStatus<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesChangeActionStatusOptions,
@@ -152,7 +153,7 @@ export function useCasesChangeActionStatus<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesChangeActionStatusOptions,

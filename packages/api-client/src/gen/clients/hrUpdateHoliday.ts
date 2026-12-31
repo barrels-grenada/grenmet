@@ -26,7 +26,7 @@ type HrUpdateHolidayResponses = {
 
 /**
  * `PUT /api/v1/hr/rosters/public-holidays/{holiday_id}`
- * @description Edit a public holiday's name, date, source or verification flag. Requires global roster.manage permission.
+ * @description Edit a public holiday's name, date, source or verification flag. Requires roster.holidays.manage without a scope.
  * @summary Update public holiday
  */
 export function hrUpdateHoliday<ThrowOnError extends boolean = true>(

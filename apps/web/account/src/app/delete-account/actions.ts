@@ -4,13 +4,12 @@ import type { UserDeleteMe } from "@barrelsgd/api-client";
 import {
   authConfirmIdentityMe,
   authDeleteUserMe,
-  authGetAccountSecurity,
   authSendConfirmIdentityCode,
-  createClient,
   ResponseError,
 } from "@barrelsgd/api-client";
 import { clearSessionCookie } from "@barrelsgd/auth/server";
 import { redirect } from "next/navigation";
+import { accountApiClient, confirmProofNeeds } from "@/lib/account-api-client";
 import { getAuthConfig } from "@/lib/auth-config";
 import type { ConfirmResult, DeleteAccountState } from "@/lib/delete-account";
 import {
@@ -20,38 +19,23 @@ import {
   isDeleteConfirmed,
   RECENT_SIGN_IN_REQUIRED_CODE,
 } from "@/lib/delete-account";
+import { ACCOUNT_FIELD, accountRefusal } from "@/lib/page-account";
 import { reportError } from "@/lib/report-error";
 import { getSession } from "@/lib/session";
 
-const API_PREFIX = /\/api\/v1(?=\/|$)/u;
-const SIGN_IN_AGAIN =
-  "Your sign-in has ended. Sign in again, then delete your account.";
+const SIGN_IN_AGAIN = "Your sign-in has ended. Sign in again to continue.";
 const REAUTH_FALLBACK =
   "For your safety, confirm it's you before deleting your account.";
 const CONFIRM_FAILED = "We could not check that. Try again in a moment.";
 const TOO_MANY = "Too many attempts. Wait a few minutes and try again.";
 const FAILED = "Your account could not be deleted. Try again in a moment.";
+const BUSY =
+  "Your account is not deleted yet: something is being saved right now. Try again in a minute.";
 /** Where a deleted account lands: public, since no session is left. */
 const DELETED_PATH = "/account-deleted";
 
 function error(message: string): DeleteAccountState {
   return { status: "error", message };
-}
-
-/** An isolated client per call keeps one person's token out of shared state. */
-function deleteClient(accessToken: string) {
-  const config = getAuthConfig();
-  const client = createClient({
-    baseURL: config.authApiBaseUrl,
-    headers: { Authorization: `Bearer ${accessToken}` },
-    options: { cache: "no-store" },
-  });
-  client.interceptors.request.use((request) => ({
-    ...request,
-    url: request.url.replace(API_PREFIX, config.authApiPrefix),
-    signal: AbortSignal.timeout(15_000),
-  }));
-  return client;
 }
 
 /** `detail` and `code` of the API's error body, when they are strings. */
@@ -66,27 +50,6 @@ function errorBody(data: unknown): { code: string | null; detail: string } {
   };
 }
 
-/**
- * What "Confirm it's you" must ask this account for, or null when the lookup
- * fails: the person is then asked to try again, never guessed at.
- */
-async function proofNeeds(
-  accessToken: string
-): Promise<{ hasPassword: boolean; twoStep: boolean } | null> {
-  try {
-    const security = await authGetAccountSecurity({
-      client: deleteClient(accessToken),
-    }).unwrap();
-    return {
-      hasPassword: security.has_password,
-      twoStep: security.totp_enabled,
-    };
-  } catch (caught) {
-    reportError(caught, "account-delete-proof");
-    return null;
-  }
-}
-
 async function refusal(
   caught: ResponseError,
   accessToken: string
@@ -94,7 +57,8 @@ async function refusal(
   const { code, detail } = errorBody(caught.data);
   if (caught.status === 401) return error(SIGN_IN_AGAIN);
   if (caught.status === 403 && code === RECENT_SIGN_IN_REQUIRED_CODE) {
-    const needs = await proofNeeds(accessToken);
+    const needs = await confirmProofNeeds(accessToken, "account-delete-proof");
+    if (needs === "signed-out") return error(SIGN_IN_AGAIN);
     if (!needs) return error(CONFIRM_FAILED);
     return {
       status: "reauth",
@@ -108,11 +72,17 @@ async function refusal(
   if (caught.status === 429) {
     return error("Too many attempts. Wait a few minutes and try again.");
   }
+  // The API says when to come back: nothing was deleted, by design. A 503 without
+  // that is an outage, and is reported.
+  if (caught.status === 503 && caught.headers.get("retry-after")) {
+    return error(BUSY);
+  }
   return null;
 }
 
 /**
- * Delete the signed-in person's own account (anonymised by the API, ADR-0058).
+ * Delete the signed-in person's own account (anonymised by the API, ADR-0058), and
+ * only the one that the form was drawn for: another person may have signed in since.
  * The typed confirmation is checked here as well as in the browser. Once the
  * API has deleted the account, every session has ended there; this app's cookie
  * is cleared on the redirect to `/account-deleted`. A failure to clear it is
@@ -128,6 +98,13 @@ export async function deleteMyAccountAction(
   }
   const session = await getSession();
   if (!session) return error(SIGN_IN_AGAIN);
+  // Compared with the session whose token deletes the account, right below.
+  const wrongAccount = accountRefusal(
+    formData.get(ACCOUNT_FIELD),
+    session.userId,
+    "Nothing was deleted"
+  );
+  if (wrongAccount) return error(wrongAccount);
 
   const body: UserDeleteMe = {
     erase_business_contacts: formData.get(ERASE_FIELD) === "on",
@@ -135,7 +112,7 @@ export async function deleteMyAccountAction(
   try {
     await authDeleteUserMe({
       body,
-      client: deleteClient(session.accessToken),
+      client: accountApiClient(session.accessToken),
     }).unwrap();
   } catch (caught) {
     const state =
@@ -170,13 +147,24 @@ function confirmRefusal(caught: unknown): ConfirmResult {
   return { ok: false, message: CONFIRM_FAILED };
 }
 
-/** Email the 6-digit code an account with no password confirms with. */
-export async function sendConfirmCodeAction(): Promise<ConfirmResult> {
+/**
+ * Email the 6-digit code an account with no password confirms with. `account` is the
+ * one the page was opened for: nobody else is sent a code.
+ */
+export async function sendConfirmCodeAction(
+  account: string
+): Promise<ConfirmResult> {
   const session = await getSession();
   if (!session) return { ok: false, message: SIGN_IN_AGAIN };
+  const wrongAccount = accountRefusal(
+    account,
+    session.userId,
+    "No code was sent"
+  );
+  if (wrongAccount) return { ok: false, message: wrongAccount };
   try {
     await authSendConfirmIdentityCode({
-      client: deleteClient(session.accessToken),
+      client: accountApiClient(session.accessToken),
     }).unwrap();
     return { ok: true };
   } catch (caught) {
@@ -202,13 +190,20 @@ function field(formData: FormData, name: string): string | undefined {
 /**
  * "Confirm it's you" (#3083): the password or emailed code, and the app's code
  * when two-step is on. The person stays signed in on every device; the API
- * stamps this session for ten minutes and the deletion can then go ahead.
+ * stamps this session for ten minutes and the deletion can then go ahead. Only for the
+ * account the page was opened for, so one person's proof never counts for another.
  */
 export async function confirmItsYouAction(
   formData: FormData
 ): Promise<ConfirmResult> {
   const session = await getSession();
   if (!session) return { ok: false, message: SIGN_IN_AGAIN };
+  const wrongAccount = accountRefusal(
+    formData.get(ACCOUNT_FIELD),
+    session.userId,
+    "Nothing was confirmed"
+  );
+  if (wrongAccount) return { ok: false, message: wrongAccount };
   try {
     await authConfirmIdentityMe({
       body: {
@@ -216,7 +211,7 @@ export async function confirmItsYouAction(
         email_code: field(formData, "email_code"),
         code: field(formData, "code"),
       },
-      client: deleteClient(session.accessToken),
+      client: accountApiClient(session.accessToken),
     }).unwrap();
     return { ok: true };
   } catch (caught) {

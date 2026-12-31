@@ -1,10 +1,15 @@
 "use client";
 
 import type { GradeSetup } from "@barrelsgd/api-client";
-import { Button } from "@barrelsgd/ui/components/ui/button";
+import { Button, buttonVariants } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
+import { cn } from "@barrelsgd/ui/lib/utils";
+import { UserPlus } from "lucide-react";
+import type { Route } from "next";
+import Link from "next/link";
 import { useActionState, useId } from "react";
 import { addStaffAction } from "@/app/[orgSlug]/staff/actions";
+import { AccountForm } from "@/components/account-form";
 import type { AddStaffState } from "@/lib/add-staff-state";
 import { ADD_STAFF_IDLE } from "@/lib/add-staff-state";
 
@@ -18,9 +23,12 @@ const SELECT_CLASS =
  */
 export function AddStaff({
   grades,
+  jobRoles = false,
   orgSlug,
 }: {
   grades: GradeSetup[];
+  /** Offer the roles of the job as the next step (`jobRolesOffered`). */
+  jobRoles?: boolean;
   orgSlug: string;
 }) {
   const id = useId();
@@ -31,11 +39,25 @@ export function AddStaff({
   const active = grades.filter((grade) => grade.is_active);
 
   return (
-    <details className="rounded-lg border" open={state.status !== "idle"}>
-      <summary className="inline-flex min-h-11 cursor-pointer items-center px-4 font-medium">
-        Add staff
+    <details
+      className="not-open:pointer-events-none not-open:absolute not-open:inset-0 min-[68.75rem]:col-span-full"
+      open={state.status !== "idle"}
+    >
+      <summary
+        aria-label="Add staff"
+        className={cn(
+          buttonVariants(),
+          "pointer-events-auto absolute end-4 top-4 min-h-11 min-w-11 cursor-pointer list-none md:end-6 md:px-4 [&::-webkit-details-marker]:hidden"
+        )}
+      >
+        <UserPlus aria-hidden="true" />
+        <span className="hidden md:inline">Add staff</span>
       </summary>
-      <form action={action} className="grid max-w-md gap-3 px-4 pb-4">
+      <AccountForm
+        action={action}
+        className="border-border grid max-w-md gap-3 rounded-lg border p-4 [&_button]:min-h-11 [&_input]:min-h-11"
+        state={state}
+      >
         <label htmlFor={`${id}-email`}>
           Email address
           <Input
@@ -72,8 +94,11 @@ export function AddStaff({
           </select>
         </label>
         <p className="text-muted-foreground text-sm">
-          The person gets the staff role and an email. Other roles are granted
-          in GMS Admin for now.
+          A new person gets the staff role and an invitation by email that works
+          for 7 days.{" "}
+          {jobRoles
+            ? "You confirm the other roles of their job in the next step."
+            : "Other roles are given by a Barrels administrator."}
         </p>
         <div>
           <Button disabled={pending} type="submit">
@@ -87,7 +112,15 @@ export function AddStaff({
               : `Done. ${state.message}`}
           </p>
         ) : null}
-      </form>
+        {jobRoles && state.addedId ? (
+          <Link
+            className="inline-flex min-h-11 items-center font-medium underline underline-offset-4"
+            href={`/${orgSlug}/staff/${state.addedId}/roles` as Route}
+          >
+            Next: see the roles of their job
+          </Link>
+        ) : null}
+      </AccountForm>
     </details>
   );
 }

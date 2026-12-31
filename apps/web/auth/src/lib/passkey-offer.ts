@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { Route } from "next";
+import { INVITED_START } from "@/lib/invited";
 import { reportError } from "@/lib/report-error";
 import { signInPath } from "@/lib/sign-in-links";
 import { listPasskeys, passkeyEligibility } from "./passkey-api";
@@ -23,6 +24,8 @@ export async function passkeyUpgradeDestination(
   returnTo: Route | null
 ): Promise<Route | null> {
   if (returnTo !== null && isPasskeyPromptPath(returnTo)) return null;
+  // A new member of staff is asked in their own step 3, beside a password.
+  if (returnTo === INVITED_START) return null;
   try {
     if (await hasPasskeyOffer()) return null;
     const passkeys = await listPasskeys(accessToken);

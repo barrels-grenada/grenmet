@@ -44,14 +44,17 @@ export default async function SetupShiftPage({ params }: ShiftProps) {
   } else if (shift) {
     body = (
       <>
-        <SharedCatalogueNote noun="Shift types" />
+        <SharedCatalogueNote
+          noun="Shift types"
+          permission="roster.shift_types.manage"
+        />
         <ShiftForm orgSlug={organisation.slug} shift={shift} />
       </>
     );
   }
 
   return (
-    <OrganisationPage>
+    <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}

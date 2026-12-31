@@ -2,6 +2,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { StepUpForm } from "./step-up-form";
+import { FAILED_TEXT } from "./step-up-state";
 
 const calls = vi.hoisted(() => ({
   describeStepUpAction: vi.fn(),
@@ -81,6 +82,16 @@ describe("StepUpForm", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("did not work");
     expect(calls.stepUpVerifyAction).not.toHaveBeenCalled();
     expect(assign).not.toHaveBeenCalled();
+  });
+
+  it("step-up shows the failure text when describe rejects", async () => {
+    calls.describeStepUpAction.mockRejectedValueOnce(new Error("offline"));
+    render(<StepUpForm />);
+
+    expect((await screen.findByRole("alert")).textContent).toBe(FAILED_TEXT);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(calls.describeStepUpAction).toHaveBeenCalledTimes(1);
+    expect(calls.stepUpOptionsAction).not.toHaveBeenCalled();
   });
 
   it("asks to sign in when the account session is missing", async () => {

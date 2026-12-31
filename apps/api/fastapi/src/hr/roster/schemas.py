@@ -4,7 +4,7 @@ from decimal import Decimal
 from enum import Enum
 from typing import Annotated, Literal, Self
 
-from pydantic import AfterValidator, Field, model_validator
+from pydantic import AfterValidator, Field, field_validator, model_validator
 
 from src.models import BaseModel, UtcDateTime
 from src.utils.text import bounded_text, clean_reason
@@ -312,8 +312,25 @@ class RosterRevisionPublic(BaseModel):
     action: RosterRevisionAction
     changed_by_user_id: uuid.UUID
     summary: str | None = None
-    snapshot: dict[str, object]
+    snapshot: dict[str, object] = Field(
+        description=(
+            "The roster as this revision left it, with any rule warnings. The reason "
+            "given for saving despite them is read in the department's override log."
+        )
+    )
     created_at: UtcDateTime
+
+    @field_validator("snapshot")
+    @classmethod
+    def _leave_out_the_override_reason(
+        cls, snapshot: dict[str, object]
+    ) -> dict[str, object]:
+        """The stored snapshot keeps the reason; it is read in the override log."""
+        return {
+            key: value
+            for key, value in snapshot.items()
+            if key != "rule_override_reason"
+        }
 
 
 class RosterRevisionsPublic(BaseModel):

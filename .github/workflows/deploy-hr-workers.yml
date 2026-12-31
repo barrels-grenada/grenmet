@@ -7,8 +7,10 @@ name: Deploy hr to Cloudflare Workers
 #
 # Gating mirrors the Docker pipelines: staging deploys when the `staging`
 # branch moves (promote-staging.yml), production only for a published release
-# on a v* tag, behind the `production` environment's required reviewer. A manual
-# dispatch may only run from `staging` or a v* tag.
+# on a v* tag, behind the `production` environment's required reviewer. A release
+# calls this file from pipeline-prod.yml, so one approval covers the whole
+# release (#1634). A manual dispatch redeploys this Worker alone, asks for its
+# own approval and may only run from `staging` or a v* tag.
 #
 # Needs, in each of the `staging` and `production` GitHub environments (never
 # repository secrets, and not the Pages-preview token): secret
@@ -28,8 +30,7 @@ on:
       - "packages/api-client/**"
       - "pnpm-lock.yaml"
       - ".github/workflows/deploy-hr-workers.yml"
-  release:
-    types: [published]
+  workflow_call:
   workflow_dispatch:
 
 concurrency:

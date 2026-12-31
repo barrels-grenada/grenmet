@@ -41,7 +41,8 @@ it.each([
 it("leaves visibility blank while empty and refuses text that is not kilometres", () => {
   expect(visibilityCodeFromKm("")).toBe("");
   expect(visibilityCodeFromKm(undefined)).toBe("");
-  for (const text of ["abc", "-1", "1,5", "1e3", "5 km"]) {
+  expect(visibilityCodeFromKm("300")).toBe("89");
+  for (const text of ["abc", "-1", "1,5", "1e3", "5 km", "300.1"]) {
     expect(visibilityCodeFromKm(text)).toBeNull();
   }
 });

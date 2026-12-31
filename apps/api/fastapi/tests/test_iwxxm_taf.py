@@ -301,10 +301,13 @@ def test_record_without_schemas_is_kept_with_a_note(
         ("TAF COR TGPY 150500Z 1506/1612 09010KT 9999 FEW020", "CORRECTION"),
         ("TAF CCA TGPY 150500Z 1506/1612 09010KT 9999 FEW020", "CORRECTION"),
         ("TAF AMD TGPY 150500Z 1506/1612 09010KT 9999 FEW020", "AMENDMENT"),
+        ("TAF AMD CCA TGPY 150500Z 1506/1612 09010KT 9999 FEW020", "CORRECTION"),
     ],
 )
 def test_report_status(text: str, status: str) -> None:
-    assert iwxxm_taf.parse(text, ISSUED).status == status
+    taf = iwxxm_taf.parse(text, ISSUED)
+    assert taf.status == status
+    assert taf.amended == (" AMD " in text)
     assert encoded(text).get("reportStatus") == status
 
 
@@ -380,3 +383,15 @@ def test_fm_at_or_after_valid_to_is_refused(token: str) -> None:
         iwxxm_taf.parse(
             f"TAF TGPY 150500Z 1506/1612 09010KT 9999 FEW020 {token} 08010KT", ISSUED
         )
+
+
+def test_a_wind_of_100_kt_or_more_says_above_99() -> None:
+    text = "TAF TGPY 241600Z 2418/2518 120P99GP99KT 0800 +RA OVC005="
+    issued = datetime(2026, 12, 24, 16, tzinfo=UTC)
+    record = iwxxm_taf.record_for_taf(text=text, issued_at=issued)
+    xml = record["xml"]
+    for name in ("meanWindSpeed", "windGustSpeed"):
+        assert f'<iwxxm:{name} uom="[kn_i]">99</iwxxm:{name}>' in xml
+        assert f"<iwxxm:{name}Operator>ABOVE</iwxxm:{name}Operator>" in xml
+    require_schemas()
+    assert (record["valid"], record["errors"]) == (True, [])

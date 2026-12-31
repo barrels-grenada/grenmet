@@ -300,6 +300,8 @@ def sentry_options() -> dict[str, Any]:
         "include_local_variables": False,
         "max_request_body_size": "never",
         "traces_sample_rate": 0.0,
+        # No sentry-trace or baggage header on requests to other services.
+        "trace_propagation_targets": [],
         "before_send": scrub_sentry_event,
         "before_send_transaction": lambda _event, _hint: None,
         "before_breadcrumb": scrub_sentry_breadcrumb,

@@ -36,6 +36,7 @@ export const rosterRevisionPublicSchema = z.object({
   summary: z.union([z.string(), z.null().nullable()]).optional(),
   /**
    * Snapshot
+   * The roster as this revision left it, with any rule warnings. The reason given for saving despite them is read in the department's override log.
    */
   snapshot: z.looseObject({}),
   /**

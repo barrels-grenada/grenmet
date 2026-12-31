@@ -99,3 +99,108 @@ async def test_deletion_clears_access_flags_written_after_the_read(
     assert gone.is_active is False
     assert gone.is_superuser is False
     assert gone.cms_access == "none"
+
+
+async def test_deletion_uses_the_address_read_after_the_wait_for_the_lock(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An address change committed while the deletion waited for the row lock is the
+    address the deletion cleans: the tokens sent to the new address go, not only the old."""
+    import uuid
+
+    from sqlalchemy import select
+
+    from src.auth.modern_models import AuthChallenge
+
+    user = await make_user(db_async)
+    user_id = user.id
+    new_address = f"late-{uuid.uuid4().hex[:10]}@example.com"
+    token_hash = uuid.uuid4().hex.ljust(64, "0")
+    db_async.add(
+        AuthChallenge(
+            token_hash=token_hash,
+            purpose="link",
+            user_id=None,
+            expires_at=utc_now() + timedelta(hours=1),
+            data={"email": new_address},
+        )
+    )
+    await db_async.commit()
+    real = usernames.lock_for_deletion
+
+    async def late_write(session: AsyncSession, target: User) -> None:
+        bind = session.bind
+        assert isinstance(bind, AsyncEngine)
+        async with bind.connect() as other:
+            await other.execute(
+                update(User).where(User.id == user_id).values(email=new_address)
+            )
+            await other.commit()
+        await real(session, target)
+
+    monkeypatch.setattr(usernames, "lock_for_deletion", late_write)
+
+    await service.delete_user(session=db_async, user=user)
+
+    db_async.expire_all()
+    assert (
+        await db_async.scalar(
+            select(AuthChallenge.token_hash).where(
+                AuthChallenge.token_hash == token_hash
+            )
+        )
+        is None
+    )
+
+
+async def test_deletion_knows_the_person_by_the_name_read_under_the_lock(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The name is corrected while the deletion waits for the row lock. The corrected name
+    stands on the person's permit as the one who collected the decal, and goes."""
+    from sqlalchemy import select
+
+    from src.audit.models import AuditEntry
+    from src.hr.parking.models import ParkingPermit
+    from tests.factories import make_department
+
+    user = await make_user(db_async)
+    user_id = user.id
+    department = await make_department(db_async)
+    permit = ParkingPermit(
+        user_id=user_id,
+        department_id=department.id,
+        submitted_by_user_id=user_id,
+        vehicle_registration_no="PLATE9",
+        received_by="Maria Ann Joseph",
+    )
+    db_async.add(permit)
+    await db_async.commit()
+    permit_id = permit.id
+    real = usernames.lock_for_deletion
+
+    async def late_write(session: AsyncSession, target: User) -> None:
+        bind = session.bind
+        assert isinstance(bind, AsyncEngine)
+        async with bind.connect() as other:
+            await other.execute(
+                update(User)
+                .where(User.id == user_id)
+                .values(first_name="Maria", middle_name="Ann", last_name="Joseph")
+            )
+            await other.commit()
+        await real(session, target)
+
+    monkeypatch.setattr(usernames, "lock_for_deletion", late_write)
+
+    await service.delete_user(session=db_async, user=user)
+
+    db_async.expire_all()
+    assert (await db_async.get_one(ParkingPermit, permit_id)).received_by is None
+    trail = await db_async.scalars(
+        select(AuditEntry.changes).where(
+            AuditEntry.entity_type == "parking_permit",
+            AuditEntry.entity_id == str(permit_id),
+        )
+    )
+    assert "Joseph" not in str(trail.all())

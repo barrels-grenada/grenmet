@@ -11,16 +11,18 @@
 // A token lasts one hour. It is cached in a 0600 file under
 // ~/.cache/grenmet-factory/ and reused until 5 minutes before it expires.
 //
-// Exit codes: 0 token printed; 2 no key or config (callers may fall back to the
-// owner's gh login); 3 the key exists but GitHub refused to mint a token.
+// Exit codes: 0 token printed; 20 there is certainly no key (only then does
+// gh-as-app fall back to the owner's gh login); 2 the config is missing or bad;
+// 3 anything else, such as an unreadable folder or a refused token.
 // The key and the token are never written to stderr or any log.
 // Overrides for tests: GRENMET_FACTORY_CONFIG_DIR, GRENMET_FACTORY_CACHE_DIR.
 
 import { createSign } from "node:crypto";
 import {
   chmodSync,
-  existsSync,
+  lstatSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   renameSync,
   writeFileSync,
@@ -30,6 +32,8 @@ import { join } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
+// Not a code that node itself exits with.
+export const NO_KEY_CODE = 20;
 export const REFRESH_MARGIN_MS = 5 * 60 * 1000;
 const API = "https://api.github.com";
 const KEY_FILE = "barrels-factory.pem";
@@ -57,20 +61,31 @@ export function signJwt({ appId, privateKey, nowMs }) {
   return `${header}.${payload}.${signer.sign(privateKey).toString("base64url")}`;
 }
 
+/** True only when the folder does not exist, or can be read and has no key. */
+function certainlyNoKey(configDir) {
+  try {
+    lstatSync(configDir);
+  } catch (error) {
+    if (error.code === "ENOENT") return true;
+    throw error;
+  }
+  return !readdirSync(configDir).includes(KEY_FILE);
+}
+
 export function loadConfig(configDir) {
   const keyPath = join(configDir, KEY_FILE);
   const configPath = join(configDir, CONFIG_FILE);
-  if (!(existsSync(keyPath) && existsSync(configPath))) {
+  if (certainlyNoKey(configDir)) {
     throw new AppTokenError(
-      `no GitHub App key: expected ${keyPath} and ${configPath}. Fall back to the owner's gh login (ADR-0084).`,
-      2
+      `no GitHub App key: expected ${keyPath}. See ADR-0084.`,
+      NO_KEY_CODE
     );
   }
   let config;
   try {
     config = JSON.parse(readFileSync(configPath, "utf8"));
   } catch {
-    throw new AppTokenError(`${configPath} is not valid JSON`, 2);
+    throw new AppTokenError(`${configPath} is missing or not valid JSON`, 2);
   }
   if (!(config.app_id && config.installation_id)) {
     throw new AppTokenError(

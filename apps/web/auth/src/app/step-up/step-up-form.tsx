@@ -39,22 +39,26 @@ export function StepUpForm() {
       return;
     }
     let live = true;
-    describeStepUpAction(id).then((info) => {
-      if (!live) return;
-      if (info.ok) {
-        setStage({
-          step: "ready",
-          appLabel: info.appLabel,
-          action: info.action,
-        });
-      } else {
-        setStage(
-          info.reason === "sign-in"
-            ? { step: "sign-in" }
-            : { step: "failed", message: FAILED_TEXT }
-        );
-      }
-    });
+    describeStepUpAction(id)
+      .then((info) => {
+        if (!live) return;
+        if (info.ok) {
+          setStage({
+            step: "ready",
+            appLabel: info.appLabel,
+            action: info.action,
+          });
+        } else {
+          setStage(
+            info.reason === "sign-in"
+              ? { step: "sign-in" }
+              : { step: "failed", message: FAILED_TEXT }
+          );
+        }
+      })
+      .catch(() => {
+        if (live) setStage({ step: "failed", message: FAILED_TEXT });
+      });
     return () => {
       live = false;
     };

@@ -1,7 +1,16 @@
+import { AskToJoin } from "@barrelsgd/pwa-kit/components/ask-to-join";
 import { useState } from "react";
+import { APP_NAME } from "@/app-name";
+import { env } from "@/env";
 import type { Problem } from "@/organiser/errors";
 import { problemMessage } from "@/organiser/errors";
-import { ALERT, BUTTON_PRIMARY, NOTE, PAGE } from "@/organiser/styles";
+import {
+  ALERT,
+  BUTTON_PRIMARY,
+  BUTTON_SECONDARY,
+  NOTE,
+  PAGE,
+} from "@/organiser/styles";
 
 interface SignInScreenProps {
   /** A line explaining why the person is here, for example a session that ended. */
@@ -36,7 +45,7 @@ export function SignInScreen({ notice, onStart, problem }: SignInScreenProps) {
     <main className={PAGE}>
       <header className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold tracking-tight">
-          Printix organiser
+          {APP_NAME} organiser
         </h1>
         <p className="text-px-muted text-base">
           Sign in with your Barrels account. You will come back here when you
@@ -58,11 +67,20 @@ export function SignInScreen({ notice, onStart, problem }: SignInScreenProps) {
         </p>
       ) : null}
 
+      {problem?.kind === "not-set-up" ? (
+        <AskToJoin
+          app="ticketing"
+          authUrl={env.VITE_AUTH_URL}
+          className={`${BUTTON_SECONDARY} flex items-center justify-center`}
+        />
+      ) : null}
+
       <button
         className={BUTTON_PRIMARY}
         disabled={busy}
         onClick={() => {
-          start();
+          // start() shows its own failure.
+          void start();
         }}
         type="button"
       >

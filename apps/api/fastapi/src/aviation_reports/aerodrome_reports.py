@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy.exc import SQLAlchemyError
 
-from src import aerodrome_reports, alert_sources
+from src import aerodrome_reports, alert_sources, verification_sources
 from src.aerodrome_reports import AFTER, BEFORE, AerodromeReport
 from src.exceptions import AppException
 
@@ -27,7 +27,7 @@ async def nearest_report(station: str, at: datetime) -> AerodromeReport | None:
     ``None`` when the observation store is not configured, cannot be reached or
     holds nothing there."""
     moment = at.replace(tzinfo=UTC)
-    found: list[AerodromeReport] = []
+    found: list[tuple[AerodromeReport, datetime]] = []
     kinds: tuple[ObservationKind, ...] = ("METAR", "SPECI")
     try:
         async with alert_sources.open_weather_session() as session:
@@ -44,15 +44,14 @@ async def nearest_report(station: str, at: datetime) -> AerodromeReport | None:
                     text = row.provenance.raw_tac
                     if row.observed_at is None or not text:
                         continue
-                    found.append(
-                        AerodromeReport(
-                            station=station,
-                            observed_at=row.observed_at.astimezone(UTC).replace(
-                                tzinfo=None
-                            ),
-                            text=text.strip()[:1000],
-                        )
+                    report = AerodromeReport(
+                        station=station,
+                        observed_at=row.observed_at.astimezone(UTC).replace(
+                            tzinfo=None
+                        ),
+                        text=text.strip()[:1000],
                     )
+                    found.append((report, row.issued_at or row.observed_at))
     except AppException:
         # No weather database is configured (or none registered): no report.
         return None
@@ -64,7 +63,18 @@ async def nearest_report(station: str, at: datetime) -> AerodromeReport | None:
         return None
     if not found:
         return None
-    return min(found, key=lambda report: abs(report.observed_at - at))
+    # A correction repeats the time of its report: of two reports of one time the last
+    # one counts, as in ``verification_source``.
+    nearest, _ = max(
+        found,
+        key=lambda item: (
+            -abs(item[0].observed_at - at),
+            item[1],
+            verification_sources.correction_number(item[0].text),
+            item[0].text,
+        ),
+    )
+    return nearest
 
 
 def register() -> None:

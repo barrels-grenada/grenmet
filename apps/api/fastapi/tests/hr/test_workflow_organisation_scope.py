@@ -54,6 +54,7 @@ from tests.factories import (
     make_role_with_permission,
     make_user,
 )
+from tests.organisations.support import headers_for
 
 
 async def _setup(session: AsyncSession):
@@ -585,7 +586,7 @@ async def test_notification_approvers_use_scoped_roles_without_legacy_links(
 
 
 @pytest.mark.parametrize("revocation", ["expired", "terminated", "revoked"])
-async def test_admin_employment_response_projects_live_scoped_target_roles(
+async def test_own_profile_projects_live_scoped_roles_after_an_admin_edit(
     db_async: AsyncSession,
     async_client: httpx.AsyncClient,
     superuser_token_headers_async: dict[str, str],
@@ -613,13 +614,19 @@ async def test_admin_employment_response_projects_live_scoped_target_roles(
     await db_async.commit()
 
     async def update():
+        """The administrator edits the record; the person reads their own profile."""
         result = await async_client.patch(
             f"/api/v1/hr/employment/{target.id}",
             headers=superuser_token_headers_async,
             json={"employment": {"position": "Synthetic officer"}},
         )
         assert result.status_code == 200, result.text
-        return result.json()
+        assert not {"roles", "permissions"} & result.json().keys()
+        own = await async_client.get(
+            "/api/v1/hr/profile/me", headers=headers_for(target)
+        )
+        assert own.status_code == 200, own.text
+        return own.json()
 
     active = await update()
     assert {"name": "department-manager", "scope": "DEPARTMENT"} in active["roles"]

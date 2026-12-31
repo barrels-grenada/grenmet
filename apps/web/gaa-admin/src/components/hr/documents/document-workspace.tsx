@@ -10,6 +10,7 @@ import { Label } from "@barrelsgd/ui/components/ui/label";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { EmployeeDocuments } from "@/components/hr/documents/employee-documents";
+import { Pager } from "@/components/hr/pager";
 
 export function DocumentWorkspace() {
   const id = useId();
@@ -115,31 +116,15 @@ export function DocumentWorkspace() {
               </li>
             ))}
           </ul>
-          <div className="flex items-center gap-3">
-            <Button
-              disabled={page <= 1}
-              onClick={() => {
-                setPage(page - 1);
-                setSelected(null);
-              }}
-              variant="outline"
-            >
-              Previous employees
-            </Button>
-            <span className="text-sm">
-              Page {page} of {Math.max(1, Math.ceil(query.data.count / 20))}
-            </span>
-            <Button
-              disabled={page * 20 >= query.data.count}
-              onClick={() => {
-                setPage(page + 1);
-                setSelected(null);
-              }}
-              variant="outline"
-            >
-              Next employees
-            </Button>
-          </div>
+          <Pager
+            count={query.data.count}
+            onPage={(next) => {
+              setPage(next);
+              setSelected(null);
+            }}
+            page={page}
+            what="employee"
+          />
         </div>
       )}
       {selected && (

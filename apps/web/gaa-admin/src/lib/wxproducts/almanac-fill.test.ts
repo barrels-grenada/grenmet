@@ -79,6 +79,7 @@ describe("clock and date helpers", () => {
       "2026-11-09"
     );
     expect(fillDate({}, "2026-11-01", "")).toBe("2026-11-01");
+    expect(fillDate({ issuedAt: "" }, "2026-11-01", "")).toBeNull();
     expect(fillDate({ day2Date: "2026-11-10" }, "2026-11-09", "day2")).toBe(
       "2026-11-10"
     );
@@ -146,6 +147,42 @@ describe("almanac fill (morning and marine)", () => {
       "No almanac row for 1 Dec 2026. Left empty: Sunset today.",
       "No almanac row for 2 Dec 2026. Left empty: Sunrise tomorrow.",
     ]);
+  });
+
+  it.each([
+    ["New Moon", "New moon"],
+    ["Waxing Crescent", "Waxing crescent"],
+    ["First Quarter", "First quarter"],
+    ["Waxing Gibbous", "Waxing gibbous"],
+    ["Full Moon", "Full moon"],
+    ["Waning Gibbous", "Waning gibbous"],
+    ["Last Quarter", "Last quarter"],
+    ["Waning Crescent", "Waning crescent"],
+  ])("matches the almanac name %s to the marine form", (phase, option) => {
+    const date = "2026-12-23";
+    const result = almanacFill({
+      date,
+      fields: fieldsWith(marineSunFields, "moonPhase"),
+      astronomy: astronomy([day(date, { phase })]),
+    });
+    expect(result.patch.moonPhase).toBe(option);
+  });
+
+  it("includes today's principal phase on its Grenada date", () => {
+    const date = "2026-12-23";
+    const result = almanacFill({
+      date,
+      fields: marineSunFields,
+      astronomy: astronomy(
+        [day(date, { phase: "Full Moon" })],
+        [
+          { phase: "full", date },
+          { phase: "last_quarter", date: "2026-12-30" },
+        ]
+      ),
+    });
+    expect(result.patch.moonPhase).toBe("Full moon");
+    expect(result.patch.moonPhaseDate).toBe(date);
   });
 
   it("fills the marine moon phase name and the next principal phase date", () => {

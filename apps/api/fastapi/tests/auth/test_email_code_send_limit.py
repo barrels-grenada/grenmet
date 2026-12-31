@@ -103,7 +103,8 @@ async def test_subject_line_starts_with_the_code(async_client, db_async, monkeyp
 
     bodies: list[str] = []
 
-    def capture(*, email_to, subject, html_content):
+    def capture(*, email_to, subject, html_content, kind):
+        assert kind == "requested"
         _ = email_to
         subjects.append(subject)
         bodies.append(html_content)

@@ -55,6 +55,18 @@ ALLOWED: dict[tuple[str, str], str] = {
     ): "the account session secret travels in the body, not a header; a wrong one is 401",
     (
         "POST",
+        "/auth/sessions/state",
+    ): "Authenticated by the session token in the body, locked or open.",
+    (
+        "POST",
+        "/auth/sessions/unlock/options",
+    ): "Authenticated by the session token in the body, locked or open.",
+    (
+        "POST",
+        "/auth/sessions/unlock",
+    ): "Authenticated by the session token in the body, locked or open.",
+    (
+        "POST",
         "/auth/sessions/logout",
     ): "the account session secret travels in the body, not a header; a wrong one is 401",
     (
@@ -132,6 +144,10 @@ ALLOWED: dict[tuple[str, str], str] = {
     ): "the single-use activation secret is the proof",
     (
         "POST",
+        "/auth/onboarding/staff-invitation",
+    ): "the secret in the invitation email is the proof; read-only, signs nobody in",
+    (
+        "POST",
         "/auth/users/signup",
     ): "retired sign-up: answers like email-code start, creates nothing",
     (
@@ -186,6 +202,10 @@ ALLOWED: dict[tuple[str, str], str] = {
         "POST",
         "/auth/apps/{app}/handoff/redeem",
     ): "the one-use handoff code and the app's client secret are the proof",
+    (
+        "POST",
+        "/auth/apps/{app}/deleted-accounts/check",
+    ): "server to server: the app's client secret in the body is the proof",
     (
         "POST",
         "/auth/account/apps",

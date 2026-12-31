@@ -79,8 +79,9 @@ isolated test database and rolls back its schema/data transaction. No deployment
 or migration of a deployed database is authorised by this implementation.
 
 Roster directory exception: an active SELF `roster.view` grant permits viewing
-the employee's own department roster, preserving staff access to their team
-schedule. It does not confer document-management or employment-edit authority.
+the employee's own department roster while their employment is live (active and not
+past its last day), preserving staff access to their team schedule. After that it
+covers their own shifts only. It does not confer document-management or employment-edit authority.
 Historical document contexts do not confer directory permissions.
 
 

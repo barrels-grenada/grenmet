@@ -1,12 +1,8 @@
-"""The supplied Vehicle Pass form, shared by previews and signed evidence."""
+"""The supplied Vehicle Pass form, shared by previews, signed evidence and the blank."""
 
-import base64
-from datetime import datetime
-from html import escape
-from pathlib import Path
-
-from src.hr.signatures.service import DocumentSnapshot, gaa_letterhead
-from src.utils.timezones import GRENADA
+from src.hr.signatures import forms
+from src.hr.signatures.service import DocumentSnapshot, _sheet
+from src.utils.datetime import utc_now
 
 RULES = (
     "A $40.00 fee is charged for each vehicle decal for one year, or any part thereof.",
@@ -21,24 +17,15 @@ RULES = (
 
 
 def render_parking_pdf(snapshot: DocumentSnapshot, image: bytes | None) -> bytes:
-    from weasyprint import HTML
-
     form = snapshot["form"]
+    blank = snapshot.get("blank", False)
 
     def value(key: str) -> str:
-        raw = form.get(key)
-        return escape(str(raw)) if raw is not None and raw != "" else "—"
+        return forms.text(form.get(key))
 
-    document_date = (
-        datetime.fromisoformat(str(form.get("created_at") or snapshot["signed_at"]))
-        .astimezone(GRENADA)
-        .date()
-        .isoformat()
-        if form.get("created_at") or snapshot["signed_at"]
-        else datetime.now(GRENADA).date().isoformat()
-    )
-    options = " · ".join(
-        f"{'☑' if form.get('action_requested') == code else '☐'} {label}"
+    fee = value("fee_amount")
+    options = forms.ticks(
+        (label, form.get("action_requested") == code)
         for code, label in (
             ("NEW_PERMIT", "New Permit"),
             ("ANNUAL_RENEWAL", "Annual Renewal"),
@@ -47,41 +34,94 @@ def render_parking_pdf(snapshot: DocumentSnapshot, image: bytes | None) -> bytes
             ("OTHER", "Other"),
         )
     )
-    signature = (
-        '<img class="signature" alt="Applicant signature" src="data:image/png;base64,'
-        + base64.b64encode(image).decode()
-        + '">'
-        if image
-        else "Not signed"
+    rules = "".join(f"<li>{forms.text(rule)}</li>" for rule in RULES)
+    state = ""
+    if not blank:
+        state = forms.note(
+            "Submitted evidence; later issuance does not alter this signed copy."
+            if image
+            else "Draft preview; no approval or signature is implied."
+        )
+    sections = (
+        (
+            "Airport security",
+            forms.fields(
+                ("Company name", value("company_name"), 3),
+                ("Department", value("department_name"), 3),
+                ("Employee name", value("employee_name"), 3),
+                ("Phone", value("phone"), 3),
+                ("Vehicle registration", value("vehicle_registration_no"), 3),
+                ("Recorded fee", f"${fee}" if fee else "", 3),
+                (
+                    "Insurance issue date",
+                    forms.day(form.get("vehicle_insurance_issue_date")),
+                    3,
+                ),
+                (
+                    "Insurance expiry date",
+                    forms.day(form.get("vehicle_insurance_expiry_date")),
+                    3,
+                ),
+                ("Action requested", options, 6),
+                ("Other", value("action_other_detail"), 6),
+            )
+            + f"<ul>{rules}</ul>",
+        ),
+        (
+            "Signatures",
+            forms.signatures(
+                forms.signed_row(
+                    "Applicant / reporter",
+                    snapshot["signer_name"],
+                    image,
+                    snapshot["signed_at"],
+                    blank=blank,
+                ),
+                forms.other_row(
+                    "Company authorizing / department head",
+                    form.get("supervisor_name"),
+                    blank=blank,
+                ),
+            ),
+        ),
+        (
+            "Decal issuance",
+            forms.fields(
+                ("Decal number", value("decal_number"), 3),
+                ("Received by (print name)", value("received_by"), 3),
+                ("Valid from", forms.day(form.get("valid_from")), 2),
+                ("Valid to", forms.day(form.get("valid_to")), 2),
+                ("Date issued", forms.day(form.get("issued_at")), 2),
+            ),
+        ),
+        (
+            "Airport use only",
+            (
+                forms.fields(("Approved", forms.yes_no(None), 6), ("Reasons", "", 6))
+                + forms.note("No recipient signature is implied by a printed name.")
+                if blank
+                else forms.note(
+                    "Authorizing Security Manager: recorded through the configured approval workflow."
+                )
+                + forms.note(
+                    "Request processed by / date: recorded with decal issuance. No recipient signature is implied by a printed name."
+                )
+            )
+            + forms.signatures(
+                forms.other_row("Authorizing Security Manager", blank=blank),
+                forms.other_row("Request processed by", blank=blank),
+            )
+            + state,
+        ),
     )
-    rules = "".join(f"<li>{escape(rule)}</li>" for rule in RULES)
-    font = (
-        Path(__file__).parents[1] / "signatures/fonts/NotoSans-Regular.ttf"
-    ).as_uri()
-    html = f"""<!doctype html><html><head><meta charset="utf-8"><style>
-    @font-face {{ font-family: Document; src: url('{font}'); }}
-    @page {{ size: A4; margin: 13mm; @bottom-center {{ content: 'GAA • Parking access application'; font: 8pt Document; }} }}
-    body {{ font: 9pt Document; color: #111; }}
-    header {{ text-align:center; margin-bottom: 8mm; }}
-    .gaa-letterhead img {{ max-height:18mm; max-width:30mm; }}
-    h1 {{ font-size:14pt; }} h2 {{ font-size:10pt; margin-top:5mm; }}
-    table {{ width:100%; border-collapse:collapse; }} td,th {{ border:1px solid #aaa; padding:2mm; text-align:left; }}
-    th {{ font-weight:bold; }} ul {{ padding-left:5mm; }} li {{ margin-bottom:2mm; }}
-    .signature {{ max-width:35mm; max-height:12mm; }} .muted {{ font-size:8pt; }}
-    </style></head><body>{gaa_letterhead("PARKING ACCESS APPLICATION")}
-    <p><b>AIRPORT SECURITY</b> · Application date: {document_date}</p>
-    <table><tr><th>Company name</th><td>{value("company_name")}</td><th>Department</th><td>{value("department_name")}</td></tr>
-    <tr><th>Employee name</th><td>{value("employee_name")}</td><th>Phone</th><td>{value("phone")}</td></tr>
-    <tr><th>Vehicle registration</th><td>{value("vehicle_registration_no")}</td><th>Recorded fee</th><td>${value("fee_amount")}</td></tr>
-    <tr><th>Insurance issue date</th><td>{value("vehicle_insurance_issue_date")}</td><th>Insurance expiry date</th><td>{value("vehicle_insurance_expiry_date")}</td></tr></table>
-    <p><b>Action requested:</b> {options}</p><p><b>Other:</b> {value("action_other_detail")}</p>
-    <ul>{rules}</ul>
-    <table><tr><th>Applicant / reporter</th><td>{escape(snapshot["signer_name"])}</td><td>{signature}</td><td>{escape(snapshot["signed_at"] or "Not signed")}</td></tr>
-    <tr><th>Company authorizing / department head</th><td>{value("supervisor_name")}</td><td colspan="2">Pending authorized workflow approval</td></tr></table>
-    <h2>DECAL ISSUANCE</h2><table><tr><th>Decal number</th><td>{value("decal_number")}</td><th>Received by (print name)</th><td>{value("received_by")}</td></tr>
-    <tr><th>Valid from</th><td>{value("valid_from")}</td><th>Valid to</th><td>{value("valid_to")}</td></tr><tr><th>Date issued</th><td colspan="3">{value("issued_at")}</td></tr></table>
-    <h2>AIRPORT USE ONLY</h2><p>Authorizing Security Manager: recorded through the configured approval workflow.<br>Request processed by / date: recorded with decal issuance. No recipient signature is implied by a printed name.</p>
-    <p class="muted">Reference: {escape(snapshot["entity_id"])} · {"Submitted evidence; later issuance does not alter this signed copy." if image else "Draft preview; no approval or signature is implied."}</p>
-    </body></html>"""
-    pdf: bytes = HTML(string=html).write_pdf()
-    return pdf
+    return _sheet(
+        snapshot,
+        image,
+        title="PARKING ACCESS APPLICATION",
+        form_name="GAA parking access application",
+        date_label="Application date",
+        date_value=form.get("created_at")
+        or snapshot["signed_at"]
+        or (None if blank else utc_now()),
+        sections=sections,
+    )

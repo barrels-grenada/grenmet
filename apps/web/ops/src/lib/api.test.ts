@@ -6,6 +6,9 @@ vi.mock("@/lib/auth-config", () => ({
     authApiPrefix: "/api/v1",
   }),
 }));
+vi.mock("next/headers", () => ({
+  headers: () => Promise.resolve(new Headers()),
+}));
 
 import {
   closeIncident,

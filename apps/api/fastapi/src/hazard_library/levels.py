@@ -1,4 +1,4 @@
-"""GMS warning levels on CAP: product (Outlook/Watch/Warning/Advisory) and colour.
+"""GMS warning levels on CAP: product (Outlook/Watch/Warning) and colour.
 
 The GMS impact-based forecasting guidelines (September 2026 draft) keep three
 things separate: the hazard (the CAP ``event``), the operational product, and
@@ -8,8 +8,10 @@ as ``<parameter>`` entries:
 - ``awareness_level`` — the MeteoAlarm CAP profile convention, e.g.
   ``"3; orange; Severe"``. Code, colour and CAP severity in one value, read by
   MeteoAlarm-aware consumers and aggregators.
-- ``GMS:product`` — ``Outlook``, ``Watch``, ``Warning`` or ``Advisory`` (the
-  latter kept for the marine Small Craft Advisory).
+- ``GMS:product`` — ``Outlook``, ``Watch`` or ``Warning``. ``Advisory`` was
+  retired on 22 Dec 2026 (ADR-0051): older records and imported warnings still
+  carry it, staff can no longer create or edit a warning with it, and an
+  advisory is now a green GMS alert.
 
 An Outlook is an early heads-up: its colour is "not yet assigned", so it never
 carries ``awareness_level``. Every other product must, and the CAP
@@ -26,7 +28,11 @@ class GmsProduct(str, Enum):
     OUTLOOK = "Outlook"
     WATCH = "Watch"
     WARNING = "Warning"
+    # Retired: still read, never offered or accepted from staff.
     ADVISORY = "Advisory"
+
+
+OFFERED_PRODUCTS = (GmsProduct.OUTLOOK, GmsProduct.WATCH, GmsProduct.WARNING)
 
 
 class GmsColour(str, Enum):

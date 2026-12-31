@@ -45,7 +45,7 @@ export function UnitsToggle({
       className={cn(
         "text-body-sm leading-body-sm min-w-11 px-2 font-semibold",
         tone === "masthead"
-          ? "text-gm-text-inverse hover:bg-gm-text-inverse/10 hover:text-gm-text-inverse focus-visible:ring-gm-lime h-11"
+          ? "text-gm-text-inverse hover:bg-gm-text-inverse/10 hover:text-gm-text-inverse focus-visible:ring-gm-accent h-11"
           : "focus-visible:ring-gm-blue"
       )}
       onClick={toggle}

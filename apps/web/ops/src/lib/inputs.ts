@@ -1,4 +1,13 @@
+import {
+  incidentCheckUpdateSchema,
+  incidentNoteCreateSchema,
+  incidentReopenSchema,
+  incidentTimelineCreateSchema,
+} from "@barrelsgd/api-client";
 import { z } from "zod";
+import { STALE_FORM } from "@/lib/once";
+import { largeFormBodyLimit } from "@/lib/proxy-body-limit";
+import { wantsJson } from "@/lib/request-guards";
 
 const optional = (max: number) =>
   z
@@ -26,9 +35,30 @@ export const incidentFormSchema = z.object({
     .transform((v) => v === true || v === "true" || v === "on"),
 });
 
-/** The response-action form on an incident page. Limit mirrors `IncidentTimelineCreate`. */
+// Browsers post textarea line breaks as CRLF. Count them as one, as in the field.
+const incidentText = z
+  .string()
+  .transform((v) => v.replace(/\r\n?/gu, "\n").trim());
+const formBoolean = z
+  .union([z.boolean(), z.enum(["true", "false", "on"])])
+  .transform((v) => v === true || v === "true" || v === "on");
+
 export const actionFormSchema = z.object({
-  text: z.string().trim().min(1, "Write the action taken").max(5000),
+  text: incidentText.pipe(incidentTimelineCreateSchema.shape.text),
+});
+
+export const checkFormSchema = z.object({
+  check_id: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/u),
+  done: formBoolean.pipe(incidentCheckUpdateSchema.shape.done),
+});
+
+export const noteFormSchema = z.object({
+  text: incidentText.pipe(incidentNoteCreateSchema.shape.text),
+  private: formBoolean.optional().pipe(incidentNoteCreateSchema.shape.private),
+});
+
+export const reopenFormSchema = z.object({
+  reason: incidentText.pipe(incidentReopenSchema.shape.reason),
 });
 
 /** The comment form on an ops log entry. Limit mirrors `OpsLogCommentCreate`. */
@@ -68,6 +98,8 @@ export const handoverFormSchema = z
 /** Mark as an open item ("open") or close it ("close"). */
 export const followUpFormSchema = z.object({
   change: z.enum(["open", "close"]),
+  /** The entry's `updated_at` as it was shown, sent back unchanged. */
+  version: z.string(STALE_FORM).min(1, STALE_FORM).max(40),
 });
 
 /** Acknowledging sends nothing but the confirmation. */
@@ -84,9 +116,12 @@ export class BodyTooLargeError extends Error {
 }
 
 /** The body as text, stopping at the cap so the cap bounds what the handler reads. */
-async function readCapped(request: Request): Promise<string> {
+export async function readCapped(
+  request: Request,
+  limit: number = MAX_BODY_BYTES
+): Promise<string> {
   const declared = Number(request.headers.get("content-length"));
-  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+  if (Number.isFinite(declared) && declared > limit) {
     throw new BodyTooLargeError();
   }
   if (!request.body) return "";
@@ -98,7 +133,7 @@ async function readCapped(request: Request): Promise<string> {
     const { done, value } = await reader.read();
     if (done) break;
     size += value.byteLength;
-    if (size > MAX_BODY_BYTES) {
+    if (size > limit) {
       await reader.cancel();
       throw new BodyTooLargeError();
     }
@@ -109,13 +144,16 @@ async function readCapped(request: Request): Promise<string> {
 
 /**
  * A JSON body, or a plain HTML form post (scripts off), as a flat object.
- * Throws `BodyTooLargeError` past `MAX_BODY_BYTES`; any other unreadable body is null.
+ * Throws `BodyTooLargeError` past the route's cap. An unreadable body is null.
  */
 export async function readBody(request: Request): Promise<unknown> {
   const type = request.headers.get("content-type") ?? "";
-  const text = await readCapped(request);
+  const text = await readCapped(
+    request,
+    largeFormBodyLimit(request) ?? MAX_BODY_BYTES
+  );
   try {
-    if (type.includes("application/json")) return JSON.parse(text);
+    if (wantsJson(request)) return JSON.parse(text);
     const form = await new Response(text, {
       headers: { "content-type": type },
     }).formData();
@@ -125,10 +163,4 @@ export async function readBody(request: Request): Promise<unknown> {
   } catch {
     return null;
   }
-}
-
-export function wantsJson(request: Request): boolean {
-  return (request.headers.get("content-type") ?? "").includes(
-    "application/json"
-  );
 }

@@ -12,6 +12,7 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { casesAcceptRisk } from "../clients/casesAcceptRisk.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { CaseConflictPublic } from "../models/CaseConflictPublic.js";
 import type { CaseRiskAcceptance } from "../models/CaseRiskAcceptance.js";
 import type { CaseRiskAssessmentPublic } from "../models/CaseRiskAssessmentPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
@@ -52,7 +53,7 @@ export function casesAcceptRiskMutationOptions<TContext = unknown>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesAcceptRiskOptions,
@@ -85,7 +86,7 @@ export function useCasesAcceptRisk<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ApiError
+        | CaseConflictPublic
         | ValidationErrorResponse
       >,
       CasesAcceptRiskOptions,
@@ -119,7 +120,7 @@ export function useCasesAcceptRisk<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesAcceptRiskOptions,
@@ -133,7 +134,7 @@ export function useCasesAcceptRisk<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesAcceptRiskOptions,
@@ -152,7 +153,7 @@ export function useCasesAcceptRisk<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | CaseConflictPublic
       | ValidationErrorResponse
     >,
     CasesAcceptRiskOptions,

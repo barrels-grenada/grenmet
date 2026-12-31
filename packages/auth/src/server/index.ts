@@ -2,9 +2,15 @@ export {
   type AccountStatus,
   accountStatusResponse,
   noticeCookieName,
+  refuseSignOutOfOther,
+  signOutOfAllAppsResponse,
   signOutResponse,
 } from "./account-routes";
-export { completeAppSignIn, startAppSignIn } from "./app-sign-in";
+export {
+  completeAppSignIn,
+  keepAppSession,
+  startAppSignIn,
+} from "./app-sign-in";
 export {
   authApiFetch,
   authApiFetchResponse,
@@ -22,6 +28,7 @@ export {
   isSameOrigin,
 } from "./auth-redirect";
 export { isCloudflareWorker } from "./cloudflare-worker";
+export { type ApiRequest, requestApiClient } from "./request-api-client";
 export {
   createSession,
   exchangeSessionForAccessToken,
@@ -29,8 +36,18 @@ export {
   loginWithPassword,
   logoutAllSessions,
   logoutSession,
+  readSessionState,
   refreshSession,
   requestPasswordRecovery,
   resetPassword,
+  sessionAccountId,
 } from "./session";
+export {
+  isLockedAnswer,
+  isSessionLocked,
+  loadUnlockPage,
+  sessionLockResponse,
+  signInOrUnlock,
+} from "./session-lock";
+export { switchedOn } from "./switched-on";
 export { addressHeaders } from "./visitor-forward";

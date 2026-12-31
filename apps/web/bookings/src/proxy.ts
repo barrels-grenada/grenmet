@@ -3,6 +3,10 @@ import {
   generateNonce,
   noTransformCacheControl,
 } from "@barrelsgd/ui/lib/content-security-policy";
+import {
+  fullPageOnlyResponse,
+  isClientFetch,
+} from "@barrelsgd/ui/lib/full-page-only";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { env } from "@/env";
@@ -171,8 +175,8 @@ export async function proxy(request: NextRequest) {
 /**
  * Addresses that end in a redirect to the auth app (another origin). The
  * content security policy's connect-src does not name that origin, so the
- * browser must reach them by a full page load, never by a Next client fetch
- * (the `RSC` header, `_rsc` parameter): #2348.
+ * browser must reach them by a full page load, never by a Next client fetch:
+ * #2348.
  */
 export const FULL_PAGE_ONLY_PATHS: readonly string[] = [
   "/signin",
@@ -185,29 +189,17 @@ export const FULL_PAGE_ONLY_PATHS: readonly string[] = [
  * Next's router then loads the address as a full page itself, so the
  * cross-origin redirect is a navigation and connect-src is never consulted.
  */
-function fullPageOnly(request: NextRequest): NextResponse | null {
-  if (
-    !(
-      (request.headers.has("rsc") ||
-        request.nextUrl.searchParams.has("_rsc")) &&
-      FULL_PAGE_ONLY_PATHS.includes(request.nextUrl.pathname)
-    )
-  ) {
-    return null;
-  }
-  return new NextResponse("Load this address as a full page.", {
-    status: 200,
-    headers: {
-      "Cache-Control": "no-store",
-      "Content-Type": "text/plain; charset=utf-8",
-    },
-  });
+function fullPageOnly(request: NextRequest): Response | null {
+  return isClientFetch(request) &&
+    FULL_PAGE_ONLY_PATHS.includes(request.nextUrl.pathname)
+    ? fullPageOnlyResponse()
+    : null;
 }
 
 async function route(
   request: NextRequest,
   requestHeaders: Headers
-): Promise<NextResponse> {
+): Promise<Response> {
   const forward = { request: { headers: requestHeaders } };
   const fullPage = fullPageOnly(request);
   if (fullPage) {

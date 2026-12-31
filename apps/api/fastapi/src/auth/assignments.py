@@ -65,9 +65,11 @@ async def create_user_role_assignment(
     assignment_in: UserRoleAssignmentCreate,
     current_user: User | None = None,
     commit: bool = True,
+    grade_template_id: uuid.UUID | None = None,
 ) -> UserRoleAssignment:
     """Create an assignment. ``commit=False`` flushes only, so the caller can add
-    its own audit row and commit once."""
+    its own audit row and commit once. ``grade_template_id`` records that the role was
+    confirmed from a job's role list; it gives no authority and skips no check."""
     from src.auth.organisation_scope import department_for
     from src.staff.models import EmploymentRecord, Organisation
 
@@ -105,12 +107,16 @@ async def create_user_role_assignment(
             raise AppException("Department scope requires an explicit department", 400)
         data["department_id"] = employment.department_id
     data["organisation_id"] = organisation_id
+    data["grade_template_id"] = grade_template_id
     db_assignment = UserRoleAssignment(**data)
     role = await get_role(session=session, role_id=assignment_in.role_id)
     target = await session.get(User, assignment_in.user_id)
     if role is None or target is None:
         raise AppException("Role or user not found", 404)
-    from src.auth.delegation import DEPARTMENT_AUTHORITY_ROLES
+    from src.auth.delegation import (
+        DEPARTMENT_AUTHORITY_ROLES,
+        OTHER_DEPARTMENT_ROLES,
+    )
 
     if (
         role.name in DEPARTMENT_AUTHORITY_ROLES
@@ -127,8 +133,17 @@ async def create_user_role_assignment(
         employment is not None
         and db_assignment.scope == RoleAssignmentScope.DEPARTMENT
         and db_assignment.department_id != employment.department_id
+        and role.name not in OTHER_DEPARTMENT_ROLES
     ):
         raise AppException("Target must belong to the appointed department", 400)
+    if (
+        db_assignment.scope == RoleAssignmentScope.DEPARTMENT
+        and role.name in OTHER_DEPARTMENT_ROLES
+        and (employment is None or employment.organisation_id != organisation_id)
+    ):
+        raise AppException(
+            "Target must be employed in the department's organisation", 400
+        )
     if db_assignment.effective_to and db_assignment.effective_to <= utc_now():
         raise AppException("Expiry must be in the future", 400)
     if current_user is not None:
@@ -568,11 +583,19 @@ async def end_assignments_for_employment(
     )
     rows = (await session.scalars(select(UserRoleAssignment).where(*conditions))).all()
     for row in rows:
-        row.effective_to = max(now, row.effective_from)
-        row.updated_at = now
-        session.add(row)
-        await audit_assignment(session, row, "UPDATE")
+        await end_assignment(session, row, now)
     return len(rows)
+
+
+async def end_assignment(
+    session: AsyncSession, assignment: UserRoleAssignment, now: datetime
+) -> None:
+    """End one assignment now, keep its row as history, and audit it. Flushes only;
+    the caller checks who may do this."""
+    assignment.effective_to = max(now, assignment.effective_from)
+    assignment.updated_at = now
+    session.add(assignment)
+    await audit_assignment(session, assignment, "UPDATE")
 
 
 async def holds_live_organisation_wide_assignment(
@@ -614,6 +637,7 @@ async def audit_assignment(
             "department_id",
             "effective_to",
             "authority_assignment_id",
+            "grade_template_id",
         )
     }
     await record_change(

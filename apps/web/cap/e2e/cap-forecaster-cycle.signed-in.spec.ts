@@ -1,7 +1,11 @@
 import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { newRunId, processEnv, signInViaApi } from "../../../../tests/kit";
-import { CAP_ORIGIN, FORECASTER, forecasterContext } from "./desk-session";
+import {
+  deskWriteHeaders,
+  FORECASTER,
+  forecasterContext,
+} from "./desk-session";
 
 // The Sprint 4 warning cycle as a forecaster (#4566, #918): draft, request
 // review, approve, publish and cancel an Exercise on the warning desk, signed
@@ -37,35 +41,28 @@ async function cancel(
 ): Promise<number> {
   const response = await context.request.post(
     `/desk/api/v1/cap/alerts/${alertId}/cancel`,
-    // The proxy refuses a change that does not come from its own origin.
-    { data: { note }, headers: { origin: CAP_ORIGIN } }
+    { data: { note }, headers: await deskWriteHeaders(context) }
   );
   return response.status();
 }
 
 /**
- * Wait for the alert's current state, validate, tick the review box, press the
- * step's button, wait for its message. The state wait matters: the page
- * refreshes after each step, and a validation answered before the refresh is
- * for the old state, so the box stays disabled.
+ * One button and its dialog; the check has run by itself. A step inside the service
+ * has a tick, publishing practice has none.
  */
-async function reviewedStep(
+async function step(
   page: Page,
-  state: string,
   button: string,
+  confirm: string,
   message: string,
-  confirm?: string
+  tick: boolean
 ): Promise<void> {
-  await expect(page.getByText(state)).toBeVisible();
-  await page.getByRole("button", { name: "Validate", exact: true }).click();
   await expect(page.getByText("Validation passed.")).toBeVisible();
-  await page
-    .getByLabel("I have reviewed this saved alert and its validation results.")
-    .check();
   await page.getByRole("button", { name: button, exact: true }).click();
-  if (confirm) {
-    await page.getByRole("button", { name: confirm }).click();
-  }
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog.getByRole("checkbox")).toHaveCount(tick ? 1 : 0);
+  if (tick) await dialog.getByLabel("I have checked this warning").check();
+  await dialog.getByRole("button", { name: confirm, exact: true }).click();
   await expect(page.getByText(message, { exact: true })).toBeVisible();
 }
 
@@ -95,7 +92,7 @@ test("a forecaster with only the CAP roles runs a whole Exercise warning cycle",
 
     const now = Date.now();
     const created = await context.request.post("/desk/api/v1/cap/alerts", {
-      headers: { origin: CAP_ORIGIN },
+      headers: await deskWriteHeaders(context),
       data: {
         sender: "cap@example.com",
         sent: new Date(now - 60_000).toISOString(),
@@ -136,20 +133,44 @@ test("a forecaster with only the CAP roles runs a whole Exercise warning cycle",
       desk.getByRole("heading", { level: 1, name: headline })
     ).toBeVisible();
 
-    await reviewedStep(
+    // Ask for review first, then go on from "Awaiting approval": the main
+    // button takes the two steps that are left. The one-button road from a
+    // draft is in cap-publish.signed-in.spec.ts.
+    await step(
       desk,
-      "Draft. Validate it",
       "Request review",
-      "Review requested."
+      "Send for review",
+      "Review requested.",
+      true
     );
-    await reviewedStep(desk, "Awaiting approval.", "Approve", "Approved.");
-    await reviewedStep(
+    await expect(desk.getByText("Awaiting approval.")).toBeVisible();
+    await step(
       desk,
-      "Approved. Publishing issues",
-      "Publish",
+      "Approve and publish",
+      "Publish practice warning",
       "Published.",
-      "Publish now"
+      false
     );
+    await expect(
+      desk.getByText("Self-approved — review pending").first()
+    ).toBeVisible();
+    const delivery = desk.getByRole("region", { name: "Delivery by channel" });
+    await expect(
+      delivery.getByText("On the website, marked as a drill")
+    ).toBeVisible();
+    for (const channel of [
+      "Email",
+      "Browser push",
+      "Webhooks",
+      "Social image",
+    ]) {
+      const row = delivery.getByRole("row").filter({
+        has: desk.getByRole("rowheader", { name: channel, exact: true }),
+      });
+      await expect(
+        row.getByRole("cell", { name: "Not sent", exact: true })
+      ).toBeVisible();
+    }
 
     // The public feed carries Actual only, so a published Exercise is not in it.
     const feed = await request.get(`${API_ORIGIN}/api/cap/latest-active`);
@@ -167,11 +188,44 @@ test("a forecaster with only the CAP roles runs a whole Exercise warning cycle",
     await desk.getByRole("button", { name: "Confirm cancellation" }).click();
     await expect(
       desk.getByText(
-        "Cancelled. A public CAP Cancel message was issued for this alert.",
+        "Cancelled. A CAP Cancel message was issued for this alert. It does not go to the public.",
         { exact: true }
       )
     ).toBeVisible();
     cancelled = true;
+
+    // On a phone the fixed tab bar used to cover the final action (#4749).
+    // Scroll as far as possible and check the entire button, not just its centre.
+    await desk.setViewportSize({ width: 375, height: 667 });
+    const tabs = desk.getByRole("navigation", { name: "Main", exact: true });
+    const duplicate = desk.getByRole("button", { name: "Duplicate as draft" });
+    await expect(tabs).toBeVisible();
+    await expect(async () => {
+      await duplicate.evaluate((button) =>
+        button.scrollIntoView({ block: "start", behavior: "instant" })
+      );
+      const bottom = await duplicate.evaluate(
+        (button) => button.getBoundingClientRect().bottom
+      );
+      const top = await tabs.evaluate((bar) => bar.getBoundingClientRect().top);
+      expect(bottom).toBeLessThanOrEqual(top);
+    }).toPass({ timeout: 5000 });
+    await duplicate.click({ trial: true });
+
+    await expect(desk.getByText("Cancelled by", { exact: true })).toBeVisible();
+    await desk.getByRole("definition").getByRole("link").click();
+    await expect(
+      desk.getByText("Exercise · Cancel · Public", { exact: true })
+    ).toBeVisible();
+    await expect(
+      desk.getByText("Exercise ended", { exact: true })
+    ).toBeVisible();
+    await expect(desk.getByText("Replaces", { exact: true })).toBeVisible();
+    await expect(
+      desk
+        .getByRole("definition")
+        .and(desk.getByText(draft.identifier, { exact: true }))
+    ).toBeVisible();
     expect(errors).toEqual([]);
   } finally {
     // A failed step must not leave a published Exercise behind.

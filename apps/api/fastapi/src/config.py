@@ -69,19 +69,16 @@ class Settings(BaseSettings):
     # so keep (size + overflow) x processes well under Postgres max_connections.
     DB_POOL_SIZE: int = 5
     DB_MAX_OVERFLOW: int = 10
-    # Fail a request after this many seconds waiting for a free connection
-    # instead of hanging for SQLAlchemy's default 30.
+    # All six async pools wait this many seconds for a free connection.
     DB_POOL_TIMEOUT: int = 10
-    # Replace connections older than this, so proxies and Postgres restarts never
-    # hand a request a dead socket (pre-ping covers the rest).
+    # At checkout, replace connections older than this many seconds in every async pool.
     DB_POOL_RECYCLE: int = 1800
-    # Alembic (main database) waits this long for a lock before it fails. A migration
+    # Alembic (every history) waits this long for a lock before it fails. A migration
     # queued behind a leaked session then fails fast and the deploy stops, instead of
     # queueing every app query behind it. Postgres interval: 10s, 500ms, 1min; 0 disables.
     MIGRATION_LOCK_TIMEOUT: str = "10s"
-    # Seconds a main-database connection may stay inside an open transaction with no
-    # statement running before Postgres ends it. A request holds its transaction only
-    # while it runs, so this mainly ends leaked sessions. 0 disables.
+    # Seconds any async connection may sit idle in an open transaction before
+    # Postgres ends it. 0 leaves the Postgres default in place.
     DB_IDLE_IN_TRANSACTION_TIMEOUT: int = 300
     # Seconds one query may run before Postgres cancels it, on every API engine (main
     # and secondary). A runaway query then frees its pooled connection instead of

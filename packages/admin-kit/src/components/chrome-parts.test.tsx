@@ -24,7 +24,11 @@ describe("NavUser", () => {
           links={[{ href: "/profile", label: "Profile" }]}
           signOut={[
             { action: "/auth/logout" },
-            { action: "/auth/logout-all", label: "Sign out of all apps" },
+            {
+              action: "/auth/logout-all",
+              fields: { account: "ann" },
+              label: "Sign out of all apps",
+            },
           ]}
           user={{ email: "ada@example.com", name: "Ada Lovelace" }}
         />
@@ -32,7 +36,9 @@ describe("NavUser", () => {
     );
     expect(screen.getByText("ada@example.com")).toBeInTheDocument();
     await userEvent.click(
-      screen.getByRole("button", { name: "Account menu for Ada Lovelace" })
+      screen.getByRole("button", {
+        name: "Account menu for AL Ada Lovelace ada@example.com",
+      })
     );
     expect(
       await screen.findByRole("menuitem", { name: "Profile" })
@@ -40,11 +46,11 @@ describe("NavUser", () => {
     expect(
       screen.getByRole("menuitem", { name: "Sign out" })
     ).toBeInTheDocument();
-    expect(
-      screen
-        .getByRole("menuitem", { name: "Sign out of all apps" })
-        .closest("form")
-    ).toHaveAttribute("action", "/auth/logout-all");
+    const form = screen
+      .getByRole("menuitem", { name: "Sign out of all apps" })
+      .closest("form");
+    expect(form).toHaveAttribute("action", "/auth/logout-all");
+    expect(form).toHaveFormValues({ account: "ann" });
   });
 
   it("omits the links section when there are none", async () => {

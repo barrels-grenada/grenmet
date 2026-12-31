@@ -11,10 +11,7 @@ export function FaqList({ entries }: { entries: readonly FaqEntry[] }) {
   return (
     <div className="flex flex-col gap-2">
       {entries.map((entry) => (
-        <details
-          className="rounded-gm-card border-gm-border bg-background border p-4 lg:p-5"
-          key={entry.question}
-        >
+        <details className="ui-card p-4 lg:p-5" key={entry.question}>
           <summary className="text-body-base text-gm-heading leading-body-base cursor-pointer font-bold">
             {entry.question}
           </summary>

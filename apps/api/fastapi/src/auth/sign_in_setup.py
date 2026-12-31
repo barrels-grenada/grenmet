@@ -83,6 +83,8 @@ MANAGER_ROLE_NAMES = frozenset(
         "hr-admin",
     }
 )
+# A password that stands alone is at least this long (NIST SP 800-63B-4, 3.1.1.2).
+PASSWORD_MIN = 15
 REASON_MIN = 3
 # A verified mailbox means the person can already be reached by code, so the link needs a real reason.
 REASON_MIN_VERIFIED = 10
@@ -311,6 +313,7 @@ def _notify(session: AsyncSession, target: User, card: layout.EmailCard) -> None
     notification_service.enqueue_email(
         session=session,
         to_email=target.email,
+        kind="broadcast",
         subject=card.subject,
         transactional=True,
         template=layout.CARD_TEMPLATE,
@@ -420,8 +423,10 @@ async def confirm(session: AsyncSession, body: ActivationConfirm) -> None:
     )
     if user_id is None:
         raise AppException(_INVALID_LINK, 400)
+    if len(body.new_password) < PASSWORD_MIN:
+        raise AppException(f"Use at least {PASSWORD_MIN} characters", 422)
     # After the token lookup (no outbound call for a made-up link), before the link is spent.
-    await breached_passwords.refuse_if_breached(body.new_password)
+    await breached_passwords.refuse_if_breached(body.new_password, session=session)
     user = await _locked_target(session, user_id)
     if user is None:
         raise AppException(_INVALID_LINK, 400)

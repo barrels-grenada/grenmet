@@ -18,6 +18,16 @@ class OpsLogEntryNotFoundError(AppException):
         super().__init__("Entry not found", status.HTTP_404_NOT_FOUND)
 
 
+class OpsLogProjectNotFoundError(AppException):
+    def __init__(self) -> None:
+        super().__init__("Project not found", status.HTTP_404_NOT_FOUND)
+
+
+class OpsLogReportNotFoundError(AppException):
+    def __init__(self) -> None:
+        super().__init__("Daily report not found", status.HTTP_404_NOT_FOUND)
+
+
 class OpsLogHandoverNotFoundError(AppException):
     def __init__(self) -> None:
         super().__init__("Handover not found", status.HTTP_404_NOT_FOUND)

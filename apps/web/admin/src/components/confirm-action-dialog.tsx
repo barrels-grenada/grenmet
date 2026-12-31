@@ -34,7 +34,10 @@ export function ConfirmActionDialog({
   description,
   destructive = true,
   fields,
+  onClosed,
+  onOpened,
   title,
+  triggerAriaLabel,
   triggerLabel,
 }: {
   action: (formData: FormData) => void | Promise<void>;
@@ -46,7 +49,13 @@ export function ConfirmActionDialog({
   /** Destructive styling for removals; a reversible change uses the plain style. */
   destructive?: boolean;
   fields: Record<string, string>;
+  /** Runs once the dialog has closed and let go of the focus. */
+  onClosed?: () => void;
+  /** Runs when the trigger opens the dialog. */
+  onOpened?: () => void;
   title: string;
+  /** The trigger's full name where rows repeat one label; start it with that label. */
+  triggerAriaLabel?: string;
   triggerLabel: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -66,10 +75,20 @@ export function ConfirmActionDialog({
   }
 
   return (
-    <AlertDialog onOpenChange={setOpen} open={open}>
+    <AlertDialog
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) onOpened?.();
+      }}
+      onOpenChangeComplete={(next) => {
+        if (!next) onClosed?.();
+      }}
+      open={open}
+    >
       <AlertDialogTrigger
         render={
           <Button
+            aria-label={triggerAriaLabel}
             className={cn(
               destructive && "border-destructive/40 text-destructive",
               COARSE_TARGET,
@@ -85,8 +104,10 @@ export function ConfirmActionDialog({
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
+          <AlertDialogTitle className="wrap-anywhere">{title}</AlertDialogTitle>
+          <AlertDialogDescription className="wrap-anywhere">
+            {description}
+          </AlertDialogDescription>
         </AlertDialogHeader>
         <form onSubmit={confirm}>
           {Object.entries(fields).map(([name, value]) => (

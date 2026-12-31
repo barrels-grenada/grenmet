@@ -4,7 +4,9 @@ import json
 import math
 import re
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from pathlib import Path
+from typing import Final
 from uuid import UUID
 
 from pydantic import TypeAdapter
@@ -71,6 +73,15 @@ BULLETIN_KINDS = frozenset(
 # brackets (owner, 9 Nov 2026); land forecasts stay mph and feet.
 MARINE_KINDS = frozenset({"marine", "marine-forecast"})
 SUPERSEDED = "superseded by the next issue"
+
+
+#: The range of the station register (``eregister/value_limits.py``).
+TEMPERATURE_MIN_C: Final = -10
+TEMPERATURE_MAX_C: Final = 50
+
+
+def possible_temperature(degrees: float | Decimal) -> bool:
+    return TEMPERATURE_MIN_C <= degrees <= TEMPERATURE_MAX_C
 
 
 def timestamp(value: str) -> float:
@@ -146,7 +157,15 @@ def compose_legacy_text(
         (values.get(f"tide{n}Type", ""), values.get(f"tide{n}Time", ""), n)
         for n in units.TIDE_SLOTS
     ]
-    if any(kind or time for kind, time, _ in tides):
+    # A period that holds tide fields, also empty ones, owns its two texts: when
+    # no tide is given they are empty, so no old text outlives the fields. Values
+    # without any tide field (an old revision) keep the text they were typed with.
+    has_fields = any(
+        f"tide{n}{part}" in values
+        for n in units.TIDE_SLOTS
+        for part in ("Type", "Time", "Height")
+    )
+    if has_fields or any(kind or time for kind, time, _ in tides):
         for tide_kind, key in (("High", "highTides"), ("Low", "lowTides")):
             entries = []
             for kind, time, n in sorted(tides, key=lambda tide: tide[1]):
@@ -160,6 +179,17 @@ def compose_legacy_text(
                 )
             composed[key] = ", ".join(entries)
     return composed
+
+
+def scheduled_issue(kind: str, values: dict[str, str]) -> datetime | None:
+    """The hour a forecast's issue carries, known before it is normalised."""
+    hour = MARINE_ISSUE_HOUR if kind == "marine-forecast" else ISSUE_HOURS.get(kind)
+    if hour is None:
+        return None
+    try:
+        return local_time(f"{values.get('issuedAt', '')[:10]}T{hour:02}:00")
+    except ValueError, OverflowError:
+        return None
 
 
 def normalize(
@@ -349,6 +379,7 @@ def parameter_errors(values: dict[str, str]) -> list[str]:
 
 
 _ABOVE_GREEN_NOTICES = ("Watch", "Warning")
+_DEFINITION_EXAMPLE = re.compile(r"\bfor\s+example\s*,", re.IGNORECASE)
 
 
 def validate(body: ProductWrite, *, now: datetime | None = None) -> list[str]:
@@ -386,6 +417,13 @@ def validate(body: ProductWrite, *, now: datetime | None = None) -> list[str]:
             errors.append(f"{rule.label}: enter a valid date and time")
         if value and rule.type == "number" and not math.isfinite(number(value)):
             errors.append(f"{rule.label}: enter a number")
+        if publish and value and rule.type == "number" and "(°C)" in rule.label:
+            degrees = number(value)
+            if math.isfinite(degrees) and not possible_temperature(degrees):
+                errors.append(
+                    f"{rule.section}: {rule.label}: enter {TEMPERATURE_MIN_C} "
+                    f"to {TEMPERATURE_MAX_C}"
+                )
         if value and rule.type == "time" and not TIME_OF_DAY.fullmatch(value):
             errors.append(f"{rule.label}: enter a time as HH:MM")
         if value and rule.type == "sectors" and unknown_sectors(value):
@@ -447,18 +485,24 @@ def validate(body: ProductWrite, *, now: datetime | None = None) -> list[str]:
             not system.name.strip() for system in body.guidance.systems
         ):
             errors.append("Name every meteorological system before publishing")
-        # Placeholder wording is looked for in short typed fields only: not in
-        # the captured advisories snapshot, and (Climate Bulletin) not in its
-        # long free-text fields, where "for example" is ordinary prose.
-        long_text = (
-            {r.key for r in rules if r.type == "textarea"}
-            if hook and hook.prose_may_say_example
-            else set()
-        )
+        # Captured advisories and Climate Bulletin prose may contain examples.
+        excluded = {"advisories"}
+        if hook and hook.prose_may_say_example:
+            excluded.update(r.key for r in rules if r.type == "textarea")
+        if kind in ISSUE_HOURS:
+            # Ignore only the explanatory phrase in Word of the day. Still
+            # catch an example draft marker elsewhere in the same definition.
+            excluded.add("definition")
+            definition = _DEFINITION_EXAMPLE.sub(" ", values.get("definition", ""))
+            if "example" in definition.lower():
+                errors.append(
+                    "Word of the day: Meaning contains example draft wording. "
+                    "Replace it before publishing."
+                )
         if any(
             "example" in value.lower()
             for key, value in values.items()
-            if key != "advisories" and key not in long_text
+            if key not in excluded
         ):
             errors.append("Replace example draft wording before publishing")
         if not body.reviewed:

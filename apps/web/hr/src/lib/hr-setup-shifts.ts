@@ -16,11 +16,11 @@ import { reportError } from "@/lib/report-error";
 
 export type ShiftsLoad =
   | { ok: true; shifts: ShiftCatalogPublic[] }
-  /** The API refused (needs `roster.manage` to list inactive shifts). Expected, not reported. */
+  /** The API refused to list inactive shifts. Expected, not reported. */
   | { ok: false; reason: "not-admin" }
   | { ok: false; reason: "unavailable" };
 
-/** Every shift type, inactive ones included (`roster.manage`, decided by the API). */
+/** Every shift type, inactive ones included (`roster.manage` or `roster.shift_types.manage`). */
 export async function loadShiftTypes(accessToken: string): Promise<ShiftsLoad> {
   try {
     const catalogue = await authApiFetch(
@@ -54,7 +54,7 @@ export interface ShiftFields {
   startTime: string | null;
 }
 
-/** Add a shift type (`POST /hr/rosters/shifts`, `roster.manage`). */
+/** Add a shift type (`POST /hr/rosters/shifts`, `roster.shift_types.manage`). */
 export function createShiftType(
   accessToken: string,
   code: string,

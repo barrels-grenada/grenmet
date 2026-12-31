@@ -24,7 +24,7 @@ export default function FishingPage() {
       <PageSection heading="Is it safe to go out?">
         <Prose
           paragraphs={[
-            "Check the marine forecast below and any GMS marine alert in effect before you leave. If a small craft advisory is in effect, small open boats such as pirogues should stay in port.",
+            "Check the marine forecast below and any marine alert or warning in effect before you leave. If an alert or warning for small craft, a gale warning or a storm warning is in effect, small open boats such as pirogues should stay in port. For them this holds even when the alert is green.",
           ]}
         />
       </PageSection>
@@ -45,9 +45,9 @@ export default function FishingPage() {
         <LinkList
           links={[
             {
-              name: "Small craft advisories",
+              name: "Small craft alerts and warnings",
               href: "/marine/small-craft",
-              description: "Advisories in effect for small vessels",
+              description: "Marine alerts and warnings for small vessels",
             },
             {
               name: "Tides",

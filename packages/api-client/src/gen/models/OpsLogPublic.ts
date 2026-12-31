@@ -15,6 +15,7 @@ export type OpsLogPublic = {
   edit_rule: OpsLogEditRule;
   edit_window_minutes: number | null;
   automatic_entries: boolean;
+  airport?: string | null;
   archived_at: string | null;
   /**
    * Format: `date-time`

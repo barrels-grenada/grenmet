@@ -7,13 +7,14 @@ import { AccountLauncher } from "@/components/account-launcher";
 import { AccountNav } from "@/components/account-nav";
 import { AvatarMenu } from "@/components/avatar-menu";
 import type { AccountSection } from "@/lib/account-sections";
-import { FOOTER_LINKS } from "@/lib/account-sections";
+import { LEGAL_LINKS } from "@/lib/account-sections";
+import { helpHref } from "@/lib/app-gallery";
 
 function FooterLinks({ className }: { readonly className?: string }) {
   return (
     <nav aria-label="Privacy, terms and help" className={className}>
       <ul className="text-muted-foreground flex flex-wrap gap-x-5 text-sm">
-        {FOOTER_LINKS.map((link) => (
+        {[...LEGAL_LINKS, { href: helpHref(), label: "Help" }].map((link) => (
           <li key={link.label}>
             <a
               className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
@@ -32,6 +33,8 @@ function FooterLinks({ className }: { readonly className?: string }) {
 }
 
 interface AccountShellProps {
+  /** The signed-in account's id; empty only where `menu` replaces the menu. */
+  readonly account: string;
   /**
    * Shows the phone's "Account home" link. On by default everywhere but the
    * home section; inner pages that sit under Home (notifications, appearance,
@@ -58,6 +61,7 @@ interface AccountShellProps {
  * sidebar, only a way back to the account home.
  */
 export function AccountShell({
+  account,
   backToHome,
   children,
   current,
@@ -70,7 +74,14 @@ export function AccountShell({
     <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col">
       <SharedHeader
         account={
-          menu ?? <AvatarMenu email={email} name={name} photoSrc={photoSrc} />
+          menu ?? (
+            <AvatarMenu
+              account={account}
+              email={email}
+              name={name}
+              photoSrc={photoSrc}
+            />
+          )
         }
         apps={menu ? null : <AccountLauncher />}
         brand={{ kind: "account" }}

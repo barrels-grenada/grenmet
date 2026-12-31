@@ -82,11 +82,11 @@ const CARD_UNAVAILABLE =
 const ATTEMPT_EXPIRED = "That attempt expired. Start a new one.";
 const GENERIC_FAILURE = "Something went wrong. Try again shortly.";
 /**
- * A per-minute rate limit (429) answers with no `detail`; the daily upload limit
- * (`UPLOAD_DAILY_LIMIT`) carries its own "try again tomorrow" sentence instead.
+ * A rate limit (429) answers with no `detail` and can count by the minute or the hour,
+ * so no waiting time is named; the daily upload limit (`UPLOAD_DAILY_LIMIT`) carries
+ * its own "try again tomorrow" sentence instead.
  */
-const TOO_MANY_TRIES =
-  "Too many tries in a short time. Wait a minute and try again.";
+const TOO_MANY_TRIES = "Too many tries in a short time. Try again later.";
 
 function detailOf(error: ResponseError): string | null {
   return detailOfData(error.data);

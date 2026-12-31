@@ -6,15 +6,18 @@ import {
   FOOTER_GROUP,
   FOOTER_GROUP_SECTION,
   groupId,
-  isComing,
-  NAV_SECTIONS,
+  PUBLIC_NAV_SECTIONS,
   sectionId,
 } from "@/lib/nav-sections";
 
-export const metadata = { title: "Sitemap" };
+export const metadata = {
+  title: "Sitemap",
+  description:
+    "Every page of the Grenada Meteorological Service website, by section.",
+};
 
 const SECTION_HEADING =
-  "font-bold font-gm-display text-gm-heading text-heading-md leading-heading-md";
+  "font-bold font-gm-heading text-gm-heading text-heading-md leading-heading-md";
 
 export default function SitemapPage() {
   return (
@@ -24,7 +27,7 @@ export default function SitemapPage() {
         title="Explore the GMS website"
       />
       <div className="space-y-10">
-        {NAV_SECTIONS.map((section) => (
+        {PUBLIC_NAV_SECTIONS.map((section) => (
           <section
             className="border-gm-border scroll-mt-24 space-y-3 border-t pt-5"
             id={sectionId(section.label)}
@@ -45,7 +48,7 @@ export default function SitemapPage() {
                   id={groupId(section.label, group.heading)}
                   key={group.heading}
                 >
-                  <h3 className="text-gm-text-secondary text-label leading-label font-bold tracking-wider uppercase">
+                  <h3 className="ui-kicker text-gm-text-secondary">
                     {group.heading}
                   </h3>
                   <ul className="space-y-1.5">
@@ -57,12 +60,6 @@ export default function SitemapPage() {
                         >
                           {link.name}
                         </Link>
-                        {isComing(link) && (
-                          <span className="text-body-sm text-gm-text-muted leading-body-sm ml-2">
-                            <span aria-hidden="true">Coming</span>
-                            <span className="sr-only">, coming soon</span>
-                          </span>
-                        )}
                       </li>
                     ))}
                   </ul>

@@ -2,8 +2,16 @@ import "./globals.css";
 import { PublicEnvScript } from "@barrelsgd/ui/components/public-env-script";
 
 import type { Metadata, Viewport } from "next";
-import { Noto_Sans } from "next/font/google";
+import { Cabin, Noto_Sans } from "next/font/google";
 import { env } from "@/lib/env";
+
+// GMS heading face (--gm-font-heading in the GMS foundation).
+const cabin = Cabin({
+  display: "swap",
+  subsets: ["latin"],
+  variable: "--font-cabin",
+  fallback: ["system-ui", "sans-serif"],
+});
 
 // The brand font: --brand-font-sans resolves to --font-noto-sans, so without
 // this load every device fell back to its own system font.
@@ -11,6 +19,7 @@ const notoSans = Noto_Sans({
   display: "swap",
   subsets: ["latin"],
   variable: "--font-noto-sans",
+  fallback: ["system-ui", "sans-serif"],
 });
 
 export const metadata: Metadata = {
@@ -38,7 +47,7 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html
-      className={`gm-site ${notoSans.variable}`}
+      className={`gm-site ${notoSans.variable} ${cabin.variable}`}
       lang="en"
       suppressHydrationWarning
     >

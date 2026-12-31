@@ -8,11 +8,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit import registry
 from src.audit.registry import parse_uuid
 from src.auth.models import User
-from src.auth.organisation_scope import permitted_departments
+from src.auth.organisation_scope import holds_organisation_wide, permitted_departments
 from src.auth.policy import has_permission
 from src.staff.models import EmploymentRecord
 
+from . import access
 from .models import (
+    BudgetDeputy,
+    BudgetRequest,
+    BudgetRequestDecision,
     Requisition,
     RequisitionLine,
     StockLevel,
@@ -67,7 +71,67 @@ async def _requisition(session: AsyncSession, actor: User, entity_id: str) -> bo
     return False
 
 
+async def _may_read_budget_deputy(
+    session: AsyncSession, actor: User, entity_id: str
+) -> bool:
+    """History of who the deputy was: only whoever may name the deputy."""
+    organisation_id = await _organisation_of(session, actor)
+    return (
+        organisation_id == entity_id
+        and has_permission(
+            current_user=actor, permission_key=access.BUDGET_DEPUTY_MANAGE
+        )
+        and await holds_organisation_wide(
+            session, actor, organisation_id, access.BUDGET_DEPUTY_MANAGE
+        )
+    )
+
+
+async def _budget_request(session: AsyncSession, actor: User, entity_id: str) -> bool:
+    """History of a budget request: the reading rule of the request itself (active
+    employment, the read key and what is visible), so the history never shows more
+    than the request does."""
+    from . import budget  # budget imports this module's neighbours; keep it lazy
+
+    record_id: uuid.UUID | None = parse_uuid(entity_id)
+    if record_id is None:
+        return False
+    return await budget.read_visibility(session, actor, record_id)
+
+
 def register() -> None:
+    registry.register_entity("stores_budget_request", _budget_request)
+    registry.track(
+        BudgetRequest,
+        record_type="stores_budget_request",
+        label="Budget request",
+        sensitive=(
+            "item",
+            "details",
+            "budget_line",
+            "replaces_item",
+            "substitute_reason",
+            "budgeted_amount_minor",
+            "requested_amount_minor",
+            "receipt_note",
+        ),
+    )
+    registry.track(
+        BudgetRequestDecision,
+        record_type="stores_budget_request_decision",
+        entity_type="stores_budget_request",
+        entity_id_attr="request_id",
+        label="Budget request decision",
+        sensitive=("note", "requested_amount_minor"),
+    )
+    registry.track(
+        BudgetDeputy,
+        record_type="stores_budget_deputy",
+        entity_type="stores_budget_deputy",
+        entity_id_attr="organisation_id",
+        label="Budget deputy",
+    )
+    registry.register_entity("stores_budget_deputy", _may_read_budget_deputy)
     registry.register_entity("stores_item", _catalogue(StoreItem))
     registry.track(StoreItem, record_type="stores_item", label="Stock item")
     registry.track(

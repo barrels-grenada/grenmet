@@ -44,24 +44,26 @@ function renderProfile() {
 }
 
 describe("UserProfileContent tabs", () => {
-  it("splits the profile into Overview, Personal, Employment and Documents", async () => {
+  it("splits the profile into Employment, Personal and Documents", async () => {
     renderProfile();
 
-    expect(await screen.findByRole("tab", { name: "Overview" })).toBeVisible();
+    expect(
+      await screen.findByRole("tab", { name: "Employment" })
+    ).toBeVisible();
     expect(screen.getByRole("tab", { name: "Personal" })).toBeVisible();
-    expect(screen.getByRole("tab", { name: "Employment" })).toBeVisible();
+    expect(screen.queryByRole("tab", { name: "Overview" })).toBeNull();
     expect(screen.getByRole("tab", { name: "Documents" })).toBeVisible();
   });
 
-  it("opens Overview first and switches on click", async () => {
+  it("opens Employment first and switches on click", async () => {
     renderProfile();
 
-    const overview = await screen.findByRole("tab", { name: "Overview" });
-    expect(overview).toHaveAttribute("aria-selected", "true");
+    const first = await screen.findByRole("tab", { name: "Employment" });
+    expect(first).toHaveAttribute("aria-selected", "true");
 
     const personal = screen.getByRole("tab", { name: "Personal" });
     fireEvent.click(personal);
     expect(personal).toHaveAttribute("aria-selected", "true");
-    expect(overview).toHaveAttribute("aria-selected", "false");
+    expect(first).toHaveAttribute("aria-selected", "false");
   });
 });

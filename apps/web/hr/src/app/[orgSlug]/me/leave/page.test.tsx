@@ -42,8 +42,11 @@ function request(overrides: Record<string, unknown>) {
   };
 }
 
-function params(orgSlug: string) {
-  return { params: Promise.resolve({ orgSlug }) };
+function params(orgSlug: string, sent?: string) {
+  return {
+    params: Promise.resolve({ orgSlug }),
+    searchParams: Promise.resolve({ sent }),
+  };
 }
 
 beforeEach(() => {
@@ -54,6 +57,8 @@ beforeEach(() => {
     organisations: [GAA],
   });
 });
+
+const CHANGE = /^Change and send/u;
 
 describe("my leave (/<orgSlug>/me/leave)", () => {
   it("lists own requests with dates, days and status in words", async () => {
@@ -89,6 +94,25 @@ describe("my leave (/<orgSlug>/me/leave)", () => {
     expect(rows[1]).toHaveTextContent("1 day");
     expect(rows[1]).toHaveTextContent("Returned to you");
     expect(rows[1]).toHaveTextContent("Reason returned: Add a date");
+  });
+
+  it("offers to change only what came back or was never sent, and says it was sent", async () => {
+    vi.mocked(loadMyLeaveRequests).mockResolvedValue({
+      ok: true,
+      list: {
+        count: 2,
+        data: [
+          request({ status: "SUBMITTED" }),
+          request({ id: "req-2", status: "RETURNED" }),
+        ],
+      } as never,
+    });
+    render(await MyLeavePage(params("gaa", "1")));
+    const links = screen.getAllByRole("link", { name: CHANGE });
+    expect(links.map((link) => link.getAttribute("href"))).toEqual([
+      "/gaa/me/leave/req-2",
+    ]);
+    expect(screen.getByRole("status")).toHaveTextContent("was sent");
   });
 
   it("links to the request form", async () => {

@@ -20,12 +20,15 @@ import {
 } from "@barrelsgd/ui/components/ui/dialog";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useCallback, useEffect, useState } from "react";
+import type { AccountClient } from "@/lib/page-account-client";
+import { useAccountClient } from "@/lib/page-account-client";
 import type { EregisterActionKey } from "./eregister-access";
 import { useEregisterCan } from "./eregister-access";
 import { BufrCheck } from "./eregister-bufr-override";
 import { iwxxmStatus } from "./eregister-iwxxm";
+import { RegisterReference } from "./eregister-reference";
 import { isSynopRefusal } from "./eregister-refusal";
-import { SectionCard } from "./eregister-ui";
+import { CodedReport, SectionCard } from "./eregister-ui";
 
 export type QcState = RegisterObservationRead["state"];
 export type QcAction = "accept" | "reject" | "reopen" | "review";
@@ -69,7 +72,7 @@ const DIALOG_COPY: Record<
 > = {
   accept: {
     confirm: "Accept observation",
-    text: "Accepting sends the observation to WIS2 and email now; nobody else has to approve it first. Add a note if useful.",
+    text: "Accepting records the observation as approved. WIS2 and email require station sending to be on. Add a note if useful.",
     title: "Accept this observation?",
   },
   reject: {
@@ -121,6 +124,7 @@ interface DecisionResult {
 }
 
 function decide(
+  client: AccountClient,
   action: QcAction,
   id: string,
   reason: string,
@@ -132,12 +136,14 @@ function decide(
   if (action === "review") {
     return eregisterReviewRegisterObservation({
       body: { note: text, outcome, updated_at: seenUpdatedAt },
+      client,
       path,
       throwOnError: false as const,
     });
   }
   const options = {
-    body: { reason: text },
+    body: { reason: text, updated_at: seenUpdatedAt },
+    client,
     path,
     throwOnError: false as const,
   };
@@ -146,19 +152,32 @@ function decide(
   return eregisterReopenRegisterObservation(options);
 }
 
+/** What was typed in a decision that the register refused, for the next try. */
+interface TypedDecision {
+  outcome: ReviewOutcome;
+  reason: string;
+}
+
 function DecisionDialog({
   action,
   onClose,
   onDecided,
+  onRefused,
   observation,
+  typed,
 }: {
   action: QcAction;
   observation: RegisterObservationRead;
   onClose: () => void;
   onDecided: (updated: RegisterObservationRead) => void;
+  onRefused: (message: string, typed: TypedDecision) => void;
+  typed: TypedDecision | null;
 }) {
-  const [reason, setReason] = useState("");
-  const [outcome, setOutcome] = useState<ReviewOutcome>("reviewed");
+  const client = useAccountClient();
+  const [reason, setReason] = useState(typed?.reason ?? "");
+  const [outcome, setOutcome] = useState<ReviewOutcome>(
+    typed?.outcome ?? "reviewed"
+  );
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const copy = DIALOG_COPY[action];
@@ -169,10 +188,22 @@ function DecisionDialog({
   const submit = () => {
     setPending(true);
     setError(null);
-    decide(action, observation.id, reason, outcome, observation.updated_at)
+    decide(
+      client,
+      action,
+      observation.id,
+      reason,
+      outcome,
+      observation.updated_at
+    )
       .then((result) => {
         if (result.error || !result.data) {
-          setError(decisionError(result.error, result.response?.status));
+          const status = result.response?.status;
+          const text = decisionError(result.error, status);
+          // The entry is no longer as shown: this dialog would send the same version
+          // again and again.
+          if (status === 409) onRefused(text, { outcome, reason });
+          else setError(text);
           return;
         }
         onDecided(result.data);
@@ -237,17 +268,19 @@ function DecisionDialog({
   );
 }
 
-/** The IWXXM METAR check in words; the colour only repeats what the text says. */
+/** The IWXXM METAR check in words; the weight only repeats what the text says. */
 function IwxxmLine({ observation }: { observation: RegisterObservationRead }) {
   const status = iwxxmStatus(observation);
   if (!status) return null;
   return (
     <p
       className={
-        status.ok ? "text-muted-foreground text-xs" : "text-warning text-xs"
+        status.ok
+          ? "text-muted-foreground text-xs"
+          : "text-foreground text-xs font-medium"
       }
     >
-      {status.text}
+      {status.text} <RegisterReference field="iwxxm" />
     </p>
   );
 }
@@ -257,9 +290,10 @@ function ObservationLine({
 }: {
   observation: RegisterObservationRead;
 }) {
-  const warnings = (observation.issues ?? []).filter(
-    (issue) => issue.severity === "warning"
-  );
+  const issues = observation.issues ?? [];
+  const warnings = issues.filter((issue) => issue.severity === "warning");
+  // An entry with an error cannot be accepted: say why before anybody tries.
+  const errors = issues.filter((issue) => issue.severity !== "warning");
   return (
     <div className="min-w-0 flex-1 space-y-1">
       <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -272,14 +306,27 @@ function ObservationLine({
         </span>
       </div>
       {observation.coded ? (
-        <code className="bg-muted block overflow-x-auto rounded px-2 py-1 font-mono text-xs whitespace-nowrap tabular-nums">
-          {observation.coded}
+        <code className="bg-muted block rounded px-2 py-1 font-mono text-xs wrap-break-word whitespace-pre-wrap tabular-nums">
+          <CodedReport text={observation.coded} />
         </code>
       ) : null}
+      {errors.length > 0 ? (
+        <ul className="text-destructive list-disc pl-5 text-xs">
+          {errors.map((issue) => (
+            <li key={`${issue.field}-${issue.code}-${issue.message}`}>
+              Error: {issue.message}{" "}
+              <RegisterReference code={issue.code} field={issue.field} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
       {warnings.length > 0 ? (
-        <ul className="text-warning list-disc pl-5 text-xs">
+        <ul className="text-foreground marker:text-warning list-disc pl-5 text-xs">
           {warnings.map((issue) => (
-            <li key={`${issue.field}-${issue.code}`}>{issue.message}</li>
+            <li key={`${issue.field}-${issue.code}`}>
+              {issue.message}{" "}
+              <RegisterReference code={issue.code} field={issue.field} />
+            </li>
           ))}
         </ul>
       ) : null}
@@ -554,15 +601,39 @@ export function QcQueue({
     observation: RegisterObservationRead;
   } | null>(null);
   const [refresh, setRefresh] = useState(0);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const [typed, setTyped] = useState<(TypedDecision & { of: string }) | null>(
+    null
+  );
   const decided = useCallback(
     (updated: RegisterObservationRead) => {
+      setTyped(null);
       setRefresh((value) => value + 1);
       onDecided(updated);
     },
     [onDecided]
   );
-  const onAct = (action: QcAction, observation: RegisterObservationRead) =>
+  const onAct = (action: QcAction, observation: RegisterObservationRead) => {
+    setRefusal(null);
     setActive({ action, observation });
+  };
+  // The same decision about the same entry: a reason to reject is no note to accept, and
+  // none for another entry of the hour.
+  const decisionOf = (action: QcAction, observation: RegisterObservationRead) =>
+    `${action} ${observation.id}`;
+  const refused = (
+    action: QcAction,
+    observation: RegisterObservationRead,
+    message: string,
+    kept: TypedDecision
+  ) => {
+    setActive(null);
+    setTyped({ ...kept, of: decisionOf(action, observation) });
+    setRefusal(
+      `${utcLabel(observation.observed_at)} UTC, nothing was changed: ${message}. The lists below are read again.`
+    );
+    setRefresh((value) => value + 1);
+  };
   const can = useEregisterCan();
   // One key per action (#3424): a button the server would refuse is not shown.
   const held = (entries: RowAction[]) =>
@@ -570,6 +641,11 @@ export function QcQueue({
 
   return (
     <SectionCard title="Acceptance and review">
+      {refusal ? (
+        <p className="text-destructive border-b px-4 py-3 text-sm" role="alert">
+          {refusal}
+        </p>
+      ) : null}
       <QueueSection
         actions={() =>
           held([
@@ -606,6 +682,14 @@ export function QcQueue({
           observation={active.observation}
           onClose={() => setActive(null)}
           onDecided={decided}
+          onRefused={(message, kept) =>
+            refused(active.action, active.observation, message, kept)
+          }
+          typed={
+            typed?.of === decisionOf(active.action, active.observation)
+              ? typed
+              : null
+          }
         />
       ) : null}
     </SectionCard>

@@ -1,6 +1,5 @@
 import { llmsTxtResponse } from "@barrelsgd/ui/lib/llms-txt";
-import type { AlertView } from "@/lib/alerts";
-import { toAlertView } from "@/lib/alerts";
+import { splitActive, toAlertView } from "@/lib/alerts";
 import { fetchActive, fetchPast } from "@/lib/cap-api";
 import { env } from "@/lib/env";
 import { buildLlmsText } from "@/lib/llms-txt";
@@ -14,16 +13,13 @@ type Feed = Awaited<ReturnType<typeof fetchActive>>;
 const ALERTS_MAX_AGE = 60;
 
 /**
- * The displayable alerts of a feed answer (a stale answer still lists them),
- * or null when the feed could not be read.
+ * The alerts of a feed answer (a stale answer still lists them), or null when the
+ * feed could not be read.
  */
-function views(result: Feed | null): AlertView[] | null {
-  if (!result || (result.status !== "ok" && result.status !== "stale")) {
-    return null;
-  }
-  return result.data
-    .map(toAlertView)
-    .filter((view): view is AlertView => view !== null);
+function alertsOf(result: Feed | null) {
+  return result?.status === "ok" || result?.status === "stale"
+    ? result.data
+    : null;
 }
 
 export async function GET(): Promise<Response> {
@@ -35,14 +31,19 @@ export async function GET(): Promise<Response> {
       })
     )
   );
-  const current = views(active ?? null);
-  const earlier = views(past ?? null);
+  const now = new Date();
+  const listed = alertsOf(active ?? null);
+  const current = listed ? splitActive(listed, now) : null;
+  const earlier =
+    alertsOf(past ?? null)?.flatMap((alert) => toAlertView(alert, now) ?? []) ??
+    null;
   // Cached (briefly) only when both feeds answered fresh.
   const fresh = active?.status === "ok" && past?.status === "ok";
   return llmsTxtResponse(
     buildLlmsText(env.NEXT_PUBLIC_SITE_URL, {
-      active: current,
+      active: current?.actual ?? null,
       activeStale: active?.status === "stale",
+      later: current?.later,
       past: earlier,
     }),
     fresh,

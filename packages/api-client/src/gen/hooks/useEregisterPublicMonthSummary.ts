@@ -73,7 +73,7 @@ export function eregisterPublicMonthSummaryQueryOptions(
 
 /**
  * `GET /api/v1/eregister/public/month-summary`
- * @description Anonymous. Rainfall, rain days (24 h total of at least 0.2 mm, WMO), heavy rain days (10 mm or more) and dry spells (under 1 mm; Climpact R10mm and CDD), highest and lowest temperature, mean wind with the prevailing direction and the top gust, from non-rejected SYNOPs for station 78958, for one UTC month (default: the current month to date). Provisional until every contributing reading is accepted. `summary` is null with no readings; individual figures are null when not reported, never zero. Returns 503 when the register is unavailable.
+ * @description Anonymous. Rainfall, rain days (24 h total of at least 0.2 mm, WMO), heavy rain days (10 mm or more) and dry spells (under 1 mm; Climpact R10mm and CDD), highest and lowest temperature, mean wind with the prevailing direction and the top gust, from accepted SYNOPs (and imported hours not yet accepted) for station 78958, for one UTC month (default: the current month to date). Provisional while an imported hour in it is not accepted. `summary` is null with no readings; individual figures are null when not reported, never zero. Returns 503 when the register is unavailable.
  * @summary MBIA month-to-date summary
  */
 export function useEregisterPublicMonthSummary<

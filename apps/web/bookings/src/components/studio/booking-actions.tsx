@@ -46,6 +46,8 @@ const TARGET = "min-h-11";
 
 export interface BookingActionsProps {
   bookingId: string;
+  /** False when there is no address in use: the dialogs then promise no mail. */
+  customerGetsMail: boolean;
   /** The booking was made on non-refundable terms (its own, not the profile's). */
   nonRefundable?: boolean;
   orgSlug: string;
@@ -65,8 +67,11 @@ export interface BookingActionsProps {
   timezone: string;
 }
 
+const NO_MAIL = "The customer gets no mail, so tell them yourself.";
+
 export function BookingActions({
   bookingId,
+  customerGetsMail,
   orgSlug,
   refundable,
   nonRefundable = false,
@@ -79,6 +84,9 @@ export function BookingActions({
   const [notice, setNotice] = useState<ActionState>(IDLE);
   const noticeRef = useRef<HTMLParagraphElement>(null);
   const keys = availableActions(status, started);
+  const released = customerGetsMail
+    ? "The customer is emailed your reason and the time is released."
+    : `The time is released. ${NO_MAIL}`;
 
   // The pressed button is often gone after a final action: land on the result.
   useEffect(() => {
@@ -108,6 +116,7 @@ export function BookingActions({
           {keys.includes("reschedule") ? (
             <RescheduleDialog
               action={rescheduleBookingAction.bind(null, orgSlug, bookingId)}
+              customerGetsMail={customerGetsMail}
               day={localDay(startsAt, timezone)}
               onResult={setNotice}
               time={localTime(startsAt, timezone)}
@@ -136,7 +145,7 @@ export function BookingActions({
           {keys.includes("decline") ? (
             <ReasonDialog
               action={declineBookingAction.bind(null, orgSlug, bookingId)}
-              description={`The customer is emailed your reason and the time is released.${
+              description={`${released}${
                 refundable
                   ? ` Any ${paymentWord(paymentKind).toLowerCase()} is refunded in full.`
                   : ""
@@ -150,7 +159,7 @@ export function BookingActions({
           {keys.includes("cancel") ? (
             <ReasonDialog
               action={cancelBookingAction.bind(null, orgSlug, bookingId)}
-              description="The customer is emailed your reason and the time is released."
+              description={released}
               nonRefundable={nonRefundable}
               onResult={setNotice}
               refundByDefault={nonRefundable && status === "confirmed"}
@@ -276,12 +285,14 @@ function FinalDialog({
 /** Change the time: the customer is emailed the new one. Staff may pick any future time the provider is free. */
 function RescheduleDialog({
   action,
+  customerGetsMail,
   day,
   onResult,
   time,
   timezone,
 }: {
   action: (previous: ActionState, formData: FormData) => Promise<ActionState>;
+  customerGetsMail: boolean;
   day: string;
   onResult: (state: ActionState) => void;
   time: string;
@@ -293,7 +304,7 @@ function RescheduleDialog({
   return (
     <DialogShell
       action={action}
-      description="The customer is emailed the new time. The provider and service stay the same."
+      description={`${customerGetsMail ? "The customer is emailed the new time." : NO_MAIL} The provider and service stay the same.`}
       onResult={onResult}
       submitLabel="Move booking"
       title="Change the time of this booking?"

@@ -20,22 +20,29 @@ export default async function EmailCodePage({
 }) {
   const params = await searchParams;
   const returnTo = getSafeReturnTo(readQueryParam(params.returnTo));
+  const passwordHref = signInPath("/", {
+    app: getRequestedAppName(readQueryParam(params.app), returnTo),
+    ask: true,
+    method: "password",
+    returnTo,
+  });
   return (
-    <AuthShell>
-      <AuthHeading title="Sign in with an email code">
-        No password needed. We’ll email you a one-time code.
-      </AuthHeading>
+    <AuthShell columns>
       <EmailCodeForm
         email={readQueryParam(params.email) ?? undefined}
+        intro={
+          <AuthHeading title="Sign in with an email code">
+            No password needed. We’ll email you a one-time code.
+          </AuthHeading>
+        }
+        options={
+          <MoreWaysToSignIn
+            passkey={<PasskeySignIn returnTo={returnTo} />}
+            passwordHref={passwordHref}
+          />
+        }
+        passwordHref={passwordHref}
         returnTo={returnTo}
-      />
-      <PasskeySignIn returnTo={returnTo} />
-      <MoreWaysToSignIn
-        passwordHref={signInPath("/", {
-          app: getRequestedAppName(readQueryParam(params.app), returnTo),
-          method: "password",
-          returnTo,
-        })}
       />
     </AuthShell>
   );

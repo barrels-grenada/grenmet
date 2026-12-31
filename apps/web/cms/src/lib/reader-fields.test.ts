@@ -18,10 +18,16 @@ const COLLECTIONS: CollectionConfig[] = [
   Stories,
 ];
 
-const named = (fields: Field[]) =>
-  fields
+/** The fields with a name, also inside a row. No other container may stay unnoticed. */
+function named(fields: Field[]) {
+  const found = fields
     .flatMap((field) => (field.type === "row" ? field.fields : [field]))
     .filter((field) => field.type !== "ui");
+  for (const field of found)
+    if (!("name" in field) || field.type === "blocks")
+      throw new Error(`These tests do not look inside ${field.type} fields`);
+  return found;
+}
 
 async function readable(fields: Field[], req: object): Promise<string[]> {
   const names: string[] = [];
@@ -82,6 +88,16 @@ describe("a field added later", () => {
       await check(fields);
     }
   );
+  it("cannot go unnoticed in a container these tests do not know", () => {
+    const remark: Field = { name: "deskRemark", type: "text" };
+    for (const container of [
+      { type: "collapsible", label: "Desk", fields: [remark] },
+      { type: "tabs", tabs: [{ label: "Desk", fields: [remark] }] },
+      { type: "row", fields: [{ type: "row", fields: [remark] }] },
+      { type: "blocks", name: "parts", blocks: [] },
+    ] satisfies Field[])
+      expect(() => named([container])).toThrow("do not look inside");
+  });
   it("stays with staff until it is listed, also inside a row", async () => {
     const added = limitReaderFields("stories", [
       { name: "title", type: "text" },

@@ -7,6 +7,9 @@ name: Production Pipeline
 # (verified again here) and on the staging → main pull request. Release events
 # execute the workflow file from the TAGGED commit.
 #
+# The same run deploys the Cloudflare Workers, so a release waits for one
+# `production` approval (#1634, release runbook section 4).
+#
 # Re-deploying an EXISTING release (rollback or retry) does not need this
 # pipeline: use the "Deploy" workflow's manual dispatch with environment=production
 # and the release tag instead (docs/operations/release-runbook.md).
@@ -78,6 +81,86 @@ jobs:
     permissions:
       contents: read
       packages: read
+
+  # The Cloudflare Workers of the release (ADR-0073), as jobs of this run so that
+  # one `production` approval covers the droplet and every Worker (#1634). A job
+  # that starts waiting after an approval can be asked for again, so these need
+  # exactly what `deploy` needs and never `deploy` or each other: all of them
+  # start waiting together. Nothing needs them, so a failed Worker stops no other
+  # deploy, the rollback or the image tags. `secrets: inherit` as `deploy` does:
+  # an environment secret still reaches only the job that names the environment,
+  # after the approval.
+  worker-account:
+    name: Worker account
+    needs: [release-scope, promote]
+    uses: ./.github/workflows/deploy-account-workers.yml
+    secrets: inherit
+    permissions:
+      contents: read
+
+  worker-admin:
+    name: Worker admin
+    needs: [release-scope, promote]
+    uses: ./.github/workflows/deploy-admin-workers.yml
+    secrets: inherit
+    permissions:
+      contents: read
+
+  worker-bookings:
+    name: Worker bookings
+    needs: [release-scope, promote]
+    uses: ./.github/workflows/deploy-bookings-workers.yml
+    secrets: inherit
+    permissions:
+      contents: read
+
+  worker-events:
+    name: Worker events
+    needs: [release-scope, promote]
+    uses: ./.github/workflows/deploy-events-workers.yml
+    secrets: inherit
+    permissions:
+      contents: read
+
+  worker-gaa-admin:
+    name: Worker gaa-admin
+    needs: [release-scope, promote]
+    uses: ./.github/workflows/deploy-gaa-admin-workers.yml
+    secrets: inherit
+    permissions:
+      contents: read
+
+  worker-gms:
+    name: Worker gms
+    needs: [release-scope, promote]
+    uses: ./.github/workflows/deploy-gms-workers.yml
+    secrets: inherit
+    permissions:
+      contents: read
+
+  worker-gmsdash:
+    name: Worker gmsdash
+    needs: [release-scope, promote]
+    uses: ./.github/workflows/deploy-gmsdash-workers.yml
+    secrets: inherit
+    permissions:
+      contents: read
+
+  worker-hr:
+    name: Worker hr
+    needs: [release-scope, promote]
+    uses: ./.github/workflows/deploy-hr-workers.yml
+    secrets: inherit
+    permissions:
+      contents: read
+
+  worker-ops:
+    name: Worker ops
+    needs: [release-scope, promote]
+    uses: ./.github/workflows/deploy-ops-workers.yml
+    secrets: inherit
+    permissions:
+      contents: read
 
   # `latest` and the release tag move only after production accepted the release.
   publish-tags:
@@ -174,7 +257,7 @@ jobs:
           gh label create incident --repo "$GITHUB_REPOSITORY" --color B60205 \
             --description "Production incident: a release failed or was rolled back" 2>/dev/null || true
           if [[ "$DECISION" == rollback ]]; then
-            note="Automatic rollback to $PREVIOUS_TAG is starting: $REASON. <!-- auto-rollback-dispatched:$FAILED_TAG -->"
+            note="Automatic rollback of the server (not the Cloudflare Workers) to $PREVIOUS_TAG is starting: $REASON. <!-- auto-rollback-dispatched:$FAILED_TAG -->"
           else
             note="No automatic rollback: $REASON."
           fi
@@ -285,7 +368,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$JOB_STATUS" == success && "$DECISION" == rollback ]]; then
-            message="Rolled back: $PREVIOUS_TAG passed acceptance again and is serving production. $FAILED_TAG is not live. Fix forward in a new release."
+            message="Rolled back the server (API and Docker web apps): $PREVIOUS_TAG passed acceptance again and is serving it. Fix forward in a new release."
           elif [[ "$JOB_STATUS" == success && "$DECISION" == stop ]]; then
             message="Stopped without an automatic rollback: $REASON. $FAILED_TAG may still be serving. A person must decide: roll forward, or roll back by hand (release runbook)."
           else
@@ -297,6 +380,18 @@ jobs:
             cancel-failed) message+=" Cancelling the unapproved rollback deploy run $rollback_url FAILED: cancel it by hand before anyone approves it." ;;
             still-running) message+=" The rollback deploy run $rollback_url is still running (already approved), so it was not cancelled: check it and production now." ;;
           esac
+          # The rollback deploys the server only. The Workers of this run are
+          # independent of it, so say what they still serve and how to undo it.
+          # Only a rollback that passed puts the server back for certain: after
+          # any other outcome, moving the Workers back could strand them on an
+          # older release than the API.
+          message+=" The Cloudflare Workers are not rolled back: each \`Worker <app>\` job of $RUN_URL that succeeded or is still running puts that app on $FAILED_TAG."
+          put_back="reject any still waiting and put each back with \`gh workflow run deploy-<app>-workers.yml --ref ${PREVIOUS_TAG:-<previous tag>}\` (or Actions, \"Deploy <app> to Cloudflare Workers\", Run workflow on that tag); each asks for its own approval."
+          if [[ "$JOB_STATUS" == success && "$DECISION" == rollback ]]; then
+            message+=" Now $put_back"
+          else
+            message+=" If the server is back on an earlier release, $put_back If it stays on $FAILED_TAG, leave the Workers there until you decide."
+          fi
           if [[ -z "$INCIDENT" ]]; then
             gh label create incident --repo "$GITHUB_REPOSITORY" --color B60205 \
               --description "Production incident: a release failed or was rolled back" 2>/dev/null || true

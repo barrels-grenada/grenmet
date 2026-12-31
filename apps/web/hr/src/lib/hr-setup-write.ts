@@ -1,6 +1,9 @@
 import "server-only";
 
+import type { ClientInstance } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
+import { requestApiClient } from "@barrelsgd/auth/server";
+import { getAuthConfig } from "@/lib/auth-config";
 import { reportError } from "@/lib/report-error";
 
 /**
@@ -13,7 +16,7 @@ export type WriteOutcome<T> =
   | { ok: true; value: T }
   | { ok: false; reason: "refused"; message: string }
   | { ok: false; reason: "invalid" }
-  | { ok: false; reason: "unavailable" };
+  | { ok: false; reason: "unavailable"; status?: 413 };
 
 export async function runWrite<T>(
   scope: string,
@@ -22,17 +25,33 @@ export async function runWrite<T>(
   try {
     return { ok: true, value: await call() };
   } catch (error) {
-    if (isAuthApiError(error)) {
-      if (error.status === 422) {
+    const apiError = isAuthApiError(error) ? error : undefined;
+    if (apiError) {
+      if (apiError.status === 422) {
         return { ok: false, reason: "invalid" };
       }
-      if ([400, 403, 404, 409].includes(error.status)) {
-        return { ok: false, reason: "refused", message: error.detail };
+      if ([400, 403, 404, 409].includes(apiError.status)) {
+        return { ok: false, reason: "refused", message: apiError.detail };
       }
     }
     reportError(error, scope);
-    return { ok: false, reason: "unavailable" };
+    // Only a body that is too large has something the person can do about it.
+    return apiError?.status === 413
+      ? { ok: false, reason: "unavailable", status: 413 }
+      : { ok: false, reason: "unavailable" };
   }
+}
+
+/** `runWrite` for one generated operation, with a client made for this request only. */
+export function sendHr<T>(
+  scope: string,
+  accessToken: string,
+  write: (client: ClientInstance) => Promise<T>,
+  timeoutMs?: number
+): Promise<WriteOutcome<T>> {
+  return runWrite(scope, async () =>
+    write(await requestApiClient(getAuthConfig(), { accessToken, timeoutMs }))
+  );
 }
 
 /** The sentence a form shows for a failed write. */

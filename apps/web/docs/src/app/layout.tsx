@@ -14,6 +14,7 @@ import { env } from "@/lib/env";
 const notoSans = Noto_Sans({
   subsets: ["latin"],
   variable: "--font-noto-sans",
+  fallback: ["system-ui", "sans-serif"],
   display: "swap",
 });
 

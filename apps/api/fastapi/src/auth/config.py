@@ -116,6 +116,10 @@ class AuthConfig(BaseSettings):
     # Janitor app for cleaners (ADR-0079, #2891): the same kind of app as Salesbus.
     # The organisation is a path on this host (janitor.barrels.gd/<org>).
     JANITOR_APP_URL: str = "https://janitor.barrels.gd"
+    # Barrels Parking (phone app, public client).
+    CARPARK_APP_URL: str = "https://park.barrels.gd"
+    # Bus app for drivers and riders (ADR-0079, #2894), same kind of app as Janitor.
+    BUS_APP_URL: str = "https://bus.barrels.gd"
     # One-time codes by SMS/WhatsApp. "disabled" until a provider is chosen
     # (every message costs money); "console" logs codes for local development.
     PHONE_OTP_PROVIDER: Literal["disabled", "console"] = "disabled"
@@ -132,6 +136,9 @@ class AuthConfig(BaseSettings):
     AUTH_TOTP_ENCRYPTION_KEYS: list[str] = []
 
     SECRET_KEY: SecretStr = SecretStr(secrets.token_urlsafe(32))
+    # Retired SECRET_KEY values, as a JSON array, that still verify the tokens they
+    # signed after a rotation; only SECRET_KEY signs (src/auth/signed_jwt.py, #2919).
+    AUTH_PREVIOUS_SECRET_KEYS: list[SecretStr] = []
     # Legacy OAuth2 bearer token (/auth/token). Short-lived by default: the
     # primary web path is the cookie-session (15-min access + 30-day rotating
     # session via /auth/sessions/refresh), so bearer tokens need not be long-lived.
@@ -144,11 +151,12 @@ class AuthConfig(BaseSettings):
     # Ordinary sessions (account and self-service apps): absolute days, idle days.
     SESSION_EXPIRE_DAYS: int = Field(default=30, ge=1, le=90)
     SESSION_IDLE_DAYS: int = Field(default=14, ge=1, le=90)
-    # Privileged sessions (staff-scope apps, admin, CMS and apps whose members are
-    # privileged): absolute hours, idle minutes. Owner decision, 9 Dec 2026: 12 h and
-    # 30 min for privileged, 30 d and 14 d for ordinary sessions.
+    # Work sessions (staff-scope apps, CMS, and a privileged person in any app):
+    # absolute hours, idle minutes (ADR-0086, amended 27 Dec 2026). NIST SP 800-63B-4
+    # asks for at most 24 hours and 1 hour at AAL2. An idle session of a staff app is
+    # locked, not ended: see ``session_lock``.
     SESSION_PRIVILEGED_ABSOLUTE_HOURS: int = Field(default=12, ge=1, le=24)
-    SESSION_PRIVILEGED_IDLE_MINUTES: int = Field(default=30, ge=1, le=240)
+    SESSION_PRIVILEGED_IDLE_MINUTES: int = Field(default=60, ge=1, le=240)
     # A rotated secret replayed within this many seconds is a retry (two tabs, a lost
     # response) and gets a plain 401. After it, the replay ends the session chain (#2193).
     SESSION_REUSE_GRACE_SECONDS: int = 30
@@ -215,6 +223,15 @@ class AuthConfig(BaseSettings):
         if value.lower() in weak_passwords:
             raise ValueError(f"{var_name} uses a common weak password")
 
+    def _check_previous_keys(self) -> None:
+        """Retired keys are optional; a listed one must still be a strong key."""
+        if self.ENVIRONMENT == "local":
+            return
+        if any(len(k.get_secret_value()) < 32 for k in self.AUTH_PREVIOUS_SECRET_KEYS):
+            raise ValueError(
+                "Every AUTH_PREVIOUS_SECRET_KEYS value must be at least 32 characters"
+            )
+
     def sso_client_secret(self, field: str) -> str:
         """The plain value of one ``*_SSO_CLIENT_SECRET`` field ("" when unset)."""
         value: SecretStr = getattr(self, field)
@@ -267,6 +284,7 @@ class AuthConfig(BaseSettings):
         secret_key = self.SECRET_KEY.get_secret_value()
         self._check_default_secret("SECRET_KEY", secret_key)
         self._validate_secret_strength("SECRET_KEY", secret_key)
+        self._check_previous_keys()
         if self.ENVIRONMENT != "local" and self.BCRYPT_ROUNDS < 12:
             raise ValueError(
                 f"BCRYPT_ROUNDS must be at least 12 in the {self.ENVIRONMENT} "

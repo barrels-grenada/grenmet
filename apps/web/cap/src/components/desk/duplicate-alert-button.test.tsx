@@ -7,7 +7,11 @@ vi.mock("next/navigation", () => ({ useRouter: () => router }));
 const actions = vi.hoisted(() => ({ duplicateAlertAsDraft: vi.fn() }));
 vi.mock("@/app/desk/alerts/[id]/duplicate-action", () => actions);
 
+import { openDeskFor } from "@/lib/desk/page-account";
+import { STAFF_ID } from "@/test/desk-gate.fixture";
 import { DuplicateAlertButton } from "./duplicate-alert-button";
+
+openDeskFor(STAFF_ID);
 
 const ALERT = "11111111-2222-4333-8444-555555555555";
 const COPY = "99999999-2222-4333-8444-555555555555";
@@ -22,7 +26,9 @@ beforeEach(() => {
 describe("DuplicateAlertButton", () => {
   it("says plainly that a copy is not an update", () => {
     render(<DuplicateAlertButton alertId={ALERT} canCreate />);
-    expect(screen.getByText(NOT_UPDATE)).toBeInTheDocument();
+    expect(screen.getByText(NOT_UPDATE)).toHaveTextContent(
+      "A copy is a new draft with a new number. The original does not change."
+    );
   });
 
   it("shows a no-access state, not a hidden button, without cap.alert.create", () => {
@@ -39,9 +45,11 @@ describe("DuplicateAlertButton", () => {
     render(<DuplicateAlertButton alertId={ALERT} canCreate />);
     fireEvent.click(screen.getByRole("button", { name: BUTTON }));
     await waitFor(() =>
-      expect(router.push).toHaveBeenCalledWith(`/desk/alerts/${COPY}/edit`)
+      expect(router.push).toHaveBeenCalledWith(
+        `/desk/alerts/${COPY}/edit?copy=1`
+      )
     );
-    expect(actions.duplicateAlertAsDraft).toHaveBeenCalledWith(ALERT);
+    expect(actions.duplicateAlertAsDraft).toHaveBeenCalledWith(ALERT, STAFF_ID);
   });
 
   it("shows the refusal and stays on the alert", async () => {

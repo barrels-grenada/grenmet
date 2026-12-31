@@ -1,5 +1,4 @@
 import { PageHeader } from "@/components/page-header";
-import { ImageryFrame } from "@/components/pages/imagery-frame";
 import { PageSection } from "@/components/pages/page-section";
 import { PlaceholderNotice } from "@/components/pages/placeholder-notice";
 import { Prose } from "@/components/pages/prose";
@@ -17,12 +16,6 @@ export default function RadarPage() {
         title="Radar"
       />
       <PlaceholderNotice product="Radar imagery" />
-      <PageSection>
-        <ImageryFrame
-          caption="Radar loop — imagery source not yet connected"
-          label="Radar imagery will appear here once a feed is connected."
-        />
-      </PageSection>
       <PageSection heading="Radar coverage over Grenada">
         <Prose
           paragraphs={[

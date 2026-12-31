@@ -49,3 +49,12 @@ it("matches an evening day's message to that day's field and tab", () => {
     period: "",
   });
 });
+
+it.each([
+  ["Day 4 · Wind: Direction from is required", "evening-day4WindDirFrom"],
+  ["Day 4 · Marine: Sea state from is required", "evening-day4SeaStateFrom"],
+])("links %s to day 4", (message, fieldId) => {
+  expect(
+    productProblems("evening", productFields("evening"), [message])
+  ).toEqual([{ fieldId, message, period: "day4" }]);
+});

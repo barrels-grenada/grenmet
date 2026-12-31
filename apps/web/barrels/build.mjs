@@ -1,20 +1,23 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
-import { argv } from "node:process";
+import { argv, env } from "node:process";
+import { withStagingAddresses } from "../../../packages/ui/src/lib/staging-address.ts";
+import { withCspReporting } from "../../../scripts/ops/csp-report-headers.mjs";
+import { apiOriginFor, cspForApi, isTestBuild } from "./api-origin.mjs";
 import {
-  buildEnvironment,
-  cspReportingFromEnv,
-  withCspReporting,
-} from "../../../scripts/ops/csp-report-headers.mjs";
-import { apiOriginFor, cspForApi } from "./api-origin.mjs";
-import {
+  appIcon,
   assertStoreCatalogue,
-  launcherTiles,
+  homeSoonApps,
+  iconHtml,
   loadCatalogue,
   loadSharedHeader,
+  renderBackdrop,
+  renderSearchBackdrop,
   renderStore,
+  renderTitleBackdrop,
   SELF_ID,
 } from "./store.build.mjs";
+import { versionAssets } from "./versions.build.mjs";
 
 const directory = new URL("./", import.meta.url);
 const foundation = readFileSync(
@@ -24,6 +27,8 @@ const foundation = readFileSync(
 const tokens = foundation.match(/:root\s*\{([\s\S]*?)\n {2}\}/u)?.[1];
 if (!tokens) throw new Error("Shared UI token declarations were not found");
 const output = new URL("dist/", directory);
+// A test copy links to the staging apps, so that nobody books or buys for real.
+const forThisBuild = isTestBuild(env) ? withStagingAddresses : (text) => text;
 mkdirSync(output, { recursive: true });
 
 // Pages are source HTML. Shared partials are included at build time so the
@@ -73,12 +78,16 @@ writeFileSync(
     Object.fromEntries(appCatalogue.apps.map(({ id, name }) => [id, name]))
   )};\n`
 );
-partials.store = renderStore(appCatalogue, launcherTiles(), { notify });
+partials.store = renderStore(appCatalogue, { notify });
 // The shared Barrels header (ADR-0087), drawn by the same module the React
 // apps use. The grid lists the live apps that have an address.
 const { renderSharedHeaderHtml } = await loadSharedHeader();
+partials.backdrop = renderBackdrop();
+partials["title-backdrop"] = renderTitleBackdrop();
+partials["search-backdrop"] = renderSearchBackdrop();
 partials["site-header"] = `<a class="skip-link" href="#main">Skip to content</a>
 ${renderSharedHeaderHtml({
+  accountHref: "https://account.barrels.gd",
   apps: appCatalogue.apps
     .filter(
       (app) =>
@@ -87,26 +96,29 @@ ${renderSharedHeaderHtml({
         app.id !== SELF_ID &&
         new URL(app.url).hostname.endsWith("barrels.gd")
     )
-    .map(({ name, url }) => ({ name, url })),
+    .map(({ id, name, url }) => ({ iconHtml: appIcon(id), name, url })),
   brand: { kind: "barrels" },
   homeHref: "/",
-  navHtml:
-    '<nav aria-label="Main"><ul class="nav-list"><li><a href="/#search">Search apps</a></li><li><a href="/work-with-us/">Work with us</a></li><li><a href="/contact/">Contact</a></li></ul></nav>',
-  signInHref: "https://account.barrels.gd",
+  // Plain, not encoded, so a test copy can point it at the staging addresses.
+  signInHref: "https://auth.barrels.gd/?returnTo=https://barrels.gd/",
 })}\n<script src="/shared-header.mjs" type="module"></script>`;
+const ICON_PARTIAL = /^icon-([a-z]+)-([a-z]+)$/u;
 const publicUrls = [];
 const indexablePages = [];
 for (const page of PAGES) {
   const html = readFileSync(new URL(page, directory), "utf8").replace(
     /<!-- @(?:include )?([\w-]+) -->/gu,
     (_, name) => {
+      // An app picture: <!-- @icon-calendar-deep --> (icon, then tone).
+      const [, icon, tone] = name.match(ICON_PARTIAL) ?? [];
+      if (icon) return iconHtml({ icon, tone });
       if (!(name in partials)) throw new Error(`Unknown partial: ${name}`);
       return partials[name];
     }
   );
   const target = new URL(page, output);
   mkdirSync(new URL("./", target), { recursive: true });
-  writeFileSync(target, html);
+  writeFileSync(target, forThisBuild(html));
   // Indexable pages are the ones without noindex; their canonical is the
   // sitemap entry, so the two can never disagree.
   if (!NOINDEX_ROBOTS.test(html)) {
@@ -180,7 +192,8 @@ const listedApps = appCatalogue.apps.filter(
 const liveProducts = listedApps
   .filter((app) => app.status === "live" && app.url)
   .map(({ name, summary, url }) => ({ name, summary: summary ?? "", url }));
-const soonProducts = listedApps.filter((app) => app.status === "soon");
+// Only the coming-soon apps the home page shows.
+const soonProducts = homeSoonApps(appCatalogue);
 const serviceGraph = JSON.parse(
   pageOf("services/index.html").html.match(JSON_LD)?.[1] ?? "null"
 );
@@ -222,14 +235,14 @@ const llms = [
   `- Coming soon (no public site yet): ${soonProducts.map(({ name }) => name).join(", ")}`,
   "",
 ];
-writeFileSync(new URL("llms.txt", output), llms.join("\n"));
+writeFileSync(new URL("llms.txt", output), forThisBuild(llms.join("\n")));
 
 writeFileSync(
   new URL("turnstile-config.mjs", output),
   `export const TURNSTILE_SITE_KEY = ${JSON.stringify(siteKey)};\n`
 );
 // The API origin, production only for the production branch (#2183).
-const apiOrigin = apiOriginFor(buildEnvironment());
+const apiOrigin = apiOriginFor(env);
 writeFileSync(
   new URL("api-config.mjs", output),
   `export const API_ORIGIN = ${JSON.stringify(apiOrigin)};\n`
@@ -250,7 +263,9 @@ const BRAND_ASSETS = [
 ];
 for (const file of [
   "style.css",
+  "home.css",
   "store.mjs",
+  "circles.mjs",
   "shared-header.mjs",
   "analytics.mjs",
   "forms.mjs",
@@ -262,10 +277,14 @@ for (const file of [
 ]) {
   const target = new URL(file, output);
   mkdirSync(new URL("./", target), { recursive: true });
-  copyFileSync(new URL(file, directory), target);
+  const from = new URL(file, directory);
+  if (file.endsWith(".mjs"))
+    writeFileSync(target, forThisBuild(readFileSync(from, "utf8")));
+  else copyFileSync(from, target);
 }
 
-// Reuse the public apps' consent policy and Google transport without a framework.
+// Reuse the public apps' consent policy, Google transport and signed-in read
+// without a framework.
 const library = new URL("../../../packages/ui/src/lib/", directory);
 const catalogue = JSON.parse(
   readFileSync(new URL("service-catalogue.json", library), "utf8")
@@ -273,7 +292,12 @@ const catalogue = JSON.parse(
 catalogue.services = catalogue.services.filter(
   (service) => service.id === "barrels"
 );
-for (const module of ["analytics-policy", "consent", "google-analytics"]) {
+for (const module of [
+  "analytics-policy",
+  "consent",
+  "google-analytics",
+  "header-person",
+]) {
   const source = readFileSync(new URL(`${module}.ts`, library), "utf8").replace(
     'import catalogue from "./service-catalogue.json";',
     `const catalogue = ${JSON.stringify(catalogue)};`
@@ -287,6 +311,8 @@ writeFileSync(
   new URL("tokens.css", output),
   `:root {${tokens}\n}\n${brandTokens}`
 );
+// Last of the files that pages load: their links carry a version from here on.
+versionAssets(output, PAGES);
 // Cloudflare Pages redirects. The products page became the store home
 // (#2475), so its old address keeps working.
 writeFileSync(
@@ -321,9 +347,9 @@ const headerRules = headers.map((rule) => {
   );
   return [path, ...lines, ""].join("\n");
 });
-// CSP violation reports (#2901): with NEXT_PUBLIC_SENTRY_DSN set, the policy
-// also names the report address. No Sentry SDK runs on this site.
+// The policy names no report address until there is a report intake of our own
+// (#2348). No Sentry SDK runs on this site.
 writeFileSync(
   new URL("_headers", output),
-  withCspReporting(headerRules.join("\n"), cspReportingFromEnv())
+  withCspReporting(headerRules.join("\n"))
 );

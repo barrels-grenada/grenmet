@@ -4,6 +4,11 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Link2, Share2, UserPlus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { SIGN_IN_REQUIRED } from "@/data/action-result";
+import {
+  COULDNT_LIST_INVITES,
+  COULDNT_REVOKE_INVITE,
+  MAYBE_MADE_INVITE,
+} from "@/data/scan-messages";
 import type { CreatedInvite, InviteRow } from "@/data/volunteer-actions";
 import {
   createVolunteerInvite,
@@ -12,6 +17,13 @@ import {
 } from "@/data/volunteer-actions";
 import { formatEventDate } from "@/lib/datetime";
 import { goToSignIn } from "@/lib/navigation";
+import { reportError } from "@/lib/report-error";
+
+/** A call that got no answer at all: reported, then worded by the caller. */
+function noAnswer(thrown: unknown): null {
+  reportError(thrown, "events-volunteer-invite");
+  return null;
+}
 
 /** A link still worth showing: not revoked, not past its end, not an unopened one past its open-by time. */
 function isActive(row: InviteRow, now: number): boolean {
@@ -44,7 +56,12 @@ export function VolunteerInvites({
   const [revoking, setRevoking] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const result = await listVolunteerInvites(listingId);
+    const result = await listVolunteerInvites(listingId).catch(noAnswer);
+    if (result === null) {
+      // A failure that led to this read keeps its own words.
+      setError((current) => current ?? COULDNT_LIST_INVITES);
+      return;
+    }
     if (result.ok) {
       setRows(result.invites);
       setCanInvite(result.canInvite);
@@ -59,7 +76,8 @@ export function VolunteerInvites({
   }, [listingId, returnTo]);
 
   useEffect(() => {
-    load();
+    // load() shows its own failures and never rejects.
+    void load();
   }, [load]);
 
   if (forbidden) {
@@ -82,7 +100,13 @@ export function VolunteerInvites({
     }
     setPending(true);
     setError(null);
-    const result = await createVolunteerInvite(listingId);
+    const result = await createVolunteerInvite(listingId).catch(noAnswer);
+    if (result === null) {
+      setPending(false);
+      setError(MAYBE_MADE_INVITE);
+      await load();
+      return;
+    }
     if (!result.ok) {
       setPending(false);
       const left = handleRefusal(result);
@@ -106,8 +130,14 @@ export function VolunteerInvites({
     }
     setRevoking(inviteId);
     setError(null);
-    const result = await revokeVolunteerInvite(listingId, inviteId);
+    const result = await revokeVolunteerInvite(listingId, inviteId).catch(
+      noAnswer
+    );
     setRevoking(null);
+    if (result === null) {
+      setError(COULDNT_REVOKE_INVITE);
+      return;
+    }
     if (!result.ok) {
       handleRefusal(result);
       return;

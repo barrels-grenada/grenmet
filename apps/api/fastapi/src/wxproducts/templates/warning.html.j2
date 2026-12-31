@@ -1,0 +1,61 @@
+{% extends "weather.html.j2" %}
+{% from "_weather.html.j2" import impact_box %}
+{% block content %}
+{% for part in parts %}
+<div class="part{% if not loop.first %} next-page{% endif %}">
+  <div class="level risk-{{ part.alert.colour or 'grey' }}">
+    {{ picture(part.symbol, "Hazard symbol", tone_for(part.alert.colour)) }}
+    <div><h2>{{ part.alert.card }}</h2><p>{{ [part.alert.action, "Part %d of %d" | format(loop.index, parts | length) if parts | length > 1] | select | join(" · ") }}</p></div>
+  </div>
+  {% set advice %}
+      <div class="box">
+        <h2 class="head">{{ "What the warning said" if cancelled else "Impacts and advice" }}</h2>
+        <div class="text" lang="{{ part.language }}">
+          {% if part.headline %}<p class="say">{{ part.headline }}</p>{% endif %}
+          {% if part.description %}<h3>What to expect</h3><p>{{ part.description }}</p>{% endif %}
+          {% if part.instruction %}<h3>What to do</h3><p>{{ part.instruction }}</p>{% endif %}
+          {% if not (part.headline or part.description or part.instruction) %}<p>No impacts or advice were given.</p>{% endif %}
+        </div>
+      </div>
+  {% endset %}
+  {% set details %}
+      <div class="box">
+        <h2 class="head">Details</h2>
+        <table class="facts">
+          {% for label, value in part.facts %}
+          <tr><th scope="row">{{ label }}</th><td>{{ value }}</td></tr>
+          {% endfor %}
+        </table>
+      </div>
+  {% endset %}
+  {% set area %}
+      {% if part.map %}
+      <div class="box area">
+        <h2 class="head">Area</h2>
+        {{ part.map.image }}
+        <p>{% if part.map.beyond %}Part of the area lies beyond this map. {% endif %}{{ part.map.credit }}</p>
+      </div>
+      {% endif %}
+  {% endset %}
+  {% set likely = impact_box(part.matrix, [part.alert], "") if part.matrix else "" %}
+  {% if reason and loop.first %}
+  <section><div class="box">
+    <h2 class="head">Why it was cancelled</h2>
+    <div class="text"><p>{{ reason }}</p></div>
+  </div></section>
+  {% endif %}
+  {% if part.long %}
+  <section>{{ advice }}</section>
+  <section class="row"><div class="left">{{ details }}</div><div class="right">{{ likely }}{% if not part.matrix %}{{ area }}{% endif %}</div></section>
+  {% if part.map and part.matrix %}<section class="area-row">{{ area }}</section>{% endif %}
+  {% else %}
+  <section class="row"><div class="left">{{ advice }}{{ details }}</div><div class="right">{{ area }}{{ likely }}</div></section>
+  {% endif %}
+</div>
+{% else %}
+<section><div class="box">
+  <h2 class="head">{{ "Why it was cancelled" if reason else "This message" }}</h2>
+  <div class="text"><p>{{ reason or "This message has no text of its own. See weather.gd for the warnings in force." }}</p></div>
+</div></section>
+{% endfor %}
+{% endblock %}

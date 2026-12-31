@@ -1,0 +1,82 @@
+"""The PDF of a CAP warning, drawn by the module that draws the weather sheets.
+
+``cap`` publishes the warnings; ``wxproducts`` owns the look of the weather PDFs. Both
+are products and products never import one another (ADR-0077), so they meet here:
+``wxproducts`` registers its drawing from its manifest's ``registrations``, and ``cap``
+asks this module without knowing who answers. With nobody registered ``cap`` writes its
+plain PDF.
+"""
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import datetime
+
+Ring = list[tuple[float, float]]
+
+
+@dataclass(frozen=True)
+class WarningMap:
+    """Outlines as longitude and latitude, and the part of the world to show."""
+
+    land: list[Ring]
+    areas: list[Ring]
+    west: float
+    south: float
+    east: float
+    north: float
+    credit: str
+    # Some of the area lies beyond the map.
+    beyond: bool = False
+
+
+@dataclass(frozen=True)
+class WarningPart:
+    """One CAP info block. Times are aware."""
+
+    event: str
+    headline: str
+    description: str = ""
+    instruction: str = ""
+    product: str = ""
+    # green, yellow, orange, red, or empty when the warning declares none.
+    colour: str = ""
+    likelihood: str = ""
+    impact: str = ""
+    severity: str = ""
+    urgency: str = ""
+    certainty: str = ""
+    language: str = "en"
+    starts: datetime | None = None
+    ends: datetime | None = None
+    areas: tuple[str, ...] = ()
+    all_clear: bool = False
+    map: WarningMap | None = None
+
+
+@dataclass(frozen=True)
+class PublishedWarning:
+    identifier: str
+    sent: datetime
+    # CAP words: Actual, Test, Exercise...; Alert, Update, Cancel...
+    status: str = "Actual"
+    message: str = "Alert"
+    # Why a warning was cancelled.
+    reason: str = ""
+    parts: tuple[WarningPart, ...] = field(default_factory=tuple)
+
+
+Draw = Callable[[PublishedWarning], bytes]
+_draw: Draw | None = None
+
+
+def register(draw: Draw) -> None:
+    """Install the one drawing."""
+    global _draw
+    if _draw is not None and _draw is not draw:
+        raise ValueError("Warnings already have a sheet")
+    _draw = draw
+
+
+def draw(warning: PublishedWarning) -> bytes | None:
+    """The PDF, or None with nobody registered."""
+    return _draw(warning) if _draw else None

@@ -46,6 +46,15 @@ def picture(svg: str, alt: str, colour: str) -> Markup:
     return Markup('<img alt="{}" src="data:image/svg+xml;base64,{}">').format(alt, data)
 
 
+def svg_image(width: float, height: float, body: str, alt: str) -> Markup:
+    """A drawing in millimetres as an image with a description."""
+    svg = (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
+        f'width="{width}mm" height="{height}mm">{body}</svg>'
+    )
+    return picture(svg, alt, "")
+
+
 def arrow(up: bool, colour: str) -> Markup:
     path = "M5 100V2M1 9 5 1 9 9" if up else "M0 5H98M91 1 99 5 91 9"
     box = "0 0 10 100" if up else "0 0 100 10"

@@ -1,6 +1,20 @@
 """CAP PDF renderer tests (pure — no DB, no storage)."""
 
+from dataclasses import replace
 from datetime import UTC, datetime
+
+import pytest
+
+import src.database  # noqa: F401 - installs the sheet of the warnings
+from src import warning_sheets
+from src.cap.images import AreaShapes, InfoBlock, warning_map
+from src.cap.levels import level_parameters, matrix_place
+from src.cap.pdf import render_warning_pdf
+from src.cap.schemas import CapNameValue
+from src.hazard_library.levels import GmsColour, GmsProduct
+from src.warning_sheets import PublishedWarning, WarningPart
+from src.wxproducts import forecast_pdf
+from src.wxproducts.warning_pdf import warning_context
 
 
 def test_render_alert_pdf_returns_pdf_bytes() -> None:
@@ -77,3 +91,161 @@ def test_cap_font_file_exists() -> None:
     from src.cap.pdf import _FONT
 
     assert _FONT.is_file()
+
+
+START = datetime(2027, 1, 1, 19, tzinfo=UTC)
+END = datetime(2027, 1, 2, 10, tzinfo=UTC)
+RAIN = WarningPart(
+    event="Heavy rain",
+    headline="Heavy rain is likely to cause flooding.",
+    description="Low roads may flood.",
+    instruction="Never drive through moving water.",
+    product="Warning",
+    colour="orange",
+    likelihood="Medium",
+    impact="Significant",
+    severity="Severe",
+    urgency="Expected",
+    certainty="Likely",
+    starts=START,
+    ends=END,
+    areas=("St. Andrew", "St. John"),
+)
+SEAS = replace(
+    RAIN, event="Rough seas", headline="Seas are rough.", colour="yellow", likelihood=""
+)
+WARNING = PublishedWarning(
+    identifier="GMS-1", sent=datetime(2027, 1, 1, 18, tzinfo=UTC), parts=(RAIN,)
+)
+
+
+def parish(code: str) -> InfoBlock:
+    geocodes = [{"value_name": "ISO3166-2:GD", "value": code}]
+    area = AreaShapes("St. Andrew", geocodes=geocodes)
+    return InfoBlock("Severe", "Heavy rain", END, (area,), START)
+
+
+def drawn(warning: PublishedWarning) -> tuple[str, int]:
+    """The words on the pages, and how many pages there are."""
+    document = forecast_pdf._render_weather_sheet(warning_context(warning))
+    words = [
+        box.text
+        for page in document.pages
+        for box in page._page_box.descendants()
+        if type(box).__name__ == "TextBox"
+    ]
+    return " ".join(" ".join(words).split()), len(document.pages)
+
+
+def test_a_warning_prints_its_level_area_period_and_advice() -> None:
+    text, pages = drawn(WARNING)
+    assert pages == 1
+    for words in (
+        "ORANGE WARNING: HEAVY RAIN",
+        "From 3:00 p.m., Fri 1 Jan until 6:00 a.m., Sat 2 Jan",
+        "St. Andrew; St. John",
+        "Low roads may flood.",
+        "Never drive through moving water.",
+        "Medium likelihood of significant impact",
+    ):
+        assert words in text
+
+
+def test_every_part_has_a_page_with_its_own_level() -> None:
+    text, pages = drawn(replace(WARNING, parts=(RAIN, SEAS)))
+    assert pages == 2
+    assert "ORANGE WARNING: HEAVY RAIN Be prepared · Part 1 of 2" in text
+    assert "YELLOW WARNING: ROUGH SEAS Be aware · Part 2 of 2" in text
+
+
+def test_a_cancellation_never_looks_like_a_warning() -> None:
+    cancel = replace(WARNING, message="Cancel", reason="The rain moved north.")
+    text, _ = drawn(cancel)
+    assert "CANCELLED: HEAVY RAIN No longer in force" in text
+    assert "The rain moved north." in text
+    assert "ORANGE" not in text
+    assert "likelihood of" not in text
+
+
+@pytest.mark.parametrize("status", ["Test", "Exercise"])
+def test_practice_says_so_on_every_page(status: str) -> None:
+    text, _ = drawn(replace(WARNING, status=status, parts=(RAIN, SEAS)))
+    assert f"{status}, not a real warning" in text
+    assert text.count(f"{status.upper()}: ") == 2
+
+
+def test_long_advice_loses_no_word() -> None:
+    words = " ".join(f"w{number:04d}" for number in range(660))
+    text, pages = drawn(
+        replace(WARNING, parts=(replace(RAIN, description=words, instruction=words),))
+    )
+    assert pages > 1
+    assert not set(words.split()) - set(text.split())
+
+
+@pytest.mark.parametrize(
+    "warning",
+    [
+        WARNING,
+        replace(WARNING, message="Cancel", parts=()),
+        replace(WARNING, parts=(WarningPart(event="Tsunami", headline="Tsunami"),)),
+    ],
+    ids=["full", "cancel without a text", "bare"],
+)
+def test_the_sheet_is_drawn_and_not_the_plain_page(warning, monkeypatch) -> None:
+    def plain(**_: object) -> bytes:
+        raise AssertionError("the plain page was used")
+
+    monkeypatch.setattr("src.cap.pdf.render_alert_pdf", plain)
+    blocks = [parish("GD-01") for _ in warning.parts]
+    pdf = render_warning_pdf(warning, blocks)
+    assert pdf.startswith(b"%PDF-")
+    assert b"/Interpolate true" not in pdf
+
+
+def test_a_fault_in_the_sheet_still_gives_a_pdf(monkeypatch) -> None:
+    def broken(_: PublishedWarning) -> bytes:
+        raise RuntimeError("no sheet today")
+
+    plain: list[str] = []
+    monkeypatch.setattr(warning_sheets, "_draw", broken)
+    monkeypatch.setattr(
+        "src.cap.pdf.render_alert_pdf",
+        lambda **given: plain.append(given["title"]) or b"%PDF-plain",
+    )
+    assert render_warning_pdf(replace(WARNING, status="Test")) == b"%PDF-plain"
+    assert plain == ["TEST: CAP Alert"]
+
+
+def test_the_map_is_left_out_when_it_cannot_show_the_whole_area() -> None:
+    known = warning_map(parish("GD-01"))
+    assert known is not None
+    assert known.areas
+    assert warning_map(parish("GD-99")) is None
+    assert warning_map(InfoBlock("Severe", "Flood", None, ())) is None
+
+
+@pytest.mark.parametrize(
+    ("colour", "certainty", "severity", "place"),
+    [
+        (GmsColour.ORANGE, "Likely", "Severe", ("Medium", "Severe")),
+        # The square of these two is orange.
+        (GmsColour.YELLOW, "Likely", "Moderate", ("", "")),
+        (GmsColour.YELLOW, "Possible", "Moderate", ("Low", "Significant")),
+        (None, "Likely", "Severe", ("", "")),
+    ],
+)
+def test_the_mark_never_stands_on_another_colour(
+    colour, certainty, severity, place
+) -> None:
+    parameters = level_parameters(GmsProduct.WARNING, colour)
+    assert matrix_place(parameters, certainty, severity) == place
+
+
+def test_what_was_rated_on_the_alert_counts_first() -> None:
+    rated = [
+        CapNameValue(value_name="GMS:likelihood", value="High"),
+        CapNameValue(value_name="GMS:impact", value="Minor"),
+        *level_parameters(GmsProduct.WARNING, GmsColour.YELLOW),
+    ]
+    assert matrix_place(rated, "Likely", "Moderate") == ("High", "Minor")

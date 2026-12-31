@@ -19,7 +19,7 @@ import logging
 import time
 import uuid
 from collections.abc import Callable
-from datetime import datetime
+from datetime import UTC, datetime
 from itertools import zip_longest
 from typing import Any
 
@@ -36,6 +36,9 @@ from src.cap.images import (
     render_area_map,
     render_social_image,
 )
+from src.cap.leading import strongest_first
+from src.cap.levels import matrix_place, read_level
+from src.cap.mapping import _as_name_values
 from src.cap.models import (
     CapAlert,
     CapArea,
@@ -46,7 +49,7 @@ from src.cap.models import (
     CapMessageType,
     CapWebhook,
 )
-from src.cap.pdf import render_alert_pdf
+from src.cap.pdf import render_warning_pdf
 from src.cap.picture import Part, Standing
 from src.cap.publish.content import cancelled_warning
 from src.cap.publish.in_force import stop_if_withdrawn
@@ -56,6 +59,7 @@ from src.storage.service import StorageNotConfiguredError, storage_service
 from src.utils import secret_box
 from src.utils.datetime import utc_now
 from src.utils.signing import sign_body, sign_timestamped_event
+from src.warning_sheets import PublishedWarning, WarningPart
 from src.webhooks_out import pinned_post
 from src.webhooks_out.ssrf import UnsafeTargetError, check_url
 
@@ -444,6 +448,44 @@ def map_blocks(infos: list[CapInfo], areas: list[CapArea]) -> list[InfoBlock]:
     ]
 
 
+async def _infos_in_order(session: AsyncSession, alert_id: uuid.UUID) -> list[CapInfo]:
+    found = await session.scalars(
+        select(CapInfo).where(CapInfo.alert_id == alert_id).order_by(CapInfo.sequence)
+    )
+    return list(found.all())
+
+
+def _aware(moment: datetime) -> datetime:
+    """The database keeps naive UTC."""
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+
+
+def _pdf_part(info: CapInfo, block: InfoBlock, *, advice: bool) -> WarningPart:
+    parameters = _as_name_values(info.parameters or [])
+    product, colour = read_level(parameters)
+    likelihood, impact = matrix_place(
+        parameters, info.certainty.value, info.severity.value
+    )
+    return WarningPart(
+        event=info.event,
+        headline=info.headline,
+        description=info.description,
+        instruction=(info.instruction or "") if advice else "",
+        product=product.value if product else "",
+        colour=colour.value if colour else "",
+        likelihood=likelihood,
+        impact=impact,
+        severity=info.severity.value,
+        urgency=info.urgency.value,
+        certainty=info.certainty.value,
+        language=info.language,
+        starts=_aware(block.starts) if block.starts else None,
+        ends=_aware(block.expires) if block.expires else None,
+        areas=tuple(area.area_desc for area in block.areas),
+        all_clear=block.all_clear,
+    )
+
+
 async def publish_pdf(
     *, session: AsyncSession, job: CapJobEvent, http_client: httpx.AsyncClient
 ) -> dict[str, Any]:
@@ -452,32 +494,35 @@ async def publish_pdf(
     alert = await _resolve_alert(session=session, job=job)
     alert_id = alert.id
 
-    info_result = await session.execute(
-        select(CapInfo).where(CapInfo.alert_id == alert_id).order_by(CapInfo.sequence)
+    cancelled = alert.msg_type == CapMessageType.CANCEL
+    infos = await _infos_in_order(session, alert_id)
+    source = None if infos else await cancelled_warning(session, alert)
+    if source is not None:
+        # A Cancel without a text tells what it ended, never the advice.
+        infos = await _infos_in_order(session, source.id)
+    areas = await _alert_areas(
+        session=session, alert_id=source.id if source else alert_id
     )
-    info_blocks = [
-        {
-            "headline": info.headline,
-            "event": info.event,
-            "severity": info.severity.value,
-            "urgency": info.urgency.value,
-            "certainty": info.certainty.value,
-            "description": info.description,
-            "instruction": info.instruction,
-        }
-        for info in info_result.scalars().all()
-    ]
+    # The strongest part is on the first page.
+    infos = strongest_first(infos)
+    blocks = map_blocks(infos, areas)
+    warning = PublishedWarning(
+        identifier=alert.identifier,
+        sent=_aware(alert.sent),
+        status=alert.status.value,
+        message=alert.msg_type.value,
+        reason=(alert.note or "") if cancelled else "",
+        parts=tuple(
+            _pdf_part(info, block, advice=source is None)
+            for info, block in zip(infos, blocks, strict=True)
+        ),
+    )
 
     # Everything read is in hand: end the transaction before the drawing and the
     # storage write, which take as long as they take (#2842).
-    identifier, sent = alert.identifier, alert.sent
+    identifier = alert.identifier
     await end_transaction(session)
-    pdf_bytes = await run_in_threadpool(
-        render_alert_pdf,
-        identifier=identifier,
-        sent=sent,
-        info_blocks=info_blocks,
-    )
+    pdf_bytes = await run_in_threadpool(render_warning_pdf, warning, blocks)
 
     key = f"cap/{identifier}.pdf"
     try:

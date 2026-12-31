@@ -3250,6 +3250,8 @@ All but the Climate Bulletin have the look approved by the owner on 30 December 
 
 An alert is marked on the impact matrix only when its square has the colour the alert was issued with. An alert of another colour, or without a level such as an Outlook, keeps its own colour and name everywhere, no square is marked for it, and the page says why.
 
+A published CAP warning has the same look: `warning_pdf.py` with `warning.html.j2`, one page for each part, the strongest first, with a map of its area. `cap` hands over plain data through `src/warning_sheets.py`, because products never import each other. The impact matrix is marked with the likelihood and impact rated on the source alert, otherwise with those read from certainty and severity, and only when that square has the colour of the warning. A Cancel is grey and gives its reason; without a text of its own it says what the warning said, never its advice. If the sheet cannot be drawn, the PDF job logs it and writes the plain page of `src/cap/pdf.py`.
+
 **Forecasts (morning, midday, evening, marine):**
 
 - **Page 1:** navy band with logo, title, area and any status (draft, withdrawal, archive copy); issued and valid times with the days in full; the sentence with the alerts named under it in their colour; Conditions beside the four by four matrix, which carries the percentages; on the evening the next four days, each with its own alerts; then the alert cards. The foot has the reference, forecaster, next update, contacts, revision and page.

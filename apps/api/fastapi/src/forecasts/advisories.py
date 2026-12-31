@@ -27,6 +27,7 @@ from src.advisory_snapshot import (
     order,
 )
 from src.advisory_snapshot import item_time as _moment
+from src.hazard_library.levels import IMPACT_FROM_SEVERITY, LIKELIHOOD_FROM_CERTAINTY
 from src.sectors import SECTORS_PARAMETER, parse_sectors
 from src.utils.timezones import GRENADA
 
@@ -48,20 +49,6 @@ BULLETIN_TITLES = {
 # Colour names follow CAP `awareness_level`; bulletins say "Amber".
 COLOURS = {"green", "yellow", "orange", "red"}
 NOTICE_TYPES: tuple[str, ...] = get_args(BulletinNoticeType)
-# CAP certainty/severity mapped onto the IBF matrix axes. The colour a source
-# declares is authoritative; the mapping only positions the matrix mark.
-LIKELIHOOD_FROM_CERTAINTY = {
-    "Observed": "High",
-    "Likely": "Medium",
-    "Possible": "Low",
-    "Unlikely": "Very low",
-}
-IMPACT_FROM_SEVERITY = {
-    "Minor": "Minor",
-    "Moderate": "Significant",
-    "Severe": "Severe",
-    "Extreme": "Severe",
-}
 # Every free text in an item has a bound. Advice and areas shorten further, down
 # to the floor, when the whole would not fit (`_document`).
 TEXT_LIMIT = 400

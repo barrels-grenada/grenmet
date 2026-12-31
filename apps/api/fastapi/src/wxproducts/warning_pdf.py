@@ -1,0 +1,212 @@
+"""The PDF of a CAP warning in the look of the weather sheets (owner, 30 Dec 2026).
+
+One page for each part of the warning; long advice runs on. `cap` hands over plain data
+through `src/warning_sheets.py` and keeps a plain PDF for when this drawing fails.
+"""
+
+import math
+from datetime import datetime
+from typing import Any
+
+from src.sheet_format import moment, period_end
+from src.utils.timezones import GRENADA
+from src.warning_sheets import PublishedWarning, Ring, WarningMap, WarningPart
+
+from . import forecast_pdf, weather_sheet
+
+# Characters of advice that still fit beside the map and the matrix.
+LONG_ADVICE = 900
+MAP_WIDTH, MAP_HEIGHT = 91.4, 66.0
+LEVELS = {"green", "yellow", "orange", "red"}
+# The symbol of a hazard, by a word of its name; the first that fits.
+SYMBOLS = (
+    (("cyclone", "hurricane", "tropical storm", "tornado"), "tornado"),
+    (("thunder", "lightning"), "cloud-lightning"),
+    (("landslide", "rockfall", "mudslide"), "triangle-alert"),
+    (("sea", "surf", "swell", "wave", "marine", "craft", "coast", "tsunami"), "waves"),
+    (("flood",), "droplets"),
+    (("rain", "shower"), "cloud-rain"),
+    (("wind", "gale"), "wind"),
+    (("heat",), "thermometer-sun"),
+    (("dust", "haze", "smoke", "ash"), "haze"),
+)
+PRACTICE = {
+    "Test": "Test, not a real warning",
+    "Exercise": "Exercise, not a real warning",
+}
+
+
+def _symbol(event: str) -> str:
+    text = event.lower()
+    if "heat" in text:
+        return "thermometer-sun"
+    return next(
+        (name for words, name in SYMBOLS if any(word in text for word in words)),
+        "triangle-alert",
+    )
+
+
+def _local(value: datetime | None) -> datetime | None:
+    return value.astimezone(GRENADA) if value else None
+
+
+def _period(part: WarningPart) -> str:
+    starts, ends = _local(part.starts), _local(part.ends)
+    until = f"until {period_end(ends)}" if ends else "until further notice"
+    if starts is None:
+        return until[:1].upper() + until[1:]
+    return f"From {period_end(starts, starting=True)} {until}"
+
+
+def _path(rings: list[Ring], area: WarningMap) -> str:
+    # Degrees of longitude are shorter than those of latitude here.
+    narrow = math.cos(math.radians((area.south + area.north) / 2))
+    wide, high = (area.east - area.west) * narrow, area.north - area.south
+    scale = min(MAP_WIDTH / wide, MAP_HEIGHT / high)
+    left, top = (MAP_WIDTH - wide * scale) / 2, (MAP_HEIGHT - high * scale) / 2
+    return "".join(
+        "M"
+        + "L".join(
+            f"{left + (lon - area.west) * narrow * scale:.2f} "
+            f"{top + (area.north - lat) * scale:.2f}"
+            for lon, lat in ring
+        )
+        + "Z"
+        for ring in rings
+    )
+
+
+def _map(part: WarningPart, colour: str) -> dict[str, Any] | None:
+    area = part.map
+    if area is None:
+        return None
+    shades = forecast_pdf.PALETTE
+    fill = shades[forecast_pdf.WARNING_TOKENS[forecast_pdf.tone_for(colour)][0]]
+    body = (
+        f'<path d="{_path(area.land, area)}" fill="#ffffff" stroke="{shades["text-secondary"]}" stroke-width=".25"/>'
+        f'<path d="{_path(area.areas, area)}" fill="{fill}" fill-opacity=".8" fill-rule="nonzero" '
+        f'stroke="{shades["navy"]}" stroke-width=".6" stroke-linejoin="round"/>'
+        f'<path d="{_path(area.land, area)}" fill="none" stroke="{shades["text-secondary"]}" stroke-width=".25"/>'
+    )
+    alt = f"Map of the area of the warning: {', '.join(part.areas) or 'not named'}"
+    return {
+        "image": weather_sheet.svg_image(MAP_WIDTH, MAP_HEIGHT, body, alt),
+        "credit": area.credit,
+        "beyond": area.beyond,
+    }
+
+
+def _part(warning: PublishedWarning, part: WarningPart) -> dict[str, Any]:
+    cancelled = warning.message == "Cancel"
+    level = part.colour if part.colour in LEVELS else ""
+    plain = cancelled or part.all_clear
+    item: dict[str, Any] = {
+        "title": part.event,
+        "product": part.product,
+        "colour": level,
+        "likelihood": part.likelihood,
+        "impact": part.impact,
+    }
+    weather_sheet.name_alerts([item])
+    if cancelled:
+        item |= {"card": f"Cancelled: {part.event}", "action": "No longer in force"}
+    elif part.all_clear:
+        item |= {"card": f"All clear: {part.event}", "action": ""}
+    if warning.status in PRACTICE:
+        # A page can be passed on without the first one, which says so at the top.
+        item["card"] = f"{warning.status}: {item['card']}"
+    if plain:
+        item |= {"colour": "", "likelihood": "", "impact": ""}
+    facts = [
+        ("Where", "; ".join(part.areas) or "Not given"),
+        ("Was valid" if cancelled else "Period", _period(part)),
+        ("Severity", "" if plain else part.severity),
+        ("Urgency", "" if plain else part.urgency),
+        ("Certainty", "" if plain else part.certainty),
+    ]
+    headline = part.headline.strip()
+    description = part.description.strip()
+    text = headline + description + part.instruction
+    return {
+        "alert": item,
+        "symbol": _symbol(part.event),
+        "headline": "" if headline == description else headline,
+        "description": description,
+        "instruction": part.instruction.strip(),
+        "facts": [(label, value) for label, value in facts if value],
+        "long": len(text) > LONG_ADVICE,
+        "map": _map(part, item["colour"]),
+        "matrix": None if plain else forecast_pdf._matrix([{"number": 1} | item]),
+        "language": part.language,
+    }
+
+
+def _title(warning: PublishedWarning) -> str:
+    products = {part.product for part in warning.parts if not part.all_clear}
+    word = products.pop() if len(products) == 1 else "Warning"
+    word = word if word in ("Outlook", "Watch", "Warning", "Advisory") else "Warning"
+    # Not weather, and nobody should read them as weather.
+    events = " ".join(part.event for part in warning.parts).lower()
+    ground = any(name in events for name in ("tsunami", "earthquake", "volcan"))
+    return f"{'Hazard' if ground else 'Weather'} {word}"
+
+
+def _valid(warning: PublishedWarning) -> str:
+    """The whole span of all parts."""
+    if not warning.parts:
+        return "—"
+    starts = [_local(p.starts or warning.sent) for p in warning.parts]
+    ends = [_local(p.ends) for p in warning.parts]
+    first = min(s for s in starts if s)
+    last = None if None in ends else max(e for e in ends if e)
+    if last is None:
+        return f"From {period_end(first, starting=True)} until further notice"
+    return weather_sheet.valid_line(
+        {
+            "validFrom": first.replace(tzinfo=None).isoformat(),
+            "validTo": last.replace(tzinfo=None).isoformat(),
+        }
+    )
+
+
+def warning_context(warning: PublishedWarning) -> dict[str, Any]:
+    sent = warning.sent.astimezone(GRENADA)
+    cancelled = warning.message == "Cancel"
+    issued = weather_sheet.issued_line(
+        {"issuedAt": sent.replace(tzinfo=None).isoformat()}
+    )
+    message = {"Update": "Update of an earlier warning", "Cancel": "Cancellation"}
+    contact = forecast_pdf.CONTACT
+    count = max(len(warning.parts), 1)
+    return {
+        "page": "warning.html.j2",
+        "plans": [weather_sheet.Plan(0, count)],
+        "title": _title(warning) + (" Cancelled" if cancelled else ""),
+        "subtitle": "Update" if warning.message == "Update" else "",
+        "issued": issued,
+        "valid": f"Cancelled at {moment(sent)}" if cancelled else _valid(warning),
+        "status": PRACTICE.get(
+            warning.status, "" if warning.status == "Actual" else warning.status
+        ),
+        "revision": warning.identifier,
+        "advisories": [],
+        "days": [],
+        "row_height": 10.5,
+        "parts": [_part(warning, part) for part in warning.parts],
+        "reason": warning.reason.strip(),
+        "cancelled": cancelled,
+        "foot_facts": [
+            ("Reference", warning.identifier),
+            ("Message", message.get(warning.message, "New warning")),
+            ("Next update", "As required"),
+            ("Telephone", contact["Phone"]),
+            ("Email", contact["Email"]),
+            ("Website", contact["Website"]),
+        ],
+        "contact": contact,
+    }
+
+
+def draw(warning: PublishedWarning) -> bytes:
+    document = forecast_pdf._render_weather_sheet(warning_context(warning))
+    return forecast_pdf.archival_pdf(document)

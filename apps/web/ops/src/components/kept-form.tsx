@@ -288,7 +288,8 @@ export function KeptForm({
     form.reset();
     unsaved.delete(form);
     dropWords(action);
-    setRequest(once);
+    // The page's own id may be used already, and what comes now is a new record.
+    if (once) setRequest(crypto.randomUUID());
     setReturned(false);
     // The pressed button goes away: the focus goes on to the first field.
     form

@@ -24,6 +24,7 @@ import { WriterProvider } from "./writer";
 afterEach(() => {
   cleanup();
   dropAllWords();
+  goTo.mockClear();
   vi.unstubAllGlobals();
 });
 
@@ -498,13 +499,22 @@ describe("a form that comes back", () => {
     expect(open("ana", "3")).toHaveValue("");
   });
 
+  it("forgets them when a page without a form is opened by somebody else", () => {
+    fill(open("ana", "1"));
+    cleanup();
+    render(<WriterProvider id="ben">The list</WriterProvider>);
+    cleanup();
+    expect(open("ana", "2")).toHaveValue("");
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
   it("gives another form nothing", () => {
     fill(open("ana", "1"));
     cleanup();
     expect(open("ana", "2", "/api/tickets/1/write")).toHaveValue("");
   });
 
-  it("can be emptied", () => {
+  it("can be emptied, and is a new form then", async () => {
     fill(open("ana", "1"));
     cleanup();
     const what = open("ana", "2");
@@ -513,6 +523,12 @@ describe("a form that comes back", () => {
     expect(screen.getByLabelText("Other")).not.toBeChecked();
     expect(screen.queryByRole("status")).toBeNull();
     expect(leaving()).toBe(false);
+    const fetchMock = answer(201, { kind: "ok", message: "Done." });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(goTo).toHaveBeenCalled());
+    const { request } = sent(fetchMock);
+    expect(request).toHaveLength(36);
+    expect(["1", "2"]).not.toContain(request);
     cleanup();
     expect(open("ana", "3")).toHaveValue("");
   });

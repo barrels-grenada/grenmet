@@ -19,6 +19,7 @@ import {
 import { reportNavigation } from "@/components/report-navigation";
 import type { ServiceId } from "@/components/services/navigation";
 import { ServicesShell } from "@/components/services/services-shell";
+import { KeptWordsFor } from "@/components/writer";
 import type { FieldMenu } from "@/lib/field-menu";
 import { fieldMenuSoon, NO_FIELD_WORK } from "@/lib/field-menu";
 import type { OpsMenu } from "@/lib/menu";
@@ -247,6 +248,7 @@ export async function Shell({
         signOut: { action: "/auth/logout" },
       }}
     >
+      <KeptWordsFor account={account} />
       <div className="space-y-6">{children}</div>
     </ServicesShell>
   );

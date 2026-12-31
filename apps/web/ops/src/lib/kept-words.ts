@@ -14,7 +14,7 @@ const words = new Map<string, Words>();
 let owner: string | undefined;
 
 /** Another person starts with nothing, and ends what the one before left. */
-function openFor(writer: string) {
+export function keepFor(writer: string) {
   if (owner !== writer) words.clear();
   owner = writer;
 }
@@ -41,7 +41,7 @@ export function keepWords(
   action: string,
   writer: string
 ) {
-  openFor(writer);
+  keepFor(writer);
   const fields = fieldsOf(form)
     .filter(
       (field) =>
@@ -69,7 +69,7 @@ export function bringBack(
   action: string,
   writer: string
 ): Words | null {
-  openFor(writer);
+  keepFor(writer);
   const kept = words.get(action);
   if (!kept) return null;
   let filled = false;

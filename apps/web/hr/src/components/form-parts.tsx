@@ -29,6 +29,10 @@ export function FormButtons({
 }) {
   return (
     <div className="flex flex-wrap gap-3">
+      <p className="text-muted-foreground w-full">
+        A draft does not keep your co-approvers. Choose them again when you send
+        it.
+      </p>
       <Button
         className={BUTTON_CLASS}
         disabled={pending || !canSign}

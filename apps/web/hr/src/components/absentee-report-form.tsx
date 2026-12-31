@@ -3,7 +3,7 @@
 import type { AbsenteeReportPublic } from "@barrelsgd/api-client";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import type { FormEvent } from "react";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { saveAbsenteeAction } from "@/app/[orgSlug]/forms/absentee/actions";
 import { AccountForm } from "@/components/account-form";
 import { FormButtons } from "@/components/form-parts";
@@ -64,6 +64,17 @@ export function AbsenteeReportForm({
     SETUP_FORM_IDLE
   );
   const [problem, setProblem] = useState<string | null>(null);
+  const [shiftChecked, setShiftChecked] = useState(false);
+  const shift = useRef<HTMLInputElement>(null);
+
+  // The saved shift belongs to the saved day and person, so another one starts empty.
+  function startShiftAgain() {
+    const saved = report?.expected_shift_code;
+    if (!shiftChecked && shift.current && shift.current.value === saved) {
+      shift.current.value = "";
+    }
+    setShiftChecked(true);
+  }
 
   function check(event: FormEvent<HTMLFormElement>) {
     const data = new FormData(event.currentTarget);
@@ -93,6 +104,7 @@ export function AbsenteeReportForm({
         values={{
           form_id: report?.id ?? "",
           org_slug: orgSlug,
+          shift_checked: shiftChecked ? "yes" : "",
           shown_at: report?.updated_at ?? "",
         }}
       />
@@ -109,6 +121,7 @@ export function AbsenteeReportForm({
             defaultValue={report?.user_id ?? account}
             id={`${id}-who`}
             name="user_id"
+            onChange={startShiftAgain}
           >
             <option value={account}>I was</option>
             {people.map((person) => (
@@ -129,6 +142,7 @@ export function AbsenteeReportForm({
           defaultValue={report?.report_date}
           id={`${id}-date`}
           name="report_date"
+          onChange={startShiftAgain}
           required
           type="date"
         />
@@ -187,9 +201,13 @@ export function AbsenteeReportForm({
           id={`${id}-shift`}
           maxLength={SHIFT_CODE_MAX_LENGTH}
           name="expected_shift_code"
+          ref={shift}
         />
         <span className="text-muted-foreground" id={`${id}-shift-hint`}>
           Left blank, it comes from the published roster.
+          {report?.expected_shift_code
+            ? " It is emptied when you change the day, so that it fits the new one."
+            : null}
         </span>
       </label>
       <label className="space-y-1" htmlFor={`${id}-notes`}>

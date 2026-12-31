@@ -231,8 +231,8 @@ export async function saveStatusAction(
       ...report,
       department_id: department.value,
       entries,
-      // Not asked here, so they go back as they were.
-      ...(saved && {
+      // Not asked here, so they go back as they were, unless they are about another shift.
+      ...(sameShift && {
         communications_status: saved.communications_status,
         equipment_summary: saved.equipment_summary,
         navaids_status: saved.navaids_status,

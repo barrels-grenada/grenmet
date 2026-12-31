@@ -176,6 +176,30 @@ describe("absentee report", () => {
     expect(writes.create).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["another day", { report_date: "2026-12-16" }, null],
+    ["another person", { user_id: COLLEAGUE }, null],
+    ["the same day", {}, "N"],
+    [
+      "a shift typed for it",
+      { report_date: "2026-12-16", shift_checked: "yes" },
+      "N",
+    ],
+    [
+      "another shift",
+      { expected_shift_code: "M", report_date: "2026-12-16" },
+      "M",
+    ],
+  ])("does not carry the old shift along: %s", async (_name, values, code) => {
+    holds({ expected_shift_code: "N", report_date: "2026-12-15" });
+    await expect(
+      change({ expected_shift_code: "N", ...values })
+    ).rejects.toThrow("done=sent");
+    expect(writes.update).toHaveBeenCalledWith(
+      expect.objectContaining({ expected_shift_code: code })
+    );
+  });
+
   it("drops who replaces when it is about somebody else now", async () => {
     holds();
     await expect(change({ user_id: COLLEAGUE })).rejects.toThrow("done=sent");
@@ -422,10 +446,14 @@ describe("daily status report", () => {
     expect(sentPeople()).toEqual([COLLEAGUE]);
   });
 
-  it("does not carry people to another day", async () => {
+  it("carries neither people nor unseen parts to another day", async () => {
     holds({ report_date: "2026-12-14" });
     await expect(change()).rejects.toThrow("done=sent");
     expect(sentPeople()).toEqual([COLLEAGUE]);
+    // Nor what the old day's report said about the weather, which the page does not show.
+    expect(writes.update.mock.calls[0]?.[0]).not.toHaveProperty(
+      "weather_summary"
+    );
   });
 
   it.each([

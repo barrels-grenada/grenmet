@@ -1,5 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { PermissionLoad } from "@/lib/hr-access";
+import { loadMyPermissionKeys } from "@/lib/hr-access";
 import { loadCoApproverChoices } from "@/lib/hr-co-approvers";
 import { loadStatusStaffing } from "@/lib/hr-daily-status";
 import {
@@ -33,6 +35,10 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/lib/hr-organisations", () => ({ loadMyOrganisations: vi.fn() }));
 vi.mock("@/lib/hr-me-employment", () => ({ loadMyEmployment: vi.fn() }));
 vi.mock("@/lib/hr-my-signature", () => ({ loadMySignature: vi.fn() }));
+vi.mock("@/lib/hr-access", async (original) => ({
+  ...(await original<typeof import("@/lib/hr-access")>()),
+  loadMyPermissionKeys: vi.fn(),
+}));
 vi.mock("@/lib/hr-co-approvers", () => ({ loadCoApproverChoices: vi.fn() }));
 vi.mock("@/lib/hr-daily-status", () => ({ loadStatusStaffing: vi.fn() }));
 vi.mock("@/lib/hr-filed-forms", () => ({
@@ -72,6 +78,8 @@ const SAYS_MAY_NOT_SEE_THESE_FORMS = /may not see these forms/u;
 const SAYS_WHO_WAS_ABSENT = /^Who was absent/u;
 const SAYS_NO_ONE_ELSE_IN_FORECASTING = /no one else in Forecasting/u;
 const SAYS_CAME_BACK_TO_YOU_WHICH_SHIFT = /came back to you: Which shift/u;
+const SAYS_NOT_KEPT = /draft does not keep your co-approvers/u;
+const SAYS_SHIFT_DUE = /^Shift that was due/u;
 const SAYS_SWAP_WITH = /^Swap with/u;
 
 const list = (query: { done?: string; page?: string } = {}, slug = "gaa") => ({
@@ -104,9 +112,21 @@ function works(departmentId: string | null, scope: "ALL" | "SELF" = "SELF") {
   });
 }
 
+/** What the person may do; `everyone` is the reporting of absences for the whole organisation. */
+function reports(everyone = false, extra: Partial<PermissionLoad> = {}) {
+  const keys = new Set(["absentee.report.create"]);
+  vi.mocked(loadMyPermissionKeys).mockResolvedValue({
+    forEveryone: everyone ? keys : new Set(),
+    keys,
+    ok: true,
+    ...extra,
+  } as PermissionLoad);
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   works("met");
+  reports();
   vi.mocked(loadCoApproverChoices).mockResolvedValue({
     choices: [{ name: "Bo Charles", userId: COLLEAGUE }],
     ok: true,
@@ -266,15 +286,29 @@ describe("lists", () => {
 });
 
 describe("new forms", () => {
-  it("asks who was absent only somebody with a role over others", async () => {
+  it("asks who was absent only somebody who may report others", async () => {
     const own = render(await NewAbsenteePage(blank()));
     expect(screen.getByText("Forecasting")).toBeInTheDocument();
     expect(screen.queryByLabelText(SAYS_WHO_WAS_ABSENT)).toBeNull();
     expect(screen.getByRole("button", { name: SEND })).toBeEnabled();
     own.unmount();
+    // A role over others alone, as a supervisor has, does not cover reporting them.
     works("met", "ALL");
-    render(await NewAbsenteePage(blank()));
+    const supervisor = render(await NewAbsenteePage(blank()));
+    expect(screen.queryByLabelText(SAYS_WHO_WAS_ABSENT)).toBeNull();
+    supervisor.unmount();
+    reports(true);
+    const all = render(await NewAbsenteePage(blank()));
     expect(screen.getByLabelText(SAYS_WHO_WAS_ABSENT)).toHaveValue(ME);
+    all.unmount();
+    reports(false, { superuser: true });
+    render(await NewAbsenteePage(blank()));
+    expect(screen.getByLabelText(SAYS_WHO_WAS_ABSENT)).toBeInTheDocument();
+  });
+
+  it("says that a draft does not keep the co-approvers", async () => {
+    render(await NewAbsenteePage(blank()));
+    expect(screen.getByText(SAYS_NOT_KEPT)).toBeVisible();
   });
 
   it("keeps a draft possible without a saved signature", async () => {
@@ -370,6 +404,22 @@ describe("finishing a form", () => {
     );
     render(await ChangeAbsenteePage(one()));
     expect(screen.getByLabelText(SAYS_WHO_WAS_ABSENT)).toHaveValue("gone");
+  });
+
+  it("empties the shift of the old day when the day changes", async () => {
+    vi.mocked(findAbsence).mockResolvedValue(
+      found({ ...ABSENCE, expected_shift_code: "N" })
+    );
+    render(await ChangeAbsenteePage(one()));
+    const shift = screen.getByLabelText(SAYS_SHIFT_DUE);
+    const day = screen.getByLabelText("Day of the absence");
+    expect(shift).toHaveValue("N");
+    fireEvent.change(day, { target: { value: "2026-12-16" } });
+    expect(shift).toHaveValue("");
+    // What is typed for the new day stays, also the same shift.
+    fireEvent.change(shift, { target: { value: "N" } });
+    fireEvent.change(day, { target: { value: "2026-12-17" } });
+    expect(shift).toHaveValue("N");
   });
 
   it("opens a draft of an exchange, which can be deleted", async () => {

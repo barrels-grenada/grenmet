@@ -111,10 +111,20 @@ export async function saveAbsenteeAction(
     return refused(existing.message);
   }
   const report = existing.value;
+  const asBefore =
+    report?.user_id === absent && report.report_date === fields.report_date;
+  // The shift of the old day or person, unless the page emptied the field for the new one.
+  const oldShift =
+    report !== null &&
+    !asBefore &&
+    formText(data, "shift_checked") !== "yes" &&
+    fields.expected_shift_code === report.expected_shift_code;
   const failure = await saveForm({
     body: {
       ...fields,
       department_id: department.value,
+      // Left blank, the API takes it from the published roster.
+      expected_shift_code: oldShift ? null : fields.expected_shift_code,
       user_id: absent,
       // Not asked here, so it goes back as it was.
       ...(report?.user_id === absent && {

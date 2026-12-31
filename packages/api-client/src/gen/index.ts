@@ -27437,6 +27437,7 @@ export {
   organisationsPairPushAgentStatus404Schema,
   organisationsPairPushAgentStatus409Schema,
   organisationsPairPushAgentStatus410Schema,
+  organisationsPairPushAgentStatus412Schema,
   organisationsPairPushAgentStatus422Schema,
   organisationsPairPushAgentStatus429Schema,
 } from "./zod/organisationsPairPushAgentSchema.js";

@@ -219,6 +219,32 @@ async def test_an_older_release_refuses_a_code_with_a_purpose_without_spending_i
     assert paired.json()["binding_id"] == "AWS-1"
 
 
+async def test_a_code_for_something_else_than_the_agent_needs_stays_unused(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    headers, org = await _setup(db_async)
+    needs = {
+        "purpose": "station_readings",
+        "organisation_id": org.id,
+        "binding_id": "AWS-1",
+    }
+    bound = {"purpose": "station_readings", "binding_id": "AWS-1"}
+    plain = (await _code(async_client, headers, org))["code"]
+    station = (await _code(async_client, headers, org, **bound))["code"]
+    for code, wanted in (
+        (plain, {"purpose": "station_readings"}),
+        (station, {**needs, "binding_id": "AWS-2"}),
+        (station, {**needs, "organisation_id": "org_other"}),
+    ):
+        refused = await async_client.post(PAIR, json={"code": code, **wanted})
+        assert refused.status_code == 412, refused.text
+        assert "not used" in refused.json()["detail"]
+    assert await db_async.scalar(select(func.count(PushAgentDevice.id))) == 0
+    assert (await _pair(async_client, plain)).status_code == 201
+    paired = await async_client.post(PAIR, json={"code": station, **needs})
+    assert paired.status_code == 201, paired.text
+
+
 async def test_code_lifetime_is_bounded(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
@@ -574,9 +600,11 @@ async def test_only_the_issuer_sets_the_device_binding(
 
     created = await _code(async_client, headers, org, **binding)
     code = created["code"]
-    # A device asking for another binding is ignored: only the issuer sets it.
+    # A device cannot ask for another binding: only the issuer sets it.
     other = {"purpose": "station_readings", "binding_id": "station-2"}
-    paired = await async_client.post(PAIR, json={"code": code, **other})
+    refused = await async_client.post(PAIR, json={"code": code, **other})
+    assert refused.status_code == 412
+    paired = await _pair(async_client, code)
     assert paired.status_code == 201
     assert (await _pair(async_client, code)).status_code == 409
     beat = await async_client.post(

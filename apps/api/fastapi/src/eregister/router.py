@@ -1501,7 +1501,10 @@ async def put_station_sending(
     },
     responses={
         401: {"model": ApiError, "description": "Missing or invalid device token"},
-        403: {"model": ApiError, "description": "Wrong purpose or suspended owner"},
+        403: {
+            "model": ApiError,
+            "description": "Wrong purpose, suspended owner or station out of use",
+        },
         404: {"model": ApiError, "description": "Wrong binding or uploads disabled"},
         413: {"model": ApiError, "description": "Too many readings or bytes"},
         422: {
@@ -1522,6 +1525,7 @@ async def upload_station_readings(
 ) -> Any:
     batch = await station_readings.read_batch(request)
     await confirm_upload_device(session, device)
+    await station_readings.require_in_use(register, binding_id)
     receipt = await station_readings.store(register, device, binding_id, batch)
     # Decision: devices and readings are in two databases, and no lock is held across
     # them. Storing can wait for another upload, so the device is looked at once more;

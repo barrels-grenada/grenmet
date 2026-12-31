@@ -52705,7 +52705,7 @@
           "organisations-push-agents"
         ],
         "summary": "Pair an on-site push agent with its one-time code",
-        "description": "No account: the code is the proof. Returns the device token once. Limited to 10 attempts a minute per address. 401 for an unknown code, 409 for a used one, 410 for an expired or cancelled one, 403 for a suspended organisation (the code is not spent).",
+        "description": "No account: the code is the proof. Returns the device token once. Limited to 10 attempts a minute per address. 401 for an unknown code, 409 for a used one, 410 for an expired or cancelled one, 403 for a suspended organisation. With `purpose`, `organisation_id` or `binding_id`, 412 for a code that is for something else. A refusal never spends the code.",
         "operationId": "organisationsPairPushAgent",
         "requestBody": {
           "content": {
@@ -52770,6 +52770,16 @@
           },
           "410": {
             "description": "The pairing code expired or was cancelled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The pairing code is for something else and stays unused",
             "content": {
               "application/json": {
                 "schema": {
@@ -70719,7 +70729,7 @@
             }
           },
           "403": {
-            "description": "Wrong purpose or suspended owner",
+            "description": "Wrong purpose, suspended owner or station out of use",
             "content": {
               "application/json": {
                 "schema": {
@@ -219660,6 +219670,43 @@
               }
             ],
             "title": "Agent Version"
+          },
+          "purpose": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PushAgentPurpose"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the agent can do. A code for anything else is refused (412) and stays unused. `organisation_id` and `binding_id` work the same way."
+          },
+          "organisation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organisation Id"
+          },
+          "binding_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "minLength": 1,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Binding Id"
           }
         },
         "type": "object",

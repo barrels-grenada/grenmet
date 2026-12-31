@@ -3,6 +3,8 @@
  * Do not edit manually.
  */
 
+import type { PushAgentPurpose } from "./PushAgentPurpose.js";
+
 export type PushAgentPairingRequest = {
   /**
    * @minLength 1
@@ -10,4 +12,10 @@ export type PushAgentPairingRequest = {
    */
   code: string;
   agent_version?: string | null;
+  /**
+   * @description What the agent can do. A code for anything else is refused (412) and stays unused. `organisation_id` and `binding_id` work the same way.
+   */
+  purpose?: PushAgentPurpose | null;
+  organisation_id?: string | null;
+  binding_id?: string | null;
 };

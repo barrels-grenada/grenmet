@@ -42,6 +42,7 @@ from .exceptions import (
     OrganisationSuspendedError,
     PairingCodeCancelledError,
     PairingCodeExpiredError,
+    PairingCodeForOtherUseError,
     PairingCodeInvalidError,
     PairingCodeNotFoundError,
     PairingCodeUsedError,
@@ -200,12 +201,19 @@ async def cancel_pairing_code(
 
 
 async def pair(
-    session: AsyncSession, *, code: str, agent_version: str | None
+    session: AsyncSession,
+    *,
+    code: str,
+    agent_version: str | None,
+    purpose: PushAgentPurpose | None = None,
+    organisation_id: str | None = None,
+    binding_id: str | None = None,
 ) -> tuple[PushAgentDevice, str]:
     """Spend a pairing code and create the device; returns the row and its token.
 
     Order: an unknown or malformed code is 401; a used code 409; expired or cancelled
-    410; a suspended organisation 403 (the code is not spent)."""
+    410; a suspended organisation 403; a code for something else than the agent
+    expects 412. Only a device that is made spends the code."""
     if not looks_like_code(code):
         raise PairingCodeInvalidError()
     digest = hash_secret(code)
@@ -235,6 +243,10 @@ async def pair(
         raise PairingCodeExpiredError()
     if organisation.status != OrganisationStatus.ACTIVE.value:
         raise OrganisationSuspendedError()
+    expected = (purpose.value if purpose else None, organisation_id, binding_id)
+    actual = (pairing.purpose, pairing.organisation_id, pairing.binding_id)
+    if any(e is not None and e != a for e, a in zip(expected, actual, strict=True)):
+        raise PairingCodeForOtherUseError()
 
     audit_service.set_actor(session, None)
     token = new_token()

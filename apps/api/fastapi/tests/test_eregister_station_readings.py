@@ -333,6 +333,26 @@ async def test_a_device_removed_while_its_batch_waits_stores_nothing(
     assert not (await register_db.execute(ROWS)).all()
 
 
+async def test_a_station_out_of_use_stores_nothing_until_it_is_back(
+    upload, register_db
+) -> None:
+    await register_db.execute(
+        text(
+            "INSERT INTO observations.stations"
+            " (station_id, name, source_kind, schedule, manual_hours_utc, active)"
+            " VALUES ('AWS-1', 'Test', 'automatic', 'automatic', '{}', false)"
+        )
+    )
+    await register_db.commit()
+    refused = await upload(_reading())
+    assert refused.status_code == 403, refused.text
+    assert "out of use" in refused.json()["detail"]
+    assert not (await register_db.execute(ROWS)).all()
+    await register_db.execute(text("UPDATE observations.stations SET active = true"))
+    await register_db.commit()
+    _receipt(await upload(_reading()), 1, 0, 0)
+
+
 async def test_only_device_tokens_work_and_they_cannot_access_staff_or_me_routes(
     async_client, register_db, device, normal_user_token_headers_async
 ) -> None:

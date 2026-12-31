@@ -587,6 +587,15 @@ class PushAgentPairingCodeCancelled(BaseModel):
 class PushAgentPairingRequest(BaseModel):
     code: str = Field(min_length=1, max_length=128)
     agent_version: PushAgentVersion | None = None
+    purpose: PushAgentPurpose | None = Field(
+        default=None,
+        description=(
+            "What the agent can do. A code for anything else is refused (412) and "
+            "stays unused. `organisation_id` and `binding_id` work the same way."
+        ),
+    )
+    organisation_id: str | None = Field(default=None, max_length=100)
+    binding_id: PushAgentBindingId | None = None
 
 
 class PushAgentPaired(BaseModel):

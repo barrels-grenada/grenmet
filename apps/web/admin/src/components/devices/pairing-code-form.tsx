@@ -11,7 +11,12 @@ import { flushSync } from "react-dom";
 import { createPairingCodeAction } from "@/app/(console)/devices/actions";
 import { StepUpForm } from "@/components/step-up-form";
 import type { PairingResult } from "@/lib/push-agents";
-import { EXPIRY_CHOICES, LABEL_MAX } from "@/lib/push-agents";
+import {
+  EXPIRY_CHOICES,
+  LABEL_MAX,
+  OTHER_USE,
+  STATION_USE,
+} from "@/lib/push-agents";
 
 const TARGET = "pointer-coarse:min-h-11";
 
@@ -95,6 +100,11 @@ function CodePanel({
         Copy it now: it is not shown again. It works once, until{" "}
         {made.expiresText}.
       </p>
+      <p className="text-sm wrap-anywhere">
+        {made.station
+          ? `It is for the readings of station ${made.station} only.`
+          : "It is for a device that only reports contact. A weather station cannot use it."}
+      </p>
       <p className="bg-background rounded-md border px-3 py-2 font-mono text-sm break-all select-all">
         {made.code}
       </p>
@@ -135,6 +145,7 @@ export function PairingCodeForm({
   const labelInput = useRef<HTMLInputElement>(null);
   const hydrated = useHydrated();
   const [closed, setClosed] = useState(0);
+  const [use, setUse] = useState("");
 
   // Back to the form after the panel closes: put focus where the next step is.
   useEffect(() => {
@@ -246,6 +257,39 @@ export function PairingCodeForm({
             required
           />
         </div>
+        <div className="grid w-full gap-1 sm:w-64">
+          <Label htmlFor="device-use">What it sends</Label>
+          <NativeSelect
+            id="device-use"
+            name="use"
+            onChange={(event) => setUse(event.target.value)}
+            required
+            value={use}
+          >
+            <option disabled value="">
+              Choose
+            </option>
+            <option value={STATION_USE}>Weather station readings</option>
+            <option value={OTHER_USE}>Only that it is in contact</option>
+          </NativeSelect>
+        </div>
+        {use === STATION_USE ? (
+          <div className="grid w-full gap-1 sm:w-48">
+            <Label htmlFor="device-station">Station number</Label>
+            <Input
+              aria-describedby="device-station-hint"
+              autoCapitalize="none"
+              autoComplete="off"
+              id="device-station"
+              maxLength={64}
+              name="station"
+              pattern="[A-Za-z0-9][A-Za-z0-9._\-]*"
+              required
+              spellCheck={false}
+              title="Letters, digits, dots, hyphens and underscores"
+            />
+          </div>
+        ) : null}
         <div className="grid gap-1">
           <Label htmlFor="code-minutes">Code works for</Label>
           <NativeSelect id="code-minutes" name="minutes">
@@ -268,6 +312,12 @@ export function PairingCodeForm({
         For example: Terminal 1, arrivals hall. Making a code needs your
         authenticator or passkey.
       </p>
+      {use === STATION_USE ? (
+        <p className="text-muted-foreground text-sm" id="device-station-hint">
+          The station's number in the station register. It cannot be changed
+          after pairing.
+        </p>
+      ) : null}
       <noscript>
         <p className="text-sm">Making a code needs JavaScript.</p>
       </noscript>

@@ -108,6 +108,10 @@ PAIRING_RESPONSES: ResponseMap = {
         "model": ApiError,
         "description": "The pairing code expired or was cancelled",
     },
+    412: {
+        "model": ApiError,
+        "description": "The pairing code is for something else and stays unused",
+    },
 }
 DEVICE_RESPONSES: ResponseMap = {
     401: {
@@ -375,8 +379,9 @@ async def revoke_push_agent_device(
     description=(
         "No account: the code is the proof. Returns the device token once. Limited to "
         "10 attempts a minute per address. 401 for an unknown code, 409 for a used "
-        "one, 410 for an expired or cancelled one, 403 for a suspended organisation "
-        "(the code is not spent)."
+        "one, 410 for an expired or cancelled one, 403 for a suspended organisation. "
+        "With `purpose`, `organisation_id` or `binding_id`, 412 for a code that is for "
+        "something else. A refusal never spends the code."
     ),
     responses={**PAIRING_RESPONSES, **FEATURE_OFF, **RATE_LIMITED},
 )
@@ -390,7 +395,12 @@ async def pair_push_agent(
     del request  # slowapi reads it from the signature to key the limit
     push_agents.require_enabled()
     device, token = await push_agents.pair(
-        session, code=body.code, agent_version=body.agent_version
+        session,
+        code=body.code,
+        agent_version=body.agent_version,
+        purpose=body.purpose,
+        organisation_id=body.organisation_id,
+        binding_id=body.binding_id,
     )
     await session.commit()
     return PushAgentPaired(

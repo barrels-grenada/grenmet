@@ -290,13 +290,15 @@ async def duty_or_holders(
     permission_keys: Collection[str],
     *,
     now: datetime | None = None,
+    exclude: Collection[uuid.UUID] = (),
 ) -> set[uuid.UUID]:
-    """The qualified people on shift now, else every qualified holder.
+    """The eligible people on shift now, else every eligible holder.
 
     Owner decision 2026-10-24: when no roster covers today, or it names nobody
-    qualified on shift, every holder hears, so nothing is missed unseen.
+    eligible on shift, every eligible holder hears. Exclusions apply to both.
     """
     holders = await permission_holders(session, permission_keys)
+    holders.difference_update(exclude)
     on_duty, _covered = await duty_roster(session, now)
     return (holders & on_duty) or holders
 

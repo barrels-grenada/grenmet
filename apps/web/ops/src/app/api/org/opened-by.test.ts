@@ -53,6 +53,13 @@ const shared = {
 const STEPS = [
   ["/checklists/", "move"],
   ["/findings/", "solve"],
+  ["/vehicles/", "release"],
+  ["/keys/", "take-back"],
+  ["/passes/", "revoke"],
+  ["/tenancies/register/", "list"],
+  ["/tenancies/", "start"],
+  ["/budget/register/", "ask"],
+  ["/budget/", "send"],
 ] as const;
 const paramsOf = (path: string) =>
   Promise.resolve({

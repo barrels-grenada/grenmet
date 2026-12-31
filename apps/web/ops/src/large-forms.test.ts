@@ -1,5 +1,8 @@
 import { expect, it, vi } from "vitest";
 
+const save = vi.hoisted(() =>
+  vi.fn().mockResolvedValue({ kind: "ok", message: "Saved." })
+);
 const finish = vi.hoisted(() =>
   vi.fn().mockResolvedValue({ kind: "ok", message: "Finished." })
 );
@@ -7,11 +10,16 @@ const finish = vi.hoisted(() =>
 vi.mock("@/lib/session", () => ({
   getSession: () => Promise.resolve({ accessToken: "tok", userId: "u-me" }),
 }));
+vi.mock("@/lib/tenancies/steps", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/tenancies/steps")>()),
+  saveCheck: save,
+}));
 vi.mock("@/lib/inspections/data", () => ({ finishInspection: finish }));
 
 import { withRequestBodyLimit } from "@barrelsgd/ui/lib/request-body-limit";
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { POST as finishPost } from "./app/api/org/[org]/inspections/[id]/finish/route";
+import { POST as savePost } from "./app/api/org/[org]/tenancies/[id]/[step]/route";
 
 import { mayBeLarge } from "./lib/photo-rules";
 import {
@@ -20,10 +28,17 @@ import {
 } from "./lib/proxy-body-limit";
 import { config } from "./proxy";
 
+const ID = "00000000-0000-4000-8000-0000000000aa";
+const CHECK = `/api/org/gaa/tenancies/${ID}/check-save`;
 const FINISH = "/api/org/gaa/inspections/ins_0123456789abcdef/finish";
 
 async function route(request: Request) {
   const { pathname } = new URL(request.url);
+  if (pathname === CHECK) {
+    return savePost(request, {
+      params: Promise.resolve({ id: ID, org: "gaa", step: "check-save" }),
+    });
+  }
   if (pathname === FINISH) {
     return finishPost(request, {
       params: Promise.resolve({ id: "ins_0123456789abcdef", org: "gaa" }),
@@ -49,6 +64,30 @@ function post(path: string, fields: Record<string, string>, json: boolean) {
     largeFormBodyLimit(request) ?? PROXY_BODY_LIMIT_BYTES
   )(request, {}, {});
 }
+
+it.each([true, false])(
+  "saves all 200 hand-over rows (JSON: %s)",
+  async (json) => {
+    const fields = { check_id: ID, revision: "0", writer: "u-me" };
+    const rows = Array.from({ length: 200 }, (_, row) => ({
+      area: "界".repeat(120),
+      condition: "界".repeat(120),
+      item: `${"界".repeat(157)}${String(row).padStart(3, "0")}`,
+      note: "界".repeat(500),
+    }));
+    rows.forEach((line, row) => {
+      for (const [name, value] of Object.entries(line)) {
+        Object.assign(fields, { [`${name}.${row}`]: value });
+      }
+    });
+    expect((await post(CHECK, fields, json)).status).toBe(json ? 201 : 303);
+    expect(save).toHaveBeenLastCalledWith("tok", "gaa", ID, {
+      check_id: ID,
+      lines: rows,
+      revision: 0,
+    });
+  }
+);
 
 it.each([
   [1800, true],
@@ -116,9 +155,11 @@ it("keeps the normal cap on a nearby route", async () => {
   expect(response.status).toBe(413);
 });
 
-it("keeps the Next proxy on nearby routes and off the finish form", () => {
-  expect(unstable_doesMiddlewareMatch({ config, url: FINISH })).toBe(false);
-  expect(unstable_doesMiddlewareMatch({ config, url: `${FINISH}-extra` })).toBe(
-    true
-  );
+it("keeps the Next proxy on nearby routes and off the large posts", () => {
+  for (const path of [CHECK, FINISH]) {
+    expect(unstable_doesMiddlewareMatch({ config, url: path })).toBe(false);
+    expect(unstable_doesMiddlewareMatch({ config, url: `${path}-extra` })).toBe(
+      true
+    );
+  }
 });

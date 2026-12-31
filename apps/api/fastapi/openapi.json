@@ -192392,6 +192392,10 @@
             "type": "boolean",
             "title": "Active"
           },
+          "canRoster": {
+            "type": "boolean",
+            "title": "Canroster"
+          },
           "revision": {
             "type": "integer",
             "title": "Revision"
@@ -192408,6 +192412,7 @@
           "role",
           "badgeNo",
           "active",
+          "canRoster",
           "revision"
         ],
         "title": "JanitorialStaffMember"

@@ -253,6 +253,45 @@ async def test_a_cancelled_shift_does_not_move_to_another_building(
     assert moved.status_code == 403
 
 
+@pytest.mark.parametrize("status", ["scheduled", "cancelled"])
+async def test_an_old_shift_keeps_the_name_but_allows_no_new_one(
+    api: Api, made: Made, status: str
+) -> None:
+    shift = {
+        "shiftPatternId": made.ids["near"],
+        "zoneId": made.ids["terminal"],
+        "expectedRevision": 1,
+    }
+    url = f"{BASE}/shift-assignments"
+    async with api(*MANAGER) as client:
+        old = await _post(
+            client, "shift-assignments", _shift(made, "Fay", "terminal", "near")
+        )
+        if status == "cancelled":
+            await client.patch(
+                f"{url}/{old['id']}", json={**shift, "status": "cancelled"}
+            )
+            shift["expectedRevision"] = 2
+    async with api(*SUPERVISOR, user_id=made.sam) as client:
+        listing = (await client.get(f"{BASE}/staff")).json()
+        new = await client.post(
+            url,
+            json={**_shift(made, "Fay", "terminal", "near"), "workDate": "2026-10-06"},
+        )
+        if status == "scheduled":
+            changed = await client.patch(
+                f"{url}/{old['id']}", json={**shift, "status": "cancelled"}
+            )
+            shift["expectedRevision"] = 2
+            assert changed.status_code == 200
+        back = await client.patch(
+            f"{url}/{old['id']}", json={**shift, "status": "scheduled"}
+        )
+    may = {row["name"].split()[0]: row["canRoster"] for row in listing["staff"]}
+    assert may == {"Fay": False, "Nina": True, "Tess": True, "Tom": True}
+    assert (new.status_code, back.status_code) == (404, 404)
+
+
 async def test_the_specification_covers_the_own_buildings(api: Api, made: Made) -> None:
     async with api("janitorial.work") as client:
         refused = await client.get(f"{BASE}/spec")

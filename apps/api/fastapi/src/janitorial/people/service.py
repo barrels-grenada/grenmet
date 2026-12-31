@@ -103,7 +103,9 @@ async def _present(
     ]
 
 
-def _staff(member: Staff, user: User | None) -> schemas.JanitorialStaffMember:
+def _staff(
+    member: Staff, user: User | None, *, can_roster: bool = True
+) -> schemas.JanitorialStaffMember:
     return schemas.JanitorialStaffMember(
         id=member.id,
         userId=member.user_id,
@@ -114,6 +116,7 @@ def _staff(member: Staff, user: User | None) -> schemas.JanitorialStaffMember:
         role=_STAFF_ROLE.validate_python(member.role),
         badgeNo=member.badge_no,
         active=member.active,
+        canRoster=member.active and can_roster,
         revision=member.revision,
     )
 
@@ -144,7 +147,14 @@ async def staff_list(
     users = await auth_service.get_users_by_ids(
         session=main, user_ids=[member.user_id for member in members]
     )
-    rows = [_staff(member, users.get(member.user_id)) for member in members]
+    allowed = await staff_scope.rosterable(session, user)
+    free = {member.id for member in members}
+    if allowed is not None:
+        free = set(await session.scalars(select(Staff.id).where(allowed)))
+    rows = [
+        _staff(member, users.get(member.user_id), can_roster=member.id in free)
+        for member in members
+    ]
     rows.sort(key=lambda row: (not row.active, (row.name or row.email or "").lower()))
     if condition is not None:
         # The boards need a name only; the rest is for who manages staff.

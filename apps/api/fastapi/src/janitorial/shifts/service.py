@@ -349,6 +349,16 @@ async def _check_assignment(
     await access.require_zone(session, user, zone_id)
 
 
+async def _check_member(session: AsyncSession, user: User, staff_id: UUID) -> None:
+    member = await session.get(Staff, staff_id)
+    if (
+        member is None
+        or not member.active
+        or not await staff_scope.may_roster(session, user, member)
+    ):
+        raise NotFoundError("Staff member not found")
+
+
 DOUBLE_BOOKED = "That person is already scheduled for this shift"
 WORK_BEGUN = (
     "Work on this shift has begun, so it cannot move to another shift."
@@ -361,13 +371,7 @@ async def create_assignment(
 ) -> schemas.JanitorialShiftAssignment:
     access.require_shifts(user)
     await _check_assignment(session, user, payload.shiftPatternId, payload.zoneId)
-    member = await session.get(Staff, payload.staffId)
-    if (
-        member is None
-        or not member.active
-        or not await staff_scope.may_roster(session, user, member)
-    ):
-        raise NotFoundError("Staff member not found")
+    await _check_member(session, user, payload.staffId)
     row = ShiftAssignment(
         work_date=payload.workDate,
         shift_pattern_id=payload.shiftPatternId,
@@ -432,6 +436,9 @@ async def update_assignment(
         await access.require_zone(session, user, payload.zoneId)
     if payload.status == "scheduled":
         await _check_assignment(session, user, payload.shiftPatternId, payload.zoneId)
+        if row.status == "cancelled":
+            # Bringing a shift back is a new shift for that person.
+            await _check_member(session, user, row.staff_id)
     changes = history.apply(
         row,
         {

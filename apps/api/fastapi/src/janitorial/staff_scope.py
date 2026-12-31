@@ -70,8 +70,21 @@ async def visible(session: AsyncSession, user: User) -> ColumnElement[bool] | No
     return _rostered_in(buildings)
 
 
+async def rosterable(session: AsyncSession, user: User) -> ColumnElement[bool] | None:
+    """Who this planner may give a new shift; ``None`` means everybody.
+
+    Narrower than ``visible``: an old shift keeps a name on the board, no more.
+    """
+    if sees_everybody(user):
+        return None
+    if not has_permission(current_user=user, permission_key="janitorial.shifts.manage"):
+        return Staff.id.in_([])
+    buildings = await access.building_scope(session, user) or set()
+    return _available_at(buildings, local_today())
+
+
 async def may_roster(session: AsyncSession, user: User, member: Staff) -> bool:
-    condition = await visible(session, user)
+    condition = await rosterable(session, user)
     if condition is None:
         return True
     return bool(

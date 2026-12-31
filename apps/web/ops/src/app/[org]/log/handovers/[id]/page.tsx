@@ -83,7 +83,7 @@ function HandoverRow({
     <li className="bg-card rounded-md border p-3">
       <p className="text-muted-foreground text-xs">{facts(item)}</p>
       <a
-        className="block py-1 text-sm break-words whitespace-pre-wrap underline underline-offset-2"
+        className="block py-1 text-sm whitespace-pre-wrap underline underline-offset-2 max-lg:min-h-11 max-lg:content-center"
         href={`${base}/log/entries/${encodeURIComponent(item.entry_id)}`}
       >
         {item.text}

@@ -248,8 +248,8 @@ export default async function FoundItemsPage({
   return (
     <ReportFrame
       load={(token) => loadItems(token, org, filters)}
-      module="public requests"
       org={org}
+      part="public requests"
       path={`/${org}/requests/found-items`}
       title="found items"
       what="The found items"

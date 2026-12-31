@@ -3,6 +3,7 @@
 import { checkSignIn } from "@barrelsgd/admin-kit/lib/session-lock";
 import type { FormEvent } from "react";
 import { useState } from "react";
+import { COMPACT_FIELD } from "@/components/controls";
 import { WriterField } from "@/components/writer";
 
 interface Choice {
@@ -23,9 +24,9 @@ interface QuickActionsProps {
 
 type Status = { good: boolean; text: string } | null;
 
-const FIELD = "bg-background w-full rounded-md border px-2 py-1.5 text-sm";
+const FIELD = `${COMPACT_FIELD} w-full`;
 const BUTTON =
-  "bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm font-medium disabled:opacity-60";
+  "bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm font-medium disabled:opacity-60 max-lg:min-h-11";
 
 /**
  * Two small forms on the Now view: add an ops log entry, report an incident.
@@ -104,7 +105,7 @@ export function QuickActions({
       <div className="grid gap-4 md:grid-cols-2">
         <form
           action={`${base}/log-entry`}
-          className="bg-card space-y-2 rounded-md border p-4"
+          className="bg-card min-w-0 space-y-2 rounded-md border p-4"
           method="post"
           onSubmit={(e) => submit(e, "log-entry", "Entry added.")}
         >
@@ -142,7 +143,7 @@ export function QuickActions({
         </form>
         <form
           action={`${base}/incident`}
-          className="bg-card space-y-2 rounded-md border p-4"
+          className="bg-card min-w-0 space-y-2 rounded-md border p-4"
           method="post"
           onSubmit={(e) => submit(e, "incident", "Incident opened.")}
         >
@@ -178,7 +179,7 @@ export function QuickActions({
             Location (optional)
             <input className={FIELD} maxLength={200} name="location" />
           </label>
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex items-center gap-2 text-sm max-lg:min-h-11">
             <input name="exercise" type="checkbox" value="true" />
             This is an exercise
           </label>

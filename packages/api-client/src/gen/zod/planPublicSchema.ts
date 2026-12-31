@@ -58,4 +58,8 @@ export const planPublicSchema = z.object({
    * Active
    */
   active: z.boolean(),
+  /**
+   * State Key
+   */
+  state_key: z.string().optional().default(""),
 });

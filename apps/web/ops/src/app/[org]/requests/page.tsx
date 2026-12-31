@@ -147,8 +147,8 @@ export default async function RequestsPage({
   return (
     <ReportFrame
       load={(token) => loadInbox(token, org, filters)}
-      module="public requests"
       org={org}
+      part="public requests"
       path={`/${org}/requests`}
       title="requests"
       what="The requests"

@@ -169,8 +169,8 @@ export default async function RequestSettingsPage({
   return (
     <ReportFrame
       load={(token) => loadSettings(token, org)}
-      module="public requests"
       org={org}
+      part="public requests"
       path={`/${org}/requests/settings`}
       title="request settings"
       what="The settings of the requests"

@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Shift handover" };
 
 const FIELD =
-  "bg-background block w-full min-h-11 rounded-md border px-2 py-1.5 text-base sm:text-sm";
+  "bg-background block w-full min-h-11 rounded-md border px-2 py-1.5 text-base lg:text-sm";
 const LINK =
   "hover:bg-muted inline-flex min-h-11 items-center rounded-md border px-3 text-sm";
 const BUTTON =
@@ -59,7 +59,7 @@ function Handovers({
       {handovers.map((h) => (
         <li className="bg-card rounded-md border p-3" key={h.id}>
           <a
-            className="inline-block py-1 font-medium underline underline-offset-2"
+            className="inline-block py-1 font-medium underline underline-offset-2 max-lg:min-h-11 max-lg:content-center"
             href={`${base}/log/handovers/${encodeURIComponent(h.id)}`}
           >
             {when(h.period_from)} to {when(h.period_to)}
@@ -160,7 +160,7 @@ function LogPicker({
       className="flex flex-wrap items-end gap-3"
       method="get"
     >
-      <label className="block text-sm">
+      <label className="block max-w-full min-w-0 text-sm">
         Log
         <select className={FIELD} defaultValue={list.logId ?? ""} name="log">
           {list.logs.map((l) => (
@@ -298,6 +298,7 @@ export default async function HandoverListPage({
           : "Shift handover"
       }
     >
+      <h1 className="text-2xl font-semibold">Shift handover</h1>
       <a className={LINK} href={`${base}/log`}>
         Back to the log
       </a>

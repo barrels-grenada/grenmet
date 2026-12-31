@@ -3,6 +3,8 @@ import { LINK } from "@/components/safety/parts";
 import { loadWork } from "@/lib/safety/load";
 import { lateWords } from "@/lib/safety/words";
 
+const OPEN_LINK = `${LINK} max-lg:min-h-11 max-lg:content-center`;
+
 /** Shown while the issues load; with scripts off it stays, so it must be useful alone. */
 export function SafetyCardWaiting({ org }: { org: string }) {
   return (
@@ -12,7 +14,7 @@ export function SafetyCardWaiting({ org }: { org: string }) {
     >
       <h2 className="font-semibold">Safety</h2>
       <p className="text-sm">
-        <a className={LINK} href={`/${encodeURIComponent(org)}/safety`}>
+        <a className={OPEN_LINK} href={`/${encodeURIComponent(org)}/safety`}>
           Open the safety issues
         </a>
       </p>
@@ -60,7 +62,7 @@ export async function SafetyCard({
       </h2>
       <NeedsMe base={`${base}/${programme.path}`} work={work} />
       <p className="text-sm">
-        <a className={LINK} href={base}>
+        <a className={OPEN_LINK} href={base}>
           Open the safety issues
         </a>
       </p>

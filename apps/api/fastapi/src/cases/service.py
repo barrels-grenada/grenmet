@@ -60,6 +60,7 @@ from .schemas import (
     CaseActionUpdate,
     CaseCreate,
     CaseOrder,
+    CaseOwnerCorrectionCreate,
     CaseRiskAssessmentCreate,
     CaseRiskFilter,
     CaseRiskGridUpdate,
@@ -327,6 +328,8 @@ class Viewer:
 #: What the routes that verify an action and that decide an investigation ask for.
 VERIFY_KEYS = frozenset({"cases.write", "actions.verify"})
 DECIDE_KEY = "investigation.approve"
+#: What changing an action asks for, its owner included.
+WRITE_KEY = "cases.write"
 
 
 @dataclass(frozen=True)
@@ -1020,6 +1023,76 @@ def _did_the_work(action: CaseAction, actor_id: uuid.UUID) -> bool:
     return actor_id == action.owner_user_id or str(actor_id) in set(action.doer_ids)
 
 
+def correctable_owners(action: CaseAction, viewer: Viewer) -> list[uuid.UUID]:
+    """Of whom ``correct_owner`` would let the viewer say now that it was a mistake."""
+    if (
+        action.status != CaseActionStatus.OPEN.value
+        or WRITE_KEY not in viewer.keys
+        or str(viewer.user_id) in transitions.involved(action)
+    ):
+        return []
+    passing = set(action.doer_ids) - set(action.worker_ids)
+    return [
+        uuid.UUID(user_id) for user_id in sorted(passing - {str(action.owner_user_id)})
+    ]
+
+
+async def correct_owner(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    programme: Programme,
+    case_id: str,
+    action_id: str,
+    actor: User,
+    payload: CaseOwnerCorrectionCreate,
+) -> CaseAction:
+    """Record that an earlier owner had the action by mistake, so they may verify it.
+    Whoever ever owned it or marked it done can't say so; where that leaves nobody who
+    changes cases, an administrator of the organisation, who holds every key, can.
+    It is never said of a person who worked on it."""
+    case = await get_case(
+        session,
+        organisation_id=organisation_id,
+        programme=programme,
+        case_id=case_id,
+        lock=True,
+    )
+    action = await _get_action(session, case, action_id, payload)
+    if str(actor.id) in transitions.involved(action):
+        raise CaseForbiddenError(
+            "Only somebody who never owned this action or marked it done can say that"
+        )
+    if action.status != CaseActionStatus.OPEN.value:
+        raise CaseConflictError(
+            "This action is marked done or verified: open it again first"
+        )
+    person = str(payload.user_id)
+    if payload.user_id == action.owner_user_id:
+        raise CaseConflictError(
+            "This person owns the action now: give it to somebody else first"
+        )
+    if person in action.worker_ids:
+        raise CaseConflictError(
+            "This person marked the action done or owned it when it was"
+        )
+    if person not in action.doer_ids:
+        raise CaseConflictError("This person is not an earlier owner of the action")
+    action.doer_ids = [doer for doer in action.doer_ids if doer != person]
+    action.owner_corrections = [
+        *action.owner_corrections,
+        {
+            "user_id": person,
+            "corrected_by": str(actor.id),
+            "corrected_at": utc_now().isoformat(),
+            "reason": _text(payload.reason, "Say why it was a mistake"),
+        },
+    ]
+    action.updated_at = _next_version(action.updated_at)
+    await session.flush()
+    return action
+
+
 def may_verify(action: CaseAction, viewer: Viewer) -> bool:
     """Whether ``change_action_status`` would let the viewer verify it now."""
     return (
@@ -1094,6 +1167,9 @@ async def actor_names(
             people.add(action.done_by)
         if action.verified_by:
             people.add(action.verified_by)
+        people.update(uuid.UUID(doer) for doer in action.doer_ids)
+        for said in action.owner_corrections:
+            people |= {uuid.UUID(said["user_id"]), uuid.UUID(said["corrected_by"])}
     if investigation:
         row = investigation.investigation
         people.update(

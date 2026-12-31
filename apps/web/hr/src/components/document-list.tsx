@@ -6,6 +6,7 @@ import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import type { Route } from "next";
 import Link from "next/link";
+import { DoneMessage } from "@/components/done-message";
 import { ExpiryBadge } from "@/components/expiry-badge";
 import { PageLinks } from "@/components/page-links";
 import { SELECT_CLASS } from "@/components/setup-field";
@@ -85,7 +86,7 @@ export function DocumentList({
   const filtered = Boolean(archived || category || expiry);
   return (
     <section aria-labelledby="documents-heading" className="space-y-4">
-      {done ? <p role="status">{done}</p> : null}
+      {done ? <DoneMessage>{done}</DoneMessage> : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold" id="documents-heading">
           Documents on file

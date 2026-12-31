@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
-import { UploadDocumentScreen } from "@/components/document-screens";
+import {
+  openDocuments,
+  uploadDocumentScreen,
+} from "@/components/document-screens";
+import { OrganisationPage } from "@/components/organisation-page";
 
 export const metadata: Metadata = { title: "Upload a document" };
 
@@ -12,5 +16,13 @@ export default async function UploadStaffDocumentPage({
   params: Promise<{ orgSlug: string; userId: string }>;
 }) {
   const { orgSlug, userId } = await params;
-  return UploadDocumentScreen({ orgSlug, userId });
+  const gate = await openDocuments(orgSlug, userId, "/new");
+  if (!gate.ready) {
+    return gate.page;
+  }
+  return (
+    <OrganisationPage account={gate.account}>
+      {await uploadDocumentScreen(gate, userId)}
+    </OrganisationPage>
+  );
 }

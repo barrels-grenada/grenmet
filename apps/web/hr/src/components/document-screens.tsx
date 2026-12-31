@@ -8,7 +8,6 @@ import type { DocumentSearch } from "@/components/document-list";
 import { DocumentList, readDocumentSearch } from "@/components/document-list";
 import type { MyScreenGate } from "@/components/my-screen";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
-import { OrganisationPage } from "@/components/organisation-page";
 import { BackLink } from "@/components/setup-screen";
 import { documentsPath } from "@/lib/document-shared";
 import {
@@ -19,19 +18,18 @@ import {
 import { isUuid } from "@/lib/page-query";
 
 /**
- * The three screens of one person's documents, for the person (`userId` null, under
+ * The content of the three screens of one person's documents, for the person (`userId` null, under
  * `/me/documents`) and for HR and supervisors (under `/documents/<userId>`). The API
  * decides whose documents, which kinds and which changes; a foreign id answers like
- * a missing one.
+ * a missing one. Each page opens the gate and draws `OrganisationPage` itself.
  */
-interface ScreenProps {
-  orgSlug: string;
-  userId: string | null;
-}
-
 type OpenGate = Extract<MyScreenGate, { ready: true }>;
 
-function openDocuments({ orgSlug, userId }: ScreenProps, rest = "") {
+export function openDocuments(
+  orgSlug: string,
+  userId: string | null,
+  rest = ""
+) {
   return openMyScreen(orgSlug, `${documentsPath("", userId).slice(2)}${rest}`);
 }
 
@@ -45,14 +43,14 @@ function Screen({
   title: string;
 }) {
   return (
-    <OrganisationPage account={gate.account}>
+    <>
       <MyScreenHeader
         count={gate.organisations.length}
         organisationName={gate.organisation.name}
         title={title}
       />
       {children}
-    </OrganisationPage>
+    </>
   );
 }
 
@@ -74,15 +72,11 @@ function NotThere() {
   );
 }
 
-export async function DocumentsScreen({
-  search,
-  ...props
-}: ScreenProps & { search: DocumentSearch }) {
-  const { userId } = props;
-  const gate = await openDocuments(props);
-  if (!gate.ready) {
-    return gate.page;
-  }
+export async function documentsScreen(
+  gate: OpenGate,
+  userId: string | null,
+  search: DocumentSearch
+) {
   const { accessToken, organisation } = gate;
   const filters = readDocumentSearch(search);
   const known = userId === null || isUuid(userId);
@@ -114,12 +108,10 @@ export async function DocumentsScreen({
   );
 }
 
-export async function UploadDocumentScreen(props: ScreenProps) {
-  const { userId } = props;
-  const gate = await openDocuments(props, "/new");
-  if (!gate.ready) {
-    return gate.page;
-  }
+export async function uploadDocumentScreen(
+  gate: OpenGate,
+  userId: string | null
+) {
   const { accessToken, organisation } = gate;
   // The list also says whether the person may add to it.
   const [load, name] = await Promise.all([
@@ -158,15 +150,11 @@ export async function UploadDocumentScreen(props: ScreenProps) {
   );
 }
 
-export async function EditDocumentScreen({
-  documentId,
-  ...props
-}: ScreenProps & { documentId: string }) {
-  const { userId } = props;
-  const gate = await openDocuments(props, `/${documentId}`);
-  if (!gate.ready) {
-    return gate.page;
-  }
+export async function editDocumentScreen(
+  gate: OpenGate,
+  userId: string | null,
+  documentId: string
+) {
   const { accessToken, account, organisation } = gate;
   const load = isUuid(documentId)
     ? await loadDocument(accessToken, documentId)

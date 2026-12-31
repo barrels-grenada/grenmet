@@ -2,6 +2,7 @@ import type { TimesheetPublic } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
+import { DoneMessage } from "@/components/done-message";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import {
   NotGrantedOrganisation,
@@ -94,7 +95,7 @@ export default async function MyTimesheetsPage({
           </Link>
         </div>
       </MyScreenHeader>
-      {done ? <p role="status">{done}</p> : null}
+      {done ? <DoneMessage>{done}</DoneMessage> : null}
       {load.ok ? (
         <Timesheets
           count={load.list.count}

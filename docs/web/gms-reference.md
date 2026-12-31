@@ -22,7 +22,8 @@ host-only cookie `WEATHER_SESSION_COOKIE_NAME`, secret `WEATHER_SSO_CLIENT_SECRE
 Routes: `src/app/auth/{start,callback,me,logout}`, `src/lib/auth-config.ts`. The form reads
 `/auth/me` in the browser (the page stays static), locks name and email to the
 account, and `POST /api/data-request` forwards to `POST /contact/me/data-requests`
-with the account's token. Above the form stands who is signed in, with Sign out
+with the account's token. It sends the account it shows along: 409, with the request left
+in place, when another one is signed in now. Above the form stands who is signed in, with Sign out
 (`POST /auth/logout`: this device, with all that was opened on it, ADR-0086).
 An untouched request signs out immediately. If the person has entered text, dates
 or choices, the form asks whether to sign out and lose the request or keep writing.

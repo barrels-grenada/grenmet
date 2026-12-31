@@ -70,7 +70,7 @@ beforeEach(() => {
   readSessionCookie.mockReset().mockResolvedValue("session-secret");
   exchangeSessionForAccessToken
     .mockReset()
-    .mockResolvedValue({ access_token: "access-1" });
+    .mockResolvedValue({ access_token: "access-1", user: { id: "ada" } });
 });
 
 describe("POST /api/data-request", () => {
@@ -122,6 +122,27 @@ describe("POST /api/data-request", () => {
     );
     expect(call.body).not.toHaveProperty("name");
     expect(call.body).not.toHaveProperty("email");
+  });
+
+  it("sends a request from a form that shows the signed-in account", async () => {
+    contactSendMyDataRequest.mockReturnValue({
+      unwrap: () => Promise.resolve({ ok: true }),
+    });
+    const response = await POST(request({ ...valid, account: "ada" }));
+    expect(response.status).toBe(202);
+    const call = contactSendMyDataRequest.mock.calls[0]?.[0] as {
+      body: Record<string, unknown>;
+    };
+    expect(call.body).not.toHaveProperty("account");
+  });
+
+  it("answers 409 for a form that shows another account, and sends nothing", async () => {
+    const response = await POST(request({ ...valid, account: "grace" }));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      error: expect.stringContaining("Nothing was sent"),
+    });
+    expect(contactSendMyDataRequest).not.toHaveBeenCalled();
   });
 
   it("answers 403 for a cross-origin request, and calls nothing", async () => {

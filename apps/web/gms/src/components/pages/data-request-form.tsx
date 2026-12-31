@@ -274,7 +274,7 @@ function DataRequestFields({
       const res = await fetch("/api/data-request", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(parsed.data),
+        body: JSON.stringify({ ...parsed.data, account: account.id }),
       });
       if (res.status === 401) {
         // The session ended while the form was open: back to the sign-in step.

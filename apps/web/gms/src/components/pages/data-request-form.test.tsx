@@ -196,10 +196,30 @@ describe("DataRequestForm", () => {
     const sent = JSON.parse(String(init.body)) as Record<string, unknown>;
     expect(sent.parameters).toEqual(["rainfall"]);
     expect(sent.consent).toBe(true);
+    expect(sent.account).toBe("ada");
     expect(sent).not.toHaveProperty("name");
     expect(sent).not.toHaveProperty("email");
     expect(await screen.findByRole("status")).toHaveTextContent(
       "We have received your request"
+    );
+  });
+
+  it("keeps what was written when another account is signed in now", async () => {
+    const other = vi
+      .fn()
+      .mockResolvedValue(
+        Response.json({ error: "Nothing was sent." }, { status: 409 })
+      );
+    await renderSignedIn(other);
+    const user = userEvent.setup();
+    await fillValidForm(user);
+    await user.click(screen.getByLabelText(CONSENT_LABEL));
+    await user.click(screen.getByRole("button", { name: "Send request" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Nothing was sent."
+    );
+    expect(screen.getByLabelText("Purpose of the request")).toHaveValue(
+      "Rainfall trends for a flood study."
     );
   });
 

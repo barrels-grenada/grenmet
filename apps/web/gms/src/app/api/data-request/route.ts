@@ -22,6 +22,10 @@ const MAX_BODY_BYTES = 32 * 1024;
 
 const SIGN_IN_REQUIRED = "Sign in with your Barrels account to request data.";
 
+/** The form shows this beside what the person wrote, so nothing they typed is lost. */
+const OTHER_ACCOUNT =
+  "Nothing was sent: another account is signed in here now. Copy what you want to keep, then reload the page to see whose.";
+
 function signInRequired() {
   return NextResponse.json(
     { ok: false, error: SIGN_IN_REQUIRED, signInRequired: true },
@@ -29,19 +33,22 @@ function signInRequired() {
   );
 }
 
-/** The signed-in person's access token, or null when there is no live session. */
-async function readAccessToken(): Promise<string | null> {
+/** The signed-in person's id and access token, or null when there is no live session. */
+async function readSignedIn(): Promise<{
+  accessToken: string;
+  account: string;
+} | null> {
   const config = getAuthConfig();
   const sessionToken = await readSessionCookie(config);
   if (!sessionToken) {
     return null;
   }
   try {
-    const { access_token } = await exchangeSessionForAccessToken(
+    const { access_token, user } = await exchangeSessionForAccessToken(
       config,
       sessionToken
     );
-    return access_token;
+    return { accessToken: access_token, account: user.id };
   } catch (error) {
     if (
       isAuthApiError(error) &&
@@ -53,9 +60,17 @@ async function readAccessToken(): Promise<string | null> {
   }
 }
 
+/** The account the form was drawn for; null for a page from before it was sent along. */
+function accountOfForm(body: unknown): string | null {
+  const account =
+    typeof body === "object" && body && "account" in body ? body.account : null;
+  return typeof account === "string" && account ? account : null;
+}
+
 /**
  * Climate data request endpoint. Needs a Barrels account (#4067): the name and
- * email come from the account on the server, not from the form. Validates the
+ * email come from the account on the server, not from the form. The form only says
+ * which account it showed: 409 when another one is signed in now. Validates the
  * body and forwards it to FastAPI's `me`-zone route, which stores it,
  * rate-limits, emails the GMS inbox and confirms to the requester.
  */
@@ -64,9 +79,9 @@ export async function POST(request: Request) {
   if (!isSameOrigin(request.headers)) {
     return new NextResponse("Forbidden", { status: 403 });
   }
-  let accessToken: string | null;
+  let signedIn: Awaited<ReturnType<typeof readSignedIn>>;
   try {
-    accessToken = await readAccessToken();
+    signedIn = await readSignedIn();
   } catch (error) {
     reportError(error, "gms-data-request-session");
     return NextResponse.json(
@@ -77,7 +92,7 @@ export async function POST(request: Request) {
       { status: 502 }
     );
   }
-  if (!accessToken) {
+  if (!signedIn) {
     return signInRequired();
   }
 
@@ -86,6 +101,13 @@ export async function POST(request: Request) {
     return read.response;
   }
   const body = read.body;
+  const shown = accountOfForm(body);
+  if (shown && shown !== signedIn.account) {
+    return NextResponse.json(
+      { ok: false, error: OTHER_ACCOUNT },
+      { status: 409 }
+    );
+  }
   const parsed = dataRequestSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
@@ -106,7 +128,7 @@ export async function POST(request: Request) {
             env.TRUSTED_WEB_SECRET,
             env.VISITOR_IP_PROXY_HOPS
           ),
-          Authorization: `Bearer ${accessToken}`,
+          Authorization: `Bearer ${signedIn.accessToken}`,
         },
       }),
       body: {

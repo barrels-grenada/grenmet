@@ -36,6 +36,17 @@ export default async function JanitorStaffPage() {
     access.canManageScope ? getJanitorialCatalogue() : Promise.resolve(null),
   ]);
 
+  // Older directories return everybody. Only the scoped response marks
+  // roster eligibility, and shift planners can also see unassigned people.
+  const shiftsOnly =
+    !(access.canManageStaff || access.canManageShifts) &&
+    access.buildingIds !== null &&
+    access.buildingIds.length > 0 &&
+    people.staff.length > 0 &&
+    people.staff.every(
+      (member) => "canRoster" in member && member.canRoster === false
+    );
+
   return (
     <div className="space-y-6">
       <JanitorHeader
@@ -59,6 +70,7 @@ export default async function JanitorStaffPage() {
             access.buildingIds === null ||
             access.buildingIds.length > 0
           }
+          shiftsOnly={shiftsOnly}
           staff={people.staff}
         />
       </SecurityUrlProvider>

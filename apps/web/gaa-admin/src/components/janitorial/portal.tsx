@@ -61,6 +61,8 @@ export function JanitorHeader({
   );
 }
 
+export const NOTHING_TO_SHOW = "Nothing to show for your buildings.";
+
 const SITE_NAMES: Record<SiteCode, string> = {
   GND: "MBIA",
   CRU: "Lauriston",

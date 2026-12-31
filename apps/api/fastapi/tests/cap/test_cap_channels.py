@@ -53,7 +53,7 @@ from src.storage.service import storage_service
 from src.subscriptions import list_hooks
 from src.subscriptions.models import ListSubscription, SubscriptionStatus
 from src.utils.datetime import utc_now
-from tests.cap.parts import add_part, message, now_and_later, refer
+from tests.cap.parts import add_part, cancel_of_two, message, now_and_later, refer
 from tests.cap.test_cap_lineage import (
     cancel_message_for,
     publish_new,
@@ -699,6 +699,61 @@ async def test_a_late_cancellation_names_what_was_in_effect_when_it_was_cancelle
     whole = "The warning is cancelled for all its areas."
     assert mail.props["otherParts"] == whole
     assert json.loads(sent[0]["data"])["body"] == f"Cancelled. North. {whole}"
+
+
+@pytest.mark.usefixtures("push_on")
+async def test_a_cancellation_of_two_warnings_names_both(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cancel = await cancel_of_two(db_async)
+    identifier = cancel.identifier
+    await _browser(db_async, "ok")
+    await _subscriber(db_async)
+    sent = _fake_webpush(monkeypatch, {})
+
+    await _run(db_async, cancel, "publish.push")
+    await _run(db_async, cancel, "publish.email")
+
+    (mail,) = await _mails(db_async, identifier)
+    both = "Severe rain in the South; Moderate rain in the North"
+    assert mail.subject == f"2 weather alerts cancelled: {both}"
+    assert mail.props["headline"] == both
+    # The strongest in the first line, each other one with its own area.
+    assert (mail.props["event"], mail.props["areas"]) == ("Heavy rain", "South")
+    assert mail.props["otherParts"] == "Also cancelled: Heavy rain for North."
+    assert mail.props["reason"] == "Issued in error"
+    # Neither page tells both; the list of past warnings does.
+    assert mail.props["alertLink"].endswith("/alerts/past")
+    pushed = json.loads(sent[0]["data"])
+    assert pushed["title"] == "2 weather alerts cancelled"
+    assert pushed["body"] == "Heavy rain for South; Heavy rain for North"
+    assert pushed["url"] == mail.props["alertLink"]
+    assert "East" not in str(mail.props) + str(pushed)
+
+
+@pytest.mark.usefixtures("push_on")
+async def test_a_browser_alert_too_small_for_every_area_still_names_every_hazard(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cancel = await message(db_async, CapMessageType.CANCEL, note="Issued in error")
+    for sequence in range(3):
+        warning = await message(db_async)
+        area = f"Area {sequence} " + "with a long name " * 5
+        await add_part(db_async, warning, area, CapSeverity.SEVERE, -1, 6)
+        await refer(db_async, cancel, warning, hours_ago=0, sequence=sequence)
+        info = await db_async.scalar(
+            select(CapInfo).where(CapInfo.alert_id == warning.id)
+        )
+        assert info is not None
+        info.event = f"Hazard {sequence}"
+        await db_async.commit()
+    await _browser(db_async, "ok")
+    sent = _fake_webpush(monkeypatch, {})
+
+    await _run(db_async, cancel, "publish.push")
+
+    body = json.loads(sent[0]["data"])["body"]
+    assert body == "Hazard 0; Hazard 1; Hazard 2"
 
 
 NOT_PUBLIC = [

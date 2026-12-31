@@ -25,7 +25,7 @@ from src.cap.models import (
     CapMessageType,
     CapStatus,
 )
-from src.cap.picture import Standing
+from src.cap.picture import Standing, summarise
 from src.cap.publish import pictures, publishers
 from src.cap.publish.dispatch import dispatch_job
 from src.cap.schemas import (
@@ -38,6 +38,7 @@ from src.database import async_session_factory
 from src.exceptions import AppException
 from src.storage.service import StorageNotConfiguredError, storage_service
 from src.utils.datetime import utc_now
+from tests.cap.parts import cancel_of_two
 from tests.factories import assign_role, make_role_with_permission, make_user
 
 from .test_cap_state_machine import (
@@ -752,3 +753,23 @@ async def test_stale_check_goes_on_after_an_error_on_one_warning(
 
     assert await pictures.queue_stale_pictures(session=db_async) == 2
     assert len(calls) == 2
+
+
+async def test_the_pictures_of_a_cancel_show_every_warning_it_ended(
+    db_async: AsyncSession, both: list[dict[str, Any]]
+) -> None:
+    cancel = await cancel_of_two(db_async)
+    for kind in ("publish.social_image", "publish.static_map"):
+        job = CapJobEvent(
+            alert_id=cancel.id, kind=kind, payload={"alert_id": str(cancel.id)}
+        )
+        db_async.add(job)
+        await db_async.commit()
+        assert (await _run(db_async, job)).status == CapJobStatus.SUCCEEDED
+
+    card, area_map = both
+    said = summarise(card["parts"], "Cancel", now=utc_now())
+    assert said.headline == "Severe rain in the South; Moderate rain in the North"
+    assert sorted(said.areas) == ["North", "South"]
+    names = [area.area_desc for block in area_map["blocks"] for area in block.areas]
+    assert sorted(names) == ["North", "South"]

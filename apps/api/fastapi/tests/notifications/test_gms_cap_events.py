@@ -24,7 +24,7 @@ from src.hazard_library.cap_codes import CapSeverity
 from src.notifications import gms
 from src.notifications.models import Notification, NotificationSetting
 from src.utils.datetime import utc_now
-from tests.cap.parts import add_part, message, now_and_later, refer
+from tests.cap.parts import add_part, cancel_of_two, message, now_and_later, refer
 from tests.cap.test_cap_state_machine import _VALID_PAYLOAD_DICT
 from tests.factories import (
     assign_role,
@@ -315,3 +315,19 @@ async def test_tell_reaches_configured_roles_when_no_recipient_is_found(
 
     assert told == 1
     assert len(await _inbox(db_async, holder, gms.FORECAST_OVERDUE)) == 1
+
+
+async def test_staff_hear_every_warning_that_one_cancel_ended(
+    db_async: AsyncSession,
+) -> None:
+    author = await make_user(db_async, superuser=True)
+    staff = await _gms_staff(db_async)
+    cancel = await cancel_of_two(db_async)
+
+    await notify_warning_changed(session=db_async, alert=cancel, actor=author)
+
+    (told,) = await _inbox(db_async, staff, gms.WARNING_CHANGED)
+    assert told.title == (
+        "Warning cancelled: Severe rain in the South; Moderate rain in the North"
+    )
+    assert "Also cancelled: Heavy rain for North." in told.body

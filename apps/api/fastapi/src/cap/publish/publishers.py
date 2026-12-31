@@ -51,7 +51,11 @@ from src.cap.models import (
 )
 from src.cap.pdf import render_warning_pdf
 from src.cap.picture import Part, Standing
-from src.cap.publish.content import cancelled_warning, cancelled_warnings
+from src.cap.publish.content import (
+    cancelled_warnings,
+    joined_headlines,
+    withdrawn_by,
+)
 from src.cap.publish.in_force import stop_if_withdrawn
 from src.cap.publish.pictures import state_of
 from src.db_io import end_transaction
@@ -562,7 +566,7 @@ _PICTURED = frozenset(
 async def _picture_source(
     *, session: AsyncSession, alert: CapAlert
 ) -> tuple[list[CapInfo], list[CapArea]]:
-    """The blocks to draw; a Cancel without any borrows the cancelled warning's."""
+    """The blocks to draw; a Cancel without any borrows those of what it ended."""
 
     async def blocks(alert_id: uuid.UUID) -> list[CapInfo]:
         result = await session.scalars(
@@ -573,11 +577,13 @@ async def _picture_source(
         return list(result.all())
 
     infos = await blocks(alert.id)
-    source = alert.id
-    if not infos and (warning := await cancelled_warning(session, alert)):
-        source = warning.id
-        infos = await blocks(source)
-    return infos, await _alert_areas(session=session, alert_id=source)
+    if infos:
+        return infos, await _alert_areas(session=session, alert_id=alert.id)
+    areas: list[CapArea] = []
+    for warning in await cancelled_warnings(session, alert):
+        infos += await blocks(warning.id)
+        areas += await _alert_areas(session=session, alert_id=warning.id)
+    return infos, areas
 
 
 async def _not_drawn(
@@ -654,13 +660,20 @@ async def publish_social_image(
         # The card is decoration built from the info blocks; with none there is
         # nothing to draw, so skip rather than retry and report a failure.
         return {"skipped": True, "reason": "no info block", "kind": job.kind}
+    # The card has room for one headline, so it is that of all the warnings together.
+    ended = (
+        await withdrawn_by(session, alert)
+        if len({info.alert_id for info in infos}) > 1
+        else []
+    )
+    together = joined_headlines(ended)
     names: dict[uuid.UUID, list[str]] = {}
     for area in areas:
         names.setdefault(area.info_id, []).append(area.area_desc)
     parts = [
         Part(
             severity=info.severity.value,
-            headline=info.headline,
+            headline=together or info.headline,
             areas=tuple(names.get(info.id, ())),
             expires=info.expires,
             all_clear="AllClear" in (info.response_types or ()),

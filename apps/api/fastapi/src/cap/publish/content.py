@@ -14,12 +14,14 @@ from sqlalchemy.orm import selectinload
 
 from src.cap.common import _as_naive
 from src.cap.leading import (
+    ALL_AREAS_CANCELLED,
     has_ended,
     has_started,
     is_all_clear,
     note_on_other_parts,
     part_to_tell,
     part_withdrawn,
+    strongest_first,
 )
 from src.cap.models import (
     CapAlert,
@@ -37,6 +39,8 @@ from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA
 
 _GRENADA = GRENADA
+
+EVERY_AREA_CANCELLED = "Each of these warnings is cancelled for all its areas."
 
 _LABELS = {
     CapMessageType.ALERT: "Weather alert",
@@ -71,6 +75,26 @@ class AlertContent:
     reason: str | None
     alert_link: str
     cap_link: str
+    # Hazard and areas of each warning, only for a Cancel that ended more than one.
+    ended_warnings: tuple[str, ...] = ()
+    ended_events: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class Withdrawn:
+    """A warning that a Cancel ended, told by the part that warned at that moment."""
+
+    warning: CapAlert
+    infos: list[CapInfo]
+    info: CapInfo
+    # The moment of the Cancel: a job can run late, and what the warning says by then
+    # is not what was cancelled.
+    at: datetime
+
+    @property
+    def hazard(self) -> str:
+        areas = _area_names(self.info)
+        return f"{self.info.event} for {areas}" if areas else self.info.event
 
 
 def format_time(value: datetime | None) -> str | None:
@@ -83,6 +107,10 @@ def format_time(value: datetime | None) -> str | None:
 
 def alert_link(identifier: str) -> str:
     return f"{site_url(CAP_ALERTS_LIST_KEY)}/alerts/{quote(identifier, safe='')}"
+
+
+def past_warnings_link() -> str:
+    return f"{site_url(CAP_ALERTS_LIST_KEY)}/alerts/past"
 
 
 def cap_link(identifier: str) -> str:
@@ -153,6 +181,38 @@ async def cancelled_warnings(session: AsyncSession, alert: CapAlert) -> list[Cap
     return list(dict.fromkeys(found.all())) or ([first] if first else [])
 
 
+async def withdrawn_by(session: AsyncSession, alert: CapAlert) -> list[Withdrawn]:
+    """What a Cancel without a text tells: every warning it ended, the strongest first."""
+    told: dict[uuid.UUID, Withdrawn] = {}
+    for warning in await cancelled_warnings(session, alert):
+        at = _as_naive(warning.expired_at or alert.sent)
+        infos = await infos_of(session, warning.id)
+        if info := part_withdrawn(infos, at):
+            told[info.id] = Withdrawn(warning, infos, info, at)
+    return [told[info.id] for info in strongest_first(w.info for w in told.values())]
+
+
+def joined_headlines(ended: list[Withdrawn]) -> str:
+    return "; ".join(dict.fromkeys(one.info.headline for one in ended))
+
+
+def note_on_ended(ended: list[Withdrawn]) -> str | None:
+    """What a text about the first warning says of its other parts and of the others."""
+    others = [f"Also cancelled: {one.hazard}." for one in ended[1:]]
+    notes = (
+        note_on_other_parts(one.infos, one.info, one.at, cancelled=True)
+        for one in ended
+    )
+    if any(notes):
+        others.append(EVERY_AREA_CANCELLED if len(ended) > 1 else ALL_AREAS_CANCELLED)
+    return " ".join(others) or None
+
+
+def _area_names(info: CapInfo) -> str:
+    areas = sorted(info.areas, key=lambda area: area.sequence)
+    return "; ".join(area.area_desc for area in areas)
+
+
 def _advice(alert: CapAlert, info: CapInfo, now: datetime, *, ended: bool) -> str:
     """An email can go out late, so advice that is over is told as past: by its time, or
     because the desk ended the message. A Cancel gives no other times, so its advice
@@ -178,23 +238,22 @@ async def load_content(
     its own is sent with that text, and its link opens its own page. A Cancel without one
     borrows the headline, hazard and areas of what it ended, as at the moment of the
     Cancel, never the instructions; its link opens the page of that warning, which says
-    that it was cancelled and why.
+    that it was cancelled and why. When it ended more than one warning, it names them
+    all, and links to the list of past warnings.
     """
     cancelled = alert.msg_type == CapMessageType.CANCEL
     now = utc_now()
     infos = await infos_of(session, alert.id)
     info = part_to_tell(infos, now)
-    page = alert.identifier
-    warning = None if infos else await cancelled_warning(session, alert)
-    if warning is not None:
-        page = warning.identifier
-        # A job can run late: what the warning says by then is not what was cancelled.
-        now = _as_naive(warning.expired_at or alert.sent)
-        infos = await infos_of(session, warning.id)
-        info = part_withdrawn(infos, now)
+    link = alert_link(alert.identifier)
+    ended_here = [] if infos else await withdrawn_by(session, alert)
+    if ended_here:
+        first = ended_here[0]
+        infos, info, now = first.infos, first.info, first.at
+        link = alert_link(first.warning.identifier)
     if info is None:
         return None
-    areas = sorted(info.areas, key=lambda area: area.sequence)
+    several = len(ended_here) > 1
     later = not cancelled and not has_started(info, now)
     # Over by its time, or cancelled, expired or replaced by the desk.
     ended = has_ended(info, now) or alert.lifecycle_state in (
@@ -204,24 +263,32 @@ async def load_content(
     return AlertContent(
         identifier=alert.identifier,
         msg_type=alert.msg_type.value,
-        label=_LABELS.get(alert.msg_type, "Weather alert"),
-        headline=info.headline,
+        label=(
+            f"{len(ended_here)} weather alerts cancelled"
+            if several
+            else _LABELS.get(alert.msg_type, "Weather alert")
+        ),
+        headline=joined_headlines(ended_here) if several else info.headline,
         event=info.event,
         # Whatever severity it was written with, an All Clear warns of nothing.
         severity="All clear" if is_all_clear(info) else info.severity.value,
         urgency=info.urgency.value,
         certainty=info.certainty.value,
-        areas="; ".join(area.area_desc for area in areas),
+        areas=_area_names(info),
         effective=None if cancelled else format_time(info.effective or alert.sent),
         starts_later=format_time(info.effective) if later else None,
         expires=None if cancelled else format_time(info.expires),
         ended=ended,
-        other_parts=note_on_other_parts(infos, info, now, cancelled=cancelled),
-        instruction=None if warning else info.instruction,
+        other_parts=note_on_ended(ended_here)
+        if ended_here
+        else note_on_other_parts(infos, info, now, cancelled=cancelled),
+        instruction=None if ended_here else info.instruction,
         advice=_advice(alert, info, now, ended=ended),
         reason=alert.note if cancelled else None,
-        alert_link=alert_link(page),
+        alert_link=past_warnings_link() if several else link,
         cap_link=cap_link(alert.identifier),
+        ended_warnings=tuple(one.hazard for one in ended_here) if several else (),
+        ended_events=tuple(one.info.event for one in ended_here) if several else (),
     )
 
 

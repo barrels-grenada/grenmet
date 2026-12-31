@@ -45,7 +45,24 @@ logger = logging.getLogger(__name__)
 _BODY_LIMIT = 140
 
 
+def _several(content: AlertContent) -> dict[str, str]:
+    """A Cancel that ended several warnings: every hazard, with its areas if they fit."""
+    body = "; ".join(content.ended_warnings)
+    if len(body) > _BODY_LIMIT:
+        body = "; ".join(dict.fromkeys(content.ended_events))
+    if len(body) > _BODY_LIMIT:
+        body = f"{body[: _BODY_LIMIT - 1]}…"
+    return {
+        "title": content.label,
+        "body": body,
+        "url": content.alert_link,
+        "tag": content.identifier[:100],
+    }
+
+
 def build_payload(content: AlertContent) -> dict[str, str]:
+    if content.ended_warnings:
+        return _several(content)
     if content.msg_type == "Cancel":
         detail = f"Cancelled. {content.areas}".strip()
     elif content.ended:

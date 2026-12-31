@@ -106,8 +106,12 @@ export async function logoutSession(
   });
 }
 
-/** The API knows no open session by this secret: there is nothing left to end. */
-const ALREADY_ENDED = new Set([401, 404, 422]);
+/**
+ * The cookie holds nothing that can be a session secret. The API answers 200 for a session
+ * that has ended or that it does not know, so any other status, a 404 from the proxy during
+ * a deploy included, means that nobody confirmed the sign-out.
+ */
+const NO_SESSION_SECRET = 422;
 const QUICK_FAILURE_MS = 2000;
 
 export type SignOutOfBrowser =
@@ -132,7 +136,7 @@ export async function signOutOfBrowser(
     });
     return { ended: true };
   } catch (error) {
-    if (isAuthApiError(error) && ALREADY_ENDED.has(error.status)) {
+    if (isAuthApiError(error) && error.status === NO_SESSION_SECRET) {
       return { ended: true };
     }
     return { ended: false, error };

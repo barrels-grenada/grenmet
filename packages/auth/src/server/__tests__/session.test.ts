@@ -55,11 +55,17 @@ describe("signOutOfBrowser", () => {
     expect(authApiFetch).toHaveBeenCalledTimes(1);
   });
 
-  it.each([401, 404, 422])(
-    "counts a session that the API no longer knows (%i) as ended",
+  it("counts a cookie that cannot hold a session as ended", async () => {
+    authApiFetch.mockRejectedValue(new AuthApiError(422, "No session"));
+    expect(await signOutOfBrowser(config, "secret")).toEqual({ ended: true });
+  });
+
+  it.each([401, 404])(
+    "does not take %i for a sign-out: the API itself never answers that",
     async (status) => {
-      authApiFetch.mockRejectedValue(new AuthApiError(status, "No session"));
-      expect(await signOutOfBrowser(config, "secret")).toEqual({ ended: true });
+      authApiFetch.mockRejectedValue(new AuthApiError(status, "No answer"));
+      const result = await signOutOfBrowser(config, "secret");
+      expect(result.ended).toBe(false);
     }
   );
 });

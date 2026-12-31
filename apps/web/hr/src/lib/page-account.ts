@@ -10,6 +10,9 @@ const OUT_OF_DATE: PageRefusal = `${NOT_DONE}this page is out of date. Write dow
 /** The page was locked, or the sign-in ended, as the form was sent. */
 export const NOT_SIGNED_IN: PageRefusal = `${NOT_DONE}the page was locked or your sign-in ended. What you typed is still here. Unlock the page, or sign in again in a new tab, then try again.`;
 
+/** The sign-in could not be checked at all, as when the server is away for a moment. */
+export const NOT_CHECKED: PageRefusal = `${NOT_DONE}we could not reach Barrels just now. What you typed is still here. Try again in a moment.`;
+
 /**
  * Why a change from this form may not go on, or null when it may. `signedIn` comes
  * from the same session exchange as the token that the change would use.

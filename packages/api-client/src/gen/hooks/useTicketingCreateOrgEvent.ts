@@ -60,7 +60,7 @@ export function ticketingCreateOrgEventMutationOptions<TContext = unknown>(
 /**
  * `POST /api/v1/ticketing/org/events`
  * @description Creates an open event owned by the organisation named in X-Barrels-Organisation (never taken from the body). The close time must be in the future and not before the event date. Needs ticketing.events.manage.
- * @summary Create a Printix event for my organisation
+ * @summary Create a Scanner event for my organisation
  */
 export function useTicketingCreateOrgEvent<TContext>(
   options: {

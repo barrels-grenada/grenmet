@@ -10,6 +10,14 @@ import { stockMovementPublicSchema } from "./stockMovementPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
+ * Idempotency-Key
+ * Client-chosen key that makes a retried request safe.
+ */
+export const storesCreateStockMovementHeaderIdempotencyKeySchema = z
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
+
+/**
  * StockMovementPublic
  */
 export const storesCreateStockMovementStatus201Schema =
@@ -69,3 +77,7 @@ export const storesCreateStockMovementErrorSchema = z.union([
  * RECEIPT adds ``quantity``; ISSUE removes it; ADJUSTMENT sets the counted level.
  */
 export const storesCreateStockMovementBodySchema = stockMovementCreateSchema;
+
+export const storesCreateStockMovementHeadersSchema = z.object({
+  "Idempotency-Key": storesCreateStockMovementHeaderIdempotencyKeySchema,
+});

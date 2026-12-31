@@ -29,6 +29,7 @@ export type ClockPunchPendingPublic = {
   reviewed_by_user_id?: string | null;
   reviewed_at?: string | null;
   review_note?: string | null;
+  organisation_id?: string | null;
   employee_name: string;
   site_name: string;
   /**

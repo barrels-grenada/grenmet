@@ -29,7 +29,7 @@ is allocated by category.
 | `3000–3019` | Legacy, frozen | Arrival-ordered. 3008 shop, 3016 hr, 3017 business, 3018 account, 3019 commit; **3011 was never used and is never assigned** |
 | `3020–3029` | Platform surfaces | 3020 developers, 3021 status |
 | `3030–3059` | Barrels products | 3030 salesbus POS, 3031 tickets, 3032 passport, 3033 pay, 3034 media, 3035-3041 sector products (education, automotive, delivery, bus, park, taxi, homegrown), 3042 health (ADR-0062), 3043 shopkeeper (ADR-0063), 3044 ops, 3045 games, 3046 learn |
-| `3060–3089` | Client-dedicated apps | 3060 gaa corporate, 3061 Janitor PWA and 3062 Bus PWA (Barrels products since ADR-0079, numbers kept), 3063 gms PWA, 3064 Printix scanner PWA (now a Barrels collaboration; kept here, ports are never renumbered) |
+| `3060–3089` | Client-dedicated apps | 3060 gaa corporate, 3061 Janitor PWA and 3062 Bus PWA (Barrels products since ADR-0079, numbers kept), 3063 gms PWA, 3064 Scanner PWA (now a Barrels product; kept here, ports are never renumbered) |
 | `3090–3099` | Dev tools | 3090 UI gallery, 3091 email preview |
 | `4000–4099` | Retired (Hono API) | Never reuse |
 | `8000–8019` | Barrels Python services | 8000 FastAPI, 8010 ai-gateway |
@@ -89,7 +89,7 @@ Claimed, not built (no Compose service, Traefik route, image or DNS record).
 | 3061 | `@barrelsgd/pwa-janitor` (Janitor PWA, `apps/pwa/janitor`, `janitor.barrels.gd/<org>`, ADR-0079) | Live on Cloudflare Pages: staging 11 Dec 2026, production 15 Dec 2026 (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)") |
 | 3062 | `@barrelsgd/pwa-bus` (Bus PWA, `apps/pwa/bus`, `bus.barrels.gd`, ADR-0079) | Live on Cloudflare Pages: staging 24 Dec 2026, production 27 Dec 2026 (`docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)") |
 | 3063 | `@barrelsgd/web-gms-pwa` (GMS PWA) | Reserved (client) |
-| 3064 | `@barrelsgd/pwa-printix` (Printix ticket scanner PWA, `apps/pwa/printix`) | Live at `scan.barrels.gd`. Filed as a client app; Printix is now a Barrels collaboration (ADR-0064), but the port stays because ports are never renumbered |
+| 3064 | `@barrelsgd/pwa-printix` (Scanner PWA, `apps/pwa/printix`) | Live at `scan.barrels.gd`. Filed as a client app; it is now a Barrels product (ADR-0064), but the port stays because ports are never renumbered |
 | 3090 | `ui-gallery` (UI gallery, dev only) | Reserved (dev tool) |
 | 3091 | `email-preview` (email preview, dev only) | Reserved (dev tool) |
 
@@ -197,7 +197,7 @@ Owner decision, 18 Dec 2026 (#4360): every site has a staging host. Staging proj
 | mbia (`apps/web/mbia`, dev port 3005) | `mbia.barrels.gd` (`barrels-mbia`, live 27 Dec 2026) | `mbia.staging.barrels.gd` (`barrels-mbia-staging`) |
 | gaa (`apps/web/gaa`, dev port 3060; GAA corporate site) | `gaa.barrels.gd` (`barrels-gaa`) | `gaa.staging.barrels.gd` (`barrels-gaa-staging`) |
 
-The Printix scanner (`apps/pwa/printix`, dev port 3064) is also on Cloudflare Pages: `scan.barrels.gd` is the `printix-scanner` project, uploaded by hand, and `scan.staging.barrels.gd` is `events-scanner-staging`, which builds the `staging` branch behind Cloudflare Access (`docs/products/events-scanner-app.md`). Shop Keeper (`apps/pwa/shopkeeper`, dev port 3043) and Salesbus (`apps/pwa/salesbus`, dev port 3030) are on Pages the same way, one project per environment (`barrels-shopkeeper`, `barrels-shopkeeper-staging`, `barrels-salesbus`, `barrels-salesbus-staging`; live on 9 Dec 2026). Janitor (`apps/pwa/janitor`, dev port 3061; `barrels-janitor`, `barrels-janitor-staging`) is set up the same way and is live on both environments (staging 11 Dec 2026, production 15 Dec 2026). Settings and launch steps are in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)".
+The Scanner (`apps/pwa/printix`, dev port 3064) is also on Cloudflare Pages: `scan.barrels.gd` is the `printix-scanner` project, uploaded by hand, and `scan.staging.barrels.gd` is `events-scanner-staging`, which builds the `staging` branch behind Cloudflare Access (`docs/products/events-scanner-app.md`). Shop Keeper (`apps/pwa/shopkeeper`, dev port 3043) and Salesbus (`apps/pwa/salesbus`, dev port 3030) are on Pages the same way, one project per environment (`barrels-shopkeeper`, `barrels-shopkeeper-staging`, `barrels-salesbus`, `barrels-salesbus-staging`; live on 9 Dec 2026). Janitor (`apps/pwa/janitor`, dev port 3061; `barrels-janitor`, `barrels-janitor-staging`) is set up the same way and is live on both environments (staging 11 Dec 2026, production 15 Dec 2026). Settings and launch steps are in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)".
 
 ### Planned host changes and new hosts
 
@@ -312,7 +312,7 @@ folder of `apps/web/bookings` (or `apps/web/hr`) is missing from the list.
 - **Help and legal:** help, support, legal, privacy, terms, security, abuse, postmaster, hostmaster, webmaster.
 - **Money:** billing, pay, payments, checkout, invoices.
 - **Machine endpoints:** webhooks, hooks, callback, ws, mcp, ai, api, csp-report, developers.
-- **Product and client hosts:** bookings, events, hr, shop, shopkeeper, salesbus, signal, elections, gmsdash, gmspro, cap, weather, docs, cms, mbia, babydoll, commit, gms, janitor, bus, games, learn, surface, wis2box, wis2box-incoming.
+- **Product and client hosts:** bookings, events, hr, shop, shopkeeper, salesbus, signal, elections, gmsdash, gmspro, cap, weather, docs, cms, mbia, babydoll, commit, gms, janitor, stores, bus, games, learn, surface, wis2box, wis2box-incoming.
 - **Reserved sector products (not built):** education, automotive, delivery, park, taxi, homegrown, shopkeeping.
 - **Retired hosts:** gmsadmin, gaa-admin, wxwatch, wxproducts, sales, hurricane, spice, proxy, grenmet.
 - **Brand and generic words:** www, barrels, gaa, passport, rewards, contacts, business, tickets, studio, org, me, public, embed, widget, manage, booking, settings, new, search, about, reminders, waitlist.

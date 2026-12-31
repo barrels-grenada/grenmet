@@ -65,7 +65,7 @@ describe("scrubSentryEvent tags", () => {
   it("drops a phone-app tag whose value is not a code name", () => {
     const event = scrubSentryEvent({
       tags: {
-        app: "Printix Scanner for jane@example.test",
+        app: "Scanner for jane@example.test",
         error_class: "Error: token 12345",
         release: "x".repeat(40),
       },

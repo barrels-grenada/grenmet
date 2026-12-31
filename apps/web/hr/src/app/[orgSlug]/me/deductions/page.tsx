@@ -1,12 +1,14 @@
 import type { MyDeductionPublic } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import type { Metadata } from "next";
+import { ConfirmDeductionForm } from "@/components/confirm-deduction-form";
+import { DoneMessage } from "@/components/done-message";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
-import { env } from "@/env";
-import { portalHref } from "@/lib/advanced-links";
 import { loadMyDeductions } from "@/lib/hr-my-deductions";
 import { formatRecordDate } from "@/lib/my-record-format";
+import type { QueryValue } from "@/lib/page-query";
+import { first } from "@/lib/page-query";
 
 export const metadata: Metadata = {
   title: "My deductions",
@@ -16,14 +18,17 @@ export const dynamic = "force-dynamic";
 
 interface MyDeductionsProps {
   params: Promise<{ orgSlug: string }>;
+  searchParams: Promise<{ done?: QueryValue }>;
 }
 
 /**
- * The signed-in person's own deductions at `/<orgSlug>/me/deductions`, read
- * only. The API lists them without amounts. Confirming one stays in the staff
- * portal until its screen moves.
+ * The signed-in person's own deductions at `/<orgSlug>/me/deductions`, with a
+ * button to confirm one. The API lists them without amounts.
  */
-export default async function MyDeductionsPage({ params }: MyDeductionsProps) {
+export default async function MyDeductionsPage({
+  params,
+  searchParams,
+}: MyDeductionsProps) {
   const { orgSlug } = await params;
   const gate = await openMyScreen(orgSlug, "me/deductions");
   if (!gate.ready) {
@@ -31,7 +36,6 @@ export default async function MyDeductionsPage({ params }: MyDeductionsProps) {
   }
   const { accessToken, organisation, organisations } = gate;
   const load = await loadMyDeductions(accessToken);
-  const portal = portalHref(env.GAA_ADMIN_APP_URL, "/hr/payroll");
 
   return (
     <OrganisationPage account={gate.account}>
@@ -40,8 +44,11 @@ export default async function MyDeductionsPage({ params }: MyDeductionsProps) {
         organisationName={organisation.name}
         title="My deductions"
       />
+      {first((await searchParams).done) === "confirmed" ? (
+        <DoneMessage>Deduction confirmed.</DoneMessage>
+      ) : null}
       {load.ok ? (
-        <Deductions deductions={load.deductions} portal={portal} />
+        <Deductions deductions={load.deductions} orgSlug={organisation.slug} />
       ) : (
         <Unavailable notGranted={load.reason === "not-granted"} />
       )}
@@ -71,10 +78,10 @@ function Unavailable({ notGranted }: { notGranted: boolean }) {
 
 function Deductions({
   deductions,
-  portal,
+  orgSlug,
 }: {
   deductions: MyDeductionPublic[];
-  portal: string | undefined;
+  orgSlug: string;
 }) {
   return (
     <section aria-labelledby="deductions-heading" className="space-y-3">
@@ -105,6 +112,7 @@ function Deductions({
                     ? ` to ${formatRecordDate(deduction.effective_to)}`
                     : ""}
                 </p>
+                <Confirm deduction={deduction} orgSlug={orgSlug} />
               </div>
               {deduction.employee_confirmed_at ? (
                 <Badge variant="light-success">Confirmed</Badge>
@@ -115,14 +123,34 @@ function Deductions({
           ))}
         </ul>
       )}
-      {portal ? (
-        <a
-          className="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline"
-          href={portal}
-        >
-          Confirm a deduction in the staff portal
-        </a>
-      ) : null}
     </section>
+  );
+}
+
+function Confirm({
+  deduction,
+  orgSlug,
+}: {
+  deduction: MyDeductionPublic;
+  orgSlug: string;
+}) {
+  if (deduction.employee_confirmed_at) {
+    return null;
+  }
+  // The API takes a confirmation only once HR has the signed paper.
+  return deduction.authorisation_reference ? (
+    <>
+      <p>It is not taken from your pay until you confirm it.</p>
+      <ConfirmDeductionForm
+        deductionId={deduction.id}
+        name={deduction.deduction_name}
+        orgSlug={orgSlug}
+      />
+    </>
+  ) : (
+    <p>
+      HR must record your signed authorisation first. Then you can confirm it
+      here.
+    </p>
   );
 }

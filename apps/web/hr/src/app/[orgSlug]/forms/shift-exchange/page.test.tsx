@@ -107,17 +107,14 @@ describe("shift exchange (/<orgSlug>/forms/shift-exchange)", () => {
     expect(loadCoApproverChoices).not.toHaveBeenCalled();
   });
 
-  it("links to the portal profile and disables sending when no signature is saved", async () => {
+  it("links to the signature page and disables sending when no signature is saved", async () => {
     vi.mocked(loadMyEmployment).mockResolvedValue(employment("dept-1"));
     vi.mocked(loadMySignature).mockResolvedValue({ ok: true, signature: null });
     render(await ShiftExchangePage(params("gaa")));
 
     expect(
-      screen.getByRole("link", { name: "Save it in your staff portal profile" })
-    ).toHaveAttribute(
-      "href",
-      "https://portal.example.test/profile?tab=signature"
-    );
+      screen.getByRole("link", { name: "Save your signature" })
+    ).toHaveAttribute("href", "/gaa/me/signature");
     expect(screen.getByRole("button", { name: SEND })).toBeDisabled();
   });
 

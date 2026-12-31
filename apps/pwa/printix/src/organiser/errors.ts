@@ -1,4 +1,5 @@
 import type { TicketingScanExportFailure } from "@barrelsgd/api-client";
+import { APP_NAME } from "@/app-name";
 import { reportError } from "@/lib/report-error";
 
 // What a failed organiser call means, in plain words. Pure, so every mapping is
@@ -327,13 +328,13 @@ export function problemMessage(problem: Problem): string {
     case "authenticator-wrong":
       return "That authenticator code is wrong. Check the 6-digit code in your authenticator app and try again. Codes change every 30 seconds.";
     case "not-set-up":
-      return "This account is not set up for Printix yet. Ask to join, and your organisation decides.";
+      return `This account is not set up for ${APP_NAME} yet. Ask to join, and your organisation decides.`;
     case "no-authenticator":
       return "Add an authenticator at account.barrels.gd/security first, then sign in here again.";
     case "authenticator-session":
       return "This sign-in did not pass the authenticator check. Sign out, then sign in again with your authenticator code.";
     case "forbidden":
-      return "You do not have access to this organisation's Printix events.";
+      return "You do not have access to this organisation's ticketed events.";
     case "not-found":
       return "That event is not in this organisation.";
     case "session-ended":
@@ -341,7 +342,7 @@ export function problemMessage(problem: Problem): string {
     case "no-signal":
       return "No signal. Organiser screens need a connection, so nothing new can be shown.";
     case "unavailable":
-      return "The Printix service is not available right now. Try again in a few minutes.";
+      return `${APP_NAME} is not available right now. Try again in a few minutes.`;
     case "failed":
       return "Something went wrong. Try again.";
     default:

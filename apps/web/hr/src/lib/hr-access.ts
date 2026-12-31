@@ -7,7 +7,7 @@ import { getAuthConfig } from "@/lib/auth-config";
 import { reportError } from "@/lib/report-error";
 
 export type PermissionLoad =
-  | { ok: true; keys: ReadonlySet<string> }
+  | { ok: true; keys: ReadonlySet<string>; superuser?: boolean }
   | { ok: false };
 
 /**
@@ -33,6 +33,7 @@ export const loadMyPermissionKeys = cache(
       );
       return {
         ok: true,
+        superuser: access.is_superuser,
         keys: new Set([
           ...access.permission_keys,
           ...(access.all_scope_permission_keys ?? []),

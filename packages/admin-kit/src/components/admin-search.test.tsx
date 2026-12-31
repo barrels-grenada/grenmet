@@ -63,6 +63,8 @@ describe("AdminSearch", () => {
   });
 
   it("leaves the page to the browser while something typed is not sent", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { assign });
     render(
       <>
         <form data-unsent="" />
@@ -74,6 +76,8 @@ describe("AdminSearch", () => {
       await screen.findByRole("option", { name: "Reports" })
     );
     expect(push).not.toHaveBeenCalled();
+    expect(assign).toHaveBeenCalledWith("/reports");
+    vi.unstubAllGlobals();
   });
 
   it("includes extra entries that are not in the sidebar", async () => {

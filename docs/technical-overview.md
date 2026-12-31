@@ -79,7 +79,7 @@ Next.js apps follow `@barrelsgd/web-<app>`.
 | `learn` | 3046 | Barrels Learn: free short courses in maths, social studies, information technology and Grenadian Creole (static, Cloudflare Pages) | Local content; no API calls |
 | `barrels` | — | Barrels Grenada company homepage | Static HTML/CSS; separate build, no Next.js dev port |
 
-The phone apps in `apps/pwa` (Printix scanner 3064, Shop Keeper 3043, Salesbus 3030, Janitor 3061) are static, browser-only builds on Cloudflare Pages; [ports.md](./ports.md) has their hosts and status.
+The phone apps in `apps/pwa` (Scanner 3064, Shop Keeper 3043, Salesbus 3030, Janitor 3061) are static, browser-only builds on Cloudflare Pages; [ports.md](./ports.md) has their hosts and status.
 
 ### Consolidated staff portal
 

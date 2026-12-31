@@ -17,41 +17,21 @@ import {
   NativeSelectOption,
 } from "@barrelsgd/ui/components/ui/native-select";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
-import { useMutation } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
-import { toast } from "sonner";
 import {
   approveRequisition,
   deliverRequisition,
-  errorMessage,
   rejectRequisition,
 } from "../api";
+import { useCutNotice, useSave } from "../use-save";
 
 interface DialogProps {
   onClose: () => void;
   requisition: RequisitionPublic;
 }
 
-function useAction(onClose: () => void, success: string) {
-  const router = useRouter();
-  const [error, setError] = useState("");
-  const mutation = useMutation({
-    mutationFn: (run: () => Promise<unknown>) => run(),
-  });
-  async function submit(run: () => Promise<unknown>) {
-    setError("");
-    try {
-      await mutation.mutateAsync(run);
-      toast.success(success);
-      onClose();
-      router.refresh();
-    } catch (caught) {
-      setError(errorMessage(caught, "Action failed"));
-    }
-  }
-  return { error, pending: mutation.isPending, submit };
-}
+const useAction = (onClose: () => void, success: string, check: string) =>
+  useSave({ check, failure: "Action failed", onClose, success });
 
 function Shell({
   children,
@@ -123,20 +103,25 @@ export function ApproveDialog({ onClose, requisition }: DialogProps) {
     )
   );
   const [note, setNote] = useState("");
-  const { error, pending, submit } = useAction(onClose, "Requisition approved");
+  const cut = useCutNotice(500);
+  const { close, error, pending, save } = useAction(
+    onClose,
+    "Requisition approved",
+    "the requisition"
+  );
 
   return (
     <Shell
       description="Lower a quantity to approve less than was asked for."
-      onClose={onClose}
+      onClose={close}
       title={`Approve ${requisition.reference}`}
     >
       <form
         className="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
-          // submit() shows its own errors in the dialog.
-          void submit(() =>
+          // save() shows its own errors in the dialog.
+          void save(() =>
             approveRequisition(requisition.id, {
               lines: requisition.lines.map((line) => ({
                 line_id: line.id,
@@ -172,14 +157,16 @@ export function ApproveDialog({ onClose, requisition }: DialogProps) {
             id={`${id}-note`}
             maxLength={500}
             onChange={(e) => setNote(e.target.value)}
+            onPaste={cut.onPaste}
             rows={2}
             value={note}
           />
+          {cut.notice}
         </Field>
         <Footer
           error={error}
           label="Approve"
-          onClose={onClose}
+          onClose={close}
           pending={pending}
         />
       </form>
@@ -190,20 +177,25 @@ export function ApproveDialog({ onClose, requisition }: DialogProps) {
 export function RejectDialog({ onClose, requisition }: DialogProps) {
   const id = useId();
   const [note, setNote] = useState("");
-  const { error, pending, submit } = useAction(onClose, "Requisition rejected");
+  const cut = useCutNotice(500);
+  const { close, error, pending, save } = useAction(
+    onClose,
+    "Requisition rejected",
+    "the requisition"
+  );
 
   return (
     <Shell
       description="The requester sees your reason."
-      onClose={onClose}
+      onClose={close}
       title={`Reject ${requisition.reference}`}
     >
       <form
         className="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
-          // submit() shows its own errors in the dialog.
-          void submit(() => rejectRequisition(requisition.id, { note }));
+          // save() shows its own errors in the dialog.
+          void save(() => rejectRequisition(requisition.id, { note }));
         }}
       >
         <Field>
@@ -212,15 +204,17 @@ export function RejectDialog({ onClose, requisition }: DialogProps) {
             id={`${id}-note`}
             maxLength={500}
             onChange={(e) => setNote(e.target.value)}
+            onPaste={cut.onPaste}
             required
             rows={3}
             value={note}
           />
+          {cut.notice}
         </Field>
         <Footer
           error={error}
           label="Reject"
-          onClose={onClose}
+          onClose={close}
           pending={pending}
         />
       </form>
@@ -234,40 +228,56 @@ export function DeliverDialog({
   requisition,
 }: DialogProps & { locations: LocationPublic[] }) {
   const id = useId();
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
+  // The amounts sent before must still fit the form when it is sent once more.
+  const [opened] = useState(requisition);
   const active = locations.filter((location) => location.is_active);
   const outstanding = (line: RequisitionPublic["lines"][number]) =>
     (line.approved_quantity ?? 0) - line.delivered_quantity;
+  const toGo = (lineId: string) => {
+    const now = requisition.lines.find((line) => line.id === lineId);
+    return now ? outstanding(now) : 0;
+  };
   const [locationId, setLocationId] = useState(active[0]?.id ?? "");
   const [quantities, setQuantities] = useState<Record<string, string>>(
     Object.fromEntries(
-      requisition.lines.map((line) => [line.id, String(outstanding(line))])
+      opened.lines.map((line) => [line.id, String(outstanding(line))])
     )
   );
   const [note, setNote] = useState("");
-  const { error, pending, submit } = useAction(onClose, "Delivery recorded");
+  const cut = useCutNotice(400);
+  const { close, error, pending, save } = useAction(
+    onClose,
+    "Delivery recorded",
+    "the stock"
+  );
 
   return (
     <Shell
       description="Stock is taken from the chosen location. Deliver part now and the rest later if you need to."
-      onClose={onClose}
+      onClose={close}
       title={`Deliver ${requisition.reference}`}
     >
       <form
         className="space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
-          // submit() shows its own errors in the dialog.
-          void submit(() =>
-            deliverRequisition(requisition.id, {
-              location_id: locationId,
-              lines: requisition.lines
-                .filter((line) => Number(quantities[line.id]) > 0)
-                .map((line) => ({
-                  line_id: line.id,
-                  quantity: Number(quantities[line.id]),
-                })),
-              note: note.trim() || null,
-            })
+          // save() shows its own errors in the dialog.
+          void save(() =>
+            deliverRequisition(
+              requisition.id,
+              {
+                location_id: locationId,
+                lines: opened.lines
+                  .filter((line) => Number(quantities[line.id]) > 0)
+                  .map((line) => ({
+                    line_id: line.id,
+                    quantity: Number(quantities[line.id]),
+                  })),
+                note: note.trim() || null,
+              },
+              idempotencyKey
+            )
           );
         }}
       >
@@ -286,12 +296,12 @@ export function DeliverDialog({
             ))}
           </NativeSelect>
         </Field>
-        {requisition.lines
+        {opened.lines
           .filter((line) => outstanding(line) > 0)
           .map((line) => (
             <Field key={line.id}>
               <FieldLabel htmlFor={`${id}-${line.id}`}>
-                {line.item_name} ({outstanding(line)} {line.unit} to go)
+                {line.item_name} ({toGo(line.id)} {line.unit} to go)
               </FieldLabel>
               <Input
                 id={`${id}-${line.id}`}
@@ -313,13 +323,15 @@ export function DeliverDialog({
             id={`${id}-note`}
             maxLength={400}
             onChange={(e) => setNote(e.target.value)}
+            onPaste={cut.onPaste}
             value={note}
           />
+          {cut.notice}
         </Field>
         <Footer
           error={error}
           label="Record delivery"
-          onClose={onClose}
+          onClose={close}
           pending={pending || active.length === 0}
         />
       </form>

@@ -52,7 +52,7 @@ export function janitorialSpecQueryOptions(
 
 /**
  * `GET /api/v1/janitorial/spec`
- * @description Returns the building, section, area, and task hierarchy used by the janitorial workflow.
+ * @description Returns the building, section, area, and task hierarchy of the buildings the user may act on. Needs janitorial.view.
  * @summary Get the janitorial catalogue
  */
 export function useJanitorialSpec<

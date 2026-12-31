@@ -28,6 +28,14 @@ from src.hr.workflow.transitions import (
 )
 from src.utils.datetime import utc_now
 
+REQUEST_MODELS = {
+    "leave_request": LeaveRequest,
+    "shift_swap": ShiftSwapRequest,
+    "absentee_report": AbsenteeReport,
+    "status_report": StatusReport,
+    "parking_permit": ParkingPermit,
+}
+
 
 def _hours_between(start: datetime, end: datetime, break_minutes: int) -> Decimal:
     seconds = Decimal(str((end - start).total_seconds())) - Decimal(break_minutes * 60)
@@ -165,14 +173,7 @@ async def finalize_entity(
             timesheet.updated_at = utc_now()
             session.add(timesheet)
         return
-    models = {
-        "leave_request": LeaveRequest,
-        "shift_swap": ShiftSwapRequest,
-        "absentee_report": AbsenteeReport,
-        "status_report": StatusReport,
-        "parking_permit": ParkingPermit,
-    }
-    model = models.get(instance.entity_type)
+    model = REQUEST_MODELS.get(instance.entity_type)
     if model is None:
         return
     entity = await session.get(model, instance.entity_id)

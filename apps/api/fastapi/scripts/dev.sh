@@ -87,12 +87,12 @@ function migration() {
 
 function test() {
     echo -e "${GREEN}Running tests...${NC}"
-    docker compose exec api uv run --frozen --package fast-back pytest "tests/${1:-}"
+    docker compose exec -e "BROAD_API_TESTS=${BROAD_API_TESTS:-}" api uv run --frozen --package fast-back pytest "tests/${1:-}"
 }
 
 function test_cov() {
     echo -e "${GREEN}Running tests with coverage...${NC}"
-    docker compose exec api uv run --frozen --package fast-back pytest "tests/${1:-}" --cov=src --cov-report=html --cov-report=term
+    docker compose exec -e "BROAD_API_TESTS=${BROAD_API_TESTS:-}" api uv run --frozen --package fast-back pytest "tests/${1:-}" --cov=src --cov-report=html --cov-report=term
     echo -e "${GREEN}Coverage report generated in htmlcov/index.html${NC}"
 }
 

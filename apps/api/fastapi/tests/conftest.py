@@ -769,11 +769,17 @@ def _stop_broad_run(config: pytest.Config) -> None:
     """GitHub CI runs the broad suites, not a developer machine (tests/broad_run.py)."""
     option = config.option
     no_tests = (
-        option.help or option.collectonly or option.markers or option.showfixtures
+        option.help
+        or option.collectonly
+        or option.markers
+        or option.showfixtures
+        or option.show_fixtures_per_test
     )
     named = option.keyword and not option.keyword.lstrip().startswith("not ")
-    # --last-failed is missing with "-p no:cacheprovider".
-    if no_tests or named or option.markexpr == "fuzz" or getattr(option, "lf", False):
+    # With nothing recorded, --last-failed runs everything. The option is missing
+    # with "-p no:cacheprovider".
+    failed = getattr(option, "lf", False) and config.cache.get("cache/lastfailed", {})
+    if no_tests or named or failed or option.markexpr in {"fuzz", "unit"}:
         return
     seconds = seconds_beyond_one_domain(
         config.args,

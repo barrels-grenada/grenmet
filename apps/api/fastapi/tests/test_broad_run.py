@@ -2,10 +2,13 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
 from tests.broad_run import ALLOW, LIMIT_SECONDS, refusal, seconds_beyond_one_domain
+from tests.conftest import _stop_broad_run
 from tests.sharding import load_durations
 
 pytestmark = pytest.mark.unit
@@ -98,3 +101,48 @@ def test_pytest_itself_stops_the_whole_suite() -> None:
     )
     assert run.returncode == pytest.ExitCode.USAGE_ERROR
     assert ALLOW in run.stderr
+
+
+@pytest.mark.parametrize(
+    ("option", "starts"),
+    [
+        ({}, False),
+        ({"collectonly": True}, True),
+        ({"show_fixtures_per_test": True}, True),
+        ({"keyword": "rain"}, True),
+        ({"keyword": "not slow"}, False),
+        ({"markexpr": "fuzz"}, True),
+        ({"markexpr": "unit"}, True),
+        ({"markexpr": "not fuzz"}, False),
+        ({"lf": True, "recorded": {"tests/hr/test_b.py::test_one": True}}, True),
+        ({"lf": True, "recorded": {}}, False),
+    ],
+)
+def test_narrow_runs_of_the_whole_folder_start(
+    option: dict[str, object], starts: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("CI", raising=False)
+    monkeypatch.delenv(ALLOW, raising=False)
+    recorded = option.get("recorded", {})
+    plain = dict.fromkeys(
+        (
+            "help",
+            "collectonly",
+            "markers",
+            "showfixtures",
+            "show_fixtures_per_test",
+            "lf",
+        ),
+        False,
+    )
+    config: Any = SimpleNamespace(
+        option=SimpleNamespace(**(plain | {"keyword": "", "markexpr": ""} | option)),
+        cache=SimpleNamespace(get=lambda _key, _default: recorded),
+        args=["tests"],
+        invocation_params=SimpleNamespace(dir=Path(__file__).parents[1]),
+    )
+    if starts:
+        _stop_broad_run(config)
+    else:
+        with pytest.raises(pytest.UsageError, match=ALLOW):
+            _stop_broad_run(config)

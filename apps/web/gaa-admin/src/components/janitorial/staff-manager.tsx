@@ -173,7 +173,7 @@ export function StaffManager({
         )}
         {canManageStaff ? (
           <Button
-            className="mt-3"
+            className="mt-3 any-pointer-coarse:h-11"
             onClick={() => setEditing({ type: "contractor", contractor: null })}
             size="sm"
             variant="outline"
@@ -192,6 +192,7 @@ export function StaffManager({
         {canManageStaff ? (
           <div className="mb-3 flex justify-end">
             <Button
+              className="any-pointer-coarse:h-11"
               disabled={contractors.every((contractor) => !contractor.active)}
               onClick={() => setEditing({ type: "staff", member: null })}
               size="sm"
@@ -361,6 +362,7 @@ function GrantsPanel({
     >
       <div className="mb-3 flex justify-end">
         <Button
+          className="any-pointer-coarse:h-11"
           disabled={revoke.isPending}
           onClick={() => {
             // One change at a time: a removal still waiting for its code ends here.
@@ -400,11 +402,14 @@ function GrantsPanel({
                     const what = `${buildingName(grant.buildingId)} from ${holder.name ?? holder.email}`;
                     return (
                       <li key={grant.id}>
-                        <Badge className="gap-1 pr-0.5" variant="light-light">
+                        <Badge
+                          className="h-auto gap-1 pr-0.5"
+                          variant="light-light"
+                        >
                           {buildingName(grant.buildingId)}
                           <button
                             aria-label={`Remove ${what}`}
-                            className="hover:bg-background focus-visible:ring-ring rounded-full p-0.5 outline-none focus-visible:ring-2"
+                            className="hover:bg-background focus-visible:ring-ring grid size-4 place-items-center rounded-full outline-none focus-visible:ring-2 any-pointer-coarse:size-11"
                             disabled={revoke.isPending || stepUp.waiting}
                             onClick={() => onRevoke(grant, what)}
                             type="button"

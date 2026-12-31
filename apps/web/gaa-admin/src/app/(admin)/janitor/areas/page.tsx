@@ -18,9 +18,11 @@ import Link from "next/link";
 import { NeedsAccess } from "@/components/access/needs-access";
 import {
   AppaBadge,
+  ASK_FOR_BUILDING,
   CadenceBadge,
   InactiveBadge,
   JanitorHeader,
+  NO_BUILDING,
   SiteSwitcher,
   SpaceTypeLabel,
 } from "@/components/janitorial/portal";
@@ -192,9 +194,12 @@ export default async function JanitorAreasPage({
             </NativeSelectOption>
           </NativeSelect>
         </div>
-        <Button type="submit">Apply</Button>
+        <Button className="any-pointer-coarse:h-11" type="submit">
+          Apply
+        </Button>
         {filtered ? (
           <Button
+            className="any-pointer-coarse:h-11"
             render={<Link href={`/janitor/areas?site=${site}`} />}
             variant="ghost"
           >
@@ -225,7 +230,9 @@ export default async function JanitorAreasPage({
                   className="text-muted-foreground py-8 text-center"
                   colSpan={9}
                 >
-                  No areas match these filters.
+                  {access.buildingIds?.length === 0
+                    ? `${NO_BUILDING}. ${ASK_FOR_BUILDING}`
+                    : "No areas match these filters."}
                 </TableCell>
               </TableRow>
             ) : null}

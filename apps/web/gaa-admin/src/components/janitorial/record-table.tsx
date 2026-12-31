@@ -34,12 +34,7 @@ export function DetailCell({
 }) {
   return (
     <TableCell className="@max-4xl:grid @max-4xl:grid-cols-[7rem_minmax(0,1fr)] @max-4xl:items-baseline @max-4xl:gap-2 @max-4xl:py-1">
-      <span
-        aria-hidden="true"
-        className="text-muted-foreground text-xs @4xl:hidden"
-      >
-        {label}
-      </span>
+      <span className="text-muted-foreground text-xs @4xl:hidden">{label}</span>
       <div className={className}>{children}</div>
     </TableCell>
   );

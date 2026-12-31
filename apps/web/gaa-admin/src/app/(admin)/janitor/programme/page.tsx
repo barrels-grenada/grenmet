@@ -154,7 +154,7 @@ export default async function JanitorProgrammePage({
               .
             </PanelEmpty>
           ) : (
-            <Table>
+            <Table className="[&_:is(td,th)]:whitespace-normal">
               <TableHeader>
                 <TableRow>
                   <TableHead>Building</TableHead>
@@ -168,7 +168,7 @@ export default async function JanitorProgrammePage({
                   <TableRow key={building.id}>
                     <TableCell>
                       <Link
-                        className="font-medium hover:underline"
+                        className="font-medium hover:underline any-pointer-coarse:inline-flex any-pointer-coarse:min-h-11 any-pointer-coarse:items-center"
                         href={`/janitor/areas?site=${site}&building=${building.id}`}
                       >
                         {building.name}

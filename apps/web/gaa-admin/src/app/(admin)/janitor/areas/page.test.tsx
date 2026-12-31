@@ -47,8 +47,8 @@ describe("JanitorAreasPage", () => {
     const row = screen.getByRole("link", { name: "Restrooms" }).closest("tr");
     expect(
       Array.from(
-        row?.querySelectorAll("td > span[aria-hidden]") ?? [],
-        (label) => label.textContent
+        row?.querySelectorAll("td > span + div") ?? [],
+        (value) => value.previousElementSibling?.textContent
       )
     ).toEqual([
       "Code",
@@ -61,6 +61,18 @@ describe("JanitorAreasPage", () => {
       "Most frequent",
       "Cadence",
     ]);
+  });
+
+  it("says that no building is assigned when that is why nothing shows", async () => {
+    await renderPage(
+      { q: "nothing has this name" },
+      { ...viewerAccess, buildingIds: [] }
+    );
+    expect(
+      screen.getByText(
+        "No building is assigned to you. Ask a Janitorial manager to give you a building on the Staff page."
+      )
+    ).toBeVisible();
   });
 
   it("filters by building and space type from the query string", async () => {

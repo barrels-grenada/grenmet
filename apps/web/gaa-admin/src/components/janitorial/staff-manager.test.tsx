@@ -953,8 +953,8 @@ describe("StaffManager", () => {
     const row = screen.getByText("Maria Joseph").closest("tr");
     expect(
       Array.from(
-        row?.querySelectorAll("td > span[aria-hidden]") ?? [],
-        (label) => label.textContent
+        row?.querySelectorAll("td > span + div") ?? [],
+        (value) => value.previousElementSibling?.textContent
       )
     ).toEqual(["Role", "Badge", "Contractor", "Status"]);
     for (const name of ["Edit Maria Joseph", "Edit CleanCo Ltd"]) {

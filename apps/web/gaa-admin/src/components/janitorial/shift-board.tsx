@@ -174,7 +174,6 @@ export function ShiftBoard({
                         key={day}
                       >
                         <time
-                          aria-hidden="true"
                           className="text-xs font-medium @4xl:hidden"
                           dateTime={day}
                         >
@@ -277,7 +276,7 @@ export function ShiftBoard({
           )}
           {canManage ? (
             <Button
-              className="mt-3"
+              className="mt-3 any-pointer-coarse:h-11"
               onClick={() => setEditing({ type: "pattern", pattern: null })}
               size="sm"
               variant="outline"
@@ -327,7 +326,7 @@ export function ShiftBoard({
           )}
           {canManage ? (
             <Button
-              className="mt-3"
+              className="mt-3 any-pointer-coarse:h-11"
               onClick={() => setEditing({ type: "zone", zone: null })}
               size="sm"
               variant="outline"

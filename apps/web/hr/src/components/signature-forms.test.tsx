@@ -23,10 +23,10 @@ it("takes back its answer once the signature is deleted", async () => {
     message: SAVED,
     status: "done",
   });
-  const page = render(<SaveSignatureForm orgSlug="gaa" />);
+  const page = render(<SaveSignatureForm orgSlug="gaa" version={null} />);
   fireEvent.click(screen.getByRole("button", { name: "Save signature" }));
   expect(await screen.findByText(SAVED)).toBeVisible();
-  page.rerender(<SaveSignatureForm deleted orgSlug="gaa" />);
+  page.rerender(<SaveSignatureForm deleted orgSlug="gaa" version={null} />);
   expect(screen.queryByText(SAVED)).toBeNull();
 });
 
@@ -35,19 +35,19 @@ it("says that it was deleted after the form itself is gone", async () => {
     message: DELETED,
     status: "done",
   });
-  const page = render(<DeleteSignatureForm orgSlug="gaa" saved />);
+  const page = render(<DeleteSignatureForm orgSlug="gaa" version="v1" />);
   fireEvent.click(screen.getByRole("checkbox"));
   fireEvent.click(
     screen.getByRole("button", { name: "Delete saved signature" })
   );
   await vi.waitFor(() => expect(deleteSignatureAction).toHaveBeenCalled());
-  page.rerender(<DeleteSignatureForm orgSlug="gaa" saved={false} />);
+  page.rerender(<DeleteSignatureForm orgSlug="gaa" version={null} />);
   expect(await screen.findByText(DELETED)).toBeVisible();
   expect(screen.queryByRole("button")).toBeNull();
 });
 
 it("refuses a picture that is not a small PNG before it is sent", () => {
-  render(<SaveSignatureForm orgSlug="gaa" />);
+  render(<SaveSignatureForm orgSlug="gaa" version={null} />);
   const jpeg = new File(["x"], "me.jpg", { type: "image/jpeg" });
   fireEvent.change(screen.getByLabelText(FILE), { target: { files: [jpeg] } });
   expect(screen.getByRole("alert")).toHaveTextContent(

@@ -35,9 +35,12 @@ function point(event: PointerEvent<HTMLCanvasElement>): [number, number] {
 export function SaveSignatureForm({
   deleted = false,
   orgSlug,
+  version,
 }: {
   deleted?: boolean;
   orgSlug: string;
+  /** The saved signature that the page shows, or null. */
+  version: string | null;
 }) {
   const id = useId();
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -110,8 +113,9 @@ export function SaveSignatureForm({
       return;
     }
     if (file.type !== "image/png" || file.size > SIGNATURE_MAX_BYTES) {
-      event.target.value = "";
-      setProblem("Choose a PNG picture under 250 KB.");
+      // Nothing is left to save, not an earlier picture either.
+      clear();
+      setProblem("Choose a PNG picture under 250 KB. Nothing is chosen now.");
       return;
     }
     const reader = new FileReader();
@@ -130,6 +134,7 @@ export function SaveSignatureForm({
   return (
     <AccountForm {...form} className="grid max-w-xl gap-4" state={state}>
       <input name="image" type="hidden" value={image} />
+      <input name="shown_version" type="hidden" value={version ?? ""} />
       <div className="grid gap-2">
         <p className="text-sm" id={`${id}-draw`}>
           Draw your signature in the box, or choose a picture of it below.
@@ -192,21 +197,23 @@ export function SaveSignatureForm({
 /** Deletes the saved signature. It stays mounted, so that its answer is still there afterwards. */
 export function DeleteSignatureForm({
   orgSlug,
-  saved,
+  version,
 }: {
   orgSlug: string;
-  saved: boolean;
+  /** The saved signature that the page shows, or null. */
+  version: string | null;
 }) {
   const id = useId();
   const { form, pending, state } = useKeptForm<SetupFormState>(
     deleteSignatureAction.bind(null, orgSlug),
     SETUP_FORM_IDLE
   );
-  if (!saved) {
+  if (!version) {
     return state.status === "done" ? <SetupMessage state={state} /> : null;
   }
   return (
     <AccountForm {...form} className="grid max-w-xl gap-3" state={state}>
+      <input name="shown_version" type="hidden" value={version} />
       <CheckboxField id={`${id}-sure`} name="sure">
         Yes, delete my saved signature
       </CheckboxField>

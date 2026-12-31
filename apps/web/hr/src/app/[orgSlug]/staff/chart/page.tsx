@@ -3,6 +3,7 @@ import Link from "next/link";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
 import { BackLink, SetupLoadProblem } from "@/components/setup-screen";
+import { employmentNotActive } from "@/components/staff-status";
 import { loadSetupDepartments } from "@/lib/hr-setup";
 import { loadOrganisationStaff } from "@/lib/hr-staff";
 import { chartRows } from "@/lib/staff-chart";
@@ -35,9 +36,14 @@ export default async function StaffChartPage({ params }: ChartProps) {
       ? departments.departments.map((item) => [item.id, item.name])
       : []
   );
-  // Somebody whose access has ended leads nobody any more.
+  // Somebody whose access or employment has ended leads nobody any more.
   const rows = staff.ok
-    ? chartRows(staff.staff.filter((person) => person.status !== "inactive"))
+    ? chartRows(
+        staff.staff.filter(
+          (person) =>
+            person.status !== "inactive" && !employmentNotActive(person)
+        )
+      )
     : [];
   return (
     <OrganisationPage account={gate.account}>

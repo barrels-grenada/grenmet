@@ -2,6 +2,7 @@ import type {
   AttendanceReviewPublic,
   RuleViolationPublic,
   TimesheetSummaryByShift,
+  WorkflowInboxFact,
 } from "@barrelsgd/api-client";
 import type { ReactNode } from "react";
 import { grenadaTime } from "@/lib/approval-time";
@@ -36,6 +37,30 @@ function Rows({ rows }: { rows: [string, string][] }) {
       ))}
     </dl>
   );
+}
+
+function factWords({ kind, value }: WorkflowInboxFact): string {
+  switch (kind) {
+    case "date":
+      return formatRecordDate(value);
+    case "code":
+      return codeLabel(value);
+    default:
+      return value;
+  }
+}
+
+/** What the form itself says, as the API gives it with the request. */
+export function RequestFacts({
+  facts,
+}: {
+  facts: readonly WorkflowInboxFact[] | undefined;
+}) {
+  return facts?.length ? (
+    <Section title="What the form says">
+      <Rows rows={facts.map((fact) => [fact.label, factWords(fact)])} />
+    </Section>
+  ) : null;
 }
 
 /** What the API gives to read before a decision. A read that failed says so. */

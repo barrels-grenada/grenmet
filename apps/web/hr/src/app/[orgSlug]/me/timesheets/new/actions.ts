@@ -8,7 +8,7 @@ import { loadMyEmployment } from "@/lib/hr-me-employment";
 import { loadPlannedShifts, sendTimesheet } from "@/lib/hr-timesheet-write";
 import { isUuid } from "@/lib/leave-request-state";
 import { formText, openAction, refused } from "@/lib/organisation-action";
-import { ruleReasonProblem } from "@/lib/rule-write";
+import { keepRules, ruleReasonProblem } from "@/lib/rule-write";
 import type { TimesheetLine } from "@/lib/timesheet-shared";
 import { checkLines, periodProblem, ROWS_MAX } from "@/lib/timesheet-shared";
 
@@ -40,6 +40,14 @@ function readLines(data: FormData): TimesheetLine[] {
  * roster, all read again here. A sheet that breaks a roster rule comes back with it.
  */
 export async function sendTimesheetAction(
+  orgSlug: string,
+  previous: RuleState,
+  data: FormData
+): Promise<RuleState> {
+  return keepRules(previous, await checkAndSend(orgSlug, previous, data));
+}
+
+async function checkAndSend(
   orgSlug: string,
   previous: RuleState,
   data: FormData

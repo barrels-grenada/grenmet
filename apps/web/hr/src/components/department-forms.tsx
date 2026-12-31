@@ -31,7 +31,9 @@ export function RenameDepartmentForm({
   );
   return (
     <AccountForm {...form} className={FORM_CLASS} state={state}>
-      <HiddenFields values={{ department: department.id }} />
+      <HiddenFields
+        values={{ department: department.id, shown_name: department.name }}
+      />
       <label htmlFor={`${id}-name`}>
         Department name
         <Input
@@ -59,7 +61,7 @@ export function RenameDepartmentForm({
   );
 }
 
-/** Offers what the ready-made setup would add. Shows only its answer when nothing is missing. */
+/** Offers what the ready-made setup would add. Shows only its answer when nothing is missing or in the way. */
 export function StandardSetupForm({
   missing,
   orgSlug,
@@ -74,10 +76,10 @@ export function StandardSetupForm({
     addStandardSetupAction.bind(null, orgSlug),
     SETUP_FORM_IDLE
   );
-  if (missing === 0) {
+  const blocked = preview.conflicts.length > 0;
+  if (missing === 0 && !blocked) {
     return <SetupMessage state={state} />;
   }
-  const blocked = preview.conflicts.length > 0;
   return (
     <section aria-labelledby={`${id}-title`} className="space-y-3">
       <h2 className="text-lg font-semibold" id={`${id}-title`}>
@@ -88,7 +90,10 @@ export function StandardSetupForm({
         {preview.missing_policy_keys.length} approval policies and{" "}
         {preview.missing_workflow_types.length} approval paths of the standard
         setup. Only what is missing is added. Nobody is given a job or a role.
-        The new policies let nobody approve their own request.
+        The new HR policies let nobody approve their own request.
+        {preview.missing_policy_keys.includes("cap")
+          ? " The one for weather warnings, which every organisation shares, lets a forecaster approve their own warning; a colleague reviews it afterwards."
+          : ""}
       </p>
       {blocked ? (
         <ul className="list-disc ps-5 text-sm">

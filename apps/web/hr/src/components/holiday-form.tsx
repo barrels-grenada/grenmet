@@ -42,6 +42,7 @@ export function HolidayForm({
         Holiday name
         <Input
           autoComplete="off"
+          className="min-h-11"
           defaultValue={holiday?.name}
           id={`${id}-name`}
           maxLength={HOLIDAY_NAME_MAX}
@@ -52,6 +53,7 @@ export function HolidayForm({
       <label htmlFor={`${id}-date`}>
         Date
         <Input
+          className="min-h-11"
           defaultValue={holiday?.holiday_date}
           id={`${id}-date`}
           name="date"
@@ -74,7 +76,7 @@ export function HolidayForm({
         Date still to be confirmed
       </CheckboxField>
       <div>
-        <Button disabled={pending} type="submit">
+        <Button className="min-h-11" disabled={pending} type="submit">
           {pending ? "Saving…" : submitLabel}
         </Button>
       </div>
@@ -102,7 +104,12 @@ export function RemoveHolidayForm({
         Remove this holiday
       </h2>
       <AccountForm {...form} className="grid max-w-md gap-3" state={state}>
-        <HiddenFields values={{ year: holiday.holiday_date.slice(0, 4) }} />
+        <HiddenFields
+          values={{
+            shown_date: holiday.holiday_date,
+            shown_name: holiday.name,
+          }}
+        />
         <CheckboxField id={`${id}-sure`} name="sure">
           Yes, remove {holiday.name} for every organisation
         </CheckboxField>

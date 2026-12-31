@@ -147,9 +147,10 @@ async function PersonRoles({
       </p>
       {person.email_verified ? null : (
         <p className="bg-muted max-w-xl rounded-lg p-4 text-sm">
-          This person has not confirmed their email address yet, so they can
-          only have ordinary staff access. Come back to give them these roles
-          once they have signed in.
+          This person has not confirmed their email address yet. Unless an
+          administrator activated their account, they can only have ordinary
+          staff access: come back to give them these roles once they have signed
+          in.
         </p>
       )}
       {plan.blocked ? (

@@ -82,7 +82,10 @@ export default async function SignaturePage({
           />
         </section>
       ) : null}
-      <DeleteSignatureForm orgSlug={organisation.slug} saved={Boolean(saved)} />
+      <DeleteSignatureForm
+        orgSlug={organisation.slug}
+        version={saved?.version ?? null}
+      />
       <section aria-label="New signature" className="space-y-3">
         <h2 className="text-lg font-semibold">
           {saved ? "Replace it" : "Save your signature"}
@@ -90,6 +93,7 @@ export default async function SignaturePage({
         <SaveSignatureForm
           deleted={signature.ok && !saved}
           orgSlug={organisation.slug}
+          version={saved?.version ?? null}
         />
       </section>
       <SignedForms load={documents} orgSlug={organisation.slug} page={page} />

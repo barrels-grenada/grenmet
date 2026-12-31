@@ -15,6 +15,8 @@ import type { SetupFormState } from "@/lib/setup-form-state";
 import { supervisorChoices } from "@/lib/staff-choices";
 
 const NO_ACCESS = "You cannot change staff in this organisation.";
+const CHANGED =
+  "This person's details have changed since the page was opened. Load the page again, then try again.";
 const UNAVAILABLE = "We could not check this just now. Try again.";
 const CONSOLE =
   "This person has a role that opens the Barrels admin console. End that role there first.";
@@ -41,6 +43,11 @@ async function openPerson(orgSlug: string, userId: string, data: FormData) {
         ok: false as const,
         state: refused(load.reason === "unavailable" ? UNAVAILABLE : NO_ACCESS),
       };
+}
+
+/** Whether the form comes from a page that is older than the record as it is now. */
+function outOfDate(data: FormData, version: string | null | undefined) {
+  return formText(data, "version") !== (version ?? "");
 }
 
 function finish(orgSlug: string, outcome: StaffEditOutcome): SetupFormState {
@@ -71,6 +78,9 @@ export async function approveStaffAction(
   if (!member.registration_pending) {
     return refused("This person has staff access already.");
   }
+  if (outOfDate(data, member.version)) {
+    return refused(CHANGED);
+  }
   const grades = await loadOrganisationGrades(accessToken, organisation.id);
   if (!grades.ok) {
     return refused(grades.reason === "unavailable" ? UNAVAILABLE : NO_ACCESS);
@@ -86,7 +96,7 @@ export async function approveStaffAction(
     departmentId: grade.department_id,
     email: member.email,
     expectedUserId: member.user_id,
-    expectedVersion: formText(data, "version") || undefined,
+    expectedVersion: member.version ?? undefined,
     firstName: "",
     gradeId: grade.id,
     lastName: "",
@@ -112,6 +122,9 @@ export async function saveSupervisorAction(
     return opened.state;
   }
   const { accessToken, member, organisation } = opened;
+  if (outOfDate(data, member.version)) {
+    return refused(CHANGED);
+  }
   const supervisorId = formText(data, "supervisor");
   if (supervisorId) {
     const staff = await loadOrganisationStaff(accessToken, organisation.id);

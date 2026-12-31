@@ -23,6 +23,16 @@ export async function withRules(
   }
 }
 
+/**
+ * The answer with the rules that were shown before, when it is a refusal without its
+ * own: the box with the typed reason is only on the page while its rules are.
+ */
+export function keepRules(previous: RuleState, next: RuleState): RuleState {
+  return next.status === "error" && !next.rules
+    ? { ...next, rules: previous.rules }
+    : next;
+}
+
 /** What is wrong with a typed reason, or null; an empty one is asked for by the API. */
 export function ruleReasonProblem(
   reason: string,

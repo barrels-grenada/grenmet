@@ -114,6 +114,12 @@ export async function renameDepartmentAction(
   if (!name || name.length > DEPARTMENT_NAME_MAX) {
     return refused(NAME_RULE);
   }
+  // The API has no version of a department: an old page overwrites no newer name.
+  if (data.get("shown_name") !== opened.department.name) {
+    return refused(
+      `The name is ${opened.department.name} by now. Load the page again before you change it.`
+    );
+  }
   const outcome = await renameDepartment(
     opened.accessToken,
     opened.department.id,

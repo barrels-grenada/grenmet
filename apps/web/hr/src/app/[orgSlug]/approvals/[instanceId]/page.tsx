@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
-import { ApprovalDetailsView } from "@/components/approval-details";
+import {
+  ApprovalDetailsView,
+  RequestFacts,
+} from "@/components/approval-details";
 import { DecisionForm, ReturnForm } from "@/components/approval-forms";
 import { openApprovals } from "@/components/approval-gate";
 import { MyScreenHeader } from "@/components/my-screen";
@@ -7,9 +10,9 @@ import { OrganisationPage } from "@/components/organisation-page";
 import { BackLink } from "@/components/setup-screen";
 import {
   approveLabel,
-  canDecline,
   describeRequest,
   isPayroll,
+  offersDecision,
   requestDates,
   stepWords,
 } from "@/lib/approval-shared";
@@ -43,7 +46,7 @@ export default async function RequestPage({
   if (!gate.ready) {
     return gate.page;
   }
-  const { accessToken, organisation, organisations } = gate;
+  const { accessToken, keys, organisation, organisations } = gate;
   const { step } = await searchParams;
   const load = await loadApprovals(accessToken, organisation.id);
   const item = load.ok
@@ -85,14 +88,16 @@ export default async function RequestPage({
                 <p key={line}>{line}</p>
               ))}
           </div>
+          <RequestFacts facts={shown.facts} />
           {details ? <ApprovalDetailsView details={details} /> : null}
           <DecisionForm
             approveLabel={approveLabel(shown)}
-            canDecline={canDecline(shown)}
+            canApprove={offersDecision(shown, "APPROVE", keys)}
+            canDecline={offersDecision(shown, "REJECT", keys)}
             orgSlug={organisation.slug}
             request={request}
           />
-          {canDecline(shown) ? (
+          {offersDecision(shown, "RETURN", keys) ? (
             <ReturnForm orgSlug={organisation.slug} request={request} />
           ) : null}
         </>

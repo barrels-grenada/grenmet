@@ -1,5 +1,6 @@
 import type { Metadata, Route } from "next";
 import Link from "next/link";
+import { DoneMessage } from "@/components/done-message";
 import { HolidayForm } from "@/components/holiday-form";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
@@ -62,7 +63,9 @@ export default async function SetupHolidaysPage({
         </span>
         <BackLink href={`${base}?year=${year + 1}`}>{year + 1}</BackLink>
       </nav>
-      {query.removed === "1" ? <p role="status">Holiday removed.</p> : null}
+      {query.removed === "1" ? (
+        <DoneMessage>Holiday removed.</DoneMessage>
+      ) : null}
       {load.ok ? (
         <>
           <SharedCatalogueNote

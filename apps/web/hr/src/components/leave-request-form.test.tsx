@@ -1,4 +1,4 @@
-import type { LeaveType } from "@barrelsgd/api-client";
+import type { LeaveRequestPublic, LeaveType } from "@barrelsgd/api-client";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { requestLeaveAction } from "@/app/[orgSlug]/me/leave/actions";
@@ -33,6 +33,7 @@ function renderForm(
     coApprovers?: CoApproverChoices;
     noteRequiredTypes?: LeaveType[];
     signature?: SignatureChoice;
+    request?: LeaveRequestPublic;
     signatureHref?: string;
   } = {}
 ) {
@@ -42,6 +43,7 @@ function renderForm(
       departmentName="Forecasting"
       noteRequiredTypes={props.noteRequiredTypes ?? ["OTHER", "JURY_DUTY"]}
       orgSlug="gaa"
+      request={props.request}
       signature={props.signature ?? SAVED}
       signatureHref={props.signatureHref}
     />
@@ -159,9 +161,10 @@ describe("LeaveRequestForm", () => {
     fill({ type: "SICK", start: "2026-12-21", end: "2026-12-21" });
     submit();
 
-    expect(
-      await screen.findByRole("button", { name: "Sending…" })
-    ).toBeDisabled();
+    const sending = await screen.findByRole("button", { name: "Sending…" });
+    // It keeps the focus, and a second press sends nothing.
+    fireEvent.click(sending);
+    expect(requestLeaveAction).toHaveBeenCalledTimes(1);
     finish({
       status: "done",
       message: "Your leave request was sent and is waiting for approval.",
@@ -174,6 +177,41 @@ describe("LeaveRequestForm", () => {
     expect(
       screen.getByRole("link", { name: "View my leave requests" })
     ).toHaveAttribute("href", "/gaa/me/leave");
+  });
+
+  it("starts from the returned request, counts again after a new date and keeps what was typed", async () => {
+    vi.mocked(requestLeaveAction).mockResolvedValue({
+      status: "error",
+      message: "Refused",
+    });
+    renderForm({
+      request: {
+        days_requested: "4.00",
+        end_date: "2026-12-24",
+        id: "req-1",
+        leave_type: "VACATION",
+        reason: "Family trip",
+        start_date: "2026-12-21",
+        updated_at: "2026-12-10T10:00:00Z",
+      } as never,
+    });
+    const days = screen.getByLabelText("Days requested (optional)");
+    expect(days).toHaveValue(4);
+    fill({ end: "2026-12-23" });
+    expect(days).toHaveValue(null);
+    submit();
+    await screen.findByText("Refused");
+    const [, , data] = vi.mocked(requestLeaveAction).mock.calls[0] ?? [];
+    expect(Object.fromEntries(data as FormData)).toMatchObject({
+      days_requested: "",
+      end_date: "2026-12-23",
+      leave_type: "VACATION",
+      note: "Family trip",
+      request_id: "req-1",
+      shown_at: "2026-12-10T10:00:00Z",
+      start_date: "2026-12-21",
+    });
+    expect(screen.getByLabelText("Last day")).toHaveValue("2026-12-23");
   });
 
   it("sends the saved signature version, the consent and the ticked co-approvers", async () => {

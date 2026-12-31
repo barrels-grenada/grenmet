@@ -38,7 +38,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(loadWaitingAccounts).mockResolvedValue({
     ok: true,
-    value: [{ email: "new@example.com", user_id: "u-9" }] as never,
+    value: [
+      { email: "new@example.com", user_id: "u-9", version: "v1" },
+    ] as never,
   });
   vi.mocked(loadOrganisationGrades).mockResolvedValue({
     grades: [{ department_id: "ops", id: "g-1", is_active: true }] as never,
@@ -70,12 +72,14 @@ it("adds nobody who is not waiting, without a grade or without the right", async
   );
   // Reading the list again would take the account, and this answer with it, off the page.
   expect(revalidatePath).not.toHaveBeenCalled();
-  expect((await send({ person: "u-9" })).status).toBe("error");
+  expect((await send({ person: "u-9", version: "v1" })).status).toBe("error");
   vi.mocked(loadWaitingAccounts).mockResolvedValue({
     ok: false,
     reason: "not-granted",
   });
-  expect((await send({ grade: "g-1", person: "u-9" })).status).toBe("error");
+  expect(
+    (await send({ grade: "g-1", person: "u-9", version: "v1" })).status
+  ).toBe("error");
   expect(addStaffMember).not.toHaveBeenCalled();
   expect(redirect).not.toHaveBeenCalled();
 });
@@ -86,9 +90,17 @@ it("stays on the page when the API refuses", async () => {
     ok: false,
     reason: "refused",
   });
-  expect(await send({ grade: "g-1", person: "u-9" })).toEqual({
+  expect(await send({ grade: "g-1", person: "u-9", version: "v1" })).toEqual({
     message: "Changed since.",
     status: "error",
   });
+  // The row, and this answer with it, stays until the page is loaded again.
+  expect(revalidatePath).not.toHaveBeenCalled();
   expect(redirect).not.toHaveBeenCalled();
+});
+
+it("adds nobody from a page that is older than the account", async () => {
+  const state = await send({ grade: "g-1", person: "u-9", version: "v0" });
+  expect(state.message).toContain("changed since the page was opened");
+  expect(addStaffMember).not.toHaveBeenCalled();
 });

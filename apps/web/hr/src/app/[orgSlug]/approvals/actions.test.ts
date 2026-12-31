@@ -74,6 +74,31 @@ describe("decideRequestAction", () => {
     );
   });
 
+  it("keeps the roster rules, and so the typed reason, when an approval fails", async () => {
+    const broken = { ...IDLE, rules: ["Rest is too short"] };
+    const approve = (rule_reason: string) =>
+      decideRequestAction(
+        "gaa",
+        broken,
+        form({ decision: "APPROVE", instance_id: INSTANCE, rule_reason })
+      );
+    vi.mocked(decide).mockResolvedValue({ ok: false, reason: "unavailable" });
+    expect((await approve("Nobody else is free")).rules).toEqual(broken.rules);
+    expect((await approve("no")).rules).toEqual(broken.rules);
+    expect((await approve("a".repeat(5000))).rules).toEqual(broken.rules);
+    vi.mocked(loadApprovals).mockResolvedValue({
+      ok: false,
+      reason: "unavailable",
+    });
+    expect((await approve("Nobody else is free")).rules).toEqual(broken.rules);
+    const returned = await decideRequestAction(
+      "gaa",
+      broken,
+      form({ decision: "RETURN", instance_id: INSTANCE })
+    );
+    expect(returned.rules).toBeUndefined();
+  });
+
   it("declines as a rejection", async () => {
     await expect(
       decideRequestAction(

@@ -48,10 +48,15 @@ export async function decideRequestAction(
   data: FormData
 ): Promise<RuleState> {
   const opened = await openAction(orgSlug, "approvals", data, NO_ACCESS);
-  if (!opened.ok) {
-    return opened.state;
-  }
   const decision = formText(data, "decision");
+  // The box with a typed reason is only on the page while its rules are.
+  const fail = (message: string): RuleState => ({
+    ...refused(message),
+    rules: decision === "APPROVE" ? previous.rules : undefined,
+  });
+  if (!opened.ok) {
+    return fail(opened.state.message);
+  }
   if (!isDecision(decision)) {
     return refused("Choose what to do with this request.");
   }
@@ -60,7 +65,7 @@ export async function decideRequestAction(
     decision === "APPROVE" ? formText(data, "rule_reason") : "";
   const problem = noteProblem(decision, note);
   if (problem) {
-    return refused(problem);
+    return fail(problem);
   }
   const reasonProblem = ruleReasonProblem(ruleReason, previous);
   if (reasonProblem) {
@@ -69,7 +74,7 @@ export async function decideRequestAction(
   const { accessToken, organisation } = opened;
   const load = await loadApprovals(accessToken, organisation.id);
   if (!load.ok) {
-    return refused(load.reason === "unavailable" ? UNAVAILABLE : NO_ACCESS);
+    return fail(load.reason === "unavailable" ? UNAVAILABLE : NO_ACCESS);
   }
   const item = findApproval(
     load.value,
@@ -77,13 +82,13 @@ export async function decideRequestAction(
     formText(data, "step_id")
   );
   if (!item) {
-    return refused(NOT_FOUND);
+    return fail(NOT_FOUND);
   }
   if (isPayroll(item)) {
-    return refused("Payroll is decided on the payroll page.");
+    return fail("Payroll is decided on the payroll page.");
   }
   if (decision !== "APPROVE" && !canDecline(item)) {
-    return refused("This step can only be marked as done.");
+    return fail("This step can only be marked as done.");
   }
   const outcome = await decide(accessToken, item, {
     action: decision,
@@ -91,9 +96,7 @@ export async function decideRequestAction(
     ruleReason,
   });
   if (!outcome.ok) {
-    return refused(
-      outcome.reason === "refused" ? outcome.message : UNAVAILABLE
-    );
+    return fail(outcome.reason === "refused" ? outcome.message : UNAVAILABLE);
   }
   if (outcome.value.rules.length > 0) {
     return {

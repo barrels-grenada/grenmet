@@ -27,7 +27,7 @@ type StoresDeliverRequisitionResponses = {
 
 /**
  * `POST /api/v1/stores/requisitions/{requisition_id}/deliver`
- * @description Needs stores.manage for the requisition's department. Partial delivery is allowed; stock is decremented in the same transaction and a shortfall rejects the whole delivery.
+ * @description Needs stores.manage for the requisition's department. Partial delivery is allowed; stock is decremented in the same transaction and a shortfall rejects the whole delivery. An optional Idempotency-Key replays the first answer for the same request after checking the caller's current access. Replays include Idempotency-Replayed: true. Reusing the key for a different request returns 409.
  * @summary Deliver approved quantities from a store location
  */
 export function storesDeliverRequisition<ThrowOnError extends boolean = true>(
@@ -38,7 +38,9 @@ export function storesDeliverRequisition<ThrowOnError extends boolean = true>(
         requisition_id: string;
       };
       query?: never;
-      headers?: never;
+      headers?: {
+        "Idempotency-Key"?: string | null;
+      };
     },
     ThrowOnError
   >

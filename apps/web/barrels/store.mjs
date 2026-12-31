@@ -27,7 +27,8 @@ function resultLink(item) {
     : item.querySelector("a").href;
   const icon = document.createElement("span");
   icon.className = `icon ${item.dataset.tone}`;
-  icon.append(item.querySelector("svg").cloneNode(true));
+  // By class: a lead tile's large picture comes before its icon.
+  icon.append(item.querySelector("svg.glyph").cloneNode(true));
   const text = document.createElement("span");
   const line = document.createElement("small");
   line.textContent = item.dataset.line;
@@ -95,7 +96,7 @@ function setupCircles() {
     button.className = "circle";
     const name = document.createElement("span");
     name.textContent = entry.dataset.name;
-    button.append(entry.querySelector("svg").cloneNode(true), name);
+    button.append(entry.querySelector("svg.glyph").cloneNode(true), name);
     return button;
   });
   pool.append(...buttons);

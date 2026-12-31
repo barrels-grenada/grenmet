@@ -11,6 +11,7 @@ import {
   startSignIn,
 } from "@barrelsgd/pwa-kit/lib/sign-in-client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { APP_NAME } from "@/app-name";
 import { ChooseOrganisation } from "@/organiser/choose-organisation";
 import { CreateEventScreen } from "@/organiser/create-event";
 import type { Problem } from "@/organiser/errors";
@@ -104,7 +105,7 @@ export function OrganiserApp({
     return (
       <main className={PAGE}>
         <h1 className="text-2xl font-semibold tracking-tight">
-          Printix organiser
+          {APP_NAME} organiser
         </h1>
         <p className={ALERT} role="alert">
           The organiser screens are not connected to their server, so nothing

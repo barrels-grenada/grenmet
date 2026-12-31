@@ -4,7 +4,7 @@ Additive: one nullable column on ``session``. Existing rows keep NULL and are fo
 their sign-in time, as before.
 
 Revision ID: sessionbrowser20270117
-Revises: orgjoinrequest20270116
+Revises: woannounced20270115
 """
 
 import sqlalchemy as sa
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "sessionbrowser20270117"
-down_revision = "orgjoinrequest20270116"
+down_revision = "woannounced20270115"
 branch_labels = None
 depends_on = None
 

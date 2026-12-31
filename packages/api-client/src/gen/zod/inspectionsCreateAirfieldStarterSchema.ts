@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { inspectionConflictSchema } from "./inspectionConflictSchema.js";
 import { templateDetailSchema } from "./templateDetailSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
@@ -14,6 +15,14 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
  */
 export const inspectionsCreateAirfieldStarterHeaderXBarrelsOrganisationSchema =
   z.union([z.string(), z.null().nullable()]).optional();
+
+/**
+ * Idempotency-Key
+ * Client-chosen key that makes a retried request safe.
+ */
+export const inspectionsCreateAirfieldStarterHeaderIdempotencyKeySchema = z
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
 
 /**
  * TemplateDetail
@@ -40,6 +49,19 @@ export const inspectionsCreateAirfieldStarterStatus401Schema = apiErrorSchema;
 export const inspectionsCreateAirfieldStarterStatus403Schema = apiErrorSchema;
 
 /**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const inspectionsCreateAirfieldStarterStatus404Schema = apiErrorSchema;
+
+/**
+ * InspectionConflict
+ * A 409. ``code`` says which; the other fields belong to that code.
+ */
+export const inspectionsCreateAirfieldStarterStatus409Schema =
+  inspectionConflictSchema;
+
+/**
  * ValidationErrorResponse
  * Validation error envelope returned for malformed requests.
  */
@@ -53,10 +75,13 @@ export const inspectionsCreateAirfieldStarterErrorSchema = z.union([
   inspectionsCreateAirfieldStarterStatus400Schema,
   inspectionsCreateAirfieldStarterStatus401Schema,
   inspectionsCreateAirfieldStarterStatus403Schema,
+  inspectionsCreateAirfieldStarterStatus404Schema,
+  inspectionsCreateAirfieldStarterStatus409Schema,
   inspectionsCreateAirfieldStarterStatus422Schema,
 ]);
 
 export const inspectionsCreateAirfieldStarterHeadersSchema = z.object({
   "X-Barrels-Organisation":
     inspectionsCreateAirfieldStarterHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": inspectionsCreateAirfieldStarterHeaderIdempotencyKeySchema,
 });

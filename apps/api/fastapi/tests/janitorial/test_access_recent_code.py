@@ -4,7 +4,7 @@ A building grant decides whose buildings a person sees and manages, and a contra
 organisation whose members read its photos. A cleaner uses the cleaner screens only while
 their staff record and its contractor are on. A site's client and contractors are to
 decide who reads its records (#2926). All follow the rule of the other access writes: a superuser needs a
-recent code on the console or GMS portal session. A janitorial manager who is not a
+recent code on the console, GMS portal or Operations session. A janitorial manager who is not a
 superuser is never asked (section 6), so daily work does not change.
 """
 
@@ -22,7 +22,7 @@ from src.auth.step_up import StepUpRequiredError
 from src.main import app
 from src.utils.datetime import utc_now
 from tests.auth.test_staff_actions_recent_code import STALE, _superuser_headers
-from tests.auth.test_step_up import _needs_step_up, make_admin
+from tests.auth.test_step_up import STEP_UP, _needs_step_up, make_admin
 from tests.auth.test_step_up import setup as setup
 from tests.events.roles import user_with_role
 from tests.factories import make_user
@@ -206,7 +206,10 @@ async def test_an_access_change_needs_a_recent_code_and_saves_nothing_without(
 
 @pytest.mark.parametrize(
     ("name", "kind"),
-    [*((name, "gaa-admin") for name in WRITES), ("give a building", "barrels-admin")],
+    [
+        *((name, app) for name in WRITES for app in ("gaa-admin", "ops")),
+        ("give a building", "barrels-admin"),
+    ],
 )
 async def test_an_access_change_goes_through_after_the_code(
     portal: Portal, db_async: AsyncSession, name: str, kind: str
@@ -216,6 +219,32 @@ async def test_an_access_change_goes_through_after_the_code(
     response = await portal.write(name, admin.headers)
     assert response.is_success, response.text
     assert await portal.state() == {**before, **WRITES[name]}
+
+
+async def test_a_code_in_barrels_hr_opens_no_janitor_access(
+    portal: Portal, db_async: AsyncSession
+) -> None:
+    before = await portal.state()
+    admin = await make_admin(db_async, app_name="hr", stepped_up=True)
+    for name in WRITES:
+        response = await portal.write(name, admin.headers)
+        assert _needs_step_up(response), f"{name}: {response.text}"
+    assert await portal.state() == before
+
+
+async def test_operations_asks_for_the_code_and_takes_it(
+    portal: Portal, db_async: AsyncSession
+) -> None:
+    before = await portal.state()
+    admin = await make_admin(db_async, app_name="ops")
+    assert _needs_step_up(await portal.write("give a building", admin.headers))
+    assert await portal.state() == before
+    given = await portal.client.post(
+        STEP_UP, json={"code": admin.code()}, headers=admin.headers
+    )
+    assert given.status_code == 200, given.text
+    response = await portal.write("give a building", admin.headers)
+    assert response.is_success, response.text
 
 
 async def test_a_janitorial_manager_is_not_asked(portal: Portal) -> None:

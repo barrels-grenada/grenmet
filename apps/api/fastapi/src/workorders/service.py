@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import shown_names
 from src.exceptions import AppValidationError, NotFoundError
-from src.organisations import members
+from src.organisations import grants, members
 from src.organisations import service as organisations
 from src.pagination import PaginationParams
 from src.storage import uploads
@@ -341,7 +341,7 @@ async def open_order(
                 )
             )
         await session.flush()
-    await _announce(session, order)
+    await announce(session, order)
     logger.info(
         "Work order opened", extra={"organisation_id": org, "target_id": order.id}
     )
@@ -390,7 +390,7 @@ async def details(
     return checks.all(), lines.all(), await history.of(session, order)
 
 
-async def _announce(
+async def announce(
     session: AsyncSession, order: WorkOrder, *, answering: str | None = None
 ) -> None:
     """Tell the module that asked for this order where it stands.
@@ -399,6 +399,7 @@ async def _announce(
     it in the key that answer would count as a repeat and be dropped."""
     if order.source_kind is None or order.source_id is None:
         return
+    order.announced_version = order.version
     key = f"{order.id}:{order.version}"
     await messages.publish(
         session,
@@ -413,6 +414,15 @@ async def _announce(
             version=order.version,
             reason=order.cancel_reason,
             repaired_by=order.completed_by,
+            assigned_to=order.assigned_to,
+            team=order.team,
+            repaired_at=order.completed_at,
+            completions=[
+                messages.WorkOrderCompletion(
+                    by=done.by, at=done.at, recorded_at=done.created_at
+                )
+                for done in await history.completions(session, order)
+            ],
         ),
         key=key if answering is None else f"{key}:{answering}",
     )
@@ -499,7 +509,7 @@ async def answer_again(
             line_id=line.id if line else None,
         )
         order.version += 1
-    await _announce(session, order, answering=request_id)
+    await announce(session, order, answering=request_id)
     await session.flush()
 
 
@@ -593,8 +603,10 @@ async def change_status(
             check.done_by = None
             check.done_at = None
             check.done_recorded_at = None
+        for check in await _checks(session, order):
+            check.changed_at = None
     order.version += 1
-    await _announce(session, order)
+    await announce(session, order)
     await session.flush()
     return order
 
@@ -650,6 +662,9 @@ async def send_back(
     body: schemas.WorkOrderReason,
 ) -> WorkOrder:
     """Done work that is not right goes back in progress; the reason joins its lines."""
+    order = await by_id(session, WorkOrder, org, order_id)
+    if order.source_kind is not None and order.source_id is not None:
+        await lock_source(session, org, order.source_kind, order.source_id)
     line = WorkOrderLine(
         organisation_id=org,
         order_id=order_id,
@@ -678,9 +693,15 @@ async def assign(
     order_id: str,
     actor_id: uuid.UUID,
     body: schemas.WorkOrderAssignment,
+    *,
+    only_open: bool = False,
 ) -> WorkOrder:
     """Give open work to a person or team, or change who has it until it is done."""
+    if body.assigned_to is not None:
+        await grants.hold_accounts(session, body.assigned_to)
     order = await _locked(session, org, order_id, body.version)
+    if only_open and order.status != WorkOrderStatus.OPEN.value:
+        raise WorkOrderConflictError("Only an open work order can be taken")
     if order.status == WorkOrderStatus.DONE.value:
         raise WorkOrderConflictError("The work is done")
     if body.assigned_to and not await organisations.find_membership(
@@ -701,10 +722,28 @@ async def assign(
         actor_id,
     )
     order.version += 1
-    if was_open:
-        await _announce(session, order)
+    await announce(session, order)
     await session.flush()
     return order
+
+
+async def take(
+    session: AsyncSession,
+    org: str,
+    order_id: str,
+    user_id: uuid.UUID,
+    body: schemas.WorkOrderVersion,
+) -> WorkOrder:
+    """Give an open order to oneself. Work that somebody has is only given over by
+    ``assign``."""
+    return await assign(
+        session,
+        org,
+        order_id,
+        user_id,
+        schemas.WorkOrderAssignment(version=body.version, assigned_to=user_id),
+        only_open=True,
+    )
 
 
 async def _add_checks(
@@ -778,25 +817,41 @@ async def tick(
     user_id: uuid.UUID,
     body: schemas.WorkOrderCheckUpdate,
 ) -> WorkOrder:
-    """Set one item. Like a line it needs no version and does not raise it."""
+    """Set one item. Like a line it does not raise the version. The newest change
+    counts, whatever the order in which phones deliver them. A change made before the
+    order was opened again does not count: ``opening`` says so, or the clock."""
     order = await _locked(session, org, order_id, None)
     check = await by_id(session, WorkOrderCheck, org, check_id)
     if check.order_id != order.id:
         raise NotFoundError()
-    if (check.done_by is not None) == body.done:
-        return order
-    if body.opening is not None and body.opening != history.opening(
-        await history.of(session, order)
-    ):
+    now = utc_now()
+    claimed = body.occurred_at
+    if claimed is None or claimed > now:
+        claimed = now
+    same = (check.done_by is not None) == body.done
+    if body.opening is None:
+        opened = await history.last_opened(session, order)
+        if opened is not None and claimed < opened:
+            return order
+    elif body.opening != history.opening(await history.of(session, order)):
+        if same:
+            return order
         raise WorkOrderConflictError(
             "The work order was opened again meanwhile. Read it before you tick"
         )
+    if check.changed_at is not None and claimed < check.changed_at:
+        return order
+    if same:
+        check.changed_at = claimed
+        await session.flush()
+        return order
     if order.status == WorkOrderStatus.DONE.value:
         raise WorkOrderConflictError("Checklist is locked after completion")
     at = await history.moment(session, order, body.occurred_at)
     check.done_by = user_id if body.done else None
     check.done_at = at if body.done else None
-    check.done_recorded_at = utc_now() if body.done else None
+    check.done_recorded_at = now if body.done else None
+    check.changed_at = claimed
     await session.flush()
     return order
 

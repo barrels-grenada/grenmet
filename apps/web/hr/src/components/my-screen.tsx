@@ -93,7 +93,9 @@ export function MyScreenHeader({
         <p className="text-muted-foreground text-sm font-medium">
           {organisationName}
         </p>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">
+          {title}
+        </h1>
         {children}
       </header>
     </>

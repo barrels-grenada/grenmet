@@ -26,6 +26,7 @@ from src.organisations.models import (
 )
 
 from . import notifications as case_notifications
+from .case_links import case_link, cases_address
 from .models import Case, CaseAction, CaseActionStatus, CaseStatus
 
 logger = logging.getLogger(__name__)
@@ -117,6 +118,7 @@ async def _sweep_organisation(
             )
         ).all()
     )
+    address = await cases_address(session, organisation_id)
     approvers: dict[str, set[uuid.UUID]] = {}
     notified = 0
     for action, reference in rows:
@@ -127,7 +129,7 @@ async def _sweep_organisation(
             "title": action.title,
             "due": f"{action.due_date:%-d %B %Y}",
         }
-        link = f"/cases/{action.programme}/{action.case_id}"
+        link = case_link(address, action.programme, action.case_id)
         owner_ids = (
             [action.owner_user_id] if action.owner_user_id in active_members else []
         )

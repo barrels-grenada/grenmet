@@ -67,7 +67,7 @@ export async function savePolicyAction(
   if (text(data, "code")) {
     const code = parseStepUpCode(data);
     const result = code
-      ? await confirmStepUp(session.accessToken, code)
+      ? await confirmStepUp(session.accessToken, code, "other_admin")
       : "malformed";
     if (result !== "verified") {
       return error(STEP_UP_MESSAGES[result]);

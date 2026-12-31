@@ -27,7 +27,7 @@ type JanitorialCreateStaffResponses = {
 
 /**
  * `POST /api/v1/janitorial/staff`
- * @description Adds a cleaner or contractor supervisor by their Barrels Login email. The account must already exist; grant the janitor app role separately. For somebody who has that role this opens the cleaner screens, so a superuser needs a fresh step-up on the console or GMS portal session (403 `step_up_required`; nothing is saved).
+ * @description Adds a cleaner or contractor supervisor by their Barrels Login email. The account must already exist; grant the janitor app role separately. For somebody who has that role this opens the cleaner screens, so a superuser needs a fresh step-up on the console, GMS portal or Operations session (403 `step_up_required`; nothing is saved).
  * @summary Add a staff member
  */
 export function janitorialCreateStaff<ThrowOnError extends boolean = true>(

@@ -109,17 +109,32 @@ export function ConsentPrompt({
     setRegionDefault(regionDefault);
   }, [regionDefault]);
 
-  // While it is open the page keeps room beneath its content, so it never
-  // hides a form button on a phone (the sign-in audit, #3995).
   useEffect(() => {
     const node = region.current;
     if (view === "closed" || !node) return;
     const phone = window.matchMedia?.("(max-width: 639px)");
-    if (phone && !phone.matches) return;
-    const original = document.body.style.paddingBottom;
-    const base = Number.parseFloat(original) || 0;
+    const root = document.documentElement;
+    const { style } = root;
+    const bottom = "scroll-padding-bottom";
+    const original = style.getPropertyValue(bottom);
+    const priority = style.getPropertyPriority(bottom);
+    const body = document.body.style;
+    const bodyPadding = body.paddingBottom;
+    const base = Number.parseFloat(bodyPadding) || 0;
+    const restore = () => style.setProperty(bottom, original, priority);
     const reserve = () => {
-      document.body.style.paddingBottom = `${base + node.offsetHeight}px`;
+      const height = Math.ceil(node.getBoundingClientRect().height);
+      // Read the page's own clearance again because it can change at a breakpoint.
+      restore();
+      const existing = getComputedStyle(root).scrollPaddingBottom;
+      const pagePadding = existing && existing !== "auto" ? existing : "0px";
+      style.setProperty(
+        bottom,
+        `max(${pagePadding}, ${height}px, var(--admin-tab-bar-clearance, 0px))`,
+        priority
+      );
+      body.paddingBottom =
+        phone?.matches === false ? bodyPadding : `${base + height}px`;
     };
     reserve();
     const observer =
@@ -127,9 +142,12 @@ export function ConsentPrompt({
         ? null
         : new ResizeObserver(reserve);
     observer?.observe(node);
+    window.addEventListener("resize", reserve);
     return () => {
       observer?.disconnect();
-      document.body.style.paddingBottom = original;
+      window.removeEventListener("resize", reserve);
+      restore();
+      body.paddingBottom = bodyPadding;
     };
   }, [view]);
 

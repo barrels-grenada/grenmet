@@ -1,16 +1,20 @@
 import type { ParkingPermitPublic } from "@barrelsgd/api-client";
-import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import type { Metadata, Route } from "next";
 import Link from "next/link";
+import { DoneMessage } from "@/components/done-message";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import {
   NotGrantedOrganisation,
   OrganisationPage,
 } from "@/components/organisation-page";
-import { loadMyParking, PARKING_PAGE_SIZE } from "@/lib/hr-my-parking";
-import { codeLabel, formatRecordDate } from "@/lib/my-record-format";
-import type { ExpiryState } from "@/lib/parking-expiry";
-import { expiryState, grenadaToday } from "@/lib/parking-expiry";
+import { PageLinks } from "@/components/page-links";
+import { ParkingItem } from "@/components/parking-item";
+import { loadMyEmployment } from "@/lib/hr-me-employment";
+import { loadMyParking, PARKING_PAGE_SIZE } from "@/lib/hr-parking";
+import type { QueryValue } from "@/lib/page-query";
+import { first, hrefWith, pickPage } from "@/lib/page-query";
+import { grenadaToday } from "@/lib/parking-expiry";
+import { canChangeParking } from "@/lib/parking-shared";
 
 export const metadata: Metadata = {
   title: "My parking",
@@ -18,30 +22,22 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-interface MyParkingProps {
-  params: Promise<{ orgSlug: string }>;
-  searchParams: Promise<{ page?: string }>;
-}
+const LINK_CLASS =
+  "inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4";
 
-const EXPIRY: Record<
-  ExpiryState,
-  { label: string; variant: "solid-success" | "solid-warning" | "solid-light" }
-> = {
-  expired: { label: "Expired", variant: "solid-warning" },
-  soon: { label: "Expires within 30 days", variant: "solid-warning" },
-  current: { label: "Current", variant: "solid-success" },
-  undated: { label: "No expiry date", variant: "solid-light" },
+const DONE: Record<string, string | undefined> = {
+  draft: "Saved as a draft. It is not sent yet.",
+  sent: "Your application was sent and is waiting for approval.",
 };
 
-function pickPage(raw: string | undefined): number {
-  const page = Number(raw);
-  return Number.isInteger(page) && page >= 1 && page <= 10_000 ? page : 1;
+interface MyParkingProps {
+  params: Promise<{ orgSlug: string }>;
+  searchParams: Promise<{ done?: QueryValue; page?: QueryValue }>;
 }
 
 /**
- * The signed-in person's own parking applications at `/<orgSlug>/me/parking`
- * (read only): application status, vehicle insurance and decal validity.
- * Applying, signing and issuing a decal stay in the staff portal. The API route
+ * The signed-in person's own parking applications at `/<orgSlug>/me/parking`: status,
+ * vehicle insurance and decal, with links to apply, finish and renew. The API route
  * has no organisation filter and returns only the caller's own applications.
  */
 export default async function MyParkingPage({
@@ -54,9 +50,12 @@ export default async function MyParkingPage({
   if (!gate.ready) {
     return gate.page;
   }
-  const { accessToken, organisation, organisations } = gate;
+  const { accessToken, account, organisation, organisations } = gate;
   const page = pickPage(query.page);
-  const load = await loadMyParking(accessToken, page);
+  const [load, employment] = await Promise.all([
+    loadMyParking(accessToken, page),
+    loadMyEmployment(accessToken, organisation.id),
+  ]);
 
   if (!load.ok && load.reason === "not-granted") {
     return (
@@ -66,19 +65,35 @@ export default async function MyParkingPage({
     );
   }
 
+  const departmentId = employment.ok
+    ? employment.employment.department_id
+    : null;
+  const done = DONE[first(query.done) ?? ""];
   return (
     <OrganisationPage account={gate.account}>
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}
         title="My parking"
-      />
+      >
+        {departmentId ? (
+          <Link
+            className={LINK_CLASS}
+            href={`/${organisation.slug}/me/parking/new` as Route}
+          >
+            Apply for parking
+          </Link>
+        ) : null}
+      </MyScreenHeader>
+      {done ? <DoneMessage>{done}</DoneMessage> : null}
       {load.ok ? (
         <Permits
-          count={load.list.count}
+          account={account}
+          count={load.value.count}
+          departmentId={departmentId}
           page={page}
-          permits={load.list.data}
-          slug={orgSlug}
+          permits={load.value.data}
+          slug={organisation.slug}
         />
       ) : (
         <p className="text-muted-foreground" role="alert">
@@ -90,23 +105,23 @@ export default async function MyParkingPage({
   );
 }
 
-function pageHref(slug: string, page: number): Route {
-  return `/${slug}/me/parking?page=${page}` as Route;
-}
-
 function Permits({
+  account,
   count,
+  departmentId,
   page,
   permits,
   slug,
 }: {
+  account: string;
   count: number;
+  departmentId: string | null | undefined;
   page: number;
   permits: ParkingPermitPublic[];
   slug: string;
 }) {
   const today = grenadaToday();
-  const pages = Math.max(1, Math.ceil(count / PARKING_PAGE_SIZE));
+  const path = `/${slug}/me/parking`;
   return (
     <section aria-labelledby="parking-heading" className="space-y-3">
       <h2 className="text-lg font-semibold" id="parking-heading">
@@ -116,79 +131,53 @@ function Permits({
         These are all your own parking applications, whichever organisation you
         are viewing. An expiry date alone does not confirm approval or access.
       </p>
-      {permits.length === 0 ? (
+      {count === 0 ? (
         <p className="text-muted-foreground">No parking applications yet.</p>
-      ) : (
+      ) : null}
+      {permits.length > 0 ? (
         <ul
           aria-label="Parking applications"
           className="divide-border divide-y rounded-lg border"
         >
           {permits.map((permit) => (
-            <li className="space-y-1 px-4 py-3 text-sm" key={permit.id}>
-              <p className="font-medium">{permit.vehicle_registration_no}</p>
-              <p>Application: {codeLabel(permit.status)}</p>
-              <ExpiryLine
-                date={permit.vehicle_insurance_expiry_date}
-                label="Vehicle insurance"
-                today={today}
-              />
-              {permit.issued_at ? (
-                <ExpiryLine
-                  date={permit.valid_to}
-                  label={`Decal ${permit.decal_number ?? ""}`.trim()}
-                  today={today}
-                />
-              ) : (
-                <p>Decal not issued</p>
-              )}
-            </li>
+            <ParkingItem
+              key={permit.id}
+              orgSlug={slug}
+              permit={permit}
+              today={today}
+            >
+              <div className="flex flex-wrap gap-x-6">
+                {canChangeParking(permit, account, departmentId) ? (
+                  <Link
+                    aria-label={`Finish and send the application for ${permit.vehicle_registration_no}`}
+                    className={LINK_CLASS}
+                    href={`${path}/${permit.id}` as Route}
+                  >
+                    Finish and send
+                  </Link>
+                ) : null}
+                {departmentId &&
+                permit.user_id === account &&
+                permit.status === "APPROVED" ? (
+                  <Link
+                    aria-label={`Renew the permit for ${permit.vehicle_registration_no}`}
+                    className={LINK_CLASS}
+                    href={hrefWith(`${path}/new`, { renew: permit.id })}
+                  >
+                    Renew
+                  </Link>
+                ) : null}
+              </div>
+            </ParkingItem>
           ))}
         </ul>
-      )}
-      <nav
-        aria-label="Parking pages"
-        className="flex flex-wrap items-center gap-4 text-sm"
-      >
-        {page > 1 ? (
-          <Link
-            className="inline-flex min-h-11 items-center underline underline-offset-4"
-            href={pageHref(slug, page - 1)}
-          >
-            Previous page
-          </Link>
-        ) : null}
-        <span>
-          Page {page} of {pages}
-        </span>
-        {page < pages ? (
-          <Link
-            className="inline-flex min-h-11 items-center underline underline-offset-4"
-            href={pageHref(slug, page + 1)}
-          >
-            Next page
-          </Link>
-        ) : null}
-      </nav>
+      ) : null}
+      <PageLinks
+        hrefFor={(next) => hrefWith(path, { page: String(next) })}
+        label="Parking pages"
+        page={page}
+        pages={Math.ceil(count / PARKING_PAGE_SIZE)}
+      />
     </section>
-  );
-}
-
-function ExpiryLine({
-  date,
-  label,
-  today,
-}: {
-  date: string | null | undefined;
-  label: string;
-  today: string;
-}) {
-  const state = EXPIRY[expiryState(date, today)];
-  return (
-    <p className="flex flex-wrap items-center gap-2">
-      <span>
-        {label}: {date ? formatRecordDate(date) : "Not recorded"}
-      </span>
-      <Badge variant={state.variant}>{state.label}</Badge>
-    </p>
   );
 }

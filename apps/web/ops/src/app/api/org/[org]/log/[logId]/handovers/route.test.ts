@@ -148,7 +148,7 @@ describe("POST .../log/<logId>/handovers", () => {
     const response = await POST(form({ ...fields, note }), { params });
     expect(handOver).not.toHaveBeenCalled();
     expect(draftOf(response)).toMatchObject({
-      reason: "Keep the note to 2000 characters",
+      reason: "Keep the note to 2000 characters.",
       fields: { note },
     });
   });

@@ -110,7 +110,11 @@ describe("savePolicyAction", () => {
       IDLE,
       form({ key: KEY, self: "on", code: "123 456" })
     );
-    expect(confirmStepUp).toHaveBeenCalledWith("tok-1", "123456");
+    expect(confirmStepUp).toHaveBeenCalledWith(
+      "tok-1",
+      "123456",
+      "other_admin"
+    );
     expect(saveApprovalPolicy).toHaveBeenCalledWith("tok-1", KEY, {
       allowSelfApproval: true,
       requireDistinctApprovers: false,

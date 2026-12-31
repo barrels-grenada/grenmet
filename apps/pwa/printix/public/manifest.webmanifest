@@ -1,7 +1,7 @@
 {
-  "name": "Printix Scanner",
-  "short_name": "Printix",
-  "description": "Scan Printix event tickets at the gate.",
+  "name": "Scanner",
+  "short_name": "Scanner",
+  "description": "Scan event tickets at the gate.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

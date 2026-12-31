@@ -58,7 +58,7 @@ export function ticketingUnvoidTicketMutationOptions<TContext = unknown>(
 /**
  * `POST /api/v1/ticketing/admin/tickets/{ticket_id}/unvoid`
  * @description Makes a void ticket valid again. Refused after the event closes. A valid ticket changes nothing.
- * @summary Restore a void Printix ticket
+ * @summary Restore a void Scanner ticket
  */
 export function useTicketingUnvoidTicket<TContext>(
   options: {

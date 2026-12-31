@@ -37,7 +37,6 @@ const RECORDED = /Mark recorded/u;
 const APPROVE = /Approve/u;
 const DECLINE = /Decline/u;
 const OPERATIONS = /Operations/u;
-const PAYROLL_LINK = /Open Payroll/u;
 const COULD_NOT = /could not load the requests waiting/u;
 
 function params(orgSlug: string, done?: string) {
@@ -157,7 +156,12 @@ describe("approvals (/<orgSlug>/approvals)", () => {
       screen.getByRole("link", { name: "Open Shift exchange from Test Person" })
     ).toHaveAttribute("href", `/gaa/approvals/swap?step=${ITEM.step_id}`);
     expect(screen.queryByRole("button")).toBeNull();
-    expect(screen.queryByRole("link", { name: PAYROLL_LINK })).toBeNull();
+    expect(
+      screen
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href"))
+        .filter((href) => href?.includes("/payroll/"))
+    ).toEqual([`/gaa/payroll/${ITEM.entity_id}`]);
   });
 
   it("links to the phone punches only for somebody who reviews them", async () => {

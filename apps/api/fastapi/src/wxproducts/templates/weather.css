@@ -46,7 +46,9 @@ header .long-name { font-size: 11pt; }
 .foot-facts div { width: 33.33%; height: 10.6mm; padding-right: 3mm; }
 .foot-facts b { display: block; font-weight: 600; }
 /* A web address or an identifier has no space to break at. */
-.foot-facts b, .foot-bar span, .facts td, .text { overflow-wrap: anywhere; }
+.foot-facts b, .foot-bar span { overflow-wrap: anywhere; }
+/* Not "anywhere" in the columns: it takes minutes to lay out a very long area list. */
+.facts td, .text { overflow-wrap: break-word; }
 .foot-facts .long-value { font-size: 7pt; line-height: 1.2; }
 .foot-bar span + span { max-width: 90mm; text-align: right; }
 .foot-bar { display: flex; justify-content: space-between; height: 15mm; padding: 2mm 8mm; background: var(--gm-navy); color: var(--gm-text-inverse); font-size: 8pt; }

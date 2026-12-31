@@ -298,3 +298,19 @@ async def test_the_note_of_an_error_message_is_printed(
     await db_async.commit()
     await publish(db_async, alert)
     assert printed[0].reason == "The polygon is not closed."
+
+
+async def test_cancelling_an_imported_warning_keeps_its_sender(
+    db_async: AsyncSession, printed: list[PublishedWarning]
+) -> None:
+    """The desk's Cancel is not marked imported itself; what it ended is."""
+    alert = await _add_published_alert(db_async)
+    alert.import_source = "feed"
+    alert.lifecycle_state = CapLifecycleState.CANCELLED
+    info = await db_async.scalar(select(CapInfo).where(CapInfo.alert_id == alert.id))
+    assert info is not None
+    info.sender_name, info.contact = "Another Met Service", "+1 868 555 0100"
+    await publish(db_async, await cancel_of(db_async, alert))
+    assert printed[0].issuer is not None
+    assert printed[0].issuer.name == "Another Met Service"
+    assert printed[0].parts[0].contact == "+1 868 555 0100"

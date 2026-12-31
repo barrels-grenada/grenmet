@@ -538,6 +538,9 @@ async def publish_pdf(
         for one in [source.id for source in sources] or [alert_id]
         for area in await _alert_areas(session=session, alert_id=one)
     ]
+    # The desk's Cancel is not marked imported itself; what it ended is.
+    imported = sources and all(source.import_source for source in sources)
+    origin = sources[0] if imported else alert
     # The strongest part is on the first page.
     infos = strongest_first(infos)
     blocks = map_blocks(infos, areas)
@@ -553,11 +556,11 @@ async def publish_pdf(
                 info,
                 block,
                 advice=not sources,
-                imported=alert.import_source is not None,
+                imported=origin.import_source is not None,
             )
             for info, block in zip(infos, blocks, strict=True)
         ),
-        issuer=await _issuer(session, alert, infos),
+        issuer=await _issuer(session, origin, infos),
     )
 
     # Everything read is in hand: end the transaction before the drawing and the

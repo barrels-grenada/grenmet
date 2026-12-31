@@ -1,5 +1,6 @@
 """CAP PDF renderer tests (pure — no DB, no storage)."""
 
+import time
 from dataclasses import replace
 from datetime import UTC, datetime
 
@@ -374,3 +375,18 @@ def test_valid_starts_when_the_warning_takes_effect() -> None:
     text, _ = drawn(replace(WARNING, parts=(part,)))
     assert "8:00 a.m., Friday 1 January to 6:00 a.m., Saturday 2 January" in text
     assert "From 3:00 p.m., Fri 1 Jan until 6:00 a.m., Sat 2 Jan" in text
+
+
+def test_a_very_long_area_list_is_drawn_well_inside_the_time_of_a_job() -> None:
+    """The worker gives up after 300 seconds; this took about 100 (#5266)."""
+    areas = tuple(f"Area{number:04d}{'x' * 990}" for number in range(5))
+    started = time.monotonic()
+    drawn(replace(WARNING, parts=(replace(RAIN, areas=areas),)))
+    assert time.monotonic() - started < 30
+
+
+def test_an_all_clear_is_not_titled_a_warning() -> None:
+    text, _ = drawn(replace(WARNING, parts=(replace(RAIN, all_clear=True),)))
+    assert "WEATHER ALL CLEAR" in text.upper()
+    assert "WEATHER WARNING" not in text.upper()
+    assert "New warning" not in text

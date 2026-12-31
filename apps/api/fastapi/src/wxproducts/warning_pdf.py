@@ -185,9 +185,15 @@ def _part(warning: PublishedWarning, part: WarningPart) -> dict[str, Any]:
     }
 
 
+def _all_clear(warning: PublishedWarning) -> bool:
+    return bool(warning.parts) and all(part.all_clear for part in warning.parts)
+
+
 def _title(warning: PublishedWarning) -> str:
     if warning.message in TRAFFIC:
         return TRAFFIC[warning.message]
+    if _all_clear(warning):
+        return "Weather All Clear"
     products = {part.product for part in warning.parts if not part.all_clear}
     word = products.pop() if len(products) == 1 else "Warning"
     word = word if word in ("Outlook", "Watch", "Warning", "Advisory") else "Warning"
@@ -257,7 +263,13 @@ def warning_context(warning: PublishedWarning) -> dict[str, Any]:
         "whole_reference": _whole_reference(warning),
         "foot_facts": [
             ("Reference", _short(warning.identifier)),
-            ("Message", (message | TRAFFIC).get(warning.message, "New warning")),
+            (
+                "Message",
+                (message | TRAFFIC).get(
+                    warning.message,
+                    "All clear" if _all_clear(warning) else "New warning",
+                ),
+            ),
             ("Next update", "As required"),
             *reach,
         ],

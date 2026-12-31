@@ -3,6 +3,7 @@
 The network is the one of ``test_eregister_network_seen``: no test reaches a real one.
 """
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -12,6 +13,7 @@ from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
+from src.database import async_session_factory
 from src.eregister import database as register_database
 from src.eregister import (
     jobs,
@@ -111,7 +113,7 @@ async def test_an_hour_without_any_report_is_told_once_within_the_hour(
 
     (told,) = await _told(db_async, watch)
     assert told.title == "No report seen on WMO's network: 12 UTC"
-    assert "No report from any sender was seen for 12 (08:00)." in told.body
+    assert "No readable report from any sender was seen for 12 (08:00)." in told.body
     # It says what was seen, and never that eRegister sent something.
     assert "eRegister" not in told.body
 
@@ -173,6 +175,112 @@ async def test_a_report_that_cannot_be_used_leaves_its_hour_open(
     assert await _look(db_async, network) >= 1
     (told,) = await _told(db_async, watch)
     assert told.title == "Could not read a public report"
+
+
+async def test_a_report_without_a_time_hides_only_the_hours_near_it(
+    watch: User, db_async: AsyncSession, network: Network
+) -> None:
+    """The hour 12 was lost; the broken report came at 14:01."""
+    await send_tests.register_exec(
+        "UPDATE observations.stations SET schedule = 'manual'"
+    )
+    network.add(
+        b"BUFR but broken",
+        datetime=None,
+        published=OBSERVED + timedelta(hours=2, minutes=1),
+    )
+
+    await _look(db_async, network, DUE + timedelta(hours=2))
+    titles = {told.title for told in await _told(db_async, watch)}
+    assert "Could not read a public report" in titles
+    (missing,) = titles - {"Could not read a public report"}
+    assert missing.endswith("11 and 12 UTC")
+
+
+@pytest.mark.parametrize(
+    ("minutes", "counts"),
+    [(-11, False), (-10, True), (5, True), (10, True), (11, False), (37, False)],
+)
+async def test_a_report_may_state_when_the_instruments_were_read(
+    watch: User,
+    db_async: AsyncSession,
+    network: Network,
+    minutes: int,
+    counts: bool,
+) -> None:
+    network.add(_report(OBSERVED + timedelta(minutes=minutes)))
+
+    await _look(db_async, network)
+    assert (await _told(db_async, watch) == []) is counts
+
+
+@pytest.mark.parametrize(
+    "properties",
+    [
+        {"topic": None},
+        {"topic": ""},
+        {"topic": "synop"},
+        {"topic": "cache/a/wis2//data/core"},
+        # The source filters on the time of publication, so it has one.
+        {"datetime": None, "pubtime": "no time"},
+    ],
+)
+async def test_a_row_that_is_not_as_asked_is_a_failed_look(
+    watch: User,
+    db_async: AsyncSession,
+    network: Network,
+    properties: dict[str, str | None],
+) -> None:
+    network.add(_report(), **properties)
+    network.ignores_filters = True
+
+    await _look(db_async, network)
+    (told,) = await _told(db_async, watch)
+    assert told.title == "Could not look at WMO's network"
+
+
+async def test_a_flag_switched_off_during_the_look_stops_the_message(
+    watch: User,
+    db_async: AsyncSession,
+    network: Network,
+) -> None:
+    """Another process has it switched off: the copy of the flag here still says on."""
+
+    async def during() -> None:
+        async with async_session_factory() as other:
+            await other.execute(
+                update(FeatureFlag)
+                .where(FeatureFlag.key == station_watch.FLAG)
+                .values(enabled=False)
+            )
+            await other.commit()
+
+    network.during = during
+    assert await _look(db_async, network) == 0
+    assert await _told(db_async, watch) == []
+
+
+async def test_two_runs_at_once_name_an_hour_once(
+    watch: User, db_async: AsyncSession
+) -> None:
+    """They found different hours, so the key of the message does not stop the second."""
+    later = OBSERVED + timedelta(hours=1)
+    now = DUE + timedelta(hours=1)
+    async with async_session_factory() as first, async_session_factory() as next_:
+        assert await station_watch._tell(first, "78958", [OBSERVED], [], now) == 1
+        second = asyncio.create_task(
+            station_watch._tell(next_, "78958", [OBSERVED, later], [], now)
+        )
+        await asyncio.sleep(0.3)
+        assert not second.done()
+        await first.commit()
+        assert await second == 1
+        await next_.commit()
+
+    assert [told.title.split(": ")[1] for told in await _told(db_async, watch)] == [
+        "12 UTC",
+        "13 UTC",
+    ]
 
 
 async def test_the_time_in_the_report_decides_and_not_the_one_announced(
@@ -243,7 +351,7 @@ async def test_sending_that_starts_during_the_look_ends_it(
     assert await _told(db_async, watch) == []
 
 
-@pytest.mark.parametrize(("off_at", "first"), [(44, "12"), (46, "13")])
+@pytest.mark.parametrize(("off_at", "first"), [(54, "12"), (56, "13")])
 async def test_the_hour_just_before_sending_went_off_is_watched_too(
     watch: User,
     db_async: AsyncSession,
@@ -395,5 +503,5 @@ async def test_the_worker_job_runs_this_look_and_saves_its_message(
 
 def test_a_report_with_an_impossible_time_is_of_no_hour() -> None:
     values = network_seen.read_report(_report())
-    assert station_watch._hour_of(values, WIGOS) == OBSERVED
-    assert station_watch._hour_of({**values, "month": 13}, WIGOS) is None
+    assert station_watch._time_of(values, WIGOS) == OBSERVED
+    assert station_watch._time_of({**values, "month": 13}, WIGOS) is None

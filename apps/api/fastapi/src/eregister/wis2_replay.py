@@ -57,6 +57,8 @@ class CachedReport:
 
     observed_at: datetime | None
     bufr: bytes | None
+    #: Only when it states no time: it can then be about an hour near this one.
+    published_at: datetime | None = None
 
 
 def make_client() -> httpx.AsyncClient:
@@ -149,8 +151,19 @@ def _is_fresh_cache_message(feature: object, now: datetime) -> bool:
     )
 
 
+def _is_topic(topic: object) -> bool:
+    """Whether it is a WIS2 topic at all: ``cache`` or ``origin``, then the centre."""
+    parts = topic.split("/") if isinstance(topic, str) else []
+    return (
+        len(parts) > 4
+        and parts[0] in ("cache", "origin")
+        and parts[1:3] == ["a", "wis2"]
+        and all(parts)
+    )
+
+
 def _is_cached_synop(topic: object) -> bool:
-    """A hourly report that a Global Cache holds, whichever centre published it."""
+    """An hourly report that a Global Cache holds, whichever centre published it."""
     parts = topic.split("/") if isinstance(topic, str) else []
     return parts[:1] == ["cache"] and parts[-2:] == _SYNOP
 
@@ -168,7 +181,8 @@ async def cached_reports(
     ``topic`` is the ``cache/`` topic of one centre; None asks for the hourly reports of
     the station from every centre. The answer to that holds its other messages too (the
     METAR, the announcements of the nodes), and they are left out here. Several caches
-    announce one report, so equal reports count once. Raises ``ReplayError`` when the answer proves nothing.
+    announce one report, so equal reports count once. Raises ``ReplayError`` when the
+    answer proves nothing.
 
     Both periods end at a time that moves with ``now``. So each address is a new one, and
     no cache on the way can hand over an older answer. The question about our reports ends
@@ -219,11 +233,16 @@ async def cached_reports(
             or properties.get("wigos_station_identifier") != wigos_id
         ):
             raise ReplayError("not_as_asked")
+        if topic is None and not _is_topic(named):
+            raise ReplayError("not_as_asked")
         if topic is None and not _is_cached_synop(named):
             continue
-        found[
-            CachedReport(
-                _time(properties.get("datetime")), _bufr(properties.get("content"))
-            )
-        ] = None
+        observed = _time(properties.get("datetime"))
+        published = None if observed else _time(properties.get("pubtime"))
+        if topic is None and observed is None and published is None:
+            # The source filters on this time, so it cannot be missing.
+            raise ReplayError("not_as_asked")
+        found[CachedReport(observed, _bufr(properties.get("content")), published)] = (
+            None
+        )
     return list(found)

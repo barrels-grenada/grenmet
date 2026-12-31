@@ -596,6 +596,47 @@ async def test_another_senders_report_is_not_ours_and_is_named(
 
 
 @pytest.mark.parametrize(
+    ("minutes", "named"), [(-11, False), (-10, True), (10, True), (11, False)]
+)
+async def test_another_report_may_state_when_the_instruments_were_read(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+    minutes: int,
+    named: bool,
+) -> None:
+    _, content = await _sent(send_client[0], db_async)
+    stated = OBSERVED + timedelta(minutes=minutes)
+    time = {name: str(getattr(stated, name)) for name in network_seen._TIME}
+    network.add(_bufr(content, **OTHER_POSITION, **time))
+
+    await _look(db_async, network, redis)
+
+    (told,) = await _told(db_async, observer)
+    assert ("possibly a second sender" in told.body) is named
+
+
+async def test_our_own_values_at_another_minute_are_not_our_report(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+) -> None:
+    _, content = await _sent(send_client[0], db_async)
+    stated = OBSERVED - timedelta(minutes=5)
+    time = {name: str(getattr(stated, name)) for name in network_seen._TIME}
+    network.add(_bufr(content, **time))
+
+    await _look(db_async, network, redis)
+
+    (told,) = await _told(db_async, observer)
+    assert told.entity_type == network_seen.NOT_SEEN
+
+
+@pytest.mark.parametrize(
     ("column", "value"),
     [
         ("air_temperature", "299.15"),

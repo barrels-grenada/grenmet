@@ -10,7 +10,11 @@ It says what was seen and nothing more. It does not know who sent a report, does
 compare the report with eRegister, and does not need the hour to be recorded there. It
 only reads, and it has a flag of its own: the two looks are never on at one time,
 because this one stops where sending begins. Only when sending goes off, the hours of the
-last ``GRACE`` are looked at here too: the other look may not have come to them.
+last ``GRACE`` and one run more are looked at here too: the other look may not have come
+to them.
+
+A report may state when the instruments were read (``network_seen.READ_WITHIN``): one of
+11:55 or 12:05 is the report of 12. One of 12:37 is read, but it is not.
 
 The station is asked for under the topic of every centre. The present route publishes
 under our own (seen on 30 December 2026), but a report under another one is no lost hour.
@@ -23,7 +27,7 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Any, Final
 from uuid import UUID
 
@@ -51,6 +55,11 @@ NOT_SEEN: Final = "station_hour_not_seen"
 SEEN: Final = "station_hour_seen"
 
 _HOUR: Final = timedelta(hours=1)
+#: How often the job runs.
+_RUN: Final = timedelta(minutes=10)
+#: A report that cannot be read and states no time may be of an hour up to this long
+#: before it was published. An older hour is named: one such report must not hide it.
+_LATE: Final = timedelta(hours=2)
 #: The whole date: unlike the code of a version, an hour of the day comes back.
 _CODE: Final = "%y%m%d%H"
 
@@ -66,11 +75,13 @@ class Heard:
 
     hours: frozenset[datetime] = field(default_factory=frozenset)
     unreadable: frozenset[datetime] = field(default_factory=frozenset)
-    #: A report that cannot be read and names no hour: it could be of any.
-    any_unreadable: bool = False
+    #: When a report was published that cannot be read and names no hour.
+    unplaced: frozenset[datetime] = field(default_factory=frozenset)
 
     def is_open(self, hour: datetime) -> bool:
-        return self.any_unreadable or hour in self.unreadable
+        return hour in self.unreadable or any(
+            hour <= published < hour + _LATE for published in self.unplaced
+        )
 
 
 def hear(reports: Sequence[wis2_replay.CachedReport], wigos_id: str) -> Heard:
@@ -81,32 +92,28 @@ def hear(reports: Sequence[wis2_replay.CachedReport], wigos_id: str) -> Heard:
     """
     hours: set[datetime] = set()
     unreadable: set[datetime] = set()
-    any_unreadable = False
+    unplaced: set[datetime] = set()
     for report in network_seen.read_all(reports):
-        hour = None if report.values is None else _hour_of(report.values, wigos_id)
-        if hour is not None:
-            hours.add(hour)
+        time = None if report.values is None else _time_of(report.values, wigos_id)
+        if time is not None:
+            # A report between two hours is read, and is of neither.
+            if (hour := network_seen.hour_of(time)) is not None:
+                hours.add(hour)
         elif report.observed_at is not None:
-            unreadable.add(gate.valid_hour(report.observed_at))
-        else:
-            any_unreadable = True
-    return Heard(frozenset(hours), frozenset(unreadable), any_unreadable)
+            stated = report.observed_at
+            unreadable.add(network_seen.hour_of(stated) or gate.valid_hour(stated))
+        elif report.published_at is not None:
+            unplaced.add(report.published_at)
+    return Heard(frozenset(hours), frozenset(unreadable), frozenset(unplaced))
 
 
-def _hour_of(values: dict[str, Any], wigos_id: str) -> datetime | None:
-    """The hour of a report of the station; None for another station or no real time."""
+def _time_of(values: dict[str, Any], wigos_id: str) -> datetime | None:
+    """The time of a report of the station; None for another station or no real time."""
     named = "-".join(
         str(values[name])
         for name in ("wsi_series", "wsi_issuer", "wsi_issue_number", "wsi_local")
     )
-    if named != wigos_id:
-        return None
-    try:
-        return datetime(
-            values["year"], values["month"], values["day"], values["hour"], tzinfo=UTC
-        )
-    except ValueError, TypeError, OverflowError:
-        return None
+    return network_seen.time_of(values) if named == wigos_id else None
 
 
 async def _due(
@@ -114,7 +121,7 @@ async def _due(
 ) -> list[datetime]:
     """Every hour of the observer that should be there by now; none while sending is on.
 
-    Hours from ``GRACE`` before sending went off: the older ones belong to
+    Hours from ``GRACE`` and one run before sending went off: the older ones belong to
     ``network_seen``, which has looked at them by then unless they were saved or approved
     late. Ends both transactions: the caller goes on to ask the network.
     """
@@ -125,7 +132,7 @@ async def _due(
         since = max(
             [
                 now - network_seen.WINDOW,
-                *(off - GRACE for off, on in periods if on is None),
+                *(off - GRACE - _RUN for off, on in periods if on is None),
             ]
         )
         hour = gate.valid_hour(since)
@@ -154,8 +161,8 @@ def _title(words: str, hours: Iterable[datetime]) -> str:
 def _missing_detail(station: str, hours: Sequence[datetime]) -> str:
     """Full sentences: the bell and the email show no line breaks."""
     return (
-        f"Station {station}, hours in UTC (Grenada time). No report from any sender was"
-        f" seen for {_named(hours)}. The public copy may have a gap. Check that each"
+        f"Station {station}, hours in UTC (Grenada time). No readable report from any"
+        f" sender was seen for {_named(hours)}. The public copy may have a gap. Check that each"
         " report was sent the way it is sent today, then tell your GMS lead."
     )
 
@@ -167,7 +174,15 @@ async def _tell(
     seen: Collection[datetime],
     now: datetime,
 ) -> int:
-    """One message for the hours not told before, and one for those that arrived since."""
+    """One message for the hours not told before, and one for those that arrived since.
+
+    Two runs at once take turns here, until the first one has saved its messages: the
+    second then reads them, and names no hour again.
+    """
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+        {"key": f"eregister-station-watch:{station}"},
+    )
     alerts = await session.scalars(
         select(Notification).where(
             Notification.event_key == gms.OBSERVATION_NOT_ON_NETWORK,
@@ -263,6 +278,8 @@ async def run(
     moment = gms_sweeps.utc_moment(now)
     still = set(await _due(session, register, station, moment))
     due = [hour for hour in due if hour in still]
+    # Read the flag itself, not the copy of up to 30 seconds ago: off means no message.
+    flag_service.clear_cache()
     if not due or not await flag_service.is_enabled(session, FLAG):
         return 0
     absent = [hour for hour in due if hour not in heard.hours]

@@ -97,6 +97,11 @@ _IDENTITY: Final = (
     "minute",
 )
 _POSITION: Final = ("latitude", "longitude")
+_WIGOS: Final = _IDENTITY[:4]
+_TIME: Final = _IDENTITY[4:]
+#: A report states the time at which the barometer was read. Up to this far from the hour,
+#: before or after, it is the report of the hour (WMO-No. 306, B/C 1.2.2 and 1.2.2.1).
+READ_WITHIN: Final = timedelta(minutes=10)
 
 #: What else the network holds for an hour of ours: a report from another ``position``,
 #: which is not ours, or one from ours with other ``values``. The second can be an
@@ -223,6 +228,7 @@ class Read:
 
     observed_at: datetime | None
     values: dict[str, Any] | None
+    published_at: datetime | None = None
 
 
 def read_all(reports: Sequence[wis2_replay.CachedReport]) -> list[Read]:
@@ -235,7 +241,7 @@ def read_all(reports: Sequence[wis2_replay.CachedReport]) -> list[Read]:
                 values = read_report(report.bufr)
             except bufr.ConversionError, ValueError, TypeError:
                 values = None
-        found.append(Read(report.observed_at, values))
+        found.append(Read(report.observed_at, values, report.published_at))
     return found
 
 
@@ -261,6 +267,26 @@ def _close(ours: Any, theirs: Any, tolerance: float) -> bool:
     return math.isclose(float(ours), float(theirs), rel_tol=0, abs_tol=tolerance)
 
 
+def time_of(values: dict[str, Any]) -> datetime | None:
+    """The time that a report states; None when there is no such time."""
+    try:
+        year, month, day, hour, minute = (values[name] for name in _TIME)
+        return datetime(year, month, day, hour, minute, tzinfo=UTC)
+    except ValueError, TypeError, OverflowError:
+        return None
+
+
+def hour_of(moment: datetime) -> datetime | None:
+    """The full hour that a report of this time is for; None between two hours."""
+    hour = gate.valid_hour(moment + READ_WITHIN)
+    return hour if abs(moment - hour) <= READ_WITHIN else None
+
+
+def _is_of(moment: datetime, our_time: datetime | None) -> bool:
+    """Whether a report of this time is for the hour that our report states."""
+    return our_time in (moment, hour_of(moment))
+
+
 def judge(hour: Hour, reports: Sequence[Read]) -> tuple[Verdict, Other | None]:
     """Whether our version is in ``reports``, and what other report of the hour is.
 
@@ -275,22 +301,29 @@ def judge(hour: Hour, reports: Sequence[Read]) -> tuple[Verdict, Other | None]:
             extra={"area": "eregister", "error_type": type(error).__name__},
         )
         return "own_report", None
+    our_time = time_of(ours)
     unreadable = False
     other: Other | None = None
     for report in reports:
         theirs = report.values
         if theirs is None:
-            if report.observed_at in (None, hour.observed_at):
+            if report.observed_at is None or _is_of(report.observed_at, our_time):
                 unreadable = True
             continue
-        if any(ours[name] != theirs[name] for name in _IDENTITY):
+        time = time_of(theirs)
+        if (
+            time is None
+            or not _is_of(time, our_time)
+            or any(ours[name] != theirs[name] for name in _WIGOS)
+        ):
             continue
         if not all(
             _close(ours[name], theirs[name], POSITION_TOLERANCE) for name in _POSITION
         ):
             other = "position"
             continue
-        if all(
+        # Ours states exactly the time in eRegister.
+        if time == our_time and all(
             _close(ours[name], theirs[name], TOLERANCES.get(name, VALUE_TOLERANCE))
             for name in ours
             if name not in _IDENTITY and name not in _POSITION

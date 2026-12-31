@@ -1,0 +1,118 @@
+{# Parts of the weather PDFs: headline, conditions, matrix, alert cards. #}
+{% macro number(item, several) %}{% if several %}<span class="number">{{ item.number }}</span>{% endif %}{% endmacro %}
+
+{# What the page may say about alerts it could not list. #}
+{% macro unread(captured, complete, not_known) %}
+{% if not captured %}Alerts were not captured for this revision. The warnings could not be read at issue; check weather.gd.
+{% elif not_known %}It is not known if a warning was in force at issue; check weather.gd.
+{% elif not complete %}Some warnings could not be read at issue; check weather.gd.
+{% endif %}
+{% endmacro %}
+
+{% macro headline(symbol, kicker, sentence, more, alerts, none_in_force) %}
+  <section class="headline{% if (sentence ~ more) | length > long_summary %} long{% endif %}">
+    {{ symbol }}
+    <div>
+      <h2>{{ kicker }}</h2>
+      <p class="sentence">{{ sentence or "—" }}</p>
+      {% if more %}<p class="more">{{ more }}</p>{% endif %}
+      {% if alerts %}
+      <p class="tags">{% for item in alerts %}<span class="tag risk-{{ item.colour or 'grey' }}">{{ number(item, alerts | length > 1) }}{{ item.tag }}</span>{% endfor %}</p>
+      {% elif none_in_force %}
+      <p class="tags"><span class="tag quiet">No alert in force at {{ none_in_force }}</span></p>
+      {% endif %}
+    </div>
+  </section>
+{% endmacro %}
+
+{% macro conditions_box(cells) %}
+    <div class="box conditions">
+      <h2 class="head">Conditions</h2>
+      {% if cells %}
+      <table>
+        {% for pair in cells | batch(2) %}
+        <tr>
+          {% for cell in pair %}<td><div class="cell">{{ picture(cell.icon, cell.label) }}<div><b>{{ cell.value | replace(" mph", "\u00a0mph") | replace(" ft", "\u00a0ft") }}</b><span class="label">{{ cell.label }}</span></div></div></td>{% endfor %}
+          {% if pair | length == 1 and loop.index > 1 %}<td></td>{% endif %}
+        </tr>
+        {% endfor %}
+      </table>
+      {% else %}
+      <p class="empty">No conditions were given.</p>
+      {% endif %}
+    </div>
+{% endmacro %}
+
+{% macro impact_box(matrix, alerts, none_in_force) %}
+    <div class="box impact">
+      <h2 class="head">Impact-based forecast</h2>
+      <div class="matrix">
+        <div class="up">{{ arrow(true) }}</div>
+        <p class="up-name">Likelihood</p>
+        {% for row in matrix %}
+        <div class="squares">
+          <span class="chance"><b>{{ likelihood_rows[loop.index0][0] }}</b>{{ likelihood_rows[loop.index0][1] }}</span>
+          {% for square in row %}
+          <span class="square risk-{{ square.colour }}{% if square.marks | length > 2 %} full{% endif %}">{% if square.marks and alerts | length == 1 %}{{ picture("tick", "this alert", tone_for(square.colour)) }}{% else %}{% for mark in square.marks %}<span class="number">{{ mark }}</span>{% endfor %}{% endif %}</span>
+          {% endfor %}
+        </div>
+        {% endfor %}
+        <div class="squares"><span class="chance"></span>{% for name in impacts %}<span class="column">{{ name }}</span>{% endfor %}</div>
+        <div class="across"><span>Impact</span>{{ arrow(false) }}</div>
+      </div>
+      <div class="legend">
+        {% if alerts | length == 1 %}
+        {% set item = alerts[0] %}
+        <p><span class="key risk-{{ item.colour or 'grey' }}">{% if item.likelihood and item.impact and not item.unmarked %}{{ picture("tick", "this alert", tone_for(item.colour)) }}{% endif %}</span><span>{% if item.likelihood and item.impact %}{{ item.likelihood }} likelihood of {{ item.impact | lower }} impact{% else %}{{ item.rating }}{% endif %}{% if item.unmarked %}. No square is marked: the alert has {{ item.unmarked }}{% endif %}</span></p>
+        {% elif alerts | length == 2 %}
+        {% for item in alerts %}
+        <p><span class="key risk-{{ item.colour or 'grey' }}">{{ item.number }}</span><span><b>{{ item.title }}:</b> {{ item.rating | lower }}</span></p>
+        {% endfor %}
+        {% elif alerts and matrix | sum(start=[]) | selectattr("marks") | list %}
+        <p>Each number is an alert in the list of alerts.</p>
+        {% endif %}
+        {% set unmarked = alerts | selectattr("unmarked") | list %}
+        {% if alerts | length > 1 and unmarked %}
+        {% set reasons = unmarked | map(attribute="unmarked") | unique | list %}
+        <p>Not marked ({% if "no level" in reasons %}no level{% endif %}{% if reasons | length > 1 %}, or a {% endif %}{% if "another colour" in reasons %}square of another colour{% endif %}): {{ unmarked | map(attribute="number") | join(", ") }}</p>
+        {% endif %}
+        {% if alerts %}
+        {% elif none_in_force %}
+        <p>No alert in force, so no square is marked.</p>
+        {% else %}
+        <p>No square is marked, because the alerts were not all read.</p>
+        {% endif %}
+      </div>
+    </div>
+{% endmacro %}
+
+{% macro card(item, total, wide) %}
+      <div class="card{% if wide %} wide{% endif %}">
+        <div class="card-head risk-{{ item.colour or 'grey' }}">{{ number(item, total > 1) }}<div><h3>{{ item.card }}</h3><p>{{ item.action }}{% if item.starts_later %}. Starts later{% endif %}</p></div></div>
+        <div class="card-facts">
+          <p><b>Valid</b>{{ item.period }}</p>
+          {% if item.areas %}<p><b>Area</b>{{ item.areas }}</p>{% endif %}
+          {# The legend beside the matrix says it for one or two. #}
+          {% if total > 2 %}<p><b>Rating</b>{{ item.rating }}</p>{% endif %}
+        </div>
+        <div class="card-text">
+          {% if item.impacts %}<div><h4>Impact</h4><p>{{ item.impacts }}</p></div>{% endif %}
+          {% if item.response %}<div><h4>What to do</h4><p>{{ item.response }}</p></div>{% endif %}
+        </div>
+        <p class="source">{% if item.sent %}Issued {{ item.sent }} · {% endif %}{{ item.reference }}{% if item.clipped %} · Full text at weather.gd{% endif %}</p>
+      </div>
+{% endmacro %}
+
+{# The cards of one page. `total` is every alert of the sheet, `below` those that follow on page 2. #}
+{% macro alert_cards(items, total, as_of, below, next_page) %}
+  <section class="alerts{% if next_page %} next-page{% endif %}">
+    {% for pair in items | batch(2) %}
+    <div class="keep">
+      {% if loop.first %}
+      <div class="head"><h2>Alerts and advisories{% if total > 1 %} ({{ total }}){% endif %}{% if next_page and items | length < total %}, continued{% endif %}</h2><span>{% if below %}{{ below }} more on page 2{% endif %}{% if below and as_of %} · {% endif %}{% if as_of %}As of {{ as_of }}{% endif %}</span></div>
+      {% endif %}
+      <div class="cards">{% for item in pair %}{{ card(item, total, pair | length == 1) }}{% endfor %}</div>
+    </div>
+    {% endfor %}
+  </section>
+{% endmacro %}

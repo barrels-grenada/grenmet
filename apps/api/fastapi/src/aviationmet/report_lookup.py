@@ -194,14 +194,31 @@ _NOTHING_SENT = re.compile(r"\b(?:NIL|CNL)\b")
 
 def _read_all(which: List, items: list[Any], now: datetime) -> list[Found]:
     """The reports of an answer. One that has items but nothing to read is no answer:
-    taken for one, it would call every report late."""
-    found = [report for item in items if (report := read(which, item, now))]
+    taken for one, it would call every report late.
+
+    A single report that cannot be read is logged and left out, so the page calls it not
+    found and somebody looks. The answer still counts: the site lists a report for a day,
+    and until then no other report could be called late."""
+    found: list[Found] = []
+    unread = 0
     field = _TEXT_FIELD[which]
-    if not found and not any(
-        isinstance(item, dict) and _NOTHING_SENT.search(str(item.get(field)))
-        for item in items
-    ):
+    for item in items:
+        if report := read(which, item, now):
+            found.append(report)
+        elif not (
+            isinstance(item, dict) and _NOTHING_SENT.search(str(item.get(field)))
+        ):
+            unread += 1
+    if unread == len(items):
         raise LookupFailedError("nothing readable")
+    if unread:
+        logger.info(
+            "aviationmet report lookup could not read %d of %d reports in the %s list",
+            unread,
+            len(items),
+            which,
+            extra={"area": "aviationmet"},
+        )
     return found
 
 

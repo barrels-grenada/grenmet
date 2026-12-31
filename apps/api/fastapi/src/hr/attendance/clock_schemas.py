@@ -93,6 +93,8 @@ class ClockPunchPublic(BaseModel):
 
 
 class ClockPunchPendingPublic(ClockPunchPublic):
+    # The punch's organisation, for lists that show one organisation at a time.
+    organisation_id: str | None = None
     employee_name: str
     site_name: str
     shift_date: date

@@ -25,7 +25,12 @@ from src.organisations.models import PublicSite
 from src.outbox import Outbox
 from src.rate_limit import limiter
 from src.requests import public
-from src.requests.models import RequestSettings, SenderRequest
+from src.requests.models import (
+    RequestAction,
+    RequestEvent,
+    RequestSettings,
+    SenderRequest,
+)
 from src.requests.schemas import SenderRequestCreate
 from src.utils.datetime import utc_now
 from src.utils.email_hash import hash_email
@@ -53,6 +58,19 @@ async def _mails_to(db: AsyncSession, desk: Desk, *addresses: str) -> int:
         )
     )
     return count or 0
+
+
+async def _received_notes(db: AsyncSession, desk: Desk) -> list[str | None]:
+    """What the staff history says at "Received", the oldest request first."""
+    rows = await db.scalars(
+        select(RequestEvent.text)
+        .where(
+            RequestEvent.organisation_id == desk.org_id,
+            RequestEvent.action == RequestAction.RECEIVED.value,
+        )
+        .order_by(RequestEvent.id)
+    )
+    return list(rows)
 
 
 def _bot_check(monkeypatch: pytest.MonkeyPatch, handler: Any) -> None:
@@ -312,6 +330,7 @@ async def test_a_full_mail_queue_stores_the_request_without_mails(
     assert await _count(db_async, desk) == 2
     assert await _mails_to(db_async, desk, address) == 0
     assert await _mails_to(db_async, desk, inbox) == 1
+    assert await _received_notes(db_async, desk) == [None, public.FLOOD_FULL]
     # It took no minute, so the queue opens again as it empties.
     newest = await db_async.scalar(
         select(func.max(SenderRequest.mails_at)).where(
@@ -382,6 +401,10 @@ async def test_spellings_of_one_mailbox_share_the_confirmation_limit(
     for address in spellings:
         assert (await desk.send("feedback", email=address)).status_code == 201
     assert await _mails_to(db_async, desk, *spellings) == public.MAX_CONFIRMATIONS_A_DAY
+    assert await _received_notes(db_async, desk) == [
+        *[None] * public.MAX_CONFIRMATIONS_A_DAY,
+        *[public.OVER_DAILY_LIMIT] * 2,
+    ]
 
 
 async def test_confirmations_are_counted_under_a_lock(
@@ -411,6 +434,7 @@ async def test_a_suppressed_address_gets_no_confirmation(
     await db_async.commit()
     assert (await desk.send("feedback", email=address)).status_code == 201
     assert await _mails_to(db_async, desk, address) == 0
+    assert await _received_notes(db_async, desk) == [public.SUPPRESSED]
 
 
 async def test_a_bounce_while_the_confirmation_waits_stops_it(

@@ -16,6 +16,9 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/lib/hr-organisations", () => ({ loadMyOrganisations: vi.fn() }));
 vi.mock("@/lib/hr-my-timesheets", () => ({ loadMyTimesheets: vi.fn() }));
 
+vi.mock("./actions", () => ({ deleteDraftAction: vi.fn() }));
+
+const DELETE = /^Delete the draft/u;
 const GAA = {
   id: "11111111-1111-4111-8111-111111111111",
   slug: "gaa",
@@ -49,6 +52,29 @@ beforeEach(() => {
 });
 
 describe("my timesheets (/<orgSlug>/me/timesheets)", () => {
+  it("offers to delete only a draft, and shows only its own notices", async () => {
+    vi.mocked(loadMyTimesheets).mockResolvedValue({
+      ok: true,
+      list: {
+        count: 2,
+        data: [sheet({ status: "DRAFT" }), sheet({ id: "x" })],
+        page: 1,
+        size: 50,
+      } as never,
+    });
+    const open = async (done: string) =>
+      render(
+        await MyTimesheetsPage({
+          ...params("gaa"),
+          searchParams: Promise.resolve({ done }),
+        })
+      );
+    (await open("sent")).unmount();
+    await open("constructor");
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getAllByRole("button", { name: DELETE })).toHaveLength(1);
+  });
+
   it("lists own timesheets with period and status in words", async () => {
     vi.mocked(loadMyTimesheets).mockResolvedValue({
       ok: true,

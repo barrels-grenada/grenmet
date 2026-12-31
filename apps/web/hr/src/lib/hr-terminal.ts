@@ -1,7 +1,9 @@
 import "server-only";
 import type {
+  BodyHrImportTerminalPunches,
   DepartmentMemberPublic,
   TerminalAttentionOutcome,
+  TerminalImportPublic,
   TerminalPunchesPublic,
   TerminalReprocessPublic,
   TerminalUserPublic,
@@ -10,6 +12,8 @@ import type {
 import {
   hrAddTerminalUserBodySchema,
   hrAddTerminalUserStatus201Schema,
+  hrImportTerminalPunches,
+  hrImportTerminalPunchesStatus201Schema,
   hrListDepartmentMembersStatus200Schema,
   hrListTerminalPunchesStatus200Schema,
   hrListTerminalUsersStatus200Schema,
@@ -19,6 +23,8 @@ import {
 import { isAuthApiError } from "@barrelsgd/auth";
 import { authApiFetch, authApiFetchResponse } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
+import type { WriteOutcome } from "@/lib/hr-setup-write";
+import { sendHr } from "@/lib/hr-setup-write";
 import { reportError } from "@/lib/report-error";
 import { ATTENTION_PAGE_SIZE } from "@/lib/terminal-format";
 
@@ -191,4 +197,27 @@ export function removeTerminalUser(
     );
     return true as const;
   });
+}
+
+/** Up to 1000 punches are decided one by one. */
+const IMPORT_TIMEOUT_MS = 60_000;
+
+/** Import the log of a terminal. The same file again imports nothing twice. */
+export function importTerminalPunches(
+  accessToken: string,
+  form: FormData
+): Promise<WriteOutcome<TerminalImportPublic>> {
+  return sendHr(
+    "hr-terminal-import",
+    accessToken,
+    async (client) =>
+      hrImportTerminalPunchesStatus201Schema.parse(
+        await hrImportTerminalPunches({
+          // The generated client sends a ready form as it is.
+          body: form as unknown as BodyHrImportTerminalPunches,
+          client,
+        }).unwrap()
+      ),
+    IMPORT_TIMEOUT_MS
+  );
 }

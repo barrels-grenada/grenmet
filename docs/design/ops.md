@@ -161,6 +161,146 @@ it waits for text that is not saved yet.
    - No `loading.tsx`: with scripts off a streamed page would keep its skeleton.
      The Now card streams, and its waiting state is a working link.
 
+11. **Inspections (`/<org>/inspections`, `.../<id>`):** the rounds of today, in the
+   menu only for a person who may read them. One column. "To do now" (under way, late,
+   due), then later today, missed and done; FastAPI decides the state. A state is an
+   icon with words. A planned round starts with one press: checklist, version, plan and
+   time go along from the page. A round without a plan asks for the checklist and,
+   if it is about one place, the place, with the places of today to pick from. One
+   inspection shows every point; a point without an answer says "Not answered", and a
+   finished one is "in order" only when FastAPI gave it that result.
+   - *Answering:* nothing is chosen beforehand. "In order" saves with one press; a
+     fault, "Not checked" and "Does not apply here" first open what they need. A fault
+     takes its level from the checklist and its place from the inspection, and offers the
+     open faults of earlier rounds. Every point saves by itself, under a key and time
+     that stay the same when the same answer goes again; a wrong device clock is put
+     right with the server's.
+   - *Two people at one point:* each answer names the one its page showed. When another
+     counts by then, also after only a note or photo was changed, nothing is saved: the
+     page shows that answer, keeps what was typed below it, and a second save replaces it.
+   - *Photos:* a photo goes out as soon as it is taken, made smaller by the browser
+     (1600 px, 2 MB at most), and the answer carries its id. One that did not go out stays
+     on the page to be sent again; until it is sent or left out, the answer cannot be
+     saved and a link does not leave the page. The bytes pass through `/api/photos/<org>`, so the page
+     policy stays "nothing beyond self". `proxy.ts` leaves that address out, because it
+     would cut a body at the 64 KB of the forms, and the Worker entry gives it 2 MB; the route checks origin, session, type
+     and size itself. A photo is read through the same address and never cached.
+   - *Finishing (`/finish`):* first what is still needed, then faults (with the
+     reading or the chosen answer), points not checked, and the rest, each a link to its point. The signature is never filled in. It covers
+     the answers that were on the page: a newer one refuses it.
+   - *Pausing:* a paused inspection keeps its answers and shows them without the form,
+     until somebody who may fill it in goes on. FastAPI has no reason and no name for a
+     pause, and the list of the day still says "Under way".
+   - *Corrections:* a finished inspection never changes. A person who may correct adds a
+     text about one point or the whole; it stands under the answers with name and time, the
+     point links to it, and nobody can change it. It changes no result and reports no fault.
+   - *Checklists (`/checklists`, `.../<id>`, `.../points/<key>`):* for the people who set
+     up the rounds. A change goes to the draft of the next version; the version in use never
+     changes. Each point is one form on its own page, saved by itself; a print of what was
+     shown (`drafts.ts`) refuses a save over a change of somebody else to the same point. The
+     level of a fault starts empty on a new point and must be there before publishing, which
+     also asks for a tick that the airport approved the checklist. The ready drafts
+     (`starters.ts`) come with levels: the pages call them suggestions, and say that nobody
+     approved the draft. They were not compared with ICAO Doc 9137: the airport must do that
+     before it approves one, and the pages say so.
+   - *Plans (`/plans`):* which checklist, where, on which days and times, and when a round is
+     late or missed. A plan is for whoever is on duty, or for one person from FastAPI's
+     list of members who may do a round. A new checklist or plan
+     carries the form's request ID, so a second send makes no second one.
+   - *Open findings (`/<org>/inspections/findings`):* every finding that is not solved
+     or accepted, the worst first and then the oldest, 50 at a time: what, where, how
+     serious, who has it, how many days it is open and the day to solve it by. The place
+     filter is a plain form, so the address can be kept; its choices are the places that
+     have an open finding. FastAPI leaves out what the person may not read, and names who
+     has the work order only to somebody who may read work orders. A person who
+     may ask for a work order gets a button on each finding that has none; asking twice
+     makes one order. News of an order travels through the outbox, which runs every 30
+     seconds, so the page says that it shows about a minute later. The link on Inspections shows for a person who may read findings.
+     *Checking:* a work order never closes a finding, so a person who may check says "It is
+     solved" with a note: on a finding without a work order, or once the work is reported
+     done, never about their own repair. After the work they can also say "The fault is
+     still there"; then it is open again and new work can be asked for. That is why a
+     closed work order cannot be opened again here: the first version leaves that out.
+     A second send after a lost answer is known by its note. The form carries how the
+     finding stood on the page (`state_key`), and FastAPI refuses it when that changed:
+     an old page must not close a fault that somebody just called still there. Limit: when Work orders is
+     switched off while work is under way, the finding gets no form here until it is on
+     again, because FastAPI does not tell the page that no news can come.
+
+12. **Work orders (`/<org>/work`, `.../<id>`):** in the menu only for a person who may
+   read them. The list opens with "Yours" and "Nobody has these yet", late ones first;
+   two links show all that is under way and all that is over, 50 at a time. A row has at
+   most one filled button, the next step this person may take. One order: what it is,
+   the next step, the checklist, then notes and photos, and the history closed. Each
+   check saves by itself; the button to finish comes once the needed ones are done, and
+   until then the page names them. A tick goes with how often the order was opened, as
+   the screen showed it; when the answer shows that it was not kept, because the order was
+   opened again or the item changed, the page says so. A photo goes on the order as soon
+   as it is taken; while one waits, the order cannot be finished or closed.
+   Whoever may start work may take an order nobody has.
+   *Giving it out:* a person who may assign work gives it to one member, or to somebody
+   else until it is done. FastAPI's list holds every active member by name, not who may do
+   the work, so the page says to choose somebody whose role allows it. Nobody is chosen
+   beforehand.
+   *Closing:* a person who may close work also gets "Finished, to be checked" on the
+   list. The order offers them "close it" or "send it back" with a reason, never to the
+   person who did the work; FastAPI refuses that too.
+
+13. **Requests (`/<org>/requests`, `.../<id>`):** what the public sent with the website
+   forms. The list opens on "New", with a link for each state, a choice of kind and
+   "Only what is assigned to me". A row without a person or team says "Nobody has it
+   yet". One request shows what was sent, who sent it and the history. Under each step
+   that wrote to the sender stands what became of the mail; "not sent" is bold. Under
+   "Received" stands why no confirmation went out, for example the daily limit.
+   "What to do now" holds only the steps this person may take. "Take it" assigns the
+   request to oneself and starts the work in one press. The answer has one box and two
+   buttons (done or decline, approve or refuse), each saying that it mails. Nothing is
+   filled in for the officer: an answer, a reason and a decision are always their own.
+
+14. **Found items (`/<org>/requests/found-items`, `.../<id>`):** what is in storage, with
+   a choice of state, kind and day, and a form to record one. The day is filled with
+   today and says so; the only airport is filled; the kind of item never is. From a lost
+   property request "Look for it in the found items" opens this list on the same kind,
+   from the day it was lost, and the item offers "This is the item of the request". After
+   the match the request opens, because the sender still has to be told. The name of the
+   person who collects and the look at their photo ID are never filled in.
+
+15. **Request settings (`/<org>/requests/settings`):** one form: which forms are open on
+   the website, the airports, the teams and the days until details are removed. The text
+   above the ticks says that a ticked form is public as soon as it is saved, and opening
+   one needs a second tick that somebody reads its requests every working day. A person
+   who may only read the settings gets them as text.
+
+Inspections and work orders follow the room that is left beside the menu, not the
+screen (`@container`, `FIELDS` and `BESIDE` in `src/components/controls.ts`). A phone
+gets one column. A tablet upright gets the short fields of a form in pairs. A tablet
+sideways and a desktop also get each point beside its answer, and a work order beside
+its notes and photos.
+
+**How the request pages work (#1892).** For whoever changes them:
+
+- Reads are in `src/lib/requests/load.ts` and `found.ts`. Every step on a request is one
+  row of `changeRequestSchema` (`inputs.ts`), sent by `change.ts`. Every code of FastAPI
+  has its words in `words.ts`, where a missing one fails the type check.
+- The menu shows Requests only when FastAPI lets the person read them (`menuFor`).
+- A refused form answers 422 and only a fault answers 502, because monitoring counts
+  every 502. A new refusal of kind `failed` needs `refused: true` (`actions.ts`).
+- A page offers only the `steps` FastAPI returns (`can_add`, `can_change` likewise).
+- Every form carries `writer` and is refused without it. One that decides or mails also
+  carries `seen` (the length of the history).
+  When somebody else did something since, nothing is sent and the text stays. One's own
+  steps do not count. `items` does the same for its found items, and the forms of an item
+  carry the match that was shown. FastAPI compares them under its lock, so two people
+  who press in the same second cannot both go through. The settings
+  and the edit of an item are compared there with what was shown as well.
+- FastAPI leaves passenger assistance out for a person who may not read it. Never say
+  here how many are left out.
+- No name or text of a request in an address, browser title, cookie or log.
+- The pages read on the server for each request and keep no client cache, so one
+  organisation's requests cannot show in another.
+- An item is matched only with `?request=<id>`, on the way from a lost property request.
+- Saving the settings opens and closes the public forms: opening one needs `staffed`.
+
 ## Airport services
 
 Bus (`/bus`), Janitor (`/janitor`) and Stores (`/stores`, "Salesbus" in GMS Admin) came

@@ -590,7 +590,7 @@ async def test_a_suspended_or_unentitled_organisation_cannot_own_an_event(
             },
         )
         assert created.status_code == 422, created.text
-        assert "not entitled to Printix" in created.json()["detail"]
+        assert "not entitled to Scanner" in created.json()["detail"]
     await db_async.refresh(world["ev_none"])
     assert world["ev_none"].organisation_id is None
 

@@ -124,7 +124,7 @@ describe("pairing link", () => {
     fireEvent.click(screen.getByRole("button", { name: "Unpair this phone" }));
 
     expect(
-      await screen.findByRole("heading", { name: "Printix Scanner" })
+      await screen.findByRole("heading", { name: "Scanner" })
     ).toBeInTheDocument();
     expect(screen.getByText("Pair this phone")).toBeInTheDocument();
     expect(localStorage.getItem(PAIRING_STORAGE_KEY)).toBeNull();
@@ -148,7 +148,7 @@ describe("pairing while open", () => {
   it("adopts a new pairing link opened in the same tab", async () => {
     render(<GateApp />);
     expect(
-      await screen.findByRole("heading", { name: "Printix Scanner" })
+      await screen.findByRole("heading", { name: "Scanner" })
     ).toBeInTheDocument();
     window.history.replaceState(null, "", `/#pair=${SECRET}`);
     fireEvent(window, new HashChangeEvent("hashchange"));

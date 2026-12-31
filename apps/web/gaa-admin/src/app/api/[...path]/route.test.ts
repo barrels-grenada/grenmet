@@ -202,6 +202,7 @@ describe("API proxy route: forwarded request headers", () => {
           accept: "application/json",
           "accept-language": "en",
           authorization: "Bearer caller-supplied",
+          "idempotency-key": "booking-1",
           "x-forwarded-for": "203.0.113.9",
           "x-barrels-organisation": "org-1",
           "x-forwarded-host": "evil.example",
@@ -220,6 +221,29 @@ describe("API proxy route: forwarded request headers", () => {
       "x-request-id": "req-1",
     });
     expect(sent.get("cookie")).toBeNull();
+  });
+
+  it.each([
+    "/api/v1/stores/stock-movements",
+    "/api/v1/stores/requisitions/req-1/deliver",
+  ])("forwards the booking key for %s", async (path) => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValue(
+        Response.json({}, { headers: { "Idempotency-Replayed": "true" } })
+      );
+    signedIn(fetcher);
+
+    const response = await POST(
+      request(path, {
+        method: "POST",
+        headers: { "Idempotency-Key": "booking-1" },
+      })
+    );
+
+    const [, init] = fetcher.mock.calls[0] ?? [];
+    expect(new Headers(init.headers).get("Idempotency-Key")).toBe("booking-1");
+    expect(response.headers.get("Idempotency-Replayed")).toBe("true");
   });
 
   it("forwards the organisation header for aviation warnings only", async () => {

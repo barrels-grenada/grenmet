@@ -109,6 +109,9 @@ export default async function JanitorShiftsPage({
         buildings={catalogue.buildings}
         canManage={access.canManageShifts}
         days={days}
+        hasBuilding={
+          access.buildingIds === null || catalogue.buildings.length > 0
+        }
         patterns={board.patterns}
         siteId={current.id}
         staff={people.staff}

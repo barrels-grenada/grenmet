@@ -2,6 +2,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Request, Response, status
 
+from src.auth.constants import SCANNER_APP_NAME
 from src.auth.policy import require_permission
 from src.dependencies import CurrentUser, SessionDep
 from src.models import ApiError
@@ -76,7 +77,7 @@ async def get_probe(*, session: SessionDep, response: Response) -> ProbeReport:
     response_class=Response,
     summary="Report an error from a phone app",
     description=(
-        "Public, anonymous, no cookie. A phone app (for example the Printix scanner) "
+        f"Public, anonymous, no cookie. A phone app (for example the {SCANNER_APP_NAME} app) "
         "sends one coalesced error: its app, area code, error class name, optional "
         "digest and release, the time it happened (within the last 24 hours) and how "
         "many times it repeated (1 to 50). No message, stack, URL, scanned value or "

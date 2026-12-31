@@ -20,12 +20,13 @@ type RequestsSaveRequestSettingsResponses = {
   "400": ApiError;
   "401": ApiError;
   "403": ApiError;
+  "409": ApiError;
   "422": ValidationErrorResponse;
 };
 
 /**
  * `PUT /api/v1/requests/org/settings`
- * @description Replaces every setting. A form is public once its kind is open.
+ * @description Replaces every setting. A form is public once its kind is open. With `seen`, only while the settings are still those.
  * @summary Save the request settings
  */
 export function requestsSaveRequestSettings<

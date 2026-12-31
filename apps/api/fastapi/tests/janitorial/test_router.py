@@ -14,7 +14,7 @@ from sqlalchemy.pool import NullPool
 
 from alembic import command
 from src.auth.browser import get_browser_or_token_user
-from src.auth.models import User
+from src.auth.models import Permission, Role, User
 from src.janitorial import database
 from src.janitorial.router import get_session
 from src.main import app
@@ -60,6 +60,15 @@ def _staff() -> User:
         is_active=True,
         is_superuser=False,
         registration_pending=False,
+        roles=[
+            Role(
+                name="test",
+                permissions=[
+                    Permission(key="janitorial.view"),
+                    Permission(key="janitorial.scope.manage"),
+                ],
+            )
+        ],
     )
 
 

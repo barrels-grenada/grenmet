@@ -251,8 +251,10 @@ async def update_user(
 ) -> Any:
     """Update user with optional password hashing."""
     placeholders.require_usable_identity(email=user_in.email, username=user_in.username)
-    # ``remove_authenticator`` is for ``closures.before_admin_change``, which ran before.
-    user_data = user_in.model_dump(exclude_unset=True, exclude={"remove_authenticator"})
+    # Both are for ``closures.before_admin_change``, which ran before.
+    user_data = user_in.model_dump(
+        exclude_unset=True, exclude={"remove_authenticator", "restore_closure_id"}
+    )
     if user_data.get("is_active") is False or user_data.get("is_superuser") is False:
         # Deactivating or demoting the last active superuser is refused (#1481). The
         # route already runs demote_superuser for demotion; this covers direct callers.
@@ -1281,6 +1283,7 @@ async def delete_user(
     from src.organisations import join_requests
     from src.organisations import members as organisation_members
     from src.subscriptions import service as subscription_service
+    from src.subscriptions.constants import CONFIRMATION_TEMPLATE
 
     await subscription_service.erase_for_deleted_account(
         session,
@@ -1308,6 +1311,8 @@ async def delete_user(
         session,
         email=user.email,
         placeholder=placeholders.placeholder_email(token),
+        # A sign-up made after the closing stays, so the mail with its link must leave.
+        keep_unsent=(CONFIRMATION_TEMPLATE, closure.closed_at) if closure else None,
     )
     # One last notice to the address (#1629). Queued after the log was cleared so the
     # clearing does not erase it; its log row is written under the placeholder and

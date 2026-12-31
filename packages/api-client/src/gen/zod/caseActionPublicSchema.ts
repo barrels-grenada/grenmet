@@ -5,6 +5,8 @@
 
 import * as z from "zod";
 import { caseActionStatusSchema } from "./caseActionStatusSchema.js";
+import { caseEarlierOwnerSchema } from "./caseEarlierOwnerSchema.js";
+import { caseOwnerCorrectionSchema } from "./caseOwnerCorrectionSchema.js";
 
 /**
  * CaseActionPublic
@@ -79,6 +81,15 @@ export const caseActionPublicSchema = z.object({
    * Whether the caller may verify it now.
    */
   can_verify: z.boolean().optional().default(false),
+  /**
+   * Correctable Owners
+   * Earlier owners the caller may say of now that it was a mistake.
+   */
+  correctable_owners: z.array(caseEarlierOwnerSchema).optional(),
+  /**
+   * Owner Corrections
+   */
+  owner_corrections: z.array(caseOwnerCorrectionSchema).optional(),
   /**
    * Created At
    */

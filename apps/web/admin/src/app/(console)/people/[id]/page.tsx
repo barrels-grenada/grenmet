@@ -88,10 +88,11 @@ function ClosedAccount({
 }: {
   user: Awaited<ReturnType<typeof getUser>>;
 }) {
-  if (user.is_active || !user.closed_until) return null;
+  if (user.is_active || !user.closed_until || !user.closure_id) return null;
   return (
     <RestoreAccount
       closedUntil={user.closed_until}
+      closureId={user.closure_id}
       email={user.email}
       userId={user.id}
     />

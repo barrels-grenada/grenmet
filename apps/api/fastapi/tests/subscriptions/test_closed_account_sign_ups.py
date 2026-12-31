@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth import closures, service
 from src.auth.closure_models import AccountClosure
 from src.auth.models import User
-from src.notifications.models import OutboundEmail
+from src.notifications.models import OutboundEmail, OutboundEmailStatus
 from src.subscriptions import service as subscriptions
 from src.subscriptions.constants import (
     CAP_ALERTS_LIST_KEY,
@@ -186,3 +186,25 @@ async def test_an_old_link_is_no_new_sign_up(db_async: AsyncSession) -> None:
     stored = await _stored(db_async, row_id)
     assert stored is not None
     assert stored.status == UNSUBSCRIBED
+
+
+@pytest.mark.parametrize("status", [PENDING, CONFIRMED, None])
+async def test_the_mail_of_a_new_sign_up_outlives_the_deletion(
+    db_async: AsyncSession, status: str | None
+) -> None:
+    user, row = await _closed_reader(db_async, status or CONFIRMED)
+    email = user.email
+    if status is None:  # not on the list before
+        await db_async.delete(row)
+        await db_async.commit()
+    await _sign_up(db_async, email)
+    await _wipe(db_async, user)
+    mail = (
+        await db_async.scalars(
+            select(OutboundEmail).where(OutboundEmail.to_email == email)
+        )
+    ).all()
+    assert [(m.template, m.status) for m in mail] == [
+        (CONFIRMATION_TEMPLATE, OutboundEmailStatus.PENDING.value)
+    ]
+    assert mail[0].props["confirmLink"]

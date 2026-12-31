@@ -8,7 +8,7 @@ import { ticketingAccessSchema } from "./ticketingAccessSchema.js";
 
 /**
  * TicketingMemberAdd
- * Add an existing account to the organisation with a Printix access.
+ * Add an existing account to the organisation with a Scanner access.
  */
 export const ticketingMemberAddSchema = z.object({
   /**

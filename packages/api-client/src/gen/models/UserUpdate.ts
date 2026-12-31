@@ -28,4 +28,8 @@ export type UserUpdate = {
    * @default false
    */
   remove_authenticator?: boolean;
+  /**
+   * @description With `is_active: true`: the `closure_id` that the administrator was shown. 409, and nothing is changed, when that closing has ended meanwhile, for example because somebody else restored the account.
+   */
+  restore_closure_id?: string | null;
 };

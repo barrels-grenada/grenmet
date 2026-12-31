@@ -28,23 +28,26 @@ const refusal = (status: number) =>
   HttpResponse.json({ detail: "No", errors: [] }, { status });
 
 describe("confirmStepUp", () => {
-  it("posts the code with the bearer token", async () => {
-    let body: unknown;
-    let auth: string | null = null;
-    server.use(
-      http.post(URL_, async ({ request }) => {
-        body = await request.json();
-        auth = request.headers.get("authorization");
-        return HttpResponse.json({
-          step_up_verified_at: "2026-12-16T10:00:00Z",
-          expires_at: "2026-12-16T10:10:00Z",
-        });
-      })
-    );
-    expect(await confirmStepUp("tok-1", "123456")).toBe("verified");
-    expect(body).toEqual({ code: "123456" });
-    expect(auth).toBe("Bearer tok-1");
-  });
+  it.each(["view_pay", "other_admin"] as const)(
+    "posts the code for %s with the bearer token",
+    async (action) => {
+      let body: unknown;
+      let auth: string | null = null;
+      server.use(
+        http.post(URL_, async ({ request }) => {
+          body = await request.json();
+          auth = request.headers.get("authorization");
+          return HttpResponse.json({
+            step_up_verified_at: "2026-12-16T10:00:00Z",
+            expires_at: "2026-12-16T10:10:00Z",
+          });
+        })
+      );
+      expect(await confirmStepUp("tok-1", "123456", action)).toBe("verified");
+      expect(body).toEqual({ action, code: "123456" });
+      expect(auth).toBe("Bearer tok-1");
+    }
+  );
 
   it.each([
     [400, "wrong-code"],
@@ -53,13 +56,13 @@ describe("confirmStepUp", () => {
     [403, "sign-in-again"],
   ])("maps %i to %s without reporting", async (status, expected) => {
     server.use(http.post(URL_, () => refusal(status)));
-    expect(await confirmStepUp("t", "123456")).toBe(expected);
+    expect(await confirmStepUp("t", "123456", "view_pay")).toBe(expected);
     expect(reportError).not.toHaveBeenCalled();
   });
 
   it("reports an unexpected failure by id only and answers failed", async () => {
     server.use(http.post(URL_, () => refusal(500)));
-    expect(await confirmStepUp("t", "123456")).toBe("failed");
+    expect(await confirmStepUp("t", "123456", "view_pay")).toBe("failed");
     expect(reportError).toHaveBeenCalledWith(expect.anything(), "hr-step-up");
   });
 });

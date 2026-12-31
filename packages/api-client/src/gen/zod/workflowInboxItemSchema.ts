@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { workflowInboxFactSchema } from "./workflowInboxFactSchema.js";
 import { workflowTypeSchema } from "./workflowTypeSchema.js";
 
 /**
@@ -90,4 +91,8 @@ export const workflowInboxItemSchema = z.object({
    * Days
    */
   days: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Facts
+   */
+  facts: z.array(workflowInboxFactSchema).optional(),
 });

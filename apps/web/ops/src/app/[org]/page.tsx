@@ -10,9 +10,9 @@ import { WriterProvider } from "@/components/writer";
 import { loadFormChoices } from "@/lib/actions";
 import { env } from "@/lib/env";
 import { loadPicture } from "@/lib/load-picture";
+import { menuFor } from "@/lib/menu";
 import { flashOn, noticeFromFlash } from "@/lib/notice";
 import { redactForWall } from "@/lib/picture";
-import { hasSafety } from "@/lib/safety/load";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -45,11 +45,11 @@ export default async function NowPage({
   // A screen on the wall comes back as one after a sign-in or an unlock.
   const here = wall ? `/${org}?wall=1` : `/${org}`;
   const session = await requireSession(here);
-  const safetyMenu = wall ? false : hasSafety(session.accessToken, org);
+  const menuRead = wall ? undefined : menuFor(session.accessToken, org);
   const result = await loadPicture(session.accessToken, org);
   const initialReadAt = Date.now();
 
-  const safety = await safetyMenu;
+  const menu = await menuRead;
   if (result.kind === "signed-out")
     redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
   if (result.kind === "not-found") notFound();
@@ -62,9 +62,9 @@ export default async function NowPage({
     <Shell
       account={session.userId}
       email={session.email}
+      menu={menu}
       name={session.name}
       org={org}
-      safety={safety}
       title={result.kind === "ok" ? `${result.organisationName}, now` : "Now"}
       wall={wall}
     >
@@ -92,7 +92,7 @@ export default async function NowPage({
           </p>
         </>
       )}
-      {safety ? (
+      {menu?.safety ? (
         <Suspense fallback={<SafetyCardWaiting org={org} />}>
           <SafetyCard accessToken={session.accessToken} org={org} />
         </Suspense>

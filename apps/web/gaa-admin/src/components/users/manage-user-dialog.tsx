@@ -790,7 +790,13 @@ function ManageUser({
     try {
       const changed = await updateUserMutation.mutateAsync({
         path: { user_id: user.id },
-        body: { is_active: !user.is_active },
+        body: {
+          is_active: !user.is_active,
+          // Refused when somebody else has restored it meanwhile (#5140).
+          ...(isClosedByOwner(user) && user.closure_id
+            ? { restore_closure_id: user.closure_id }
+            : {}),
+        },
       });
       remember(changed, "is_active");
     } catch (error) {

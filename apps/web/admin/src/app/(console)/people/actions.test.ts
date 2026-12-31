@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   restoreClosedAccount: vi.fn(),
   revokeRoleAssignment: vi.fn(),
   report: vi.fn(),
+  sectionGate: vi.fn(),
   revalidate: vi.fn(),
 }));
 
@@ -25,6 +26,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/report-error", () => ({ reportError: mocks.report }));
 vi.mock("@/lib/staff-gate", () => ({
+  getSectionGate: mocks.sectionGate,
   requireGate: async () => ({
     status: "staff",
     accessToken: "staff-token",
@@ -52,6 +54,7 @@ import {
 
 const USER_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 const ROLE_ID = "3f2b8c1e-9a4d-4e7f-8b2a-1c2d3e4f5a6b";
+const CLOSURE_ID = "5b0c4f0a-3a55-4a0e-9a53-5b8d1f0e7c21";
 const ASSIGNMENT_ID = "0b1c2d3e-4f50-4a61-8b72-93a4b5c6d7e8";
 
 function form(values: Record<string, string>): FormData {
@@ -216,19 +219,23 @@ describe("restoreAccountAction", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.restoreClosedAccount.mockResolvedValue({});
+    mocks.sectionGate.mockResolvedValue({
+      accessToken: "staff-token",
+      status: "staff",
+    });
   });
 
   it("keeps the address and the authenticator unless asked", async () => {
     await expect(
       restoreAccountAction(
         EMPTY_RESTORE,
-        form({ email: " ", user_id: USER_ID })
+        form({ email: " ", closure_id: CLOSURE_ID, user_id: USER_ID })
       )
     ).rejects.toThrow(RESTORED);
     expect(mocks.restoreClosedAccount).toHaveBeenCalledExactlyOnceWith(
       "staff-token",
       USER_ID,
-      {}
+      { restore_closure_id: CLOSURE_ID }
     );
   });
 
@@ -239,6 +246,7 @@ describe("restoreAccountAction", () => {
         form({
           email: "ada.new@example.org",
           remove_authenticator: "yes",
+          closure_id: CLOSURE_ID,
           user_id: USER_ID,
         })
       )
@@ -246,14 +254,23 @@ describe("restoreAccountAction", () => {
     expect(mocks.restoreClosedAccount).toHaveBeenCalledWith(
       "staff-token",
       USER_ID,
-      { email: "ada.new@example.org", remove_authenticator: true }
+      {
+        email: "ada.new@example.org",
+        remove_authenticator: true,
+        restore_closure_id: CLOSURE_ID,
+      }
     );
   });
 
   it("sends nothing for a wrong address and keeps what was typed", async () => {
     const state = await restoreAccountAction(
       EMPTY_RESTORE,
-      form({ email: "ada", remove_authenticator: "yes", user_id: USER_ID })
+      form({
+        email: "ada",
+        remove_authenticator: "yes",
+        closure_id: CLOSURE_ID,
+        user_id: USER_ID,
+      })
     );
     expect(mocks.restoreClosedAccount).not.toHaveBeenCalled();
     expect(state.message).toContain("not an email address");
@@ -266,7 +283,11 @@ describe("restoreAccountAction", () => {
     );
     const state = await restoreAccountAction(
       EMPTY_RESTORE,
-      form({ email: "ada.new@example.org", user_id: USER_ID })
+      form({
+        email: "ada.new@example.org",
+        closure_id: CLOSURE_ID,
+        user_id: USER_ID,
+      })
     );
     expect(state.stepUp).toBe(true);
     expect(state.values.email).toBe("ada.new@example.org");
@@ -276,9 +297,27 @@ describe("restoreAccountAction", () => {
     mocks.restoreClosedAccount.mockRejectedValue(apiError(409, "taken"));
     const state = await restoreAccountAction(
       EMPTY_RESTORE,
-      form({ user_id: USER_ID })
+      form({ closure_id: CLOSURE_ID, user_id: USER_ID })
     );
     expect(state.stepUp).toBe(false);
-    expect(state.message).toContain("was not restored");
+    expect(state.message).toContain("Nothing was changed");
+  });
+
+  it("keeps what was typed when the administrator's own sign-in has ended", async () => {
+    const typed = () =>
+      form({
+        closure_id: CLOSURE_ID,
+        email: "ada.new@example.org",
+        user_id: USER_ID,
+      });
+    mocks.sectionGate.mockResolvedValueOnce({ status: "signed-out" });
+    const before = await restoreAccountAction(EMPTY_RESTORE, typed());
+    expect(mocks.restoreClosedAccount).not.toHaveBeenCalled();
+    mocks.restoreClosedAccount.mockRejectedValue(apiError(401, "expired"));
+    const during = await restoreAccountAction(EMPTY_RESTORE, typed());
+    for (const state of [before, during]) {
+      expect(state.message).toContain("your own sign-in has ended");
+      expect(state.values.email).toBe("ada.new@example.org");
+    }
   });
 });

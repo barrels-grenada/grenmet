@@ -103,6 +103,7 @@ describe("person page", () => {
     api.getUser.mockResolvedValue({
       ...USER,
       closed_until: "2027-01-30T01:00:00Z",
+      closure_id: "5b0c4f0a-3a55-4a0e-9a53-5b8d1f0e7c21",
       is_active: false,
     });
     render(await PersonPage(params(ID)));

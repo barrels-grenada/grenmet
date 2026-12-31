@@ -27,7 +27,7 @@ type HrSaveJobRolesResponses = {
 
 /**
  * `PUT /api/v1/hr/setup/job-roles/{grade_id}`
- * @description Replace the list of one job. Nobody's access changes. Superuser with a fresh step-up; audited.
+ * @description Replace the list of one job. Nobody's access changes. Superuser with a fresh step-up on the session of Barrels HR, the GMS portal or the console; audited.
  * @summary Choose the roles a job suggests
  */
 export function hrSaveJobRoles<ThrowOnError extends boolean = true>(

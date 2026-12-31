@@ -18,7 +18,7 @@ export default function NotFound() {
         <p className="text-muted-foreground">
           This page does not exist or has moved.
         </p>
-        <Link className={buttonVariants()} href="/">
+        <Link className={buttonVariants({ className: "min-h-11" })} href="/">
           Back to the home page
         </Link>
       </main>

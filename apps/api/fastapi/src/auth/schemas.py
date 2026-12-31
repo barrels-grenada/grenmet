@@ -61,6 +61,14 @@ class UserUpdate(BaseModel):
             "Without it they stay and the owner needs them to sign in. 409 otherwise."
         ),
     )
+    restore_closure_id: uuid.UUID | None = Field(
+        default=None,
+        description=(
+            "With `is_active: true`: the `closure_id` that the administrator was shown. "
+            "409, and nothing is changed, when that closing has ended meanwhile, for "
+            "example because somebody else restored the account."
+        ),
+    )
 
 
 class UserDeleteMe(BaseModel):
@@ -453,6 +461,10 @@ class UserPublic(UserBase):
             "The owner closed this account and can restore it until then (#5140). Null "
             "for an open account and for one that an administrator switched off."
         ),
+    )
+    closure_id: uuid.UUID | None = Field(
+        default=None,
+        description="The closing that `closed_until` is about. Send it back to restore.",
     )
 
 

@@ -24,6 +24,7 @@ from src.hr.workflow.models import (
     WorkflowType,
 )
 from src.staff.models import Department
+from tests.auth.test_step_up import make_admin
 from tests.factories import (
     assign_role,
     make_department,
@@ -144,6 +145,20 @@ async def test_weakening_is_allowed_with_the_key_and_a_step_up_and_audited(
         "allow_self_approval": True,
         "require_distinct_approvers": True,
     }
+
+
+async def test_a_code_given_in_operations_does_not_weaken_a_policy(
+    async_client: AsyncClient, db_async: AsyncSession
+) -> None:
+    """It is for Janitor access alone (#5225); the same code in GMS Admin does."""
+    await _policy(db_async)
+    ops = await make_admin(db_async, app_name="ops", stepped_up=True)
+    refused = await async_client.put(URL, headers=ops.headers, json=WEAK_SELF)
+    assert _step_up_required(refused), refused.text
+    assert await _flags(db_async) == (False, True)
+    portal = await make_admin(db_async, app_name="gaa-admin", stepped_up=True)
+    saved = await async_client.put(URL, headers=portal.headers, json=WEAK_SELF)
+    assert saved.status_code == 200, saved.text
 
 
 async def test_superuser_holds_the_key_but_still_steps_up(

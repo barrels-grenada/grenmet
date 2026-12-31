@@ -1040,6 +1040,7 @@ describe("superuser status", () => {
     renderDialog(ROLES, {
       ...USER,
       closed_until: "2027-01-30T01:00:00Z",
+      closure_id: "c-1",
       is_active: false,
     });
     expect(
@@ -1050,7 +1051,9 @@ describe("superuser status", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "Restore closed account" })
     );
-    await waitFor(() => expect(bodies).toEqual([{ is_active: true }]));
+    await waitFor(() =>
+      expect(bodies).toEqual([{ is_active: true, restore_closure_id: "c-1" }])
+    );
   });
 
   it("offers plain reactivation for an account that was switched off", () => {

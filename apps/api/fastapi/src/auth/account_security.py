@@ -37,9 +37,11 @@ async def record_security(
     user: User,
     action: str,
     *,
+    app: str | None = None,
     actor_id: uuid.UUID | None = None,
 ) -> None:
-    """``actor_id`` names an administrator who did it; without it the holder did."""
+    """``app`` names the app of the session, where that decides what the action opens.
+    ``actor_id`` names an administrator who did it; without it the holder did."""
     from src.audit import service as audit
 
     audit.set_actor(session, actor_id or user.id)
@@ -50,7 +52,10 @@ async def record_security(
         record_type="account_security",
         record_id=str(user.id),
         action=action,
-        changes={"security": (None, action)},
+        changes={
+            "security": (None, action),
+            **({"app": (None, app)} if app else {}),
+        },
     )
 
 

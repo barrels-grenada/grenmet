@@ -119,16 +119,16 @@ async def restorable(session: AsyncSession, user: User | None) -> AccountClosure
     return closure if closure and utc_now() < closure.wipe_at else None
 
 
-async def closed_until(
+async def open_closures(
     session: AsyncSession, user_ids: Iterable[uuid.UUID]
-) -> dict[uuid.UUID, datetime]:
-    """The final date of each account that its owner closed, for the people screens."""
-    rows = await session.execute(
-        select(AccountClosure.user_id, AccountClosure.wipe_at).where(
+) -> dict[uuid.UUID, AccountClosure]:
+    """Of these accounts, those that their owner closed, for the people screens."""
+    rows = await session.scalars(
+        select(AccountClosure).where(
             AccountClosure.user_id.in_(set(user_ids)), AccountClosure.ended_at.is_(None)
         )
     )
-    return dict(rows.tuples().all())
+    return {closure.user_id: closure for closure in rows}
 
 
 async def refuse_if_closed(session: AsyncSession, user: User | None) -> None:
@@ -320,22 +320,28 @@ async def before_admin_change(
     actor: User,
     new_email: str | None = None,
     remove_authenticator: bool = False,
+    closure_id: uuid.UUID | None = None,
 ) -> None:
     """An administrator sets ``is_active``. On is a restore, the way back for an owner
     who lost the mailbox to a thief; off is refused on a closed account, because its
     owner could undo it. The old password, passkeys and Google link go: whoever closed
     the account may hold them. What is left is a code to the account's address, plus the
     authenticator unless the administrator asks for its removal. An address that a
-    thief reads is changed in the same request."""
+    thief reads is changed in the same request. ``closure_id`` is the closing that the
+    administrator was shown: another administrator may have restored it meanwhile."""
     from src.organisations import grants as organisation_grants
 
     if remove_authenticator and not active:
         raise AuthenticatorNotRemovableError()
+    if closure_id is not None and not active:
+        raise NotRestorableError()
     if active is None:
         return
     # The lock of a closing: one that is under way is seen, and a later one waits.
     await organisation_grants.lock_user(session, user.id)
     if await pending(session, user.id) is None:
+        if closure_id is not None:
+            raise NotRestorableError()
         if remove_authenticator:
             raise AuthenticatorNotRemovableError()
         return
@@ -344,6 +350,7 @@ async def before_admin_change(
     await restore(
         session,
         user_id=user.id,
+        closure_id=closure_id,
         actor_id=actor.id,
         not_me=True,
         remove_authenticator=remove_authenticator,

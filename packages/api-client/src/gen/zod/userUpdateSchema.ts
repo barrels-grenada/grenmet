@@ -59,4 +59,9 @@ export const userUpdateSchema = z.object({
    * Only with `is_active: true` on an account that its owner closed (`closed_until`): also remove the authenticator and its recovery codes. Without it they stay and the owner needs them to sign in. 409 otherwise.
    */
   remove_authenticator: z.boolean().optional().default(false),
+  /**
+   * Restore Closure Id
+   * With `is_active: true`: the `closure_id` that the administrator was shown. 409, and nothing is changed, when that closing has ended meanwhile, for example because somebody else restored the account.
+   */
+  restore_closure_id: z.union([z.uuid(), z.null().nullable()]).optional(),
 });

@@ -9,6 +9,7 @@ import {
   nextRestoreState,
   parseRestore,
   RESTORE_REFUSED,
+  SIGNED_OUT_MESSAGE,
 } from "@/lib/restore-account-form";
 import {
   getUser,
@@ -22,7 +23,7 @@ import {
 } from "@/lib/roles-api";
 import { refusedWrite } from "@/lib/roles-errors";
 import { isUuid } from "@/lib/roles-form";
-import { requireGate } from "@/lib/staff-gate";
+import { getSectionGate, requireGate } from "@/lib/staff-gate";
 
 // Plain role links and organisation assignments on one person. The API re-checks the
 // superuser, the authenticator and any step-up; refusals become fixed notice codes.
@@ -149,10 +150,17 @@ export async function restoreAccountAction(
   if (!parsed.ok) {
     return nextRestoreState(previous, parsed.values, parsed.message);
   }
-  const token = await staffToken(path);
+  const gate = await getSectionGate(path);
+  if (gate.status === "signed-out") {
+    return nextRestoreState(previous, parsed.values, SIGNED_OUT_MESSAGE);
+  }
+  if (gate.status !== "staff") redirect("/");
   try {
-    await restoreClosedAccount(token, userId, parsed.choices);
+    await restoreClosedAccount(gate.accessToken, userId, parsed.choices);
   } catch (error) {
+    if (isAuthApiError(error) && error.status === 401) {
+      return nextRestoreState(previous, parsed.values, SIGNED_OUT_MESSAGE);
+    }
     const refused = refusedWrite(error, "admin-people");
     const status = isAuthApiError(error) ? error.status : 0;
     return nextRestoreState(

@@ -275,6 +275,27 @@ async def test_products_by_day_of_issue_with_the_undated_drafts(
     }
 
 
+async def test_an_old_draft_without_an_issue_time_is_left_out(
+    weather: async_sessionmaker[AsyncSession],
+) -> None:
+    async with weather() as session:
+        for kind, updated in (
+            ("midday", "2026-12-08T04:00:00Z"),
+            ("evening", "2026-12-08T03:59:00Z"),
+        ):
+            await session.execute(
+                text(
+                    "INSERT INTO authored_products (id, kind, draft, revision, updated_at)"
+                    " VALUES (gen_random_uuid(), :kind, CAST('{\"values\": {}}' AS jsonb),"
+                    " 1, CAST(CAST(:updated AS text) AS timestamptz))"
+                ),
+                {"kind": kind, "updated": updated},
+            )
+        await session.commit()
+    found = await wx_source.product_states(date(2026, 12, 9), date(2026, 12, 11))
+    assert [row.kind for row in found] == ["midday"]
+
+
 async def test_the_published_issue_day_survives_a_draft_for_tomorrow(
     weather: async_sessionmaker[AsyncSession],
 ) -> None:

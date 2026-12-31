@@ -16,10 +16,12 @@ const WHEN = new Intl.DateTimeFormat("en-GB", {
 /** Shown only for an account that its owner closed and that is not erased yet. */
 export function RestoreAccount({
   closedUntil,
+  closureId,
   email,
   userId,
 }: {
   closedUntil: string;
+  closureId: string;
   email: string;
   userId: string;
 }) {
@@ -48,6 +50,7 @@ export function RestoreAccount({
       </div>
       <form action={action} className="space-y-4" key={state.attempt}>
         <input name="user_id" type="hidden" value={userId} />
+        <input name="closure_id" type="hidden" value={closureId} />
         <div className="space-y-2">
           <Label htmlFor="restore-email">New email address (optional)</Label>
           <Input

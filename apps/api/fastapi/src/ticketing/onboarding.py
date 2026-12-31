@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.audit import service as audit_service
 from src.auth import eligibility as auth_eligibility
 from src.auth import service as auth_service
+from src.auth.constants import SCANNER_APP_NAME
 from src.auth.models import Role, User, UserRoleLink
 from src.auth.superuser_mfa import require_superuser_mfa
 from src.exceptions import AppException
@@ -128,7 +129,7 @@ async def set_access(
     entitled = await organisation_entitled(session, organisation_id)
     if access is not TicketingAccess.NONE and not entitled:
         raise TicketingConflict(
-            "Turn on Printix for this organisation first (App access on its page)."
+            f"Turn on {SCANNER_APP_NAME} for this organisation first (App access on its page)."
         )
     if access is not TicketingAccess.NONE:
         await _require_active(session, organisation_id)
@@ -157,7 +158,7 @@ async def set_access(
     power = membership.role in POWER_ROLES
     if power and access is TicketingAccess.NONE:
         raise TicketingConflict(
-            "Owners and admins hold every Printix permission through their role. "
+            f"Owners and admins hold every {SCANNER_APP_NAME} permission through their role. "
             "Change their role to take it away."
         )
     if power:
@@ -299,7 +300,7 @@ async def add_member(
         raise AppException("Choose gate lead or organiser", 422)
     if not await organisation_entitled(session, organisation_id):
         raise TicketingConflict(
-            "Turn on Printix for this organisation first (App access on its page)."
+            f"Turn on {SCANNER_APP_NAME} for this organisation first (App access on its page)."
         )
     await _require_active(session, organisation_id)
     # ``admin_members.add`` takes the account lock, then the roster lock (#1523).

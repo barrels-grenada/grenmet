@@ -421,10 +421,35 @@ describe("marking a report as sorted", () => {
     expect(screen.queryByRole("button", { name: MARK })).toBeNull();
     expect(screen.getByRole("region", { name: "New, 1" })).toBeInTheDocument();
     expect(router.refresh).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("region", { name: "Your note" })).toBeNull();
 
     // The refreshed list no longer has it.
     show({ problems: [visitorProblem], selectedId: openProblem.id });
     expect(screen.getByText(SORTED_AT)).toBeInTheDocument();
+  });
+
+  it("takes no more words into the note while it is being saved", async () => {
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    // Falls through to the usual answer once it is let go.
+    server.use(http.post(SORT, () => held));
+    renderDesk({ selectedId: openProblem.id });
+    fireEvent.click(screen.getByRole("button", { name: MARK }));
+    await waitFor(() =>
+      expect(screen.getByLabelText(NOTE)).toHaveAttribute("readonly")
+    );
+    answer();
+    await screen.findByText(SORTED_AT);
+  });
+
+  it("lets a note be changed after a failed save", async () => {
+    server.use(http.post(SORT, () => HttpResponse.error()));
+    renderDesk({ selectedId: openProblem.id });
+    fireEvent.click(screen.getByRole("button", { name: MARK }));
+    await screen.findByRole("alert");
+    expect(screen.getByLabelText(NOTE)).not.toHaveAttribute("readonly");
   });
 
   it("sends no note when only spaces were typed", async () => {
@@ -465,12 +490,20 @@ describe("marking a report as sorted", () => {
     ).toBeNull();
     expect(screen.queryByRole("button", { name: MARK })).toBeNull();
     expect(screen.queryByRole("button", { name: TAKE_OVER })).toBeNull();
+    const kept = () => screen.getByRole("region", { name: "Your note" });
+    expect(kept()).toHaveTextContent("New washer fitted.");
     expect(
       screen.getByRole("link", { name: "Look in Sorted" })
     ).toHaveAttribute(
       "href",
       `/janitor/problems?status=resolved&problem=${handledProblem.id}`
     );
+    show({
+      problems: [{ ...sortedProblem, id: handledProblem.id }],
+      selectedId: handledProblem.id,
+      status: "resolved",
+    });
+    expect(kept()).toHaveTextContent("New washer fitted.");
     expect(resolve).toHaveBeenCalledOnce();
     expect(toast.success).not.toHaveBeenCalled();
   });

@@ -45,7 +45,8 @@ class HandoverItemState(str, Enum):
 
 
 class HandoverLine(TextInput):
-    """One fact that the system filled in, with where it came from."""
+    """One fact that the writer's page filled in from the records, with where it came
+    from. Stored as sent and signed; the API does not compare it with the records."""
 
     heading: HandoverHeading
     text: Annotated[str, Text, Field(max_length=500)]

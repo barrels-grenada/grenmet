@@ -88,7 +88,7 @@ describe("problemOf: sign-in answers", () => {
     ).toEqual({ kind: "email-code-wrong" });
   });
 
-  it("says the account is not set up for Printix when the team has not given access", () => {
+  it("says the account is not set up for Scanner when the team has not given access", () => {
     expect(
       problemOf(
         responseError(403, {

@@ -24,5 +24,6 @@ export type JanitorialStaffMember = {
   role: JanitorialStaffMemberPropertiesRoleEnum;
   badgeNo: string | null;
   active: boolean;
+  canRoster: boolean;
   revision: number;
 };

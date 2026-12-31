@@ -102,7 +102,7 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
     publisher: "barrels",
     category: "events",
     kind: "pwa",
-    name: "Printix Scanner",
+    name: "Scanner",
     summary: "Scans tickets at the gate",
     url: "https://scan.barrels.gd",
     companion: true,
@@ -282,6 +282,7 @@ const DETAILS: Readonly<Record<PublicAppId, AppDetails>> = {
     category: "people",
     name: "Learn",
     summary: "Free short courses in Maths, Social Studies and IT",
+    url: "https://learn.barrels.gd",
   },
   knowledge: {
     audiences: ["personal", "business"],

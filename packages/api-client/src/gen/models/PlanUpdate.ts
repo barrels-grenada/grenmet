@@ -9,6 +9,10 @@ import type { PlanFrequency } from "./PlanFrequency.js";
  * @description Only the fields sent change. ``active`` false pauses the plan.
  */
 export type PlanUpdate = {
+  /**
+   * @description The state_key of the plan as shown
+   */
+  state_key?: string | null;
   name?: string | null;
   location?: string | null;
   assignee_user_id?: string | null;

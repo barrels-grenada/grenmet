@@ -102,14 +102,14 @@ router = APIRouter(prefix="/auth/users", tags=["users"])
 async def _with_closures(
     session: AsyncSession, users: Sequence[User]
 ) -> list[UserPublic]:
-    """Accounts for the people screens, with ``closed_until``."""
-    until = await closures.closed_until(session, [user.id for user in users])
-    return [
-        UserPublic.model_validate(user, from_attributes=True).model_copy(
-            update={"closed_until": until.get(user.id)}
-        )
-        for user in users
-    ]
+    """Accounts for the people screens, with the closing when the owner closed one."""
+    closed = await closures.open_closures(session, [user.id for user in users])
+    answers = [UserPublic.model_validate(user, from_attributes=True) for user in users]
+    for answer in answers:
+        if closure := closed.get(answer.id):
+            answer.closed_until = closure.wipe_at
+            answer.closure_id = closure.id
+    return answers
 
 
 @router.get(
@@ -1046,7 +1046,15 @@ async def read_user_by_id(
 #: Fields a GMS portal session may change with its own step-up (``gaa-admin``,
 #: #4203); any other field needs the admin console's step-up.
 _GMS_PORTAL_USER_FIELDS = frozenset(
-    {"is_active", "cms_access", "title", "first_name", "middle_name", "last_name"}
+    {
+        "is_active",
+        "restore_closure_id",
+        "cms_access",
+        "title",
+        "first_name",
+        "middle_name",
+        "last_name",
+    }
 )
 _NAME_FIELDS = frozenset({"title", "first_name", "middle_name", "last_name"})
 
@@ -1062,7 +1070,7 @@ def _beyond_delegated_fields(user_in: UserUpdate) -> bool:
     "/{user_id}",
     response_model=UserPublic,
     summary="Update user by ID",
-    description="Update a user within active management scope. Scoped managers may correct names and titles; a holder of `cms.access.assign` (needs two-step sign-in and a fresh step-up) may set cms_access within scope; deactivation, reactivation, email, password, username and is_superuser are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. A GMS portal session steps up with its own authenticator code for is_active, cms_access and names; any other field needs the admin console. Reactivating an account that holds a console role or is a superuser needs the console's step-up. On an account that its owner closed (`closed_until`), `is_active: true` restores it: the old password, passkeys and Google link stop working, the authenticator stays unless `remove_authenticator` is true (admin console only), and `is_active: false` is refused (409). Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
+    description="Update a user within active management scope. Scoped managers may correct names and titles; a holder of `cms.access.assign` (needs two-step sign-in and a fresh step-up) may set cms_access within scope; deactivation, reactivation, email, password, username and is_superuser are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. A GMS portal session steps up with its own authenticator code for is_active, cms_access and names; any other field needs the admin console. Reactivating an account that holds a console role or is a superuser needs the console's step-up. On an account that its owner closed (`closed_until`), `is_active: true` restores it: the old password, passkeys and Google link stop working, the authenticator stays unless `remove_authenticator` is true (admin console only), and `is_active: false` is refused (409). `restore_closure_id` makes sure that it is the closing the administrator was shown (409 otherwise). Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
     responses={
         status.HTTP_200_OK: {"description": "User updated"},
         status.HTTP_403_FORBIDDEN: {
@@ -1149,6 +1157,7 @@ async def update_user(
         actor=current_user,
         new_email=user_in.email,
         remove_authenticator=user_in.remove_authenticator,
+        closure_id=user_in.restore_closure_id,
     )
     if "is_superuser" in user_in.model_fields_set:
         if user_in.is_superuser is None:

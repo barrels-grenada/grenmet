@@ -1,6 +1,6 @@
 import type { StaffRecord } from "@barrelsgd/api-client";
 import { describe, expect, it } from "vitest";
-import { getStaffStatus } from "./staff-status";
+import { employmentNotActive, getStaffStatus } from "./staff-status";
 
 const TODAY = "2026-12-28";
 const COMPLETE: StaffRecord = {
@@ -94,5 +94,20 @@ describe("staff status", () => {
     expect(
       getStaffStatus({ ...COMPLETE, probation_end_date: date }, TODAY)?.label
     ).toBe(label);
+  });
+});
+
+describe("employment that is over", () => {
+  it.each([
+    ["an ended employment", { employment_status: "TERMINATED" }, true],
+    ["a complete record that is a draft again", { status: "draft" }, true],
+    [
+      "a new record that is not complete",
+      { start_date: null, status: "draft" },
+      false,
+    ],
+    ["somebody at work", {}, false],
+  ])("tells %s", (_name, change, over) => {
+    expect(employmentNotActive({ ...COMPLETE, ...change } as never)).toBe(over);
   });
 });

@@ -11,6 +11,7 @@ export type CorrectionPublic = {
    * Format: `uuid`
    */
   created_by: string;
+  created_by_name?: string | null;
   /**
    * Format: `date-time`
    */

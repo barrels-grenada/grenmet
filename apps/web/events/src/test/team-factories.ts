@@ -14,6 +14,7 @@ export function makeBundle(
     product: "events",
     permissions: ["events.door.scan"],
     grantable: true,
+    needs_two_step: false,
     ...overrides,
   };
 }

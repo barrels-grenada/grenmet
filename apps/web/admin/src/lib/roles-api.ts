@@ -10,6 +10,7 @@ import {
 } from "@barrelsgd/api-client";
 import { authApiFetch, authApiFetchResponse } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
+import type { RestoreChoices } from "@/lib/restore-account-form";
 
 // Routes under /api/v1/auth/admin (ADR-0070). Reads and role definition writes take one key
 // each (#3424); grants are superuser-only. Writes need a fresh step-up. The API owns every rule; this only
@@ -118,7 +119,7 @@ export function getUser(accessToken: string, userId: string) {
 export function restoreClosedAccount(
   accessToken: string,
   userId: string,
-  choices: { email?: string; remove_authenticator?: true }
+  choices: RestoreChoices
 ) {
   return authApiFetch(
     getAuthConfig(),

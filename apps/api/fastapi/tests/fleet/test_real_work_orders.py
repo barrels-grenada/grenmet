@@ -141,6 +141,61 @@ async def test_a_fault_from_report_to_release(w: World, shop: Workshop) -> None:
     assert (await w.call(path))["status"] == "in_service"
 
 
+async def test_only_somebody_else_can_release_after_work_on_an_open_minor_fault(
+    w: World, shop: Workshop
+) -> None:
+    path = await w.vehicle()
+    await w.call(path + "/block", phone(reason="Hold"))
+    row = await w.call(path + "/defects", phone(safety=False, note="Dent"), code=201)
+    await w.call(f"/defects/{row['id']}/work-order", {})
+    await shop.deliver()
+    await shop.repair(w.driver)
+    assert (await shop.order())["status"] == "done"
+    body = await w.release(path)
+    for status in ("open", "done"):
+        if status == "done":
+            await shop.deliver()
+        assert (await fault(w))["work_order_status"] == status
+        assert (await w.call(path, by=w.manager))["release_stop"] is None
+        await w.call(path + "/release", body, by=w.driver, code=409)
+        assert (await w.call(path, by=w.driver))["release_stop"] == "own_repair"
+    await w.call(path + "/release", body, by=w.manager)
+    await w.call(path + "/block", phone(reason="Hold again"))
+    await w.call(path + "/release", await w.release(path), by=w.driver)
+
+
+async def test_release_waits_for_a_completion_in_progress(
+    w: World, shop: Workshop
+) -> None:
+    path = await w.vehicle()
+    await w.call(path + "/block", phone(reason="Hold"))
+    row = await w.call(path + "/defects", phone(safety=False, note="Dent"), code=201)
+    await w.call(f"/defects/{row['id']}/work-order", {})
+    await shop.deliver()
+    await shop.step("assign", w.manager, assigned_to=str(w.driver.id))
+    order = await shop.step("start", w.driver)
+    assert (await w.call(path, by=w.driver))["release_stop"] is None
+    body = await w.release(path)
+    async with async_session_factory() as other:
+        await orders.change_status(
+            other,
+            w.org,
+            order["id"],
+            order["version"],
+            WorkOrderStatus.DONE,
+            actor_id=w.driver.id,
+        )
+        release = asyncio.create_task(
+            w.call(path + "/release", body, by=w.driver, code=409)
+        )
+        try:
+            await wait_until_blocked()
+        finally:
+            await other.commit()
+            refused = await asyncio.wait_for(release, 20)
+    assert "You repaired this vehicle" in refused["detail"]
+
+
 async def test_no_release_while_the_news_of_the_repair_waits(
     w: World, shop: Workshop
 ) -> None:

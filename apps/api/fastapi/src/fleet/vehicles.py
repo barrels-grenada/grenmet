@@ -300,10 +300,10 @@ async def release_stop(
         # the one who repaired, as for a finding of an inspection.
         if actor in {who for who, _ in orders}:
             return "own_repair"
-    if running and not await work_orders.repairs_are_settled(
-        session, vehicle, lock=lock_orders
-    ):
-        return "unfinished_order"
+    if running:
+        stop = await work_orders.release_stop(session, vehicle, actor, lock=lock_orders)
+        if stop:
+            return stop
     named = Defect.work_order_repairs.contains([{"by": str(actor)}])
     repaired = or_(Defect.repaired_by == actor, named)
     if since is not None:

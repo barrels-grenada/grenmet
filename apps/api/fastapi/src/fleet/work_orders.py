@@ -1,7 +1,7 @@
 """A reply describes an order. Only a repair changes the defect."""
 
 from datetime import datetime
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from pydantic import ValidationError
 from sqlalchemy import or_, select
@@ -34,21 +34,40 @@ async def switched_on(session: AsyncSession, organisation_id: str) -> bool:
     )
 
 
-async def repairs_are_settled(
-    session: AsyncSession, vehicle: Vehicle, *, lock: bool
-) -> bool:
+async def release_stop(
+    session: AsyncSession, vehicle: Vehicle, actor: UUID, *, lock: bool
+) -> schemas.ReleaseStop | None:
     linked = await session.execute(
-        select(Defect.id, Defect.work_order_id, Defect.work_order_version)
+        select(
+            Defect.id,
+            Defect.work_order_id,
+            Defect.work_order_version,
+            Defect.repaired_at,
+        )
         .where(
             Defect.organisation_id == vehicle.organisation_id,
             Defect.vehicle_id == vehicle.id,
-            Defect.repaired_at.is_not(None),
             or_(Defect.request_id.is_not(None), Defect.work_order_id.is_not(None)),
         )
         .order_by(Defect.id)
     )
-    for defect_id, order_id, version in linked:
-        if not await product_hooks.order_is_settled(
+    for defect_id, order_id, version, repaired_at in linked:
+        if repaired_at is None:
+            # An open minor fault does not hold release for anyone else.
+            completed = await product_hooks.completed_order_since(
+                session,
+                vehicle.organisation_id,
+                messages.SOURCE,
+                str(defect_id),
+                actor,
+                vehicle.released_at,
+                lock=lock,
+            )
+            if completed is None:
+                return "unfinished_order"
+            if completed:
+                return "own_repair"
+        elif not await product_hooks.order_is_settled(
             session,
             vehicle.organisation_id,
             messages.SOURCE,
@@ -57,8 +76,8 @@ async def repairs_are_settled(
             version,
             lock=lock,
         ):
-            return False
-    return True
+            return "unfinished_order"
+    return None
 
 
 async def ask(

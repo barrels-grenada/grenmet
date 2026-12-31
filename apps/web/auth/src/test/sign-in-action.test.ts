@@ -49,11 +49,13 @@ import {
 import { server } from "./msw-server";
 
 const TO_HOME = /^redirect:\/$/u;
+const TO_TRY_AGAIN = /^redirect:\/signed-out\?done=not-ended$/u;
 const TO_THE_QUESTION = /^redirect:\/\?ask=1$/u;
 const TO_PLAIN_SIGNED_OUT = /^redirect:\/signed-out$/u;
 
 const JANE = "00000000-0000-4000-8000-000000000002";
 const OTHER = "00000000-0000-4000-8000-000000000009";
+const TO_TRY_EVERYWHERE_AGAIN = `redirect:/signed-out?done=not-ended&account=${JANE}&try=all`;
 
 function makeFormData(fields: Record<string, string>): FormData {
   const fd = new FormData();
@@ -267,9 +269,21 @@ describe("signOutAction", () => {
     }
   );
 
-  it("ends only this browser's session when the auth service can't say who is signed in", async () => {
+  it("ends nothing yet when the auth service can't say who is signed in, and asks to try again", async () => {
     const ended = watchSignOut();
     server.use(sessionUnknown(503));
+    await expect(
+      signOutAction(
+        makeFormData({ account: JANE, returnTo: "/signed-out?all=1" })
+      )
+    ).rejects.toThrow(TO_TRY_EVERYWHERE_AGAIN);
+    expect(ended).toEqual([]);
+    expect(mockCookiesSet).not.toHaveBeenCalled();
+  });
+
+  it("ends this browser's session when the account is refused", async () => {
+    const ended = watchSignOut();
+    server.use(sessionUnknown(403));
     await expect(
       signOutAction(
         makeFormData({ account: JANE, returnTo: "/signed-out?all=1" })
@@ -292,13 +306,13 @@ describe("signOutAction", () => {
   });
 
   it.each(["/signed-out?all=1", "/signed-out"])(
-    "says that nothing is confirmed when the API call fails (%s)",
+    "keeps the sign-in for another try when the API call fails (%s)",
     async (returnTo) => {
       server.use(signedInAs(JANE), signOutAllFailure);
       await expect(
         signOutAction(makeFormData({ account: JANE, returnTo }))
-      ).rejects.toThrow("redirect:/signed-out?done=phone-unconfirmed");
-      expectCookieCleared();
+      ).rejects.toThrow(TO_TRY_EVERYWHERE_AGAIN);
+      expect(mockCookiesSet).not.toHaveBeenCalled();
     }
   );
 
@@ -350,11 +364,11 @@ describe("signOutThisDeviceAction", () => {
     expect(mockCookiesSet).not.toHaveBeenCalled();
   });
 
-  it("is not blocked when the auth service is down, and does not claim more than it did", async () => {
+  it("keeps the sign-in for another try when the auth service is down", async () => {
     server.use(sessionUnknown(503), signOutDown);
     await expect(
       signOutThisDeviceAction(makeFormData({ account: JANE }))
-    ).rejects.toThrow("redirect:/signed-out?done=phone-unconfirmed");
-    expectCookieCleared();
+    ).rejects.toThrow(TO_TRY_AGAIN);
+    expect(mockCookiesSet).not.toHaveBeenCalled();
   });
 });

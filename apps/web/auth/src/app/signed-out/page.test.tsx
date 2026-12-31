@@ -106,14 +106,54 @@ describe("a sign-out that nobody confirmed (done=not-ended)", () => {
       "You may still be signed in"
     );
     expect(screen.getByText(FOR_ANN)).toBeVisible();
-    expect(formAccount("Sign out on this device")).toBe("ann");
+    expect(formAccount("Try again")).toBe("ann");
+    expect(screen.getAllByRole("button")).toHaveLength(1);
+  });
+
+  it.each([["ann"], ["unknown"], ["locked"]])(
+    "offers Sign out everywhere again for the account that asked (%s)",
+    async (who) => {
+      readSessionCookie.mockResolvedValue("account-session");
+      if (who !== "ann") {
+        exchangeSessionForAccessToken.mockRejectedValue(
+          new FakeAuthApiError(who === "locked" ? 401 : 503)
+        );
+      }
+      await show({ account: "ann", done: "not-ended", try: "all" });
+      expect(formAccount("Try again")).toBe("ann");
+      expect(
+        screen
+          .getByRole("button", { name: "Try again" })
+          .closest("form")
+          ?.querySelector<HTMLInputElement>('input[name="returnTo"]')?.value
+      ).toBe("/signed-out?all=1");
+      expect(formAccount("Sign out on this device only")).toBe("ann");
+    }
+  );
+
+  it.each([["ben"], ["<b>ann</b>"], [""]])(
+    "offers only this device when the address names %j and Ann is signed in",
+    async (asked) => {
+      readSessionCookie.mockResolvedValue("account-session");
+      await show({ account: asked, done: "not-ended", try: "all" });
+      expect(formAccount("Try again")).toBe("ann");
+      expect(screen.getAllByRole("button")).toHaveLength(1);
+    }
+  );
+
+  it("offers it again for a locked sign-in whose cookie is still here", async () => {
+    readSessionCookie.mockResolvedValue("account-session");
+    exchangeSessionForAccessToken.mockRejectedValue(new FakeAuthApiError(401));
+    await show({ done: "not-ended" });
+    expect(formAccount("Try again")).toBeUndefined();
+    expect(screen.queryByText(NOT_CONFIRMED)).toBeNull();
   });
 
   it("offers it again without a name when nobody can say who is signed in", async () => {
     readSessionCookie.mockResolvedValue("account-session");
     exchangeSessionForAccessToken.mockRejectedValue(new FakeAuthApiError(503));
     await show({ done: "not-ended" });
-    expect(formAccount("Sign out on this device")).toBeUndefined();
+    expect(formAccount("Try again")).toBeUndefined();
   });
 
   it("without an account sign-in here, says that the apps are not confirmed", async () => {
@@ -335,7 +375,7 @@ describe("the this-device landing (done=phone)", () => {
 
   it("claims only the cleared sign-in when the end was not confirmed", async () => {
     readSessionCookie.mockResolvedValue(null);
-    await show({ done: "phone-unconfirmed" });
+    await show({ done: "not-ended" });
     expect(
       screen.getByRole("heading", {
         name: "Your sign-in was cleared on this device",

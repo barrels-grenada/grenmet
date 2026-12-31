@@ -11,14 +11,18 @@ import type { SessionLoginResponse } from "@/lib/session";
 import {
   clearSessionCookie,
   createSession,
+  endedOnThisDevice,
   isAuthApiError,
   logoutAllSessions,
-  logoutSession,
   readSessionCookie,
   requestPasswordRecovery,
   resetPassword,
   writeSessionCookie,
 } from "@/lib/session";
+import {
+  SIGN_OUT_NOT_ENDED_PATH,
+  signOutEverywhereNotEndedPath,
+} from "@/lib/sign-in-links";
 import type { SignedInPerson } from "@/lib/signed-in-person";
 import {
   askWhenSomeoneIsSignedIn,
@@ -124,9 +128,6 @@ export async function signInAction(
 
 /** Where "Sign out" lands: its own page, never `all=1`. */
 const SIGNED_OUT_THIS_DEVICE_PATH = "/signed-out?done=phone" as Route;
-/** The same when the API did not confirm it: the page then claims less. */
-const SIGNED_OUT_UNCONFIRMED_PATH =
-  "/signed-out?done=phone-unconfirmed" as Route;
 const SIGNED_OUT_ALL_PATH = "/signed-out?all=1";
 
 /**
@@ -136,21 +137,25 @@ const SIGNED_OUT_ALL_PATH = "/signed-out?all=1";
  *   signing in;
  * - nobody is: this browser's session. It can be past its hour without activity, and
  *   is then kept for an unlock until it is ended here (ADR-0086);
- * - unknown (an outage), or the form names no account (a page from before an
- *   update): this browser's session only, whoever it belongs to, so a sign-out is
- *   never refused and never reaches another device.
+ * - the form names no account (a page from before an update): this browser's session
+ *   only, whoever it belongs to, so it never reaches another device;
+ * - unknown (an outage): the same for "Sign out". For "Sign out everywhere" none yet:
+ *   the person tries again, and does not take the smaller sign-out for the one they
+ *   asked for.
  */
 async function sessionsToEnd(
   account: string,
   wanted: "all" | "one"
-): Promise<"all" | "one" | "ask"> {
+): Promise<"all" | "one" | "ask" | "unknown"> {
   if (!account) return "one";
   let person: SignedInPerson | null;
   try {
     person = await signedInPerson();
   } catch (error) {
     reportError(error, "auth-session");
-    return "one";
+    // 403: the API answered, and refuses this account. There is nothing to wait for.
+    const refused = isAuthApiError(error) && error.status === 403;
+    return wanted === "one" || refused ? "one" : "unknown";
   }
   if (!person) return "one";
   return person.id === account ? wanted : "ask";
@@ -172,32 +177,30 @@ async function endSession({
   let ended = false;
 
   if (sessionToken) {
-    try {
-      if (sessions === "all") {
-        await logoutAllSessions(sessionToken);
-      } else {
-        await logoutSession(sessionToken);
-      }
-      ended = true;
-    } catch {
-      // Clearing the local cookie still signs the browser out even if the upstream
-      // session is already gone.
+    if (sessions === "all") {
+      ended = await logoutAllSessions(sessionToken).then(
+        () => true,
+        () => false
+      );
+    } else if (sessions === "one") {
+      ended = await endedOnThisDevice(sessionToken);
+    }
+    // Nobody confirmed the end, so the apps opened with this sign-in may still be open.
+    // The cookie stays: without it the person could not try again.
+    if (!ended) {
+      redirect(
+        wanted === "all" && account
+          ? signOutEverywhereNotEndedPath(account)
+          : SIGN_OUT_NOT_ENDED_PATH
+      );
     }
   }
 
   await clearSessionCookie();
-  // Nobody confirmed the end: every signed-out page then says so, because the apps
-  // opened with this sign-in may still be open.
-  if (sessionToken && !ended && returnTo?.startsWith("/signed-out")) {
-    redirect(SIGNED_OUT_UNCONFIRMED_PATH);
-  }
   // Only a confirmed end of every session may land on the page that says so;
   // otherwise the plain signed-out page tells the truth (this browser only).
   if (returnTo === SIGNED_OUT_ALL_PATH && !(ended && sessions === "all")) {
     redirect("/signed-out");
-  }
-  if (returnTo === SIGNED_OUT_THIS_DEVICE_PATH && !ended) {
-    redirect(SIGNED_OUT_UNCONFIRMED_PATH);
   }
   redirect(returnTo ?? "/");
 }

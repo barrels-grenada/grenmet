@@ -422,7 +422,7 @@ describe("signOutOfAllAppsResponse", () => {
     api(ANN, 503, null, 503);
     const response = await press(drawnFor(ANN));
     expect(response.headers.get("location")).toBe(
-      "https://auth.barrels.test/signed-out?done=not-ended"
+      `https://auth.barrels.test/signed-out?done=not-ended&account=${ANN}&try=all`
     );
   });
 

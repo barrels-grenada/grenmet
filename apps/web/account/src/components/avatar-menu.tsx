@@ -1,21 +1,12 @@
 "use client";
 
+import { AccountMenu } from "@barrelsgd/ui/components/account-menu";
 import { ThemeMenuItems } from "@barrelsgd/ui/components/theme-choice";
 import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from "@barrelsgd/ui/components/ui/avatar";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuGroup,
-  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "@barrelsgd/ui/components/ui/dropdown-menu";
-import { LogOut } from "@barrelsgd/ui/lib/icons";
 import { initialsFor } from "@/lib/initials";
 
 interface AvatarMenuProps {
@@ -28,8 +19,9 @@ interface AvatarMenuProps {
 }
 
 /**
- * The header avatar. It opens the person's name and email, the theme choice
- * (Light, Dark, System) and sign-out of this app.
+ * The menu of every Barrels app, without the link to the account (this is it) and with
+ * the theme choice (Light, Dark, System). "Sign out" is of this device; "Sign out
+ * everywhere" is on the page "Your devices".
  */
 export function AvatarMenu({
   account,
@@ -37,54 +29,21 @@ export function AvatarMenu({
   name,
   photoSrc,
 }: AvatarMenuProps) {
-  const initials = initialsFor(name, email);
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        // The name starts with the visible initials, so voice control ("click
-        // EW") reaches the menu (WCAG 2.5.3, #2633).
-        aria-label={`${initials}, your account menu`}
-        className="focus-visible:ring-ring inline-flex size-11 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
-        render={<button type="button" />}
-      >
-        <Avatar className="size-9">
-          <AvatarImage alt="" src={photoSrc ?? undefined} />
-          <AvatarFallback className="bg-primary text-primary-foreground text-sm font-semibold">
-            {initials}
-          </AvatarFallback>
-        </Avatar>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        className="w-64 max-w-[calc(100vw-2rem)]"
-        sideOffset={8}
-      >
-        <div className="flex min-w-0 flex-col gap-0.5 px-2 py-1.5">
-          {name ? (
-            <p className="truncate text-sm font-semibold">{name}</p>
-          ) : null}
-          <p className="text-muted-foreground truncate text-xs">{email}</p>
-        </div>
-        <DropdownMenuSeparator />
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>Theme</DropdownMenuLabel>
-          <ThemeMenuItems />
-        </DropdownMenuGroup>
-        <DropdownMenuSeparator />
-        <form action="/auth/logout-all" method="post">
-          <input name="account" type="hidden" value={account} />
-          <DropdownMenuItem
-            nativeButton
-            onClick={(event) =>
-              event.currentTarget.closest("form")?.requestSubmit()
-            }
-            render={<button type="button" />}
-          >
-            <LogOut aria-hidden="true" />
-            Sign out
-          </DropdownMenuItem>
-        </form>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <AccountMenu
+      signOut={{ href: "/auth/logout", fields: { account } }}
+      user={{
+        email,
+        imageUrl: photoSrc,
+        initials: initialsFor(name, email),
+        name,
+      }}
+    >
+      <DropdownMenuSeparator />
+      <DropdownMenuGroup>
+        <DropdownMenuLabel>Theme</DropdownMenuLabel>
+        <ThemeMenuItems />
+      </DropdownMenuGroup>
+    </AccountMenu>
   );
 }

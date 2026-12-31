@@ -20,12 +20,14 @@ import {
   exchangeSessionForAccessToken as _exchangeSessionForAccessToken,
   loginWithPassword as _loginWithPassword,
   logoutAllSessions as _logoutAllSessions,
-  logoutSession as _logoutSession,
   readSessionCookie as _readSessionCookie,
   refreshSession as _refreshSession,
+  releaseSession as _releaseSession,
   requestPasswordRecovery as _requestPasswordRecovery,
+  signOutOfBrowser as _signOutOfBrowser,
   writeSessionCookie as _writeSessionCookie,
   authApiFetch,
+  endReplacedSession,
 } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "./auth-config";
 import { reportError } from "./report-error";
@@ -56,8 +58,33 @@ export function refreshSession(
   return _refreshSession(getAuthConfig(), sessionToken);
 }
 
-export function logoutSession(sessionToken: string): Promise<void> {
-  return _logoutSession(getAuthConfig(), sessionToken);
+/** Whether this browser's sign-in and its apps have ended, by the API's own answer. */
+export async function endedOnThisDevice(
+  sessionToken: string
+): Promise<boolean> {
+  return (await _signOutOfBrowser(getAuthConfig(), sessionToken)).ended;
+}
+
+/** The same person signs in again: only this browser's account sign-in is let go. */
+export async function releaseSession(sessionToken: string): Promise<void> {
+  await _releaseSession(getAuthConfig(), sessionToken);
+}
+
+/**
+ * Signs this browser out for somebody else who signs in next. False, with the cookie
+ * kept for another try, when nobody confirmed that the apps in it are signed out.
+ */
+export async function clearForNextPerson(): Promise<boolean> {
+  const sessionToken = await readSessionCookie();
+  if (sessionToken) {
+    const signOut = await _signOutOfBrowser(getAuthConfig(), sessionToken);
+    if (!signOut.ended) {
+      reportError(signOut.error, "auth-sign-out");
+      return false;
+    }
+  }
+  await clearSessionCookie();
+  return true;
 }
 
 export function logoutAllSessions(sessionToken: string): Promise<void> {
@@ -74,7 +101,8 @@ export function readSessionCookie(): Promise<string | null> {
 
 /**
  * Puts a new sign-in in this browser. The one it replaces ends, with the staff apps it
- * opened (ADR-0086): nothing here could sign them out later.
+ * opened (ADR-0086). Everyday apps of the same person stay open and end with the new
+ * sign-in; another person's end now.
  */
 export async function writeSessionCookie(
   sessionToken: string,
@@ -85,8 +113,9 @@ export async function writeSessionCookie(
   if (!replaced || replaced === sessionToken) return;
   // The new sign-in stands whatever comes of this. Its secret is gone from the browser
   // now, so a failure is tried once more and then reported.
-  await logoutSession(replaced)
-    .catch(() => logoutSession(replaced))
+  const end = () => endReplacedSession(getAuthConfig(), replaced, sessionToken);
+  await end()
+    .catch(end)
     .catch((error: unknown) => reportError(error, "replaced-sign-in"));
 }
 

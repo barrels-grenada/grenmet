@@ -82,16 +82,20 @@ export function sessionUnknown(status: number) {
   );
 }
 
-/** Lets both kinds of sign-out succeed and lists which ran. */
-export function watchSignOut(): ("all" | "one")[] {
-  const ended: ("all" | "one")[] = [];
+/**
+ * Lets every kind of sign-out succeed and lists which ran: "one" is this device,
+ * "app" an end without the word of a person.
+ */
+export function watchSignOut(): ("all" | "app" | "one")[] {
+  const ended: ("all" | "app" | "one")[] = [];
   server.use(
     http.post(LOGOUT_ALL, () => {
       ended.push("all");
       return HttpResponse.json({ message: "Logged out" });
     }),
-    http.post(LOGOUT, () => {
-      ended.push("one");
+    http.post(LOGOUT, async ({ request }) => {
+      const body = (await request.json()) as { this_device?: boolean };
+      ended.push(body.this_device ? "one" : "app");
       return HttpResponse.json({ message: "Logged out" });
     })
   );

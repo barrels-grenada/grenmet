@@ -10,10 +10,8 @@ vi.mock("@/lib/env", async (importOriginal) => {
     }),
   };
 });
-vi.mock("@barrelsgd/auth/server", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@barrelsgd/auth/server")>()),
-  logoutSession: vi.fn(),
-  readSessionCookie: () => Promise.resolve("token"),
+vi.mock("next/headers", () => ({
+  cookies: () => ({ get: () => undefined }),
 }));
 
 import { POST } from "./route";

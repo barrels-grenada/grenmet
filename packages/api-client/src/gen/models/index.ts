@@ -2135,6 +2135,7 @@ export type { SessionAccessTokenResponse } from "./SessionAccessTokenResponse.js
 export type { SessionLockRequest } from "./SessionLockRequest.js";
 export type { SessionLoginRequest } from "./SessionLoginRequest.js";
 export type { SessionLoginResponse } from "./SessionLoginResponse.js";
+export type { SessionLogoutRequest } from "./SessionLogoutRequest.js";
 export type { SessionPublic } from "./SessionPublic.js";
 export type { SessionStatePublic } from "./SessionStatePublic.js";
 export type { SessionStatePublicPropertiesStatusEnum } from "./SessionStatePublicPropertiesStatusEnum.js";

@@ -334,13 +334,13 @@
           "login"
         ],
         "summary": "Revoke a persisted session",
-        "description": "Revoke the current persisted session. This endpoint is idempotent. For a staff app it ends the whole sign-in of this browser: the account session and every app opened from it. For the account session it ends the staff apps opened from it. Other browsers and devices stay signed in.",
+        "description": "Revoke the current persisted session. This endpoint is idempotent. For a staff app it ends the whole sign-in of this browser: the account session and every app opened from it. For the account session it ends the staff apps opened from it. With `this_device` it ends everything the person opened in this browser. Other browsers and devices stay signed in.",
         "operationId": "authLogoutSession",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SessionTokenRequest"
+                "$ref": "#/components/schemas/SessionLogoutRequest"
               }
             }
           },
@@ -53206,7 +53206,7 @@
           "organisations"
         ],
         "summary": "Accept or decline a request to join",
-        "description": "Owners and admins only. Accepting makes the person a plain member; app access and roles are given separately. The person gets an email. 409 when the request was already answered; 402 `LOGINS_REQUIRED` when a Bookings business has no paid login for another person.",
+        "description": "Owners and admins only. Accepting makes the person a plain member, who sees what the organisation's apps share with every member; other access and roles are given separately. The person gets an email. 409 when the request was already answered; 402 `LOGINS_REQUIRED` when a Bookings business has no paid login for another person.",
         "operationId": "organisationsDecideOrgJoinRequest",
         "security": [
           {
@@ -230448,6 +230448,41 @@
           "session_token"
         ],
         "title": "SessionLoginResponse"
+      },
+      "SessionLogoutRequest": {
+        "properties": {
+          "session_token": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 32,
+            "title": "Session Token"
+          },
+          "this_device": {
+            "type": "boolean",
+            "title": "This Device",
+            "description": "The person pressed Sign out: end the account session and every app they opened in this browser. Left out, only what a staff app's or the account session's end takes with it.",
+            "default": false
+          },
+          "next_session_token": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Session Token",
+            "description": "The session that took this one's place in the browser. For the same person the everyday apps stay open and belong to the new sign-in; for another person everything of the old one ends."
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_token"
+        ],
+        "title": "SessionLogoutRequest"
       },
       "SessionPublic": {
         "properties": {

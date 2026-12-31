@@ -11533,6 +11533,7 @@ export type { SessionAccessTokenResponse } from "./models/SessionAccessTokenResp
 export type { SessionLockRequest } from "./models/SessionLockRequest.js";
 export type { SessionLoginRequest } from "./models/SessionLoginRequest.js";
 export type { SessionLoginResponse } from "./models/SessionLoginResponse.js";
+export type { SessionLogoutRequest } from "./models/SessionLogoutRequest.js";
 export type { SessionPublic } from "./models/SessionPublic.js";
 export type { SessionStatePublic } from "./models/SessionStatePublic.js";
 export type { SessionStatePublicPropertiesStatusEnum } from "./models/SessionStatePublicPropertiesStatusEnum.js";
@@ -29786,6 +29787,7 @@ export { sessionAccessTokenResponseSchema } from "./zod/sessionAccessTokenRespon
 export { sessionLockRequestSchema } from "./zod/sessionLockRequestSchema.js";
 export { sessionLoginRequestSchema } from "./zod/sessionLoginRequestSchema.js";
 export { sessionLoginResponseSchema } from "./zod/sessionLoginResponseSchema.js";
+export { sessionLogoutRequestSchema } from "./zod/sessionLogoutRequestSchema.js";
 export { sessionPublicSchema } from "./zod/sessionPublicSchema.js";
 export { sessionStatePublicPropertiesStatusEnumSchema } from "./zod/sessionStatePublicPropertiesStatusEnumSchema.js";
 export { sessionStatePublicSchema } from "./zod/sessionStatePublicSchema.js";

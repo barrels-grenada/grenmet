@@ -94,6 +94,7 @@ export default async function TeamPage({
       event={await rememberedEvent(managed.listings)}
       eventName={managed.organiser.name}
       organisers={managed.organisers}
+      viewerAccount={viewer.accountId}
       viewerName={viewer.name}
     >
       <div className="mx-auto max-w-4xl space-y-6">

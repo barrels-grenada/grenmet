@@ -59,7 +59,7 @@ export default async function MyPlansPage() {
           >
             View profile
           </Link>
-          <SignOutButton />
+          <SignOutButton account={viewer.accountId} />
         </div>
       </header>
 

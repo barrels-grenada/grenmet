@@ -15,6 +15,7 @@ vi.mock("next/headers", () => ({
 
 import {
   accountStatusResponse,
+  browserSignOutResponse,
   refuseSignOutOfOther,
   signOutOfAllAppsResponse,
   signOutResponse,
@@ -41,6 +42,25 @@ function request(
 afterEach(() => {
   vi.restoreAllMocks();
   jar.clear();
+});
+
+describe("browserSignOutResponse", () => {
+  it("reports an unconfirmed sign-out, clears this cookie and sends the person to retry", async () => {
+    jar.set("weather_session", "secret");
+    const error = new Error("offline");
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(error);
+    const reportError = vi.fn();
+    const response = await browserSignOutResponse(config, {
+      signedOutUrl: "https://auth.barrels.test/signed-out",
+      reportError,
+    });
+    expect(reportError).toHaveBeenCalledWith(error, "weather-logout");
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe(
+      "https://auth.barrels.test/signed-out?app=weather&done=not-ended"
+    );
+    expect(response.cookies.get("weather_session")?.maxAge).toBe(0);
+  });
 });
 
 describe("accountStatusResponse", () => {
@@ -90,6 +110,7 @@ describe("accountStatusResponse", () => {
       signedIn: true,
       name: "Kezia Mitchell",
       email: "kezia@example.com",
+      accountId: "0b1f7c9e-0000-4000-8000-000000000002",
       accountUrl: "https://auth.barrels.test",
       notice: true,
     });
@@ -108,6 +129,18 @@ describe("accountStatusResponse", () => {
 });
 
 describe("signOutResponse", () => {
+  function press(body?: FormData) {
+    // In a container the request's URL is the server's bind address.
+    return new NextRequest("https://0.0.0.0:3000/auth/logout", {
+      body,
+      method: "POST",
+      headers: {
+        host: "weather.barrels.test",
+        origin: "https://weather.barrels.test",
+      },
+    });
+  }
+
   it("refuses cross-site requests", async () => {
     const response = await signOutResponse(
       config,
@@ -116,26 +149,57 @@ describe("signOutResponse", () => {
     expect(response.status).toBe(403);
   });
 
-  it("ends only this site's session and clears its cookie", async () => {
+  it("says when nobody confirmed it, and keeps the cookie for another try", async () => {
+    jar.set("weather_session", "secret");
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(Response.json({ detail: "Down" }, { status: 503 }))
+    );
+    const response = await signOutResponse(config, press());
+    expect(response.status).toBe(502);
+    expect(response.cookies.get("weather_session")).toBeUndefined();
+  });
+
+  it("ends nothing for a page that was opened for another account", async () => {
+    jar.set("weather_session", "secret");
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(() =>
+        Promise.resolve(stateOf("0b1f7c9e-0000-4000-8000-000000000009"))
+      );
+    const body = new FormData();
+    body.set("account", "0b1f7c9e-0000-4000-8000-000000000002");
+    const response = await signOutResponse(config, press(body));
+    expect(response.status).toBe(409);
+    for (const [url] of fetchMock.mock.calls) {
+      expect(String(url)).not.toContain("logout");
+    }
+  });
+
+  it("names auth's page when this app had no sign-in left to end", async () => {
+    const fetchMock = vi.spyOn(globalThis, "fetch");
+    const response = await signOutResponse(config, press());
+    expect(await response.json()).toEqual({
+      check: "https://auth.barrels.test/signed-out?app=weather",
+      ok: true,
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("ends the sign-in of this browser and clears its cookie", async () => {
     jar.set("weather_session", "secret");
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(Response.json({ message: "ok" }));
-    const response = await signOutResponse(
-      config,
-      // In a container the request's URL is the server's bind address.
-      new NextRequest("https://0.0.0.0:3000/auth/logout", {
-        method: "POST",
-        headers: {
-          host: "weather.barrels.test",
-          origin: "https://weather.barrels.test",
-        },
-      })
-    );
+    const response = await signOutResponse(config, press());
     expect(response.status).toBe(200);
     expect(String(fetchMock.mock.calls[0]?.[0])).toBe(
       "http://api.test/api/v1/auth/sessions/logout"
     );
+    // The person pressed Sign out: every app in this browser, no other device.
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
+      session_token: "secret",
+      this_device: true,
+    });
     expect(response.cookies.get("weather_session")?.value).toBe("");
   });
 });
@@ -150,6 +214,36 @@ function stateOf(account: string) {
     passkey: false,
     password: true,
     status: "locked",
+  });
+}
+
+/** What the API answers for the open session of an account. */
+function sessionOf(signedIn: string) {
+  return Response.json({
+    access_token: "t",
+    token_type: "bearer",
+    access_token_expires_at: "2030-01-01T00:00:00Z",
+    session_expires_at: "2030-02-01T00:00:00Z",
+    session: {
+      id: "0b1f7c9e-0000-4000-8000-000000000001",
+      user_id: signedIn,
+      client_type: "web",
+      app_name: "weather",
+      user_agent: null,
+      ip_address: null,
+      expires_at: "2030-02-01T00:00:00Z",
+      last_used_at: "2030-01-01T00:00:00Z",
+      revoked_at: null,
+      created_at: "2030-01-01T00:00:00Z",
+      updated_at: "2030-01-01T00:00:00Z",
+    },
+    user: {
+      id: signedIn,
+      email: "kezia@example.com",
+      full_name: "Kezia Mitchell",
+      is_active: true,
+      is_superuser: false,
+    },
   });
 }
 
@@ -184,8 +278,25 @@ describe("refuseSignOutOfOther", () => {
     ["an outage", ANN, () => Response.json({ detail: "x" }, { status: 503 })],
   ])("lets %s sign out", async (_, account, answer) => {
     jar.set("weather_session", "secret");
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(answer());
+    vi.spyOn(globalThis, "fetch").mockImplementation(() =>
+      Promise.resolve(answer())
+    );
     expect(await press(account)).toBeNull();
+  });
+  // An everyday app has no lock, so the API has no state for it (404).
+  it.each([
+    ["refuses a page of another account", ANN, 409],
+    ["lets the person of the page sign out", BEN, undefined],
+  ])("%s in an everyday app", async (_, account, status) => {
+    jar.set("weather_session", "secret");
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) =>
+      Promise.resolve(
+        String(input).endsWith("/access-token")
+          ? sessionOf(BEN)
+          : Response.json({ detail: "x" }, { status: 404 })
+      )
+    );
+    expect((await press(account))?.status).toBe(status);
   });
 });
 
@@ -198,7 +309,8 @@ describe("signOutOfAllAppsResponse", () => {
   function api(
     signedIn: string | number,
     logoutAllStatus = 200,
-    lockedFor: string | null = null
+    lockedFor: string | null = null,
+    logoutStatus = 200
   ) {
     const calls: string[] = [];
     vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
@@ -212,7 +324,7 @@ describe("signOutOfAllAppsResponse", () => {
       }
       if (path !== "access-token") {
         calls.push(path);
-        const status = path === "logout-all" ? logoutAllStatus : 200;
+        const status = path === "logout-all" ? logoutAllStatus : logoutStatus;
         return Promise.resolve(Response.json({ message: "x" }, { status }));
       }
       if (typeof signedIn === "number") {
@@ -220,34 +332,7 @@ describe("signOutOfAllAppsResponse", () => {
           Response.json({ detail: "x" }, { status: signedIn })
         );
       }
-      return Promise.resolve(
-        Response.json({
-          access_token: "t",
-          token_type: "bearer",
-          access_token_expires_at: "2030-01-01T00:00:00Z",
-          session_expires_at: "2030-02-01T00:00:00Z",
-          session: {
-            id: "0b1f7c9e-0000-4000-8000-000000000001",
-            user_id: signedIn,
-            client_type: "web",
-            app_name: "weather",
-            user_agent: null,
-            ip_address: null,
-            expires_at: "2030-02-01T00:00:00Z",
-            last_used_at: "2030-01-01T00:00:00Z",
-            revoked_at: null,
-            created_at: "2030-01-01T00:00:00Z",
-            updated_at: "2030-01-01T00:00:00Z",
-          },
-          user: {
-            id: signedIn,
-            email: "kezia@example.com",
-            full_name: "Kezia Mitchell",
-            is_active: true,
-            is_superuser: false,
-          },
-        })
-      );
+      return Promise.resolve(sessionOf(signedIn));
     });
     return calls;
   }
@@ -323,11 +408,10 @@ describe("signOutOfAllAppsResponse", () => {
   });
 
   it.each([
-    ["the API can't say who is signed in", 503, 200, ["logout"]],
     ["the session has ended", 401, 200, ["logout"]],
     ["the cookie holds no session", 422, 200, ["logout"]],
     ["this sign-in may not use the app", 403, 200, ["logout"]],
-    ["ending every session fails", ANN, 503, ["logout-all", "logout"]],
+    ["the session ends meanwhile", ANN, 401, ["logout-all", "logout"]],
   ])(
     "signs out here only, and says so, when %s",
     async (_, signedIn, logoutAllStatus, expected) => {
@@ -341,6 +425,33 @@ describe("signOutOfAllAppsResponse", () => {
       expect(cookieCleared(response)).toBe(true);
     }
   );
+
+  it.each([
+    ["the API can't say who is signed in", 503, 200, []],
+    ["ending every session fails", ANN, 503, ["logout-all"]],
+  ])(
+    "ends nothing smaller and offers the same again when %s",
+    async (_, signedIn, logoutAllStatus, expected) => {
+      jar.set("weather_session", "secret");
+      const calls = api(signedIn, logoutAllStatus);
+      const response = await press(drawnFor(ANN));
+      expect(calls).toEqual(expected);
+      expect(response.headers.get("location")).toBe(
+        `https://auth.barrels.test/signed-out?done=not-ended&account=${ANN}&try=all`
+      );
+      expect(response.headers.has("set-cookie")).toBe(false);
+    }
+  );
+
+  it("says so when the API confirmed nothing at all", async () => {
+    jar.set("weather_session", "secret");
+    api(401, 200, null, 503);
+    const response = await press(drawnFor(ANN));
+    expect(response.headers.get("location")).toBe(
+      `https://auth.barrels.test/signed-out?done=not-ended&account=${ANN}&try=all`
+    );
+    expect(response.headers.has("set-cookie")).toBe(false);
+  });
 
   it("does not claim every session ended without a cookie", async () => {
     const calls = api(ANN);

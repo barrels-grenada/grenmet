@@ -134,12 +134,14 @@ Grenada Meteorological Service brand.
   privacy. Search and Get help are outlined buttons; then the privacy note
   and footer links. Avatar, chips and cards have reserved sizes (no layout shift).
 - **Header:** the shared header (`SharedHeader` in `@barrelsgd/ui`, ADR-0087, #3970): the Bands lockup (`BarrelsLockup`, inline SVG named "Barrels"; ink bands and wordmark in `currentColor`, the middle band in `primary`, so one drawing serves light and dark) followed by a muted "account", the shared app launcher, and the avatar
-  menu (name, email, Theme, Sign out of this app).
+  menu (name, email, Theme, Sign out).
+- **Sign out** ends the account session and every browser app opened here.
+  "Sign out everywhere" on "Your devices" also ends sessions on other devices.
 
 ## Layout (profile blocks)
 
 - One column up to `max-w-3xl`. Header: label, name, email, and a secondary
-  "Sign out of this app" button on the right (wraps under the name on phones).
+  "Sign out" button on the right (wraps under the name on phones).
 - The profile photo block (on "Personal info"): the avatar on the left at 96 px (stacks above the
   controls on phones), then the file field, Remove, and the status line.
 - Spacing follows the shared scale (`spacing.unit` 4 px); blocks are separated

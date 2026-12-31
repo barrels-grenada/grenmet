@@ -15,7 +15,11 @@ import { OrganiserRequestForm } from "./organiser-request-form";
 export async function NoOrganiserAccess() {
   const [access, viewer] = await Promise.all([getManagedAccess(), getViewer()]);
   return (
-    <DashShell eventName="Organiser dashboard" viewerName={viewer.name}>
+    <DashShell
+      eventName="Organiser dashboard"
+      viewerAccount={viewer.accountId}
+      viewerName={viewer.name}
+    >
       <div className="mx-auto max-w-xl space-y-4 py-10 text-center">
         {access.kind === "events-disabled" ? (
           <EventsSwitchedOff />

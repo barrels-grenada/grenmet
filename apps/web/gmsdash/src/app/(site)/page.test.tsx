@@ -31,6 +31,7 @@ const SIGNED_IN = {
   accessToken: "token",
   email: "person@example.test",
   name: "Person",
+  userId: "person",
 };
 const ENABLE = /can ask GMS to enable the dashboard/u;
 const PUBLIC_LINK = "Read warnings without signing in";

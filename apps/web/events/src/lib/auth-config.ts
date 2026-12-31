@@ -13,5 +13,19 @@ export const authConfig: AuthConfig = {
   sessionCookieName: env.EVENTS_SESSION_COOKIE_NAME,
 };
 
+/** Auth's page after a sign-out: it says whether this browser is still signed in. */
+export function getSignedOutUrl(): string {
+  const url = new URL("/signed-out", env.AUTH_APP_URL);
+  url.searchParams.set("app", "events");
+  return url.toString();
+}
+
+/** Auth's page for a sign-out that was not confirmed: it says so and offers it again. */
+export function getSignOutFailedUrl(): string {
+  const url = new URL(getSignedOutUrl());
+  url.searchParams.set("done", "not-ended");
+  return url.toString();
+}
+
 /** Path prefix of this app's sign-in routes on the auth API. */
 export const APP_AUTH_PATH = "/auth/apps/events";

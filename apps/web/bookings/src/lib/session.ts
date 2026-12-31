@@ -15,6 +15,8 @@ export interface StudioSession {
   /** The account's own name, empty when it has none (`name` falls back to the email). */
   fullName: string;
   name: string;
+  /** The account's id: a sign-out form names it, so that an old page ends nobody else's. */
+  userId: string;
 }
 
 /**
@@ -37,6 +39,7 @@ export const getSession = cache(async (): Promise<StudioSession | null> => {
       email: user.email,
       fullName: user.full_name,
       name: user.full_name || user.email,
+      userId: user.id,
     };
   } catch (error) {
     // 401/403: the session ended or was revoked; signing in again explains why.

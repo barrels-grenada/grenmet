@@ -186,6 +186,11 @@ async function endSession({
   }
 
   await clearSessionCookie();
+  // Nobody confirmed the end: every signed-out page then says so, because the apps
+  // opened with this sign-in may still be open.
+  if (sessionToken && !ended && returnTo?.startsWith("/signed-out")) {
+    redirect(SIGNED_OUT_UNCONFIRMED_PATH);
+  }
   // Only a confirmed end of every session may land on the page that says so;
   // otherwise the plain signed-out page tells the truth (this browser only).
   if (returnTo === SIGNED_OUT_ALL_PATH && !(ended && sessions === "all")) {

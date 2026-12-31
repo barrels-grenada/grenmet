@@ -291,15 +291,16 @@ describe("signOutAction", () => {
     expectCookieCleared();
   });
 
-  it("does not claim every session ended when the API call fails", async () => {
-    server.use(signedInAs(JANE), signOutAllFailure);
-    await expect(
-      signOutAction(
-        makeFormData({ account: JANE, returnTo: "/signed-out?all=1" })
-      )
-    ).rejects.toThrow(TO_PLAIN_SIGNED_OUT);
-    expectCookieCleared();
-  });
+  it.each(["/signed-out?all=1", "/signed-out"])(
+    "says that nothing is confirmed when the API call fails (%s)",
+    async (returnTo) => {
+      server.use(signedInAs(JANE), signOutAllFailure);
+      await expect(
+        signOutAction(makeFormData({ account: JANE, returnTo }))
+      ).rejects.toThrow("redirect:/signed-out?done=phone-unconfirmed");
+      expectCookieCleared();
+    }
+  );
 
   it("does not claim every session ended when there is no session cookie", async () => {
     const ended = watchSignOut();

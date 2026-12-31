@@ -186,55 +186,53 @@ test("every page is built from the shared partials and exists in dist", () => {
     const html = read(page);
     assert.ok(!html.includes("@include"), `${page} has an unresolved include`);
     assert.ok(html.includes('class="skip-link"'), `${page} skip link`);
-    assert.ok(html.includes('aria-label="Main"'), `${page} main navigation`);
     assert.ok(html.includes('class="site-footer"'), `${page} footer`);
     assert.match(html, HIDDEN_PRIVACY_CARD, `${page} privacy card`);
     assert.equal((html.match(H1_TAG) ?? []).length, 1, `${page} one h1`);
   }
 });
 
-test("work with us page says who Barrels is and keeps the client boundary accurate", () => {
-  const html = read("work-with-us/index.html");
+test("work with us page says who Barrels is and lists no clients", () => {
+  const html = read("work-with-us/index.html").split(WHITESPACE).join(" ");
   assert.ok(html.includes("software-led technology company"));
-  assert.ok(html.includes("Grenada Airports Authority"));
-  assert.ok(html.includes("Grenada Meteorological Service"));
-  assert.ok(html.includes("They are not Barrels products."));
+  assert.ok(!html.includes("Our work"));
+  assert.ok(!html.includes("Grenada Airports Authority"));
+  assert.ok(!html.includes("Grenada Meteorological Service"));
   assert.ok(!OVERCLAIM.test(html));
 });
 
-const SERVICE_CARD = /<li class="card">([\s\S]*?)<\/li>/gu;
-const CARD_HEADING = /<h2>([^<]+)<\/h2>/u;
-const SUITED = /<span>Suited to:<\/span>/u;
+const SERVICE_NAME =
+  /<li class="service">\s*<h3>([^<]+)<\/h3>\s*<p>[^<]+<\/p>/gu;
+const PARENTHETICAL = / \(.*\)$/u;
+const OFFER = /<section aria-labelledby="([\w-]+)" class="offer \w+">/gu;
 const EXPECTED_SERVICES = [
   "Web and Software",
   "Website Care",
   "Business Software (Barrels Business)",
   "Systems and Payment Integrations",
   "Digital Marketing and Design",
-  "Data and Business Analysis",
-  "Consulting and Digital Strategy",
-  "AI and Automation",
   "Managed IT",
   "Cloud and Security",
   "Backup and Disaster Recovery",
   "Networking, Wi-Fi and CCTV",
-  "Training and Workshops (Barrels Academy)",
+  "Data and Business Analysis",
+  "AI and Automation",
   "Weather, Aviation and Climate Data",
   "Research and Reports",
+  "Consulting and Digital Strategy",
+  "Training and Workshops (Barrels Academy)",
 ];
 
-test("services page lists the service catalogue, each with a Suited to line", () => {
+test("services page starts with our apps, then the catalogue in three groups, each service once", () => {
   const html = read("services/index.html");
-  const cards = [...html.matchAll(SERVICE_CARD)].map(([, body]) => body);
-  assert.equal(cards.length, EXPECTED_SERVICES.length, "service cards");
-  const headings = cards.map((body) => body.match(CARD_HEADING)?.[1]);
-  assert.deepEqual(headings, EXPECTED_SERVICES);
-  for (const body of cards)
-    assert.match(
-      body,
-      SUITED,
-      `card has a Suited to line: ${body.slice(0, 60)}`
-    );
+  assert.deepEqual(
+    [...html.matchAll(OFFER)].map(([, id]) => id),
+    ["apps-title", "built-title", "it-title", "data-title"]
+  );
+  assert.deepEqual(
+    [...html.matchAll(SERVICE_NAME)].map(([, name]) => name),
+    EXPECTED_SERVICES.map((name) => name.replace(PARENTHETICAL, ""))
+  );
   assert.ok(html.includes("DRAFT COPY"), "services copy is marked as draft");
   assert.ok(!OVERCLAIM.test(html));
 });
@@ -1175,7 +1173,7 @@ test("only catalogue apps appear: no hidden or unlisted id is in the built site"
 
 test("the home page has a name, a search, three bands and Coming soon", () => {
   const html = read("index.html");
-  assert.ok(html.includes("<h1>Apps made in Grenada</h1>"));
+  assert.ok(html.includes("<h1>Apps for Grenada</h1>"));
   assert.ok(html.includes('id="store-search-input"'), "search entry");
   assert.ok(
     html.includes(
@@ -1444,7 +1442,7 @@ test("the business sections lead with self-serve bookings signup (#3348)", () =>
   const at = html.indexOf('id="business-title"');
   assert.ok(at > 0, "business section");
   assert.ok(
-    html.slice(at).indexOf("studio/signup") < 700,
+    html.slice(at, html.indexOf("</section>", at)).includes("studio/signup"),
     "signup sits in the business section"
   );
   assert.match(
@@ -1454,7 +1452,7 @@ test("the business sections lead with self-serve bookings signup (#3348)", () =>
   );
   assert.match(read("sitemap.xml"), WORK_WITH_US_SITEMAP);
 });
-test("header and footer link to work with us and the services page on every page", () => {
+test("every page links to work with us and the services page on every page", () => {
   for (const page of PAGES) {
     const html = read(page);
     assert.ok(html.includes('href="/services/"'), `${page} links services`);
@@ -1466,16 +1464,28 @@ test("header and footer link to work with us and the services page on every page
   }
 });
 
-test("only the store and work with us pages name a client by brand (Babydoll, owner-approved)", () => {
-  const naming = ["index.html", "work-with-us/index.html"];
-  for (const page of PAGES) {
-    const named = BABYDOLL_NAME.test(read(page));
-    assert.equal(named, naming.includes(page), `${page} client naming`);
-  }
-  assert.ok(
-    mentionsHost(read("work-with-us/index.html"), "babydollbeautybar.com"),
-    "Babydoll links to its site"
+const BUBBLE = /<a class="bubble \w+" href="([^"]+)"/gu;
+test("each bubble on work with us opens a group that exists, or contact", () => {
+  const services = read("services/index.html");
+  const links = [...read("work-with-us/index.html").matchAll(BUBBLE)].map(
+    ([, href]) => href
   );
+  assert.equal(links.length, 7);
+  assert.equal(links.at(-1), "/contact/");
+  for (const href of links.slice(0, -1)) {
+    const [page, id] = href.split("#");
+    assert.equal(page, "/services/");
+    assert.ok(services.includes(`<h2 id="${id}">`), href);
+  }
+});
+
+test("only the home page names a client by brand (Babydoll, owner-approved)", () => {
+  for (const page of PAGES)
+    assert.equal(
+      BABYDOLL_NAME.test(read(page)),
+      page === "index.html",
+      `${page} client naming`
+    );
 });
 
 // Parse every JSON-LD block; a syntax error fails the test.
@@ -1503,16 +1513,6 @@ test("structured data parses and describes the company and services", () => {
   assert.equal(catalog["@type"], "OfferCatalog");
   const names = catalog.itemListElement.map((offer) => offer.itemOffered.name);
   assert.deepEqual(names, [...EXPECTED_SERVICES]);
-  const headings = [
-    ...read("services/index.html").matchAll(/<h2>([^<]+)<\/h2>/gu),
-  ]
-    .map(([, name]) => name)
-    .filter((name) => EXPECTED_SERVICES.includes(name));
-  assert.deepEqual(
-    names,
-    headings,
-    "structured data matches the visible service names"
-  );
 });
 
 test("titles and descriptions are unique and every page sets Open Graph and Twitter tags", () => {
@@ -1787,9 +1787,6 @@ test("every indexable page has a title, description and its own barrels.gd canon
 const CSS_RULE = /([^{}]+)\{([^{}]*)\}/gu;
 const CLASS_SELECTOR = /\.[\w-]+/gu;
 const TYPE_SELECTOR = /(?:^|\s)[a-z][\w-]*/giu;
-const CHIPS_LIST = /<ul class="chips">([\s\S]*?)<\/ul>/u;
-const CHIP_ITEM = /<li>([^<]+)<\/li>/gu;
-const PARENTHETICAL = / \(.*\)$/u;
 
 // Specificity as classes times 10 plus type selectors (enough for these rules).
 const specificity = (selector) =>
@@ -1819,15 +1816,10 @@ test("the live and coming-soon pills win the cascade over the panel paragraph ru
   }
 });
 
-test("the same services in the same order on the work with us chips, its JSON-LD and services page", () => {
-  const home = read("work-with-us/index.html");
-  const chips = [
-    ...(home.match(CHIPS_LIST)?.[1] ?? "").matchAll(CHIP_ITEM),
-  ].map(([, name]) => name);
-  const short = EXPECTED_SERVICES.map((name) =>
-    name.replace(PARENTHETICAL, "")
-  );
-  assert.deepEqual(chips, short, "home chips follow the services order");
+test("the work with us page does not repeat the services, and its JSON-LD keeps their order", () => {
+  const visible = read("work-with-us/index.html").split("<main")[1];
+  for (const name of EXPECTED_SERVICES)
+    assert.ok(!visible.includes(name.replace(PARENTHETICAL, "")), name);
   const [homeGraph] = jsonLd("work-with-us/index.html");
   const org = homeGraph["@graph"].find(
     (node) => node["@id"] === "https://barrels.gd/#organization"
@@ -2184,7 +2176,11 @@ test("keyboard focus stays visible on links, buttons and fields", () => {
   assert.ok(focusRules.length >= 4, "focus rules exist");
   for (const [, selector, body] of focusRules)
     assert.ok(
-      body.includes("var(--barrels-focus)"),
+      body.includes("var(--barrels-focus)") ||
+        // On a coloured block the focus blue can vanish: its text colour.
+        (selector.includes(".offer ") && body.includes("var(--text)")) ||
+        (selector.includes(".sky .bubble") &&
+          body.includes("var(--barrels-print)")),
       `${selector.trim()} draws the focus ring in the focus colour`
     );
   assert.ok(!css.includes("outline: none"), "no rule removes the outline");
@@ -2558,9 +2554,10 @@ function pixels(value, tokens) {
 }
 
 const PHONE = "not all and (min-width: 640px)";
+const BACKDROP_WAIT = /--wait: ([\d.]+)s/gu;
+const BACKDROP_MOTION =
+  /pop-in ([\d.]+)s[\s\S]*?bob ([\d.]+)s[^;]*? (\d+) alternate/u;
 const PHONE_HEADER = "not all and (min-width: 36rem)";
-const PHONE_NARROW = "not all and (min-width: 22.5rem)";
-const MEDIA_REM = /min-width: ([\d.]+)rem/u;
 const CARD_OPEN = ".privacy-card:not([hidden])";
 const TOUCH_TARGET_PX = 44;
 
@@ -2656,102 +2653,56 @@ test("prompt buttons are 44px targets, equal in weight, with a focus ring", () =
   assert.ok(focus?.body.includes("var(--barrels-focus)"), "focus ring colour");
 });
 
-// Phone header (#2695): brand and Sign in on the first row, the other links
-// in one row beneath, and no empty band before the page.
-const MAIN_NAV = /<nav aria-label="Main">[\s\S]*?<\/nav>/u;
-const NAV_LINK = /<li><a href="[^"]+">([^<]+)<\/a><\/li>/gu;
-
-test("phone header is two tight rows with Sign in drawn at the top right", () => {
-  const tokens = read("tokens.css");
-  const rules = cssRules(read("style.css"));
-  const header = mediaRules(rules, PHONE_HEADER);
-  assert.equal(declarations(header, ".site-header").position, "relative");
-  assert.equal(
-    pixels(declarations(header, ".site-header")["row-gap"], tokens),
-    0,
-    "no gap between the two rows"
-  );
-  assert.equal(
-    declarations(header, ".shared-header-actions").order,
-    "2",
-    "the grid button and Sign in sit on the brand's row"
-  );
-  assert.equal(declarations(header, ".site-header nav").order, "3");
-  const brand = declarations(header, ".site-header .brand");
-  assert.equal(brand["min-width"], "0");
-  assert.equal(
-    brand["min-height"],
-    "2.75rem",
-    "the home link is a 44px target"
-  );
-  assert.ok(
-    pixels(
-      declarations(header, ".site-header .nav-list a")["min-height"],
-      tokens
-    ) >= TOUCH_TARGET_PX,
-    "header links are 44px targets"
-  );
-  assert.ok(
-    declarations(header, ".site-header a:focus-visible")["outline-offset"],
-    "header links keep a focus ring that fits the tight rows"
-  );
-  // The rule relies on Sign in being the last link, on every page.
+// Owner decision, 30 Dec 2026: the header is the brand, the app grid and Sign
+// in; the page links are in the footer, once.
+test("the header has no page links and the footer has each one once", () => {
   for (const page of PAGES) {
-    const names = [
-      ...read(page).match(SITE_HEADER)[0].match(MAIN_NAV)[0].matchAll(NAV_LINK),
-    ].map(([, name]) => name);
-    assert.deepEqual(
-      names,
-      ["Search apps", "Work with us", "Contact"],
-      `${page} header links`
-    );
+    const html = read(page);
+    assert.ok(!html.match(SITE_HEADER)[0].includes("<nav"), page);
+    const footer = html.match(FOOTER)[0];
+    for (const href of ["/work-with-us/", "/services/", "/contact/"])
+      assert.equal(footer.split(`href="${href}"`).length, 2, `${page} ${href}`);
   }
-  // From 36rem the usual single row applies: nothing else moves Sign in or
-  // pads the brand.
-  const elsewhere = flatRules(rules).filter(
-    (rule) => rule.media !== PHONE_HEADER
-  );
-  assert.ok(
-    !elsewhere.some(
-      (rule) =>
-        (rule.selector.includes(".shared-header-actions") &&
-          rule.body.includes("position")) ||
-        (rule.selector.includes(".brand") &&
-          rule.body.includes("padding-inline-end"))
-    ),
-    "the header change is phone-only"
-  );
+  assert.ok(!read("index.html").includes("home-links"), "no second link list");
 });
 
-test("the narrowest phones step the second header row down to the 14px body size", () => {
-  const tokens = read("tokens.css");
+test("the app list is as tall as its rows, with the same space above and below", () => {
+  const list = declarations(
+    cssRules(read("style.css")),
+    ".shared-header-grid-list"
+  );
+  // Limited by the screen only: a fixed height cut the last row off.
+  assert.equal(list["max-height"], "calc(100dvh - 6.5rem)");
+  assert.equal(list.padding, "var(--barrels-space-4) var(--barrels-space-2)");
+});
+
+test("header and footer links are 44px targets", () => {
   const rules = cssRules(read("style.css"));
-  const links = declarations(
-    mediaRules(rules, PHONE_NARROW),
-    ".site-header .nav-list a"
-  );
-  // Only the size changes.
-  assert.deepEqual(Object.keys(links), ["font-size"]);
-  const size = pixels(links["font-size"], tokens);
-  assert.equal(size, pixels("var(--font-size-body)", tokens));
-  assert.ok(
-    size >= 14 && size < pixels("var(--font-size-body-base)", tokens),
-    `${size}px is one step under the body size and no smaller than 14px`
-  );
-  const rem = (query) => Number(query.match(MEDIA_REM)[1]);
-  assert.ok(
-    rem(PHONE_NARROW) < rem(PHONE_HEADER),
-    "the step applies only inside the phone header range"
-  );
-  assert.ok(
-    !flatRules(rules).some(
-      (rule) =>
-        rule.media !== PHONE_NARROW &&
-        rule.selector.includes(".nav-list") &&
-        "font-size" in declarations([rule], rule.selector)
-    ),
-    "header links keep their size everywhere else"
-  );
+  const heights = [
+    declarations(mediaRules(rules, PHONE_HEADER), ".site-header .brand"),
+    declarations(rules, ".footer-links a, .footer-links .privacy-choices"),
+    declarations(rules, ".footer-brand"),
+  ];
+  for (const found of heights) assert.equal(found["min-height"], "2.75rem");
+});
+
+test("the pictures behind the page name are decoration and stop within five seconds", () => {
+  const html = read("index.html");
+  assert.ok(html.includes('<div aria-hidden="true" class="backdrop">'));
+  for (const name of ["title-backdrop", "search-backdrop"])
+    assert.ok(html.includes(`<div aria-hidden="true" class="${name}">`), name);
+  const css = read("home.css");
+  assert.ok(!css.includes("infinite"), "nothing loops");
+  // 100vw counts a classic scroll bar; without both the page scrolls sideways.
+  for (const part of ["html:has(.home)", "body:has(> .home)"])
+    assert.equal(declarations(cssRules(css), part)["overflow-x"], "clip");
+  // Its own layer, over the bands: the search results open across them.
+  assert.equal(declarations(cssRules(css), ".home-hero")["z-index"], "2");
+  const waits = [...css.matchAll(BACKDROP_WAIT)].map(([, s]) => +s);
+  const [, pop, bob, times] = css.match(BACKDROP_MOTION);
+  assert.ok(Math.max(...waits) + Number(pop) + bob * times <= 5);
+  const reduced = mediaRules(cssRules(css), "(prefers-reduced-motion: reduce)");
+  assert.equal(declarations(reduced, ".home *").animation, "none !important");
 });
 
 test("phones drop the empty band under the header and the hero's doubled gaps", () => {

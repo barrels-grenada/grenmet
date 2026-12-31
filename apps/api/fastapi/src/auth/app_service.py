@@ -17,7 +17,7 @@ from urllib.parse import urlencode
 
 import httpx
 import jwt
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import ColumnElement, and_, delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 
@@ -612,6 +612,37 @@ async def _deliver_code_email(
         )
 
 
+async def _never_proved(session: AsyncSession, user: User) -> bool:
+    """A self-registered account whose mailbox nobody has proved yet."""
+    if user.email_verified_at is not None or not user.registration_pending:
+        return False
+    return not await is_admin_activated(session, user)
+
+
+async def drops_authenticator(session: AsyncSession, user: User) -> bool:
+    """Whether the first proof of the mailbox clears the authenticator: a stranger may
+    have set it. Not one that a closing kept for its owner (#5140)."""
+    return await _never_proved(session, user) and not await closures.authenticator_kept(
+        session, user
+    )
+
+
+def clear_authenticator(user: User) -> None:
+    user.totp_enabled = False
+    user.totp_secret = None
+    user.mfa_recovery_hashes = []
+
+
+async def _second_step_then_retire(
+    session: AsyncSession, user: User, totp_code: str | None
+) -> None:
+    """The authenticator first, where it stays: a missing or wrong code is saved as a
+    failure, and must not save the clean-up with it."""
+    if not await drops_authenticator(session, user):
+        await _require_totp(session, user, totp_code)
+    await _retire_unverified_password(session, user)
+
+
 async def _retire_unverified_password(session: AsyncSession, user: User) -> None:
     """Undo whatever an unproven mailbox was given before the owner proved it.
 
@@ -624,19 +655,13 @@ async def _retire_unverified_password(session: AsyncSession, user: User) -> None
     administrator-created accounts (create_user, seeds, staff onboarding) keep
     their passwords, and admin-activated accounts are exempt.
     """
-    if user.email_verified_at is not None or not user.registration_pending:
+    if not await _never_proved(session, user):
         return
-    if await is_admin_activated(session, user):
-        return
-    from src.auth.account_security import authenticator_was_kept
-
     user.hashed_password = await get_password_hash_async(secrets.token_urlsafe(32))
     user.password_setup_pending = True
-    # Set by the owner before an administrator changed the address (#5140).
-    if not (user.totp_enabled and await authenticator_was_kept(session, user)):
-        user.totp_enabled = False
-        user.totp_secret = None
-        user.mfa_recovery_hashes = []
+    if await drops_authenticator(session, user):
+        clear_authenticator(user)
+    await closures.forget_kept_authenticator(session, user.id)
     await revoke_access_material(session, user)
     await record_security(session, user, "pw_retired")
 
@@ -842,8 +867,7 @@ async def email_code_verify(
         created = True
     if not user.is_active:
         raise AppException("That code is wrong or has expired. Request a new one.", 400)
-    await _retire_unverified_password(session, user)
-    await _require_totp(session, user, body.totp_code)
+    await _second_step_then_retire(session, user, body.totp_code)
     # Only now is the sign-in complete (second factor passed): record the agreement
     # the form sent, if any (#3444). Same helper as the account's own sign-up.
     await terms.record_given(session, user.id, agreement, created=created)
@@ -1014,11 +1038,10 @@ async def google_finish(
         if user is None or not user.is_active or user.email != challenge.data["email"]:
             raise AppException("Account unavailable", 403)
     # Google proved the mailbox: retire what an unproven registration was given
-    # before any authenticator is demanded, as an email code does.
-    await _retire_unverified_password(session, user)
-    # A wrong code is audited as a factor failure by `_require_totp`; the refusals
-    # around it are audited here.
-    await _require_totp(session, user, body.totp_code)
+    # before an authenticator that a stranger may have set is demanded, as an email
+    # code does. A wrong code is audited as a factor failure by `_require_totp`; the
+    # refusals around it are audited here.
+    await _second_step_then_retire(session, user, body.totp_code)
     async with audit:
         await _require_app_authenticator(session, app, user)
         # Same rule as the handoff (#4047), before the Google identity is linked.
@@ -1579,6 +1602,14 @@ async def _deliver_newsletter_email(*, email: str, link: str) -> None:
         )
 
 
+def newsletter_link_sent_after(moment: datetime) -> ColumnElement[bool]:
+    """SQL condition on ``AuthChallenge``: a newsletter link asked for after then."""
+    return and_(
+        AuthChallenge.purpose == NEWSLETTER_PURPOSE,
+        AuthChallenge.expires_at > moment + timedelta(hours=NEWSLETTER_LINK_HOURS),
+    )
+
+
 async def newsletter_subscribe(
     *, session: AsyncSession, body: NewsletterSubscribe, client_ip: str | None = None
 ) -> Message:
@@ -1770,8 +1801,7 @@ async def _finish_account_sign_in(
         created = True
     if not user.is_active:
         raise AppException("That code is wrong or has expired. Request a new one.", 400)
-    await _retire_unverified_password(session, user)
-    await _require_totp(session, user, totp_code)
+    await _second_step_then_retire(session, user, totp_code)
     # Only now is the sign-in complete (second factor passed): record the agreement.
     await terms.record_given(session, user.id, agreement, created=created)
     # One challenge, two ways in: spending it spends the code and its link.

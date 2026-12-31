@@ -1,15 +1,17 @@
 """Signing up again while one's account is closed keeps the list (#5140)."""
 
 import uuid
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth import closures, service
+from src.auth import app_service, closures, modern_service, service, signed_jwt
 from src.auth.closure_models import AccountClosure
 from src.auth.models import User
+from src.auth.modern_models import AuthChallenge
+from src.exceptions import AppException
 from src.notifications.models import OutboundEmail, OutboundEmailStatus
 from src.subscriptions import service as subscriptions
 from src.subscriptions.constants import (
@@ -57,11 +59,29 @@ async def _sign_up(db: AsyncSession, email: str) -> None:
     await subscriptions.subscribe(session=db, list_key=CAP_ALERTS_LIST_KEY, email=email)
 
 
-async def _confirm(db: AsyncSession, row: ListSubscription) -> str:
-    token = subscriptions._make_token(
-        subscription_id=row.id, purpose=CONFIRM_PURPOSE, ttl=timedelta(days=1)
+def _link(row_id: uuid.UUID) -> str:
+    return subscriptions._make_token(
+        subscription_id=row_id, purpose=CONFIRM_PURPOSE, ttl=timedelta(days=1)
     )
-    return await subscriptions.confirm(session=db, token=token)
+
+
+def _old_link(row_id: uuid.UUID, *, claim: bool = True) -> str:
+    """The link of the first sign-up, from the day before; without the claim it was
+    sent by the release before."""
+    sent = datetime.now(UTC) - timedelta(days=1)
+    return signed_jwt.sign(
+        {
+            "sub": str(row_id),
+            "purpose": CONFIRM_PURPOSE,
+            "typ": "subscription",
+            "exp": sent + timedelta(days=7),
+            **({"sent": sent.timestamp()} if claim else {}),
+        }
+    )
+
+
+async def _confirm(db: AsyncSession, row: ListSubscription) -> str:
+    return await subscriptions.confirm(session=db, token=_link(row.id))
 
 
 async def _wipe(db: AsyncSession, user: User) -> None:
@@ -177,15 +197,60 @@ async def test_a_reader_with_an_open_account_gets_no_mail(
     assert await _confirmation_mails(db_async, user.email) == 0
 
 
-async def test_an_old_link_is_no_new_sign_up(db_async: AsyncSession) -> None:
-    """Somebody on the list opens the link of their first sign-up once more."""
+@pytest.mark.parametrize("claim", [True, False])
+@pytest.mark.parametrize("again", [True, False])
+async def test_an_old_link_is_no_new_sign_up(
+    db_async: AsyncSession, claim: bool, again: bool
+) -> None:
+    """Somebody on the list opens the link of their first sign-up once more, also when
+    somebody typed the address again since."""
     user, row = await _closed_reader(db_async, CONFIRMED)
-    row_id = row.id
-    assert "result=confirmed" in await _confirm(db_async, row)
+    email, row_id = user.email, row.id
+    old = _old_link(row_id, claim=claim)
+    if again:
+        await _sign_up(db_async, email)
+    assert "result=confirmed" in await subscriptions.confirm(
+        session=db_async, token=old
+    )
     await _wipe(db_async, user)
     stored = await _stored(db_async, row_id)
     assert stored is not None
-    assert stored.status == UNSUBSCRIBED
+    assert stored.status == (PENDING if again else UNSUBSCRIBED)
+    # Nor after the deletion, while the new link waits.
+    assert "result=confirmed" not in await subscriptions.confirm(
+        session=db_async, token=old
+    )
+    stored = await _stored(db_async, row_id)
+    assert stored is not None
+    assert stored.status != CONFIRMED
+
+
+async def _newsletter_link(db: AsyncSession, email: str, asked: datetime) -> str:
+    token = uuid.uuid4().hex
+    db.add(
+        AuthChallenge(
+            token_hash=modern_service.digest(token),
+            purpose=app_service.NEWSLETTER_PURPOSE,
+            expires_at=asked + timedelta(hours=app_service.NEWSLETTER_LINK_HOURS),
+            data={"email": email},
+        )
+    )
+    await db.commit()
+    return token
+
+
+async def test_only_a_newsletter_link_from_after_the_closing_outlives_the_deletion(
+    db_async: AsyncSession,
+) -> None:
+    user, _ = await _closed_reader(db_async, CONFIRMED)
+    email = user.email
+    before = await _newsletter_link(db_async, email, utc_now() - timedelta(hours=2))
+    after = await _newsletter_link(db_async, email, utc_now())
+    await _wipe(db_async, user)
+
+    with pytest.raises(AppException):
+        await app_service._newsletter_row(db_async, before)
+    assert (await app_service._newsletter_row(db_async, after)).data == {"email": email}
 
 
 @pytest.mark.parametrize("status", [PENDING, CONFIRMED, None])

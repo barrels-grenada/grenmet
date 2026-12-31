@@ -18,6 +18,15 @@ export function isClosedByOwner(
   return !user.is_active && Boolean(user.closed_until);
 }
 
+/** What a restore sends, so that it is this closing that ends. */
+export function restoredClosing(
+  user: Pick<UserPublic, "closure_id" | "is_active">
+): { restore_closure_id?: string } {
+  return !user.is_active && user.closure_id
+    ? { restore_closure_id: user.closure_id }
+    : {};
+}
+
 /**
  * What a restore does, said before it is pressed. A new address and the removal of an
  * authenticator need the Barrels admin console's own step-up, so this links there.

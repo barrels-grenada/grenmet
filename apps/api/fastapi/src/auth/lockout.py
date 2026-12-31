@@ -270,6 +270,13 @@ closed_account_cooldown = LoginLockout(
     window_seconds=60,
     prefix="closedcool",
 )
+closed_account_ip_limit = LoginLockout(
+    redis_url=redis_config.REDIS_URL,
+    max_attempts=20,
+    lockout_seconds=3600,
+    window_seconds=3600,
+    prefix="closedip",
+)
 # Twenty code requests per client address per hour, across all mailboxes.
 email_code_ip_limit = LoginLockout(
     redis_url=redis_config.REDIS_URL,

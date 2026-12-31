@@ -59,13 +59,13 @@ afterEach(() => {
 });
 afterAll(() => server.close());
 
-async function reactivate() {
+async function reactivate(row: UserPublic = INACTIVE) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   const view = render(
     <QueryClientProvider client={queryClient}>
-      <UserRowActions row={{ name: "Hol Der", user: INACTIVE }} />
+      <UserRowActions row={{ name: "Hol Der", user: row }} />
     </QueryClientProvider>
   );
   const user = userEvent.setup();
@@ -134,6 +134,20 @@ describe("UserRowActions reactivation", () => {
     expect(patches).toBe(2);
     await waitFor(() =>
       expect(screen.getByRole("button", { name: OPEN_ACTIONS })).toHaveFocus()
+    );
+  });
+
+  it("names the closing it was read with, so that no other one ends", async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.patch(`${BASE}/api/v1/auth/users/u-9`, async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json({ ...INACTIVE, is_active: true });
+      })
+    );
+    await reactivate({ ...INACTIVE, closure_id: "c-1" });
+    await waitFor(() =>
+      expect(bodies).toEqual([{ is_active: true, restore_closure_id: "c-1" }])
     );
   });
 

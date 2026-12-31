@@ -13,17 +13,25 @@ import { hostCookieDeletion, hostCookieName } from "./host-cookie";
 const PROOF_COOKIE = "closed_account_proof";
 const PROOF_SECONDS = 10 * 60;
 
-/** Which account the proof is for, without writing the address into the cookie. */
-function ownerMark(email: string): string {
-  return createHash("sha256").update(email).digest("hex");
+/** The closing a page is about: whose account, and its own moment of wiping. */
+export interface ClosingShown {
+  email: string;
+  restorableUntil: string;
+}
+
+/** Which closing the proof is for, without writing the address into the cookie. */
+function closingMark({ email, restorableUntil }: ClosingShown): string {
+  return createHash("sha256")
+    .update(JSON.stringify([email, restorableUntil]))
+    .digest("hex");
 }
 
 export async function rememberProof(
-  email: string,
+  closing: ClosingShown,
   proof: string
 ): Promise<void> {
   const store = await cookies();
-  store.set(hostCookieName(PROOF_COOKIE), `${ownerMark(email)}.${proof}`, {
+  store.set(hostCookieName(PROOF_COOKIE), `${closingMark(closing)}.${proof}`, {
     httpOnly: true,
     maxAge: PROOF_SECONDS,
     path: "/",
@@ -33,13 +41,14 @@ export async function rememberProof(
 }
 
 /**
- * The proof for this account, or null. Another tab may have proved another account
- * since: its proof must never restore or delete the one that this page names.
+ * The proof for this closing, or null. Another tab may have proved another account
+ * since, or a later closing of the same one: that proof must never restore or delete
+ * what this page does not show.
  */
-export async function readProof(email: string): Promise<string | null> {
+export async function readProof(closing: ClosingShown): Promise<string | null> {
   const store = await cookies();
   const value = store.get(hostCookieName(PROOF_COOKIE))?.value ?? "";
-  const mark = `${ownerMark(email)}.`;
+  const mark = `${closingMark(closing)}.`;
   return value.startsWith(mark) ? value.slice(mark.length) || null : null;
 }
 

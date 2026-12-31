@@ -51,6 +51,7 @@ import {
   ClosedAccountNotice,
   isClosedByOwner,
   RESTORE_CLOSED_LABEL,
+  restoredClosing,
 } from "./closed-account-notice";
 import { CmsAccessControl } from "./cms-access-control";
 import { EmploymentSection } from "./employment-section";
@@ -793,9 +794,7 @@ function ManageUser({
         body: {
           is_active: !user.is_active,
           // Refused when somebody else has restored it meanwhile (#5140).
-          ...(isClosedByOwner(user) && user.closure_id
-            ? { restore_closure_id: user.closure_id }
-            : {}),
+          ...restoredClosing(user),
         },
       });
       remember(changed, "is_active");

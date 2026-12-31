@@ -92,11 +92,11 @@ async function check(
       closedAccountPublicSchema,
       { body: { code, email, totp_code: secondCode || null }, method: "POST" }
     );
-    await rememberProof(email, checked.proof);
+    const closing = { email, restorableUntil: checked.restorable_until };
+    await rememberProof(closing, checked.proof);
     return {
-      email,
+      ...closing,
       error: null,
-      restorableUntil: checked.restorable_until,
       step: "choose",
     };
   } catch (error) {
@@ -134,8 +134,10 @@ async function finish(
   end: "restore" | "wipe",
   extra: Record<string, boolean>
 ): Promise<RestoreState> {
-  const { email } = previous;
-  const proof = await readProof(email);
+  const { email, restorableUntil } = previous;
+  const proof = restorableUntil
+    ? await readProof({ email, restorableUntil })
+    : null;
   if (!proof) return { email, error: PROOF_ENDED, step: "email" };
   try {
     await authApiFetch(

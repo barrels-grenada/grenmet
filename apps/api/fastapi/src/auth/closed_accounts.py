@@ -17,8 +17,8 @@ from src.auth.closure_models import AccountClosure
 from src.auth.config import auth_settings
 from src.auth.lockout import (
     closed_account_cooldown,
+    closed_account_ip_limit,
     closed_account_send_limit,
-    email_code_ip_limit,
 )
 from src.auth.models import User
 from src.auth.modern_service import digest
@@ -80,7 +80,7 @@ async def _request_allowed(client_ip: str | None, email: str) -> bool:
     """As for sign-in codes, with counts of their own (``lockout.py``). They count the
     address as typed: asking for ``ann+x@`` must not use up what ``ann@`` may ask for,
     and mails nobody."""
-    if client_ip is not None and not await email_code_ip_limit.allow(client_ip):
+    if client_ip is not None and not await closed_account_ip_limit.allow(client_ip):
         return False
     if not await closed_account_cooldown.allow(email):
         return False
@@ -100,13 +100,13 @@ async def check(
     # The address too: an administrator may have moved the account to another mailbox.
     if user is None or closure is None or user.email.lower() != email:
         raise closures.NotRestorableError()
-    # As at a sign-in with a code: what a stranger set up on an address that was never
-    # proved goes now, before its authenticator is asked for.
-    await app_service._retire_unverified_password(session, user)
-    if user.totp_enabled and not totp_code:
-        raise SecondStepNeededError()
-    # Not the lock of wrong passwords: any stranger can set that one.
-    await app_service._require_totp(session, user, totp_code, password_lock=False)
+    # As at a sign-in with a code: an authenticator that a stranger may have set on an
+    # address that was never proved is not asked for. The restore takes it away.
+    if not await app_service.drops_authenticator(session, user):
+        if user.totp_enabled and not totp_code:
+            raise SecondStepNeededError()
+        # Not the lock of wrong passwords: any stranger can set that one.
+        await app_service._require_totp(session, user, totp_code, password_lock=False)
     await session.delete(challenge)
     proof = await modern_service.issue(
         session,
@@ -160,9 +160,10 @@ async def _owner(session: AsyncSession, proof: str) -> UUID:
 
 async def _spend(session: AsyncSession, proof: str) -> UUID:
     """Use the proof up. Returns its closure. It no longer counts when the account has
-    moved to another mailbox since."""
+    moved to another mailbox since. The caller holds the account lock, which a change of
+    address by an administrator takes too; the address is read again under it."""
     challenge = await modern_service.consume(session, proof, PROOF_PURPOSE)
-    user = await session.get(User, challenge.user_id)
+    user = await session.get(User, challenge.user_id, populate_existing=True)
     if user is None or challenge.data.get("email") != digest(user.email.lower()):
         raise closures.NotRestorableError()
     return UUID(str(challenge.data["closure"]))

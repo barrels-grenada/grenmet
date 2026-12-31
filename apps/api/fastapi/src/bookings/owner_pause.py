@@ -13,12 +13,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.organisations.models import Membership, MembershipRole, MembershipStatus
 
 from .models import BookingProfile
-from .owner_leaves import profiles_of_last_owner
+from .owner_leaves import CAN_SIGN_IN, profiles_of_last_owner
 
 
 async def pause(session: AsyncSession, user_id: uuid.UUID) -> dict[str, Any] | None:
     paused: dict[str, Any] = {}
-    for profile in await profiles_of_last_owner(session, user_id=user_id):
+    # An owner whose account is switched off runs no business meanwhile.
+    for profile in await profiles_of_last_owner(
+        session, user_id=user_id, counts=CAN_SIGN_IN
+    ):
         if not (profile.enabled or profile.listed):
             continue
         paused[profile.organisation_id] = {

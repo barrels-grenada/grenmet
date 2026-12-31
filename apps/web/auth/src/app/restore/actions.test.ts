@@ -77,7 +77,10 @@ describe("restoreAction", () => {
       CODE,
       form({ code: "123456", intent: "check" })
     );
-    expect(cookie.rememberProof).toHaveBeenCalledWith(EMAIL, PROOF);
+    expect(cookie.rememberProof).toHaveBeenCalledWith(
+      { email: EMAIL, restorableUntil: UNTIL },
+      PROOF
+    );
     expect(state).toEqual(CHOOSE);
     expect(JSON.stringify(state)).not.toContain(PROOF);
   });
@@ -132,7 +135,10 @@ describe("restoreAction", () => {
       body: { closed_by_someone_else: false, proof: PROOF },
       path: "/auth/closed-account/restore",
     });
-    expect(cookie.readProof).toHaveBeenCalledWith(EMAIL);
+    expect(cookie.readProof).toHaveBeenCalledWith({
+      email: EMAIL,
+      restorableUntil: UNTIL,
+    });
     expect(cookie.forgetProof).toHaveBeenCalledOnce();
     expect(state.step).toBe("restored");
   });

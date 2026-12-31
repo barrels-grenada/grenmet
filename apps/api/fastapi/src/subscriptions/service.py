@@ -63,7 +63,9 @@ def _make_token(
         "typ": "subscription",
     }
     if ttl is not None:
-        claims["exp"] = datetime.now(UTC) + ttl
+        now = datetime.now(UTC)
+        claims["exp"] = now + ttl
+        claims["sent"] = now.timestamp()  # read by ``_sent_after``
     return signed_jwt.sign(claims)
 
 
@@ -92,6 +94,15 @@ def _read_token(token: str, *, purpose: str) -> uuid.UUID | None:
         raise
     except InvalidTokenError, KeyError, ValueError:
         return None
+
+
+def _sent_after(token: str, moment: datetime) -> bool:
+    """Whether a valid link was made after ``moment`` (UTC, without a zone). One without
+    the claim is from before #5140."""
+    sent = _verify_token(token).get("sent")
+    return (
+        isinstance(sent, int | float) and sent >= moment.replace(tzinfo=UTC).timestamp()
+    )
 
 
 def _unverified_subscription_id(token: str, *, purpose: str) -> uuid.UUID | None:
@@ -309,20 +320,22 @@ async def confirm(*, session: AsyncSession, token: str) -> str:
     )
     if row is None or row.status == SubscriptionStatus.UNSUBSCRIBED.value:
         return await _status_url(session, row.list_key if row else None, "invalid")
+    pending = row.status == SubscriptionStatus.PENDING.value
+    if (
+        pending
+        # Confirmed before, and put back to waiting by the deletion of the account.
+        and row.confirmed_at is not None
+        and not _sent_after(token, row.requested_at)
+    ):
+        return await _status_url(session, row.list_key, "expired")
     now = utc_now()
     closed_at = await _closed_since(session, row)
-    # Somebody on the list already asked again only when a new link was sent since; the
-    # link of the first sign-up may be opened twice.
-    asked_again = closed_at is not None and (
-        row.status == SubscriptionStatus.PENDING.value
-        or (
-            row.last_confirmation_sent_at is not None
-            and row.last_confirmation_sent_at > closed_at
-        )
-    )
+    # Somebody on the list already asked again only with a link sent since; the link of
+    # the first sign-up may be opened twice.
+    asked_again = closed_at is not None and (pending or _sent_after(token, closed_at))
     if asked_again:
         row.requested_at = now
-    if row.status == SubscriptionStatus.PENDING.value:
+    if pending:
         transitions.move_subscription(row, "confirm")
         row.confirmed_at = now
         asked_again = True
@@ -624,8 +637,8 @@ async def erase_for_deleted_account(
             and row.last_confirmation_sent_at > asked_before
         ):
             transitions.move_subscription(row, "ask_again")
+            # ``confirmed_at`` stays: it tells ``confirm`` that older links are spent.
             row.requested_at = row.last_confirmation_sent_at
-            row.confirmed_at = None
             row.updated_at = now
             changed += 1
         else:

@@ -14,6 +14,7 @@ from src.auth import app_service, closures, totp
 from src.auth.config import auth_settings
 from src.auth.models import User
 from src.notifications.models import OutboundEmail
+from src.organisations import grants
 from src.utils.datetime import utc_now
 from tests.auth.closure_support import (
     AUTH,
@@ -69,6 +70,16 @@ async def _change(
     return answer, admin.user
 
 
+async def _restored(
+    client: httpx.AsyncClient, db: AsyncSession, user: User, **body: object
+) -> tuple[httpx.Response, User]:
+    """The restore as both consoles send it."""
+    closing = str((await closure_of(db, user)).id)
+    return await _change(
+        client, db, user, is_active=True, restore_closure_id=closing, **body
+    )
+
+
 async def _code_sign_in(
     client: httpx.AsyncClient, email: str, **body: object
 ) -> httpx.Response:
@@ -91,7 +102,7 @@ async def test_the_authenticator_stays_unless_the_administrator_asks(
 ) -> None:
     user, secret = await _closed(async_client, db_async)
 
-    answer, _ = await _change(async_client, db_async, user, is_active=True)
+    answer, _ = await _restored(async_client, db_async, user)
 
     assert answer.status_code == 200, answer.text
     assert (await closure_of(db_async, user)).outcome == "restored"
@@ -114,9 +125,7 @@ async def test_the_authenticator_stays_at_a_new_address_too(
     """The first code to an address that was never proved clears what an unproved
     sign-up set (``_retire_unverified_password``): not what an administrator kept."""
     user, _ = await _closed(async_client, db_async)
-    answer, _ = await _change(
-        async_client, db_async, user, is_active=True, email=new_address
-    )
+    answer, _ = await _restored(async_client, db_async, user, email=new_address)
     assert answer.status_code == 200, answer.text
 
     assert (await _code_sign_in(async_client, new_address)).status_code != 200
@@ -130,11 +139,10 @@ async def test_the_authenticator_goes_when_asked_and_the_owner_is_told(
     user, _ = await _closed(async_client, db_async)
     before = user.email
 
-    answer, admin = await _change(
+    answer, admin = await _restored(
         async_client,
         db_async,
         user,
-        is_active=True,
         email=new_address,
         remove_authenticator=True,
     )
@@ -234,7 +242,12 @@ async def test_the_people_screens_say_that_the_owner_closed_it(
     )
     assert named.json()["closed_until"] is not None
     on = await async_client.patch(
-        f"{AUTH}/users/{user.id}", headers=admin.headers, json={"is_active": True}
+        f"{AUTH}/users/{user.id}",
+        headers=admin.headers,
+        json={
+            "is_active": True,
+            "restore_closure_id": named.json()["closure_id"],
+        },
     )
     assert on.json()["closed_until"] is None
 
@@ -261,7 +274,7 @@ async def test_a_new_address_before_the_owner_restores_keeps_the_authenticator(
     async_client: httpx.AsyncClient, db_async: AsyncSession, new_address: str
 ) -> None:
     user, _ = await _closed(async_client, db_async)
-    changed, admin = await _change(async_client, db_async, user, email=new_address)
+    changed, _ = await _change(async_client, db_async, user, email=new_address)
     assert changed.status_code == 200, changed.text
 
     checked = await prove(async_client, new_address)
@@ -269,49 +282,152 @@ async def test_a_new_address_before_the_owner_restores_keeps_the_authenticator(
     assert checked.status_code != 200, checked.text
     await db_async.refresh(user)
     assert user.totp_enabled
-    marks = await db_async.scalars(
-        select(AuditEntry.actor_user_id).where(
-            AuditEntry.record_id == str(user.id), AuditEntry.action == "totp_kept"
-        )
-    )
-    assert list(marks) == [admin.id]
 
 
 async def test_a_new_address_before_the_administrator_restores_keeps_it(
     async_client: httpx.AsyncClient, db_async: AsyncSession, new_address: str
 ) -> None:
     user, secret = await _closed(async_client, db_async)
-    for body in ({"email": new_address}, {"is_active": True}):
-        answer, _ = await _change(async_client, db_async, user, **body)
-        assert answer.status_code == 200, answer.text
+    moved, _ = await _change(async_client, db_async, user, email=new_address)
+    restored, _ = await _restored(async_client, db_async, user)
+    assert (moved.status_code, restored.status_code) == (200, 200)
     await _still_asked(async_client, db_async, user, secret)
 
 
-async def test_a_new_address_after_the_owner_restored_keeps_it(
+async def _cleared_by_the_first_code(
+    client: httpx.AsyncClient, db: AsyncSession, user: User
+) -> None:
+    assert (await _code_sign_in(client, user.email)).status_code == 200
+    await db.refresh(user)
+    assert not user.totp_enabled
+
+
+async def test_a_new_address_after_the_restore_is_that_of_an_open_account(
     async_client: httpx.AsyncClient, db_async: AsyncSession, new_address: str
 ) -> None:
-    user, secret = await _closed(async_client, db_async)
-    await closures.restore(db_async, user_id=user.id)
-    await db_async.commit()
+    """There the first code clears it, so that an owner gets in whose authenticator a
+    thief set: on an open account nobody else can remove it."""
+    user, _ = await _closed(async_client, db_async)
+    first = f"first-{new_address}"
+    restored, _ = await _restored(async_client, db_async, user, email=first)
+    assert restored.status_code == 200, restored.text
     answer, _ = await _change(async_client, db_async, user, email=new_address)
     assert answer.status_code == 200, answer.text
-    await _still_asked(async_client, db_async, user, secret)
+    # Going back to the address of the restore does not bring the protection back.
+    for address in (first, new_address):
+        await _change(async_client, db_async, user, email=address)
+    await _cleared_by_the_first_code(async_client, db_async, user)
 
 
-async def test_a_new_address_on_an_account_never_closed_keeps_it(
+async def test_a_new_address_on_an_account_never_closed_works_as_before(
     async_client: httpx.AsyncClient, db_async: AsyncSession, new_address: str
 ) -> None:
-    """Anybody who signed up by themselves has ``registration_pending``."""
     user = await make_user(db_async)
-    secret = pyotp.random_base32()
     user.registration_pending = True
     user.email_verified_at = utc_now()
-    user.totp_secret = totp.encrypt_secret(secret)
+    user.totp_secret = totp.encrypt_secret(pyotp.random_base32())
     user.totp_enabled = True
     await db_async.commit()
     answer, _ = await _change(async_client, db_async, user, email=new_address)
     assert answer.status_code == 200, answer.text
+    await _cleared_by_the_first_code(async_client, db_async, user)
+
+
+async def test_another_authenticator_is_not_the_one_that_was_kept(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, new_address: str
+) -> None:
+    user, _ = await _closed(async_client, db_async)
+    await _restored(async_client, db_async, user, email=new_address)
+    user.totp_secret = totp.encrypt_secret(pyotp.random_base32())
+    await db_async.commit()
+    await _cleared_by_the_first_code(async_client, db_async, user)
+
+
+async def test_the_first_code_ends_the_protection(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, new_address: str
+) -> None:
+    user, secret = await _closed(async_client, db_async)
+    await _restored(async_client, db_async, user, email=new_address)
+    assert (await closure_of(db_async, user)).kept_authenticator is not None
     await _still_asked(async_client, db_async, user, secret)
+    assert (await closure_of(db_async, user)).kept_authenticator is None
+
+
+async def test_a_mistyped_address_is_corrected_while_it_is_closed(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, new_address: str
+) -> None:
+    user, secret = await _closed(async_client, db_async)
+    for address in (f"typo-{new_address}", new_address):
+        await _change(async_client, db_async, user, email=address)
+    await _restored(async_client, db_async, user)
+    await _still_asked(async_client, db_async, user, secret)
+
+
+async def test_a_refused_code_saves_nothing_else(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, new_address: str
+) -> None:
+    user, _ = await _closed(async_client, db_async)
+    await _restored(async_client, db_async, user, email=new_address)
+    before = user.hashed_password
+    for body in ({}, {"totp_code": "000000"}):
+        answer = await _code_sign_in(async_client, new_address, **body)
+        assert answer.status_code == 400, answer.text
+    await db_async.refresh(user)
+    assert user.hashed_password == before
+    assert user.email_verified_at is None
+
+
+async def test_approval_ends_for_an_address_that_was_never_proved_too(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user = await make_user(db_async)
+    secret = pyotp.random_base32()
+    # As an administrator made it: approved, with an authenticator, address not proved.
+    user.registration_pending = False
+    user.email_verified_at = None
+    user.totp_secret = totp.encrypt_secret(secret)
+    user.totp_enabled = True
+    await db_async.commit()
+    await closures.close(db_async, user_id=user.id, erase_business_contacts=False)
+    await db_async.commit()
+
+    restored, _ = await _restored(async_client, db_async, user)
+
+    assert restored.status_code == 200, restored.text
+    assert user.registration_pending
+    await _still_asked(async_client, db_async, user, secret)
+
+
+async def test_a_restore_must_name_the_closing(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, new_address: str
+) -> None:
+    user, _ = await _closed(async_client, db_async)
+    before = user.email
+    answer, _ = await _change(
+        async_client, db_async, user, is_active=True, email=new_address
+    )
+    assert answer.status_code == 409, answer.text
+    assert (user.is_active, user.email) == (False, before)
+
+
+async def test_a_change_of_address_waits_for_a_restore_under_way(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, new_address: str
+) -> None:
+    """Both take the lock of the account, so the proof is read against the address that
+    is true then."""
+    user, _ = await _closed(async_client, db_async)
+    taken: list[uuid.UUID] = []
+    real = grants.lock_user
+
+    async def _lock(session: AsyncSession, user_id: uuid.UUID, **more: bool) -> User:
+        taken.append(user_id)
+        return await real(session, user_id, **more)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(grants, "lock_user", _lock)
+        answer, _ = await _change(async_client, db_async, user, email=new_address)
+    assert answer.status_code == 200, answer.text
+    assert user.id in taken
 
 
 async def test_an_authenticator_on_an_address_never_proved_still_goes(

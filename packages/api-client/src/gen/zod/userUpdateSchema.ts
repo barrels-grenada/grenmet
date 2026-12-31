@@ -61,7 +61,7 @@ export const userUpdateSchema = z.object({
   remove_authenticator: z.boolean().optional().default(false),
   /**
    * Restore Closure Id
-   * With `is_active: true`: the `closure_id` that the administrator was shown. 409, and nothing is changed, when that closing has ended meanwhile, for example because somebody else restored the account.
+   * With `is_active: true`: the `closure_id` that the administrator was shown. Needed to restore an account that its owner closed. 409, and nothing is changed, without it or when that closing has ended meanwhile, for example because somebody else restored the account.
    */
   restore_closure_id: z.union([z.uuid(), z.null().nullable()]).optional(),
 });

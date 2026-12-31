@@ -28,6 +28,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import shown_names
+from src.auth.closure_models import AccountClosure
 from src.auth.models import User
 from src.config import settings
 from src.feature_flags import service as flags
@@ -289,7 +290,9 @@ async def leaderboard(
         LeaderboardOptIn.scope_id == scope_id,
         LeaderboardOptIn.withdrawn_at.is_(None),
         # A closed account keeps its choice for a restore, and is not shown meanwhile.
-        LeaderboardOptIn.user_id.in_(select(User.id).where(User.is_active.is_(True))),
+        LeaderboardOptIn.user_id.not_in(
+            select(AccountClosure.user_id).where(AccountClosure.ended_at.is_(None))
+        ),
     )
     cohort = await session.scalar(
         select(func.count()).select_from(LeaderboardOptIn).where(*in_scope)

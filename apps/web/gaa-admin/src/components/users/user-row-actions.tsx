@@ -26,7 +26,11 @@ import { toast } from "sonner";
 
 import { invalidateAfterAccountChange } from "@/lib/hr-invalidation";
 import { reportError } from "@/lib/report-error";
-import { isClosedByOwner, RESTORE_CLOSED_LABEL } from "./closed-account-notice";
+import {
+  isClosedByOwner,
+  RESTORE_CLOSED_LABEL,
+  restoredClosing,
+} from "./closed-account-notice";
 import {
   describeSuperuserFailure,
   isStepUpRequired,
@@ -57,7 +61,11 @@ export function UserRowActions({
     try {
       const changed = await updateUserMutation.mutateAsync({
         path: { user_id: user.id },
-        body: { is_active: !user.is_active },
+        body: {
+          is_active: !user.is_active,
+          // Refused when the owner's closing it was read with has ended (#5140).
+          ...restoredClosing(user),
+        },
       });
       remember(changed, "is_active");
     } catch (error) {

@@ -617,8 +617,8 @@ async def google_finish(
     # (password, authenticator, devices, sessions, identities), as an email code does.
     from src.auth import app_service
 
-    await app_service._retire_unverified_password(session, user)
-    if user.totp_enabled:
+    # The authenticator comes first where it stays: the refusal below is saved.
+    if user.totp_enabled and not await app_service.drops_authenticator(session, user):
         if await factor_lockout.is_locked(str(user.id)):
             raise AppException(
                 "Account temporarily locked due to repeated failed logins", 429
@@ -631,6 +631,7 @@ async def google_finish(
                 "Invalid authenticator code. Start Google sign-in again.", 400
             )
         await factor_lockout.reset(str(user.id))
+    await app_service._retire_unverified_password(session, user)
     identity = await session.get(
         ExternalIdentity, (challenge.data["subject"], "google")
     )

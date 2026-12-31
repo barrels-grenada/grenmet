@@ -16,7 +16,7 @@ class AccountClosure(Base):
 
     Open (``ended_at`` empty) means: closed, signed out, and still restorable until
     ``wipe_at``. It ends ``restored`` or ``wiped``. At most one open row per account.
-    Ids and times only; the row stays as history and holds nothing about the person.
+    Ids and times; the row stays as history and holds nothing about the person.
     """
 
     __tablename__ = "account_closure"
@@ -50,6 +50,9 @@ class AccountClosure(Base):
     reminder_sent_at: Mapped[datetime | None]
     ended_at: Mapped[datetime | None]
     outcome: Mapped[str | None] = mapped_column(String(20))
+    #: A digest of the address and the authenticator that the first code sent there must
+    #: not clear (``closures.authenticator_kept``). Empty again after that code.
+    kept_authenticator: Mapped[str | None] = mapped_column(String(64))
     #: What each product switched off, by domain name, so a restore can switch the
     #: same things on again (``Domain.account_closure``).
     paused: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)

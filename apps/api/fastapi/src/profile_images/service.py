@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 from starlette.concurrency import run_in_threadpool
 
+from src.auth.closure_models import AccountClosure
 from src.auth.models import User, UserImage
 from src.auth.policy import can_act_on_user
 from src.db_io import end_transaction
@@ -299,8 +300,12 @@ async def shares_organisation(
 
 async def _is_closed(session: AsyncSession, owner_id: uuid.UUID) -> bool:
     """A closed account's photo waits for a restore, seen by nobody (#5140)."""
-    active = await session.scalar(select(User.is_active).where(User.id == owner_id))
-    return active is False
+    closure = await session.scalar(
+        select(AccountClosure.id).where(
+            AccountClosure.user_id == owner_id, AccountClosure.ended_at.is_(None)
+        )
+    )
+    return closure is not None
 
 
 async def read_link(

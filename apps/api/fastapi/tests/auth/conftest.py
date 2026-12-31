@@ -38,7 +38,7 @@ def no_shared_rate_limits(monkeypatch: pytest.MonkeyPatch) -> None:
     for name in (
         "closed_account_send_limit",
         "closed_account_cooldown",
-        "email_code_ip_limit",
+        "closed_account_ip_limit",
     ):
         monkeypatch.setattr(closed_accounts, name, disabled())
     # No Redis: the sign-in check is always required, so these tests never share

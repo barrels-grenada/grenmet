@@ -104,3 +104,16 @@ async def test_the_business_ends_when_the_closed_owner_is_wiped_too(
     booking = await db_async.get_one(Booking, uuid.UUID(pending))
     await db_async.refresh(booking)
     assert booking.status != BookingStatus.PENDING.value
+
+
+async def test_a_co_owner_who_is_switched_off_counts_as_before(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """No account is closed here: the rule of before the switch."""
+    studio, _pending, _confirmed = await _self_created(db_async, async_client)
+    owner = await _owner(db_async, studio.org_id)
+    await _second_owner(db_async, studio.org_id)
+
+    await service.delete_user(session=db_async, user=owner)
+
+    assert (await _profile(db_async, studio.org_id)).owner_left_at is None

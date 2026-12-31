@@ -17,6 +17,7 @@ account deletion: account, rosters in id order, rows. Everything here flushes; t
 route or the job commits.
 """
 
+import hashlib
 import logging
 import secrets
 import uuid
@@ -86,6 +87,17 @@ class ClosedByOwnerError(AppException):
         super().__init__(
             "The owner closed this account and can still restore it. Delete the "
             "account to stop that.",
+            409,
+        )
+
+
+class DeletedByOwnerError(AppException):
+    """409 to an administrator who switches a closed account on without naming the
+    closing: their screen was read before the owner closed it."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "The owner deleted this account. Reload the page to see it, then restore it.",
             409,
         )
 
@@ -186,11 +198,11 @@ async def close(
     await _sign_out_everywhere(session, user, now)
     user.is_active = False
     user.cms_access = "none"
-    # The approval for staff apps ends too; an administrator gives it again. Not yet for
-    # an address that was never proved: the first emailed code would then clear the
-    # authenticator as well (``app_service._retire_unverified_password``).
-    if user.email_verified_at is not None:
-        user.registration_pending = True
+    # The approval for staff apps ends too; an administrator gives it again. An approved
+    # person whose address was never proved keeps the authenticator all the same.
+    if not user.registration_pending and user.email_verified_at is None:
+        closure.kept_authenticator = _authenticator_mark(user, user.email)
+    user.registration_pending = True
     user.staff_access_requested_at = None
     user.updated_at = now
     await session.flush()
@@ -229,6 +241,7 @@ async def restore(
     code. The authenticator stays: without it the mailbox alone would be enough. Only an
     administrator can ask for its removal. ``new_email`` is told too: the caller moves
     the account there."""
+    from src.auth import app_service
     from src.domains import account_closure_steps
     from src.organisations import grants as organisation_grants
 
@@ -247,6 +260,8 @@ async def restore(
     user.is_active = True
     user.updated_at = now
     if actor_id is None:
+        if await app_service.drops_authenticator(session, user):
+            app_service.clear_authenticator(user)
         # The emailed code that led here is the first proof of the mailbox: whoever set
         # the ways in before it may be somebody else.
         not_me = not_me or user.email_verified_at is None
@@ -261,6 +276,10 @@ async def restore(
         await _remove_authenticator(
             session, user, actor_id=actor_id, addresses=addresses
         )
+    if actor_id is None:
+        closure.kept_authenticator = None  # the code that led here was the first one
+    elif len(addresses) > 1:
+        await _keep_authenticator_at(session, closure, user, addresses[-1])
     steps = account_closure_steps()
     for domain, state in closure.paused.items():
         if domain in steps:
@@ -322,23 +341,27 @@ async def before_admin_change(
     remove_authenticator: bool = False,
     closure_id: uuid.UUID | None = None,
 ) -> None:
-    """An administrator sets ``is_active``. On is a restore, the way back for an owner
-    who lost the mailbox to a thief; off is refused on a closed account, because its
+    """An administrator sets ``is_active`` or the address. On is a restore, the way
+    back for an owner who lost the mailbox to a thief; off is refused on a closed account, because its
     owner could undo it. The old password, passkeys and Google link go: whoever closed
     the account may hold them. What is left is a code to the account's address, plus the
     authenticator unless the administrator asks for its removal. An address that a
     thief reads is changed in the same request. ``closure_id`` is the closing that the
-    administrator was shown: another administrator may have restored it meanwhile."""
+    administrator was shown: without it, or when another administrator has restored it
+    meanwhile, nothing changes."""
     from src.organisations import grants as organisation_grants
 
     if remove_authenticator and not active:
         raise AuthenticatorNotRemovableError()
     if closure_id is not None and not active:
         raise NotRestorableError()
+    if active is None and new_email is None:
+        return
+    # The lock of a closing: one that is under way is seen, and a later one waits. For a
+    # new address too: a restore under way holds a proof for the old mailbox.
+    await organisation_grants.lock_user(session, user.id)
     if active is None:
         return
-    # The lock of a closing: one that is under way is seen, and a later one waits.
-    await organisation_grants.lock_user(session, user.id)
     if await pending(session, user.id) is None:
         if closure_id is not None:
             raise NotRestorableError()
@@ -347,6 +370,8 @@ async def before_admin_change(
         return
     if not active:
         raise ClosedByOwnerError()
+    if closure_id is None:
+        raise DeletedByOwnerError()
     await restore(
         session,
         user_id=user.id,
@@ -358,10 +383,82 @@ async def before_admin_change(
     )
 
 
+def _authenticator_mark(user: User, address: str) -> str | None:
+    """Names one authenticator at one address, and tells neither."""
+    if not user.totp_enabled:
+        return None
+    named = f"{user.id}:{address.lower()}:{user.totp_secret}"
+    return hashlib.sha256(named.encode()).hexdigest()
+
+
+async def authenticator_kept(session: AsyncSession, user: User) -> bool:
+    """Whether the first code sent to this never proved address leaves the authenticator
+    on: its owner had proved an address before the closing, and an administrator moved
+    the closed account here. Another address or authenticator is not covered, nor is an
+    account that was open when it moved: there the code clears it, so that the owner
+    gets in when somebody else had set it."""
+    mark = _authenticator_mark(user, user.email)
+    if mark is None:
+        return False
+    found = await session.scalar(
+        select(AccountClosure.id)
+        .where(
+            AccountClosure.user_id == user.id, AccountClosure.kept_authenticator == mark
+        )
+        .limit(1)
+    )
+    return found is not None
+
+
+async def forget_kept_authenticator(session: AsyncSession, user_id: uuid.UUID) -> None:
+    await session.execute(
+        update(AccountClosure)
+        .where(
+            AccountClosure.user_id == user_id,
+            AccountClosure.kept_authenticator.is_not(None),
+        )
+        .values(kept_authenticator=None)
+    )
+
+
+async def before_address_change(
+    session: AsyncSession, user: User, new_email: str
+) -> None:
+    """An administrator is about to give the account an address that nobody proved."""
+    if closure := await pending(session, user.id):
+        await _keep_authenticator_at(session, closure, user, new_email)
+        await session.flush()
+        return
+    # Open: only the move that was part of its restore counts, once.
+    await session.execute(
+        update(AccountClosure)
+        .where(
+            AccountClosure.user_id == user.id,
+            AccountClosure.kept_authenticator.is_not(None),
+            AccountClosure.kept_authenticator
+            != (_authenticator_mark(user, new_email) or ""),
+        )
+        .values(kept_authenticator=None)
+    )
+
+
+async def _keep_authenticator_at(
+    session: AsyncSession, closure: AccountClosure, user: User, address: str
+) -> None:
+    """Only one that is the owner's: the present address was proved, or it was kept
+    here already (a mistyped address is corrected)."""
+    owners = user.email_verified_at is not None or await authenticator_kept(
+        session, user
+    )
+    closure.kept_authenticator = _authenticator_mark(user, address) if owners else None
+
+
 def _end(closure: AccountClosure, outcome: str, now: datetime) -> None:
     closure.ended_at = now
     closure.outcome = outcome
     closure.paused = {}
+    if outcome == WIPED:
+        closure.kept_authenticator = None
 
 
 async def _end_given_roles(

@@ -35,7 +35,6 @@ from src.auth import (
 from src.auth.account_deletion import AccountDeletion
 from src.auth.account_security import (
     has_usable_password,
-    keep_authenticator,
     record_factor_failure,
     verify_factor,
 )
@@ -278,7 +277,9 @@ async def update_user(
         extra_data["hashed_password"] = hashed_password
     if user_in.email and user_in.email != db_user.email:
         await ensure_email_change_allowed(session=session, user=db_user)
-        await keep_authenticator(session, db_user)
+        from src.auth import closures
+
+        await closures.before_address_change(session, db_user, str(user_in.email))
         db_user.email_verified_at = None
         db_user.email_verification_required = True
         await _unlink_business_contacts(session, db_user.id)
@@ -1209,17 +1210,23 @@ async def delete_user(
     await session.execute(delete(AuthChallenge).where(AuthChallenge.user_id == user_id))
     # Tokens sent to the address before any sign-in (link sign-in, newsletter) carry
     # only the address, no account id: they go too, matched the way the delivery log is
-    # (trimmed, lower case).
+    # (trimmed, lower case). A newsletter link asked for after the closing stays: it is
+    # a new sign-up, not the account's.
+    from src.auth import app_service
+
     await session.execute(
         delete(AuthChallenge).where(
             AuthChallenge.user_id.is_(None),
+            *(
+                [~app_service.newsletter_link_sent_after(closure.closed_at)]
+                if closure
+                else []
+            ),
             func.lower(func.trim(AuthChallenge.data["email"].as_string()))
             == normalise_email(user.email),
         )
     )
     # Sign-up codes hold no address, only a key made from it, and the names typed.
-    from src.auth import app_service
-
     await session.execute(
         delete(AuthChallenge).where(
             AuthChallenge.user_id.is_(None),

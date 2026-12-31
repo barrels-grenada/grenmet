@@ -16,7 +16,7 @@ Existing bookings stay manageable by their customers. Nothing is deleted.
 import uuid
 from datetime import datetime
 
-from sqlalchemy import ColumnElement, exists, or_, select
+from sqlalchemy import ColumnElement, exists, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
@@ -42,7 +42,7 @@ AUDIT_ENTITY = "booking_profile"
 _CONFIRMERS = (MembershipRole.OWNER.value, MembershipRole.ADMIN.value)
 
 CAN_SIGN_IN = User.is_active.is_(True)
-CLOSED_FOR_NOW = exists().where(
+NOT_CLOSED = ~exists().where(
     AccountClosure.user_id == User.id, AccountClosure.ended_at.is_(None)
 )
 
@@ -51,7 +51,7 @@ async def profiles_of_last_owner(
     session: AsyncSession,
     *,
     user_id: uuid.UUID,
-    counts: ColumnElement[bool] = CAN_SIGN_IN,
+    counts: ColumnElement[bool],
 ) -> list[BookingProfile]:
     """The self-created businesses this account is the last active owner of, locked in
     organisation-id order. ``counts`` says which other owners keep one going."""
@@ -92,11 +92,10 @@ async def on_owner_leaves(
     """Handle every self-created business this account was the last owner of. Returns
     the organisation ids handled. Flushes; the caller owns the transaction."""
     handled: list[str] = []
-    # An owner who closed the account and can still restore it (#5140) has not left: the
-    # business stays paused, and ends when that account is wiped.
-    counts = or_(CAN_SIGN_IN, CLOSED_FOR_NOW)
+    # Every other owner counts. One who closed the account and can still restore it
+    # (#5140) has not left: the business stays paused, and ends at that wipe.
     for profile in await profiles_of_last_owner(
-        session, user_id=user_id, counts=counts
+        session, user_id=user_id, counts=true()
     ):
         await _leave(session, profile, user_id=user_id, now=now)
         handled.append(profile.organisation_id)
@@ -110,10 +109,9 @@ async def _has_other(
     user_id: uuid.UUID,
     roles: tuple[str, ...],
     *,
-    who: ColumnElement[bool] = CAN_SIGN_IN,
+    who: ColumnElement[bool],
 ) -> bool:
-    """Somebody else with one of the roles, by default one who can sign in: an account
-    that is switched off or closed runs no business."""
+    """Another member with one of the roles, of those ``who`` lets count."""
     found = await session.scalar(
         select(Membership.id)
         .join(User, User.id == Membership.user_id)
@@ -150,7 +148,10 @@ async def _leave(
         if provider is not None:
             changes["owner_provider_name"] = (provider.name, STAFF_PROVIDER_NAME)
             provider.name = STAFF_PROVIDER_NAME
-    if not await _has_other(session, organisation_id, user_id, _CONFIRMERS):
+    # Somebody whose account is closed confirms nothing.
+    if not await _has_other(
+        session, organisation_id, user_id, _CONFIRMERS, who=NOT_CLOSED
+    ):
         await _decline_pending(session, organisation_id, now=now)
     await audit_service.record_change(
         session,

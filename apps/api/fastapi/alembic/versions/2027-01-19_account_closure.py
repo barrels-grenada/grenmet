@@ -28,6 +28,7 @@ def upgrade() -> None:
         sa.Column("reminder_sent_at", sa.DateTime(), nullable=True),
         sa.Column("ended_at", sa.DateTime(), nullable=True),
         sa.Column("outcome", sa.String(20), nullable=True),
+        sa.Column("kept_authenticator", sa.String(64), nullable=True),
         sa.Column("paused", sa.JSON(), nullable=False),
         sa.ForeignKeyConstraint(["user_id"], ["user.id"]),
         sa.CheckConstraint(

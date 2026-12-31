@@ -108668,6 +108668,228 @@
         }
       }
     },
+    "/api/v1/fleet/org/me": {
+      "get": {
+        "tags": [
+          "fleet"
+        ],
+        "summary": "What the signed-in person may do here",
+        "description": "The account id and the fleet keys held now; none for a member without a role.",
+        "operationId": "fleetGetMe",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FleetMe"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/fleet/org/colleagues": {
+      "get": {
+        "tags": [
+          "fleet"
+        ],
+        "summary": "List people who can receive a key",
+        "description": "Active members of the organisation: account id and name only.",
+        "operationId": "fleetListColleagues",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000000,
+              "minimum": 1,
+              "description": "Page number (1-indexed)",
+              "default": 1,
+              "title": "Page"
+            },
+            "description": "Page number (1-indexed)"
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "description": "Items per page",
+              "default": 100,
+              "title": "Size"
+            },
+            "description": "Items per page"
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginatedResponse_Colleague_"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/fleet/org/keys": {
       "get": {
         "tags": [
@@ -109738,7 +109960,7 @@
           "fleet"
         ],
         "summary": "Hand over a key",
-        "description": "A holder offers their key to an active member. Officers send loan_id to transfer directly for another holder or to a contractor.",
+        "description": "A holder offers their key to an active member. Officers send custody_id, as the key showed it, to transfer it directly for another holder or to a contractor.",
         "operationId": "fleetHandedOverKey",
         "security": [
           {
@@ -110373,7 +110595,7 @@
           "fleet"
         ],
         "summary": "Report a missing key",
-        "description": "Send the current loan_id or null if the key was in storage.",
+        "description": "Send custody_id as the key showed it, including in storage.",
         "operationId": "fleetReportedLostKey",
         "security": [
           {
@@ -110542,7 +110764,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/KeyStep"
+                "$ref": "#/components/schemas/Custody"
               }
             }
           }
@@ -173029,6 +173251,18 @@
             "format": "uuid",
             "title": "Checked By"
           },
+          "checked_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked By Name",
+            "description": "Filled when reading. Null when the account shows no name."
+          },
           "received_at": {
             "type": "string",
             "format": "date-time",
@@ -173050,6 +173284,18 @@
               }
             ],
             "title": "Check Day"
+          },
+          "release_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Id"
           },
           "list_version": {
             "type": "integer",
@@ -173102,6 +173348,7 @@
           "received_at",
           "effective_at",
           "check_day",
+          "release_id",
           "list_version",
           "odometer_km",
           "odometer_corrected",
@@ -173186,6 +173433,19 @@
             "type": "string",
             "format": "date-time",
             "title": "Client Time"
+          },
+          "release_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Id",
+            "description": "The release_id the vehicle showed when the check was made. Omitted means no release was observed. The check stays in history and its faults are recorded, but it does not count against a later release."
           },
           "list_version": {
             "type": "integer",
@@ -174744,6 +175004,32 @@
           "end_date"
         ],
         "title": "ColdStorageDetails"
+      },
+      "Colleague": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "name"
+        ],
+        "title": "Colleague"
       },
       "CommerceMyOrganisation": {
         "properties": {
@@ -176465,6 +176751,53 @@
         "title": "CurrentOrganisationPublic",
         "description": "The organisation resolved from ``X-Barrels-Organisation`` and the caller's role."
       },
+      "Custody": {
+        "properties": {
+          "client_key": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Client Key"
+          },
+          "client_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Client Time"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "\\S"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "custody_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custody Id",
+            "description": "As the key showed it. After any later move of the key the answer is 409."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "client_key",
+          "client_time"
+        ],
+        "title": "Custody"
+      },
       "CustomerCreate": {
         "properties": {
           "organisation_id": {
@@ -177579,10 +177912,34 @@
             ],
             "title": "Point"
           },
+          "point_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Point Label",
+            "description": "The words of the point. Null for a fault reported by hand."
+          },
           "reported_by": {
             "type": "string",
             "format": "uuid",
             "title": "Reported By"
+          },
+          "reported_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reported By Name",
+            "description": "Filled when reading. Null when the account shows no name."
           },
           "reported_at": {
             "type": "string",
@@ -177643,6 +178000,18 @@
               }
             ],
             "title": "Repaired By"
+          },
+          "repaired_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repaired By Name",
+            "description": "Filled when reading. Null when the account shows no name."
           },
           "repaired_at": {
             "anyOf": [
@@ -177738,6 +178107,30 @@
               }
             ],
             "title": "Work Order Repaired By"
+          },
+          "work_order_repaired_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Order Repaired By Name",
+            "description": "Filled when reading. Null when the account shows no name."
+          },
+          "work_order_repaired_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Work Order Repaired At"
           }
         },
         "type": "object",
@@ -177746,6 +178139,7 @@
           "vehicle_id",
           "safety",
           "point",
+          "point_label",
           "reported_by",
           "reported_at",
           "note",
@@ -177762,7 +178156,8 @@
           "work_order_status",
           "work_order_version",
           "work_order_reason",
-          "work_order_repaired_by"
+          "work_order_repaired_by",
+          "work_order_repaired_at"
         ],
         "title": "DefectPublic"
       },
@@ -177793,10 +178188,34 @@
             ],
             "title": "Point"
           },
+          "point_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Point Label",
+            "description": "The words of the point. Null for a fault reported by hand."
+          },
           "reported_by": {
             "type": "string",
             "format": "uuid",
             "title": "Reported By"
+          },
+          "reported_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reported By Name",
+            "description": "Filled when reading. Null when the account shows no name."
           },
           "reported_at": {
             "type": "string",
@@ -177850,6 +178269,7 @@
           "vehicle_id",
           "safety",
           "point",
+          "point_label",
           "reported_by",
           "reported_at",
           "note",
@@ -182590,6 +183010,28 @@
         ],
         "title": "FlagResolve"
       },
+      "FleetMe": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "can": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Can"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "can"
+        ],
+        "title": "FleetMe"
+      },
       "FlightBoardResponse": {
         "properties": {
           "available": {
@@ -185041,7 +185483,19 @@
                 "type": "null"
               }
             ],
-            "title": "Loan Id",
+            "title": "Loan Id"
+          },
+          "custody_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custody Id",
             "description": "Required for a direct handover at the desk."
           }
         },
@@ -194519,6 +194973,17 @@
               }
             ],
             "title": "Vehicle Id"
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KeySeen"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the page showed of the fields you change. 409 when one of them changed since."
           }
         },
         "additionalProperties": false,
@@ -194593,6 +195058,18 @@
             ],
             "title": "Holder User Id"
           },
+          "holder_member_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder Member Name",
+            "description": "Filled when reading. Null when the account shows no name."
+          },
           "holder_name": {
             "anyOf": [
               {
@@ -194639,6 +195116,18 @@
             ],
             "title": "Offered To"
           },
+          "offered_to_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offered To Name",
+            "description": "Filled when reading. Null when the account shows no name."
+          },
           "id": {
             "type": "string",
             "format": "uuid",
@@ -194661,6 +195150,18 @@
             "type": "string",
             "format": "uuid",
             "title": "Recorded By"
+          },
+          "recorded_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded By Name",
+            "description": "Filled when reading. Null when the account shows no name."
           },
           "client_time": {
             "anyOf": [
@@ -194742,6 +195243,18 @@
               }
             ],
             "title": "Holder User Id"
+          },
+          "holder_member_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder Member Name",
+            "description": "Filled when reading. Null when the account shows no name."
           },
           "holder_name": {
             "anyOf": [
@@ -194834,7 +195347,7 @@
               }
             ],
             "title": "Custody Id",
-            "description": "The movement that gave the key to its present holder"
+            "description": "The move that brought the key where it is; null in storage. The next step sends it back."
           },
           "offered_to": {
             "anyOf": [
@@ -194847,6 +195360,18 @@
               }
             ],
             "title": "Offered To"
+          },
+          "offered_to_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offered To Name",
+            "description": "Filled when reading. Null when the account shows no name."
           },
           "offered_at": {
             "anyOf": [
@@ -194912,6 +195437,18 @@
             ],
             "title": "Signed Out By"
           },
+          "signed_out_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signed Out By Name",
+            "description": "Filled when reading. Null when the account shows no name."
+          },
           "with_tenant": {
             "type": "boolean",
             "title": "With Tenant"
@@ -194951,6 +195488,49 @@
         ],
         "title": "KeyPublic"
       },
+      "KeySeen": {
+        "properties": {
+          "opens": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opens"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "vehicle_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicle Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "KeySeen"
+      },
       "KeyStatus": {
         "type": "string",
         "enum": [
@@ -194959,40 +195539,6 @@
           "lost",
           "retired"
         ]
-      },
-      "KeyStep": {
-        "properties": {
-          "client_key": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Client Key"
-          },
-          "client_time": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Client Time"
-          },
-          "note": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 2000,
-                "pattern": "\\S"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "client_key",
-          "client_time"
-        ],
-        "title": "KeyStep"
       },
       "Kind": {
         "type": "string",
@@ -197081,6 +197627,19 @@
               }
             ],
             "title": "Loan Id"
+          },
+          "custody_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custody Id",
+            "description": "As the key showed it, including in storage. Null before its first recorded move."
           }
         },
         "additionalProperties": false,
@@ -197088,8 +197647,7 @@
         "required": [
           "client_key",
           "client_time",
-          "reason",
-          "loan_id"
+          "reason"
         ],
         "title": "Loss"
       },
@@ -208487,6 +209045,42 @@
           "count"
         ],
         "title": "PaginatedResponse[CheckPublic]"
+      },
+      "PaginatedResponse_Colleague_": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Colleague"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "default": 1
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size",
+            "default": 100
+          },
+          "total_pages": {
+            "type": "integer",
+            "title": "Total Pages",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "count"
+        ],
+        "title": "PaginatedResponse[Colleague]"
       },
       "PaginatedResponse_DefectPublic_": {
         "properties": {
@@ -221286,6 +221880,14 @@
           "block_id"
         ],
         "title": "Release"
+      },
+      "ReleaseStop": {
+        "type": "string",
+        "enum": [
+          "open_fault",
+          "unfinished_order",
+          "own_repair"
+        ]
       },
       "RemovalReason": {
         "type": "string",
@@ -240455,15 +241057,15 @@
             ],
             "title": "Note"
           },
-          "loan_id": {
-            "type": "string",
-            "format": "uuid",
-            "title": "Loan Id"
-          },
           "custody_id": {
             "type": "string",
             "format": "uuid",
             "title": "Custody Id"
+          },
+          "loan_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Loan Id"
           }
         },
         "additionalProperties": false,
@@ -240471,8 +241073,8 @@
         "required": [
           "client_key",
           "client_time",
-          "loan_id",
-          "custody_id"
+          "custody_id",
+          "loan_id"
         ],
         "title": "TakeBack"
       },
@@ -251278,6 +251880,17 @@
               }
             ],
             "title": "Asset Code"
+          },
+          "seen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VehicleSeen"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the page showed of the fields you change. 409 when one of them changed since."
           }
         },
         "additionalProperties": false,
@@ -251439,10 +252052,56 @@
             ],
             "title": "New Date"
           },
+          "text_field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text Field",
+            "description": "The changed detail. Null for a change recorded before this was kept."
+          },
+          "old_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old Text"
+          },
+          "new_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Text"
+          },
           "recorded_by": {
             "type": "string",
             "format": "uuid",
             "title": "Recorded By"
+          },
+          "recorded_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded By Name",
+            "description": "Filled when reading. Null when the account shows no name."
           },
           "recorded_at": {
             "type": "string",
@@ -251483,6 +252142,9 @@
           "date_field",
           "old_date",
           "new_date",
+          "text_field",
+          "old_text",
+          "new_text",
           "recorded_by",
           "recorded_at",
           "client_key",
@@ -251572,6 +252234,19 @@
             ],
             "title": "Blocked At"
           },
+          "release_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Id",
+            "description": "The last release of the vehicle. A check sends it back."
+          },
           "service_due_on": {
             "anyOf": [
               {
@@ -251634,6 +252309,18 @@
             ],
             "title": "Checked By"
           },
+          "checked_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked By Name",
+            "description": "Filled when reading. Null when the account shows no name."
+          },
           "checked_at": {
             "anyOf": [
               {
@@ -251655,6 +252342,17 @@
                 "type": "null"
               }
             ]
+          },
+          "release_stop": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReleaseStop"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What stops this person from releasing the vehicle now. Filled when one blocked vehicle is read by somebody who may release."
           }
         },
         "type": "object",
@@ -251670,6 +252368,7 @@
           "blocked_reason",
           "block_id",
           "blocked_at",
+          "release_id",
           "service_due_on",
           "licence_until",
           "insurance_until",
@@ -251681,6 +252380,97 @@
           "result"
         ],
         "title": "VehiclePublic"
+      },
+      "VehicleSeen": {
+        "properties": {
+          "service_due_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Due On"
+          },
+          "licence_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Licence Until"
+          },
+          "insurance_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Insurance Until"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "home_place": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 160
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Home Place"
+          },
+          "registration": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registration"
+          },
+          "asset_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Code"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "VehicleSeen"
       },
       "VehicleStatus": {
         "type": "string",

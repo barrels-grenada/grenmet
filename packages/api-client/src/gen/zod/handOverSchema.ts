@@ -45,7 +45,11 @@ export const handOverSchema = z.strictObject({
   due_back_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
   /**
    * Loan Id
-   * Required for a direct handover at the desk.
    */
   loan_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
+   * Custody Id
+   * Required for a direct handover at the desk.
+   */
+  custody_id: z.union([z.uuid(), z.null().nullable()]).optional(),
 });

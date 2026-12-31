@@ -624,10 +624,12 @@ export { fleetCreateVehicle } from "./clients/fleetCreateVehicle.js";
 export { fleetDeclineKeyOffer } from "./clients/fleetDeclineKeyOffer.js";
 export { fleetFoundKey } from "./clients/fleetFoundKey.js";
 export { fleetGetKey } from "./clients/fleetGetKey.js";
+export { fleetGetMe } from "./clients/fleetGetMe.js";
 export { fleetGetVehicle } from "./clients/fleetGetVehicle.js";
 export { fleetHandedOverKey } from "./clients/fleetHandedOverKey.js";
 export { fleetKeyHistory } from "./clients/fleetKeyHistory.js";
 export { fleetListChecks } from "./clients/fleetListChecks.js";
+export { fleetListColleagues } from "./clients/fleetListColleagues.js";
 export { fleetListDefects } from "./clients/fleetListDefects.js";
 export { fleetListKeys } from "./clients/fleetListKeys.js";
 export { fleetListVehicles } from "./clients/fleetListVehicles.js";
@@ -4783,6 +4785,12 @@ export {
   fleetGetKeyQueryOptions,
   useFleetGetKey,
 } from "./hooks/useFleetGetKey.js";
+export type { FleetGetMeQueryKey } from "./hooks/useFleetGetMe.js";
+export {
+  fleetGetMeQueryKey,
+  fleetGetMeQueryOptions,
+  useFleetGetMe,
+} from "./hooks/useFleetGetMe.js";
 export type { FleetGetVehicleQueryKey } from "./hooks/useFleetGetVehicle.js";
 export {
   fleetGetVehicleQueryKey,
@@ -4806,6 +4814,12 @@ export {
   fleetListChecksQueryOptions,
   useFleetListChecks,
 } from "./hooks/useFleetListChecks.js";
+export type { FleetListColleaguesQueryKey } from "./hooks/useFleetListColleagues.js";
+export {
+  fleetListColleaguesQueryKey,
+  fleetListColleaguesQueryOptions,
+  useFleetListColleagues,
+} from "./hooks/useFleetListColleagues.js";
 export type { FleetListDefectsQueryKey } from "./hooks/useFleetListDefects.js";
 export {
   fleetListDefectsQueryKey,
@@ -10071,6 +10085,7 @@ export type { CloudLayer } from "./models/CloudLayer.js";
 export type { CloudType } from "./models/CloudType.js";
 export { cloudType } from "./models/CloudType.js";
 export type { ColdStorageDetails } from "./models/ColdStorageDetails.js";
+export type { Colleague } from "./models/Colleague.js";
 export type { CommerceMyOrganisation } from "./models/CommerceMyOrganisation.js";
 export type { ConfirmIdentity } from "./models/ConfirmIdentity.js";
 export type { ConnectFeePublic } from "./models/ConnectFeePublic.js";
@@ -10122,6 +10137,7 @@ export type { CriterionResults } from "./models/CriterionResults.js";
 export type { Currency } from "./models/Currency.js";
 export { currency } from "./models/Currency.js";
 export type { CurrentOrganisationPublic } from "./models/CurrentOrganisationPublic.js";
+export type { Custody } from "./models/Custody.js";
 export type { CustomerCreate } from "./models/CustomerCreate.js";
 export type { CustomerListPublic } from "./models/CustomerListPublic.js";
 export type { CustomerPublic } from "./models/CustomerPublic.js";
@@ -10282,6 +10298,7 @@ export type { FlagPublic } from "./models/FlagPublic.js";
 export type { FlagReason } from "./models/FlagReason.js";
 export { flagReason } from "./models/FlagReason.js";
 export type { FlagResolve } from "./models/FlagResolve.js";
+export type { FleetMe } from "./models/FleetMe.js";
 export type { FlightBoardResponse } from "./models/FlightBoardResponse.js";
 export type { FlightBoardResponsePropertiesBoardEnum } from "./models/FlightBoardResponsePropertiesBoardEnum.js";
 export { flightBoardResponsePropertiesBoardEnum } from "./models/FlightBoardResponsePropertiesBoardEnum.js";
@@ -10576,9 +10593,9 @@ export type { KeyEventPublic } from "./models/KeyEventPublic.js";
 export type { KeyEventPublicPropertiesActionEnum } from "./models/KeyEventPublicPropertiesActionEnum.js";
 export { keyEventPublicPropertiesActionEnum } from "./models/KeyEventPublicPropertiesActionEnum.js";
 export type { KeyPublic } from "./models/KeyPublic.js";
+export type { KeySeen } from "./models/KeySeen.js";
 export type { KeyStatus } from "./models/KeyStatus.js";
 export { keyStatus } from "./models/KeyStatus.js";
-export type { KeyStep } from "./models/KeyStep.js";
 export type { Kind } from "./models/Kind.js";
 export { kind } from "./models/Kind.js";
 export type { LateOpeningDetails } from "./models/LateOpeningDetails.js";
@@ -10917,6 +10934,7 @@ export type { PaginatedResponseAdminRoleHolder } from "./models/PaginatedRespons
 export type { PaginatedResponseAdminRolePublic } from "./models/PaginatedResponseAdminRolePublic.js";
 export type { PaginatedResponseAuditEntryPublic } from "./models/PaginatedResponseAuditEntryPublic.js";
 export type { PaginatedResponseCheckPublic } from "./models/PaginatedResponseCheckPublic.js";
+export type { PaginatedResponseColleague } from "./models/PaginatedResponseColleague.js";
 export type { PaginatedResponseDefectPublic } from "./models/PaginatedResponseDefectPublic.js";
 export type { PaginatedResponseKeyEventPublic } from "./models/PaginatedResponseKeyEventPublic.js";
 export type { PaginatedResponseKeyPublic } from "./models/PaginatedResponseKeyPublic.js";
@@ -11262,6 +11280,8 @@ export { registerObservationReadPropertiesReviewOutcomeAnyOfEnum } from "./model
 export type { RegisterObservationReadPropertiesStateEnum } from "./models/RegisterObservationReadPropertiesStateEnum.js";
 export { registerObservationReadPropertiesStateEnum } from "./models/RegisterObservationReadPropertiesStateEnum.js";
 export type { Release } from "./models/Release.js";
+export type { ReleaseStop } from "./models/ReleaseStop.js";
+export { releaseStop } from "./models/ReleaseStop.js";
 export type { RemovalReason } from "./models/RemovalReason.js";
 export { removalReason } from "./models/RemovalReason.js";
 export type { Repair } from "./models/Repair.js";
@@ -12069,6 +12089,7 @@ export type { VehicleEventPublic } from "./models/VehicleEventPublic.js";
 export type { VehicleEventPublicPropertiesActionEnum } from "./models/VehicleEventPublicPropertiesActionEnum.js";
 export { vehicleEventPublicPropertiesActionEnum } from "./models/VehicleEventPublicPropertiesActionEnum.js";
 export type { VehiclePublic } from "./models/VehiclePublic.js";
+export type { VehicleSeen } from "./models/VehicleSeen.js";
 export type { VehicleStatus } from "./models/VehicleStatus.js";
 export { vehicleStatus } from "./models/VehicleStatus.js";
 export type { VerificationApproval } from "./models/VerificationApproval.js";
@@ -18043,6 +18064,7 @@ export { cloudAmountSchema } from "./zod/cloudAmountSchema.js";
 export { cloudLayerSchema } from "./zod/cloudLayerSchema.js";
 export { cloudTypeSchema } from "./zod/cloudTypeSchema.js";
 export { coldStorageDetailsSchema } from "./zod/coldStorageDetailsSchema.js";
+export { colleagueSchema } from "./zod/colleagueSchema.js";
 export {
   commerceListMyOrganisationsErrorSchema,
   commerceListMyOrganisationsResponseSchema,
@@ -18686,6 +18708,7 @@ export { criterionResultsSchema } from "./zod/criterionResultsSchema.js";
 export { criterionSchema } from "./zod/criterionSchema.js";
 export { currencySchema } from "./zod/currencySchema.js";
 export { currentOrganisationPublicSchema } from "./zod/currentOrganisationPublicSchema.js";
+export { custodySchema } from "./zod/custodySchema.js";
 export { customerCreateSchema } from "./zod/customerCreateSchema.js";
 export { customerListPublicSchema } from "./zod/customerListPublicSchema.js";
 export { customerPublicSchema } from "./zod/customerPublicSchema.js";
@@ -20674,6 +20697,18 @@ export {
   fleetGetKeyStatus422Schema,
 } from "./zod/fleetGetKeySchema.js";
 export {
+  fleetGetMeErrorSchema,
+  fleetGetMeHeadersSchema,
+  fleetGetMeHeaderXBarrelsOrganisationSchema,
+  fleetGetMeResponseSchema,
+  fleetGetMeStatus200Schema,
+  fleetGetMeStatus400Schema,
+  fleetGetMeStatus401Schema,
+  fleetGetMeStatus403Schema,
+  fleetGetMeStatus404Schema,
+  fleetGetMeStatus422Schema,
+} from "./zod/fleetGetMeSchema.js";
+export {
   fleetGetVehicleErrorSchema,
   fleetGetVehicleHeadersSchema,
   fleetGetVehicleHeaderXBarrelsOrganisationSchema,
@@ -20738,6 +20773,21 @@ export {
   fleetListChecksStatus422Schema,
 } from "./zod/fleetListChecksSchema.js";
 export {
+  fleetListColleaguesErrorSchema,
+  fleetListColleaguesHeadersSchema,
+  fleetListColleaguesHeaderXBarrelsOrganisationSchema,
+  fleetListColleaguesQueryPageSchema,
+  fleetListColleaguesQuerySchema,
+  fleetListColleaguesQuerySizeSchema,
+  fleetListColleaguesResponseSchema,
+  fleetListColleaguesStatus200Schema,
+  fleetListColleaguesStatus400Schema,
+  fleetListColleaguesStatus401Schema,
+  fleetListColleaguesStatus403Schema,
+  fleetListColleaguesStatus404Schema,
+  fleetListColleaguesStatus422Schema,
+} from "./zod/fleetListColleaguesSchema.js";
+export {
   fleetListDefectsErrorSchema,
   fleetListDefectsHeadersSchema,
   fleetListDefectsHeaderXBarrelsOrganisationSchema,
@@ -20794,6 +20844,7 @@ export {
   fleetListVehiclesStatus404Schema,
   fleetListVehiclesStatus422Schema,
 } from "./zod/fleetListVehiclesSchema.js";
+export { fleetMeSchema } from "./zod/fleetMeSchema.js";
 export {
   fleetMyKeysErrorSchema,
   fleetMyKeysHeadersSchema,
@@ -25746,8 +25797,8 @@ export { keyCreateSchema } from "./zod/keyCreateSchema.js";
 export { keyEventPublicPropertiesActionEnumSchema } from "./zod/keyEventPublicPropertiesActionEnumSchema.js";
 export { keyEventPublicSchema } from "./zod/keyEventPublicSchema.js";
 export { keyPublicSchema } from "./zod/keyPublicSchema.js";
+export { keySeenSchema } from "./zod/keySeenSchema.js";
 export { keyStatusSchema } from "./zod/keyStatusSchema.js";
-export { keyStepSchema } from "./zod/keyStepSchema.js";
 export { kindSchema } from "./zod/kindSchema.js";
 export { lateOpeningDetailsSchema } from "./zod/lateOpeningDetailsSchema.js";
 export { leavePublicSchema } from "./zod/leavePublicSchema.js";
@@ -27603,6 +27654,7 @@ export { paginatedResponseAdminRoleHolderSchema } from "./zod/paginatedResponseA
 export { paginatedResponseAdminRolePublicSchema } from "./zod/paginatedResponseAdminRolePublicSchema.js";
 export { paginatedResponseAuditEntryPublicSchema } from "./zod/paginatedResponseAuditEntryPublicSchema.js";
 export { paginatedResponseCheckPublicSchema } from "./zod/paginatedResponseCheckPublicSchema.js";
+export { paginatedResponseColleagueSchema } from "./zod/paginatedResponseColleagueSchema.js";
 export { paginatedResponseDefectPublicSchema } from "./zod/paginatedResponseDefectPublicSchema.js";
 export { paginatedResponseKeyEventPublicSchema } from "./zod/paginatedResponseKeyEventPublicSchema.js";
 export { paginatedResponseKeyPublicSchema } from "./zod/paginatedResponseKeyPublicSchema.js";
@@ -28562,6 +28614,7 @@ export { registerObservationReadPropertiesReviewOutcomeAnyOfEnumSchema } from ".
 export { registerObservationReadPropertiesStateEnumSchema } from "./zod/registerObservationReadPropertiesStateEnumSchema.js";
 export { registerObservationReadSchema } from "./zod/registerObservationReadSchema.js";
 export { releaseSchema } from "./zod/releaseSchema.js";
+export { releaseStopSchema } from "./zod/releaseStopSchema.js";
 export { removalReasonSchema } from "./zod/removalReasonSchema.js";
 export { repairSchema } from "./zod/repairSchema.js";
 export { reportChannelSchema } from "./zod/reportChannelSchema.js";
@@ -32156,6 +32209,7 @@ export { vehicleCreateSchema } from "./zod/vehicleCreateSchema.js";
 export { vehicleEventPublicPropertiesActionEnumSchema } from "./zod/vehicleEventPublicPropertiesActionEnumSchema.js";
 export { vehicleEventPublicSchema } from "./zod/vehicleEventPublicSchema.js";
 export { vehiclePublicSchema } from "./zod/vehiclePublicSchema.js";
+export { vehicleSeenSchema } from "./zod/vehicleSeenSchema.js";
 export { vehicleStatusSchema } from "./zod/vehicleStatusSchema.js";
 export { verificationApprovalSchema } from "./zod/verificationApprovalSchema.js";
 export { verificationCaseDetailSchema } from "./zod/verificationCaseDetailSchema.js";

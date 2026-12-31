@@ -1,3 +1,4 @@
+import errno
 import json
 import os
 import socket
@@ -37,6 +38,7 @@ class Station:
         self.archive = directory / "archive.db"
         self.state = directory / "device.json"
         self.now = START + timedelta(days=1)
+        self.server_now: datetime | None = None
         self.url = ""
         self.pairing: Body = {
             "purpose": "station_readings",
@@ -64,6 +66,11 @@ class Station:
             return self.status, self.pairing
         if path == BEAT:
             self.beats.append(body)
+            oldest = body.get("oldest_pending_at")
+            if oldest and datetime.fromisoformat(oldest) > (
+                (self.server_now or self.now) + timedelta(minutes=10)
+            ):
+                return 422, {}
             return self.beat_status, {}
         assert path == READINGS
         self.uploads.append(data)
@@ -71,11 +78,24 @@ class Station:
         self.on_upload(rows)
         if self.status != 200:
             return self.status, {"detail": CODE + TOKEN}
+        if self.server_now is not None:
+            errors = [
+                {
+                    "type": "reading_too_early",
+                    "loc": ["readings", index, "observed_at"],
+                    "msg": CODE + TOKEN,
+                }
+                for index, row in enumerate(rows)
+                if datetime.fromisoformat(row["observed_at"])
+                > self.server_now + timedelta(minutes=10)
+            ]
+            if errors:
+                return 422, {"errors": errors}
         before = len(self.saved)
         self.saved.update((row["observed_at"], row["tag"]) for row in rows)
         stored = len(self.saved) - before
         return 200, {
-            "received_at": self.now.isoformat(),
+            "received_at": (self.server_now or self.now).isoformat(),
             "stored": stored,
             "duplicates": len(rows) - stored,
             "conflicts": 0,
@@ -88,6 +108,8 @@ class Station:
                 "pair",
                 "--api-url",
                 self.url,
+                "--station-id",
+                "1",
                 "--state-file",
                 str(self.state),
                 "--allow-local-http",
@@ -181,6 +203,7 @@ def test_pair_saves_privately_and_prints_only_prefix(
     assert stat.S_IMODE(station.state.stat().st_mode) == 0o600
     assert CODE not in station.state.read_text()
     assert TOKEN in station.state.read_text()
+    assert json.loads(station.state.read_text())["archive_station_id"] == 1
     [(path, auth, body)] = station.calls
     assert (path, auth) == (PAIR, None)
     assert body == {"code": CODE, "agent_version": "0.1.0"}
@@ -214,9 +237,38 @@ def test_readable_state_is_refused_even_for_replacement(station: Station) -> Non
     assert len(station.calls) == 1
 
 
+def test_pair_requires_the_archive_station_id(station: Station) -> None:
+    with pytest.raises(SystemExit):
+        main(
+            [
+                "pair",
+                "--api-url",
+                station.url,
+                "--state-file",
+                str(station.state),
+                "--allow-local-http",
+            ]
+        )
+    assert not station.calls
+
+
+def test_state_without_archive_station_id_requires_pairing_again(
+    station: Station, capsys: pytest.CaptureFixture[str]
+) -> None:
+    station.poll(0)
+    assert station.pair() == 0
+    state = json.loads(station.state.read_text())
+    state.pop("archive_station_id", None)
+    station.state.write_text(json.dumps(state))
+    assert station.push() == 1
+    assert "pair again" in capsys.readouterr().err.lower()
+    assert len(station.calls) == 1
+    assert station.pair("--replace") == station.push() == 0
+
+
 def test_http_needs_both_loopback_and_explicit_opt_in(station: Station) -> None:
-    args = ["pair", "--state-file", str(station.state), "--api-url"]
-    assert main([*args, station.url]) != 0
+    args = ["pair", "--station-id", "1", "--state-file", str(station.state)]
+    assert main([*args, "--api-url", station.url]) != 0
     station.url = station.url.replace("127.0.0.1", "127.0.0.2")
     assert station.pair() != 0
     assert not station.calls
@@ -313,7 +365,27 @@ def test_401_stops_even_a_fresh_process_until_repaired(
     assert len(station.saved) == 1
 
 
-@pytest.mark.parametrize("status", [403, 404, 408, 429, 503])
+def test_401_reports_stop_before_trying_to_save_it(
+    station: Station,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    station.poll(0)
+    assert station.pair() == 0
+    previous = station.state.read_bytes()
+    station.status = 401
+
+    def full(*, dir: Path) -> None:
+        assert "Stopped (401)." in capsys.readouterr().err
+        raise OSError(errno.ENOSPC, "No space left")
+
+    monkeypatch.setattr("tempfile.mkstemp", full)
+    assert station.push() == 3
+    assert "Could not save" in capsys.readouterr().err
+    assert station.state.read_bytes() == previous
+
+
+@pytest.mark.parametrize("status", [403, 404, 408, 503])
 def test_retry_after_survives_restart_and_is_capped_at_one_hour(
     station: Station, status: int
 ) -> None:
@@ -333,6 +405,36 @@ def test_retry_after_survives_restart_and_is_capped_at_one_hour(
     station.now += timedelta(seconds=299)
     station.push()
     assert len(station.uploads) == 2
+    station.status = 200
+    station.now += timedelta(seconds=1)
+    assert station.push() == 0
+    assert len(station.saved) == 1
+
+
+@pytest.mark.parametrize(
+    "hours, capped, http_date", [(24, 24, False), (24, 24, True), (48, 26, False)]
+)
+def test_upload_retry_after_is_kept_across_runs(
+    station: Station, hours: int, capped: int, http_date: bool
+) -> None:
+    station.poll(0)
+    assert station.pair() == 0
+    station.status = 429
+    station.headers = {
+        "Retry-After": (
+            format_datetime(station.now + timedelta(hours=hours))
+            if http_date
+            else str(hours * 3600)
+        )
+    }
+    assert station.push() == 1
+    calls = len(station.calls)
+    station.now += timedelta(hours=1)
+    assert station.push() == 0
+    assert len(station.calls) == calls
+    station.now += timedelta(hours=capped - 1, seconds=-1)
+    assert station.push() == 0
+    assert len(station.calls) == calls
     station.status = 200
     station.now += timedelta(seconds=1)
     assert station.push() == 0
@@ -461,11 +563,40 @@ def test_future_reading_reports_clock_and_keeps_its_time(
 ) -> None:
     station.poll(1451)
     assert station.pair() == 0
-    station.push()
+    assert station.push() == 0
     assert "clock" in capsys.readouterr().err
     station.now += timedelta(minutes=11)
     assert station.push() == 0
     assert station.saved == {(station.now.isoformat(), "AT")}
+
+
+def test_heartbeat_omits_a_future_oldest_time(
+    station: Station, capsys: pytest.CaptureFixture[str]
+) -> None:
+    station.poll(1451)
+    assert station.pair() == 0
+    assert station.push() == 0
+    assert "pending=1" in capsys.readouterr().out
+    assert station.beats[-1]["pending_count"] == 1
+    assert "oldest_pending_at" not in station.beats[-1]
+
+
+def test_retry_waits_for_corrected_clock_while_new_readings_go_on(
+    station: Station,
+) -> None:
+    station.poll(60)
+    assert station.pair() == 0
+    station.status = 503
+    assert station.push() == 1
+    station.now = START
+    station.poll(0)
+    station.status = 200
+    assert station.push() == 0
+    assert station.saved == {(START.isoformat(), "AT")}
+    assert station.beats[-1]["pending_count"] == 1
+    station.now += timedelta(minutes=50)
+    assert station.push() == 0
+    assert len(station.saved) == 2
 
 
 def test_interrupted_request_is_replayed_before_new_polls(station: Station) -> None:
@@ -551,11 +682,20 @@ def test_code_on_command_line_is_rejected_without_echo(
 def test_clock_ahead_of_server_is_reported_without_changing_the_reading(
     station: Station, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    station.poll(0, "FIRST 1 G")
     station.poll(11)
-    station.receipt = {"received_at": START.isoformat()}
+    station.server_now = START
     assert station.pair() == station.push() == 0
-    assert "clock" in capsys.readouterr().err
-    assert station.saved == {((START + timedelta(minutes=11)).isoformat(), "AT")}
+    error = capsys.readouterr().err
+    assert "clock" in error and "set aside" not in error
+    assert CODE not in error and TOKEN not in error
+    assert station.saved == {(START.isoformat(), "FIRST")}
+    assert station.beats[-1]["pending_count"] == 1
+    assert "oldest_pending_at" not in station.beats[-1]
+    station.server_now += timedelta(minutes=1)
+    assert station.push() == 0
+    assert station.beats[-1]["pending_count"] == 0
+    assert ((START + timedelta(minutes=11)).isoformat(), "AT") in station.saved
 
 
 def test_backlog_larger_than_500_is_drained_in_order(station: Station) -> None:
@@ -594,13 +734,15 @@ def test_a_correction_during_upload_is_still_pending(station: Station) -> None:
     assert station.beats[-1]["pending_count"] == 0
 
 
-def test_one_binding_cannot_receive_two_stations(station: Station) -> None:
-    station.poll(0)
+@pytest.mark.parametrize("mixed", [False, True])
+def test_archive_must_match_the_paired_station(station: Station, mixed: bool) -> None:
+    if mixed:
+        station.poll(0)
     with ObservationStore(station.archive) as store:
         store.save(CollectedBatch("other", 2, START, parse_response("AT 2 G")))
     assert station.pair() == 0
     assert station.push() == 1
-    assert not station.uploads
+    assert [path for path, _, _ in station.calls] == [PAIR]
 
 
 @pytest.mark.parametrize("status", [401, 403, 404, 409, 410, 429])

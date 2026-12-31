@@ -81,7 +81,34 @@ Confirm that SURFACE has not already ingested that poll before replaying it.
 
 The optional `pair` and `push` commands use a separate timer and the existing
 archive. See [setup, delivery states and recovery after a 401](deploy/README.md#optional-delivery-to-the-station-api).
-The receiving route is switched off until the owner pairs a station.
+The server owner must turn on `ORG_PUSH_AGENTS_ENABLED` before pairing. Give
+`pair --station-id` the archive's numeric station ID, the one used by `poll`.
+
+- **404** — Check the HTTPS API base and ask the server owner to confirm the
+  switch is on before retrying.
+- **409** — The code was already used. Check for a working state file. If the
+  pairing did not complete locally, request a fresh code.
+- **410** — The code expired or was cancelled. Request a fresh code.
+
+Use `--replace` when pairing again with an existing state file.
+
+### Move or replace an archive
+
+Pause polling and scheduled pushes and wait for both to finish. Run a manual
+`push` on the old archive without `--since`. Send all waiting readings before
+switching. Check that the command exits 0 and prints `pending=0`. Review any
+set-aside readings separately. If readings still wait or need review, keep the
+old archive.
+
+For a rename, move the closed SQLite archive with its delivery receipts intact.
+Update the polling and push paths before restarting the timers. To send a kept
+archive from the same station later, run:
+
+```bash
+sutron-collector push --store "$OLD_ARCHIVE" --state-file "$STATE_FILE"
+```
+
+Use the existing pairing for that station and check the pending count again.
 
 ## Phase 1 boundary
 

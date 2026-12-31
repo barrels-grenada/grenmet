@@ -9,6 +9,7 @@ from sutron_collector.push_client import Client, Device, Refusal, encode
 
 LIMIT = 256 * 1024
 MAX_AGE = timedelta(days=90)
+MAX_AHEAD = timedelta(minutes=10)
 PREFIX = b'{"readings":['
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS push_delivery (
@@ -23,6 +24,7 @@ FROM observations AS o LEFT JOIN push_delivery AS d
 USING (station_id, observed_at, tag)
 WHERE (d.result IS NULL OR d.result IN ('retry', 'waiting', 'old')
        OR d.raw_line != o.raw_line)
+AND o.station_id = ?
 """
 
 
@@ -52,18 +54,21 @@ def reading(row: sqlite3.Row) -> Reading:
 
 
 class Queue:
-    def __init__(self, db: sqlite3.Connection, since: datetime | None) -> None:
+    def __init__(
+        self, db: sqlite3.Connection, since: datetime | None, station_id: int
+    ) -> None:
         self.db = db
         db.row_factory = sqlite3.Row
         db.execute(SCHEMA)
         self.accepted = 0
         self.refused = 0
+        self.early: set[str] = set()
         self.where = WAITING
-        self.params: tuple[str, ...] = ()
+        self.params: tuple[int | str, ...] = (station_id,)
         if since:
             if since.utcoffset() is None:
                 raise ValueError
-            self.params = (since.isoformat(),)
+            self.params = (station_id, since.isoformat())
             excluded = db.execute(
                 "SELECT count(*) "
                 + WAITING
@@ -81,6 +86,14 @@ class Queue:
             self.params,
         ).fetchone()
         return count, oldest
+
+    def too_early(self, oldest: str | None, now: datetime) -> bool:
+        if oldest is None:
+            return False
+        if datetime.fromisoformat(oldest) > now + MAX_AHEAD:
+            print(f"check clock {oldest}", file=sys.stderr)
+            return True
+        return oldest in self.early
 
     def record(self, rows: list[Reading], result: str) -> None:
         with self.db:
@@ -127,13 +140,24 @@ class Queue:
             try:
                 received = datetime.fromisoformat(reply["received_at"])
                 ahead = datetime.fromisoformat(rows[-1].at) - received
-                if ahead > timedelta(minutes=10):
+                if ahead > MAX_AHEAD:
                     print("check clock against API receipt", file=sys.stderr)
             except KeyError, TypeError, ValueError:
                 raise Refusal() from None
         except Refusal as error:
             if error.status not in (400, 413, 422):
                 raise
+            early = [row for idx, row in enumerate(rows) if idx in error.early]
+            if early:
+                self.record(early, "waiting")
+                self.early.update(row.at for row in early)
+                print("check clock against API", file=sys.stderr)
+                remaining = [
+                    row for idx, row in enumerate(rows) if idx not in error.early
+                ]
+                if remaining:
+                    self.send(client, device, remaining)
+                return
             if len(rows) > 1:
                 self.record(rows, "waiting")
                 middle = len(rows) // 2
@@ -178,15 +202,10 @@ class Queue:
             "CREATE TEMP TABLE backlog AS SELECT o.station_id, o.observed_at, o.tag "
             + self.where
             + " AND julianday(o.observed_at) >= julianday(?)"
+            + " AND julianday(o.observed_at) <= julianday(?)"
             + " ORDER BY d.retry IS NULL, julianday(o.observed_at), o.tag",
-            (*self.params, floor),
+            (*self.params, floor, (now + MAX_AHEAD).isoformat()),
         )
-        first, last = self.db.execute(
-            "SELECT min(station_id), max(station_id) FROM observations"
-        ).fetchone()
-        if first != last:
-            print("Use a separate archive for each station.", file=sys.stderr)
-            raise ValueError
         offset = 0
         while True:
             page = self.db.execute(
@@ -211,9 +230,6 @@ class Queue:
                     if page[0]["retry"]:
                         break
                     item = reading(row)
-                if datetime.fromisoformat(item.at) > now + timedelta(minutes=10):
-                    print(f"check clock {item.tag} {item.at}", file=sys.stderr)
-                    break
                 size += len(item.wire) + bool(batch)
                 if batch and size > LIMIT:
                     break

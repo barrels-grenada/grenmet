@@ -18,7 +18,13 @@ from typing import cast
 
 from sutron_collector.collector import Clock, Collector, utc_now
 from sutron_collector.models import CollectedBatch
-from sutron_collector.push_client import Client, Device, Refusal
+from sutron_collector.push_client import (
+    MAX_BACKOFF,
+    MAX_UPLOAD_DELAY,
+    Client,
+    Device,
+    Refusal,
+)
 from sutron_collector.push_queue import Queue
 from sutron_collector.store import ObservationStore
 from sutron_collector.surface_export import render_surface_csv, surface_filename
@@ -72,6 +78,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     pair = subcommands.add_parser("pair", help="exchange a station pairing code")
     pair.add_argument("--api-url", required=True)
+    pair.add_argument(
+        "--station-id", type=int, required=True, help="station ID in the archive"
+    )
     pair.add_argument("--replace", action="store_true")
     push = subcommands.add_parser("push", help="deliver waiting station readings once")
     push.add_argument("--store", type=Path, required=True)
@@ -202,7 +211,7 @@ def _pair(args: argparse.Namespace, old: Device | None) -> int:
         warnings.simplefilter("error", getpass.GetPassWarning)
         code = getpass.getpass("Pairing code: ").strip()
     try:
-        device, label = client.pair(code)
+        device, label = client.pair(code, args.station_id)
     except Refusal as error:
         print(f"Pairing failed (status {error.status}).", file=sys.stderr)
         return 1
@@ -230,49 +239,77 @@ def _push(
     if device.stopped:
         print("Stopped. Pair again with --replace.", file=sys.stderr)
         return 3
+    station_id = device.archive_station_id
+    if station_id is None:
+        print(
+            "Pair again with --replace to set the archive station ID.", file=sys.stderr
+        )
+        return 1
     seconds = clock().timestamp()
-    # No delay is longer than an hour: a later time was saved by a wrong clock.
-    if seconds < device.retry_at <= seconds + 3600:
+    retry_limit = MAX_UPLOAD_DELAY if device.upload_limited else MAX_BACKOFF
+    if seconds < device.retry_at <= seconds + retry_limit:
         print("Waiting for retry.")
         return 0
     client = Client(device.url, args.allow_local_http)
     since = datetime.fromisoformat(args.since) if args.since else None
     failures: list[Refusal] = []
+    upload_limit: Refusal | None = None
     with args.store.open("rb") as archive:
         fcntl.flock(archive, fcntl.LOCK_EX | fcntl.LOCK_NB)
         with closing(sqlite3.connect(args.store)) as db:
-            queue = Queue(db, since)
+            first, last = db.execute(
+                "SELECT (SELECT min(station_id) FROM observations),"
+                " (SELECT max(station_id) FROM observations)"
+            ).fetchone()
+            if first is not None and (first != station_id or last != station_id):
+                print("The archive does not match the paired station.", file=sys.stderr)
+                return 1
+            queue = Queue(db, since, station_id)
             try:
                 queue.drain(client, device, clock())
             except Refusal as error:
                 failures.append(error)
+                if error.status == 429:
+                    upload_limit = error
             if queue.refused:
                 print(f"refused={queue.refused}, kept with the reason for each")
             if not failures or failures[0].status != 401:
+                count, oldest = queue.pending()
+                print(f"pending={count}")
+                omit_oldest = queue.too_early(oldest, clock())
                 try:
-                    client.heartbeat(device, *queue.pending())
+                    client.heartbeat(device, count, oldest, omit_oldest=omit_oldest)
                 except Refusal as error:
                     failures.append(error)
     if any(error.status == 401 for error in failures):
-        device.stopped = True
-        _save(args.state_file, device)
         print("Stopped (401). Pair again with --replace.", file=sys.stderr)
+        device.stopped = True
+        try:
+            _save(args.state_file, device)
+        except OSError:
+            print("Could not save the stopped state.", file=sys.stderr)
         return 3
     if failures:
         now = clock()
         if queue.accepted or queue.refused:
             # The line works: a long backlog must not wait longer each time.
             device.failures = 0
-        backoff = 30 * 2 ** min(device.failures, 7) * (1 + jitter() / 4)
+        backoff = min(
+            MAX_BACKOFF, 30 * 2 ** min(device.failures, 7) * (1 + jitter() / 4)
+        )
         delay = max(backoff, *(error.delay(now) for error in failures))
+        if upload_limit is not None:
+            delay = max(delay, upload_limit.delay(now, MAX_UPLOAD_DELAY))
         device.failures += 1
-        device.retry_at = now.timestamp() + min(delay, 3600)
+        device.retry_at = now.timestamp() + delay
+        device.upload_limited = delay > MAX_BACKOFF
         _save(args.state_file, device)
         print(f"Retry scheduled (status {failures[0].status}).", file=sys.stderr)
         return 1
     if device.failures:
         device.failures = 0
         device.retry_at = 0
+        device.upload_limited = False
         _save(args.state_file, device)
     return 0
 

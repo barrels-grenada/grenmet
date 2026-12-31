@@ -23,6 +23,10 @@ export const TYPED_ON =
 export const TYPED_AFTER_NEW =
   "What you typed while it was saving is not part of it. It is still here for you to copy; saving again would make another entry.";
 
+/** The same where the dates of two entries for one person cannot overlap. */
+export const TYPED_AFTER_DATED =
+  "What you typed while it was saving is not part of it. It is still here for you to copy. To add another entry, choose other dates.";
+
 /** The connection went, or the server broke off: nobody knows what became of the save. */
 export const NO_ANSWER =
   "There was no answer, so it may be saved or not. What you typed is still here. Check your connection and look whether it is saved before you try again.";

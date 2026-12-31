@@ -3,22 +3,30 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addDeductionTypeAction,
   addTaxTableAction,
+  recordBasicPayAction,
   setTableStateAction,
 } from "@/app/[orgSlug]/payroll/setup-actions";
 import { OrganisationPage } from "@/components/organisation-page";
+import { BasicPayForm } from "@/components/pay-rate-forms";
 import {
   DeductionTypeForm,
   EnrolForm,
   TableStateForm,
   TaxTableForm,
 } from "@/components/pay-table-forms";
-import { NO_ANSWER, TYPED_AFTER_NEW } from "@/lib/use-kept-form";
+import {
+  NO_ANSWER,
+  TYPED_AFTER_DATED,
+  TYPED_AFTER_NEW,
+} from "@/lib/use-kept-form";
 
 vi.mock("@/app/[orgSlug]/payroll/setup-actions", () => ({
   addDeductionTypeAction: vi.fn(),
+  addItemRateAction: vi.fn(),
   addSchemeAction: vi.fn(),
   addTaxTableAction: vi.fn(),
   enrolEmployeeAction: vi.fn(),
+  recordBasicPayAction: vi.fn(),
   setTableStateAction: vi.fn(),
 }));
 
@@ -159,5 +167,24 @@ describe("the payroll set-up forms", () => {
     fireEvent.submit(screen.getByRole("form", { hidden: true }));
     await screen.findByText("Saved.");
     await waitFor(() => expect(screen.getByLabelText("Name")).toHaveValue(""));
+  });
+
+  it("asks for other dates where a second basic pay cannot have the same", async () => {
+    let answer: (state: typeof SAVED) => void = vi.fn();
+    vi.mocked(recordBasicPayAction).mockReturnValueOnce(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    show(<BasicPayForm orgSlug="gaa" people={[]} />);
+    type("Basic pay a month (XCD)", "2500");
+    fireEvent.submit(screen.getByRole("form", { hidden: true }));
+    await screen.findByText("Saving…");
+    type("Basic pay a month (XCD)", "2600");
+    answer({ ...SAVED });
+    await screen.findByText(`Saved. ${TYPED_AFTER_DATED}`);
+    expect(screen.getByLabelText("Basic pay a month (XCD)")).toHaveValue(
+      "2600"
+    );
   });
 });

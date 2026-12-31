@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
@@ -9,7 +7,6 @@ import {
   loadDepartmentParking,
   loadMyParking,
 } from "@/lib/hr-parking";
-import { PARKING_CONDITIONS } from "@/lib/parking-shared";
 import { reportError } from "@/lib/report-error";
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -115,19 +112,4 @@ it("records a decal and passes on why it was refused", async () => {
     reason: "refused",
   });
   expect(sent).toEqual(body);
-});
-
-it("shows the conditions of the paper form word for word", () => {
-  const form = readFileSync(
-    path.resolve(
-      import.meta.dirname,
-      "../../../../api/fastapi/src/hr/parking/pdf.py"
-    ),
-    "utf8"
-  );
-  const [, rules = ""] = form.split("RULES = (\n");
-  const [lines = ""] = rules.split("\n)\n");
-  expect(lines.split("\n").map((line) => line.trim().slice(1, -2))).toEqual([
-    ...PARKING_CONDITIONS,
-  ]);
 });

@@ -35,6 +35,7 @@ from src.auth import (
 from src.auth.account_deletion import AccountDeletion
 from src.auth.account_security import (
     has_usable_password,
+    keep_authenticator,
     record_factor_failure,
     verify_factor,
 )
@@ -275,6 +276,7 @@ async def update_user(
         extra_data["hashed_password"] = hashed_password
     if user_in.email and user_in.email != db_user.email:
         await ensure_email_change_allowed(session=session, user=db_user)
+        await keep_authenticator(session, db_user)
         db_user.email_verified_at = None
         db_user.email_verification_required = True
         await _unlink_business_contacts(session, db_user.id)

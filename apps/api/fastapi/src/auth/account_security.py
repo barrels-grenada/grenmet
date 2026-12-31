@@ -54,6 +54,46 @@ async def record_security(
     )
 
 
+#: Audited when an administrator moves an account with an authenticator to another
+#: address, and read as the proof that its owner set that authenticator.
+AUTHENTICATOR_KEPT = "totp_kept"
+
+
+async def keep_authenticator(session: AsyncSession, user: User) -> None:
+    """Call before an administrator's new address clears ``email_verified_at``. The
+    owner had proved the old address, so the authenticator is theirs: the first code
+    sent to the new one must not clear it as it does for an address that was never
+    proved (``app_service._retire_unverified_password``). Keeps the signed-in actor."""
+    from src.audit import service as audit
+
+    if not user.totp_enabled or user.email_verified_at is None:
+        return
+    await audit.record_change(
+        session,
+        entity_type="account",
+        entity_id=str(user.id),
+        record_type="account_security",
+        record_id=str(user.id),
+        action=AUTHENTICATOR_KEPT,
+        changes={"security": (None, AUTHENTICATOR_KEPT)},
+    )
+
+
+async def authenticator_was_kept(session: AsyncSession, user: User) -> bool:
+    from src.audit.models import AuditEntry
+
+    found = await session.scalar(
+        select(AuditEntry.id)
+        .where(
+            AuditEntry.record_type == "account_security",
+            AuditEntry.record_id == str(user.id),
+            AuditEntry.action == AUTHENTICATOR_KEPT,
+        )
+        .limit(1)
+    )
+    return found is not None
+
+
 async def record_factor_failure(
     session: AsyncSession, user: User, *, audit_each: bool = True
 ) -> None:

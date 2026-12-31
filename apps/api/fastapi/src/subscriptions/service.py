@@ -310,7 +310,16 @@ async def confirm(*, session: AsyncSession, token: str) -> str:
     if row is None or row.status == SubscriptionStatus.UNSUBSCRIBED.value:
         return await _status_url(session, row.list_key if row else None, "invalid")
     now = utc_now()
-    asked_again = await _closed_since(session, row) is not None
+    closed_at = await _closed_since(session, row)
+    # Somebody on the list already asked again only when a new link was sent since; the
+    # link of the first sign-up may be opened twice.
+    asked_again = closed_at is not None and (
+        row.status == SubscriptionStatus.PENDING.value
+        or (
+            row.last_confirmation_sent_at is not None
+            and row.last_confirmation_sent_at > closed_at
+        )
+    )
     if asked_again:
         row.requested_at = now
     if row.status == SubscriptionStatus.PENDING.value:

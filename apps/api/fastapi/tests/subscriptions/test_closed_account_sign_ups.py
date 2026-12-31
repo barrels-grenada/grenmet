@@ -175,3 +175,14 @@ async def test_a_reader_with_an_open_account_gets_no_mail(
     await db_async.commit()
     await _sign_up(db_async, user.email)
     assert await _confirmation_mails(db_async, user.email) == 0
+
+
+async def test_an_old_link_is_no_new_sign_up(db_async: AsyncSession) -> None:
+    """Somebody on the list opens the link of their first sign-up once more."""
+    user, row = await _closed_reader(db_async, CONFIRMED)
+    row_id = row.id
+    assert "result=confirmed" in await _confirm(db_async, row)
+    await _wipe(db_async, user)
+    stored = await _stored(db_async, row_id)
+    assert stored is not None
+    assert stored.status == UNSUBSCRIBED

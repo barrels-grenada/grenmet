@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
-from src.auth import app_service, totp
+from src.auth import app_service, closures, totp
 from src.auth.config import auth_settings
 from src.auth.models import User
 from src.notifications.models import OutboundEmail
@@ -21,6 +21,7 @@ from tests.auth.closure_support import (
     close,
     closure_of,
     mails,
+    prove,
     sign_in,
 )
 from tests.auth.test_step_up import make_admin
@@ -221,3 +222,94 @@ async def test_the_people_screens_say_that_the_owner_closed_it(
         f"{AUTH}/users/{user.id}", headers=admin.headers, json={"is_active": True}
     )
     assert on.json()["closed_until"] is None
+
+
+async def _still_asked(
+    client: httpx.AsyncClient, db: AsyncSession, user: User, secret: str
+) -> None:
+    """A code sent to the new address is not enough, and the authenticator works."""
+    assert (await _code_sign_in(client, NEW_ADDRESS)).status_code != 200
+    await db.refresh(user)
+    assert user.totp_enabled
+    signed_in = await client.post(
+        f"{AUTH}/email-code/verify",
+        json={
+            "email": NEW_ADDRESS,
+            "code": CODE,
+            "totp_code": pyotp.TOTP(secret).now(),
+        },
+    )
+    assert signed_in.status_code == 200, signed_in.text
+
+
+async def test_a_new_address_before_the_owner_restores_keeps_the_authenticator(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user, _ = await _closed(async_client, db_async)
+    changed, admin = await _change(async_client, db_async, user, email=NEW_ADDRESS)
+    assert changed.status_code == 200, changed.text
+
+    checked = await prove(async_client, NEW_ADDRESS)
+
+    assert checked.status_code != 200, checked.text
+    await db_async.refresh(user)
+    assert user.totp_enabled
+    marks = await db_async.scalars(
+        select(AuditEntry.actor_user_id).where(
+            AuditEntry.record_id == str(user.id), AuditEntry.action == "totp_kept"
+        )
+    )
+    assert list(marks) == [admin.id]
+
+
+async def test_a_new_address_before_the_administrator_restores_keeps_it(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user, secret = await _closed(async_client, db_async)
+    for body in ({"email": NEW_ADDRESS}, {"is_active": True}):
+        answer, _ = await _change(async_client, db_async, user, **body)
+        assert answer.status_code == 200, answer.text
+    await _still_asked(async_client, db_async, user, secret)
+
+
+async def test_a_new_address_after_the_owner_restored_keeps_it(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    user, secret = await _closed(async_client, db_async)
+    await closures.restore(db_async, user_id=user.id)
+    await db_async.commit()
+    answer, _ = await _change(async_client, db_async, user, email=NEW_ADDRESS)
+    assert answer.status_code == 200, answer.text
+    await _still_asked(async_client, db_async, user, secret)
+
+
+async def test_a_new_address_on_an_account_never_closed_keeps_it(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """Anybody who signed up by themselves has ``registration_pending``."""
+    user = await make_user(db_async)
+    secret = pyotp.random_base32()
+    user.registration_pending = True
+    user.email_verified_at = utc_now()
+    user.totp_secret = totp.encrypt_secret(secret)
+    user.totp_enabled = True
+    await db_async.commit()
+    answer, _ = await _change(async_client, db_async, user, email=NEW_ADDRESS)
+    assert answer.status_code == 200, answer.text
+    await _still_asked(async_client, db_async, user, secret)
+
+
+async def test_an_authenticator_on_an_address_never_proved_still_goes(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    """A stranger may have signed up with somebody else's address and set it."""
+    user = await make_user(db_async)
+    user.registration_pending = True
+    user.totp_secret = totp.encrypt_secret(pyotp.random_base32())
+    user.totp_enabled = True
+    await db_async.commit()
+    answer, _ = await _change(async_client, db_async, user, email=NEW_ADDRESS)
+    assert answer.status_code == 200, answer.text
+    assert (await _code_sign_in(async_client, NEW_ADDRESS)).status_code == 200
+    await db_async.refresh(user)
+    assert not user.totp_enabled

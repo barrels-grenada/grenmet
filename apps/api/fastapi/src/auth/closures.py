@@ -28,7 +28,6 @@ from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email_layout as layout
-from src.audit.models import AuditEntry
 from src.auth import account_notices, closure_emails, service, usernames
 from src.auth.account_security import record_security
 from src.auth.closure_models import AccountClosure
@@ -53,9 +52,6 @@ WIPED: Final = "wiped"
 #: The reminder goes out this long before the wipe.
 REMINDER_BEFORE = timedelta(days=3)
 REMINDER_PREFIX = "account-closure-reminder:"
-
-#: Audited when an administrator restores and leaves the authenticator on.
-AUTHENTICATOR_KEPT: Final = "totp_kept"
 
 
 class ClosedAccountError(AppException):
@@ -261,13 +257,10 @@ async def restore(
     addresses = [user.email]
     if new_email is not None and new_email.lower() != user.email.lower():
         addresses.append(new_email)
-    if user.totp_enabled and actor_id is not None:
-        if remove_authenticator:
-            await _remove_authenticator(
-                session, user, actor_id=actor_id, addresses=addresses
-            )
-        elif user.email_verified_at is not None:
-            await record_security(session, user, AUTHENTICATOR_KEPT, actor_id=actor_id)
+    if remove_authenticator and user.totp_enabled and actor_id is not None:
+        await _remove_authenticator(
+            session, user, actor_id=actor_id, addresses=addresses
+        )
     steps = account_closure_steps()
     for domain, state in closure.paused.items():
         if domain in steps:
@@ -290,22 +283,6 @@ async def restore(
             session, user, closure, closure_emails.restored(), "restored", address
         )
     return closure
-
-
-async def authenticator_was_kept(session: AsyncSession, user: User) -> bool:
-    """An administrator restored this account and left its authenticator on. The address
-    may be a new one by then, and the first code sent there must not clear what
-    protects the account (``app_service._retire_unverified_password``)."""
-    found = await session.scalar(
-        select(AuditEntry.id)
-        .where(
-            AuditEntry.record_type == "account_security",
-            AuditEntry.record_id == str(user.id),
-            AuditEntry.action == AUTHENTICATOR_KEPT,
-        )
-        .limit(1)
-    )
-    return found is not None
 
 
 async def lock_pending(

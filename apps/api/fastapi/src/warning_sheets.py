@@ -54,6 +54,15 @@ class WarningPart:
 
 
 @dataclass(frozen=True)
+class Issuer:
+    """The service that wrote a warning which was only passed on here."""
+
+    name: str
+    contact: str = ""
+    web: str = ""
+
+
+@dataclass(frozen=True)
 class PublishedWarning:
     identifier: str
     sent: datetime
@@ -63,6 +72,8 @@ class PublishedWarning:
     # Why a warning was cancelled.
     reason: str = ""
     parts: tuple[WarningPart, ...] = field(default_factory=tuple)
+    # Only for an imported warning; ours carries our own name and contacts.
+    issuer: Issuer | None = None
 
 
 Draw = Callable[[PublishedWarning], bytes]

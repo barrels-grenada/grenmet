@@ -128,6 +128,45 @@ async def cancelled_warning(session: AsyncSession, alert: CapAlert) -> CapAlert 
     return warning
 
 
+async def cancelled_warnings(session: AsyncSession, alert: CapAlert) -> list[CapAlert]:
+    """Every warning that a Cancel ended, as ``cancelled_warning`` reads one.
+
+    A Cancel also refers to the earlier messages of its warning. One that another of
+    them had replaced was over before, so it is left out.
+    """
+    if alert.msg_type != CapMessageType.CANCEL:
+        return []
+    order = list(
+        await session.scalars(
+            select(CapReference.identifier)
+            .where(CapReference.alert_id == alert.id)
+            .order_by(CapReference.sequence)
+        )
+    )
+    found = await session.scalars(
+        select(CapAlert).where(
+            CapAlert.identifier.in_(order),
+            CapAlert.sender == alert.sender,
+            CapAlert.scope == CapScope.PUBLIC,
+            CapAlert.status == alert.status,
+            CapAlert.lifecycle_state.in_(EVER_PUBLISHED_STATES),
+        )
+    )
+    warnings = {warning.identifier: warning for warning in found}
+    # Only an Update replaces; a plain Alert can carry references that nobody checked.
+    updates = [w.id for w in warnings.values() if w.msg_type == CapMessageType.UPDATE]
+    replaced = set(
+        await session.scalars(
+            select(CapReference.identifier).where(CapReference.alert_id.in_(updates))
+        )
+    )
+    return [
+        warnings[identifier]
+        for identifier in dict.fromkeys(order)
+        if identifier in warnings and identifier not in replaced
+    ]
+
+
 def _advice(alert: CapAlert, info: CapInfo, now: datetime, *, ended: bool) -> str:
     """An email can go out late, so advice that is over is told as past: by its time, or
     because the desk ended the message. A Cancel gives no other times, so its advice

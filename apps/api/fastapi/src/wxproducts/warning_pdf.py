@@ -5,6 +5,7 @@ through `src/warning_sheets.py` and keeps a plain PDF for when this drawing fail
 """
 
 import math
+import textwrap
 from datetime import datetime
 from typing import Any
 
@@ -30,6 +31,8 @@ SYMBOLS = (
     (("heat",), "thermometer-sun"),
     (("dust", "haze", "smoke", "ash"), "haze"),
 )
+# Messages between systems, which warn of nothing.
+TRAFFIC = {"Ack": "Acknowledgement", "Error": "Error report"}
 PRACTICE = {
     "Test": "Test, not a real warning",
     "Exercise": "Exercise, not a real warning",
@@ -58,6 +61,14 @@ def _period(part: WarningPart) -> str:
     return f"From {period_end(starts, starting=True)} {until}"
 
 
+def _one_way(ring: Ring) -> Ring:
+    """The ring counterclockwise. Two rings that turn in opposite directions would
+    cancel each other out where they overlap, and leave a hole in the shaded area."""
+    following = ring[1:] + ring[:1]
+    turn = sum(x * v - u * y for (x, y), (u, v) in zip(ring, following, strict=True))
+    return ring if turn >= 0 else ring[::-1]
+
+
 def _path(rings: list[Ring], area: WarningMap) -> str:
     # Degrees of longitude are shorter than those of latitude here.
     narrow = math.cos(math.radians((area.south + area.north) / 2))
@@ -69,7 +80,7 @@ def _path(rings: list[Ring], area: WarningMap) -> str:
         + "L".join(
             f"{left + (lon - area.west) * narrow * scale:.2f} "
             f"{top + (area.north - lat) * scale:.2f}"
-            for lon, lat in ring
+            for lon, lat in _one_way(ring)
         )
         + "Z"
         for ring in rings
@@ -101,6 +112,7 @@ def _part(warning: PublishedWarning, part: WarningPart) -> dict[str, Any]:
     level = part.colour if part.colour in LEVELS else ""
     plain = cancelled or part.all_clear
     item: dict[str, Any] = {
+        "number": 1,
         "title": part.event,
         "product": part.product,
         "colour": level,
@@ -117,12 +129,16 @@ def _part(warning: PublishedWarning, part: WarningPart) -> dict[str, Any]:
         item["card"] = f"{warning.status}: {item['card']}"
     if plain:
         item |= {"colour": "", "likelihood": "", "impact": ""}
+    issuer = warning.issuer
     facts = [
+        ("Issued by", issuer.name if issuer else ""),
         ("Where", "; ".join(part.areas) or "Not given"),
         ("Was valid" if cancelled else "Period", _period(part)),
         ("Severity", "" if plain else part.severity),
         ("Urgency", "" if plain else part.urgency),
         ("Certainty", "" if plain else part.certainty),
+        ("Contact", issuer.contact if issuer else ""),
+        ("Website", issuer.web if issuer else ""),
     ]
     headline = part.headline.strip()
     description = part.description.strip()
@@ -136,12 +152,14 @@ def _part(warning: PublishedWarning, part: WarningPart) -> dict[str, Any]:
         "facts": [(label, value) for label, value in facts if value],
         "long": len(text) > LONG_ADVICE,
         "map": _map(part, item["colour"]),
-        "matrix": None if plain else forecast_pdf._matrix([{"number": 1} | item]),
+        "matrix": None if plain else forecast_pdf._matrix([item]),
         "language": part.language,
     }
 
 
 def _title(warning: PublishedWarning) -> str:
+    if warning.message in TRAFFIC:
+        return TRAFFIC[warning.message]
     products = {part.product for part in warning.parts if not part.all_clear}
     word = products.pop() if len(products) == 1 else "Warning"
     word = word if word in ("Outlook", "Watch", "Warning", "Advisory") else "Warning"
@@ -177,6 +195,17 @@ def warning_context(warning: PublishedWarning) -> dict[str, Any]:
     )
     message = {"Update": "Update of an earlier warning", "Cancel": "Cancellation"}
     contact = forecast_pdf.CONTACT
+    issuer = warning.issuer
+    # Questions about a warning of another service go to that service.
+    reach = (
+        ()
+        if issuer
+        else (
+            ("Telephone", contact["Phone"]),
+            ("Email", contact["Email"]),
+            ("Website", contact["Website"]),
+        )
+    )
     count = max(len(warning.parts), 1)
     return {
         "page": "warning.html.j2",
@@ -197,12 +226,12 @@ def warning_context(warning: PublishedWarning) -> dict[str, Any]:
         "cancelled": cancelled,
         "foot_facts": [
             ("Reference", warning.identifier),
-            ("Message", message.get(warning.message, "New warning")),
+            ("Message", (message | TRAFFIC).get(warning.message, "New warning")),
             ("Next update", "As required"),
-            ("Telephone", contact["Phone"]),
-            ("Email", contact["Email"]),
-            ("Website", contact["Website"]),
+            *reach,
         ],
+        # The band has room for about this much of a name; "Details" has all of it.
+        "issuer": textwrap.shorten(issuer.name, 90, placeholder="…") if issuer else "",
         "contact": contact,
     }
 

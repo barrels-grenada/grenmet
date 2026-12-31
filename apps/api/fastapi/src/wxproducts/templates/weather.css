@@ -34,6 +34,8 @@ h1 { font-size: 26pt; line-height: 1.1; letter-spacing: 0.5pt; white-space: nowr
 h1.small { font-size: 21pt; }
 header p { margin-top: 0.8mm; font-size: 10.5pt; font-weight: 600; }
 header .status { display: inline-block; padding: 0.3mm 2.4mm; background: var(--gm-surface-page); color: var(--gm-navy); font-size: 8.5pt; font-weight: 700; }
+header .issuer { max-width: 80mm; font: 700 15pt/1.2 Cabin; overflow-wrap: anywhere; }
+header .long-name { font-size: 11pt; }
 .when { display: table; width: 100%; background: var(--gm-surface-muted); border-bottom: 0.3mm solid var(--sheet-line); }
 .when div { display: table-cell; width: 75mm; padding: 2.2mm 2mm 2.4mm 8mm; }
 .when div + div { width: auto; padding-left: 5mm; border-left: 0.3mm solid var(--sheet-line); }
@@ -42,7 +44,11 @@ header .status { display: inline-block; padding: 0.3mm 2.4mm; background: var(--
 .foot { position: running(foot); height: 40mm; }
 .foot-facts { display: flex; flex-wrap: wrap; height: 25mm; margin: 0 8mm; padding-top: 2.2mm; border-top: 0.5mm solid var(--gm-navy); }
 .foot-facts div { width: 33.33%; height: 10.6mm; padding-right: 3mm; }
-.foot-facts b { font-weight: 600; }
+.foot-facts b { display: block; font-weight: 600; }
+/* A web address or an identifier has no space to break at. */
+.foot-facts b, .foot-bar span, .facts td, .text { overflow-wrap: anywhere; }
+.foot-facts .long-value { font-size: 7pt; line-height: 1.2; }
+.foot-bar span + span { max-width: 90mm; text-align: right; }
 .foot-bar { display: flex; justify-content: space-between; height: 15mm; padding: 2mm 8mm; background: var(--gm-navy); color: var(--gm-text-inverse); font-size: 8pt; }
 .page::after { content: counter(page) " of " counter(pages); }
 

@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <title>{{ title }}, issued {{ issued }}</title>
-  <meta name="author" content="Grenada Meteorological Service">
+  <meta name="author" content="{{ issuer or "Grenada Meteorological Service" }}">
   <meta name="description" content="{{ title }}{% if subtitle %} for {{ subtitle }}{% endif %}. Valid {{ valid }}.">
 </head>
 <body>
@@ -13,14 +13,18 @@
   <div class="foot">
     <div class="foot-facts">
       {% for label, value in foot_facts or (("Reference", product_code), ("Forecaster", forecaster or "—"), ("Next update", next_update or "As required"), ("Telephone", contact.Phone), ("Email", contact.Email), ("Website", contact.Website)) %}
-      <div><span class="label">{{ label }}</span><b>{{ value }}</b></div>
+      <div><span class="label">{{ label }}</span><b{% if value | length > 60 %} class="long-value"{% endif %}>{{ value }}</b></div>
       {% endfor %}
     </div>
-    <div class="foot-bar"><span>Grenada Meteorological Service, Maurice Bishop International Airport</span><span>{{ revision }} · <span class="page">Page </span></span></div>
+    <div class="foot-bar"><span>{% if issuer %}Republished by the {% endif %}Grenada Meteorological Service, Maurice Bishop International Airport</span><span>{{ revision }} · <span class="page">Page </span></span></div>
   </div>
 
   <header>
+    {% if issuer %}
+    <p class="issuer{% if issuer | length > 45 %} long-name{% endif %}">{{ issuer }}</p>
+    {% else %}
     <img src="assets/logo-primary-white.png" alt="Grenada Meteorological Service">
+    {% endif %}
     <div>
       <h1{% if title | length > long_title %} class="small"{% endif %}>{{ title }}</h1>
       {% if subtitle %}<p>{{ subtitle }}</p>{% endif %}

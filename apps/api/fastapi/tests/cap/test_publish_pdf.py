@@ -130,3 +130,94 @@ async def test_a_note_on_a_warning_in_force_is_not_printed(
     await db_async.commit()
     await publish(db_async, alert)
     assert printed[0].reason == ""
+
+
+async def cancel_of(session: AsyncSession, *alerts: CapAlert) -> CapAlert:
+    cancel = CapAlert(
+        identifier=f"urn:oid:test.{uuid.uuid4()}",
+        sender=alerts[0].sender,
+        status=CapStatus.ACTUAL,
+        scope=CapScope.PUBLIC,
+        msg_type=CapMessageType.CANCEL,
+        lifecycle_state=CapLifecycleState.PUBLISHED,
+        created_by_user_id=alerts[0].created_by_user_id,
+    )
+    session.add(cancel)
+    await session.flush()
+    refer(session, cancel, *alerts)
+    await session.commit()
+    return cancel
+
+
+def refer(session: AsyncSession, message: CapAlert, *alerts: CapAlert) -> None:
+    for sequence, alert in enumerate(alerts):
+        session.add(
+            CapReference(
+                alert_id=message.id,
+                sender=alert.sender,
+                identifier=alert.identifier,
+                sent=alert.sent,
+                sequence=sequence,
+            )
+        )
+
+
+async def rename(session: AsyncSession, alert: CapAlert, event: str) -> None:
+    info = await session.scalar(select(CapInfo).where(CapInfo.alert_id == alert.id))
+    assert info is not None
+    info.event = event
+
+
+async def test_a_cancel_without_a_text_names_every_warning_it_ended(
+    db_async: AsyncSession, printed: list[PublishedWarning]
+) -> None:
+    rain = await _add_published_alert(db_async)
+    seas = await _add_published_alert(db_async)
+    await rename(db_async, seas, "Rough seas")
+    await publish(db_async, await cancel_of(db_async, rain, seas))
+    parts = printed[0].parts
+    assert sorted(part.event for part in parts) == ["Heavy rain", "Rough seas"]
+    assert all(part.areas == ("Grenada",) for part in parts)
+
+
+@pytest.mark.parametrize("newest_first", [True, False])
+async def test_a_cancel_leaves_out_what_an_update_had_replaced(
+    db_async: AsyncSession, printed: list[PublishedWarning], newest_first: bool
+) -> None:
+    first = await _add_published_alert(db_async)
+    update = await _add_published_alert(db_async)
+    update.msg_type = CapMessageType.UPDATE
+    await rename(db_async, update, "Flood")
+    refer(db_async, update, first)
+    order = (update, first) if newest_first else (first, update)
+    await publish(db_async, await cancel_of(db_async, *order))
+    assert [part.event for part in printed[0].parts] == ["Flood"]
+
+
+async def test_an_imported_warning_keeps_its_sender(
+    db_async: AsyncSession, printed: list[PublishedWarning]
+) -> None:
+    alert = await _add_published_alert(db_async)
+    alert.import_source = "feed"
+    info = await db_async.scalar(select(CapInfo).where(CapInfo.alert_id == alert.id))
+    assert info is not None
+    info.contact = "+1 868 555 0100"
+    await db_async.commit()
+    await publish(db_async, alert)
+    issuer = printed[0].issuer
+    assert issuer is not None
+    # Without a name, the address the message was sent from.
+    assert (issuer.name, issuer.contact) == (alert.sender, "+1 868 555 0100")
+
+    info.sender_name = "Another Met Service"
+    await db_async.commit()
+    await publish(db_async, alert)
+    assert printed[1].issuer is not None
+    assert printed[1].issuer.name == "Another Met Service"
+
+
+async def test_our_own_warning_has_no_other_issuer(
+    db_async: AsyncSession, printed: list[PublishedWarning]
+) -> None:
+    await publish(db_async, await _add_published_alert(db_async))
+    assert printed[0].issuer is None

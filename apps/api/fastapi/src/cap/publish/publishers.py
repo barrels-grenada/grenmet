@@ -51,7 +51,7 @@ from src.cap.models import (
 )
 from src.cap.pdf import render_warning_pdf
 from src.cap.picture import Part, Standing
-from src.cap.publish.content import cancelled_warning
+from src.cap.publish.content import cancelled_warning, cancelled_warnings
 from src.cap.publish.in_force import stop_if_withdrawn
 from src.cap.publish.pictures import state_of
 from src.db_io import end_transaction
@@ -59,7 +59,7 @@ from src.storage.service import StorageNotConfiguredError, storage_service
 from src.utils import secret_box
 from src.utils.datetime import utc_now
 from src.utils.signing import sign_body, sign_timestamped_event
-from src.warning_sheets import PublishedWarning, WarningPart
+from src.warning_sheets import Issuer, PublishedWarning, WarningPart
 from src.webhooks_out import pinned_post
 from src.webhooks_out.ssrf import UnsafeTargetError, check_url
 
@@ -486,6 +486,17 @@ def _pdf_part(info: CapInfo, block: InfoBlock, *, advice: bool) -> WarningPart:
     )
 
 
+def _issuer(alert: CapAlert, infos: list[CapInfo]) -> Issuer | None:
+    """Who wrote an imported warning; None for our own."""
+    if alert.import_source is None:
+        return None
+    return Issuer(
+        name=next((i.sender_name for i in infos if i.sender_name), alert.sender),
+        contact=next((i.contact for i in infos if i.contact), ""),
+        web=next((i.web for i in infos if i.web), ""),
+    )
+
+
 async def publish_pdf(
     *, session: AsyncSession, job: CapJobEvent, http_client: httpx.AsyncClient
 ) -> dict[str, Any]:
@@ -496,13 +507,15 @@ async def publish_pdf(
 
     cancelled = alert.msg_type == CapMessageType.CANCEL
     infos = await _infos_in_order(session, alert_id)
-    source = None if infos else await cancelled_warning(session, alert)
-    if source is not None:
+    sources = [] if infos else await cancelled_warnings(session, alert)
+    for source in sources:
         # A Cancel without a text tells what it ended, never the advice.
-        infos = await _infos_in_order(session, source.id)
-    areas = await _alert_areas(
-        session=session, alert_id=source.id if source else alert_id
-    )
+        infos += await _infos_in_order(session, source.id)
+    areas = [
+        area
+        for one in [source.id for source in sources] or [alert_id]
+        for area in await _alert_areas(session=session, alert_id=one)
+    ]
     # The strongest part is on the first page.
     infos = strongest_first(infos)
     blocks = map_blocks(infos, areas)
@@ -513,9 +526,10 @@ async def publish_pdf(
         message=alert.msg_type.value,
         reason=(alert.note or "") if cancelled else "",
         parts=tuple(
-            _pdf_part(info, block, advice=source is None)
+            _pdf_part(info, block, advice=not sources)
             for info, block in zip(infos, blocks, strict=True)
         ),
+        issuer=_issuer(alert, infos),
     )
 
     # Everything read is in hand: end the transaction before the drawing and the

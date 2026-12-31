@@ -11,9 +11,9 @@ from src.cap.levels import level_parameters, matrix_place
 from src.cap.pdf import render_warning_pdf
 from src.cap.schemas import CapNameValue
 from src.hazard_library.levels import GmsColour, GmsProduct
-from src.warning_sheets import PublishedWarning, WarningPart
+from src.warning_sheets import Issuer, PublishedWarning, WarningMap, WarningPart
 from src.wxproducts import forecast_pdf, warning_source
-from src.wxproducts.warning_pdf import warning_context
+from src.wxproducts.warning_pdf import _path, warning_context
 
 
 @pytest.fixture(autouse=True)
@@ -254,3 +254,83 @@ def test_what_was_rated_on_the_alert_counts_first() -> None:
         *level_parameters(GmsProduct.WARNING, GmsColour.YELLOW),
     ]
     assert matrix_place(rated, "Likely", "Moderate") == ("High", "Minor")
+
+
+def test_the_legend_never_shows_a_tick_that_is_not_on_the_matrix() -> None:
+    # Rated by hand on the source alert: this square is red, the warning orange.
+    rated = replace(RAIN, likelihood="High", impact="Severe")
+    warning = replace(WARNING, parts=(rated,))
+    (part,) = warning_context(warning)["parts"]
+    assert not any(square["marks"] for row in part["matrix"] for square in row)
+    assert part["alert"]["unmarked"] == "another colour"
+    text, _ = drawn(warning)
+    assert "No square is marked: the alert has another colour" in text
+
+
+def test_areas_drawn_in_opposite_directions_are_shaded_where_they_overlap() -> None:
+    def turn(points: str) -> float:
+        corners = [tuple(map(float, point.split())) for point in points.split("L")]
+        pairs = zip(corners, corners[1:] + corners[:1], strict=True)
+        return sum(x * v - u * y for (x, y), (u, v) in pairs)
+
+    ring = [(-61.8, 12.0), (-61.6, 12.0), (-61.6, 12.2), (-61.8, 12.2)]
+    other = [(lon + 0.1, lat) for lon, lat in reversed(ring)]
+    area = WarningMap([], [ring, other], -62, 11.9, -61.3, 12.5, "")
+    first, second = (
+        turn(points.rstrip("Z")) for points in _path(area.areas, area).split("M")[1:]
+    )
+    # One direction for all: where two of them meet, the winding never cancels out.
+    assert first * second > 0
+
+
+def test_a_warning_of_another_service_carries_its_name_and_contacts() -> None:
+    issuer = Issuer(
+        name="Trinidad and Tobago Meteorological Service",
+        contact="+1 868 555 0100",
+        web="https://met.example.org/" + "warning/" * 25,
+    )
+    text, _ = drawn(replace(WARNING, issuer=issuer))
+    assert "Trinidad and Tobago Meteorological Service" in text
+    assert "+1 868 555 0100" in text
+    assert forecast_pdf.CONTACT["Phone"] not in text
+    assert forecast_pdf.CONTACT["Email"] not in text
+    assert "Republished by the Grenada Meteorological Service" in text
+    own, _ = drawn(WARNING)
+    assert forecast_pdf.CONTACT["Phone"] in own
+    assert "Republished" not in own
+
+
+def test_a_long_address_stays_in_its_column() -> None:
+    address = "https://weather.example.org/" + "a" * 300
+    document = forecast_pdf._render_weather_sheet(
+        warning_context(
+            replace(
+                WARNING,
+                identifier="urn:oid:" + "2.49.0.1.308." * 9,
+                parts=(replace(RAIN, description=address, areas=(address,)),),
+            )
+        )
+    )
+    # 8 mm of the paper stay free on the right, in CSS pixels.
+    edge = (210 - 8) * 96 / 25.4
+    boxes = [
+        box
+        for page in document.pages
+        for box in page._page_box.descendants()
+        if type(box).__name__ == "TextBox"
+    ]
+    assert max(box.position_x + box.width for box in boxes) <= edge + 1
+    column = [box for box in boxes if "aaaa" in box.text]
+    middle = 105 * 96 / 25.4
+    assert column
+    assert all(box.position_x + box.width <= middle for box in column)
+
+
+@pytest.mark.parametrize(
+    ("message", "word"), [("Ack", "Acknowledgement"), ("Error", "Error report")]
+)
+def test_traffic_between_systems_is_not_called_a_warning(message, word) -> None:
+    text, _ = drawn(replace(WARNING, message=message, parts=()))
+    assert word in text
+    assert "New warning" not in text
+    assert "WEATHER WARNING" not in text.upper()

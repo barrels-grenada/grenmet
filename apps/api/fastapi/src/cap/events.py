@@ -11,14 +11,14 @@ identity, wording and validity only, no names of people.
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src import integration_events, warning_sheets
+from src import integration_events
 from src.models import BaseModel, UtcDateTime
 from src.utils.datetime import utc_now
 
-from .common import _as_naive
-from .leading import is_all_clear, other_parts, part_to_tell, part_withdrawn
-from .models import CapMessageType, CapScope, CapStatus
-from .schemas import CapAlertPublic
+from .leading import other_parts, part_to_tell
+from .models import CapAlert, CapInfo, CapMessageType, CapScope, CapStatus
+from .publish.content import joined_headlines, withdrawn_by
+from .schemas import CapAlertPublic, CapInfoPublic
 
 PUBLISHER = "cap"
 ALERT_ISSUED = f"{PUBLISHER}.alert_issued"
@@ -67,14 +67,21 @@ async def publish_alert_step(
     ):
         return False
     name, key = step
-    infos, at = alert.info, utc_now()
-    source = part_to_tell(infos, at)
-    if source is None and about is not None:
-        infos, at = about.info, _as_naive(about.expired_at or alert.sent)
-        source = part_withdrawn(infos, at)
+    at = utc_now()
+    own = part_to_tell(alert.info, at)
+    more = bool(other_parts(alert.info, own, at))
+    source: CapInfo | CapInfoPublic | None = own
     headline = source.headline if source else None
-    if not alert.info and source and is_all_clear(source):
-        headline = warning_sheets.withdrawn_headline(source.event)
+    if not alert.info and alert.msg_type == CapMessageType.CANCEL:
+        original = await session.get(CapAlert, about.id) if about else None
+        ended = await withdrawn_by(session, alert, about=original)
+        if ended:
+            first = ended[0]
+            source = first.info
+            headline = joined_headlines(ended)
+            more = len(ended) > 1 or bool(
+                other_parts(first.infos, first.info, first.at)
+            )
     area = source.areas[0].area_desc if source and source.areas else None
     reference = (
         alert.references[0].identifier
@@ -95,7 +102,7 @@ async def publish_alert_step(
             area_desc=area,
             effective=source.effective if source else None,
             expires=source.expires if source else None,
-            has_other_parts=bool(other_parts(infos, source, at)),
+            has_other_parts=more,
             note=alert.note,
         ),
         key=f"{alert.id}:{key}",

@@ -47,13 +47,15 @@ from src.cap.models import (
     CapJobEvent,
     CapJobStatus,
     CapMessageType,
+    CapReference,
     CapSettings,
     CapWebhook,
 )
 from src.cap.pdf import render_warning_pdf
 from src.cap.picture import Part, Standing
 from src.cap.publish.content import (
-    cancelled_warnings,
+    Withdrawn,
+    infos_of,
     joined_headlines,
     withdrawal,
     withdrawn_by,
@@ -415,14 +417,16 @@ async def _resolve_alert(*, session: AsyncSession, job: CapJobEvent) -> CapAlert
     return alert
 
 
-async def _alert_areas(*, session: AsyncSession, alert_id: uuid.UUID) -> list[CapArea]:
-    result = await session.execute(
-        select(CapArea)
-        .join(CapInfo, CapArea.info_id == CapInfo.id)
-        .where(CapInfo.alert_id == alert_id)
-        .order_by(CapArea.sequence)
+def _borrowed_parts(ended: list[Withdrawn]) -> list[CapInfo]:
+    # Mixed references have two headlines but only one set of parts.
+    groups = {one.warning.id: one.infos for one in ended}
+    return [part for parts in groups.values() for part in parts]
+
+
+def _areas(infos: list[CapInfo]) -> list[CapArea]:
+    return sorted(
+        (area for info in infos for area in info.areas), key=lambda area: area.sequence
     )
-    return list(result.scalars().all())
 
 
 def map_blocks(infos: list[CapInfo], areas: list[CapArea]) -> list[InfoBlock]:
@@ -452,13 +456,6 @@ def map_blocks(infos: list[CapInfo], areas: list[CapArea]) -> list[InfoBlock]:
         )
         for info in infos
     ]
-
-
-async def _infos_in_order(session: AsyncSession, alert_id: uuid.UUID) -> list[CapInfo]:
-    found = await session.scalars(
-        select(CapInfo).where(CapInfo.alert_id == alert_id).order_by(CapInfo.sequence)
-    )
-    return list(found.all())
 
 
 def _aware(moment: datetime) -> datetime:
@@ -526,26 +523,18 @@ async def publish_pdf(
     """Render the alert to a PDF and store it in object storage."""
     _ = http_client
     alert = await _resolve_alert(session=session, job=job)
-    alert_id = alert.id
-
-    infos = await _infos_in_order(session, alert_id)
-    sources = [] if infos else await cancelled_warnings(session, alert)
+    infos = await infos_of(session, alert.id)
     withdrawn = await withdrawn_by(session, alert)
     ended = withdrawn if infos else []
-    for source in sources:
-        # A Cancel without a text tells what it ended, never the advice.
-        infos += await _infos_in_order(session, source.id)
-    areas = [
-        area
-        for one in [source.id for source in sources] or [alert_id]
-        for area in await _alert_areas(session=session, alert_id=one)
-    ]
+    sources = [] if infos else [one.warning for one in withdrawn]
+    if sources:
+        infos = _borrowed_parts(withdrawn)
     # The desk's Cancel is not marked imported itself; what it ended is.
     imported = sources and all(source.import_source for source in sources)
     origin = sources[0] if imported else alert
     # The strongest part is on the first page.
     infos = strongest_first(infos)
-    blocks = map_blocks(infos, areas)
+    blocks = map_blocks(infos, _areas(infos))
     label = withdrawal(withdrawn)
     warning = PublishedWarning(
         identifier=alert.identifier,
@@ -597,31 +586,38 @@ _PICTURED = frozenset(
 
 
 async def _picture_source(
-    *, session: AsyncSession, alert: CapAlert
-) -> tuple[list[CapInfo], list[CapArea], str | None]:
-    """The blocks to draw; a Cancel without any borrows those of what it ended."""
-
-    async def blocks(alert_id: uuid.UUID) -> list[CapInfo]:
-        result = await session.scalars(
-            select(CapInfo)
-            .where(CapInfo.alert_id == alert_id)
-            .order_by(CapInfo.sequence)
+    session: AsyncSession, alert: CapAlert, standing: Standing
+) -> tuple[list[CapInfo], str | None, str]:
+    """Read the parts again if a Cancel arrived while the picture was drawn."""
+    if standing == "cancelled" and alert.msg_type != CapMessageType.CANCEL:
+        cancel = await session.scalar(
+            select(CapAlert)
+            .join(CapReference, CapReference.alert_id == CapAlert.id)
+            .where(
+                CapReference.identifier == alert.identifier,
+                CapAlert.msg_type == CapMessageType.CANCEL,
+                CapAlert.status == alert.status,
+                CapAlert.scope == alert.scope,
+                CapAlert.published_at.is_not(None),
+            )
+            .order_by(CapAlert.sent)
         )
-        return list(result.all())
-
-    infos = await blocks(alert.id)
+        if cancel:
+            ended = await withdrawn_by(session, cancel)
+            parts = [
+                part for part in _borrowed_parts(ended) if part.alert_id == alert.id
+            ]
+            if parts:
+                return parts, None, ""
+            if ended:
+                return _borrowed_parts(ended), None, joined_headlines(ended)
+    infos = await infos_of(session, alert.id)
+    if alert.msg_type != CapMessageType.CANCEL:
+        return infos, None, ""
+    ended = await withdrawn_by(session, alert)
     if infos:
-        own_label = (
-            withdrawal(await withdrawn_by(session, alert))
-            if alert.msg_type == CapMessageType.CANCEL
-            else None
-        )
-        return infos, await _alert_areas(session=session, alert_id=alert.id), own_label
-    areas: list[CapArea] = []
-    for warning in await cancelled_warnings(session, alert):
-        infos += await blocks(warning.id)
-        areas += await _alert_areas(session=session, alert_id=warning.id)
-    return infos, areas, None
+        return infos, withdrawal(ended), ""
+    return _borrowed_parts(ended), None, joined_headlines(ended)
 
 
 async def _not_drawn(
@@ -649,7 +645,6 @@ async def _draw_and_store(
     job: CapJobEvent,
     alert: CapAlert,
     kind: attachments.AttachmentKind,
-    draw: Callable[[Standing, datetime], bytes | None],
 ) -> dict[str, Any]:
     """Draw a picture from what has happened to the warning, and keep it."""
     key = f"cap/{alert.identifier}-{kind}.png"
@@ -657,10 +652,15 @@ async def _draw_and_store(
     stands, shown = await state_of(session=session, alert=alert, now=now)
     size = 0
     for _attempt in range(2):
+        infos, own_label, together = await _picture_source(session, alert, stands)
+        if not infos and kind == "social":
+            return {"skipped": True, "reason": "no info block", "kind": job.kind}
         # What was read is in hand; no transaction while drawing and storing (#2842).
         # The check at the end of the round reads again, in a new one.
         await end_transaction(session)
-        png = await run_in_threadpool(draw, stands, now)
+        png = await run_in_threadpool(
+            _draw_picture, alert, kind, infos, own_label, together, stands, now
+        )
         if png is None:
             return await _not_drawn(session=session, job=job, reason="no area")
         try:
@@ -685,26 +685,26 @@ async def _draw_and_store(
     }
 
 
-async def publish_social_image(
-    *, session: AsyncSession, job: CapJobEvent, http_client: httpx.AsyncClient
-) -> dict[str, Any]:
-    """Render a severity-coloured social card (Pillow) and store it."""
-    _ = http_client
-    alert = await _resolve_alert(session=session, job=job)
-    if alert.msg_type not in _PICTURED:
-        return {"skipped": True, "reason": "no picture for this message type"}
-    infos, areas, own_label = await _picture_source(session=session, alert=alert)
-    if not infos:
-        # The card is decoration built from the info blocks; with none there is
-        # nothing to draw, so skip rather than retry and report a failure.
-        return {"skipped": True, "reason": "no info block", "kind": job.kind}
-    # The card has room for one headline, so it is that of all the warnings together.
-    ended = (
-        await withdrawn_by(session, alert)
-        if len({info.alert_id for info in infos}) > 1
-        else []
-    )
-    together = joined_headlines(ended)
+def _draw_picture(
+    alert: CapAlert,
+    kind: attachments.AttachmentKind,
+    infos: list[CapInfo],
+    own_label: str | None,
+    together: str,
+    stands: Standing,
+    now: datetime,
+) -> bytes | None:
+    areas = _areas(infos)
+    if kind == "map":
+        return render_area_map(
+            identifier=alert.identifier,
+            sent=alert.sent,
+            message_type=alert.msg_type.value,
+            blocks=map_blocks(infos, areas),
+            standing=stands,
+            own_label=own_label,
+            now=now,
+        )
     names: dict[uuid.UUID, list[str]] = {}
     for area in areas:
         names.setdefault(area.info_id, []).append(area.area_desc)
@@ -720,19 +720,25 @@ async def publish_social_image(
         for info in infos
     ]
 
-    def draw(stands: Standing, now: datetime) -> bytes:
-        return render_social_image(
-            identifier=alert.identifier,
-            message_type=alert.msg_type.value,
-            parts=parts,
-            standing=stands,
-            own_label=own_label,
-            now=now,
-        )
-
-    return await _draw_and_store(
-        session=session, job=job, alert=alert, kind="social", draw=draw
+    return render_social_image(
+        identifier=alert.identifier,
+        message_type=alert.msg_type.value,
+        parts=parts,
+        standing=stands,
+        own_label=own_label,
+        now=now,
     )
+
+
+async def publish_social_image(
+    *, session: AsyncSession, job: CapJobEvent, http_client: httpx.AsyncClient
+) -> dict[str, Any]:
+    """Render a severity-coloured social card (Pillow) and store it."""
+    _ = http_client
+    alert = await _resolve_alert(session=session, job=job)
+    if alert.msg_type not in _PICTURED:
+        return {"skipped": True, "reason": "no picture for this message type"}
+    return await _draw_and_store(session=session, job=job, alert=alert, kind="social")
 
 
 async def publish_static_map(
@@ -743,20 +749,4 @@ async def publish_static_map(
     alert = await _resolve_alert(session=session, job=job)
     if alert.msg_type not in _PICTURED:
         return {"skipped": True, "reason": "no picture for this message type"}
-    infos, areas, own_label = await _picture_source(session=session, alert=alert)
-    blocks = map_blocks(infos, areas)
-
-    def draw(stands: Standing, now: datetime) -> bytes | None:
-        return render_area_map(
-            identifier=alert.identifier,
-            sent=alert.sent,
-            message_type=alert.msg_type.value,
-            blocks=blocks,
-            standing=stands,
-            own_label=own_label,
-            now=now,
-        )
-
-    return await _draw_and_store(
-        session=session, job=job, alert=alert, kind="map", draw=draw
-    )
+    return await _draw_and_store(session=session, job=job, alert=alert, kind="map")

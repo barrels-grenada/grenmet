@@ -20,6 +20,7 @@ from src.cap.leading import (
     has_started,
     is_all_clear,
     note_on_other_parts,
+    other_parts,
     part_to_tell,
     part_withdrawn,
     strongest_first,
@@ -32,6 +33,7 @@ from src.cap.models import (
     CapReference,
     CapScope,
 )
+from src.cap.schemas import CapAlertPublic
 from src.cap.transitions import EVER_PUBLISHED_STATES
 from src.config import settings
 from src.subscriptions.constants import CAP_ALERTS_LIST_KEY
@@ -129,12 +131,15 @@ async def infos_of(session: AsyncSession, alert_id: uuid.UUID) -> list[CapInfo]:
     infos = await session.scalars(
         select(CapInfo)
         .where(CapInfo.alert_id == alert_id)
+        .order_by(CapInfo.sequence)
         .options(selectinload(CapInfo.areas))
     )
     return list(infos.all())
 
 
-async def cancelled_warning(session: AsyncSession, alert: CapAlert) -> CapAlert | None:
+async def cancelled_warning(
+    session: AsyncSession, alert: CapAlert | CapAlertPublic
+) -> CapAlert | None:
     """The warning that a Cancel ended (its first reference); None for other messages.
 
     A Cancel without a text may borrow that of its warning, so this answers only with a
@@ -163,7 +168,9 @@ async def cancelled_warning(session: AsyncSession, alert: CapAlert) -> CapAlert 
     return warning
 
 
-async def cancelled_warnings(session: AsyncSession, alert: CapAlert) -> list[CapAlert]:
+async def cancelled_warnings(
+    session: AsyncSession, alert: CapAlert | CapAlertPublic
+) -> list[CapAlert]:
     """Every warning that a Cancel ended, in the order it names them.
 
     A Cancel also refers to the earlier messages of its warning (#913). An Update had
@@ -189,21 +196,41 @@ async def cancelled_warnings(session: AsyncSession, alert: CapAlert) -> list[Cap
 
 
 async def withdrawn_by(
-    session: AsyncSession, alert: CapAlert, *, about: CapAlert | None = None
+    session: AsyncSession,
+    alert: CapAlert | CapAlertPublic,
+    *,
+    about: CapAlert | None = None,
 ) -> list[Withdrawn]:
     """What a Cancel without a text tells: every warning it ended, the strongest first."""
     told: dict[uuid.UUID, Withdrawn] = {}
     sources = [about] if about is not None else await cancelled_warnings(session, alert)
-    for warning in sources:
-        at = _as_naive(warning.expired_at or alert.sent)
-        infos = await infos_of(session, warning.id)
+    at = _as_naive(alert.sent)
+    groups = [(warning, await infos_of(session, warning.id)) for warning in sources]
+    # Decide across all references, once, at the time of the Cancel.
+    remaining = [
+        part for _, parts in groups for part in parts if not has_ended(part, at)
+    ]
+    warns = any(not is_all_clear(part) for part in remaining)
+    for warning, parts in groups:
+        infos = [
+            part
+            for part in parts
+            if not has_ended(part, at)
+            and (
+                not warns
+                or not is_all_clear(part)
+                or _as_naive(part.onset or part.effective or warning.sent) <= at
+            )
+        ]
+        # If everything was over, keep the original single headline per reference.
+        if not remaining and (fallback := part_withdrawn(parts, at)):
+            infos = [fallback]
         if info := part_withdrawn(infos, at):
             told[info.id] = Withdrawn(warning, infos, info, at)
-            # One reference can itself cover a warning and an All Clear.
             if not is_all_clear(info):
-                for part in infos:
-                    if is_all_clear(part) and not has_ended(part, at):
-                        told[part.id] = Withdrawn(warning, infos, part, at)
+                clears = [part for part in infos if is_all_clear(part)]
+                for part in other_parts(clears, None, at):
+                    told[part.id] = Withdrawn(warning, infos, part, at)
     return [told[info.id] for info in strongest_first(w.info for w in told.values())]
 
 
@@ -331,7 +358,14 @@ async def load_content(
         )
         if several
         else (),
-        ended_events=tuple(one.event for one in ended_here) if several else (),
+        ended_events=tuple(
+            f"{words.WITHDRAWN if is_all_clear(one.info) else 'Cancelled'}: {_area_names(one.info) or one.info.event}"
+            if label == words.MIXED
+            else one.event
+            for one in ended_here
+        )
+        if several
+        else (),
     )
 
 

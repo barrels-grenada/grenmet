@@ -16,7 +16,7 @@ export const ticketingAddMemberPathOrganisationIdSchema = z.string();
 
 /**
  * TicketingMemberAccess
- * One member of an organisation and what they can do in Printix.
+ * One member of an organisation and what they can do in Scanner.
  */
 export const ticketingAddMemberStatus201Schema = ticketingMemberAccessSchema;
 
@@ -63,7 +63,7 @@ export const ticketingAddMemberErrorSchema = z.union([
 
 /**
  * TicketingMemberAdd
- * Add an existing account to the organisation with a Printix access.
+ * Add an existing account to the organisation with a Scanner access.
  */
 export const ticketingAddMemberBodySchema = ticketingMemberAddSchema;
 

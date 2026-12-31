@@ -1,5 +1,6 @@
 import { InstallHint } from "@barrelsgd/pwa-kit/components/install-hint";
 import { isIos } from "@barrelsgd/pwa-kit/lib/install";
+import { APP_NAME } from "@/app-name";
 import { INSTALL_APP_ID } from "@/lib/install-id";
 import type { PairingProblem } from "@/lib/scan-api";
 import { PAIRING_COPY } from "@/lib/scan-outcome";
@@ -23,9 +24,7 @@ export function PairingWelcome({ badLink }: { readonly badLink: boolean }) {
   return (
     <main className={PAGE}>
       <header className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Printix Scanner
-        </h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{APP_NAME}</h1>
         <p className="text-px-muted text-base">
           Ticket checking for gate staff
         </p>
@@ -78,7 +77,7 @@ export function PairingWelcome({ badLink }: { readonly badLink: boolean }) {
 export function ScannerNotConnected() {
   return (
     <main className={PAGE}>
-      <h1 className="text-2xl font-semibold tracking-tight">Printix Scanner</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">{APP_NAME}</h1>
       <p
         className="bg-px-surface text-px-paper rounded-2xl px-4 py-3 text-base font-semibold"
         role="alert"

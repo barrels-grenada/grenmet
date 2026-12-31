@@ -1,8 +1,8 @@
-# Barrels Events Scanner (`@barrelsgd/pwa-printix`, folder `apps/pwa/printix`)
+# Scanner (`@barrelsgd/pwa-printix`, folder `apps/pwa/printix`)
 
 The package and folder keep the Printix name until the code rename lands
-(ADR-0076, #2851). The brand was retired on 7 Dec 2026: this is the **Barrels
-Events Scanner**, owned and run by Barrels Grenada, with Barrels branding. Never
+(ADR-0076, #2851). The brand was retired on 7 Dec 2026: this is
+**Scanner**, owned and run by Barrels Grenada, with Barrels branding. Never
 add GAA or GMS marks or `--gm-*` tokens. Barrels Events sells online tickets;
 this app does all gate scanning. Address `https://scan.barrels.gd` is kept.
 

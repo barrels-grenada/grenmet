@@ -99403,7 +99403,7 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "Create a Printix event",
+        "summary": "Create a Scanner event",
         "description": "Creates an open event with a name, a date and the time it closes at the gate. The close time must be in the future and not before the event date. Sending an `organisation_id` (not null) gives that organisation's organisers the event, so it needs a fresh step-up (403 `step_up_required`); without one it does not.",
         "operationId": "ticketingCreateEvent",
         "security": [
@@ -99468,8 +99468,8 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "List Printix events",
-        "description": "Every Printix event, newest date first, whatever its organisation (including events with none). Organisers use the organisation route instead.",
+        "summary": "List Scanner events",
+        "description": "Every Scanner event, newest date first, whatever its organisation (including events with none). Organisers use the organisation route instead.",
         "operationId": "ticketingListEvents",
         "security": [
           {
@@ -99555,7 +99555,7 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "Set the organisation that owns a Printix event",
+        "summary": "Set the organisation that owns a Scanner event",
         "description": "Sets or clears (null) the organisation that owns the event. Organisers of that organisation see the event at once; events with none are visible only here. Needs a fresh step-up (403 `step_up_required`).",
         "operationId": "ticketingSetEventOrganisation",
         "security": [
@@ -99644,7 +99644,7 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "Close a Printix event",
+        "summary": "Close a Scanner event",
         "description": "Closes the event: every scan answers event_closed, no new pairing is made, and no ticket is voided, restored or imported. Revoking a pairing stays allowed. Closing a closed event changes nothing.",
         "operationId": "ticketingCloseEvent",
         "security": [
@@ -99723,7 +99723,7 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "Printix event summary",
+        "summary": "Scanner event summary",
         "description": "Issued, void, admitted and not-yet-in counts, duplicate scans refused, and admissions per gate.",
         "operationId": "ticketingEventSummary",
         "security": [
@@ -99935,7 +99935,7 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "List Printix tickets",
+        "summary": "List Scanner tickets",
         "description": "Tickets of one event, in printed-number order (digits numerically), with optional filters. The total counts every ticket that matches. Barcode values are not returned.",
         "operationId": "ticketingListTickets",
         "security": [
@@ -100078,7 +100078,7 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "Void a Printix ticket",
+        "summary": "Void a Scanner ticket",
         "description": "A void ticket is refused at the gate. An admitted ticket cannot be voided, and nothing changes after the event closes. Voiding a void ticket changes nothing.",
         "operationId": "ticketingVoidTicket",
         "security": [
@@ -100167,7 +100167,7 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "Restore a void Printix ticket",
+        "summary": "Restore a void Scanner ticket",
         "description": "Makes a void ticket valid again. Refused after the event closes. A valid ticket changes nothing.",
         "operationId": "ticketingUnvoidTicket",
         "security": [
@@ -100515,8 +100515,8 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "List an organisation's members with their Printix access",
-        "description": "Active members of any organisation, each with the Printix bundle they hold (none, gate lead or organiser), whether they hold it through an owner or admin role, and whether their account can sign in to Printix now.",
+        "summary": "List an organisation's members with their Scanner access",
+        "description": "Active members of any organisation, each with the Scanner bundle they hold (none, gate lead or organiser), whether they hold it through an owner or admin role, and whether their account can sign in to Scanner now.",
         "operationId": "ticketingListMemberAccess",
         "security": [
           {
@@ -100619,8 +100619,8 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "Add a person to a Printix organisation (audited)",
-        "description": "Adds an existing account (by user id or email) to the organisation as a plain member and gives them gate_lead or organiser access plus the ticketing-member sign-in role, in one step. An email with no account is refused with 404: the person creates a Barrels account first. 409 when already a member (use the access route) or when the organisation does not have Printix turned on. Needs a fresh step-up (403 `step_up_required`).",
+        "summary": "Add a person to a Scanner organisation (audited)",
+        "description": "Adds an existing account (by user id or email) to the organisation as a plain member and gives them gate_lead or organiser access plus the ticketing-member sign-in role, in one step. An email with no account is refused with 404: the person creates a Barrels account first. 409 when already a member (use the access route) or when the organisation does not have Scanner turned on. Needs a fresh step-up (403 `step_up_required`).",
         "operationId": "ticketingAddMember",
         "security": [
           {
@@ -100717,8 +100717,8 @@
         "tags": [
           "ticketing-admin"
         ],
-        "summary": "Set a member's Printix access (audited)",
-        "description": "Sets the member's Printix access to none, gate_lead or organiser, replacing any other Printix bundle, and gives or removes the ticketing-member sign-in role in the same step. The role is removed only when the person has no other Printix access, and their Printix sessions end with it. Owners and admins hold every Printix permission already: any value but none only gives them the sign-in role, and none is refused. The organisation needs Printix turned on. A reason is required and recorded with the actor and target. Needs a fresh step-up (403 `step_up_required`).",
+        "summary": "Set a member's Scanner access (audited)",
+        "description": "Sets the member's Scanner access to none, gate_lead or organiser, replacing any other Scanner bundle, and gives or removes the ticketing-member sign-in role in the same step. The role is removed only when the person has no other Scanner access, and their Scanner sessions end with it. Owners and admins hold every Scanner permission already: any value but none only gives them the sign-in role, and none is refused. The organisation needs Scanner turned on. A reason is required and recorded with the actor and target. Needs a fresh step-up (403 `step_up_required`).",
         "operationId": "ticketingSetMemberAccess",
         "security": [
           {
@@ -101164,7 +101164,7 @@
         "tags": [
           "ticketing-org"
         ],
-        "summary": "List my organisation's Printix events",
+        "summary": "List my organisation's Scanner events",
         "description": "The events of the organisation named in X-Barrels-Organisation, newest date first. Needs ticketing.events.manage or ticketing.gates.manage, the printix app and an authenticator session. Events with no organisation are not listed.",
         "operationId": "ticketingListOrgEvents",
         "security": [
@@ -101277,7 +101277,7 @@
         "tags": [
           "ticketing-org"
         ],
-        "summary": "Create a Printix event for my organisation",
+        "summary": "Create a Scanner event for my organisation",
         "description": "Creates an open event owned by the organisation named in X-Barrels-Organisation (never taken from the body). The close time must be in the future and not before the event date. Needs ticketing.events.manage.",
         "operationId": "ticketingCreateOrgEvent",
         "security": [
@@ -101374,7 +101374,7 @@
         "tags": [
           "ticketing-org"
         ],
-        "summary": "Printix event summary for my organisation",
+        "summary": "Scanner event summary for my organisation",
         "description": "The same summary as the administrator route, for an event of the organisation named in X-Barrels-Organisation. Needs ticketing.events.manage or ticketing.gates.manage. Another organisation's event, or one with none, is 404.",
         "operationId": "ticketingOrgEventSummary",
         "security": [
@@ -102501,7 +102501,7 @@
         "tags": [
           "ticketing-org"
         ],
-        "summary": "Close my organisation's Printix event",
+        "summary": "Close my organisation's Scanner event",
         "description": "Closes the event: every scan answers event_closed and no ticket is voided, restored or imported. Revoking a pairing stays allowed. Needs ticketing.events.manage.",
         "operationId": "ticketingCloseOrgEvent",
         "security": [
@@ -103110,7 +103110,7 @@
         "tags": [
           "ticketing-me"
         ],
-        "summary": "List the organisations I can run Printix for",
+        "summary": "List the organisations I can run Scanner for",
         "description": "The organisations where the signed-in person is an active member, the organisation is entitled to printix, and they hold ticketing.events.manage or ticketing.gates.manage. Each item says which of the two keys they hold. Needs a printix app session that passed the authenticator.",
         "operationId": "ticketingListMyOrganiserOrganisations",
         "responses": {
@@ -103319,7 +103319,7 @@
           "monitoring"
         ],
         "summary": "Report an error from a phone app",
-        "description": "Public, anonymous, no cookie. A phone app (for example the Printix scanner) sends one coalesced error: its app, area code, error class name, optional digest and release, the time it happened (within the last 24 hours) and how many times it repeated (1 to 50). No message, stack, URL, scanned value or user is accepted; any other field is refused. Limited per address to 30 a minute and 300 an hour. Answers 204 with no body when the report was handled, or 202 with no body when it was accepted but not forwarded (hourly budget used up or no shared counter): the app keeps it and sends it again later. Echoes nothing.",
+        "description": "Public, anonymous, no cookie. A phone app (for example the Scanner app) sends one coalesced error: its app, area code, error class name, optional digest and release, the time it happened (within the last 24 hours) and how many times it repeated (1 to 50). No message, stack, URL, scanned value or user is accepted; any other field is refused. Limited per address to 30 a minute and 300 an hour. Answers 204 with no body when the report was handled, or 202 with no body when it was accepted but not forwarded (hourly budget used up or no shared counter): the app keeps it and sends it again later. Echoes nothing.",
         "operationId": "monitoringReportClientError",
         "requestBody": {
           "content": {
@@ -244170,17 +244170,17 @@
           },
           "access": {
             "$ref": "#/components/schemas/TicketingAccess",
-            "description": "The Printix bundle the member holds: none, gate_lead or organiser. Owners and admins hold every Printix permission through their role and show none here; see full_access."
+            "description": "The Scanner bundle the member holds: none, gate_lead or organiser. Owners and admins hold every Scanner permission through their role and show none here; see full_access."
           },
           "full_access": {
             "type": "boolean",
             "title": "Full Access",
-            "description": "True for owners and admins, who need no Printix bundle."
+            "description": "True for owners and admins, who need no Scanner bundle."
           },
           "can_sign_in": {
             "type": "boolean",
             "title": "Can Sign In",
-            "description": "True when the account may sign in to the Printix app now."
+            "description": "True when the account may sign in to the Scanner app now."
           }
         },
         "type": "object",
@@ -244195,7 +244195,7 @@
           "can_sign_in"
         ],
         "title": "TicketingMemberAccess",
-        "description": "One member of an organisation and what they can do in Printix."
+        "description": "One member of an organisation and what they can do in Scanner."
       },
       "TicketingMemberAccessPage": {
         "properties": {
@@ -244221,7 +244221,7 @@
           "entitled": {
             "type": "boolean",
             "title": "Entitled",
-            "description": "Whether the organisation has the Printix app turned on."
+            "description": "Whether the organisation has the Scanner app turned on."
           }
         },
         "type": "object",
@@ -244295,7 +244295,7 @@
           "reason"
         ],
         "title": "TicketingMemberAdd",
-        "description": "Add an existing account to the organisation with a Printix access."
+        "description": "Add an existing account to the organisation with a Scanner access."
       },
       "TicketingOfflineAdmission": {
         "properties": {
@@ -244637,7 +244637,7 @@
           "can_manage_gates"
         ],
         "title": "TicketingOrganiserOrganisation",
-        "description": "An organisation the signed-in person may run Printix organiser routes for."
+        "description": "An organisation the signed-in person may run Scanner organiser routes for."
       },
       "TicketingPairingCreate": {
         "properties": {
@@ -259918,19 +259918,19 @@
     },
     {
       "name": "ticketing-me",
-      "description": "Printix self service: the organisations the signed-in organiser may run Printix for (printix app session)."
+      "description": "Scanner self service: the organisations the signed-in organiser may run Scanner for (printix app session)."
     },
     {
       "name": "ticketing-org",
-      "description": "Printix organiser access: read-only event list and summary for an organisation's members (printix app, authenticator session)."
+      "description": "Scanner organiser access: read-only event list and summary for an organisation's members (printix app, authenticator session)."
     },
     {
       "name": "ticketing-admin",
-      "description": "Printix ticket registry: events, ticket import, tickets and gate pairings (superuser with two-step sign-in)."
+      "description": "Scanner ticket registry: events, ticket import, tickets and gate pairings (superuser with two-step sign-in)."
     },
     {
       "name": "ticketing-scanner",
-      "description": "Printix gate scanner: admit a scanned ticket and read the live count, authenticated by a gate pairing secret."
+      "description": "Scanner at the gate: admit a scanned ticket and read the live count, authenticated by a gate pairing secret."
     },
     {
       "name": "audit",

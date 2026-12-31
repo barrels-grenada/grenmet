@@ -75,7 +75,7 @@ export function ticketingListOrgEventsQueryOptions(
 /**
  * `GET /api/v1/ticketing/org/events`
  * @description The events of the organisation named in X-Barrels-Organisation, newest date first. Needs ticketing.events.manage or ticketing.gates.manage, the printix app and an authenticator session. Events with no organisation are not listed.
- * @summary List my organisation's Printix events
+ * @summary List my organisation's Scanner events
  */
 export function useTicketingListOrgEvents<
   TData = TicketingEventPage,

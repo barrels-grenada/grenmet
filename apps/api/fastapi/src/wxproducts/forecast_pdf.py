@@ -272,17 +272,18 @@ def _matrix(items: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
     """The squares, each with the numbers of its alerts.
 
     The likelihood and impact of a warning can be read from its CAP words, and then
-    their square can have another colour than the one the warning was issued with. That
-    colour counts: such an alert gets no mark, and `unmarked` lets the page say so.
+    their square can have another colour than the one the warning was issued with, or
+    the warning has no level at all. The issued level counts: such an alert gets no
+    mark, and `unmarked` holds the reason for the page.
     """
     for item in items:
         likelihood, impact = item.get("likelihood"), item.get("impact")
-        item["unmarked"] = bool(
-            item.get("colour")
-            and likelihood in LIKELIHOODS
-            and impact in IMPACTS
-            and colour_for(likelihood, impact) != item["colour"]
-        )
+        item["unmarked"] = ""
+        if likelihood in LIKELIHOODS and impact in IMPACTS:
+            if not item.get("colour"):
+                item["unmarked"] = "no level"
+            elif colour_for(likelihood, impact) != item["colour"]:
+                item["unmarked"] = "another colour"
     rows = []
     for likelihood_index in reversed(range(4)):
         row = []

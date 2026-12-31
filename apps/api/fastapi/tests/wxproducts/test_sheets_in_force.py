@@ -487,3 +487,37 @@ def test_an_unmarked_alert_among_others_is_named(others):
     assert "Not marked (square of another colour): 1" in printed(
         render("morning", values)
     )
+
+
+@pytest.mark.parametrize("others", [0, 1, 2, 3])
+def test_an_outlook_without_a_level_is_never_marked(others):
+    outlook = alert("Flood", "", likelihood="Low", impact="Severe")
+    items = [alert(f"Wind {n}", "orange") for n in range(others)] + [outlook]
+    values = sheet_values("morning", long=False, items=items)
+    context = forecast_pdf.forecast_context("morning", values, status="", revision="r")
+    number = next(a["number"] for a in context["advisories"] if not a["colour"])
+    assert number not in [mark for _, marks in marked(context) for mark in marks]
+    assert sum(len(marks) for _, marks in marked(context)) == others
+    text = printed(render("morning", values))
+    if others:
+        assert f"Not marked (no level): {number}" in text
+    else:
+        assert "No square is marked: the alert has no level" in text
+    assert ("Each number is an alert" in text) is (others > 1)
+
+
+@pytest.mark.parametrize("marks", [True, False])
+@pytest.mark.parametrize("kind", ["morning", "midday", "evening", "marine-forecast"])
+def test_the_longest_reason_keeps_the_pages(kind, marks):
+    """Both reasons in one line, beside the longest text."""
+    items = [
+        alert("Flood", "", likelihood="Low", impact="Severe"),
+        alert("Wind", "red", likelihood="Medium", impact="Severe"),
+        alert("Heat", "orange" if marks else "yellow"),
+        alert("Dust", "orange" if marks else "yellow"),
+    ]
+    values = sheet_values(kind, long=True, items=items)
+    document = render(kind, values)
+    assert "(no level, or a square of another colour)" in printed(document)
+    assert ("Each number is an alert" in printed(document)) is marks
+    assert len(document.pages) == 2

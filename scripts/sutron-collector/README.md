@@ -99,7 +99,8 @@ what a refusal can mean:
 
 Use `--replace` when pairing again with an existing state file. Give the same
 `--station-id` as before: another one is refused before the code is used. If the
-archive really has a new ID, add `--change-station-id`.
+archive really has a new ID, add `--change-station-id`. The receipts are kept by
+station ID, so the next push sends the readings of the last 90 days once more.
 
 ### Move or replace an archive
 

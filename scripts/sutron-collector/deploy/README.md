@@ -37,9 +37,8 @@ settings are kept in the site's private records.
 
 Before the first real station, both sides must be up to date: the server on a
 release that checks what a pairing code is for (it answers 412 to a wrong one),
-and this program installed from that release or a later one. Install a test copy
-again even if it shows the same version number: earlier copies did not send what
-the code must be for, so a wrong code was used up.
+and this program at 0.2.0 or later. A copy at 0.1.0 does not send what the code
+must be for, so a wrong code is used up: install the newer one over it.
 
 Follow the [pairing checks](../README.md#station-delivery) before starting.
 Run these commands as the service account with the collector on its path.

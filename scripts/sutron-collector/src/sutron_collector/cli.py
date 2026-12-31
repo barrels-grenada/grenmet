@@ -364,8 +364,9 @@ def _push(
             device.upload_limited = False
             device.heartbeat_retry_at = 0
         _save(args.state_file, device)
+        # Readings go when both waits are over; the sign of life has only its own.
         next_try = datetime.fromtimestamp(
-            device.retry_at
+            max(device.retry_at, device.heartbeat_retry_at)
             if upload_error or not upload_wait
             else device.heartbeat_retry_at,
             UTC,

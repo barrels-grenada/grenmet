@@ -57,6 +57,7 @@ class Station:
         self.beats: list[Body] = []
         self.saved: set[tuple[str, str]] = set()
         self.headers: dict[str, str] = {}
+        self.beat_headers: dict[str, str] | None = None
         self.status = 200
         self.beat_status = 200
         self.lose_reply = False
@@ -156,11 +157,14 @@ def serving(station: Station) -> Iterator[None]:
             station.calls.append((self.path, self.headers.get("Authorization"), body))
             station.user_agents.append(self.headers.get("User-Agent"))
             status, reply = station.respond(self.path, body, data)
+            headers = station.headers
+            if self.path != READINGS and station.beat_headers is not None:
+                headers = station.beat_headers
             if self.path == READINGS and station.lose_reply:
                 return
             try:
                 self.send_response(status)
-                for name, value in station.headers.items():
+                for name, value in headers.items():
                     self.send_header(name, value)
                 self.end_headers()
                 self.wfile.write(json.dumps(reply).encode())
@@ -215,7 +219,7 @@ def test_pair_saves_privately_and_prints_only_prefix(
     assert (path, auth) == (PAIR, None)
     assert body == {
         "code": CODE,
-        "agent_version": "0.1.0",
+        "agent_version": "0.2.0",
         "purpose": "station_readings",
     }
     output = capsys.readouterr().out
@@ -308,7 +312,7 @@ def test_144_offline_polls_in_old_archive_arrive_oldest_first(station: Station) 
     assert all(auth == f"Bearer {TOKEN}" for _, auth, _ in station.calls[1:])
     assert (
         station.beats
-        == [{"agent_version": "0.1.0", "pending_count": 0, "oldest_pending_at": None}]
+        == [{"agent_version": "0.2.0", "pending_count": 0, "oldest_pending_at": None}]
         * 2
     )
 
@@ -316,7 +320,7 @@ def test_144_offline_polls_in_old_archive_arrive_oldest_first(station: Station) 
 def test_station_requests_send_the_versioned_user_agent(station: Station) -> None:
     station.poll(0)
     assert station.pair() == station.push() == 0
-    assert station.user_agents == ["barrels-station-sender/0.1.0"] * 3
+    assert station.user_agents == ["barrels-station-sender/0.2.0"] * 3
 
 
 @pytest.mark.parametrize(
@@ -451,6 +455,17 @@ def test_a_wait_says_when_the_next_try_is(
     assert "Next try after 2026-01-02 02:00:00 UTC" in capsys.readouterr().err
     station.beat_status = 503
     station.headers = {"Retry-After": "600"}
+    assert station.push() == 1
+    assert "Next try after 2026-01-02 00:10:00 UTC" in capsys.readouterr().err
+
+
+def test_the_next_try_is_after_both_waits(
+    station: Station, capsys: pytest.CaptureFixture[str]
+) -> None:
+    station.poll(0)
+    assert station.pair() == 0
+    station.status, station.headers = 429, {"Retry-After": "60"}
+    station.beat_status, station.beat_headers = 503, {"Retry-After": "600"}
     assert station.push() == 1
     assert "Next try after 2026-01-02 00:10:00 UTC" in capsys.readouterr().err
 

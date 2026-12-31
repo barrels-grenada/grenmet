@@ -10,7 +10,7 @@ from email.utils import parsedate_to_datetime
 from typing import Any
 from urllib.parse import urlsplit
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 AGENTS = "/organisations/public/push-agents"
 MAX_REPLY = 64 * 1024
 MAX_BACKOFF = 3600

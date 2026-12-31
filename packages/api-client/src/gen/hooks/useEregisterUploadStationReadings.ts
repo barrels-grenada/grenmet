@@ -15,6 +15,7 @@ import type { ApiError } from "../models/ApiError.js";
 import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { StationReadingBatch } from "../models/StationReadingBatch.js";
 import type { StationReadingReceipt } from "../models/StationReadingReceipt.js";
+import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type EregisterUploadStationReadingsStatus429 = ApiError | ErrorMessage;
 
@@ -48,7 +49,7 @@ export function eregisterUploadStationReadingsMutationOptions<
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | ValidationErrorResponse
       | EregisterUploadStationReadingsStatus429
       | ApiError
     >,
@@ -81,7 +82,7 @@ export function useEregisterUploadStationReadings<TContext>(
         | ApiError
         | ApiError
         | ApiError
-        | ApiError
+        | ValidationErrorResponse
         | EregisterUploadStationReadingsStatus429
         | ApiError
       >,
@@ -116,7 +117,7 @@ export function useEregisterUploadStationReadings<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | ValidationErrorResponse
       | EregisterUploadStationReadingsStatus429
       | ApiError
     >,
@@ -131,7 +132,7 @@ export function useEregisterUploadStationReadings<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | ValidationErrorResponse
       | EregisterUploadStationReadingsStatus429
       | ApiError
     >,
@@ -151,7 +152,7 @@ export function useEregisterUploadStationReadings<TContext>(
       | ApiError
       | ApiError
       | ApiError
-      | ApiError
+      | ValidationErrorResponse
       | EregisterUploadStationReadingsStatus429
       | ApiError
     >,

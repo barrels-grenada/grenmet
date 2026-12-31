@@ -482,11 +482,17 @@ async def test_pairing_and_revocation_are_audited_without_secrets(
     assert paired["device_token"] not in dump
 
 
-async def test_equipment_migration_preserves_existing_codes_and_devices(
+async def test_equipment_migration_round_trip(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     headers, org = await _setup(db_async)
-    await _paired(async_client, headers, org)
+    unbound_code = await _code(async_client, headers, org)
+    unbound_device = await _paired(async_client, headers, org)
+    binding = {"purpose": "station_readings", "binding_id": "station-1"}
+    bound_code = await _code(async_client, headers, org, **binding)
+    issued = await _code(async_client, headers, org, **binding)
+    paired = await _pair(async_client, issued["code"])
+    assert paired.status_code == 201, paired.text
     require_owned_database(settings.POSTGRES_DB, os.environ)
 
     def round_trip(connection: Connection) -> None:
@@ -495,13 +501,17 @@ async def test_equipment_migration_preserves_existing_codes_and_devices(
         )
         assert revision is not None
         # Keep the prepared statement's result type stable across schema changes.
-        code = text("SELECT to_jsonb(c) FROM org.push_agent_pairing_code c")
-        device = text("SELECT to_jsonb(d) FROM org.push_agent_device d")
-        binding = {"purpose": None, "binding_id": None}
+        code = text(
+            "SELECT to_jsonb(c) FROM org.push_agent_pairing_code c WHERE id = :id"
+        ).bindparams(id=unbound_code["id"])
+        device = text(
+            "SELECT to_jsonb(d) FROM org.push_agent_device d WHERE id = :id"
+        ).bindparams(id=unbound_device["device_id"])
+        empty_binding = {"purpose": None, "binding_id": None}
         added = {
-            code: {**binding, "cancelled_at": None},
+            code: {**empty_binding, "cancelled_at": None},
             device: {
-                **binding,
+                **empty_binding,
                 "last_upload_at": None,
                 "pending_count": None,
                 "oldest_pending_at": None,
@@ -518,10 +528,21 @@ async def test_equipment_migration_preserves_existing_codes_and_devices(
             for query in added:
                 assert connection.execute(query).scalar_one() == before[query]
 
-    try:
-        await (await db_async.connection()).run_sync(round_trip)
-    finally:
-        await db_async.rollback()
+    await (await db_async.connection()).run_sync(round_trip)
+    await db_async.commit()
+
+    assert (await _pair(async_client, bound_code["code"])).status_code == 410
+    upload = await async_client.post(
+        "/api/v1/eregister/public/station-readings/station-1",
+        headers=_bearer(paired.json()["device_token"]),
+    )
+    assert upload.status_code == 401
+
+    assert (await _pair(async_client, unbound_code["code"])).status_code == 201
+    beat = await async_client.post(
+        HEARTBEAT, headers=_bearer(unbound_device["device_token"]), json={}
+    )
+    assert beat.status_code == 200
 
 
 async def test_only_the_issuer_sets_the_device_binding(

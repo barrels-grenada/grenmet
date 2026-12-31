@@ -8,6 +8,7 @@ import { apiErrorSchema } from "./apiErrorSchema.js";
 import { errorMessageSchema } from "./errorMessageSchema.js";
 import { stationReadingBatchSchema } from "./stationReadingBatchSchema.js";
 import { stationReadingReceiptSchema } from "./stationReadingReceiptSchema.js";
+import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
  * Binding Id
@@ -45,10 +46,11 @@ export const eregisterUploadStationReadingsStatus404Schema = apiErrorSchema;
 export const eregisterUploadStationReadingsStatus413Schema = apiErrorSchema;
 
 /**
- * ApiError
- * Stable error envelope for documented API failures.
+ * ValidationErrorResponse
+ * Validation error envelope returned for malformed requests.
  */
-export const eregisterUploadStationReadingsStatus422Schema = apiErrorSchema;
+export const eregisterUploadStationReadingsStatus422Schema =
+  validationErrorResponseSchema;
 
 /**
  * Response 429 Eregisteruploadstationreadings

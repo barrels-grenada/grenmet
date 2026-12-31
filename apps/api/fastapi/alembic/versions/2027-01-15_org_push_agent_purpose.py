@@ -45,6 +45,20 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.execute(
+        "LOCK TABLE org.push_agent_pairing_code, org.push_agent_device "
+        "IN ACCESS EXCLUSIVE MODE"
+    )
+    op.execute(
+        "UPDATE org.push_agent_pairing_code "
+        "SET expires_at = now() AT TIME ZONE 'UTC' "
+        "WHERE (purpose IS NOT NULL OR binding_id IS NOT NULL) AND used_at IS NULL "
+        "AND expires_at > now() AT TIME ZONE 'UTC'"
+    )
+    op.execute(
+        "UPDATE org.push_agent_device SET revoked_at = now() AT TIME ZONE 'UTC' "
+        "WHERE (purpose IS NOT NULL OR binding_id IS NOT NULL) AND revoked_at IS NULL"
+    )
     op.drop_column("push_agent_device", "oldest_pending_at", schema="org")
     op.drop_column("push_agent_device", "pending_count", schema="org")
     op.drop_column("push_agent_device", "last_upload_at", schema="org")

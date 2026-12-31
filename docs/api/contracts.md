@@ -3062,10 +3062,18 @@ text (up to 256 and 2048 characters respectively) and status as an ordered
 list of at most 32 strings of up to 64 characters, possibly empty. Text cannot
 contain a null character.
 
+The 422 body lists validation errors with `type`, `loc` and `msg`. Timestamp
+window errors have a stable `type` and a `loc` of
+`["body", "readings", index, "observed_at"]`, with a zero-based index.
+`reading_too_early` means more than 10 minutes ahead of the server clock.
+`reading_too_old` means more than 90 days old.
+
 | Response | Sender action |
 | --- | --- |
 | 200 | Accept the receipt only when the three counts add up to the batch size. |
-| 400, 413, 422 | Content error. Halve the batch and retry each half. Set aside a single failing reading. Size or count over the limit gives 413. Invalid JSON, an empty list or an invalid reading gives 422. |
+| 422 with `reading_too_early` | Keep the indicated reading queued for a later retry. Retry any remaining readings separately. |
+| 422 with `reading_too_old` | Set aside the indicated reading and retry any remaining readings separately. |
+| 400, 413, other 422 | Content error. Halve the batch and retry each half. Set aside a single failing reading. Size or count over the limit gives 413. Invalid JSON, an empty list or an invalid reading gives 422. |
 | 401 | Stop and keep the queue until paired again. The token is missing, invalid, unknown, expired or revoked. User sessions, API keys and other schemes also fail. |
 | 403 | Keep the queue. Check device purpose and organisation suspension. |
 | 404 | Keep the queue. Check the binding and `ORG_PUSH_AGENTS_ENABLED`. A wrong binding reveals nothing about the station. |

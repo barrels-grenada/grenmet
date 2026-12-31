@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-31
 
 The weekly record of whether the factory is improving. It is the "Measure"
 step of the `factory-improve` skill, printed as one block: `pnpm agents:flow`
@@ -101,3 +101,55 @@ Failed or cancelled production deploys: 1; no deploy run found: 0; follow-up rel
 | Dev CI runs failed on push | 0 |
 | Open PRs at window end | 38 |
 | Open issues at window end | 214 |
+
+### Factory scorecard 2026-12-21..2026-12-27
+
+Taken on Wednesday 2026-12-30, so flow and delivery cover the last 10 days up
+to that day, not only the week. The token split by agent is left out, as in the
+first record.
+
+#### Flow
+
+```text
+Last 10 days on origin/dev: 511 changes merged (511 via PR), 0 reverts (0.0%)
+Lead time, first commit → merged: median 2.3 h, p90 24.3 h
+Agent sessions: 80, 7.41B tokens, 632 human prompts, 167.3 active hours
+Per merged change: 14.5M tokens, 1.2 human prompts, 0.3 agent hours
+
+Week       changes  reverts  sessions  tokens/change  prompts/change
+2026-W51       15        0         0             0k             0.0
+2026-W52      423        0        27          16.2M             1.1
+2026-W53       73        0        53           7.6M             2.3
+```
+
+#### Delivery
+
+```text
+Last 10 days: 6 production releases (4.2 per week)
+Merge into dev → live on production: median 19.1 h, slowest 10% 2.3 d
+Failed or cancelled production deploys: 0; no deploy run found: 0; follow-up release within a day: 2
+
+Release   changes  merge→live median  slowest   publish→live  deploy
+v1.28.1       139             14.3 h    46.7 h         0.3 h  success
+v1.29.0       208             46.3 h     2.7 d         0.3 h  success
+v1.30.0        54             14.0 h    33.2 h         0.3 h  success (follow-up next day)
+v1.31.0        45             17.1 h    21.2 h         0.4 h  success
+v1.32.0        24             13.4 h    27.0 h         0.3 h  success (follow-up next day)
+v1.33.0        24             17.7 h    19.6 h         0.5 h  success
+```
+
+#### CI and review
+
+| Measure | Value |
+| --- | --- |
+| PRs merged into dev (sample for the rows below) | 445 |
+| First-try CI pass rate | 75% (219/292; 153 not evaluated) |
+| Merge queue runs, success | 188 |
+| Merge queue runs, failure | 8 |
+| PRs removed from merge queue | 31 |
+| Removed by reason | already_merged: 1, failed_checks: 19, invalid_merge_commit: 4, manual: 1, merge_conflict: 6 |
+| Security review line (share of merged PRs) | 85% (377/445) |
+| Rework (more than one commit after ready) | 34% (151/445) |
+| Dev CI runs failed on push | 0 |
+| Open PRs at window end | 31 |
+| Open issues at window end | 117 |

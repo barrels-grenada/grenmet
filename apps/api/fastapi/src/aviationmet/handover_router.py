@@ -2,11 +2,14 @@
 
 Keys (organisation binding, entitlement ``aviationmet``): ``aviationmet.handovers.read``,
 ``.write``, ``.accept`` and ``.remove``. They are the Met Office's own: the airport's log readers
-share the organisation and hold none. Handovers are added, corrected by a newer one,
+share the organisation and hold none. Writing and accepting are signatures: they need the
+shift role itself, also from an owner or administrator. Handovers are added, corrected by a newer one,
 and accepted; the API never deletes one. The only edit is to take words about a person
 out, by an administrator and on record.
 """
 
+import logging
+from collections.abc import Awaitable, Callable
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Path, Query, Response, status
@@ -17,6 +20,7 @@ from src.feature_flags.releases import MET_SHIFT_PAGE
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.organisations import grants
 from src.organisations.dependencies import OrgContext, require_org_permission
+from src.organisations.exceptions import OrganisationPermissionError
 from src.pagination import MAX_PAGE, PaginationParams
 
 from . import service_handover as service
@@ -31,16 +35,44 @@ from .schemas_handover import (
     ShiftRecords,
 )
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/aviationmet", tags=["aviationmet"])
 
 WRITE_KEY = "aviationmet.handovers.write"
 ACCEPT_KEY = "aviationmet.handovers.accept"
 REMOVE_KEY = "aviationmet.handovers.remove"
+
+
+def _signer(permission_key: str) -> Callable[..., Awaitable[OrgContext]]:
+    """The key through a role grant. An owner or administrator of the organisation holds
+    every key without one, but a handover is signed by the people who work the shift."""
+
+    async def dependency(
+        session: SessionDep,
+        context: Annotated[OrgContext, Depends(require_org_permission(permission_key))],
+    ) -> OrgContext:
+        held = await grants.granted_keys(session, membership=context.membership)
+        if permission_key not in held:
+            logger.warning(
+                "Handover signature refused: no shift role",
+                extra={
+                    "user_id": str(context.user.id),
+                    "organisation_id": context.organisation_id,
+                    "permission_key": permission_key,
+                },
+            )
+            raise OrganisationPermissionError()
+        return context
+
+    return dependency
+
+
 Reader = Annotated[
     OrgContext, Depends(require_org_permission("aviationmet.handovers.read"))
 ]
-Writer = Annotated[OrgContext, Depends(require_org_permission(WRITE_KEY))]
-Accepter = Annotated[OrgContext, Depends(require_org_permission(ACCEPT_KEY))]
+Writer = Annotated[OrgContext, Depends(_signer(WRITE_KEY))]
+Accepter = Annotated[OrgContext, Depends(_signer(ACCEPT_KEY))]
 Remover = Annotated[OrgContext, Depends(require_org_permission(REMOVE_KEY))]
 #: Off until the shift page is complete. Last in a route, so that the sign-in and the
 #: key answer first (docs/agents/landing-switched-off.md).
@@ -97,14 +129,15 @@ async def list_handovers(
         pagination=PaginationParams(page=page, size=size),
     )
     held = await grants.effective_keys(session, membership=org.membership)
+    signs = await grants.granted_keys(session, membership=org.membership)
     return HandoverPage(
         data=rows,
         count=count,
         page=page,
         size=size,
         total_pages=(count + size - 1) // size if count > 0 else 1,
-        can_write=WRITE_KEY in held,
-        can_accept=ACCEPT_KEY in held,
+        can_write=WRITE_KEY in signs,
+        can_accept=ACCEPT_KEY in signs,
         can_remove=REMOVE_KEY in held,
     )
 

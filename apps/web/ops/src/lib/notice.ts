@@ -2,8 +2,11 @@
 export const HANDOVER_LIST_PATH = /^\/[A-Za-z0-9%._~-]+\/log\/handovers$/u;
 
 import { env } from "@/lib/env";
+import { INSPECTION_SUBJECT, INSPECTION_TYPED } from "@/lib/inspections/pages";
 import { REPORT_SUBJECT, REPORT_TYPED } from "@/lib/report-pages";
+import { REQUEST_SUBJECT, REQUEST_TYPED } from "@/lib/requests/pages";
 import { TICKET_SUBJECT } from "@/lib/tickets/pages";
+import { WORK_SUBJECT, WORK_TYPED } from "@/lib/work/pages";
 
 /** Name of the flash cookie a write route sets after a real form post. */
 export const FLASH_COOKIE = "ops_flash";
@@ -63,6 +66,9 @@ const SUBJECT = {
   "log-airport": "The airport of the log is saved.",
   ...REPORT_SUBJECT,
   ...TICKET_SUBJECT,
+  ...REQUEST_SUBJECT,
+  ...INSPECTION_SUBJECT,
+  ...WORK_SUBJECT,
   // Safety (one code for each change of an issue).
   "issue-new": "The issue is reported.",
   "issue-stage": "The issue moved to its next step.",
@@ -103,6 +109,12 @@ const TYPED: ReadonlySet<FormKind> = new Set([
   "reopen",
   "comment",
   ...REPORT_TYPED,
+  ...REQUEST_TYPED,
+]);
+/** These lose it with every refusal, a wrong field too. */
+const EMPTIED: ReadonlySet<FormKind> = new Set([
+  ...INSPECTION_TYPED,
+  ...WORK_TYPED,
 ]);
 const REFUSED: ReadonlySet<string> = new Set([
   "conflict",
@@ -123,7 +135,9 @@ export function noticeFrom(
   const text =
     own[form]?.[result] ??
     (result === "ok" ? SUBJECT[form] : (WORDS[result] ?? ""));
-  const lost = TYPED.has(form) && REFUSED.has(result);
+  const lost =
+    (TYPED.has(form) && REFUSED.has(result)) ||
+    (EMPTIED.has(form) && result !== "ok");
   return { good: result === "ok", text: lost ? `${text}${NOT_KEPT}` : text };
 }
 

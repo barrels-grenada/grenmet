@@ -6,7 +6,8 @@
 import type { HandoverHeading } from "./HandoverHeading.js";
 
 /**
- * @description One fact that the system filled in, with where it came from.
+ * @description One fact that the writer's page filled in from the records, with where it came
+ * from. Stored as sent and signed; the API does not compare it with the records.
  */
 export type HandoverLine = {
   /**

@@ -14,6 +14,7 @@ from .models import PlanFrequency, PlanPeriod
 
 #: The longest a plan may stay open; lists look back this far.
 MAX_CLOSE_MINUTES = 14 * 24 * 60
+EARLY_START = timedelta(hours=12)
 
 
 def _matches(schedule: dict[str, object], day: date) -> bool:

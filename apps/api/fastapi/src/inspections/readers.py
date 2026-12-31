@@ -23,3 +23,14 @@ def readable(*, viewer_id: uuid.UUID, sees_persons: bool) -> ColumnElement[bool]
         .exists()
     )
     return or_(Finding.raised_by == viewer_id, not_(hidden))
+
+
+def shows_person(
+    inspection: Inspection, *, viewer_id: uuid.UUID, sees_persons: bool
+) -> bool:
+    """The rule for everything an inspection says of a person's work."""
+    return (
+        inspection.subject_kind != SubjectKind.PERSON_WORK.value
+        or sees_persons
+        or inspection.started_by == viewer_id
+    )

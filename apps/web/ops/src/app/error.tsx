@@ -34,7 +34,7 @@ export default function RouteError({
               Reference: {error.digest}
             </p>
           ) : null}
-          <Button onClick={() => retry()} type="button">
+          <Button className="min-h-11" onClick={() => retry()} type="button">
             Try again
           </Button>
         </div>

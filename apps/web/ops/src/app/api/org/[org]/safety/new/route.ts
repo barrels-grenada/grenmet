@@ -1,7 +1,7 @@
 import { handleAction } from "@/lib/action-route";
+import { keptTextPage } from "@/lib/kept-text";
 import { reportIssue } from "@/lib/safety/changes";
 import { newIssueSchema } from "@/lib/safety/inputs";
-import { keptTextPage } from "@/lib/safety/kept-text";
 
 export const dynamic = "force-dynamic";
 

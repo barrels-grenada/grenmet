@@ -63,7 +63,7 @@ async def test_the_sender_gets_the_reference_and_nobody_mails_the_senders_words(
     assert len(to_sender) == len(to_staff) == 1
     for mail in (*to_sender, *to_staff):
         text = mail.subject + json.dumps(mail.props)
-        assert reference in text
+        assert (reference in text) is (mail in to_sender)
         assert mail.dedupe_key is not None
         assert "Mallory" not in text
         assert "backpack" not in text

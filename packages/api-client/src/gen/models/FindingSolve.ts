@@ -9,4 +9,8 @@ export type FindingSolve = {
    * @maxLength 2000
    */
   note: string;
+  /**
+   * @description The `state_key` of the finding the person looked at
+   */
+  state_key?: string | null;
 };

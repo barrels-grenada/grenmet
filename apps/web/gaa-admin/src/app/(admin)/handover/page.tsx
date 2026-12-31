@@ -2,6 +2,8 @@ import type { HandoverPage, HandoverPublic } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import type { ComponentProps, ReactNode } from "react";
+import { ownPage } from "@/components/account-changed/own-page";
 import { PageHeader } from "@/components/layout/page-header";
 import { INSTRUMENT_CONTACT } from "@/lib/shift/duties";
 import {
@@ -246,10 +248,17 @@ function OlderHandovers({
   );
 }
 
-async function handoverPanels(
+/** The newest page of the record, around the form of the shift to hand over. */
+interface FirstPage {
+  above: ReactNode;
+  below: ReactNode;
+  offered: ComponentProps<typeof HandoverPanel>["offered"];
+}
+
+async function firstPage(
   page: HandoverPage,
   { correct, open: opened, shift: chosen }: Search
-) {
+): Promise<FirstPage> {
   const now = new Date();
   const catalogue = await loadShiftCatalogue();
   const hours = catalogue.ok ? shiftHours(catalogue.data) : null;
@@ -268,46 +277,51 @@ async function handoverPanels(
   const form = page.can_write
     ? await formOf(newest, correcting, next, now)
     : null;
-  return (
-    <>
-      {newest && !correcting ? (
-        <NewestPanel
+  return {
+    above: (
+      <>
+        {newest && !correcting ? (
+          <NewestPanel
+            canAccept={page.can_accept}
+            canRemove={page.can_remove}
+            canWrite={page.can_write}
+            newest={newest}
+          />
+        ) : null}
+        {page.can_write || page.can_accept ? null : (
+          <p className="text-muted-foreground text-sm">
+            You can read handovers here. Signing one needs the role “Met shift
+            staff”, also for an administrator.
+          </p>
+        )}
+        {hours || form || !page.can_write ? null : (
+          <PanelUnavailable
+            message={`No handover can be written now. ${catalogue.ok ? NO_SHIFT_HOURS : catalogue.message}`}
+          />
+        )}
+      </>
+    ),
+    below: (
+      <>
+        {newest || form ? null : (
+          <PanelEmpty>No shift handover has been written yet.</PanelEmpty>
+        )}
+        <Earlier
           canAccept={page.can_accept}
           canRemove={page.can_remove}
-          canWrite={page.can_write}
-          newest={newest}
+          opened={opened}
+          rows={page.data.slice(1)}
         />
-      ) : null}
-      {hours || form || !page.can_write ? null : (
-        <PanelUnavailable
-          message={`No handover can be written now. ${catalogue.ok ? NO_SHIFT_HOURS : catalogue.message}`}
-        />
-      )}
-      <HandoverPanel
-        offered={
-          form && {
-            form,
-            others: open
-              .filter((shift) => shift !== next)
-              .map(({ start, title }) => ({
-                start: start.toISOString(),
-                title,
-              })),
-          }
-        }
-      />
-      {newest || form ? null : (
-        <PanelEmpty>No shift handover has been written yet.</PanelEmpty>
-      )}
-      <Earlier
-        canAccept={page.can_accept}
-        canRemove={page.can_remove}
-        opened={opened}
-        rows={page.data.slice(1)}
-      />
-      <Pages {...page} />
-    </>
-  );
+        <Pages {...page} />
+      </>
+    ),
+    offered: form && {
+      form,
+      others: open
+        .filter((shift) => shift !== next)
+        .map(({ start, title }) => ({ start: start.toISOString(), title })),
+    },
+  };
 }
 
 export default async function ShiftHandoverPage({
@@ -320,7 +334,9 @@ export default async function ShiftHandoverPage({
   const asked = Math.floor(Number(search.page));
   const page = asked > 1 && asked <= MAX_PAGE ? asked : 1;
   const handovers = await loadHandovers(page);
-  return (
+  const first =
+    handovers.ok && page === 1 ? await firstPage(handovers.data, search) : null;
+  return ownPage(
     <div className="space-y-6">
       <PageHeader
         actions={
@@ -341,9 +357,10 @@ export default async function ShiftHandoverPage({
       {handovers.ok && page > 1 ? (
         <OlderHandovers found={handovers.data} opened={search.open} />
       ) : null}
-      {handovers.ok && page === 1
-        ? await handoverPanels(handovers.data, search)
-        : null}
+      {first?.above}
+      {/* Always in this place: when the record cannot be read again, what is typed stays. */}
+      {page === 1 ? <HandoverPanel offered={first?.offered ?? null} /> : null}
+      {first?.below}
     </div>
   );
 }

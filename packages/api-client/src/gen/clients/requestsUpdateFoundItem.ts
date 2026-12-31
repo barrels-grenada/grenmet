@@ -27,7 +27,7 @@ type RequestsUpdateFoundItemResponses = {
 
 /**
  * `PATCH /api/v1/requests/org/found-items/{item_id}`
- * @description Only while the item is still held.
+ * @description Only while the item is still held. With `seen`, only while those fields are still as they were shown.
  * @summary Edit a found item
  */
 export function requestsUpdateFoundItem<ThrowOnError extends boolean = true>(

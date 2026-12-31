@@ -134,7 +134,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Sign in to Printix"
+      "description": "Sign in to Scanner"
     },
     "app.weather.access": {
       "binding": "global",
@@ -4078,7 +4078,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Printix: set up events, import tickets, void and restore tickets, close events and read them"
+      "description": "Scanner: set up events, import tickets, void and restore tickets, close events and read them"
     },
     "ticketing.gates.manage": {
       "binding": "organisation",
@@ -4086,7 +4086,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Printix: make, list and cancel gate QR codes and read the live summary"
+      "description": "Scanner: make, list and cancel gate QR codes and read the live summary"
     },
     "ticketing.manage": {
       "binding": "global",
@@ -4094,7 +4094,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Printix ticket registry: events, ticket import, gate pairings (superuser with two-step sign-in only)"
+      "description": "Scanner ticket registry: events, ticket import, gate pairings (superuser with two-step sign-in only)"
     },
     "ticketing.team.manage": {
       "binding": "organisation",
@@ -4102,7 +4102,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Give organisation members Printix roles you hold yourself"
+      "description": "Give organisation members Scanner roles you hold yourself"
     },
     "timesheet.approve": {
       "binding": "global",
@@ -4614,7 +4614,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Start or resume work"
+      "description": "Take an open order, start or resume work"
     },
     "workorders.photos.attach": {
       "binding": "organisation",
@@ -5464,7 +5464,7 @@
       ]
     },
     "ticketing-member": {
-      "description": "Printix app member: sign in to Printix; organisation roles are separate",
+      "description": "Scanner app member: sign in to Scanner; organisation roles are separate",
       "keys": [
         "app.ticketing.access"
       ]

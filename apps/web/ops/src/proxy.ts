@@ -12,6 +12,7 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { getAuthConfig } from "@/lib/auth-config";
 import { env } from "@/lib/env";
+import { INSPECTION_PAGE } from "@/lib/inspections/pages";
 import { FLASH_COOKIE, HANDOVER_LIST_PATH, lostCookie } from "@/lib/notice";
 import { REPORT_PAGE } from "@/lib/report-pages";
 import {
@@ -20,7 +21,9 @@ import {
   signInAfterPost,
   wantsJson,
 } from "@/lib/request-guards";
+import { REQUEST_PAGE } from "@/lib/requests/pages";
 import { TICKET_PAGE } from "@/lib/tickets/pages";
+import { WORK_PAGE } from "@/lib/work/pages";
 
 /** A page: at the top it would take the address of an organisation with that name. */
 const UNLOCK_PAGE = "/auth/unlock";
@@ -113,7 +116,15 @@ const FORM_PAGE =
  */
 function spendFlash(request: NextRequest, response: NextResponse) {
   const { pathname } = request.nextUrl;
-  const pages = [HANDOVER_LIST_PATH, FORM_PAGE, REPORT_PAGE, TICKET_PAGE];
+  const pages = [
+    HANDOVER_LIST_PATH,
+    FORM_PAGE,
+    REPORT_PAGE,
+    INSPECTION_PAGE,
+    WORK_PAGE,
+    REQUEST_PAGE,
+    TICKET_PAGE,
+  ];
   if (!pages.some((page) => page.test(pathname))) return;
   // A `__Host-` cookie can be cleared only with `Path=/` and `Secure`.
   const secure = env.NODE_ENV === "production" ? "; Secure" : "";
@@ -189,10 +200,13 @@ function route(
   return next();
 }
 
-/** Skip static assets so JS/CSS chunks are not redirected to /signin. */
+/**
+ * Skip static assets so JS/CSS chunks are not redirected to /signin. Photos
+ * and the finish form have their own caps and check origin and session.
+ */
 export const config = {
   matcher: [
     "/",
-    "/((?!_next/static|_next/image|favicon\\.ico|runtime-env\\.js|maplibre-gl-worker\\.mjs).*)",
+    "/((?!_next/static|_next/image|favicon\\.ico|runtime-env\\.js|maplibre-gl-worker\\.mjs|api/photos/|api/org/[A-Za-z0-9-]{1,100}/inspections/[A-Za-z0-9_-]{1,100}/finish$).*)",
   ],
 };

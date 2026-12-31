@@ -99,6 +99,7 @@ again, a sign-in link, a deletion) does not. A held verification link is told to
 ### Lock order
 
 - **Lock order (#3357, #3364):** every auth path locks the account row first, then credential rows, then session rows (`revoke_access_material`, passkey ceremonies, `rotate_session`, `second_step_recovery`). Never lock a session before its account. Spending a challenge or an emailed code locks its account first (`modern_service.lock_challenge_account`). Tests `tests/auth/test_auth_lock_order.py`.
+- A product that writes a current reference to an account can hold the account's deletion lock with `organisations.grants.hold_accounts` before it locks its own row, and check the account with `account_deletion.account_exists`.
 
 ### Continue link and newsletter
 

@@ -14,6 +14,7 @@
 - The requester can never approve or reject their own requisition, whatever they hold. Approval may lower line quantities, never raise them; at least one line must stay above zero.
 - Delivery locks the requisition and the stock rows (stable item order), writes `ISSUE` movements and updates line `delivered_quantity` in **one transaction**. A shortfall (409) or an over-delivery (422) changes nothing.
 - Stock is never negative: `stock_level.quantity >= 0` is a DB check as well as a service check. Every change goes through `stock.apply_movement` and leaves a `stock_movement` ledger row (receipt, issue, adjustment). An adjustment sets the **counted** level, needs a reason and is audited like every tracked model.
+- Stock movements and deliveries accept an optional `Idempotency-Key`. The route checks current authority before replaying with `Idempotency-Replayed: true` and commits the booking and stored answer together.
 - Items, locations and requisition lines are never deleted — deactivate. SKU is unique per organisation (case-insensitive check).
 - A requisition outside the caller's reach answers 404, not 403.
 

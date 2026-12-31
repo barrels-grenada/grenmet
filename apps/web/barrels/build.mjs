@@ -8,9 +8,13 @@ import {
   appIcon,
   assertStoreCatalogue,
   homeSoonApps,
+  iconHtml,
   loadCatalogue,
   loadSharedHeader,
+  renderBackdrop,
+  renderSearchBackdrop,
   renderStore,
+  renderTitleBackdrop,
   SELF_ID,
 } from "./store.build.mjs";
 import { versionAssets } from "./versions.build.mjs";
@@ -78,6 +82,9 @@ partials.store = renderStore(appCatalogue, { notify });
 // The shared Barrels header (ADR-0087), drawn by the same module the React
 // apps use. The grid lists the live apps that have an address.
 const { renderSharedHeaderHtml } = await loadSharedHeader();
+partials.backdrop = renderBackdrop();
+partials["title-backdrop"] = renderTitleBackdrop();
+partials["search-backdrop"] = renderSearchBackdrop();
 partials["site-header"] = `<a class="skip-link" href="#main">Skip to content</a>
 ${renderSharedHeaderHtml({
   accountHref: "https://account.barrels.gd",
@@ -92,17 +99,19 @@ ${renderSharedHeaderHtml({
     .map(({ id, name, url }) => ({ iconHtml: appIcon(id), name, url })),
   brand: { kind: "barrels" },
   homeHref: "/",
-  navHtml:
-    '<nav aria-label="Main"><ul class="nav-list"><li><a href="/#search">Search apps</a></li><li><a href="/work-with-us/">Work with us</a></li><li><a href="/contact/">Contact</a></li></ul></nav>',
   // Plain, not encoded, so a test copy can point it at the staging addresses.
   signInHref: "https://auth.barrels.gd/?returnTo=https://barrels.gd/",
 })}\n<script src="/shared-header.mjs" type="module"></script>`;
+const ICON_PARTIAL = /^icon-([a-z]+)-([a-z]+)$/u;
 const publicUrls = [];
 const indexablePages = [];
 for (const page of PAGES) {
   const html = readFileSync(new URL(page, directory), "utf8").replace(
     /<!-- @(?:include )?([\w-]+) -->/gu,
     (_, name) => {
+      // An app picture: <!-- @icon-calendar-deep --> (icon, then tone).
+      const [, icon, tone] = name.match(ICON_PARTIAL) ?? [];
+      if (icon) return iconHtml({ icon, tone });
       if (!(name in partials)) throw new Error(`Unknown partial: ${name}`);
       return partials[name];
     }

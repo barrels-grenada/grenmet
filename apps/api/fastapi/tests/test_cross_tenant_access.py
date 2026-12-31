@@ -95,6 +95,7 @@ from src.storage.models import OrgUpload, UploadStatus
 from src.ticketing.models import TicketingScanExport
 from src.utils.datetime import utc_now
 from src.webhooks_out import delivery, ssrf
+from tests.aviationmet.test_warning_routes import _grant as grant_role
 from tests.bookings.test_bookings_api import _booking, _configure
 from tests.events import conftest as events_conftest
 from tests.events.support import OVERRIDDEN, SessionFactory
@@ -1331,6 +1332,9 @@ async def aviationmet_coordination(w: World) -> Params:
 
 async def aviationmet_handover(w: World) -> Params:
     """A shift handover of A, written by somebody else than the owner who acts on it."""
+    # Accepting is a signature: an owner needs the shift role for it too.
+    for tenant in (w.a, w.b):
+        await grant_role(w.db, tenant.org_id, tenant.owner, "aviationmet-shift")
     writer = await _member_with(w, w.a, "aviationmet-shift")
     start = datetime.now(UTC) - timedelta(hours=8)
     made = await _made(
@@ -1876,6 +1880,19 @@ async def cases_assessed(w: World) -> Params:
         "member_id": str(officer.id),
         "b_member_id": str(w.b.owner.id),
     }
+
+
+async def cases_handed_on(w: World) -> Params:
+    """The action of ``cases_assessed`` after its first owner passed it on."""
+    params = await cases_assessed(w)
+    next_owner = await _member_with(w, w.a, "safety-officer")
+    given = await w.client.patch(
+        f"{API}{SAFETY}/cases/{params['case_id']}/actions/{params['action_id']}",
+        headers=headers_for(w.a.owner, w.a.org_id),
+        json={"owner_user_id": str(next_owner.id)},
+    )
+    assert given.status_code == 200, given.text
+    return {**params, "earlier_owner_id": params["member_id"]}
 
 
 async def cases_investigating(w: World) -> Params:
@@ -2631,6 +2648,7 @@ CASES: list[Case] = [
         other_body=lambda p: {"file_id": p["b_file_id"]},
     ),
     Case("POST", f"{WO}/cancel", maintenance, {"version": 1, "reason": "Twice"}),
+    Case("POST", f"{WO}/take", maintenance, {"version": 1}),
     Case("POST", f"{WO}/start", work_at(), {"version": 2}),
     Case("POST", f"{WO}/pause", work_at("start"), {"version": 3, "reason": "Rain"}),
     Case("POST", f"{WO}/complete", work_at("start"), {"version": 3}),
@@ -2949,6 +2967,12 @@ CASES: list[Case] = [
         f"{SC}/actions/{{action_id}}/status",
         cases_assessed,
         {"status": "done"},
+    ),
+    Case(
+        "POST",
+        f"{SC}/actions/{{action_id}}/owner-corrections",
+        cases_handed_on,
+        lambda p: {"user_id": p["earlier_owner_id"], **REASON},
     ),
     Case("GET", f"{SC}/investigation", cases_drafted),
     Case(

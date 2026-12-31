@@ -21,7 +21,7 @@ export const ticketingSetMemberAccessPathMembershipIdSchema = z.string();
 
 /**
  * TicketingMemberAccess
- * One member of an organisation and what they can do in Printix.
+ * One member of an organisation and what they can do in Scanner.
  */
 export const ticketingSetMemberAccessStatus200Schema =
   ticketingMemberAccessSchema;

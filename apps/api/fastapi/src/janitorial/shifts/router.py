@@ -61,7 +61,7 @@ async def get_shift_overview(
     response_model=schemas.JanitorialShiftPattern,
     status_code=status.HTTP_201_CREATED,
     summary="Add a shift pattern",
-    description="Adds a named shift (start and end time) at a site. A shift ending before it starts runs past midnight.",
+    description="Adds a named shift (start and end time) at a site where the user holds a building. A shift ending before it starts runs past midnight.",
     responses=WRITE,
 )
 async def create_shift_pattern(
@@ -77,7 +77,7 @@ async def create_shift_pattern(
     "/shift-patterns/{pattern_id}",
     response_model=schemas.JanitorialShiftPattern,
     summary="Update a shift pattern",
-    description="Renames, retimes or (de)activates a shift. Send the revision you last read.",
+    description="Renames, retimes or (de)activates a shift at a site where the user holds a building. Send the revision you last read.",
     responses=WRITE,
 )
 async def update_shift_pattern(

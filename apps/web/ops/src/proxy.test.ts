@@ -103,6 +103,10 @@ describe("posts without a session cookie", () => {
     ["log/olg_1/airport", "/gaa/log/airports"],
     ["handovers/h_1/acknowledge", "/gaa/log/handovers/h_1"],
     ["handovers/h_1/take-back", "/gaa/log/handovers/h_1"],
+    ["requests/r_1/change", "/gaa/requests/r_1"],
+    ["requests/found-items", "/gaa/requests/found-items"],
+    ["requests/found-items/i_1/change", "/gaa/requests/found-items/i_1"],
+    ["requests/settings", "/gaa/requests/settings"],
   ])("%s", (route, page) => {
     const path = `gaa/${route}`;
 

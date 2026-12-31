@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { READ_SIGN_FILE_LIMIT_BYTES } from "@/lib/body-limit";
+import { UPLOAD_FILE_LIMIT_BYTES } from "@/lib/body-limit";
 import {
   loadReadSignDocument,
   publishReadSign,
@@ -164,7 +164,7 @@ describe("publishReadSignAction", () => {
 
   it("keeps what was typed when the form is not complete", async () => {
     const large = new File(
-      [new Uint8Array(READ_SIGN_FILE_LIMIT_BYTES + 1)],
+      [new Uint8Array(UPLOAD_FILE_LIMIT_BYTES + 1)],
       "large.pdf"
     );
     const refused = [

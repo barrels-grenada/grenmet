@@ -120,13 +120,14 @@ def test_outlook_pdf_preserves_qualified_values_beside_each_system():
         for box in page._page_box.descendants()
         if hasattr(box, "text")
     )
+    # The strongest first, each with its own value.
     assert (
-        text.index("Eastern")
+        text.index("Western")
+        < text.index("70%")
+        < text.index("Eastern")
         < text.index("near zero percent")
-        < text.index("Western")
-        < text.index("70.0")
     )
-    assert len(document.pages) <= 3
+    assert len(document.pages) <= 2
 
 
 async def test_manual_structured_outlook_does_not_require_source_archive(monkeypatch):

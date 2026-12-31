@@ -4,7 +4,7 @@ import { SAVED_ALREADY } from "@/lib/once";
 
 const CHANGED =
   "Somebody changed this ticket after you opened it, so nothing was saved. Look at it as it is now before you decide.";
-export const TICKET_UNSURE =
+const TICKET_UNSURE =
   "We could not confirm whether this was saved. Look at the ticket, or at the list of your tickets, before you send it again.";
 
 /** FastAPI's words (`src/staff_tickets/service.py`) and ours. */

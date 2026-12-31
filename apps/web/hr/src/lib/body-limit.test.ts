@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import {
   bodyLimitFor,
   HR_BODY_LIMIT_BYTES,
-  READ_SIGN_BODY_LIMIT_BYTES,
-  READ_SIGN_FILE_LIMIT_BYTES,
+  UPLOAD_BODY_LIMIT_BYTES,
+  UPLOAD_FILE_LIMIT_BYTES,
 } from "./body-limit";
 
 const API_LIMIT = /^MAX_IMPORT_BYTES = (\d+) \* (\d+)$/mu;
@@ -36,25 +36,32 @@ describe("HR request body cap", () => {
     expect(config).toContain('"main": "body-limit-worker.mjs"');
   });
 
-  it("is larger only where a read-and-sign document is uploaded", () => {
+  it("is larger only where a document is uploaded", () => {
     const id = "44444444-4444-4444-8444-444444444444";
-    for (const path of ["/gaa/read-and-sign/new", `/gaa/read-and-sign/${id}`]) {
-      expect(bodyLimitFor(path)).toBe(READ_SIGN_BODY_LIMIT_BYTES);
+    for (const path of [
+      "/gaa/read-and-sign/new",
+      `/gaa/read-and-sign/${id}`,
+      "/gaa/me/documents/new",
+      `/gaa/documents/${id}/new`,
+    ]) {
+      expect(bodyLimitFor(path)).toBe(UPLOAD_BODY_LIMIT_BYTES);
     }
     for (const path of [
       "/gaa/read-and-sign",
       "/gaa/me/read-and-sign",
+      "/gaa/me/documents",
+      `/gaa/documents/${id}`,
       "/gaa/setup",
       "/read-and-sign/new",
     ]) {
       expect(bodyLimitFor(path)).toBe(HR_BODY_LIMIT_BYTES);
     }
-    expect(READ_SIGN_FILE_LIMIT_BYTES).toBeLessThan(READ_SIGN_BODY_LIMIT_BYTES);
+    expect(UPLOAD_FILE_LIMIT_BYTES).toBeLessThan(UPLOAD_BODY_LIMIT_BYTES);
   });
 
   it("is the limit Next.js applies to server actions", () => {
     const config = readFileSync(join(process.cwd(), "next.config.ts"), "utf8");
-    const megabytes = READ_SIGN_BODY_LIMIT_BYTES / 1024 / 1024;
+    const megabytes = UPLOAD_BODY_LIMIT_BYTES / 1024 / 1024;
     expect(config).toContain(`bodySizeLimit: "${megabytes}mb"`);
   });
 });

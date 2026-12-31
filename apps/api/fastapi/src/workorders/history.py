@@ -3,8 +3,9 @@
 import uuid
 from collections.abc import Sequence
 from datetime import datetime
+from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import Row, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.utils.datetime import utc_now
@@ -16,6 +17,8 @@ _ASIDE = (
     WorkOrderStep.REASSIGNED,
     WorkOrderStep.EDITED,
     WorkOrderStep.FINDING_SOLVED,
+    WorkOrderStep.FINDING_CHANGED,
+    WorkOrderStep.FINDING_ACCEPTED,
 )
 
 
@@ -52,6 +55,18 @@ async def moment(
     return now if any(at is not None and phone < at for at in before) else phone
 
 
+async def last_opened(session: AsyncSession, order: WorkOrder) -> datetime | None:
+    """When it was opened again, by the server's clock; ``None`` if it never was."""
+    at: datetime | None = await session.scalar(
+        select(func.max(WorkOrderEvent.created_at)).where(
+            WorkOrderEvent.organisation_id == order.organisation_id,
+            WorkOrderEvent.order_id == order.id,
+            WorkOrderEvent.what == WorkOrderStep.REOPENED.value,
+        )
+    )
+    return at
+
+
 def record(
     session: AsyncSession,
     order: WorkOrder,
@@ -77,6 +92,22 @@ def record(
             line_id=line_id,
         )
     )
+
+
+async def completions(session: AsyncSession, order: WorkOrder) -> Sequence[Row[Any]]:
+    """Who completed the order and when, first to last, with the step just taken."""
+    await session.flush()
+    rows = await session.execute(
+        select(WorkOrderEvent.by, WorkOrderEvent.at, WorkOrderEvent.created_at)
+        .where(
+            WorkOrderEvent.organisation_id == order.organisation_id,
+            WorkOrderEvent.order_id == order.id,
+            WorkOrderEvent.what == WorkOrderStep.COMPLETED.value,
+            WorkOrderEvent.by.is_not(None),
+        )
+        .order_by(WorkOrderEvent.created_at, WorkOrderEvent.id)
+    )
+    return rows.all()
 
 
 def opening(events: Sequence[WorkOrderEvent]) -> int:

@@ -16,8 +16,9 @@ export const planCreateSchema = z.object({
   template_id: z.string().max(40),
   /**
    * Name
+   * Defaults to the checklist name and location.
    */
-  name: z.string().min(1).max(120),
+  name: z.union([z.string().min(1).max(120), z.null().nullable()]).optional(),
   /**
    * Location
    */

@@ -159,6 +159,8 @@ async def require_step_up(
 
 #: The GMS portal's app key: its own session steps up with ``gaa-admin`` as the app.
 GMS_PORTAL_APP_KEY = "gaa-admin"
+#: Barrels HR, for the writes whose screens live there (``also``).
+HR_APP_KEY = "hr"
 
 
 async def require_step_up_on_console(
@@ -169,8 +171,13 @@ async def require_step_up_on_console(
     console_only: bool = False,
     include_holders: bool = False,
     include_ops: bool = False,
+    also: tuple[str, ...] = (),
 ) -> None:
     """Step-up for a superuser's role and access writes.
+
+    ``also`` names further apps whose own screens make this one write, such as Barrels
+    HR for the roles of a job (ADR-0055). Their session needs the same fresh code; it
+    never counts with ``console_only``.
 
     ``include_holders=True`` asks a non-superuser key holder for the same step-up
     (console or GMS portal session) instead of skipping them (#3424).
@@ -190,7 +197,9 @@ async def require_step_up_on_console(
     login_session = await _login_session(session, token)
     allowed: tuple[str, ...] = (STEP_UP_APP_KEY,)
     if not console_only:
-        allowed += (GMS_PORTAL_APP_KEY,) + ((OPS_APP_KEY,) if include_ops else ())
+        allowed += (GMS_PORTAL_APP_KEY, *also)
+        if include_ops:
+            allowed += (OPS_APP_KEY,)
     if login_session is None or login_session.app_name not in allowed:
         raise StepUpRequiredError()
     await require_step_up(

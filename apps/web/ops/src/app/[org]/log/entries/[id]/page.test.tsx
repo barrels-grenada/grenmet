@@ -14,7 +14,9 @@ vi.mock("@/lib/session", () => ({
   requireSession: () =>
     Promise.resolve({ accessToken: "tok", userId: "user-a" }),
 }));
-vi.mock("@/lib/safety/load", () => ({ hasSafety: () => false }));
+vi.mock("@/lib/menu", () => ({
+  menuFor: () => Promise.resolve({ requests: false, safety: false }),
+}));
 vi.mock("@/lib/actions", () => ({ loadLogEntry }));
 vi.mock("@/lib/handover", () => ({ HANDOVER_CONFLICTS: { followUp: "No." } }));
 

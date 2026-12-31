@@ -23,6 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session, selectinload
 
+from src.auth.constants import SCANNER_APP_NAME
 from src.auth.models import Permission, Role
 from src.domain_manifest import PermissionDef
 from src.domains import DOMAINS, declared_domains, permission_catalogue
@@ -647,7 +648,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
     ),
     # Printix app access. Not self-service (no sign-up): a Barrels admin grants it.
     "ticketing-member": (
-        "Printix app member: sign in to Printix; organisation roles are separate",
+        f"{SCANNER_APP_NAME} app member: sign in to {SCANNER_APP_NAME}; organisation roles are separate",
         ("app.ticketing.access",),
     ),
     # Shop Keeper app access (ADR-0063). Not self-service: a Barrels admin grants it.

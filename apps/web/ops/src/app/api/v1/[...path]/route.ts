@@ -24,7 +24,15 @@ import { serviceApiUrl } from "@/lib/service-api";
 
 const TIMEOUT_MS = 15_000;
 const NO_STORE = { "Cache-Control": "private, no-store" };
-const ANSWER_HEADERS = ["content-type", "retry-after", "x-request-id"] as const;
+const ANSWER_HEADERS = [
+  "content-type",
+  "idempotency-replayed",
+  "retry-after",
+  "x-request-id",
+] as const;
+/** A repeated booking counts once: FastAPI knows it by the key of the form. */
+const BOOKING_PATH =
+  /\/stores\/(?:stock-movements|requisitions\/[^/]+\/deliver)$/u;
 
 const refuse = (status: number, detail: string, code?: string) =>
   NextResponse.json({ code, detail }, { headers: NO_STORE, status });
@@ -49,6 +57,14 @@ async function forward(
   });
   const type = request.headers.get("content-type");
   if (type && body) headers.set("content-type", type);
+  const bookingKey = request.headers.get("idempotency-key");
+  if (
+    bookingKey !== null &&
+    request.method === "POST" &&
+    BOOKING_PATH.test(url.pathname)
+  ) {
+    headers.set("idempotency-key", bookingKey);
+  }
   const response = await fetch(url, {
     body: body || undefined,
     cache: "no-store",

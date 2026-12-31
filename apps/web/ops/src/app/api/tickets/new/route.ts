@@ -1,8 +1,7 @@
 import { handleAction } from "@/lib/action-route";
-import { keptTextPage } from "@/lib/safety/kept-text";
+import { keptTextPage } from "@/lib/kept-text";
 import { reportTicket } from "@/lib/tickets/changes";
 import { reportSchema } from "@/lib/tickets/inputs";
-import { TICKET_UNSURE } from "@/lib/tickets/refusals";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +19,6 @@ export function POST(request: Request) {
     (token, _org, input) => reportTicket(token, input),
     FORM,
     undefined,
-    keptTextPage(FORM, TICKET_UNSURE)
+    keptTextPage(FORM)
   );
 }

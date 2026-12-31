@@ -58,6 +58,10 @@ export const inspectionPublicSchema = z.object({
    */
   started_by: z.uuid(),
   /**
+   * Started By Name
+   */
+  started_by_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Started At
    */
   started_at: z.iso.datetime(),
@@ -69,6 +73,10 @@ export const inspectionPublicSchema = z.object({
    * Finished By
    */
   finished_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Finished By Name
+   */
+  finished_by_name: z.union([z.string(), z.null().nullable()]).optional(),
   /**
    * Finished At
    */

@@ -3,7 +3,7 @@
 Additive: a schema of its own with two tables.
 
 Revision ID: stafftickets20270119
-Revises: orgjoinrequest20270116
+Revises: woannounced20270115
 """
 
 import sqlalchemy as sa
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "stafftickets20270119"
-down_revision = "orgjoinrequest20270116"
+down_revision = "woannounced20270115"
 branch_labels = None
 depends_on = None
 

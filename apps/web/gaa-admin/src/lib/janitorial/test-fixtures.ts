@@ -181,6 +181,7 @@ export const staffList: JanitorialStaffList = {
       role: "cleaner",
       badgeNo: "C-014",
       active: true,
+      canRoster: true,
       revision: 1,
     },
     {
@@ -193,6 +194,7 @@ export const staffList: JanitorialStaffList = {
       role: "contractor_supervisor",
       badgeNo: null,
       active: true,
+      canRoster: true,
       revision: 1,
     },
   ],

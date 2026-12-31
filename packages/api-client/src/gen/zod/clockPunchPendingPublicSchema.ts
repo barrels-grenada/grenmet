@@ -52,6 +52,10 @@ export const clockPunchPendingPublicSchema = z.object({
    */
   review_note: z.union([z.string(), z.null().nullable()]).optional(),
   /**
+   * Organisation Id
+   */
+  organisation_id: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Employee Name
    */
   employee_name: z.string(),

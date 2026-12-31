@@ -243,26 +243,71 @@ async def test_sending_that_starts_during_the_look_ends_it(
     assert await _told(db_async, watch) == []
 
 
-async def test_only_hours_after_sending_went_off_are_watched(
+@pytest.mark.parametrize(("off_at", "first"), [(44, "12"), (46, "13")])
+async def test_the_hour_just_before_sending_went_off_is_watched_too(
+    watch: User,
+    db_async: AsyncSession,
+    network: Network,
+    monkeypatch: pytest.MonkeyPatch,
+    off_at: int,
+    first: str,
+) -> None:
+    """The other look had no time for it. The hours before that belong to it."""
+    await send_tests.register_exec(
+        "UPDATE observations.stations SET schedule = 'manual'"
+    )
+
+    async def off_periods(
+        *_args: object, **_named: object
+    ) -> list[station_watch.deliveries.OffPeriod]:
+        return [(OBSERVED + timedelta(minutes=off_at), None)]
+
+    monkeypatch.setattr(station_watch.deliveries, "off_periods", off_periods)
+
+    await _look(db_async, network, DUE + timedelta(hours=1))
+    (told,) = await _told(db_async, watch)
+    assert told.title.startswith(f"No report seen on WMO's network: {first}")
+
+
+async def test_the_switch_itself_sets_the_first_hour(
     watch: User,
     send_client: seen_tests.Client,
     db_async: AsyncSession,
     network: Network,
 ) -> None:
-    """The hours before belong to the other look."""
     await send_tests.register_exec(
         "UPDATE observations.stations SET sends_enabled = true, schedule = 'manual'"
     )
     await seen_tests._switch(send_client[0], False)
-    # Midway into an hour, whatever the clock says: the next hour is the first.
-    first = datetime.now(UTC).replace(minute=0, second=0, microsecond=0) + timedelta(
-        hours=1
-    )
+    switched = datetime.now(UTC)
 
-    assert await _look(db_async, network, first + timedelta(minutes=44)) == 0
-    assert await _look(db_async, network, first + timedelta(minutes=45)) >= 1
+    # Without the time of the switch, twenty hours would be named.
+    await _look(db_async, network, switched + timedelta(hours=1))
     (told,) = await _told(db_async, watch)
-    assert told.title == f"No report seen on WMO's network: {first:%H} UTC"
+    assert told.body.count(":00)") <= 2
+
+
+CENTRE = (
+    "cache/a/wis2/another-centre/data/core/weather/surface-based-observations/synop"
+)
+
+
+@pytest.mark.parametrize(
+    ("topic", "counts"),
+    [
+        (CENTRE, True),
+        # The node that published it says so itself; no cache has it.
+        (CENTRE.replace("cache/", "origin/"), False),
+        ("cache/a/wis2/gd-metservice/data/recommended/weather/aviation/metar", False),
+    ],
+)
+async def test_an_hourly_report_in_a_cache_counts_from_every_centre(
+    watch: User, db_async: AsyncSession, network: Network, topic: str, counts: bool
+) -> None:
+    network.add(_report(), topic=topic)
+
+    await _look(db_async, network)
+    assert (await _told(db_async, watch) == []) is counts
 
 
 async def test_someone_who_was_not_told_does_not_hear_that_it_arrived(

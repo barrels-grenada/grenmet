@@ -610,7 +610,10 @@ async def read_source(
     since: datetime,
     now: datetime | None,
     pause: Callable[[float], Awaitable[None]],
+    *,
+    any_centre: bool = False,
 ) -> list[wis2_replay.CachedReport]:
+    """The reports in the caches: those under our own topic, or those of every centre."""
     topic = wis2box_settings.WIS2BOX_TOPIC_HIERARCHY.strip("/").removeprefix("origin/")
     attempts = 0
     while True:
@@ -618,7 +621,7 @@ async def read_source(
             return await wis2_replay.cached_reports(
                 http,
                 wigos_id=wigos_id,
-                topic=f"cache/{topic}",
+                topic=None if any_centre else f"cache/{topic}",
                 since=since,
                 now=gms_sweeps.utc_moment(now),
             )

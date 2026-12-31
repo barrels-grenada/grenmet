@@ -8,8 +8,12 @@ hour?
 
 It says what was seen and nothing more. It does not know who sent a report, does not
 compare the report with eRegister, and does not need the hour to be recorded there. It
-only reads, and it has a flag of its own: the two looks are never on for one hour,
-because this one stops where sending begins.
+only reads, and it has a flag of its own: the two looks are never on at one time,
+because this one stops where sending begins. Only when sending goes off, the hours of the
+last ``GRACE`` are looked at here too: the other look may not have come to them.
+
+The station is asked for under the topic of every centre. The present route publishes
+under our own (seen on 30 December 2026), but a report under another one is no lost hour.
 
 The source, the retry of a failed look and the message about one are those of
 ``network_seen``. What was told is read back from the notifications themselves.
@@ -110,15 +114,19 @@ async def _due(
 ) -> list[datetime]:
     """Every hour of the observer that should be there by now; none while sending is on.
 
-    Hours from before sending went off belong to ``network_seen``. Ends both
-    transactions: the caller goes on to ask the network.
+    Hours from ``GRACE`` before sending went off: the older ones belong to
+    ``network_seen``, which has looked at them by then unless they were saved or approved
+    late. Ends both transactions: the caller goes on to ask the network.
     """
     hours: list[datetime] = []
     row = (await register.execute(_STATION, {"station": station})).first()
     if row is not None:
         periods = await deliveries.off_periods(session, station_id=station, until=now)
         since = max(
-            [now - network_seen.WINDOW, *(off for off, on in periods if on is None)]
+            [
+                now - network_seen.WINDOW,
+                *(off - GRACE for off, on in periods if on is None),
+            ]
         )
         hour = gate.valid_hour(since)
         while hour + GRACE <= now:
@@ -238,7 +246,7 @@ async def run(
     try:
         # A report can be published this long before its hour.
         reports = await network_seen.read_source(
-            http, wigos_id, due[0] - observation_date.AHEAD, now, pause
+            http, wigos_id, due[0] - observation_date.AHEAD, now, pause, any_centre=True
         )
     except wis2_replay.ReplayError as error:
         failures.add("source")

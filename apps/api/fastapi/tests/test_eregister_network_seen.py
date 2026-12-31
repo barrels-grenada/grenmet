@@ -140,12 +140,13 @@ class Network:
             and all(
                 feature["properties"][name] == params[name]
                 for name in ("topic", "wigos_station_identifier")
+                if name in params
             )
         ]
 
     async def __call__(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
-        pulse = "topic" not in request.url.params
+        pulse = "wigos_station_identifier" not in request.url.params
         if self.answer is not None and not (pulse and self.answer_reports_only):
             return self.answer()
         if pulse:
@@ -1391,6 +1392,7 @@ async def test_a_second_look_can_find_the_report_without_an_outage_alert(
         (lambda: httpx.Response(200, text="<html>"), False),
         (_answer(0), False),
         (_answer(9), True),
+        (_answer(-1), True),
         (_answer(1, "x"), True),
         (
             lambda: httpx.Response(200, content=b" " * (wis2_replay.MAX_BYTES + 1)),
@@ -1412,6 +1414,7 @@ async def test_a_second_look_can_find_the_report_without_an_outage_alert(
         "not-json",
         "behind",
         "incomplete",
+        "unknown_count",
         "malformed",
         "too-large",
         "compressed",

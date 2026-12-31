@@ -170,7 +170,9 @@ Only Ready stories enter a sprint. `ready-for-agent`, `needs-shaping`,
   limit, finish, review or land one before opening another; `pr-open.mjs`
   refuses, and `--over-limit "<reason>"` is for an incident, a security fix (give
   a neutral reason: it is public), a repair of `dev` or staging, or work the owner
-  asked for now. The figures come from GitHub's list of pull requests into `dev`. In the week of 22 December the
+  asked for now. The figures come from GitHub's list of pull requests into `dev`. Split changes
+  above 500 hand-written lines (additions plus deletions) or use `--large "<reason>"` when the work
+  has to stay together. In the week of 22 December the
   calmest quarter had 11 or fewer open (median 17, peak above 50). Heavy jobs
   (tests, builds, installs, Docker, e2e) follow the machine-wide `heavy` wrapper limit in
   [agents/tool-usage.md](agents/tool-usage.md) (one at a time on the shared

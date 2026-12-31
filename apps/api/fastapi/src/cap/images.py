@@ -41,7 +41,7 @@ from src.cap.picture import (
     text_lines,
     when,
 )
-from src.warning_sheets import WarningMap
+from src.warning_sheets import CHECK, MIXED, WarningMap
 
 logger = logging.getLogger(__name__)
 
@@ -54,10 +54,11 @@ def render_social_image(
     message_type: str,
     parts: Sequence[Part],
     standing: Standing = "current",
+    own_label: str | None = None,
     now: datetime,
 ) -> bytes:
     """1200x630 card in the warning's colour, for social sharing."""
-    said = summarise(parts, message_type, standing, now=now)
+    said = summarise(parts, message_type, standing, now=now, own_label=own_label)
     width = _CARD_WIDTH - 2 * _CARD_PAD
     img = Image.new("RGB", (_CARD_WIDTH, _CARD_HEIGHT), said.color)
     draw = ImageDraw.Draw(img)
@@ -71,6 +72,8 @@ def render_social_image(
     write(32, said.title, size)
     for row, line in enumerate(text_lines(said.headline, 40, width, 3)):
         write(136 + row * 52, line, 40)
+    if said.withdrawal:
+        write(300, CHECK, 30)
     if said.until:
         write(300, f"Until {when(said.until)} (Grenada time)", 30)
     for row, line in enumerate(area_lines(said.areas, 30, width, 3)):
@@ -209,6 +212,7 @@ def render_area_map(
     message_type: str,
     blocks: Sequence[InfoBlock],
     standing: Standing = "current",
+    own_label: str | None = None,
     now: datetime,
 ) -> bytes | None:
     """The warning areas over a map of Grenada, Carriacou and Petite Martinique.
@@ -230,13 +234,14 @@ def render_area_map(
         Part(
             severity=block.severity,
             headline=block.event,
+            event=block.event,
             areas=tuple(area.area_desc for area in block.areas),
             expires=block.expires,
             all_clear=block.all_clear,
         )
         for block in blocks
     ]
-    said = summarise(parts, message_type, standing, now=now)
+    said = summarise(parts, message_type, standing, now=now, own_label=own_label)
     withdrawn = message_type == "Cancel" or standing != "current"
     try:
         summary = _summary(identifier, sent, said, blocks, withdrawn=withdrawn)
@@ -337,7 +342,11 @@ def _summary(
         return f"{text} and more: {SEE_FULL}" if len(names) > _MAX_EVENTS else text
 
     hazards: tuple[tuple[Color | None, str], ...]
-    if withdrawn or len(events) == 1:
+    if said.withdrawal == MIXED and "All clear" in events and len(events) > 1:
+        hazards = tuple(
+            (None, line) for line in text_lines(said.headline, 40, _WIDTH - 40, 3)
+        )
+    elif withdrawn or len(events) == 1:
         joined = dict.fromkeys(name for names in events.values() for name in names)
         hazards = ((None, listed(list(joined))),)
     else:  # each colour is named, with its own severity word
@@ -345,6 +354,8 @@ def _summary(
             (SEVERITY_COLORS.get(level, GREY), f"{level}: {listed(list(names))}")
             for level, names in events.items()
         )
+    if said.withdrawal:
+        hazards += ((None, CHECK),)
     return _Summary(
         identifier=clean(identifier, 200)[0],
         title=said.title,

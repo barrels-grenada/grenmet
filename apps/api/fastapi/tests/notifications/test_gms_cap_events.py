@@ -374,3 +374,23 @@ async def test_staff_hear_every_warning_that_one_cancel_ended(
         "Warning cancelled: Severe rain in the South; Moderate rain in the North"
     )
     assert "Also cancelled: Heavy rain for North." in told.body
+
+
+async def test_staff_hear_that_the_all_clear_was_withdrawn(
+    db_async: AsyncSession,
+) -> None:
+    author = await make_user(db_async, superuser=True)
+    staff = await _gms_staff(db_async)
+    clear = await message(db_async)
+    await add_part(db_async, clear, "North", CapSeverity.MINOR, -1, 6, all_clear=True)
+    cancel = await message(db_async, CapMessageType.CANCEL)
+    await refer(db_async, cancel, clear, hours_ago=0)
+
+    await notify_warning_changed(
+        session=db_async, alert=cancel, actor=author, about=clear
+    )
+
+    (told,) = await _inbox(db_async, staff, gms.WARNING_CHANGED)
+    assert "All Clear withdrawn: Heavy rain" in told.title
+    assert "Minor rain" not in told.title
+    assert "Check the warnings now in force" in told.body

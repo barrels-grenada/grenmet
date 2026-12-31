@@ -103,7 +103,7 @@ async def refer(
         )
     )
     earlier.lifecycle_state = state
-    earlier.expired_at = row.published_at = utc_now() - hours_ago * HOUR
+    earlier.expired_at = row.published_at = row.sent = utc_now() - hours_ago * HOUR
     await db.commit()
 
 

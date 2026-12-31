@@ -551,6 +551,7 @@ async def publish_pdf(
         message=alert.msg_type.value,
         reason=(alert.note or "") if alert.msg_type in _NOTE_IS_PUBLIC else "",
         ended=tuple(one.hazard for one in ended),
+        borrowed=bool(sources),
         parts=tuple(
             _pdf_part(
                 info,

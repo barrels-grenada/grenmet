@@ -117,6 +117,7 @@ async def test_a_cancel_without_a_text_names_what_ended_and_gives_no_advice(
     assert warning.message == "Cancel"
     assert warning.identifier == cancel.identifier
     assert warning.reason == "The rain moved north."
+    assert warning.borrowed
     (part,) = warning.parts
     assert part.event == "Heavy rain"
     assert part.areas == ("Grenada",)

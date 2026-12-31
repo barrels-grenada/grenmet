@@ -76,6 +76,8 @@ class PublishedWarning:
     reason: str = ""
     # Hazard and areas of what a Cancel ended, when its parts are a text of its own.
     ended: tuple[str, ...] = ()
+    # The parts are those of what a Cancel ended, because it has no text of its own.
+    borrowed: bool = False
     parts: tuple[WarningPart, ...] = field(default_factory=tuple)
     # Only for an imported warning; ours carries our own name and contacts.
     issuer: Issuer | None = None

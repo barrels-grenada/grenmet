@@ -390,3 +390,22 @@ def test_an_all_clear_is_not_titled_a_warning() -> None:
     assert "WEATHER ALL CLEAR" in text.upper()
     assert "WEATHER WARNING" not in text.upper()
     assert "New warning" not in text
+
+
+@pytest.mark.parametrize(
+    ("message", "borrowed", "title"),
+    [
+        ("Alert", False, "WEATHER ALL CLEAR"),
+        ("Update", False, "WEATHER ALL CLEAR"),
+        # Its own words are what says that it is cancelled: they announce no all clear.
+        ("Cancel", False, "WEATHER WARNING CANCELLED"),
+        # What was cancelled is an All Clear.
+        ("Cancel", True, "WEATHER ALL CLEAR CANCELLED"),
+        ("Ack", False, "ACKNOWLEDGEMENT"),
+        ("Error", False, "ERROR REPORT"),
+    ],
+)
+def test_the_title_of_an_all_clear(message: str, borrowed: bool, title: str) -> None:
+    part = replace(RAIN, all_clear=True)
+    warning = replace(WARNING, message=message, borrowed=borrowed, parts=(part,))
+    assert warning_context(warning)["title"].upper() == title

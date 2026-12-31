@@ -192,7 +192,9 @@ def _all_clear(warning: PublishedWarning) -> bool:
 def _title(warning: PublishedWarning) -> str:
     if warning.message in TRAFFIC:
         return TRAFFIC[warning.message]
-    if _all_clear(warning):
+    # " Cancelled" is added to this, and only a borrowed All Clear was cancelled.
+    own_cancel = warning.message == "Cancel" and not warning.borrowed
+    if _all_clear(warning) and not own_cancel:
         return "Weather All Clear"
     products = {part.product for part in warning.parts if not part.all_clear}
     word = products.pop() if len(products) == 1 else "Warning"

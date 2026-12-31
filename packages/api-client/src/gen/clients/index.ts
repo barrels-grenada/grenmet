@@ -1251,6 +1251,7 @@ export { storesGetRequisition } from "./storesGetRequisition.js";
 export { storesListBudgetRequests } from "./storesListBudgetRequests.js";
 export { storesListItems } from "./storesListItems.js";
 export { storesListLocations } from "./storesListLocations.js";
+export { storesListPossibleBudgetDeputies } from "./storesListPossibleBudgetDeputies.js";
 export { storesListRequisitions } from "./storesListRequisitions.js";
 export { storesListStock } from "./storesListStock.js";
 export { storesListStockMovements } from "./storesListStockMovements.js";

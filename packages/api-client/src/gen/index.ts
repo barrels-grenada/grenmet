@@ -1264,6 +1264,7 @@ export { storesGetRequisition } from "./clients/storesGetRequisition.js";
 export { storesListBudgetRequests } from "./clients/storesListBudgetRequests.js";
 export { storesListItems } from "./clients/storesListItems.js";
 export { storesListLocations } from "./clients/storesListLocations.js";
+export { storesListPossibleBudgetDeputies } from "./clients/storesListPossibleBudgetDeputies.js";
 export { storesListRequisitions } from "./clients/storesListRequisitions.js";
 export { storesListStock } from "./clients/storesListStock.js";
 export { storesListStockMovements } from "./clients/storesListStockMovements.js";
@@ -8256,6 +8257,12 @@ export {
   storesListLocationsQueryOptions,
   useStoresListLocations,
 } from "./hooks/useStoresListLocations.js";
+export type { StoresListPossibleBudgetDeputiesQueryKey } from "./hooks/useStoresListPossibleBudgetDeputies.js";
+export {
+  storesListPossibleBudgetDeputiesQueryKey,
+  storesListPossibleBudgetDeputiesQueryOptions,
+  useStoresListPossibleBudgetDeputies,
+} from "./hooks/useStoresListPossibleBudgetDeputies.js";
 export type { StoresListRequisitionsQueryKey } from "./hooks/useStoresListRequisitions.js";
 export {
   storesListRequisitionsQueryKey,
@@ -9818,6 +9825,7 @@ export { budgetCurrency } from "./models/BudgetCurrency.js";
 export type { BudgetDecisionKind } from "./models/BudgetDecisionKind.js";
 export { budgetDecisionKind } from "./models/BudgetDecisionKind.js";
 export type { BudgetDecisionPublic } from "./models/BudgetDecisionPublic.js";
+export type { BudgetDeputyPerson } from "./models/BudgetDeputyPerson.js";
 export type { BudgetDeputyPublic } from "./models/BudgetDeputyPublic.js";
 export type { BudgetDeputySet } from "./models/BudgetDeputySet.js";
 export type { BudgetNote } from "./models/BudgetNote.js";
@@ -16213,6 +16221,7 @@ export { budgetCancelSchema } from "./zod/budgetCancelSchema.js";
 export { budgetCurrencySchema } from "./zod/budgetCurrencySchema.js";
 export { budgetDecisionKindSchema } from "./zod/budgetDecisionKindSchema.js";
 export { budgetDecisionPublicSchema } from "./zod/budgetDecisionPublicSchema.js";
+export { budgetDeputyPersonSchema } from "./zod/budgetDeputyPersonSchema.js";
 export { budgetDeputyPublicSchema } from "./zod/budgetDeputyPublicSchema.js";
 export { budgetDeputySetSchema } from "./zod/budgetDeputySetSchema.js";
 export { budgetNoteSchema } from "./zod/budgetNoteSchema.js";
@@ -30162,6 +30171,9 @@ export {
 export {
   storesCreateBudgetRequestBodySchema,
   storesCreateBudgetRequestErrorSchema,
+  storesCreateBudgetRequestHeaderIdempotencyKeySchema,
+  storesCreateBudgetRequestHeadersSchema,
+  storesCreateBudgetRequestHeaderXBarrelsOrganisationSchema,
   storesCreateBudgetRequestResponseSchema,
   storesCreateBudgetRequestStatus201Schema,
   storesCreateBudgetRequestStatus400Schema,
@@ -30308,6 +30320,14 @@ export {
   storesListLocationsStatus403Schema,
   storesListLocationsStatus422Schema,
 } from "./zod/storesListLocationsSchema.js";
+export {
+  storesListPossibleBudgetDeputiesErrorSchema,
+  storesListPossibleBudgetDeputiesResponseSchema,
+  storesListPossibleBudgetDeputiesStatus200Schema,
+  storesListPossibleBudgetDeputiesStatus401Schema,
+  storesListPossibleBudgetDeputiesStatus403Schema,
+  storesListPossibleBudgetDeputiesStatus422Schema,
+} from "./zod/storesListPossibleBudgetDeputiesSchema.js";
 export {
   storesListRequisitionsErrorSchema,
   storesListRequisitionsQueryDepartmentIdSchema,

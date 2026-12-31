@@ -3945,6 +3945,7 @@ export { budgetCancelSchema } from "./budgetCancelSchema.js";
 export { budgetCurrencySchema } from "./budgetCurrencySchema.js";
 export { budgetDecisionKindSchema } from "./budgetDecisionKindSchema.js";
 export { budgetDecisionPublicSchema } from "./budgetDecisionPublicSchema.js";
+export { budgetDeputyPersonSchema } from "./budgetDeputyPersonSchema.js";
 export { budgetDeputyPublicSchema } from "./budgetDeputyPublicSchema.js";
 export { budgetDeputySetSchema } from "./budgetDeputySetSchema.js";
 export { budgetNoteSchema } from "./budgetNoteSchema.js";
@@ -17894,6 +17895,9 @@ export {
 export {
   storesCreateBudgetRequestBodySchema,
   storesCreateBudgetRequestErrorSchema,
+  storesCreateBudgetRequestHeaderIdempotencyKeySchema,
+  storesCreateBudgetRequestHeadersSchema,
+  storesCreateBudgetRequestHeaderXBarrelsOrganisationSchema,
   storesCreateBudgetRequestResponseSchema,
   storesCreateBudgetRequestStatus201Schema,
   storesCreateBudgetRequestStatus400Schema,
@@ -18040,6 +18044,14 @@ export {
   storesListLocationsStatus403Schema,
   storesListLocationsStatus422Schema,
 } from "./storesListLocationsSchema.js";
+export {
+  storesListPossibleBudgetDeputiesErrorSchema,
+  storesListPossibleBudgetDeputiesResponseSchema,
+  storesListPossibleBudgetDeputiesStatus200Schema,
+  storesListPossibleBudgetDeputiesStatus401Schema,
+  storesListPossibleBudgetDeputiesStatus403Schema,
+  storesListPossibleBudgetDeputiesStatus422Schema,
+} from "./storesListPossibleBudgetDeputiesSchema.js";
 export {
   storesListRequisitionsErrorSchema,
   storesListRequisitionsQueryDepartmentIdSchema,

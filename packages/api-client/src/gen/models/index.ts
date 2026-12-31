@@ -372,6 +372,7 @@ export { budgetCurrency } from "./BudgetCurrency.js";
 export type { BudgetDecisionKind } from "./BudgetDecisionKind.js";
 export { budgetDecisionKind } from "./BudgetDecisionKind.js";
 export type { BudgetDecisionPublic } from "./BudgetDecisionPublic.js";
+export type { BudgetDeputyPerson } from "./BudgetDeputyPerson.js";
 export type { BudgetDeputyPublic } from "./BudgetDeputyPublic.js";
 export type { BudgetDeputySet } from "./BudgetDeputySet.js";
 export type { BudgetNote } from "./BudgetNote.js";

@@ -45834,11 +45834,50 @@
           "stores"
         ],
         "summary": "Ask for a budget item",
-        "description": "Saves a draft; sending it for decision is the submit step. Always filed under the caller's own department. Requires stores.budget_request.write.",
+        "description": "Saves a draft; sending it for decision is the submit step. Always filed under the caller's own department. The Idempotency-Key header is required: the same request sent again with the same key answers the first one, and the same key with other content is 409. Requires stores.budget_request.write.",
         "operationId": "storesCreateBudgetRequest",
         "security": [
           {
             "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "When supplied, must match the caller's current employer.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "When supplied, must match the caller's current employer."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required. Client-chosen key (for example a UUID) that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Required. Client-chosen key (for example a UUID) that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -46771,7 +46810,7 @@
           "stores"
         ],
         "summary": "The organisation's budget deputy",
-        "description": "Who signs the last budget step when its holder is the one asking. Requires stores.budget_deputy.manage for the whole organisation.",
+        "description": "Who signs the last budget step when its holder is the one asking, whether that person can still sign, and how many requests wait for them or for a person to be named. Requires stores.budget_deputy.manage for the whole organisation.",
         "operationId": "storesGetBudgetDeputy",
         "responses": {
           "200": {
@@ -46909,6 +46948,67 @@
           },
           "400": {
             "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/stores/budget-deputy/people": {
+      "get": {
+        "tags": [
+          "stores"
+        ],
+        "summary": "Who can be named as budget deputy",
+        "description": "Active employees of the organisation who hold a role that opens budget requests, without the caller: nobody names themselves. Name and department only. Requires stores.budget_deputy.manage for the whole organisation.",
+        "operationId": "storesListPossibleBudgetDeputies",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BudgetDeputyPerson"
+                  },
+                  "type": "array",
+                  "title": "Response Storeslistpossiblebudgetdeputies"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
             "content": {
               "application/json": {
                 "schema": {
@@ -164943,6 +165043,45 @@
         "title": "BudgetDecisionPublic",
         "description": "A row of the decision history (every round)."
       },
+      "BudgetDeputyPerson": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "department_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "name",
+          "department_name"
+        ],
+        "title": "BudgetDeputyPerson",
+        "description": "Somebody who can be named: a name and where they work, nothing more."
+      },
       "BudgetDeputyPublic": {
         "properties": {
           "user_id": {
@@ -164990,6 +165129,37 @@
               }
             ],
             "title": "Named At"
+          },
+          "state_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Key"
+          },
+          "can_sign": {
+            "type": "boolean",
+            "title": "Can Sign",
+            "description": "The named deputy still works here and still holds the role that opens the requests; false when nobody is named"
+          },
+          "waiting_count": {
+            "type": "integer",
+            "title": "Waiting Count",
+            "description": "Requests that wait for this deputy now"
+          },
+          "waiting_for_other_count": {
+            "type": "integer",
+            "title": "Waiting For Other Count",
+            "description": "Requests that wait for a deputy named earlier, who can still sign"
+          },
+          "waiting_for_nobody_count": {
+            "type": "integer",
+            "title": "Waiting For Nobody Count",
+            "description": "Requests at the last step that wait for a deputy to be named: with none, or with one named earlier who can no longer sign"
           }
         },
         "type": "object",
@@ -164997,7 +165167,11 @@
           "user_id",
           "name",
           "named_by_name",
-          "named_at"
+          "named_at",
+          "can_sign",
+          "waiting_count",
+          "waiting_for_other_count",
+          "waiting_for_nobody_count"
         ],
         "title": "BudgetDeputyPublic"
       },
@@ -165007,6 +165181,32 @@
             "type": "string",
             "format": "uuid",
             "title": "User Id"
+          },
+          "replaces": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Replaces",
+            "description": "The deputy that was shown, null when nobody was named. 409 when it is somebody else now."
+          },
+          "state_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Key",
+            "description": "The appointment shown, or null for none"
           }
         },
         "type": "object",
@@ -165314,6 +165514,11 @@
             "title": "Waiting For Deputy",
             "description": "The last step is the deputy's and nobody who can sign holds it: it goes to the next person the organisation names deputy"
           },
+          "nobody_can_sign": {
+            "type": "boolean",
+            "title": "Nobody Can Sign",
+            "description": "It waits for a step (or for the accounts office) that nobody who holds the role may take: the organisation gives the role to one more person"
+          },
           "steps": {
             "items": {
               "$ref": "#/components/schemas/BudgetStepPublic"
@@ -165444,6 +165649,7 @@
           "over_budget",
           "general_by_deputy",
           "waiting_for_deputy",
+          "nobody_can_sign",
           "steps",
           "decisions",
           "submitted_at",
@@ -237927,6 +238133,10 @@
             "type": "string",
             "title": "Department Id"
           },
+          "department_name": {
+            "type": "string",
+            "title": "Department Name"
+          },
           "can_view": {
             "type": "boolean",
             "title": "Can View"
@@ -237981,6 +238191,7 @@
         "required": [
           "organisation_id",
           "department_id",
+          "department_name",
           "can_view",
           "can_request",
           "can_approve",

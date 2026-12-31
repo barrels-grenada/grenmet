@@ -13,6 +13,7 @@ import {
   isAuthApiError,
   readSessionCookie,
 } from "@/lib/session";
+import { SESSION_MARK_FIELD, sessionMark } from "@/lib/session-mark";
 import { SIGN_IN_HREF } from "@/lib/sign-in-links";
 import { whoIsSigningInPath } from "@/lib/signed-in-person";
 
@@ -100,9 +101,11 @@ async function liveAccount(): Promise<
 function MayStillBeSignedIn({
   app,
   everywhere,
+  mark,
 }: {
   app: string;
   everywhere: boolean;
+  mark: string;
 }) {
   return (
     <AuthShell>
@@ -118,6 +121,7 @@ function MayStillBeSignedIn({
       </AuthHeading>
       <form action={signOutAction}>
         <input name="returnTo" type="hidden" value="/signed-out" />
+        <input name={SESSION_MARK_FIELD} type="hidden" value={mark} />
         <button className={BUTTON} type="submit">
           Sign out of Barrels on this browser
         </button>
@@ -133,10 +137,13 @@ function MayStillBeSignedIn({
 function NotSignedOut({
   account,
   everywhere,
+  mark,
 }: {
   account: { id: string; name: string } | null;
   /** The account that asked for "Sign out everywhere". */
   everywhere: string | null;
+  /** The session that is here now: "Try again" ends no later one. */
+  mark: string;
 }) {
   const thisDevice = everywhere ?? account?.id;
   return (
@@ -155,6 +162,7 @@ function NotSignedOut({
         {everywhere ? (
           <form action={signOutAction}>
             <input name="account" type="hidden" value={everywhere} />
+            <input name={SESSION_MARK_FIELD} type="hidden" value={mark} />
             <input name="returnTo" type="hidden" value="/signed-out?all=1" />
             <button className={BUTTON} type="submit">
               Try again
@@ -165,6 +173,7 @@ function NotSignedOut({
           {thisDevice ? (
             <input name="account" type="hidden" value={thisDevice} />
           ) : null}
+          <input name={SESSION_MARK_FIELD} type="hidden" value={mark} />
           <button className={BUTTON} type="submit">
             {everywhere ? "Sign out on this device only" : "Try again"}
           </button>
@@ -210,18 +219,24 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
   const thisDevice = done === "phone";
   // The sign-out buttons below are for this account only.
   const account = await liveAccount();
+  const mark = await sessionMark();
   const notEnded = done === "not-ended" && !everywhere;
   if (notEnded && (await hasSignIn(account))) {
     return (
       <NotSignedOut
         account={account === "unknown" ? null : account}
         everywhere={everywhereFor(params, account)}
+        mark={mark}
       />
     );
   }
   if (account === "unknown") {
     return (
-      <MayStillBeSignedIn app={appName(requested)} everywhere={everywhere} />
+      <MayStillBeSignedIn
+        app={appName(requested)}
+        everywhere={everywhere}
+        mark={mark}
+      />
     );
   }
   // A phone app's Sign out (device=1, ADR-0086) ends only that app's session.
@@ -243,6 +258,7 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
         <div className="grid gap-3">
           <form action={signOutThisDeviceAction}>
             <input name="account" type="hidden" value={account.id} />
+            <input name={SESSION_MARK_FIELD} type="hidden" value={mark} />
             <button className={BUTTON} type="submit">
               Sign out of Barrels on this phone
             </button>
@@ -350,12 +366,14 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
         ) : null}
         <form action={signOutThisDeviceAction}>
           <input name="account" type="hidden" value={account.id} />
+          <input name={SESSION_MARK_FIELD} type="hidden" value={mark} />
           <button className={BUTTON} type="submit">
             Sign out on this device
           </button>
         </form>
         <form action={signOutAction}>
           <input name="account" type="hidden" value={account.id} />
+          <input name={SESSION_MARK_FIELD} type="hidden" value={mark} />
           <input name="returnTo" type="hidden" value="/signed-out?all=1" />
           <button className={BUTTON} type="submit">
             Sign out everywhere

@@ -53,6 +53,7 @@ vi.mock("@/components/auth-shell", () => ({
   ),
 }));
 
+import { markOfSession } from "@/lib/session-mark";
 import SignedOutPage from "./page";
 
 async function show(params: Record<string, string>) {
@@ -65,6 +66,17 @@ beforeEach(() => {
     user: { email: "ann@example.com", full_name: "Ann Lee", id: "ann" },
   });
 });
+
+/** Every sign-out form counts only for the session that is here now. */
+function expectFormsBound() {
+  const forms = [...document.querySelectorAll("form")];
+  expect(forms.length).toBeGreaterThan(0);
+  for (const form of forms) {
+    expect(form.querySelector('input[name="session"]')).toHaveValue(
+      markOfSession("account-session")
+    );
+  }
+}
 
 function formAccount(button: string) {
   return screen
@@ -97,6 +109,30 @@ const FOR_ANN = /could not sign this browser out of Barrels for Ann Lee\./u;
 const YOU_ARE_STILL = /You're still signed in/u;
 const AS_ANN = /signed in (?:to Barrels )?as Ann Lee/u;
 const SIGNED_OUT_OF = /^You signed out of /u;
+
+describe("the sign-out forms", () => {
+  it.each<[string, Record<string, string>, number | null]>([
+    ["after an app's sign-out", { app: "bookings" }, null],
+    ["on a phone", { app: "bookings", device: "1" }, null],
+    ["in an outage", { app: "bookings" }, 503],
+    ["after a failed sign-out", { done: "not-ended" }, null],
+    ["after a failed sign-out, in an outage", { done: "not-ended" }, 503],
+    [
+      "after a failed Sign out everywhere, in an outage",
+      { account: "ann", done: "not-ended", try: "all" },
+      503,
+    ],
+  ])("count for the session that is here now %s", async (_, query, status) => {
+    readSessionCookie.mockResolvedValue("account-session");
+    if (status) {
+      exchangeSessionForAccessToken.mockRejectedValue(
+        new FakeAuthApiError(status)
+      );
+    }
+    await show(query);
+    expectFormsBound();
+  });
+});
 
 describe("a sign-out that nobody confirmed (done=not-ended)", () => {
   it("says so, names the account and offers it again for that account", async () => {

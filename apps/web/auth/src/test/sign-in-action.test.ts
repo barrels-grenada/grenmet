@@ -33,6 +33,7 @@ import {
   signOutAction,
   signOutThisDeviceAction,
 } from "@/app/actions";
+import { markOfSession } from "@/lib/session-mark";
 import {
   sessionUnknown,
   signedInAs,
@@ -370,5 +371,65 @@ describe("signOutThisDeviceAction", () => {
       signOutThisDeviceAction(makeFormData({ account: JANE }))
     ).rejects.toThrow(TO_TRY_AGAIN);
     expect(mockCookiesSet).not.toHaveBeenCalled();
+  });
+});
+
+describe("a sign-out form that was drawn for another session", () => {
+  const DRAWN_BEFORE = markOfSession("tok_before");
+  const DRAWN_NOW = markOfSession("tok_test");
+
+  beforeEach(() => {
+    mockRedirect.mockReset();
+    mockRedirect.mockImplementation((url: string) => {
+      throw new Error(`redirect:${url}`);
+    });
+    mockCookiesSet.mockClear();
+    mockCookiesGet.mockReturnValue({ value: "tok_test" });
+  });
+  afterEach(() => {
+    mockRedirect.mockReset();
+    mockCookiesGet.mockReset();
+  });
+
+  it.each<[string, Record<string, string>, ReturnType<typeof signedInAs>]>([
+    ["names no account", {}, signedInAs(OTHER)],
+    ["is sent in an outage", { account: JANE }, sessionUnknown(503)],
+    ["finds a locked sign-in", { account: JANE }, sessionUnknown(401)],
+    ["finds a refused account", { account: JANE }, sessionUnknown(403)],
+  ])("ends nothing and asks when it %s", async (_, field, who) => {
+    for (const action of [signOutAction, signOutThisDeviceAction]) {
+      const ended = watchSignOut();
+      server.use(who);
+      await expect(
+        action(makeFormData({ ...field, session: DRAWN_BEFORE }))
+      ).rejects.toThrow(TO_THE_QUESTION);
+      expect(ended).toEqual([]);
+    }
+    expect(mockCookiesSet).not.toHaveBeenCalled();
+  });
+
+  it("still counts when the same person signed in again", async () => {
+    const ended = watchSignOut();
+    server.use(signedInAs(JANE));
+    await expect(
+      signOutThisDeviceAction(
+        makeFormData({ account: JANE, session: DRAWN_BEFORE })
+      )
+    ).rejects.toThrow("redirect:/signed-out?done=phone");
+    expect(ended).toEqual(["one"]);
+  });
+
+  it.each<[string, ReturnType<typeof signedInAs>]>([
+    ["without a name", signedInAs(OTHER)],
+    ["in an outage", sessionUnknown(503)],
+    ["for a locked sign-in", sessionUnknown(401)],
+  ])("ends the session it was drawn for, %s", async (_, who) => {
+    const ended = watchSignOut();
+    server.use(who);
+    await expect(
+      signOutThisDeviceAction(makeFormData({ session: DRAWN_NOW }))
+    ).rejects.toThrow("redirect:/signed-out?done=phone");
+    expect(ended).toEqual(["one"]);
+    expectCookieCleared();
   });
 });

@@ -87,6 +87,7 @@ vi.mock("@/components/auth-shell", () => ({
   ),
 }));
 
+import { markOfSession } from "@/lib/session-mark";
 import ContinuePage from "./page";
 
 const STATE = "s".repeat(32);
@@ -344,6 +345,9 @@ describe("/continue", () => {
     expect(
       container.querySelector<HTMLInputElement>('input[name="account"]')?.value
     ).toBe(account);
+    expect(container.querySelector('input[name="session"]')).toHaveValue(
+      markOfSession("account-session")
+    );
   });
 
   it("leads to the security page of the account that needs a second step", async () => {

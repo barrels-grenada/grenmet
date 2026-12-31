@@ -19,6 +19,7 @@ import {
   resetPassword,
   writeSessionCookie,
 } from "@/lib/session";
+import { markOfSession, SESSION_MARK_FIELD } from "@/lib/session-mark";
 import {
   SIGN_OUT_NOT_ENDED_PATH,
   signOutEverywhereNotEndedPath,
@@ -137,17 +138,30 @@ const SIGNED_OUT_ALL_PATH = "/signed-out?all=1";
  *   signing in;
  * - nobody is: this browser's session. It can be past its hour without activity, and
  *   is then kept for an unlock until it is ended here (ADR-0086);
- * - the form names no account (a page from before an update): this browser's session
- *   only, whoever it belongs to, so it never reaches another device;
+ * - the form names no account: this browser's session only, so it never reaches
+ *   another device;
  * - unknown (an outage): the same for "Sign out". For "Sign out everywhere" none yet:
  *   the person tries again, and does not take the smaller sign-out for the one they
  *   asked for.
+ *
+ * Whenever nobody confirms whose session it is, it must be the session the form was
+ * drawn for. Another one can belong to somebody who signed in since: none ends, and
+ * the person is asked. A form without a mark is of a page from before the update.
  */
-async function sessionsToEnd(
-  account: string,
-  wanted: "all" | "one"
-): Promise<"all" | "one" | "ask" | "unknown"> {
-  if (!account) return "one";
+async function sessionsToEnd({
+  account,
+  drawnFor,
+  sessionToken,
+  wanted,
+}: {
+  account: string;
+  drawnFor: string;
+  sessionToken: string;
+  wanted: "all" | "one";
+}): Promise<"all" | "one" | "ask" | "unknown"> {
+  const isAnother = drawnFor !== "" && drawnFor !== markOfSession(sessionToken);
+  const thisBrowser = isAnother ? "ask" : "one";
+  if (!account) return thisBrowser;
   let person: SignedInPerson | null;
   try {
     person = await signedInPerson();
@@ -155,28 +169,31 @@ async function sessionsToEnd(
     reportError(error, "auth-session");
     // 403: the API answered, and refuses this account. There is nothing to wait for.
     const refused = isAuthApiError(error) && error.status === 403;
-    return wanted === "one" || refused ? "one" : "unknown";
+    return wanted === "one" || refused || isAnother ? thisBrowser : "unknown";
   }
-  if (!person) return "one";
+  if (!person) return thisBrowser;
   return person.id === account ? wanted : "ask";
 }
 
 async function endSession({
   account,
+  drawnFor,
   returnTo,
   wanted,
 }: {
   account: string;
+  /** The mark of the session that the form was drawn for; empty when it has none. */
+  drawnFor: string;
   returnTo: Route | null;
   wanted: "all" | "one";
 }): Promise<never> {
-  const sessions = await sessionsToEnd(account, wanted);
-  if (sessions === "ask") redirect(whoIsSigningInPath(null));
-
   const sessionToken = await readSessionCookie();
+  let sessions: Awaited<ReturnType<typeof sessionsToEnd>> = "one";
   let ended = false;
 
   if (sessionToken) {
+    sessions = await sessionsToEnd({ account, drawnFor, sessionToken, wanted });
+    if (sessions === "ask") redirect(whoIsSigningInPath(null));
     if (sessions === "all") {
       ended = await logoutAllSessions(sessionToken).then(
         () => true,
@@ -212,6 +229,7 @@ async function endSession({
 export async function signOutAction(formData: FormData): Promise<never> {
   return await endSession({
     account: readString(formData, "account"),
+    drawnFor: readString(formData, SESSION_MARK_FIELD),
     returnTo: getSafeReturnTo(readString(formData, "returnTo")),
     wanted: "all",
   });
@@ -228,6 +246,7 @@ export async function signOutThisDeviceAction(
   // page that says every session ended.
   return await endSession({
     account: readString(formData, "account"),
+    drawnFor: readString(formData, SESSION_MARK_FIELD),
     returnTo: SIGNED_OUT_THIS_DEVICE_PATH,
     wanted: "one",
   });

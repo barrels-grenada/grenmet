@@ -152,6 +152,7 @@ def test_six_systems_stay_on_one_page_with_every_name():
         ("Fay (formerly Tropical Depression Six)", "cyclone"),
         ("Sample, previously Invest 95L", "cyclone"),
         ("Formerly Potential Tropical Cyclone Two, now Tropical Storm Sample", "storm"),
+        ("Former Hurricane Sample now a Tropical Storm", "storm"),
         ("Hurricane Sample becoming extratropical", "hurricane"),
         ("Hurricane Sample, expected to become Post-Tropical", "hurricane"),
         ("Hurricane Sample weakening to a Tropical Storm", "cyclone"),
@@ -194,7 +195,13 @@ def test_the_direction_never_contradicts_the_arrow(value, changes, said):
 
 
 def test_words_that_are_no_direction_stay_in_the_list():
-    heading = fact("movement_direction", 270, "degrees", description="turning slowly")
+    heading = fact(
+        "movement_direction",
+        270,
+        "degrees",
+        qualifier="about",
+        description="turning slowly",
+    )
     (row,) = tropical_sheet.rows([system("Low", "low_pressure_area", heading)])
     assert row["more"] == [("movement direction", "turning slowly")]
 

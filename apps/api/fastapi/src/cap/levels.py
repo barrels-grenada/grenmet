@@ -25,6 +25,8 @@ from src.cap.models import CapCertainty, CapUrgency
 from src.cap.schemas import CapNameValue
 from src.hazard_library.cap_codes import CapSeverity
 from src.hazard_library.levels import (
+    IMPACT_FROM_SEVERITY,
+    LIKELIHOOD_FROM_CERTAINTY,
     GmsColour,
     GmsProduct,
     awareness_value,
@@ -32,6 +34,7 @@ from src.hazard_library.levels import (
     severity_for,
 )
 from src.sectors import SECTORS_PARAMETER, unknown_sectors
+from src.utils.risk_matrix import IMPACTS, LIKELIHOODS, colour_for
 
 AWARENESS_PARAMETER = "awareness_level"
 PRODUCT_PARAMETER = "GMS:product"
@@ -88,6 +91,28 @@ def read_level(
     if product is GmsProduct.OUTLOOK:
         colour = None
     return product, colour
+
+
+def matrix_place(
+    parameters: Sequence[CapNameValue], certainty: str, severity: str
+) -> tuple[str, str]:
+    """Likelihood and impact for the matrix on the PDF, or two empty texts.
+
+    What was rated on the source alert counts first. Read from the certainty and the
+    severity, the square is given only when it has the colour of the warning: a yellow
+    warning is not marked on an orange square.
+    """
+    values = {parameter.value_name: parameter.value for parameter in parameters}
+    rated = values.get("GMS:likelihood", ""), values.get("GMS:impact", "")
+    if rated[0] in LIKELIHOODS and rated[1] in IMPACTS:
+        return rated
+    colour = read_level(parameters)[1]
+    likelihood = LIKELIHOOD_FROM_CERTAINTY.get(certainty, "")
+    impact = IMPACT_FROM_SEVERITY.get(severity, "")
+    if not (colour and likelihood and impact):
+        return "", ""
+    same = colour_for(likelihood, impact) == colour.value
+    return (likelihood, impact) if same else ("", "")
 
 
 def is_retired_product(parameter: CapNameValue) -> bool:

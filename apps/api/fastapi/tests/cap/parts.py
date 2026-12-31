@@ -90,6 +90,7 @@ async def refer(
     *,
     hours_ago: float,
     state: CapLifecycleState = CapLifecycleState.CANCELLED,
+    sequence: int = 0,
 ) -> None:
     """Publishing ``row`` ended ``earlier`` so many hours ago: one instant in both."""
     db.add(
@@ -98,8 +99,28 @@ async def refer(
             sender=earlier.sender,
             identifier=earlier.identifier,
             sent=earlier.sent,
+            sequence=sequence,
         )
     )
     earlier.lifecycle_state = state
     earlier.expired_at = row.published_at = utc_now() - hours_ago * HOUR
     await db.commit()
+
+
+async def cancel_of_two(db: AsyncSession) -> CapAlert:
+    """One Cancel without a text that ended two warnings; the second is the stronger.
+
+    It also refers to the message that the first of them had replaced (#913).
+    """
+    cancel = await message(db, CapMessageType.CANCEL, note="Issued in error")
+    for sequence, (area, severity, state) in enumerate(
+        (
+            ("North", CapSeverity.MODERATE, CapLifecycleState.CANCELLED),
+            ("South", CapSeverity.SEVERE, CapLifecycleState.CANCELLED),
+            ("East", CapSeverity.EXTREME, CapLifecycleState.EXPIRED),
+        )
+    ):
+        warning = await message(db)
+        await add_part(db, warning, area, severity, -1, 6)
+        await refer(db, cancel, warning, hours_ago=0, state=state, sequence=sequence)
+    return cancel

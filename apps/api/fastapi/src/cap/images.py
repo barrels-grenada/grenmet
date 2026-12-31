@@ -41,6 +41,7 @@ from src.cap.picture import (
     text_lines,
     when,
 )
+from src.warning_sheets import WarningMap
 
 logger = logging.getLogger(__name__)
 
@@ -513,6 +514,28 @@ def _view(shapes: list[_Shape]) -> tuple[Bounds, bool] | None:
         north + _MARGIN_DEG,
     )
     return view, outside
+
+
+def warning_map(block: InfoBlock) -> WarningMap | None:
+    """The area of one part for its PDF; None when a map would not show all of it."""
+    try:
+        shapes = _shapes([block], withdrawn=False)
+    except _NotDrawable, KeyError, TypeError, ValueError, IndexError:
+        return None
+    found = _view(shapes) if shapes else None
+    if found is None:
+        return None
+    (west, south, east, north), beyond = found
+    return WarningMap(
+        land=[list(ring) for _, _, rings in _basemap() for ring in rings],
+        areas=[shape.points for shape in shapes],
+        west=west,
+        south=south,
+        east=east,
+        north=north,
+        credit=" ".join(MAP_CREDIT),
+        beyond=beyond,
+    )
 
 
 def _render_on_map(shapes: list[_Shape], summary: _Summary) -> bytes | None:

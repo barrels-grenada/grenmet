@@ -34,6 +34,8 @@ DOMAIN = Domain(
         "src.wxproducts.published_source",
         # Which products are published, for the Met Office shift handover.
         "src.wxproducts.shift_source",
+        # The PDF of a published CAP warning.
+        "src.wxproducts.warning_source",
     ),
     # Clears the name older aviation drafts kept for the person (#3423).
     account_deletion=("src.wxproducts.account_deletion:on_account_deleted",),

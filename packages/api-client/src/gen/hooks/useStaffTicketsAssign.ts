@@ -12,9 +12,12 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { staffTicketsAssign } from "../clients/staffTicketsAssign.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { TicketAssign } from "../models/TicketAssign.js";
 import type { TicketDetailPublic } from "../models/TicketDetailPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StaffTicketsAssignStatus429 = ApiError | ErrorMessage;
 
 type StaffTicketsAssignOptions = {
   body: TicketAssign;
@@ -40,7 +43,12 @@ export function staffTicketsAssignMutationOptions<TContext = unknown>(
   return mutationOptions<
     TicketDetailPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | StaffTicketsAssignStatus429
     >,
     StaffTicketsAssignOptions,
     TContext
@@ -67,7 +75,12 @@ export function useStaffTicketsAssign<TContext>(
     mutation?: UseMutationOptions<
       TicketDetailPublic,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
+        | StaffTicketsAssignStatus429
       >,
       StaffTicketsAssignOptions,
       TContext
@@ -96,7 +109,12 @@ export function useStaffTicketsAssign<TContext>(
   ) as UseMutationOptions<
     TicketDetailPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | StaffTicketsAssignStatus429
     >,
     StaffTicketsAssignOptions,
     TContext
@@ -105,7 +123,12 @@ export function useStaffTicketsAssign<TContext>(
   return useMutation<
     TicketDetailPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | StaffTicketsAssignStatus429
     >,
     StaffTicketsAssignOptions,
     TContext
@@ -119,7 +142,12 @@ export function useStaffTicketsAssign<TContext>(
   ) as UseMutationResult<
     TicketDetailPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | StaffTicketsAssignStatus429
     >,
     StaffTicketsAssignOptions,
     TContext

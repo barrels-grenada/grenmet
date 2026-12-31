@@ -33,9 +33,10 @@ from .schemas import (
 router = APIRouter(prefix="/staff-tickets", tags=["staff-tickets"])
 
 READ: ResponseMap = {**AUTHENTICATED, **NOT_FOUND}
-STEP: ResponseMap = {**READ, **CONFLICT}
-LIMITED: ResponseMap = {
-    429: {"model": RateLimitedBody, "description": "Too many in one hour"}
+STEP: ResponseMap = {
+    **READ,
+    **CONFLICT,
+    429: {"model": RateLimitedBody, "description": "Too many in one hour"},
 }
 
 Page = Annotated[int, Query(ge=1, le=10_000)]
@@ -72,7 +73,7 @@ async def get_options(*, session: SessionDep, ctx: TicketContext) -> Any:
     summary="Report something",
     description="Files a ticket and tells the team of its kind. The same `once` with the "
     "same words answers the first ticket again. 409 when nobody handles the kind yet.",
-    responses={**STEP, **LIMITED},
+    responses=STEP,
 )
 async def report(*, session: SessionDep, ctx: TicketContext, body: TicketCreate) -> Any:
     return await _saved(session, ctx, await service.report(session, ctx, body))
@@ -279,7 +280,7 @@ async def withdraw(
     summary="Write on a ticket",
     description="Read by the person who reported it and the team. The same `once` with "
     "the same words is one message.",
-    responses={**STEP, **LIMITED},
+    responses=STEP,
 )
 async def write(
     *,

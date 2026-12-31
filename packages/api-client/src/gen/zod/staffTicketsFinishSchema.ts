@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { errorMessageSchema } from "./errorMessageSchema.js";
 import { ticketDetailPublicSchema } from "./ticketDetailPublicSchema.js";
 import { ticketFinishSchema } from "./ticketFinishSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
@@ -49,6 +50,14 @@ export const staffTicketsFinishStatus409Schema = apiErrorSchema;
  */
 export const staffTicketsFinishStatus422Schema = validationErrorResponseSchema;
 
+/**
+ * Response 429 Staffticketsfinish
+ */
+export const staffTicketsFinishStatus429Schema = z.union([
+  apiErrorSchema,
+  errorMessageSchema,
+]);
+
 export const staffTicketsFinishResponseSchema =
   staffTicketsFinishStatus200Schema;
 
@@ -58,6 +67,7 @@ export const staffTicketsFinishErrorSchema = z.union([
   staffTicketsFinishStatus404Schema,
   staffTicketsFinishStatus409Schema,
   staffTicketsFinishStatus422Schema,
+  staffTicketsFinishStatus429Schema,
 ]);
 
 /**

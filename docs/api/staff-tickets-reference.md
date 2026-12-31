@@ -16,7 +16,7 @@ rules: `apps/api/fastapi/src/staff_tickets/AGENTS.md`. Every route starts with
 | `computers` | `staff-tickets-it` | `staff_tickets.computers.handle` | Everybody in the team |
 | `other` | `staff-tickets-duty-manager` | `staff_tickets.other.handle` | Who of the team is on shift by a published roster; when it names none, everybody in the team |
 
-A key counts only when it is held for the whole organisation. A kind with nobody in its team
+A key counts only when it is held for the whole organisation, by somebody employed there. A kind with nobody in its team
 is closed: sending one answers 409.
 
 ## Routes
@@ -37,7 +37,7 @@ is closed: sending one answers 409.
 | `POST /{id}/messages` | Reporter, team | Both sides read it. 60 an hour. `kind` is the one the page showed: 409 when the ticket went to another team since |
 
 Every step carries the `version` the page showed and answers 409 when the ticket changed
-since. Somebody else's ticket is 404 everywhere.
+since. One person can take 120 steps an hour. Somebody else's ticket is 404 everywhere.
 
 States: `received`, `in_progress`, `done`, `withdrawn` (`transitions.py`).
 
@@ -45,4 +45,5 @@ States: `received`, `in_progress`, `done`, `withdrawn` (`transitions.py`).
 
 A notice holds the reference and the kind, never what somebody typed, and links to the ticket
 in Operations. A closed ticket is deleted with its history after 730 days
-(`remove_old_staff_tickets`, daily 04:35 UTC).
+(`remove_old_staff_tickets`, daily 04:35 UTC). A ticket that is never closed is never deleted:
+the team has to finish it, or the reporter withdraw it.

@@ -6,7 +6,6 @@ from collections.abc import Collection, Sequence
 from datetime import timedelta
 
 from sqlalchemy import ColumnElement, func, select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import shown_names
@@ -39,9 +38,10 @@ from .transitions import CLOSED, OPEN, can_move, move_ticket
 
 logger = logging.getLogger(__name__)
 
-#: For one person. A new ticket and a message each ring somebody's phone.
+#: For one person. A new ticket, a message and a step each ring somebody's phone.
 TICKETS_AN_HOUR = "20/hour"
 MESSAGES_AN_HOUR = "60/hour"
+STEPS_AN_HOUR = "120/hour"
 
 CHANGED = "The ticket changed since you opened it. Read it again."
 
@@ -170,6 +170,8 @@ async def load(
     )
     if ticket is None or not access.may_open(ctx, ticket):
         raise TicketNotFoundError
+    if to_change:
+        await access.require_unchanged(session, ctx)
     return ticket
 
 
@@ -242,6 +244,15 @@ async def _require_open(
 
 
 async def report(session: AsyncSession, ctx: Context, body: TicketCreate) -> Ticket:
+    # The same form twice at the same moment: the second waits here, finds the first
+    # one saved, and is neither a new ticket nor one too many.
+    await session.execute(
+        select(
+            func.pg_advisory_xact_lock(
+                func.hashtextextended(f"staff-ticket-report:{ctx.user.id}", 0)
+            )
+        )
+    )
     if earlier := await _sent_before(session, ctx, body):
         return earlier
     await _require_open(session, ctx.organisation_id, body.kind)
@@ -256,15 +267,8 @@ async def report(session: AsyncSession, ctx: Context, body: TicketCreate) -> Tic
         reporter_user_id=ctx.user.id,
         once_key=body.once,
     )
-    try:
-        async with session.begin_nested():
-            session.add(ticket)
-            await session.flush()
-    except IntegrityError:
-        # The same form at the same moment: the first one stands.
-        if earlier := await _sent_before(session, ctx, body):
-            return earlier
-        raise
+    session.add(ticket)
+    await session.flush()
     event = await _record(session, ctx, ticket, TicketAction.REPORTED)
     await notifications.received(session, ticket, event)
     return ticket
@@ -276,6 +280,8 @@ async def _load_for_step(
     ticket = await load(session, ctx, ticket_id, to_change=True)
     if ticket.version != version:
         raise TicketConflictError(CHANGED)
+    if not await hit_within(STEPS_AN_HOUR, "staff-ticket-steps", str(ctx.user.id)):
+        raise TooManyTicketsError
     return ticket
 
 

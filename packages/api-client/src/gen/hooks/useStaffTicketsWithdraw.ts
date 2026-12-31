@@ -12,9 +12,12 @@ import { mutationOptions, useMutation } from "@tanstack/react-query";
 import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { staffTicketsWithdraw } from "../clients/staffTicketsWithdraw.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { ErrorMessage } from "../models/ErrorMessage.js";
 import type { TicketDetailPublic } from "../models/TicketDetailPublic.js";
 import type { TicketWithdraw } from "../models/TicketWithdraw.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
+
+type StaffTicketsWithdrawStatus429 = ApiError | ErrorMessage;
 
 type StaffTicketsWithdrawOptions = {
   body: TicketWithdraw;
@@ -40,7 +43,12 @@ export function staffTicketsWithdrawMutationOptions<TContext = unknown>(
   return mutationOptions<
     TicketDetailPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | StaffTicketsWithdrawStatus429
     >,
     StaffTicketsWithdrawOptions,
     TContext
@@ -67,7 +75,12 @@ export function useStaffTicketsWithdraw<TContext>(
     mutation?: UseMutationOptions<
       TicketDetailPublic,
       ResponseErrorConfig<
-        ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+        | ApiError
+        | ApiError
+        | ApiError
+        | ApiError
+        | ValidationErrorResponse
+        | StaffTicketsWithdrawStatus429
       >,
       StaffTicketsWithdrawOptions,
       TContext
@@ -96,7 +109,12 @@ export function useStaffTicketsWithdraw<TContext>(
   ) as UseMutationOptions<
     TicketDetailPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | StaffTicketsWithdrawStatus429
     >,
     StaffTicketsWithdrawOptions,
     TContext
@@ -105,7 +123,12 @@ export function useStaffTicketsWithdraw<TContext>(
   return useMutation<
     TicketDetailPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | StaffTicketsWithdrawStatus429
     >,
     StaffTicketsWithdrawOptions,
     TContext
@@ -119,7 +142,12 @@ export function useStaffTicketsWithdraw<TContext>(
   ) as UseMutationResult<
     TicketDetailPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
+      | ApiError
+      | ApiError
+      | ApiError
+      | ApiError
+      | ValidationErrorResponse
+      | StaffTicketsWithdrawStatus429
     >,
     StaffTicketsWithdrawOptions,
     TContext

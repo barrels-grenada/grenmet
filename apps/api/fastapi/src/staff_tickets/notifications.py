@@ -103,8 +103,13 @@ def link(ticket: Ticket) -> str | None:
     return f"{base}/tickets/{ticket.id}"
 
 
-async def who_hears(session: AsyncSession, ticket: Ticket) -> set[uuid.UUID]:
+async def who_hears(
+    session: AsyncSession, ticket: Ticket, event: TicketEvent
+) -> set[uuid.UUID]:
+    """Without who wrote it, before the shift is asked: the only duty manager on shift
+    can report something too, and then the others hear."""
     team = await access.team_of(session, ticket.organisation_id, ticket.kind)
+    team = team - {event.author_user_id}
     if TEAMS[ticket.kind].hears is Hears.EVERYBODY:
         return team
     return await on_shift_among(session, team) or team
@@ -137,7 +142,8 @@ async def _tell(
 
 
 async def received(session: AsyncSession, ticket: Ticket, event: TicketEvent) -> None:
-    await _tell(session, RECEIVED, ticket, event, await who_hears(session, ticket))
+    people = await who_hears(session, ticket, event)
+    await _tell(session, RECEIVED, ticket, event, people)
 
 
 async def assigned(session: AsyncSession, ticket: Ticket, event: TicketEvent) -> None:
@@ -145,29 +151,39 @@ async def assigned(session: AsyncSession, ticket: Ticket, event: TicketEvent) ->
         await _tell(session, ASSIGNED, ticket, event, [ticket.assignee_user_id])
 
 
-async def _handlers(session: AsyncSession, ticket: Ticket) -> set[uuid.UUID]:
+async def _reporter(session: AsyncSession, ticket: Ticket) -> set[uuid.UUID]:
+    """Nobody, once they no longer work there: they cannot open the ticket."""
+    return await access.employed_among(
+        session, ticket.organisation_id, {ticket.reporter_user_id}
+    )
+
+
+async def _handlers(
+    session: AsyncSession, ticket: Ticket, event: TicketEvent
+) -> set[uuid.UUID]:
     """Who has the ticket, while they are in its team; else who hears of a new one. A
     ticket of the shift is told to the shift too: who has it may be at home."""
     team = await access.team_of(session, ticket.organisation_id, ticket.kind)
     if ticket.assignee_user_id not in team:
-        return await who_hears(session, ticket)
+        return await who_hears(session, ticket, event)
     if TEAMS[ticket.kind].hears is Hears.EVERYBODY:
         return {ticket.assignee_user_id}
-    return {ticket.assignee_user_id} | await who_hears(session, ticket)
+    return {ticket.assignee_user_id} | await who_hears(session, ticket, event)
 
 
 async def answered(session: AsyncSession, ticket: Ticket, event: TicketEvent) -> None:
     people = (
-        await _handlers(session, ticket)
+        await _handlers(session, ticket, event)
         if event.author_user_id == ticket.reporter_user_id
-        else {ticket.reporter_user_id}
+        else await _reporter(session, ticket)
     )
     await _tell(session, ANSWERED, ticket, event, people)
 
 
 async def reopened(session: AsyncSession, ticket: Ticket, event: TicketEvent) -> None:
-    await _tell(session, REOPENED, ticket, event, await who_hears(session, ticket))
+    people = await who_hears(session, ticket, event)
+    await _tell(session, REOPENED, ticket, event, people)
 
 
 async def finished(session: AsyncSession, ticket: Ticket, event: TicketEvent) -> None:
-    await _tell(session, FINISHED, ticket, event, {ticket.reporter_user_id})
+    await _tell(session, FINISHED, ticket, event, await _reporter(session, ticket))

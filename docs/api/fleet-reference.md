@@ -129,7 +129,7 @@ or minor fault gives `yes`. An empty date has no effect. Overdue service
 is a separate flag. A vehicle shows the `release_id` of its last release, and a
 check sends back the one it was made against (null when there is none). Only a check
 with the present `release_id` counts, whatever the clock of the phone says. All
-checks stay in history. Older queued checks can omit `release_id`. An omitted ID
+checks stay in history. Any check can omit `release_id`. An omitted ID
 is recorded as null and never satisfies a check after a release. Safety faults in
 those checks still block the vehicle.
 
@@ -144,7 +144,7 @@ and nothing is saved; other fields may have changed. For a caller who may not re
 a key opens, `opens` is replaced without this comparison. Leaving out `seen` saves the fields sent.
 
 Under `/vehicles/{vehicle_id}`, read `check-list` and post to `checks` with
-`list_version`, `release_id` and one answer per point. Send the point's `key` and an
+`list_version`, an optional `release_id` and one answer per point. Send the point's `key` and an
 `answer` of `ok`, `fault` or `not_applicable`. The last two require a
 `remark`. Only optional points can be skipped. Version 1 includes the first-aid
 kit. Tractors and other vehicles may lack a windscreen, seat belts, mirrors
@@ -168,7 +168,9 @@ Post to `block` or
 the first blocking event and stays the same through further faults. A stale ID
 returns 409. All safety defects must be repaired. Anyone who recorded a repair
 of any defect since the last release, or was named as a repairer on its work
-order, must leave release to someone else. With Work orders on, Fleet confirms
+order, must leave release to someone else. With Work orders on, Fleet checks
+completion history for open minor faults even before the message arrives.
+Other people can still release the vehicle. For repaired faults, Fleet confirms
 that it has heard the last news of each linked repair
 (`work_order.announced_version`). Changes to the details of completed work are no
 news, so they leave that confirmation valid. Release holds

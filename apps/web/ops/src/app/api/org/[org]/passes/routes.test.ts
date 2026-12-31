@@ -9,6 +9,7 @@ vi.mock("next/headers", () => ({
 import type { Write } from "@/test/plain-post";
 import { ID, keeps, request, send, stubFastApi } from "@/test/plain-post";
 import { POST as passStep } from "./[id]/[step]/route";
+import { POST as publish } from "./conditions/route";
 import { POST as saveLevel } from "./levels/route";
 import { POST as apply } from "./route";
 
@@ -78,6 +79,14 @@ describe("a refused renewal with scripts off", () => {
     );
     await keeps(response, "/gaa/passes/apply");
   });
+});
+
+it("keeps the Conditions label on a refused pass form", async () => {
+  const response = await publish(
+    request("passes/conditions", { replaces: "", text: "Test terms" }),
+    org
+  );
+  await keeps(response, "/gaa/passes/settings", "Conditions", "Test terms");
 });
 
 describe("a new access level", () => {

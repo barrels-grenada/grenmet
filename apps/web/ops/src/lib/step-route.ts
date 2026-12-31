@@ -40,7 +40,8 @@ export const post =
       slug: string,
       id: string,
       input: z.output<S>
-    ) => Promise<ActionResult>
+    ) => Promise<ActionResult>,
+    refusedPage?: (back: string, raw: unknown) => string
   ): Post =>
   (request, org, id, back) =>
     handleAction(
@@ -51,7 +52,10 @@ export const post =
       (token, slug, input) => run(token, slug, id, input),
       back,
       undefined,
-      keptTextPage(back, typedField)
+      keptTextPage(
+        refusedPage ? (raw) => refusedPage(back, raw) : back,
+        typedField
+      )
     );
 
 /** The write route `/api/org/<org>/<part>/<id>/<step>` over a table of steps. */

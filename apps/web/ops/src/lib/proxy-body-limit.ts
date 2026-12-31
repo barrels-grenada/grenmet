@@ -17,10 +17,15 @@ const CHECK_SAVE =
 const FINISH =
   /^\/api\/org\/[A-Za-z0-9-]{1,100}\/inspections\/[A-Za-z0-9_-]{1,100}\/finish$/u;
 
+// Two report texts and the place, each at the maximum Unicode length.
+const REPORT_BODY_BYTES = (5000 + 5000 + 120) * ENCODED_CHAR + FORM_FIELDS;
+const REPORT = /^\/api\/org\/[A-Za-z0-9-]{1,100}\/security\/register\/report$/u;
+
 export function largeFormBodyLimit(request: Request): number | undefined {
   if (request.method !== "POST") return undefined;
   const { pathname } = new URL(request.url);
   if (CHECK_SAVE.test(pathname)) return CHECK_BODY_BYTES;
   if (FINISH.test(pathname)) return FINISH_BODY_BYTES;
+  if (REPORT.test(pathname)) return REPORT_BODY_BYTES;
   return undefined;
 }

@@ -22,6 +22,8 @@ export async function POST(
     publishConditions,
     back,
     undefined,
-    keptTextPage(back, typedField)
+    keptTextPage(back, (name, form) =>
+      name === "text" ? "Conditions" : typedField(name, form)
+    )
   );
 }

@@ -1,7 +1,13 @@
 import { ANSWER_FIELD, REMARK_FIELD } from "@/lib/fleet/inputs";
 
-/** What a person fills in on the vehicle, key, pass, tenant and budget forms, by field name. */
+/** What a person fills in on the vehicle, key, pass, tenant, budget and Security forms, by field name. */
 const LABELS: Record<string, string> = {
+  action_taken: "What you did",
+  alone_reason: "Why nobody else could do it",
+  happened_at: "Date and time",
+  outcome: "How it ended",
+  per_shift: "Rounds in each shift",
+  points: "Points",
   asset_code: "Asset code",
   home_place: "Where it belongs",
   insurance_until: "Insurance until",
@@ -49,7 +55,7 @@ const LABELS: Record<string, string> = {
   opens: "What it opens",
   phone: "Phone",
   reason: "Reason",
-  text: "Conditions",
+  text: "Text",
   valid_from: "First day",
   visitor: "Name of the visitor",
 };

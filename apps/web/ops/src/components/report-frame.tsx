@@ -34,14 +34,14 @@ export async function ReportFrame<T>({
   org: string;
   /** What the organisation needs for this page. */
   part?: string;
-  /** The page's own address, without the query. */
+  /** The page address with any validated choices to keep through sign-in. */
   path: string;
   title: string;
   /** What could not be read, for example "The actions". */
   what: string;
   words?: NoticeWords;
 }) {
-  const flash = flashOn(await cookies(), path);
+  const flash = flashOn(await cookies(), path.split("?", 1)[0] ?? path);
   const session = await requireSession(path);
   const safetyMenu = hasSafety(session.accessToken, org);
   const result = await load(session.accessToken);

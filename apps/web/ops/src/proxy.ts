@@ -14,6 +14,7 @@ import { getAuthConfig } from "@/lib/auth-config";
 import { BUDGET_PAGE } from "@/lib/budget/pages";
 import { env } from "@/lib/env";
 import { FLEET_PAGE } from "@/lib/fleet/pages";
+import { SECURITY_PAGE } from "@/lib/guarding/pages";
 import { INSPECTION_PAGE } from "@/lib/inspections/pages";
 import { FLASH_COOKIE, HANDOVER_LIST_PATH, lostCookie } from "@/lib/notice";
 import { PASS_PAGE } from "@/lib/passes/pages";
@@ -117,6 +118,7 @@ function spendFlash(request: NextRequest, response: NextResponse) {
     INSPECTION_PAGE,
     FLEET_PAGE,
     PASS_PAGE,
+    SECURITY_PAGE,
     TENANCY_PAGE,
     BUDGET_PAGE,
     WORK_PAGE,
@@ -195,11 +197,11 @@ function route(
 
 /**
  * Skip static assets so JS/CSS chunks are not redirected to /signin. Photos
- * and the two large forms have their own caps and check origin and session.
+ * and the three large forms have their own caps and check origin and session.
  */
 export const config = {
   matcher: [
     "/",
-    "/((?!_next/static|_next/image|favicon\\.ico|runtime-env\\.js|api/photos/|api/org/[A-Za-z0-9-]{1,100}/(?:tenancies/[A-Za-z0-9_-]{1,100}/check-save|inspections/[A-Za-z0-9_-]{1,100}/finish)$).*)",
+    "/((?!_next/static|_next/image|favicon\\.ico|runtime-env\\.js|api/photos/|api/org/[A-Za-z0-9-]{1,100}/(?:tenancies/[A-Za-z0-9_-]{1,100}/check-save|inspections/[A-Za-z0-9_-]{1,100}/finish|security/register/report)$).*)",
   ],
 };

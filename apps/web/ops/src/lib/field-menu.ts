@@ -11,6 +11,7 @@ import { membershipFor } from "@/lib/actions";
 import { orgRequest } from "@/lib/api";
 import { budgetAccess } from "@/lib/budget/data";
 import { rightsOf } from "@/lib/fleet/data";
+import { guardingMe } from "@/lib/guarding/data";
 import { passMe } from "@/lib/passes/data";
 import { getSession } from "@/lib/session";
 import { tenancyMe } from "@/lib/tenancies/data";
@@ -22,6 +23,7 @@ export interface FieldMenu {
   /** Everybody can hold a key, so this follows the product, not a role. */
   keys: boolean;
   passes: boolean;
+  security: boolean;
   tenancies: boolean;
   vehicles: boolean;
   work: boolean;
@@ -32,6 +34,7 @@ export const NO_FIELD_WORK: FieldMenu = {
   inspections: false,
   keys: false,
   passes: false,
+  security: false,
   tenancies: false,
   vehicles: false,
   work: false,
@@ -61,7 +64,7 @@ export const fieldMenu = cache(async (slug: string): Promise<FieldMenu> => {
     if (!membership) return NO_FIELD_WORK;
     const { id } = membership.organisation;
     // Each product answers for itself: one that is off hides only its own items.
-    const [inspections, work, fleet, passes, tenancies, budget] =
+    const [inspections, work, fleet, passes, tenancies, security, budget] =
       await Promise.all([
         held(
           rights(
@@ -80,6 +83,7 @@ export const fieldMenu = cache(async (slug: string): Promise<FieldMenu> => {
         held(rightsOf(accessToken, id)),
         held(rights(passMe(accessToken, id))),
         held(rights(tenancyMe(accessToken, id))),
+        held(rights(guardingMe(accessToken, id))),
         budgetAccess(accessToken, id)
           .then(
             (access) =>
@@ -92,6 +96,7 @@ export const fieldMenu = cache(async (slug: string): Promise<FieldMenu> => {
       inspections: inspections?.has("inspections.inspections.read") ?? false,
       keys: fleet !== null,
       passes: (passes?.size ?? 0) > 0,
+      security: security?.has("guarding.board.read") ?? false,
       tenancies: (tenancies?.size ?? 0) > 0,
       vehicles: fleet?.has("fleet.vehicles.read") ?? false,
       work: work?.has("workorders.orders.read") ?? false,

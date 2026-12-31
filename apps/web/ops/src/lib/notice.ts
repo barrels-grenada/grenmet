@@ -4,6 +4,7 @@ export const HANDOVER_LIST_PATH = /^\/[A-Za-z0-9%._~-]+\/log\/handovers$/u;
 import { BUDGET_SUBJECT } from "@/lib/budget/pages";
 import { env } from "@/lib/env";
 import { FLEET_SUBJECT } from "@/lib/fleet/pages";
+import { SECURITY_SUBJECT } from "@/lib/guarding/pages";
 import { INSPECTION_SUBJECT, INSPECTION_TYPED } from "@/lib/inspections/pages";
 import { PASS_SUBJECT } from "@/lib/passes/pages";
 import { REPORT_SUBJECT, REPORT_TYPED } from "@/lib/report-pages";
@@ -71,6 +72,7 @@ const SUBJECT = {
   ...INSPECTION_SUBJECT,
   ...FLEET_SUBJECT,
   ...PASS_SUBJECT,
+  ...SECURITY_SUBJECT,
   ...TENANCY_SUBJECT,
   ...WORK_SUBJECT,
   // Safety (one code for each change of an issue).

@@ -373,7 +373,7 @@ to every browser app.
    `prompt=login` still guards the next sign-in on a phone.
 6. **A browser sign-out never fails in silence, and never ends somebody else's sign-in.** When the
    API does not confirm it, the person is told that they may still be signed in and can
-   try again (`/signed-out?done=not-ended`). Every sign-out form names the account its
+   try the same sign-out again (`/signed-out?done=not-ended`). Every sign-out form names the account its
    page was drawn for; when another person is signed in now, nothing ends and the app says so.
 
 Rejected: a sign-out that depends on whose device it is (the person has to know and to

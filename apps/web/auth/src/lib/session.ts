@@ -20,7 +20,6 @@ import {
   exchangeSessionForAccessToken as _exchangeSessionForAccessToken,
   loginWithPassword as _loginWithPassword,
   logoutAllSessions as _logoutAllSessions,
-  logoutSession as _logoutSession,
   readSessionCookie as _readSessionCookie,
   refreshSession as _refreshSession,
   releaseSession as _releaseSession,
@@ -59,8 +58,11 @@ export function refreshSession(
   return _refreshSession(getAuthConfig(), sessionToken);
 }
 
-export function logoutSession(sessionToken: string): Promise<void> {
-  return _logoutSession(getAuthConfig(), sessionToken);
+/** Whether this browser's sign-in and its apps have ended, by the API's own answer. */
+export async function endedOnThisDevice(
+  sessionToken: string
+): Promise<boolean> {
+  return (await _signOutOfBrowser(getAuthConfig(), sessionToken)).ended;
 }
 
 /** The same person signs in again: only this browser's account sign-in is let go. */

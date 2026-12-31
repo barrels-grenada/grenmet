@@ -43,9 +43,27 @@ function phoneAppKey(requested: string | null): string | null {
   return requested && APP_KEY.test(requested) ? requested : null;
 }
 
-/** The two answers for a sign-out that the API did not confirm. */
-function isUnconfirmed(done: string | null): boolean {
-  return done === "phone-unconfirmed" || done === "not-ended";
+/** A locked sign-in names nobody, but its cookie is still here to be ended. */
+async function hasSignIn(account: object | "unknown" | null): Promise<boolean> {
+  return account !== null || (await readSessionCookie()) !== null;
+}
+
+/** An account id; it is compared with the signed-in account, never shown. */
+const ACCOUNT_ID = /^[a-z0-9-]{1,64}$/iu;
+
+/**
+ * The account whose "Sign out everywhere" failed, or null for a plain "Sign out". Null
+ * too when somebody else is signed in here by now.
+ */
+function everywhereFor(
+  params: Awaited<PageProps["searchParams"]>,
+  account: { id: string } | "unknown" | null
+): string | null {
+  const asked = readQueryParam(params.account);
+  if (readQueryParam(params.try) !== "all" || !asked) return null;
+  if (!ACCOUNT_ID.test(asked)) return null;
+  const isOther = account && account !== "unknown" && account.id !== asked;
+  return isOther ? null : asked;
 }
 
 /** Ended (401), refused (403), or a cookie that holds no session (422). */
@@ -110,30 +128,48 @@ function MayStillBeSignedIn({
 
 /**
  * An app or a page of this site asked for the sign-out, and nobody confirmed it. The
- * button tries again, for the account that is signed in here when that is known.
+ * button tries the same again, for the account that is signed in here when that is known.
  */
 function NotSignedOut({
   account,
+  everywhere,
 }: {
   account: { id: string; name: string } | null;
+  /** The account that asked for "Sign out everywhere". */
+  everywhere: string | null;
 }) {
+  const thisDevice = everywhere ?? account?.id;
   return (
     <AuthShell>
       <AuthHeading title="You may still be signed in">
         <span className="wrap-anywhere">
-          We could not sign this browser out of Barrels
+          {everywhere
+            ? "We could not sign you out everywhere"
+            : "We could not sign this browser out of Barrels"}
           {account ? ` for ${account.name}` : null}. The apps that were opened
-          here may still be open for the next person. Please try again.
+          here{everywhere ? " and on your other devices" : null} may still be
+          open for the next person. Please try again.
         </span>
       </AuthHeading>
-      <form action={signOutThisDeviceAction}>
-        {account ? (
-          <input name="account" type="hidden" value={account.id} />
+      <div className="grid gap-3">
+        {everywhere ? (
+          <form action={signOutAction}>
+            <input name="account" type="hidden" value={everywhere} />
+            <input name="returnTo" type="hidden" value="/signed-out?all=1" />
+            <button className={BUTTON} type="submit">
+              Try again
+            </button>
+          </form>
         ) : null}
-        <button className={BUTTON} type="submit">
-          Sign out on this device
-        </button>
-      </form>
+        <form action={signOutThisDeviceAction}>
+          {thisDevice ? (
+            <input name="account" type="hidden" value={thisDevice} />
+          ) : null}
+          <button className={BUTTON} type="submit">
+            {everywhere ? "Sign out on this device only" : "Try again"}
+          </button>
+        </form>
+      </div>
     </AuthShell>
   );
 }
@@ -169,14 +205,19 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
   const params = await searchParams;
   const requested = readQueryParam(params.app);
   const everywhere = readQueryParam(params.all) === "1";
-  // Only the exact values the this-device action sends; nothing from the query
-  // string is rendered.
+  // Only the exact values that a sign-out sends; no text from the query is shown.
   const done = readQueryParam(params.done);
   const thisDevice = done === "phone";
   // The sign-out buttons below are for this account only.
   const account = await liveAccount();
-  if (done === "not-ended" && !everywhere && account) {
-    return <NotSignedOut account={account === "unknown" ? null : account} />;
+  const notEnded = done === "not-ended" && !everywhere;
+  if (notEnded && (await hasSignIn(account))) {
+    return (
+      <NotSignedOut
+        account={account === "unknown" ? null : account}
+        everywhere={everywhereFor(params, account)}
+      />
+    );
   }
   if (account === "unknown") {
     return (
@@ -233,7 +274,7 @@ export default async function SignedOutPage({ searchParams }: PageProps) {
   }
 
   // The API did not confirm the end: only this browser's own sign-in is surely gone.
-  if (isUnconfirmed(done) && !everywhere && !account) {
+  if (notEnded) {
     return (
       <AuthShell>
         <AuthHeading title="Your sign-in was cleared on this device">

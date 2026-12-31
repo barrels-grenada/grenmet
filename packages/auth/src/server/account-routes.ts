@@ -223,12 +223,20 @@ export async function signOutOfAllAppsResponse(
       status: 403,
     });
   }
-  const ended = await endAllSessions(config, await postedAccount(request));
+  const account = await postedAccount(request);
+  const ended = await endAllSessions(config, account);
   if (ended === "kept") {
     return nobodySignedOut();
   }
   const landing = new URL(input.signedOutUrl({ all: ended === "everywhere" }));
-  if (ended === "not-ended") landing.searchParams.set("done", "not-ended");
+  if (ended === "not-ended") {
+    landing.searchParams.set("done", "not-ended");
+    // Auth's page then offers the same sign-out again, and not a smaller one.
+    if (account) {
+      landing.searchParams.set("account", account);
+      landing.searchParams.set("try", "all");
+    }
+  }
   const response = NextResponse.redirect(landing, 303);
   clearSessionCookieOnResponse(config, response);
   return response;

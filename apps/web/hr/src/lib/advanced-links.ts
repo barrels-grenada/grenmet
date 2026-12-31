@@ -21,11 +21,6 @@ export const ADVANCED_LINKS: readonly AdvancedLink[] = [
     path: "/hr/payroll",
   },
   {
-    description: "Importing a terminal export file.",
-    label: "Terminal export import",
-    path: "/hr/terminal",
-  },
-  {
     description: "HR forms and their submissions.",
     label: "Forms",
     path: "/hr/forms",

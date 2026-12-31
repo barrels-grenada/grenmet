@@ -32,7 +32,7 @@ import {
 import { FILED_KINDS } from "@/lib/filed-form-shared";
 import { formatRecordDate } from "@/lib/my-record-format";
 import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
-import { useKeptForm } from "@/lib/use-kept-form";
+import { useKeptForm, useSavedDraft } from "@/lib/use-kept-form";
 
 const { noun } = FILED_KINDS.status;
 
@@ -65,8 +65,10 @@ export function DailyStatusForm({
   const id = useId();
   const { form, pending, state } = useKeptForm(
     saveStatusAction,
-    SETUP_FORM_IDLE
+    SETUP_FORM_IDLE,
+    { keep: true }
   );
+  const draft = useSavedDraft(state, report);
   return (
     <AccountForm
       {...form}
@@ -76,11 +78,11 @@ export function DailyStatusForm({
     >
       <HiddenFields
         values={{
-          form_id: report?.id ?? "",
+          form_id: draft?.id ?? "",
           org_slug: orgSlug,
           report_date: date,
           shift_code: shift,
-          shown_at: report?.updated_at ?? "",
+          shown_at: draft?.updated_at ?? "",
         }}
       />
       <div>

@@ -35,7 +35,7 @@ import {
   RECIPIENT_MAX,
   REGISTRATION_MAX,
 } from "@/lib/parking-shared";
-import { useKeptForm } from "@/lib/use-kept-form";
+import { useKeptForm, useSavedDraft } from "@/lib/use-kept-form";
 
 const IDLE: ParkingFormState = { message: "", status: "idle" };
 const DECAL_IDLE: DecalFormState = { message: "", status: "idle" };
@@ -63,7 +63,10 @@ export function ParkingForm({
   signature: SignatureChoice;
 }) {
   const id = useId();
-  const { form, pending, state } = useKeptForm(saveParkingAction, IDLE);
+  const { form, pending, state } = useKeptForm(saveParkingAction, IDLE, {
+    keep: true,
+  });
+  const draft = useSavedDraft(state, permit);
   const values = state.values ?? initial;
   const [action, setAction] = useState(values.action);
   return (
@@ -76,8 +79,8 @@ export function ParkingForm({
       <HiddenFields
         values={{
           org_slug: orgSlug,
-          permit_id: permit?.id ?? "",
-          shown_at: permit?.updated_at ?? "",
+          permit_id: draft?.id ?? "",
+          shown_at: draft?.updated_at ?? "",
         }}
       />
       <div>

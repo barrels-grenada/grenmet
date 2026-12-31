@@ -5,9 +5,6 @@ import type {
   StatusReportEntryInput,
 } from "@barrelsgd/api-client";
 import { personnelStatusSchema } from "@barrelsgd/api-client";
-import type { Route } from "next";
-import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { isClockTime } from "@/lib/absentee-report-state";
 import type { StatusPerson } from "@/lib/daily-status-state";
 import {
@@ -22,6 +19,7 @@ import {
 } from "@/lib/daily-status-state";
 import { FILED_KINDS } from "@/lib/filed-form-shared";
 import {
+  answerSaved,
   formToChange,
   ownDepartment,
   readSigning,
@@ -226,7 +224,7 @@ export async function saveStatusAction(
   if (typeof entries === "string") {
     return refused(entries);
   }
-  const failure = await saveForm({
+  const outcome = await saveForm({
     body: {
       ...report,
       department_id: department.value,
@@ -246,10 +244,9 @@ export async function saveStatusAction(
     words: WORDS,
     writes: statusWrites(accessToken, saved?.id ?? ""),
   });
-  const path = `/${organisation.slug}/forms/status`;
-  // Also after a refusal: the change may be saved although it was not sent.
-  revalidatePath(path, "layout");
-  return failure
-    ? refused(failure)
-    : redirect(`${path}?done=${sending ? "sent" : "draft"}` as Route);
+  return answerSaved(outcome, {
+    data,
+    path: `/${organisation.slug}/forms/status`,
+    words: WORDS,
+  });
 }

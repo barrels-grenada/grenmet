@@ -57,7 +57,7 @@ const COLLEAGUE = "33333333-3333-4333-8333-333333333333";
 const OTHER = "66666666-6666-4666-8666-666666666666";
 const FORM = "44444444-4444-4444-8444-444444444444";
 const VERSION = "55555555-5555-4555-8555-555555555555";
-const SAVED = { ok: true, value: null } as const;
+const SAVED = { ok: true, value: { id: FORM, updated_at: "t9" } } as const;
 const DOWN = { ok: false, reason: "unavailable" } as const;
 const IDLE: SetupFormState = { message: "", status: "idle" };
 const SIGNING = {
@@ -159,6 +159,28 @@ describe("absentee report", () => {
     expect(writes.create).toHaveBeenCalledWith(
       expect.objectContaining({ as_draft: true, user_id: COLLEAGUE })
     );
+  });
+
+  it("answers with the draft for a form that stays open", async () => {
+    const state = await save({ intent: "draft", stays: "yes" });
+    expect(state).toEqual({
+      draft: { id: FORM, updated_at: "t9" },
+      message: "Saved as a draft. It is under My absentee reports.",
+      status: "done",
+    });
+  });
+
+  it("leaves the form once it is sent, also when it stays open for drafts", async () => {
+    await expect(save({ stays: "yes" })).rejects.toThrow("?done=sent");
+  });
+
+  it("names the newest change when the draft is saved but not sent", async () => {
+    holds();
+    writes.submit.mockResolvedValue({ ok: false, reason: "unavailable" });
+    expect(await change()).toMatchObject({
+      draft: { id: FORM, updated_at: "t9" },
+      status: "error",
+    });
   });
 
   it("changes a returned one, keeps who replaces, and sends it", async () => {
@@ -495,7 +517,7 @@ describe("deleting a draft", () => {
     ["shift-exchange", "forms/shift-exchange"],
     ["status", "forms/status"],
   ])("deletes %s and goes back to its list", async (kind, place) => {
-    vi.mocked(deleteDraft).mockResolvedValue(SAVED);
+    vi.mocked(deleteDraft).mockResolvedValue({ ok: true, value: null });
     await expect(remove({ kind })).rejects.toThrow(
       `to /gaa/${place}?done=deleted`
     );

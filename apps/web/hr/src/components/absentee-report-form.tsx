@@ -31,7 +31,7 @@ import {
 } from "@/lib/absentee-report-state";
 import { FILED_KINDS } from "@/lib/filed-form-shared";
 import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
-import { useKeptForm } from "@/lib/use-kept-form";
+import { useKeptForm, useSavedDraft } from "@/lib/use-kept-form";
 
 const { noun } = FILED_KINDS.absentee;
 
@@ -61,8 +61,10 @@ export function AbsenteeReportForm({
   const id = useId();
   const { form, pending, state } = useKeptForm(
     saveAbsenteeAction,
-    SETUP_FORM_IDLE
+    SETUP_FORM_IDLE,
+    { keep: true }
   );
+  const draft = useSavedDraft(state, report);
   const [problem, setProblem] = useState<string | null>(null);
   const [shiftChecked, setShiftChecked] = useState(false);
   const shift = useRef<HTMLInputElement>(null);
@@ -102,10 +104,10 @@ export function AbsenteeReportForm({
     >
       <HiddenFields
         values={{
-          form_id: report?.id ?? "",
+          form_id: draft?.id ?? "",
           org_slug: orgSlug,
           shift_checked: shiftChecked ? "yes" : "",
-          shown_at: report?.updated_at ?? "",
+          shown_at: draft?.updated_at ?? "",
         }}
       />
       <div>

@@ -43,7 +43,10 @@ const ME = "22222222-2222-4222-8222-222222222222";
 const COLLEAGUE = "33333333-3333-4333-8333-333333333333";
 const PERMIT = "44444444-4444-4444-8444-444444444444";
 const VERSION = "55555555-5555-4555-8555-555555555555";
-const SAVED = { ok: true, value: {} as never } as const;
+const SAVED = {
+  ok: true,
+  value: { id: PERMIT, updated_at: "t9" } as never,
+} as const;
 const DOWN = { ok: false, reason: "unavailable" } as const;
 
 function save(values: Record<string, string> = {}) {
@@ -121,6 +124,13 @@ it("signs and sends a new application in one call", async () => {
     vehicle_registration_no: "PA 1",
   });
   expect(submitParking).not.toHaveBeenCalled();
+});
+
+it("answers with the draft for a form that stays open", async () => {
+  expect(await save({ intent: "draft", stays: "yes" })).toMatchObject({
+    draft: { id: PERMIT, updated_at: "t9" },
+    status: "done",
+  });
 });
 
 it("keeps a draft without a signature", async () => {

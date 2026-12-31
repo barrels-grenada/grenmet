@@ -1,14 +1,19 @@
 import "server-only";
 
 import type { RequestStatus } from "@barrelsgd/api-client";
+import type { Route } from "next";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { canChangeForm } from "@/lib/filed-form-shared";
 import type { HrLoad } from "@/lib/hr-load";
 import { loadMyEmployment } from "@/lib/hr-me-employment";
 import type { WriteOutcome } from "@/lib/hr-setup-write";
 import { writeFailureMessage } from "@/lib/hr-setup-write";
 import { parseCoApprovers } from "@/lib/leave-request-state";
-import { formText } from "@/lib/organisation-action";
+import { formText, refused } from "@/lib/organisation-action";
 import { isUuid } from "@/lib/page-query";
+import type { SavedDraft, SetupFormState } from "@/lib/setup-form-state";
+import { STAYS_FIELD } from "@/lib/setup-form-state";
 
 /** What the messages call the form: "application", and with its article "an application". */
 export interface FormWords {
@@ -90,17 +95,22 @@ interface Sendable {
 
 /** The three writes of one kind of form. A change writes the whole form. */
 export interface FormWrites<Body> {
-  create: (body: Body & Sendable) => Promise<WriteOutcome<unknown>>;
+  create: (body: Body & Sendable) => Promise<WriteOutcome<SavedDraft>>;
   submit: (body: {
     co_approver_user_ids: string[];
     signature_version: string;
   }) => Promise<WriteOutcome<unknown>>;
-  update: (body: Body & Sendable) => Promise<WriteOutcome<unknown>>;
+  update: (body: Body & Sendable) => Promise<WriteOutcome<SavedDraft>>;
+}
+
+/** What was saved, also when it was not sent, and why it failed. */
+interface FormOutcome {
+  failure: string | null;
+  saved?: SavedDraft;
 }
 
 /**
- * Keeps a form as a draft, or with `signed` signs and sends it. Returns why it failed,
- * or null. A new one that is sent goes in one call, so that one that is refused is not
+ * Keeps a form as a draft, or with `signed` signs and sends it. A new one that is sent goes in one call, so that one that is refused is not
  * left behind as a draft.
  */
 export async function saveForm<Body extends object>({
@@ -115,7 +125,7 @@ export async function saveForm<Body extends object>({
   signed: Signed | null;
   words: FormWords;
   writes: FormWrites<Body>;
-}): Promise<string | null> {
+}): Promise<FormOutcome> {
   const { list, noun } = words;
   const signing = signed && {
     co_approver_user_ids: signed.coApprovers,
@@ -128,26 +138,56 @@ export async function saveForm<Body extends object>({
       ...signing,
     });
     if (made.ok) {
-      return null;
+      return { failure: null, saved: made.value };
     }
-    return made.reason === "unavailable"
-      ? `We could not tell whether your ${noun} was saved. Look for it under ${list} before you try again, so that it is not there twice.`
-      : writeFailureMessage(made, noun);
+    const failure =
+      made.reason === "unavailable"
+        ? `We could not tell whether your ${noun} was saved. Look for it under ${list} before you try again, so that it is not there twice.`
+        : writeFailureMessage(made, noun);
+    return { failure };
   }
   const saved = await writes.update({ ...body, as_draft: true });
   if (!saved.ok) {
-    return writeFailureMessage(saved, noun);
+    return { failure: writeFailureMessage(saved, noun) };
   }
   if (!signing) {
-    return null;
+    return { failure: null, saved: saved.value };
   }
   const sent = await writes.submit(signing);
   if (sent.ok) {
-    return null;
+    return { failure: null };
   }
-  return sent.reason === "unavailable"
-    ? `Your changes are saved, but we could not tell whether the ${noun} was sent. Open ${list} to see it.`
-    : `Your changes are saved, but the ${noun} was not sent. ${writeFailureMessage(sent, noun)}`;
+  const failure =
+    sent.reason === "unavailable"
+      ? `Your changes are saved, but we could not tell whether the ${noun} was sent. Open ${list} to see it.`
+      : `Your changes are saved, but the ${noun} was not sent. ${writeFailureMessage(sent, noun)}`;
+  return { failure, saved: saved.value };
+}
+
+/**
+ * The answer after `saveForm`. A sent form goes to the list at `path`. So does a draft,
+ * unless the form can stay open on it: leaving would drop what was typed while it was
+ * saving.
+ */
+export function answerSaved(
+  { failure, saved }: FormOutcome,
+  { data, path, words }: { data: FormData; path: string; words: FormWords }
+): SetupFormState {
+  // Also after a refusal: the change may be saved although it was not sent.
+  revalidatePath(path, "layout");
+  const draft = saved && { id: saved.id, updated_at: saved.updated_at };
+  if (failure) {
+    return { ...refused(failure), draft };
+  }
+  const sending = data.get("intent") !== "draft";
+  if (!sending && data.get(STAYS_FIELD) === "yes") {
+    return {
+      draft,
+      message: `Saved as a draft. It is under ${words.list}.`,
+      status: "done",
+    };
+  }
+  return redirect(`${path}?done=${sending ? "sent" : "draft"}` as Route);
 }
 
 /** What is read of a saved form before it is changed. */

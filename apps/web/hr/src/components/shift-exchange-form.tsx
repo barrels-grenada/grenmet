@@ -27,7 +27,7 @@ import {
   SHIFT_CODE_MAX_LENGTH,
   SHIFT_EXCHANGE_REASON_MAX_LENGTH,
 } from "@/lib/shift-exchange-state";
-import { useKeptForm } from "@/lib/use-kept-form";
+import { useKeptForm, useSavedDraft } from "@/lib/use-kept-form";
 
 const { noun } = FILED_KINDS["shift-exchange"];
 
@@ -55,8 +55,10 @@ export function ShiftExchangeForm({
   const id = useId();
   const { form, pending, state } = useKeptForm(
     saveExchangeAction,
-    SETUP_FORM_IDLE
+    SETUP_FORM_IDLE,
+    { keep: true }
   );
+  const draft = useSavedDraft(state, exchange);
   const [problem, setProblem] = useState<string | null>(null);
 
   function check(event: FormEvent<HTMLFormElement>) {
@@ -91,9 +93,9 @@ export function ShiftExchangeForm({
     >
       <HiddenFields
         values={{
-          form_id: exchange?.id ?? "",
+          form_id: draft?.id ?? "",
           org_slug: orgSlug,
-          shown_at: exchange?.updated_at ?? "",
+          shown_at: draft?.updated_at ?? "",
         }}
       />
       <div>

@@ -1,11 +1,9 @@
 "use server";
 
 import type { ShiftSwapRequestCreate } from "@barrelsgd/api-client";
-import type { Route } from "next";
-import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { FILED_KINDS } from "@/lib/filed-form-shared";
 import {
+  answerSaved,
   formToChange,
   ownDepartment,
   readSigning,
@@ -136,17 +134,16 @@ export async function saveExchangeAction(
   if (!existing.ok) {
     return refused(existing.message);
   }
-  const failure = await saveForm({
+  const outcome = await saveForm({
     body: { ...fields, department_id: department.value },
     exists: existing.value !== null,
     signed: signing?.value ?? null,
     words: WORDS,
     writes: exchangeWrites(accessToken, existing.value?.id ?? ""),
   });
-  const path = `/${organisation.slug}/forms/shift-exchange`;
-  // Also after a refusal: the change may be saved although it was not sent.
-  revalidatePath(path, "layout");
-  return failure
-    ? refused(failure)
-    : redirect(`${path}?done=${sending ? "sent" : "draft"}` as Route);
+  return answerSaved(outcome, {
+    data,
+    path: `/${organisation.slug}/forms/shift-exchange`,
+    words: WORDS,
+  });
 }

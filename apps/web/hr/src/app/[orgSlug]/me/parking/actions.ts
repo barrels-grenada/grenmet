@@ -4,11 +4,13 @@ import type {
   ParkingPermitCreate,
   ParkingPermitPublic,
 } from "@barrelsgd/api-client";
-import type { Route } from "next";
-import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import type { FormWords } from "@/lib/form-save";
-import { ownDepartment, readSigning, saveForm } from "@/lib/form-save";
+import {
+  answerSaved,
+  ownDepartment,
+  readSigning,
+  saveForm,
+} from "@/lib/form-save";
 import { isDay } from "@/lib/grenada-week";
 import {
   createParking,
@@ -166,7 +168,7 @@ export async function saveParkingAction(
     vehicle_registration_no: values.registration,
   };
   const id = existing?.id ?? "";
-  const failure = await saveForm({
+  const outcome = await saveForm({
     body,
     exists: existing !== null,
     signed: signing?.value ?? null,
@@ -181,11 +183,10 @@ export async function saveParkingAction(
         }),
     },
   });
-  const path = `/${organisation.slug}/me/parking`;
-  // Also after a refusal: the change may be saved although it was not sent.
-  revalidatePath(path, "layout");
-  if (failure) {
-    return refuse(failure);
-  }
-  return redirect(`${path}?done=${sending ? "sent" : "draft"}` as Route);
+  const state = answerSaved(outcome, {
+    data,
+    path: `/${organisation.slug}/me/parking`,
+    words: WORDS,
+  });
+  return { ...state, values };
 }

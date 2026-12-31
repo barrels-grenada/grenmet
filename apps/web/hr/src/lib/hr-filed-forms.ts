@@ -217,10 +217,13 @@ export function statusWrites(
   const path = { report_id: id };
   return {
     create: (body) =>
-      sendHr("hr-status-create", accessToken, async (client) =>
-        hrCreateStatusReportStatus201Schema.parse(
-          await hrCreateStatusReport({ body, client }).unwrap()
-        )
+      sendHr(
+        "hr-status-create",
+        accessToken,
+        async (client) =>
+          hrCreateStatusReportStatus201Schema.parse(
+            await hrCreateStatusReport({ body, client }).unwrap()
+          ).report
       ),
     submit: (body) =>
       sendHr("hr-status-submit", accessToken, async (client) =>

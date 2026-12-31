@@ -8,6 +8,8 @@ import {
   useRef,
   useState,
 } from "react";
+import type { SavedDraft } from "@/lib/setup-form-state";
+import { STAYS_FIELD } from "@/lib/setup-form-state";
 
 interface FormState {
   message: string;
@@ -67,6 +69,9 @@ export function useKeptForm<State extends FormState>(
     if (submitter instanceof HTMLButtonElement && submitter.name) {
       data.set(submitter.name, submitter.value);
     }
+    if (keep) {
+      data.set(STAYS_FIELD, "yes");
+    }
     touched.current = false;
     setTypedOn(false);
     const note = () => {
@@ -84,4 +89,21 @@ export function useKeptForm<State extends FormState>(
         ? { ...state, message: `${state.message} ${TYPED_ON}` }
         : state,
   };
+}
+
+/**
+ * The draft a form is on: the one the page was opened with, or the one it saved since,
+ * whichever is newer. A new form that was saved once then changes that draft.
+ */
+export function useSavedDraft(
+  state: { draft?: SavedDraft },
+  opened?: SavedDraft
+): SavedDraft | undefined {
+  const [saved, setSaved] = useState<SavedDraft>();
+  if (state.draft && state.draft !== saved) {
+    setSaved(state.draft);
+  }
+  return saved && (!opened || saved.updated_at > opened.updated_at)
+    ? saved
+    : opened;
 }

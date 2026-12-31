@@ -129,42 +129,28 @@ async def cancelled_warning(session: AsyncSession, alert: CapAlert) -> CapAlert 
 
 
 async def cancelled_warnings(session: AsyncSession, alert: CapAlert) -> list[CapAlert]:
-    """Every warning that a Cancel ended, as ``cancelled_warning`` reads one.
+    """Every warning that a Cancel ended, in the order it names them.
 
-    A Cancel also refers to the earlier messages of its warning. One that another of
-    them had replaced was over before, so it is left out.
+    A Cancel also refers to the earlier messages of its warning (#913). An Update had
+    ended those, so only a warning that was itself cancelled counts. When the state of
+    none tells, the first one, as ``cancelled_warning`` answers.
     """
     if alert.msg_type != CapMessageType.CANCEL:
         return []
-    order = list(
-        await session.scalars(
-            select(CapReference.identifier)
-            .where(CapReference.alert_id == alert.id)
-            .order_by(CapReference.sequence)
-        )
-    )
+    first = await cancelled_warning(session, alert)
     found = await session.scalars(
-        select(CapAlert).where(
-            CapAlert.identifier.in_(order),
+        select(CapAlert)
+        .join(CapReference, CapReference.identifier == CapAlert.identifier)
+        .where(
+            CapReference.alert_id == alert.id,
             CapAlert.sender == alert.sender,
             CapAlert.scope == CapScope.PUBLIC,
             CapAlert.status == alert.status,
-            CapAlert.lifecycle_state.in_(EVER_PUBLISHED_STATES),
+            CapAlert.lifecycle_state == CapLifecycleState.CANCELLED,
         )
+        .order_by(CapReference.sequence)
     )
-    warnings = {warning.identifier: warning for warning in found}
-    # Only an Update replaces; a plain Alert can carry references that nobody checked.
-    updates = [w.id for w in warnings.values() if w.msg_type == CapMessageType.UPDATE]
-    replaced = set(
-        await session.scalars(
-            select(CapReference.identifier).where(CapReference.alert_id.in_(updates))
-        )
-    )
-    return [
-        warnings[identifier]
-        for identifier in dict.fromkeys(order)
-        if identifier in warnings and identifier not in replaced
-    ]
+    return list(dict.fromkeys(found.all())) or ([first] if first else [])
 
 
 def _advice(alert: CapAlert, info: CapInfo, now: datetime, *, ended: bool) -> str:

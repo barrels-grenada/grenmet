@@ -174,23 +174,25 @@ async def test_a_cancel_without_a_text_names_every_warning_it_ended(
     rain = await _add_published_alert(db_async)
     seas = await _add_published_alert(db_async)
     await rename(db_async, seas, "Rough seas")
+    rain.lifecycle_state = seas.lifecycle_state = CapLifecycleState.CANCELLED
     await publish(db_async, await cancel_of(db_async, rain, seas))
     parts = printed[0].parts
     assert sorted(part.event for part in parts) == ["Heavy rain", "Rough seas"]
     assert all(part.areas == ("Grenada",) for part in parts)
 
 
-@pytest.mark.parametrize("newest_first", [True, False])
-async def test_a_cancel_leaves_out_what_an_update_had_replaced(
-    db_async: AsyncSession, printed: list[PublishedWarning], newest_first: bool
+async def test_a_cancel_leaves_out_what_was_over_before(
+    db_async: AsyncSession, printed: list[PublishedWarning]
 ) -> None:
+    """It also refers to the first message, which an Update between them had replaced.
+    That one is over, so nothing refers to it any more, and the state tells."""
     first = await _add_published_alert(db_async)
-    update = await _add_published_alert(db_async)
-    update.msg_type = CapMessageType.UPDATE
-    await rename(db_async, update, "Flood")
-    refer(db_async, update, first)
-    order = (update, first) if newest_first else (first, update)
-    await publish(db_async, await cancel_of(db_async, *order))
+    latest = await _add_published_alert(db_async)
+    latest.msg_type = CapMessageType.UPDATE
+    await rename(db_async, latest, "Flood")
+    first.lifecycle_state = CapLifecycleState.EXPIRED
+    latest.lifecycle_state = CapLifecycleState.CANCELLED
+    await publish(db_async, await cancel_of(db_async, latest, first))
     assert [part.event for part in printed[0].parts] == ["Flood"]
 
 

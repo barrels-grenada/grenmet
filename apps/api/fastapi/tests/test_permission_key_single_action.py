@@ -1636,6 +1636,12 @@ UNCLASSIFIED: dict[Call, str] = {
         "janitorial.scope.manage",
     ): GUARD,
     (
+        "src/janitorial/staff_scope.py",
+        "sees_everybody",
+        "janitorial.staff.manage",
+    ): READ_ONLY,
+    ("src/janitorial/staff_scope.py", "visible", "janitorial.shifts.manage"): READ_ONLY,
+    (
         "src/janitorial/work/problems.py",
         "photo_link",
         "janitorial.shifts.manage",

@@ -297,6 +297,24 @@ entry sends nothing.
 GA4 events carry `release` from `NEXT_PUBLIC_RELEASE` (the deployed image tag,
 `SENTRY_RELEASE` in the deploy env), not `unknown`. No owner step.
 
+## First-party daily totals
+
+The first-party nightly rollup writes the last two finished UTC days to
+`analytics.daily_count`. Bookings counts business events from its history.
+Events counts `order_completed` on fulfilment for online payments and on
+creation for free claims and outlet sales. A later refund keeps the original
+count. Events also counts surviving `rsvp_created` rows on their creation day.
+The rollup upserts positive totals, so deleting the last RSVP in a previously
+counted cell leaves the stored total in place.
+Both Events counts belong to the listing organiser's organisation, with
+Barrels used for organisers without an organisation. Auth counts
+`sign_up_completed` for Barrels on the account creation day. Self-service
+accounts can keep the staff registration flag after mailbox proof. The rollup
+leaves out still-unproved rows with that flag and accounts with a staff
+onboarding creation audit entry. Other admin, test and seed accounts can count.
+Events and Auth skip missing organisations and write totals without dimensions.
+The organisation dashboard withholds each daily count below five.
+
 ## Operational collection
 
 FastAPI request logs now use registered route templates, status and duration;

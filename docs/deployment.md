@@ -569,11 +569,13 @@ The disk phase also requires 2 GB free in the runner's temp directory
 
 Each deploy pulls a full set of `sha-…` images and used to leave the old ones
 behind, which filled the staging disk on 2026-10-11 (`failed to extract layer …
-no space left on device`). `core.sh` now prunes unused images older than 72 hours
-(`IMAGE_PRUNE_AGE`) before it pulls. If less than 6 GB is then free
-(`DEPLOY_MIN_FREE_GB`), it removes every image no container uses, whatever its
-age: several deploys in one day leave every old image younger than the age limit
-(staging, 2026-12-22: 3 GB free, nothing old enough to prune). The running
+no space left on device`). `core.sh` now prunes unused images before it pulls.
+Production keeps those younger than 72 hours (`IMAGE_PRUNE_AGE`). Staging keeps
+none unless `IMAGE_PRUNE_AGE` is set: it is updated several times a day, so
+hardly anything reached an age limit and the disk filled (December 2026). Where
+an age limit applies and less than 6 GB is then free (`DEPLOY_MIN_FREE_GB`),
+`core.sh` removes every image no container uses, whatever its age: several
+deploys in one day leave every old image younger than the limit. The running
 release keeps its images, a rollback pulls its own by digest again, and volumes
 are never touched. Only if space is still short does it stop with `Not enough
 free disk space to pull images`. That check runs before anything is pulled or

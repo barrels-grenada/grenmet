@@ -2023,10 +2023,18 @@ test("the built site ships the logo files, each a self-contained SVG", () => {
 
 test("published cask artwork agrees with the shared paths and palette", async () => {
   const { BARRELS_CASK_PATHS } = await loadSharedHeader();
-  assert.deepEqual(
-    BARRELS_CASK_PATHS?.map(({ fill }) => fill),
-    ["#ff8577", "#ffd02e", "#5fd68a"]
-  );
+  // SVG files cannot read the stylesheet, so their copy must match its tokens.
+  const tokens = read("tokens.css");
+  for (const [index, name] of ["coral", "sun", "green"].entries()) {
+    const values = [
+      ...tokens.matchAll(
+        new RegExp(`--barrels-color-${name}:\\s*(#[0-9a-f]{6});`, "gu")
+      ),
+    ].map(([, value]) => value);
+    assert.ok(values.length > 0, `${name} token`);
+    for (const value of values)
+      assert.equal(BARRELS_CASK_PATHS[index].fill, value, name);
+  }
   for (const file of BRAND_SVGS) {
     const expected =
       file === "brand/mark-white.svg"

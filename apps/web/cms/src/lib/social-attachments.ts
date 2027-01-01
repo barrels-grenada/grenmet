@@ -35,8 +35,12 @@ export function attachmentFilename(
  * file, and the browser needs no API address.
  */
 export const socialAttachmentEndpoint: PayloadHandler = async (req) => {
+  if (!req.user) return Response.json({ error: "Sign in" }, { status: 401 });
   if (!isWeatherStaff(req.user))
-    return Response.json({ error: "Sign in" }, { status: 401 });
+    return Response.json(
+      { error: "These files are for weather staff." },
+      { status: 403 }
+    );
   const params = new URL(req.url ?? "http://localhost").searchParams;
   const identifier = params.get("identifier")?.trim() ?? "";
   const kind = params.get("kind");

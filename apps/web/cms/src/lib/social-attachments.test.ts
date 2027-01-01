@@ -51,6 +51,11 @@ describe("download names and addresses", () => {
 describe("GET /api/social-attachment", () => {
   it("is staff only", async () => {
     expect((await call("identifier=A&kind=pdf", null)).status).toBe(401);
+    const fetcher = upstream();
+    vi.stubGlobal("fetch", fetcher);
+    const outsider = { id: 2, permissionKeys: ["cms.signal.write"] };
+    expect((await call("identifier=A&kind=pdf", outsider)).status).toBe(403);
+    expect(fetcher).not.toHaveBeenCalled();
   });
 
   it.each([

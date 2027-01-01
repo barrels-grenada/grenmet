@@ -18,9 +18,11 @@ import { Users } from "./collections/users";
 import { testDatabaseUrl } from "./env";
 import { CardPictures } from "./globals/card-pictures";
 import { Homepage } from "./globals/homepage";
+import { WeatherNow } from "./globals/weather-now";
 import { forgetDeletedAccounts } from "./lib/deleted-accounts";
 import { readFastApiIdentity } from "./lib/fastapi-identity";
 import { grenadaToday } from "./lib/grenada-day";
+import { limitLockedDocuments } from "./lib/locked-documents";
 import { findNewsletterItems } from "./lib/newsletter-feed";
 import {
   findArticles,
@@ -107,11 +109,13 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
         Users,
         PublicationLog,
       ],
-      globals: [CardPictures, Homepage],
+      globals: [WeatherNow, CardPictures, Homepage],
       admin: { user: "users", importMap: { autoGenerate: false } },
       graphQL: { disable: true },
       typescript: { autoGenerate: false },
-    }).then(limitSignedOut);
+    })
+      .then(limitSignedOut)
+      .then(limitLockedDocuments);
     payload = await getPayload({ config });
     editor = await payload.create({
       draft: true,
@@ -1510,7 +1514,7 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
       for (const { admin, slug } of [Stories, ReportNotes]) {
         const link = await admin?.preview?.(
           { id: ids[slug as EditorialSlug].early },
-          {} as never
+          { req: { user: editor } } as never
         );
         const token = new URL(String(link)).searchParams.get("token");
         const response = await GET(
@@ -1538,10 +1542,11 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
       },
     });
     const as = { overrideAccess: false as const, user: outsider };
+    // Their own draft, from when they had a weather key: authorship opens nothing.
     const draft = await payload.create({
       draft: true,
       collection: "desk-updates",
-      user: editor,
+      user: { ...outsider, permissionKeys: ["cms.article.create"] },
       data: {
         title: "Not yet for readers",
         summary: "A draft of the weather office.",
@@ -1585,6 +1590,26 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
     await expect(
       payload.find({ collection: "publication-log", ...as })
     ).rejects.toThrow();
+    // The admin reads through the local API, so that is no way round either.
+    await expect(
+      payload.find({ collection: "media", ...as })
+    ).rejects.toThrow();
+    await expect(
+      payload.findGlobalVersions({ slug: "weather-now", ...as })
+    ).rejects.toThrow();
+    await expect(
+      payload.find({ collection: "payload-locked-documents", ...as })
+    ).rejects.toThrow();
+    const preview = payload.collections["desk-updates"].config.admin.preview;
+    vi.stubEnv("GMS_PREVIEW_URL", "https://preview.example.test");
+    const link = (user: User) =>
+      preview?.(draft as unknown as Record<string, unknown>, {
+        locale: "",
+        req: { user } as never,
+        token: null,
+      });
+    expect(await link(outsider)).toBeNull();
+    expect(await link(editor)).toContain("https://preview.example.test");
     const listed = await handleEndpoints({
       config,
       request: new Request("http://localhost:3006/api/media"),

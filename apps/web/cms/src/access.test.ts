@@ -1,6 +1,13 @@
 import type { AccessArgs } from "payload";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { canPublish, isEditor, PUBLISH_KEYS, readPosts } from "./access";
+import {
+  canPublish,
+  editContent,
+  isEditor,
+  isWeatherStaff,
+  PUBLISH_KEYS,
+  readPosts,
+} from "./access";
 import { publicWhere } from "./lib/publication-window";
 
 describe("publishing roles", () => {
@@ -48,5 +55,25 @@ describe("reading posts", () => {
     const before = read("stories");
     vi.setSystemTime(new Date("2026-12-01T12:01:00.000Z"));
     expect(read("stories")).not.toEqual(before);
+  });
+});
+
+describe("who counts as weather staff", () => {
+  const signedIn = (permissionKeys: string[]) => ({ id: 9, permissionKeys });
+  it.each([
+    ["a writer", signedIn(["cms.article.create"]), true],
+    ["a section publisher", signedIn(["cms.publish.stories"]), true],
+    ["the duty note holder", signedIn(["cms.weather-now.note"]), true],
+    ["the homepage manager", signedIn(["cms.homepage.manage"]), true],
+    ["a superuser", { id: 9, isSuperuser: true }, true],
+    ["another office's writer", signedIn(["cms.signal.write"]), false],
+    ["a key that only looks alike", signedIn(["cms.article.other"]), false],
+    ["an account with no keys", signedIn([]), false],
+    ["a signed-out request", null, false],
+  ])("%s: %s", (_who, user, staff) => {
+    expect(isWeatherStaff(user)).toBe(staff);
+    const req = { req: { user } } as unknown as AccessArgs;
+    expect(readPosts("stories")(req) === true).toBe(staff);
+    expect(editContent(req) !== false).toBe(staff);
   });
 });

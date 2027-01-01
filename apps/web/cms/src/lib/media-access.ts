@@ -101,7 +101,7 @@ export const editMedia: Access = async ({ req, id }) => {
 export const readMedia: Access = ({ req, id, isReadingStaticFile }) =>
   isWeatherStaff(req.user) ||
   Boolean(isReadingStaticFile) ||
-  req.payloadAPI !== "REST" ||
+  (!req.user && req.payloadAPI !== "REST") ||
   id !== undefined;
 
 /** Recorded by the server when a file is added; nobody can set or change it. */

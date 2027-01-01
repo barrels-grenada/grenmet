@@ -109,14 +109,13 @@ of value, never on first load and never blocking.
 
 ## Colours
 
-Shared parts style themselves only with these Tailwind colours, which each app
-sets in its own `@theme`: `pwa-background`, `pwa-surface`, `pwa-rule`,
-`pwa-text`, `pwa-muted`, `pwa-accent`, `pwa-on-accent`, `pwa-bad`,
-`pwa-on-bad`. Add a name only when a shared part needs it, give it a default in
-`base.css`, and set it in every app. Never use `--gm-*` tokens or a brand
-colour here. An app's stylesheet imports, in order: `tailwindcss`,
-`@barrelsgd/ui/styles/app-feel` (touch behaviour), then
-`@barrelsgd/pwa-kit/styles/base`.
+Shared parts use only the `--color-pwa-*` roles in `base.css`. Add a role
+only when a shared part needs it. Set its default here and give it a value
+in each palette. Import `tailwindcss`, `@barrelsgd/ui/styles/app-feel`
+and `@barrelsgd/pwa-kit/styles/base` in that order. Plain apps then import
+`@barrelsgd/ui/styles/barrels` and `@barrelsgd/pwa-kit/styles/plain`.
+Parking uses `pwa-base-light` for the kit's light defaults and sets its
+own light accent. Scanner uses its own `@theme`. Keep `--gm-*` out.
 
 ## Rules
 

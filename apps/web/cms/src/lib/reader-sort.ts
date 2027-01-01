@@ -1,5 +1,6 @@
 import type { CollectionBeforeOperationHook } from "payload";
 import { APIError } from "payload";
+import { isWeatherStaff } from "./permissions";
 import { isFeedRead } from "./reader-fields";
 
 const DESCENDING = /^-/u;
@@ -17,7 +18,8 @@ export const limitReaderSort: CollectionBeforeOperationHook = ({
   req,
 }) => {
   const { sort } = args as { sort?: unknown };
-  if (overrideAccess || req.user || isFeedRead(req) || !sort) return;
+  if (overrideAccess || isWeatherStaff(req.user) || isFeedRead(req) || !sort)
+    return;
   const fields = (Array.isArray(sort) ? sort : [sort])
     .flatMap((value) => String(value).split(","))
     .map((field) => field.trim().replace(DESCENDING, ""));

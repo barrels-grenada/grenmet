@@ -9,7 +9,7 @@ export const NOTIFY_SUCCESS =
 const RESULT_TEXT = {
   0: "We could not reach the server. Check your connection and try again.",
   400: "Verification failed. Please try again.",
-  404: "This app is not taking sign-ups right now.",
+  404: "This app is not taking sign-ups right now. Check back later.",
   422: "Enter a valid email address and try again.",
   429: "Too many attempts from this connection. Wait a minute and try again.",
 };

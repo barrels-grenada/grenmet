@@ -1597,9 +1597,19 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
     await expect(
       payload.findGlobalVersions({ slug: "weather-now", ...as })
     ).rejects.toThrow();
-    await expect(
-      payload.find({ collection: "payload-locked-documents", ...as })
-    ).rejects.toThrow();
+    await payload.create({
+      collection: "payload-locked-documents",
+      data: {
+        document: { relationTo: "desk-updates", value: draft.id },
+        user: { relationTo: "users", value: editor.id },
+      },
+    });
+    // Empty, not refused: Payload's own pages read this list for everyone.
+    const locks = await payload.find({
+      collection: "payload-locked-documents",
+      ...as,
+    });
+    expect(locks.totalDocs).toBe(0);
     const preview = payload.collections["desk-updates"].config.admin.preview;
     vi.stubEnv("GMS_PREVIEW_URL", "https://preview.example.test");
     const link = (user: User) =>

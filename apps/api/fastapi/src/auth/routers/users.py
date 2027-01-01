@@ -22,6 +22,7 @@ from src.auth import (
     app_service,
     breached_passwords,
     closures,
+    cms_access,
     confirm_identity,
     dob,
     email_change,
@@ -47,7 +48,7 @@ from src.auth.constants import (
     SUCCESS_PASSWORD_UPDATED,
     SUCCESS_USER_DELETED,
 )
-from src.auth.exceptions import SuperuserByInvitationError
+from src.auth.exceptions import SignalCmsOffError, SuperuserByInvitationError
 from src.auth.models import AddressParish, User
 from src.auth.modern_schemas import TermsAccept, TermsStatus
 from src.auth.policy import require_permission
@@ -1049,12 +1050,12 @@ _GMS_PORTAL_USER_FIELDS = frozenset(
     {
         "is_active",
         "restore_closure_id",
-        "cms_access",
         "title",
         "first_name",
         "middle_name",
         "last_name",
     }
+    | cms_access.GRANT_FIELDS
 )
 _NAME_FIELDS = frozenset({"title", "first_name", "middle_name", "last_name"})
 
@@ -1063,14 +1064,14 @@ def _beyond_delegated_fields(user_in: UserUpdate) -> bool:
     """True when the edit goes past what a delegated manager may do: names and titles
     and CMS access (``cms.access.assign``). Deactivation, reactivation, email, password,
     username and ``is_superuser`` stay superuser-only."""
-    return bool(user_in.model_fields_set - _NAME_FIELDS - {"cms_access"})
+    return bool(user_in.model_fields_set - _NAME_FIELDS - cms_access.GRANT_FIELDS)
 
 
 @router.patch(
     "/{user_id}",
     response_model=UserPublic,
     summary="Update user by ID",
-    description="Update a user within active management scope. Scoped managers may correct names and titles; a holder of `cms.access.assign` (needs two-step sign-in and a fresh step-up) may set cms_access within scope; deactivation, reactivation, email, password, username and is_superuser are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. A GMS portal session steps up with its own authenticator code for is_active, cms_access and names; any other field needs the admin console. Reactivating an account that holds a console role or is a superuser needs the console's step-up. On an account that its owner closed (`closed_until`), `is_active: true` restores it: the old password, passkeys and Google link stop working, the authenticator stays unless `remove_authenticator` is true (admin console only), and `is_active: false` is refused (409). `restore_closure_id` is needed for it and names the closing that the administrator was shown (409 otherwise). Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
+    description="Update a user within active management scope. Scoped managers may correct names and titles; a holder of `cms.access.assign` (needs two-step sign-in and a fresh step-up) may set cms_access and cms_signal_access within scope (cms_signal_access only to `none` while Signal's CMS section is switched off, 409 `cms_signal_off`); deactivation, reactivation, email, password, username and is_superuser are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. A GMS portal session steps up with its own authenticator code for is_active, cms_access, cms_signal_access and names; any other field needs the admin console. Reactivating an account that holds a console role or is a superuser needs the console's step-up. On an account that its owner closed (`closed_until`), `is_active: true` restores it: the old password, passkeys and Google link stop working, the authenticator stays unless `remove_authenticator` is true (admin console only), and `is_active: false` is refused (409). `restore_closure_id` is needed for it and names the closing that the administrator was shown (409 otherwise). Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
     responses={
         status.HTTP_200_OK: {"description": "User updated"},
         status.HTTP_403_FORBIDDEN: {
@@ -1099,14 +1100,14 @@ async def update_user(
     if current_user.is_superuser and (
         user_in.model_fields_set - {"title", "first_name", "middle_name", "last_name"}
     ):
-        # ADR-0070 access rule: activation, email, cms_access, privilege fields and
+        # ADR-0070 access rule: activation, email, CMS grants, privilege fields and
         # demotion change who can sign in or what they hold. Name and title edits and
         # delegated user.manage holders are not asked (a non-superuser returns early).
         await step_up.require_step_up_on_console(
             session,
             current_user,
             token,
-            # The GMS portal only sends is_active or cms_access (and names); any
+            # The GMS portal only sends is_active or a CMS grant (and names); any
             # other field (password, email, username, is_superuser) needs the console.
             console_only=not (user_in.model_fields_set <= _GMS_PORTAL_USER_FIELDS),
         )
@@ -1119,7 +1120,7 @@ async def update_user(
         require_permission(
             current_user=current_user, permission_key="user.accounts.deactivate"
         )
-    if "cms_access" in user_in.model_fields_set:
+    if user_in.model_fields_set & cms_access.GRANT_FIELDS:
         # cms.access.assign (#3424): elevated. A superuser's step-up was asked above; a
         # holder who is not a superuser needs an MFA session and a fresh step-up here.
         require_permission(
@@ -1127,6 +1128,11 @@ async def update_user(
         )
         if not current_user.is_superuser:
             await step_up.require_step_up_on_portal(session, current_user, token)
+        # Taking the grant away works at any time.
+        if user_in.cms_signal_access in cms_access.GRANTED and not (
+            await cms_access.is_signal_open(session)
+        ):
+            raise SignalCmsOffError()
     if user_in.is_active is True:
         # Reactivation revives the console roles a deactivation left in place (#3453).
         # Read-only, before any lock or write, so a refusal changes nothing.

@@ -59,6 +59,7 @@ import { EmploymentSection } from "./employment-section";
 import { OneChangeAtATime, useOneChange } from "./one-change";
 import { RetryNotice } from "./pages-notice";
 import { SignInSetup } from "./sign-in-setup";
+import { SignalCmsAccess } from "./signal-cms";
 import {
   isRefusal,
   isStepUpRequired,
@@ -854,8 +855,13 @@ function ManageUser({
             <AccountActivation open={open} user={user} />
             <SignInSetup open={open} user={user} />
           </div>
-          <div className="min-w-0">
+          <div className="flex min-w-0 flex-col gap-6">
             <CmsAccessControl key={user.id} open={open} user={user} />
+            <SignalCmsAccess
+              key={`signal-${user.id}`}
+              open={open}
+              user={user}
+            />
           </div>
           <div className="min-w-0">
             <EmploymentSection

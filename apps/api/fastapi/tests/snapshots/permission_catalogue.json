@@ -1216,6 +1216,22 @@
       "audit_reads": false,
       "description": "Publish Stories"
     },
+    "cms.signal.publish": {
+      "binding": "global",
+      "entitlement": "cms",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Publish and take down Grenada Signal content"
+    },
+    "cms.signal.write": {
+      "binding": "global",
+      "entitlement": "cms",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Write Grenada Signal content in the CMS"
+    },
     "cms.weather-now.note": {
       "binding": "global",
       "entitlement": "cms",

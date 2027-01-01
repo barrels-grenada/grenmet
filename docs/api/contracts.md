@@ -4028,7 +4028,7 @@ its own addresses from `ref`) and a derived
 `linkedProduct: {productId, kind, title} | null` from the main product link,
 resolved by GMS through `/wxproducts/public/products/{id}`),
 `/api/public/articles`,
-`/api/public/questions` and `/api/public/quizzes`. Reports and imagery are
+`/api/public/questions`, `/api/public/quizzes` and `/api/public/signal`. Reports and imagery are
 FastAPI data; the homepage reads reports from `/wxproducts/public/products`.
 No FastAPI contract changes; the permission catalogue replaces
 `cms.article.publish.*` with `cms.publish.*`, `cms.weather-now.note` and

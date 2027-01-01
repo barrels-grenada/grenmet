@@ -642,15 +642,13 @@ test("the Plain phone stylesheet has only reviewed literal colours", () => {
       "muted: #55595f",
       "bad: #b42318",
     ],
-    // The existing dark phone ramp, including the two button/text pairs.
+    // The existing dark phone ramp and refusal pair.
     dark: [
       "background: #0e0e0f",
       "surface: #1a1a1c",
       "rule: #3a3a3e",
       "text: #f2f2f2",
       "muted: #b4b7bd",
-      "accent: #4d8dff",
-      "on-accent: #0b0b0c",
       "bad: #ff8a80",
       "on-bad: #1a0000",
     ],
@@ -667,6 +665,13 @@ test("the Plain phone stylesheet has only reviewed literal colours", () => {
   assert.equal(
     cssLiterals(plain).length,
     approved.light.length + approved.dark.length
+  );
+  // The action follows the shared Barrels blue at night too.
+  const dark = new Map(properties(plainDark));
+  assert.equal(dark.get("--color-pwa-accent"), "var(--barrels-color-action)");
+  assert.equal(
+    dark.get("--color-pwa-on-accent"),
+    "var(--barrels-color-on-action)"
   );
 });
 

@@ -16,7 +16,7 @@
   --color-pwa-on-bad: var(--barrels-color-paper);
 }
 
-/* Keep the phone lane's device-dark ramp and blue action and refusal pairs.
+/* Keep the phone lane's device-dark ramp and refusal pair. The action is shared.
    These are the existing phone values for controls used at night. */
 @media (prefers-color-scheme: dark) {
   :root {
@@ -25,8 +25,8 @@
     --color-pwa-rule: #3a3a3e;
     --color-pwa-text: #f2f2f2;
     --color-pwa-muted: #b4b7bd;
-    --color-pwa-accent: #4d8dff;
-    --color-pwa-on-accent: #0b0b0c;
+    --color-pwa-accent: var(--barrels-color-action);
+    --color-pwa-on-accent: var(--barrels-color-on-action);
     --color-pwa-bad: #ff8a80;
     --color-pwa-on-bad: #1a0000;
   }

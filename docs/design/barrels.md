@@ -29,15 +29,15 @@ line `#e3e3e3`, blue `#0a66ff` for the main action, link text `#0a57d6` (the
 blue is too light for small text on white). Dark: ground `#0d0d0f`, text
 `#ffffff`, muted `#c9c9c9`, blue lifts to `#4d94ff`; a label on the lifted blue
 is the dark ground, not white (white fails contrast there). The homepage body
-has six more fills, each with its own text colour and the same in both themes:
+has seven more fills, each with its own text colour and the same in both themes:
 yellow `#ffd02e`, coral `#ff8577`, sky `#a9dcff`, deep blue `#0a5cf0`, near-black
-`#101014` and white (owner decision, 27 Dec 2026). They are for the bands, tiles
+`#101014`, white (owner decision, 27 Dec 2026) and green `#5fd68a` (1 Jan 2027). They are for the bands, tiles
 and circles of the home page only; every other page keeps the one blue. Mist and line have
 derived dark values. Form field borders use the stronger `--barrels-field-line`
 so the field edge meets 3:1. Use the blue for one main action per view; a
 second action is an outline button. The homepage's Subscribe and Notify me
-send buttons use `--barrels-color-signup` (`#5fd68a`) and
-`--barrels-color-on-signup` (`#06230f`) across both themes and interaction
+send buttons use `--barrels-color-green` (`#5fd68a`) and
+`--barrels-color-on-green` (`#06230f`) across both themes and interaction
 states. GMS warning levels use their own colours. Status messages keep ink text and carry
 tone with a coloured rule; errors are never colour-only.
 
@@ -83,7 +83,8 @@ order:
   other level. Level chips keep their words and borders in print and forced
   colours.
 - **Bands:** grouped by what a visitor wants to do: "Weather and news" (yellow),
-  "Everyday life" (coral), "Travel" (blue) and "For your business" (light blue).
+  "Everyday life" (coral), "Travel" (blue) and "For your business" (green; owner decision, 1 Jan 2027).
+  The Coming soon panel is light blue.
   Staff and internal apps are never tiles. One is open at a time and the first starts open. A band is
   a native `<details>`, so it works without scripts. Long names and titles
   wrap as the row grows. Filled controls have an inset outline in their own

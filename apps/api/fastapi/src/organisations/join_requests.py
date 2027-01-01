@@ -95,6 +95,20 @@ def app_label(app_key: str | None) -> str | None:
     return app.label if app else None
 
 
+def _staff_app(app_key: str | None) -> apps.AppDefinition | None:
+    """A staff app that a yes does not open: access comes from the staff record or a
+    role, never from membership. A superuser-only app has nothing to give."""
+    app = apps.find_app(app_key)
+    return app if app and app.scope == "staff" and not app.superuser_only else None
+
+
+def staff_setup_url(app_key: str | None) -> str | None:
+    """Where an administrator gives that access (GMS Admin, Users), or None."""
+    if _staff_app(app_key) is None:
+        return None
+    return f"{auth_settings.GAA_ADMIN_APP_URL.rstrip('/')}/users"
+
+
 def _plain(value: str) -> str:
     """Letters and digits only, so spacing, case and punctuation do not matter."""
     return re.sub(r"[\W_]+", "", value).casefold()
@@ -214,6 +228,7 @@ async def _tell_the_people_who_answer(
         app_label=app_label(app),
         url=url,
         by_barrels=by_barrels,
+        staff_setup_url=staff_setup_url(app),
     )
     for person in people:
         # They did not ask for it, so outside production it follows the test list.
@@ -448,10 +463,16 @@ async def _close(
 
 
 def _say_yes(
-    session: AsyncSession, user: User, organisation: PlatformOrganisation
+    session: AsyncSession,
+    user: User,
+    organisation: PlatformOrganisation,
+    app_key: str | None,
 ) -> None:
+    staff_app = _staff_app(app_key)
     card = join_emails.accepted(
-        organisation=organisation.name, url=_account_url("/organisations")
+        organisation=organisation.name,
+        url=_account_url("/organisations"),
+        staff_app_label=staff_app.label if staff_app else None,
     )
     _send(session, user, card, organisation.id, kind="requested")
 
@@ -509,7 +530,7 @@ async def decide(
     )
     if accept:
         await _add_member(session, context, user)
-        _say_yes(session, user, context.organisation)
+        _say_yes(session, user, context.organisation, request.app_key)
     else:
         _say_no(session, user, request)
 
@@ -547,7 +568,7 @@ async def admin_decide(
         session, request_id, actor, "accept" if accept else "decline"
     )
     if accept:
-        _say_yes(session, user, organisation)
+        _say_yes(session, user, organisation, request.app_key)
     else:
         _say_no(session, user, request)
 

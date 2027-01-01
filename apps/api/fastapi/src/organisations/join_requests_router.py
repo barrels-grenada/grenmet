@@ -75,6 +75,7 @@ def _asked(row: join_requests.Asked) -> dict[str, Any]:
         "full_name": row.user.full_name,
         "email": row.user.email,
         "app_label": join_requests.app_label(row.request.app_key),
+        "staff_setup_url": join_requests.staff_setup_url(row.request.app_key),
         "already_member": row.already_member,
         "created_at": row.request.created_at,
     }

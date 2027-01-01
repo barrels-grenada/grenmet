@@ -13,13 +13,26 @@ const UNLISTED: Readonly<Record<string, string>> = {
   ops: "Operations picture",
 };
 
+/**
+ * Staff apps: joining the organisation does not open them. The API decides the same
+ * from its app registry (`join_requests.staff_setup_url`).
+ */
+const STAFF_APPS: ReadonlySet<string> = new Set([
+  "cap",
+  "gaa-admin",
+  "hr",
+  "ops",
+]);
+
 /** The app a link names, or null: a key nobody knows is dropped, never shown. */
-export function joinApp(
-  key: string | null | undefined
-): { readonly key: string; readonly name: string } | null {
+export function joinApp(key: string | null | undefined): {
+  readonly key: string;
+  readonly name: string;
+  readonly staff: boolean;
+} | null {
   if (!(key && APP_KEY.test(key))) return null;
   const name =
     appById(appIdForAuthKey(key) ?? key)?.name ??
     (Object.hasOwn(UNLISTED, key) ? UNLISTED[key] : undefined);
-  return name ? { key, name } : null;
+  return name ? { key, name, staff: STAFF_APPS.has(key) } : null;
 }

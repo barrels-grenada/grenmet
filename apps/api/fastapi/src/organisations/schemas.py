@@ -158,6 +158,8 @@ class JoinRequestPublic(BaseModel):
     full_name: str | None = None
     email: str
     app_label: str | None = None
+    #: Set for a staff app, which a yes does not open: where to give the access.
+    staff_setup_url: str | None = None
     already_member: bool
     created_at: UtcDateTime
 

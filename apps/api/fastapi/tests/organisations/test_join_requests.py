@@ -497,6 +497,34 @@ async def test_a_member_may_ask_for_an_app_only(
     assert await _role(db_async, org.id, guest) == "admin"
 
 
+@pytest.mark.parametrize("app", ["hr", "ops", "cap", "gaa-admin"])
+async def test_a_yes_for_a_staff_app_says_what_is_still_to_do(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, app: str
+):
+    owner, guest = await make_user(db_async), await make_user(db_async)
+    org = await make_org(db_async, "Desk Co", members=((owner, MembershipRole.OWNER),))
+    users = f"{auth_settings.GAA_ADMIN_APP_URL.rstrip('/')}/users"
+
+    assert (await _ask(async_client, guest, "Desk Co", app)).status_code == 200
+    (mail,) = await _mails(db_async, owner)
+    assert "A yes does not open" in str(mail.props)
+    assert users in str(mail.props)
+    (row,) = (
+        await async_client.get(_to(org.id), headers=headers_for(owner, org.id))
+    ).json()
+    assert row["staff_setup_url"] == users
+
+    done = await _decide(async_client, owner, org.id, row["id"], True)
+    assert done.status_code == 204, done.text
+    (answer,) = await _mails(db_async, guest)
+    assert "set you up as staff" in str(answer.props)
+
+
+@pytest.mark.parametrize("app", [None, "shopkeeper", "barrels-admin", "no-such-app"])
+def test_only_staff_apps_have_a_staff_setup_step(app: str | None):
+    assert join_requests.staff_setup_url(app) is None
+
+
 async def test_only_owners_and_admins_of_that_organisation_answer(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ):

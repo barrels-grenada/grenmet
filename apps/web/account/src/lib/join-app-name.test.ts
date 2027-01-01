@@ -20,6 +20,13 @@ describe("joinApp", () => {
     expect(joinApp(key)?.name).toBeTruthy();
   });
 
+  it("marks the staff apps, which joining does not open", () => {
+    for (const key of ["cap", "gaa-admin", "hr", "ops"]) {
+      expect(joinApp(key)?.staff).toBe(true);
+    }
+    expect(joinApp("shopkeeper")?.staff).toBe(false);
+  });
+
   it("drops a key nobody knows, so a link cannot write on the page", () => {
     for (const key of ["", null, "nope", "Your bank", "constructor", "<b>"]) {
       expect(joinApp(key)).toBeNull();

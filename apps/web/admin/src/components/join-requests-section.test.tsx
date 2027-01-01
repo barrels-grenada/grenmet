@@ -14,6 +14,7 @@ const { JoinRequestsSection } = await import("./join-requests-section");
 
 const NO_MATCH = /spice shop.*matches no verified organisation/u;
 const ACCEPT = /Accept/u;
+const STAYS_CLOSED = /Accepting does not open Barrels HR/u;
 const DECLINE = /Decline/u;
 
 const request = {
@@ -51,6 +52,21 @@ describe("JoinRequestsSection", () => {
     expect(
       screen.getByRole("button", { name: "Decline Ana Joseph" })
     ).toBeVisible();
+  });
+
+  it("says that a staff app stays closed, and where to set it up", async () => {
+    api.listJoinRequests.mockResolvedValue([
+      {
+        ...request,
+        app_label: "Barrels HR",
+        staff_setup_url: "https://gms.example.com/users",
+      },
+    ]);
+    await show();
+    expect(screen.getByText(STAYS_CLOSED)).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Set it up in GMS Admin" })
+    ).toHaveAttribute("href", "https://gms.example.com/users");
   });
 
   it("can only decline a name that matched nothing", async () => {

@@ -37,6 +37,9 @@ export default async function AskToJoinPage({ searchParams }: PageProps) {
       ? `/organisations/join?${new URLSearchParams({ app: app.key })}`
       : "/organisations/join"
   );
+  const staffStep = app?.staff
+    ? ` A yes makes you a member only: ${app.name} opens once an administrator also sets you up as staff.`
+    : "";
   let mine: Awaited<ReturnType<typeof listMyJoinRequests>> = [];
   try {
     mine = await listMyJoinRequests(session.accessToken);
@@ -49,7 +52,7 @@ export default async function AskToJoinPage({ searchParams }: PageProps) {
       current="organisations"
       description={
         app
-          ? `Your account can't open ${app.name} yet. Name the organisation you work for, and its administrator decides.`
+          ? `Your account can't open ${app.name} yet. Name the organisation you work for, and its administrator decides.${staffStep}`
           : "Name the organisation, and its administrator decides."
       }
       title={app ? `Ask for access to ${app.name}` : "Ask to join"}

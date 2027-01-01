@@ -114,6 +114,18 @@ function JoinRequestRow({
           {request.already_member ? "Already a member. " : ""}
           Asked {WHEN.format(new Date(request.created_at))}
         </p>
+        {request.staff_setup_url ? (
+          <p>
+            Accepting does not open {request.app_label}. It also needs a
+            department record or a role.{" "}
+            <a
+              className="underline underline-offset-4"
+              href={request.staff_setup_url}
+            >
+              Set it up in GMS Admin
+            </a>
+          </p>
+        ) : null}
       </div>
       {canAnswer ? <Answers request={request} /> : null}
     </li>
@@ -156,6 +168,9 @@ function AcceptAnswer({
   who: string;
 }) {
   const label = request.already_member ? "Done" : "Accept";
+  const stillClosed = request.staff_setup_url
+    ? ` This does not open ${request.app_label}: give them a department record or a role as well.`
+    : "";
   return (
     <ConfirmActionDialog
       action={answerJoinRequestAction}
@@ -164,7 +179,7 @@ function AcceptAnswer({
       description={
         request.already_member
           ? `Closes the request. Give ${who} access to ${request.app_label ?? "the app"} first; this does not do it.`
-          : `${who} becomes a member of ${organisation} and sees what every member sees. Check first that this address belongs to a person who works there.`
+          : `${who} becomes a member of ${organisation} and sees what every member sees. Check first that this address belongs to a person who works there.${stillClosed}`
       }
       destructive={false}
       fields={{ request_id: request.id, answer: "accept" }}

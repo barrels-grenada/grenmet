@@ -566,6 +566,56 @@ async def test_late_replacement_is_paid_and_reviewed_only_once_across_calendars(
 
 
 @pytest.mark.usefixtures("totp_keys")
+@pytest.mark.parametrize("hired", [date(2026, 9, 1), date(2026, 9, 20)])
+async def test_a_late_shift_is_named_for_somebody_never_paid_before_the_move(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, hired: date
+) -> None:
+    ops, _, accounts = await departments(db_async)
+    await approval_setup(db_async, accounts.id)
+    employee = await employee_in(db_async, ops)
+    employment = await db_async.scalar(
+        select(EmploymentRecord).where(EmploymentRecord.user_id == employee.id)
+    )
+    assert employment is not None
+    employment.start_date = hired
+    await db_async.commit()
+    admin = await headers_for(
+        db_async, await make_user(db_async, superuser=True), mfa=True
+    )
+    reviewer = await headers_for(
+        db_async, await make_user(db_async, superuser=True), mfa=True
+    )
+    a = await _fortnight_calendar(async_client, admin, accounts.id, "Calendar A")
+    b = await _fortnight_calendar(async_client, admin, accounts.id, "Calendar B")
+    assert a.status_code == b.status_code == 201
+    a1 = await _open_period(async_client, admin, a.json()["id"], "2026-09-13")
+    await _approve(async_client, admin, reviewer, a1)
+    assert await lines(async_client, admin, a1) == []
+    moved = await async_client.put(
+        f"{API}/profiles/{employee.id}",
+        headers=admin,
+        json={"organisation_id": "gaa", "calendar_id": b.json()["id"]},
+    )
+    assert moved.status_code == 200, moved.text
+    await worked_shift(
+        db_async,
+        employee,
+        ops,
+        day=date(2026, 9, 21),
+        arrive="2026-09-21T08:00:00-04:00",
+        depart="2026-09-21T16:00:00-04:00",
+    )
+    b1 = await _open_period(async_client, admin, b.json()["id"], "2026-09-27")
+    detail = await _compute(async_client, admin, b1)
+    assert quantities(await lines(async_client, admin, b1)) == {}
+    assert len(detail["warnings"]) == 1
+    assert (
+        "no attendance line lists the approved shift on 2026-09-21 at 08:00"
+        in detail["warnings"][0]
+    )
+
+
+@pytest.mark.usefixtures("totp_keys")
 async def test_withdrawn_approval_is_reversed_where_the_shift_was_paid(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:

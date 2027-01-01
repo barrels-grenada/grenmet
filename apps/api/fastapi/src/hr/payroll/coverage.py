@@ -300,6 +300,7 @@ async def warnings_for(session: AsyncSession, period: PayPeriod) -> list[str]:
         current_salary[row.user_id].update(row.salary_days)
     warnings = []
     first_due = {}
+    known_from: dict[uuid.UUID, date] = {}
     # Salary before the organisation's first pay period was paid outside this system.
     first_period = await session.scalar(
         select(func.min(PayPeriod.start_date)).where(
@@ -324,12 +325,9 @@ async def warnings_for(session: AsyncSession, period: PayPeriod) -> list[str]:
                 warnings.append(
                     f"{name}: salary includes days {label} ({_dates(dates)})."
                 )
+        known_from[user] = max(employment.start_date or date.min, first_period)
         prior = [day for day in covered[user] if day < period.start_date]
-        first_due[user] = (
-            max(prior) + timedelta(days=1)
-            if prior
-            else max(employment.start_date or date.min, first_period)
-        )
+        first_due[user] = max(prior) + timedelta(days=1) if prior else known_from[user]
     due = await _salary_days_due(
         session, period.organisation_id, first_due, period.end_date
     )
@@ -367,9 +365,8 @@ async def warnings_for(session: AsyncSession, period: PayPeriod) -> list[str]:
 
     recorded: dict[uuid.UUID, int] = {}
     recorded_quantities: dict[uuid.UUID, dict[uuid.UUID, Decimal]] = defaultdict(dict)
-    first_paid: dict[uuid.UUID, date] = {}
-    history = await session.execute(
-        select(PayLine, PayPeriod.start_date, PayPeriod.id)
+    history = await session.scalars(
+        select(PayLine)
         .join(PayPeriod, PayPeriod.id == PayLine.period_id)
         .where(
             PayPeriod.organisation_id == period.organisation_id,
@@ -377,11 +374,7 @@ async def warnings_for(session: AsyncSession, period: PayPeriod) -> list[str]:
             or_(PayPeriod.status.in_(LOCKED_STATUSES), PayPeriod.id == period.id),
         )
     )
-    for line, start, period_id in history:
-        if period_id != period.id:
-            if line.source_type == ATTENDANCE_SOURCE and line.work_date is not None:
-                start = min(start, line.work_date)
-            first_paid[line.user_id] = min(start, first_paid.get(line.user_id, start))
+    for line in history:
         if line.source_type == ATTENDANCE_SOURCE and line.source_id is not None:
             recorded[line.source_id] = max(
                 recorded.get(line.source_id, 0), line.source_revision or 0
@@ -390,15 +383,18 @@ async def warnings_for(session: AsyncSession, period: PayPeriod) -> list[str]:
             quantities[line.pay_item_id] = (
                 quantities.get(line.pay_item_id, Decimal(0)) + line.quantity
             )
-    first = min(period.start_date, min(first_paid.values(), default=period.start_date))
+    # Also for somebody without any line yet: a shift approved after a move would
+    # otherwise be neither paid nor named.
+    first = min(known_from.values(), default=period.start_date)
     shifts = await approved_shifts(
-        session, calendar, [(first, period.end_date)], users=set(names)
+        session,
+        calendar,
+        [(min(first, period.start_date), period.end_date)],
+        users=set(names),
     )
     revised = []
     for shift in shifts:
-        if shift.work_date < min(
-            period.start_date, first_paid.get(shift.user_id, period.start_date)
-        ):
+        if shift.work_date < min(period.start_date, known_from[shift.user_id]):
             continue
         name = names[shift.user_id]
         if shift.attendance_id not in recorded:

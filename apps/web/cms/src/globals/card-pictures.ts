@@ -1,6 +1,6 @@
 import { CARD_PICTURE_KINDS } from "@barrelsgd/gms/card-pictures";
 import type { Field, GlobalConfig } from "payload";
-import { HOMEPAGE_KEY, hasPermission } from "../access";
+import { HOMEPAGE_KEY, hasPermission, isWeatherStaff } from "../access";
 import {
   checkPicture,
   checkPictureCredit,
@@ -91,9 +91,9 @@ export const CardPictures: GlobalConfig = {
   access: {
     // The public site gets only what is showing now, through /api/public/home.
     // This keeps the schedule private, not the files: media is public.
-    read: ({ req }) => Boolean(req.user),
+    read: ({ req }) => isWeatherStaff(req.user),
     update: ({ req }) => hasPermission(req.user, HOMEPAGE_KEY),
-    readVersions: ({ req }) => Boolean(req.user),
+    readVersions: ({ req }) => isWeatherStaff(req.user),
   },
   versions: { max: 20 },
   hooks: {

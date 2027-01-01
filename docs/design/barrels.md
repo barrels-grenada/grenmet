@@ -215,8 +215,9 @@ full-screen stage whose theatrical colours live in the game's own CSS modules
 as content of the game, not app chrome; keep them out of the shell.
 
 **Barrels Learn** (`apps/web/learn`, `learn.barrels.gd`) uses this lane with
-Manrope and the Barrels lane token values. One blue action per step; right and wrong
-answers are said in words and marked with an icon and an edge, never colour
+Manrope. Its Plain colours come from `@barrelsgd/ui/styles/barrels` through
+Learn’s semantic tokens. One blue action per step; right and wrong answers
+are said in words and marked with an icon and an edge, never colour
 alone. MYROTE is a client's course: its colours live in
 `src/app/myrote/myrote.module.css` and stay on its pages, under the Barrels
 header.

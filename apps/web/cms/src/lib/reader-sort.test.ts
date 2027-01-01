@@ -47,9 +47,17 @@ describe("the order a signed-out request may ask for", () => {
   ])("refuses %j", (sort) => {
     expect(() => run(sort)).toThrow("Sort by one of");
   });
+  it("limits a signed-in account without weather keys", () => {
+    const user = { id: 2, permissionKeys: ["cms.signal.write"] };
+    expect(() => run("authorName", { user })).toThrow("Sort by one of");
+  });
   it("does not limit staff, the public feeds or server-side reads", () => {
     expect(run("featuredOrder", feedRead())).toBeUndefined();
-    expect(run("authorName", { user: { id: 1 } })).toBeUndefined();
+    expect(
+      run("authorName", {
+        user: { id: 1, permissionKeys: ["cms.article.create"] },
+      })
+    ).toBeUndefined();
     expect(run("authorName", { overrideAccess: true })).toBeUndefined();
   });
   it.each<CollectionConfig>([

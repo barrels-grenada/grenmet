@@ -9,25 +9,25 @@ import pytest
 from src import email_colour as colour
 from src import email_layout as layout
 
-#: (accent as stored, the accent the mail prints). Navy is the fallback.
+#: (accent as stored, the accent the mail prints). Barrels blue is the fallback.
 ACCENT_CASES = [
     ("#0b63ee", "#0b63ee"),
     ("#0B63EE", "#0b63ee"),
     ("#2563eb", "#2563eb"),
     ("#0b132b", "#0b132b"),
-    # 4.54:1 against white: passes. 4.48:1: fails, so navy.
+    # 4.54:1 against white: passes. 4.48:1: falls back.
     ("#767676", "#767676"),
-    ("#777777", "#0b132b"),
-    ("#ff0000", "#0b132b"),
-    ("#ffff00", "#0b132b"),
-    ("#ffc0cb", "#0b132b"),
-    ("#fff", "#0b132b"),
-    ("#0b63ee00", "#0b132b"),
-    (" #0b63ee", "#0b132b"),
-    ("red", "#0b132b"),
-    ("url(javascript:1)", "#0b132b"),
-    ("", "#0b132b"),
-    (None, "#0b132b"),
+    ("#777777", colour.DEFAULT_ACCENT),
+    ("#ff0000", colour.DEFAULT_ACCENT),
+    ("#ffff00", colour.DEFAULT_ACCENT),
+    ("#ffc0cb", colour.DEFAULT_ACCENT),
+    ("#fff", colour.DEFAULT_ACCENT),
+    ("#0b63ee00", colour.DEFAULT_ACCENT),
+    (" #0b63ee", colour.DEFAULT_ACCENT),
+    ("red", colour.DEFAULT_ACCENT),
+    ("url(javascript:1)", colour.DEFAULT_ACCENT),
+    ("", colour.DEFAULT_ACCENT),
+    (None, colour.DEFAULT_ACCENT),
 ]
 
 
@@ -67,7 +67,11 @@ def test_normalise_hex_refuses_anything_else(raw: object) -> None:
 
 
 def test_the_layout_uses_the_shared_rule() -> None:
-    card = layout.EmailCard(title="Hello", accent="#ffff00")
+    card = layout.EmailCard(
+        title="Hello",
+        accent="#ffff00",
+        primary=layout.Action("Open", "https://barrels.gd"),
+    )
     html = layout.render_html(card)
-    assert layout.NAVY in html
+    assert f'bgcolor="{colour.DEFAULT_ACCENT}"' in html
     assert "#ffff00" not in html

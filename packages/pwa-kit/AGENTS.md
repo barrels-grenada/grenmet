@@ -114,8 +114,8 @@ only when a shared part needs it. Set its default here and give it a value
 in each palette. Import `tailwindcss`, `@barrelsgd/ui/styles/app-feel`
 and `@barrelsgd/pwa-kit/styles/base` in that order. Plain apps then import
 `@barrelsgd/ui/styles/barrels` and `@barrelsgd/pwa-kit/styles/plain`.
-Parking uses `pwa-base-light` for the kit's light defaults and sets its
-own light accent. Scanner uses its own `@theme`. Keep `--gm-*` out.
+Parking uses `pwa-base-light` for the kit's other light defaults and takes
+its action colour from Plain. Scanner uses its own `@theme`. Keep `--gm-*` out.
 
 ## Rules
 

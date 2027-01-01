@@ -12,6 +12,7 @@ registrations run while ``src.database`` is still being imported, and
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.email_colour import DEFAULT_ACCENT
 from src.subscriptions import list_hooks
 
 from . import app_waitlist
@@ -44,7 +45,8 @@ async def _still_wanted(session: AsyncSession, dedupe_key: str) -> bool:
 
 def register() -> None:
     list_hooks.add_mailing_lists(
-        {key: name for key, (_, name) in app_waitlist.mailing_lists().items()}
+        {key: name for key, (_, name) in app_waitlist.mailing_lists().items()},
+        accent=DEFAULT_ACCENT,
     )
     list_hooks.register_site_key_for(_site_key_for)
     list_hooks.register_status_query(_status_query)

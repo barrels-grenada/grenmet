@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   checkBrandColour,
   contrastWithWhite,
-  NAVY,
+  DEFAULT_ACCENT,
   pageAccent,
   safeAccent,
 } from "./brand-colour";
@@ -17,20 +17,20 @@ const ACCENT_CASES: [string | null | undefined, string][] = [
   ["#0B63EE", "#0b63ee"],
   ["#2563eb", "#2563eb"],
   ["#0b132b", "#0b132b"],
-  // 4.54:1 against white: passes. 4.48:1: fails, so navy.
+  // 4.54:1 against white: passes. 4.48:1: falls back to Barrels blue.
   ["#767676", "#767676"],
-  ["#777777", NAVY],
-  ["#ff0000", NAVY],
-  ["#ffff00", NAVY],
-  ["#ffc0cb", NAVY],
-  ["#fff", NAVY],
-  ["#0b63ee00", NAVY],
-  [" #0b63ee", NAVY],
-  ["red", NAVY],
-  ["url(javascript:1)", NAVY],
-  ["", NAVY],
-  [null, NAVY],
-  [undefined, NAVY],
+  ["#777777", DEFAULT_ACCENT],
+  ["#ff0000", DEFAULT_ACCENT],
+  ["#ffff00", DEFAULT_ACCENT],
+  ["#ffc0cb", DEFAULT_ACCENT],
+  ["#fff", DEFAULT_ACCENT],
+  ["#0b63ee00", DEFAULT_ACCENT],
+  [" #0b63ee", DEFAULT_ACCENT],
+  ["red", DEFAULT_ACCENT],
+  ["url(javascript:1)", DEFAULT_ACCENT],
+  ["", DEFAULT_ACCENT],
+  [null, DEFAULT_ACCENT],
+  [undefined, DEFAULT_ACCENT],
 ];
 
 describe("safeAccent", () => {
@@ -89,7 +89,7 @@ describe("checkBrandColour", () => {
       if (check.kind === "pass") {
         expect(printed).toBe(check.hex);
       } else {
-        expect(printed).toBe(NAVY);
+        expect(printed).toBe(DEFAULT_ACCENT);
       }
     }
   });
@@ -110,9 +110,9 @@ describe("pageAccent", () => {
     expect(pageAccent(undefined)).toBeNull();
   });
 
-  it("agrees with safeAccent: the email fallback is navy wherever the page has no accent", () => {
+  it("agrees with safeAccent: the email fallback is Barrels blue wherever the page has no accent", () => {
     for (const value of ["#0b63ee", "#777777", "red", null]) {
-      expect(safeAccent(value)).toBe(pageAccent(value) ?? NAVY);
+      expect(safeAccent(value)).toBe(pageAccent(value) ?? DEFAULT_ACCENT);
     }
   });
 });

@@ -158,7 +158,7 @@ export type BookingProfilePublic = {
    */
   late_grace_min?: number | null;
   /**
-   * @description The business's accent colour in its emails, as `#rrggbb`. Blank clears it. Mail uses the Barrels navy instead when the colour is too pale for white text. Left out, the stored value is kept.
+   * @description The business's accent colour in its emails, as `#rrggbb`. Blank clears it. Mail uses the Barrels blue instead when the colour is too pale for white text. Left out, the stored value is kept.
    */
   brand_color?: string | null;
   /**

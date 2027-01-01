@@ -5,10 +5,9 @@ Pure: data in, ``Message(subject, html, text)`` out, no database and no I/O.
 The markup is table-based with inline styles only: no external images, fonts or
 stylesheets, and no JavaScript. Every value is HTML-escaped, and a link must be
 http(s) (anything else is dropped). The business accent colour is used only for the
-status chip, the primary button and link text. It falls back to the Barrels navy
-(``--gm-navy``, as in ``packages/email-templates/src/notification.tsx``) unless it is
-a six-digit hex colour that clears 4.5:1 against white, the contrast the white
-button text needs.
+status chip, the primary button and link text. It falls back to the light Barrels
+action colour unless it is a six-digit hex colour that clears 4.5:1 against white,
+the contrast the white button text needs.
 """
 
 import html
@@ -21,7 +20,7 @@ from typing import Any, NamedTuple
 from urllib.parse import urlencode, urlsplit
 
 from src import email as email_module
-from src.email_colour import NAVY, safe_accent
+from src.email_colour import DEFAULT_ACCENT, safe_accent
 from src.email_config import email_settings
 
 logger = logging.getLogger(__name__)
@@ -95,7 +94,7 @@ class EmailCard:
     quiet: str | None = None
     quiet_link: Action | None = None
     footer: str = ""
-    accent: str = NAVY
+    accent: str = DEFAULT_ACCENT
     preview: str | None = None
 
 
@@ -285,7 +284,7 @@ def from_props(props: dict[str, Any]) -> EmailCard:
         quiet=props.get("quiet"),
         quiet_link=_action_from(props.get("quietLink")),
         footer=str(props.get("footer") or ""),
-        accent=str(props.get("accent") or NAVY),
+        accent=str(props.get("accent") or DEFAULT_ACCENT),
         preview=props.get("preview"),
     )
 

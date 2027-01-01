@@ -17,6 +17,7 @@ import { RetryingImage } from "./retrying-image";
 
 const SOURCE_LABELS: Record<string, string> = {
   gnca: "GeoNetCast receiver (GOES-19)",
+  model_monitoring: "Model Monitoring",
 };
 
 export function ArchiveBrowser({
@@ -34,6 +35,8 @@ export function ArchiveBrowser({
 }) {
   const params = new URLSearchParams(query);
   const basePath = nhcOnly ? "/wxproducts/nhc" : "/wxwatch/archive";
+  // Tens of thousands of undescribed pictures: they are found by looking.
+  const grid = params.get("source") === "model_monitoring";
   const [selected, setSelected] = useState<ArchiveEdition[]>([]);
   function href(updates: Record<string, string>): Route {
     const next = new URLSearchParams(query);
@@ -82,6 +85,7 @@ export function ArchiveBrowser({
                   "trackthetropics",
                   "uwyo",
                   "gnca",
+                  "model_monitoring",
                   "nhc",
                 ]
             ).map((source) => (
@@ -157,13 +161,24 @@ export function ArchiveBrowser({
       {archive.items.length === 0 ? (
         <p>No editions match these filters.</p>
       ) : (
-        <ul className="space-y-3">
+        <ul
+          className={
+            grid
+              ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
+              : "space-y-3"
+          }
+        >
           {archive.items.map((item) => (
-            <li className="space-y-3 rounded-lg border p-4" key={item.id}>
+            <li
+              className="min-w-0 space-y-3 rounded-lg border p-4"
+              key={item.id}
+            >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="font-medium">{item.title}</h2>
-                  <p className="text-muted-foreground text-sm">{item.source}</p>
+                  <p className="text-muted-foreground text-sm">
+                    {SOURCE_LABELS[item.source] ?? item.source}
+                  </p>
                 </div>
                 <label className="flex items-center gap-2 text-sm">
                   <input
@@ -182,12 +197,16 @@ export function ArchiveBrowser({
               >
                 Retrieval history
               </Link>
-              <details>
-                <summary className="cursor-pointer text-sm">
-                  {item.has_bulletin ? "View bulletin" : "View image"}
-                </summary>
+              {grid ? (
                 <ArchiveContent item={item} />
-              </details>
+              ) : (
+                <details>
+                  <summary className="cursor-pointer text-sm">
+                    {item.has_bulletin ? "View bulletin" : "View image"}
+                  </summary>
+                  <ArchiveContent item={item} />
+                </details>
+              )}
             </li>
           ))}
         </ul>
@@ -282,6 +301,15 @@ function utc(value: string | null) {
     : "Unknown";
 }
 function EditionEvidence({ item }: { item: ArchiveEdition }) {
+  if (item.source === "model_monitoring") {
+    return (
+      <p className="text-sm">
+        {item.nominal_time
+          ? `Sheet date: ${new Date(item.nominal_time).toISOString().slice(0, 10)}`
+          : "Date unknown"}
+      </p>
+    );
+  }
   let label = "Nominal time (unverified)";
   if (item.time_basis === "estimated_analysis")
     label = "Estimated analysis time";

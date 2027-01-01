@@ -270403,7 +270403,8 @@
           "rounded_source_modified",
           "source_modified",
           "unknown",
-          "legacy_unknown"
+          "legacy_unknown",
+          "sheet_date"
         ],
         "default": "legacy_unknown"
       },
@@ -270930,7 +270931,8 @@
           "trackthetropics",
           "uwyo",
           "gnca",
-          "ecmwf_charts"
+          "ecmwf_charts",
+          "model_monitoring"
         ]
       },
       "ScanJobCreatedPropertiesStateEnum": {

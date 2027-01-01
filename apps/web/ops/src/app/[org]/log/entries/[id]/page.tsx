@@ -80,6 +80,7 @@ export default async function LogEntryPage({
       <a className={`hover:bg-muted ${COMPACT_LINK}`} href={`${base}/log`}>
         Back to the log
       </a>
+      <h1 className="sr-only">Ops log entry</h1>
       <FlashNotice notice={notice} />
       <section
         aria-label="Entry"

@@ -59,6 +59,9 @@ export default async function NowPage({
       ? await loadFormChoices(session.accessToken, org)
       : undefined;
 
+  const title =
+    result.kind === "ok" ? `${result.organisationName}, now` : "Now";
+
   return (
     <Shell
       account={session.userId}
@@ -66,9 +69,10 @@ export default async function NowPage({
       menu={menu}
       name={session.name}
       org={org}
-      title={result.kind === "ok" ? `${result.organisationName}, now` : "Now"}
+      title={title}
       wall={wall}
     >
+      <h1 className="sr-only">{title}</h1>
       {result.kind === "ok" ? (
         <WriterProvider id={wall ? undefined : session.userId}>
           <NowView

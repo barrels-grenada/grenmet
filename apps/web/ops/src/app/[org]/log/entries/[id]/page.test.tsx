@@ -38,6 +38,9 @@ it("closes the open item in the version that was read", async () => {
   });
   const params = Promise.resolve({ id: "ole_1", org: "gaa" });
   render(await LogEntryPage({ params }));
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+    "Ops log entry"
+  );
   const button = screen.getByRole<HTMLButtonElement>("button", {
     name: "Close open item",
   });

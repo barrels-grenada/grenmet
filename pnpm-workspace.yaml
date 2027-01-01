@@ -92,6 +92,9 @@ catalog:
   "@tanstack/react-form": ^1.33.6
   react-error-boundary: ^6.1.7
 
+  # 3D for Learn's Digital Grenada (apps/web/learn/src/island; owner approved 1 Jan 2027).
+  three: "0.188.0"
+
   # Weather and GIS maps
   "maplibre-gl": ^6.23.1
   "react-map-gl": "^8.2.0"

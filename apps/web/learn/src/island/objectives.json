@@ -1,0 +1,380 @@
+[
+ {
+  "objective_id": "1.1",
+  "label": "Explain IT",
+  "section": 1,
+  "section_name": "Computer fundamentals and information processing"
+ },
+ {
+  "objective_id": "1.2",
+  "label": "Compare computer types",
+  "section": 1,
+  "section_name": "Computer fundamentals and information processing"
+ },
+ {
+  "objective_id": "1.3",
+  "label": "Explain hardware components",
+  "section": 1,
+  "section_name": "Computer fundamentals and information processing"
+ },
+ {
+  "objective_id": "1.4",
+  "label": "Relate hardware components and IPO cycle",
+  "section": 1,
+  "section_name": "Computer fundamentals and information processing"
+ },
+ {
+  "objective_id": "1.5",
+  "label": "Compare cloud and local storage",
+  "section": 1,
+  "section_name": "Computer fundamentals and information processing"
+ },
+ {
+  "objective_id": "1.6",
+  "label": "Select input and output devices",
+  "section": 1,
+  "section_name": "Computer fundamentals and information processing"
+ },
+ {
+  "objective_id": "1.7",
+  "label": "Explain software types and roles",
+  "section": 1,
+  "section_name": "Computer fundamentals and information processing"
+ },
+ {
+  "objective_id": "1.8",
+  "label": "Compare user interfaces",
+  "section": 1,
+  "section_name": "Computer fundamentals and information processing"
+ },
+ {
+  "objective_id": "1.9",
+  "label": "Evaluate computer specifications",
+  "section": 1,
+  "section_name": "Computer fundamentals and information processing"
+ },
+ {
+  "objective_id": "1.10",
+  "label": "Troubleshoot hardware",
+  "section": 1,
+  "section_name": "Computer fundamentals and information processing"
+ },
+ {
+  "objective_id": "1.11",
+  "label": "Distinguish data, information and source documents",
+  "section": 1,
+  "section_name": "Computer fundamentals and information processing"
+ },
+ {
+  "objective_id": "1.12",
+  "label": "Evaluate online information reliability",
+  "section": 1,
+  "section_name": "Computer fundamentals and information processing"
+ },
+ {
+  "objective_id": "1.13",
+  "label": "Distinguish validation and verification",
+  "section": 1,
+  "section_name": "Computer fundamentals and information processing"
+ },
+ {
+  "objective_id": "1.14",
+  "label": "Select data checks",
+  "section": 1,
+  "section_name": "Computer fundamentals and information processing"
+ },
+ {
+  "objective_id": "1.15",
+  "label": "Select file organisation",
+  "section": 1,
+  "section_name": "Computer fundamentals and information processing"
+ },
+ {
+  "objective_id": "2.1",
+  "label": "Distinguish network types",
+  "section": 2,
+  "section_name": "Computer networks and web technologies"
+ },
+ {
+  "objective_id": "2.2",
+  "label": "Explain network components",
+  "section": 2,
+  "section_name": "Computer networks and web technologies"
+ },
+ {
+  "objective_id": "2.3",
+  "label": "Assess mobile communications",
+  "section": 2,
+  "section_name": "Computer networks and web technologies"
+ },
+ {
+  "objective_id": "2.4",
+  "label": "Relate web technology concepts",
+  "section": 2,
+  "section_name": "Computer networks and web technologies"
+ },
+ {
+  "objective_id": "3.1",
+  "label": "Explain security and misuse concepts",
+  "section": 3,
+  "section_name": "Social and economic impact of ICT"
+ },
+ {
+  "objective_id": "3.2",
+  "label": "Assess impacts of computer misuse",
+  "section": 3,
+  "section_name": "Social and economic impact of ICT"
+ },
+ {
+  "objective_id": "3.3",
+  "label": "Select security countermeasures",
+  "section": 3,
+  "section_name": "Social and economic impact of ICT"
+ },
+ {
+  "objective_id": "3.4",
+  "label": "Assess automation and job security",
+  "section": 3,
+  "section_name": "Social and economic impact of ICT"
+ },
+ {
+  "objective_id": "3.5",
+  "label": "Describe ICT careers",
+  "section": 3,
+  "section_name": "Social and economic impact of ICT"
+ },
+ {
+  "objective_id": "3.6",
+  "label": "Assess ICT impacts across fields",
+  "section": 3,
+  "section_name": "Social and economic impact of ICT"
+ },
+ {
+  "objective_id": "4.1",
+  "label": "Combine content into documents",
+  "section": 4,
+  "section_name": "Word-processing and web page design"
+ },
+ {
+  "objective_id": "4.2",
+  "label": "Format documents",
+  "section": 4,
+  "section_name": "Word-processing and web page design"
+ },
+ {
+  "objective_id": "4.3",
+  "label": "Edit and organise documents",
+  "section": 4,
+  "section_name": "Word-processing and web page design"
+ },
+ {
+  "objective_id": "4.4",
+  "label": "Review documents",
+  "section": 4,
+  "section_name": "Word-processing and web page design"
+ },
+ {
+  "objective_id": "4.5",
+  "label": "Protect documents",
+  "section": 4,
+  "section_name": "Word-processing and web page design"
+ },
+ {
+  "objective_id": "4.6",
+  "label": "Generate a table of contents",
+  "section": 4,
+  "section_name": "Word-processing and web page design"
+ },
+ {
+  "objective_id": "4.7",
+  "label": "Use mail merge",
+  "section": 4,
+  "section_name": "Word-processing and web page design"
+ },
+ {
+  "objective_id": "4.8",
+  "label": "Create fillable forms",
+  "section": 4,
+  "section_name": "Word-processing and web page design"
+ },
+ {
+  "objective_id": "4.9",
+  "label": "Plan website structure",
+  "section": 4,
+  "section_name": "Word-processing and web page design"
+ },
+ {
+  "objective_id": "4.10",
+  "label": "Create web pages",
+  "section": 4,
+  "section_name": "Word-processing and web page design"
+ },
+ {
+  "objective_id": "4.11",
+  "label": "Insert hyperlinks",
+  "section": 4,
+  "section_name": "Word-processing and web page design"
+ },
+ {
+  "objective_id": "4.12",
+  "label": "Evaluate websites",
+  "section": 4,
+  "section_name": "Word-processing and web page design"
+ },
+ {
+  "objective_id": "5.1",
+  "label": "Explain spreadsheet purpose",
+  "section": 5,
+  "section_name": "Spreadsheets"
+ },
+ {
+  "objective_id": "5.2",
+  "label": "Use spreadsheet terminology",
+  "section": 5,
+  "section_name": "Spreadsheets"
+ },
+ {
+  "objective_id": "5.3",
+  "label": "Use spreadsheet functions",
+  "section": 5,
+  "section_name": "Spreadsheets"
+ },
+ {
+  "objective_id": "5.4",
+  "label": "Create arithmetic formulae",
+  "section": 5,
+  "section_name": "Spreadsheets"
+ },
+ {
+  "objective_id": "5.5",
+  "label": "Copy formulae and use references",
+  "section": 5,
+  "section_name": "Spreadsheets"
+ },
+ {
+  "objective_id": "5.6",
+  "label": "Manipulate rows and columns",
+  "section": 5,
+  "section_name": "Spreadsheets"
+ },
+ {
+  "objective_id": "5.7",
+  "label": "Format, sort, filter and summarise spreadsheet data",
+  "section": 5,
+  "section_name": "Spreadsheets"
+ },
+ {
+  "objective_id": "5.8",
+  "label": "Create and format charts",
+  "section": 5,
+  "section_name": "Spreadsheets"
+ },
+ {
+  "objective_id": "5.9",
+  "label": "Work across worksheets",
+  "section": 5,
+  "section_name": "Spreadsheets"
+ },
+ {
+  "objective_id": "6.1",
+  "label": "Explain databases",
+  "section": 6,
+  "section_name": "Database management"
+ },
+ {
+  "objective_id": "6.2",
+  "label": "Use database terminology",
+  "section": 6,
+  "section_name": "Database management"
+ },
+ {
+  "objective_id": "6.3",
+  "label": "Create database structures",
+  "section": 6,
+  "section_name": "Database management"
+ },
+ {
+  "objective_id": "6.4",
+  "label": "Manipulate database data, queries and reports",
+  "section": 6,
+  "section_name": "Database management"
+ },
+ {
+  "objective_id": "7.1",
+  "label": "Describe problem-solving steps",
+  "section": 7,
+  "section_name": "Problem-solving and program design"
+ },
+ {
+  "objective_id": "7.2",
+  "label": "Decompose problems",
+  "section": 7,
+  "section_name": "Problem-solving and program design"
+ },
+ {
+  "objective_id": "7.3",
+  "label": "Identify inputs, processing and outputs",
+  "section": 7,
+  "section_name": "Problem-solving and program design"
+ },
+ {
+  "objective_id": "7.4",
+  "label": "Distinguish variables and constants",
+  "section": 7,
+  "section_name": "Problem-solving and program design"
+ },
+ {
+  "objective_id": "7.5",
+  "label": "Explain algorithms",
+  "section": 7,
+  "section_name": "Problem-solving and program design"
+ },
+ {
+  "objective_id": "7.6",
+  "label": "Represent algorithms with pseudocode and flowcharts",
+  "section": 7,
+  "section_name": "Problem-solving and program design"
+ },
+ {
+  "objective_id": "7.7",
+  "label": "Test algorithms",
+  "section": 7,
+  "section_name": "Problem-solving and program design"
+ },
+ {
+  "objective_id": "8.1",
+  "label": "Compare language levels",
+  "section": 8,
+  "section_name": "Program implementation"
+ },
+ {
+  "objective_id": "8.2",
+  "label": "Describe implementation steps",
+  "section": 8,
+  "section_name": "Program implementation"
+ },
+ {
+  "objective_id": "8.3",
+  "label": "Test and debug programs",
+  "section": 8,
+  "section_name": "Program implementation"
+ },
+ {
+  "objective_id": "8.4",
+  "label": "Declare variables and constants",
+  "section": 8,
+  "section_name": "Program implementation"
+ },
+ {
+  "objective_id": "8.5",
+  "label": "Translate algorithms into code",
+  "section": 8,
+  "section_name": "Program implementation"
+ },
+ {
+  "objective_id": "8.6",
+  "label": "Document programs",
+  "section": 8,
+  "section_name": "Program implementation"
+ }
+]

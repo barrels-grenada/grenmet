@@ -17,7 +17,7 @@ import type { PayPeriodSubmission } from "../models/PayPeriodSubmission.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type HrSubmitPayPeriodOptions = {
-  body?: PayPeriodSubmission | null;
+  body?: PayPeriodSubmission;
   path: {
     period_id: string;
   };

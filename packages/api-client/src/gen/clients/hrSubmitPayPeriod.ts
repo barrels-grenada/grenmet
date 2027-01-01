@@ -33,7 +33,7 @@ type HrSubmitPayPeriodResponses = {
 export function hrSubmitPayPeriod<ThrowOnError extends boolean = true>(
   options: Options<
     {
-      body?: PayPeriodSubmission | null;
+      body?: PayPeriodSubmission;
       path: {
         period_id: string;
       };

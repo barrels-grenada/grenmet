@@ -133,6 +133,9 @@ tax, NIS or bank field exists in any request, response or export.
 - Lifecycle: `POST computation` (idempotent), `POST submission` (starts the
   `PAYROLL_RUN` workflow), `POST approval` and `POST return` (second person only),
   `POST export.csv` (`text/csv`), `POST closure`.
+  The body of `submission` may be left out; `warning_version` in it says which warnings
+  the preparer confirmed. `approval` and `return` take an optional `workflow_instance_id`,
+  the submission that the reviewer saw.
 - Access: keys `hr.payroll.read.department`, `.prepare`, `.approve`, `.export`,
   granted to no default role. Prepare, approve and export need organisation-wide
   scope; approve and export also need an MFA-verified session (403 otherwise). A

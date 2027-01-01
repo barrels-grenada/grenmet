@@ -67,11 +67,11 @@ export const hrSubmitPayPeriodErrorSchema = z.union([
 ]);
 
 /**
- * Payload
+ * PayPeriodSubmission
  */
-export const hrSubmitPayPeriodBodySchema = z
-  .union([payPeriodSubmissionSchema, z.null().nullable()])
-  .optional();
+export const hrSubmitPayPeriodBodySchema = payPeriodSubmissionSchema
+  .optional()
+  .default({});
 
 export const hrSubmitPayPeriodPathSchema = z.object({
   period_id: hrSubmitPayPeriodPathPeriodIdSchema,

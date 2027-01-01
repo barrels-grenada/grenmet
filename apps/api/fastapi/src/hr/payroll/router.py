@@ -370,13 +370,13 @@ async def submit_period(
     session: SessionDep,
     current_user: CurrentUser,
     period_id: uuid.UUID,
-    payload: PayPeriodSubmission | None = None,
+    payload: PayPeriodSubmission = PayPeriodSubmission(),
 ) -> PayPeriodDetail:
     await service.submit(
         session,
         current_user,
         period_id,
-        warning_version=payload.warning_version if payload else None,
+        warning_version=payload.warning_version,
     )
     return await _detail(session, current_user, period_id)
 

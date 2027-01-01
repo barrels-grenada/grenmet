@@ -32201,15 +32201,8 @@
           "content": {
             "application/json": {
               "schema": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/PayPeriodSubmission"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "title": "Payload"
+                "$ref": "#/components/schemas/PayPeriodSubmission",
+                "default": {}
               }
             }
           }

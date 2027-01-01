@@ -183,6 +183,7 @@ KNOWN_COLUMNS: tuple[str, ...] = (
     "hr.leave_balance_event.reason",
     "hr.organisation.name",
     "hr.pay_calendar.name",
+    "hr.pay_deduction_line.display_code",
     "hr.pay_deduction_line.name",
     "hr.pay_item.name",
     "hr.pay_item.params",

@@ -32,7 +32,11 @@ type List = NonNullable<
 
 function Choose({ base, list }: Readonly<{ base: string; list: List }>) {
   return (
-    <form action={base} className="flex max-w-xl flex-wrap items-end gap-3">
+    <form
+      action={base}
+      autoComplete="off"
+      className="flex max-w-xl flex-wrap items-end gap-3"
+    >
       <label className="block">
         Show
         <select className={FIELD} defaultValue={list.show} name="show">

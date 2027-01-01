@@ -27,6 +27,7 @@ export function StepForm({
     <KeptForm
       action={`${workAt(org, order.id)}/${step}`}
       className={className}
+      comesBack={children !== undefined}
       last={step === "close"}
       // FastAPI takes no key for giving it out: the version stops a second one.
       once={step === "give" ? undefined : randomUUID()}

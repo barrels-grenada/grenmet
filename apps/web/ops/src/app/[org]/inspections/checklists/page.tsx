@@ -43,7 +43,7 @@ function Checklists({
 
 function FromDraft({ api }: { api: string }) {
   return (
-    <KeptForm action={api} className={FORM} once={randomUUID()}>
+    <KeptForm action={api} className={FORM} comesBack once={randomUUID()}>
       <p>
         These drafts are written in our own words on subjects of ICAO Annex 14.
         Nobody has compared them with ICAO Doc 9137, and nobody has approved
@@ -74,7 +74,7 @@ function OwnChecklist({ api }: { api: string }) {
       <summary className={`${LINK} cursor-pointer`}>
         Start with an empty checklist
       </summary>
-      <KeptForm action={api} className={FORM} once={randomUUID()}>
+      <KeptForm action={api} className={FORM} comesBack once={randomUUID()}>
         <input name="starter" type="hidden" value="own" />
         <label className="block">
           Name of the checklist

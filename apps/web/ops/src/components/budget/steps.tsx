@@ -98,7 +98,12 @@ export function Decide({
       <h2 className="text-lg font-semibold" id="decide">
         It waits for you
       </h2>
-      <KeptForm action={`${api}/approve`} className={`${CARD} max-w-xl`} ends>
+      <KeptForm
+        action={`${api}/approve`}
+        className={`${CARD} max-w-xl`}
+        comesBack
+        ends
+      >
         {step}
         <Note label="Note" />
         <button className={BUTTON} type="submit">
@@ -106,7 +111,12 @@ export function Decide({
         </button>
       </KeptForm>
       <Fold title="Send it back for changes">
-        <KeptForm action={`${api}/return`} className={`${CARD} max-w-xl`} ends>
+        <KeptForm
+          action={`${api}/return`}
+          className={`${CARD} max-w-xl`}
+          comesBack
+          ends
+        >
           {step}
           <Note label="What has to change" required />
           <button className={BUTTON} type="submit">
@@ -115,7 +125,12 @@ export function Decide({
         </KeptForm>
       </Fold>
       <Fold title="Refuse">
-        <KeptForm action={`${api}/refuse`} className={`${CARD} max-w-xl`} ends>
+        <KeptForm
+          action={`${api}/refuse`}
+          className={`${CARD} max-w-xl`}
+          comesBack
+          ends
+        >
           {step}
           <Note label="Reason" required />
           <p>A refusal is final. The person who asked reads the reason.</p>
@@ -134,7 +149,12 @@ export function Receive({
   request,
 }: Readonly<{ api: string; request: BudgetRequestPublic }>) {
   return request.can_receive ? (
-    <KeptForm action={`${api}/receive`} className={`${CARD} max-w-xl`} ends>
+    <KeptForm
+      action={`${api}/receive`}
+      className={`${CARD} max-w-xl`}
+      comesBack
+      ends
+    >
       <Note label="Your reference or a note" most={100} />
       <button className={BUTTON} type="submit">
         Take it over

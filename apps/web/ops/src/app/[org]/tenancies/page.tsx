@@ -88,6 +88,7 @@ export default async function TenanciesPage({
               </h2>
               <form
                 action={base}
+                autoComplete="off"
                 className="flex max-w-xl flex-wrap items-end gap-3"
               >
                 <label className="block">

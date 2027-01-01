@@ -600,3 +600,200 @@ describe("a form that comes back", () => {
     expect(open("ana", "2")).toHaveValue("No light");
   });
 });
+
+describe("page drafts", () => {
+  function open(
+    id = "one",
+    changed = false,
+    privacy?: "on" | "disabled",
+    stay = false
+  ) {
+    return render(
+      <WriterProvider id="fixture-account">
+        <KeptForm
+          action="/api/example"
+          comesBack
+          once="request"
+          stay={
+            stay
+              ? { prepare: () => undefined, saved: () => "Saved here" }
+              : undefined
+          }
+        >
+          <input name="record" type="hidden" value={id} />
+          <input name="version" type="hidden" value={changed ? "v2" : "v1"} />
+          <input name="was_team" type="hidden" value={changed ? "v2" : "v1"} />
+          <input
+            aria-label="Title"
+            defaultValue={changed ? "Server title" : "First title"}
+            name="title"
+          />
+          <textarea
+            aria-label="Note"
+            defaultValue={changed ? "Server note" : ""}
+            name="note"
+          />
+          <input aria-label="Signature" data-no-draft="" name="signature" />
+          <input aria-label="Password" name="password" type="password" />
+          <input
+            aria-label="Confirm"
+            data-no-draft=""
+            name="confirmed"
+            type="checkbox"
+          />
+          <input
+            aria-label="Choice"
+            defaultChecked
+            name="choice"
+            type="checkbox"
+            value="yes"
+          />
+          {privacy ? (
+            <input
+              aria-label="Private"
+              data-draft-privacy=""
+              disabled={privacy === "disabled"}
+              name="private"
+              type="checkbox"
+              value="true"
+            />
+          ) : null}
+          <button type="submit">Save</button>
+        </KeptForm>
+      </WriterProvider>
+    );
+  }
+  const type = (label: string, value: string) =>
+    fireEvent.input(screen.getByLabelText(label), { target: { value } });
+
+  it("restores only edits on the matching record and sends the current version", () => {
+    open();
+    type("Title", "");
+    fireEvent.click(screen.getByLabelText("Choice"));
+    cleanup();
+    open("two", true);
+    expect(screen.getByLabelText("Title")).toHaveValue("Server title");
+    cleanup();
+    open("one", true);
+    expect(screen.getByLabelText("Title")).toHaveValue("");
+    expect(screen.getByLabelText("Note")).toHaveValue("Server note");
+    expect(screen.getByLabelText("Choice")).not.toBeChecked();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "A field you edited has changed"
+    );
+    const form = screen.getByLabelText<HTMLInputElement>("Title").form;
+    expect(form && new FormData(form).get("version")).toBe("v2");
+  });
+
+  it("keeps a typed note and asks for each declaration again", () => {
+    open();
+    type("Note", "Example note");
+    type("Signature", "Fixture signature");
+    type("Password", "Fixture password");
+    fireEvent.click(screen.getByLabelText("Confirm"));
+    cleanup();
+    open();
+    expect(screen.getByLabelText("Note")).toHaveValue("Example note");
+    expect(screen.getByLabelText("Signature")).toHaveValue("");
+    expect(screen.getByLabelText("Password")).toHaveValue("");
+    expect(screen.getByLabelText("Confirm")).not.toBeChecked();
+  });
+
+  it("does not restore a named file input", () => {
+    function showFile() {
+      return render(
+        <WriterProvider id="fixture-account">
+          <KeptForm action="/api/example-file" comesBack>
+            <input aria-label="Example file" name="attachment" type="file" />
+          </KeptForm>
+        </WriterProvider>
+      );
+    }
+    showFile();
+    const input = screen.getByLabelText<HTMLInputElement>("Example file");
+    Object.defineProperty(input, "value", {
+      value: "C:\\fakepath\\example.txt",
+    });
+    fireEvent.input(input);
+    cleanup();
+    showFile();
+    expect(screen.getByLabelText("Example file")).toHaveValue("");
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it.each(["on", "disabled", undefined] as const)(
+    "restores a private note with its available privacy choice (%s)",
+    (privacy) => {
+      open("one", false, "on");
+      fireEvent.click(screen.getByLabelText("Private"));
+      type("Note", "Example private note");
+      cleanup();
+      open("one", false, privacy);
+      if (privacy === "on")
+        expect(screen.getByLabelText("Private")).toBeChecked();
+      expect(screen.getByLabelText("Note")).toHaveValue(
+        privacy === "on" ? "Example private note" : ""
+      );
+    }
+  );
+
+  it("clears drafts on sign-out", () => {
+    open();
+    type("Note", "Example note");
+    const { container } = render(<form action="/auth/logout" method="post" />);
+    fireEvent.submit(container.querySelector("form") as HTMLFormElement);
+    cleanup();
+    open();
+    expect(screen.getByLabelText("Note")).toHaveValue("");
+  });
+
+  it("keeps the next edit after a save in place", async () => {
+    open("one", false, undefined, true);
+    type("Note", "First words");
+    const sent = answer(201, { kind: "ok" });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Saved here")).toBeVisible();
+    expect(JSON.parse(sent.mock.calls[0]?.[1].body)).toMatchObject({
+      note: "First words",
+      request: "request",
+    });
+    type("Title", "Next edit");
+    cleanup();
+    open("one", true, undefined, true);
+    const field = screen.getByLabelText<HTMLInputElement>("Title");
+    expect(field).toHaveValue("Next edit");
+    expect(screen.getByLabelText("Note")).toHaveValue("Server note");
+    expect(field.form && new FormData(field.form).get("request")).toHaveLength(
+      36
+    );
+  });
+
+  it.each([false, true])(
+    "clears a saved draft even with later typing (stay %s)",
+    async (stay) => {
+      open("one", false, undefined, stay);
+      type("Note", "First words");
+      let finish: (response: Response) => void = () => undefined;
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(
+          () =>
+            new Promise<Response>((resolve) => {
+              finish = resolve;
+            })
+        )
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      type("Note", "Later words");
+      finish(Response.json({ kind: "ok" }, { status: 201 }));
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "is not saved"
+      );
+      type("Note", "More words");
+      cleanup();
+      open("one", false, undefined, stay);
+      expect(screen.getByLabelText("Note")).toHaveValue("");
+      expect(screen.queryByRole("status")).toBeNull();
+    }
+  );
+});

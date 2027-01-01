@@ -9,10 +9,12 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QuickActions } from "@/components/quick-actions";
 import { WriterProvider } from "@/components/writer";
+import { dropAllWords } from "@/lib/kept-words";
 import { noticeFrom, noticeFromFlash } from "@/lib/notice";
 
 afterEach(() => {
   cleanup();
+  dropAllWords();
   vi.unstubAllGlobals();
 });
 
@@ -168,5 +170,42 @@ describe("noticeFromFlash", () => {
     expect(noticeFromFlash("ok")).toBeNull();
     expect(noticeFromFlash("ok.entry.extra")).toBeNull();
     expect(noticeFromFlash("<script>.entry")).toBeNull();
+  });
+});
+
+describe("Now drafts", () => {
+  const show = () =>
+    render(
+      <WriterProvider id="fixture-a">
+        <QuickActions
+          {...props}
+          categories={[{ id: "example", name: "Example category" }]}
+          logs={[{ id: "example", name: "Example log" }]}
+        />
+      </WriterProvider>
+    );
+  const type = (label: string | RegExp, value: string) =>
+    fireEvent.input(screen.getByLabelText(label), { target: { value } });
+
+  it("restores both entries independently and clears only the saved one", async () => {
+    const initial = show();
+    type(WHAT_HAPPENED, "Example entry");
+    type("Title", "Example incident");
+    fireEvent.click(screen.getByLabelText("This is an exercise"));
+    initial.unmount();
+    const returned = show();
+    expect(screen.getByLabelText(WHAT_HAPPENED)).toHaveValue("Example entry");
+    expect(screen.getByLabelText("Title")).toHaveValue("Example incident");
+    expect(screen.getByLabelText("This is an exercise")).toBeChecked();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(Response.json({ kind: "ok" }, { status: 201 }))
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Add entry" }));
+    expect(await screen.findByText("Entry added.")).toBeVisible();
+    returned.unmount();
+    show();
+    expect(screen.getByLabelText(WHAT_HAPPENED)).toHaveValue("");
+    expect(screen.getByLabelText("Title")).toHaveValue("Example incident");
   });
 });

@@ -175,6 +175,7 @@ export function ApplicationForm({
     <KeptForm
       action={api}
       className="max-w-xl space-y-4"
+      comesBack
       once={version === undefined ? crypto.randomUUID() : undefined}
     >
       <p>
@@ -243,6 +244,7 @@ export function ApplicationForm({
       <label className="flex min-h-12 items-center gap-3 rounded-md border px-4 py-2">
         <input
           className="size-5 shrink-0"
+          data-no-draft=""
           name="agreed"
           required
           type="checkbox"

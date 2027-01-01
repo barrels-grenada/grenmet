@@ -165,6 +165,7 @@ function AddNote({ order, org }: Omit<Part, "me">) {
     <KeptForm
       action={`${workAt(org, order.id)}/note`}
       className="space-y-3"
+      comesBack
       once={randomUUID()}
     >
       <label className="block">

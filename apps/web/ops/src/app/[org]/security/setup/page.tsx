@@ -127,7 +127,7 @@ function Staff({
       </p>
       {manage && !person.everywhere ? (
         <Fold title={`Choose the airport of ${name}`}>
-          <KeptForm action={action} className={CARD}>
+          <KeptForm action={action} className={CARD} comesBack>
             <input
               name="shown"
               type="hidden"
@@ -237,6 +237,7 @@ export default async function SetupPage({
                         <KeptForm
                           action={`${api}/posts/${encodeURIComponent(post.id)}/edit`}
                           className={CARD}
+                          comesBack
                         >
                           <NameField given={post.name} />
                           <RowFields row={post} />
@@ -249,7 +250,11 @@ export default async function SetupPage({
               </ul>
               {manage ? (
                 <Fold title="Add a post">
-                  <KeptForm action={`${api}/register/post`} className={CARD}>
+                  <KeptForm
+                    action={`${api}/register/post`}
+                    className={CARD}
+                    comesBack
+                  >
                     <AirportField codes={codes} />
                     <NameField />
                     <Save />
@@ -276,6 +281,7 @@ export default async function SetupPage({
                         <KeptForm
                           action={`${api}/patrols/${encodeURIComponent(patrol.id)}/edit`}
                           className={CARD}
+                          comesBack
                         >
                           <PatrolFields patrol={patrol} />
                           <RowFields row={patrol} />
@@ -288,7 +294,11 @@ export default async function SetupPage({
               </ul>
               {manage ? (
                 <Fold title="Add a patrol">
-                  <KeptForm action={`${api}/register/patrol`} className={CARD}>
+                  <KeptForm
+                    action={`${api}/register/patrol`}
+                    className={CARD}
+                    comesBack
+                  >
                     <AirportField codes={codes} />
                     <PatrolFields />
                     <Save />

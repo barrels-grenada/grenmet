@@ -145,7 +145,12 @@ export function PhotoField({
 
   return (
     <div className="space-y-2">
-      <input name="photo_ids" type="hidden" value={ids.join(",")} />
+      <input
+        data-no-draft=""
+        name="photo_ids"
+        type="hidden"
+        value={ids.join(",")}
+      />
       <Photos about={about} address={address} ids={ids} />
       <div className="flex flex-wrap gap-2">
         {ids.length < most && (busy || !unsent) ? (
@@ -159,6 +164,7 @@ export function PhotoField({
               // A document may be a picture that is on the device already.
               capture={product === "tenancies" ? undefined : "environment"}
               className="sr-only"
+              data-no-draft=""
               disabled={busy}
               onChange={(event) => {
                 const [file] = event.target.files ?? [];

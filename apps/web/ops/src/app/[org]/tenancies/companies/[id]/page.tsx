@@ -87,6 +87,7 @@ export default async function ContactsPage({
             <KeptForm
               action={`/api/org${base}/register/contacts`}
               className="max-w-xl"
+              comesBack
               key={revision}
             >
               <input name="record" type="hidden" value={id} />

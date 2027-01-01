@@ -31,7 +31,11 @@ export default async function NewVehiclePage({
           </a>
           <h1 className="text-2xl font-semibold">Add a vehicle</h1>
           {can.has("fleet.vehicles.write") ? (
-            <KeptForm action={`/api/org${base}`} className="max-w-xl space-y-4">
+            <KeptForm
+              action={`/api/org${base}`}
+              className="max-w-xl space-y-4"
+              comesBack
+            >
               <FixedFields />
               <VehicleFields places={places} vehicle={null} />
               <button className={BUTTON} type="submit">

@@ -77,7 +77,7 @@ function Entries({ base, page }: { base: string; page: OpsLogEntryPage }) {
 
 function StartLog({ base, draft }: { base: string; draft: Draft | null }) {
   return (
-    <KeptForm action={`/api/org${base}/log`} className="max-w-md">
+    <KeptForm action={`/api/org${base}/log`} className="max-w-md" comesBack>
       <h2 className="text-lg font-semibold">Start the first ops log</h2>
       <label className="block">
         Log name
@@ -268,6 +268,7 @@ export default async function LogPage({
         <>
           <form
             action={`${base}/log`}
+            autoComplete="off"
             className="flex flex-wrap items-end gap-3"
             method="get"
           >

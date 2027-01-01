@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { COMPACT_FIELD, COMPACT_LINK } from "@/components/controls";
 import { FlashNotice } from "@/components/flash-notice";
+import { KeptForm } from "@/components/kept-form";
 import { Shell } from "@/components/shell";
 import { WriterField, WriterProvider } from "@/components/writer";
 import { loadLogEntry } from "@/lib/actions";
@@ -96,6 +97,7 @@ export default async function LogEntryPage({
       <WriterProvider id={session.userId}>
         <form
           action={`/api/org/${encodeURIComponent(org)}/log/entries/${encodeURIComponent(id)}/follow-up`}
+          autoComplete="off"
           className="bg-card flex flex-wrap items-center gap-3 rounded-md border p-4"
           method="post"
         >
@@ -141,12 +143,11 @@ export default async function LogEntryPage({
             </ol>
           )}
         </section>
-        <form
+        <KeptForm
           action={`/api/org/${encodeURIComponent(org)}/log/entries/${encodeURIComponent(id)}/comment`}
           className="bg-card space-y-2 rounded-md border p-4"
-          method="post"
+          comesBack
         >
-          <WriterField />
           <h2 className="font-semibold">Add an update</h2>
           <label className="block text-sm">
             Update
@@ -164,7 +165,7 @@ export default async function LogEntryPage({
           >
             Add update
           </button>
-        </form>
+        </KeptForm>
       </WriterProvider>
     </Shell>
   );

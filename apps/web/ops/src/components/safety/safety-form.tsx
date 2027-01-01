@@ -12,8 +12,10 @@ import {
   useRef,
   useState,
 } from "react";
+import { KeptWordsNotice, useKeptWords } from "@/components/use-kept-words";
 import { WriterField } from "@/components/writer";
 
+import { goTo, readAgain } from "@/lib/next-page";
 import { SEND_AGAIN } from "@/lib/once";
 
 type Now = { label: string; text: string }[];
@@ -57,6 +59,7 @@ export function SafetyForm({
   afterOthers = false,
   children,
   className = "space-y-4",
+  comesBack = true,
   label,
   once,
   seen,
@@ -66,6 +69,7 @@ export function SafetyForm({
   afterOthers?: boolean;
   children: ReactNode;
   className?: string;
+  comesBack?: boolean;
   label?: string;
   /** For a form that makes a record: its own id, so a second send makes no second one. */
   once?: string;
@@ -73,6 +77,7 @@ export function SafetyForm({
   seen?: string;
 }) {
   const form = useRef<HTMLFormElement>(null);
+  const sent = useRef(false);
   const problem = useRef<HTMLDivElement>(null);
   const progress = useRef<HTMLParagraphElement>(null);
   const problemId = useId();
@@ -81,6 +86,10 @@ export function SafetyForm({
   // After a refusal that showed what the issue says now, that is what was seen.
   const [shown, setShown] = useState(seen);
   const [request, setRequest] = useState(once);
+  const draft = useKeptWords(form, action, comesBack, (own, id) => {
+    if (id) setRequest(id);
+    unsaved.add(own);
+  });
   // With `seen` a second send is compared with the issue first, so look instead.
   const unsure = once && !seen ? SEND_AGAIN : UNSURE;
 
@@ -90,7 +99,9 @@ export function SafetyForm({
       if (own && unsaved.has(own)) event.preventDefault();
     };
     const restored = (event: PageTransitionEvent) => {
-      if (event.persisted) setState({ kind: "idle" });
+      if (!event.persisted) return;
+      if (sent.current) readAgain();
+      else setState({ kind: "idle" });
     };
     window.addEventListener("beforeunload", warn);
     window.addEventListener("pageshow", restored);
@@ -116,6 +127,17 @@ export function SafetyForm({
       now: again?.now,
       text: message && kind !== "unsure" ? message : unsure,
     });
+  }
+
+  function saved(own: HTMLFormElement, to: string) {
+    sent.current = true;
+    draft.saved();
+    unsaved.delete(own);
+    if (!own.isConnected) return;
+    if (once) setRequest(crypto.randomUUID());
+    own.reset();
+    if (unsaved.size > 0) setState({ kind: "saved" });
+    else goTo(to);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -153,11 +175,7 @@ export function SafetyForm({
         refused(answer, response.status);
         return;
       }
-      unsaved.delete(own);
-      // Back in the browser shows this form again: what it sends then is new.
-      if (once) setRequest(crypto.randomUUID());
-      if (unsaved.size > 0) setState({ kind: "saved" });
-      else window.location.assign(answer.to);
+      saved(own, answer.to);
     } catch {
       keep(unsure);
     }
@@ -170,9 +188,11 @@ export function SafetyForm({
       aria-describedby={state.kind === "kept" ? problemId : undefined}
       aria-label={label}
       autoComplete="off"
+      data-keeps-words={comesBack ? "" : undefined}
       method="post"
       onInput={() => {
         if (form.current) unsaved.add(form.current);
+        draft.keep();
       }}
       onSubmit={submit}
       ref={form}
@@ -180,6 +200,11 @@ export function SafetyForm({
       <WriterField />
       {request ? <input name="request" type="hidden" value={request} /> : null}
       {shown ? <input name="seen" type="hidden" value={shown} /> : null}
+      {draft.returned ? (
+        <p role="status">
+          <KeptWordsNotice changed={draft.returned === "changed"} />
+        </p>
+      ) : null}
       <div
         className={className}
         inert={state.kind === "busy" || state.kind === "saved"}

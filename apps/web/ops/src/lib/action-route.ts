@@ -27,6 +27,12 @@ import { getSession } from "@/lib/session";
 const AFTER_PATH = /[?#]/u;
 const TOO_LONG = "That was too long to send.";
 const NO_STORE = { "Cache-Control": "no-store" };
+const FLASH_ON_SUCCESS = new Set<FormKind>([
+  "action",
+  "comment",
+  "note",
+  "reopen",
+]);
 
 const STATUS: Record<ActionResult["kind"], number> = {
   ok: 201,
@@ -149,23 +155,30 @@ async function validateAndRun<S extends z.ZodType>(
   return { invalid: false, own: raw, result, status: statusOf(result) };
 }
 
-/** The page a script opens next: the one the action named, or, for a form that
- * answers its own refusals, the page a plain post would have opened. */
-function scriptTarget(result: ActionResult, page: string, always: boolean) {
-  if (always) return page;
-  return result.kind === "ok" ? result.to : undefined;
+/** The cookie belongs to the page, without its query or fragment. */
+const pagePath = (target: string) => target.split(AFTER_PATH, 1)[0] ?? "/";
+
+function scriptTarget(
+  result: ActionResult,
+  form: FormKind,
+  back: string | undefined,
+  home: string,
+  withFlash: boolean
+) {
+  if (result.kind !== "ok") return;
+  if (result.to) return result.to;
+  return withFlash || FLASH_ON_SUCCESS.has(form) ? back || home : undefined;
 }
 
 /** The answer to a script. With `to` it also names the page to open next. */
 function answerJson(
   request: Request,
   form: FormKind,
-  result: ActionResult,
-  status: number,
-  to: string | undefined,
-  draft: { about?: string; by: string; path?: string }
+  { result, status }: Outcome,
+  page: { back?: string; home: string; flash: boolean },
+  draft: { about?: string; by: string }
 ) {
-  const next = result.kind === "ok" ? to : undefined;
+  const next = scriptTarget(result, form, page.back, page.home, page.flash);
   const answer = NextResponse.json(
     {
       kind: result.kind,
@@ -179,15 +192,16 @@ function answerJson(
     { headers: NO_STORE, status }
   );
   if (next && result.kind === "ok") {
-    setFlash(answer, request, result.notice ?? "ok", form, next);
-  }
-  if (form === "log-start" && next && draft.about && draft.path) {
-    keepDraft(answer, request, null, {
-      about: draft.about,
-      by: draft.by,
-      path: draft.path,
-      reason: null,
-    });
+    const path = pagePath(next);
+    setFlash(answer, request, result.notice ?? "ok", form, path);
+    if (draft.about && page.back) {
+      keepDraft(answer, request, null, {
+        about: draft.about,
+        by: draft.by,
+        path: page.back === next ? path : pagePath(page.back),
+        reason: null,
+      });
+    }
   }
   return answer;
 }
@@ -233,24 +247,20 @@ export async function handleAction<S extends z.ZodType>(
     }
     return tooLarge(request, org, form, json, back);
   }
-  const { invalid, own, result, status } = await validateAndRun(
-    schema,
-    raw,
-    session.userId,
-    (input) => run(session.accessToken, org, input)
+  const outcome = await validateAndRun(schema, raw, session.userId, (input) =>
+    run(session.accessToken, org, input)
   );
-  const page =
-    (result.kind === "ok" && result.to) ||
-    back ||
-    `/${encodeURIComponent(org)}`;
+  const home = `/${encodeURIComponent(org)}`;
   if (json) {
-    const to = scriptTarget(result, page, Boolean(answerRefused));
-    return answerJson(request, form, result, status, to, {
-      about: keep,
-      by: session.userId,
-      path: back,
-    });
+    return answerJson(
+      request,
+      form,
+      outcome,
+      { back, home, flash: Boolean(answerRefused) || keep !== undefined },
+      { about: keep, by: session.userId }
+    );
   }
+  const { invalid, own, result, status } = outcome;
   if (answerRefused && result.kind !== "ok" && result.kind !== "signed-out") {
     return answerRefused({
       message: sentence(NOT_SHOWN[result.kind] ?? messageOf(result)),
@@ -264,7 +274,7 @@ export async function handleAction<S extends z.ZodType>(
     request,
     form,
     invalid ? { kind: "invalid" } : result,
-    page
+    (result.kind === "ok" && result.to) || back || home
   );
   // Never keep one person's words for another.
   if (keep !== undefined && own !== null) {
@@ -272,7 +282,7 @@ export async function handleAction<S extends z.ZodType>(
       about: keep,
       by: session.userId,
       // `back` is our own path; only the part before the query names the page.
-      path: (back ?? "/").split(AFTER_PATH, 1)[0] ?? "/",
+      path: pagePath(back ?? "/"),
       reason: result.kind === "ok" ? null : messageOf(result),
     });
   }
@@ -369,8 +379,7 @@ function setFlash(
   response.cookies.set(cookie, flashValue(code, form), {
     httpOnly: true,
     maxAge: FLASH_MAX_AGE,
-    // A cookie belongs to a page, not to a place on it.
-    path: path.split(AFTER_PATH, 1)[0],
+    path,
     sameSite: "lax",
     secure: isSecure(request),
   });

@@ -52,6 +52,7 @@ export default async function NewReportPage({
           <KeptForm
             action={`/api/org${base}/register/report${query || airportQuery(airport)}`}
             className="max-w-xl space-y-4"
+            comesBack
             once={randomUUID()}
           >
             <label className="block">

@@ -1,95 +1,189 @@
-/**
- * What somebody typed and did not send, for the way back to its page. It stays in the
- * memory of the open page: never in the browser's storage, because people share
- * computers. A page that is loaded anew starts empty.
- */
+/** Drafts belong to one account and live in this document's memory. */
+type Values = string[];
+interface Change {
+  before: Values;
+  value: Values;
+}
 interface Words {
-  /** Name and value; of a choice, only what is chosen. */
-  fields: [name: string, value: string][];
-  /** The form's own id: sent again after coming back, it is still one record. */
+  fields: [string, Change][];
+  privacy?: boolean;
   request: string | null;
 }
 
 const words = new Map<string, Words>();
 let owner: string | undefined;
 
-/** Another person starts with nothing, and ends what the one before left. */
 export function keepFor(writer: string) {
-  if (owner !== writer) words.clear();
+  if (owner !== writer) dropAllWords();
   owner = writer;
 }
 
-const isChoice = (field: HTMLInputElement) =>
-  field.type === "radio" || field.type === "checkbox";
+export const dropAllWords = () => words.clear();
 
-/** The fields the person fills in; what the page puts in stays as the page says. */
+type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+const CHOICE = 'input[type="checkbox"], input[type="radio"]';
+const EXCLUDED =
+  '[data-no-draft], :disabled, input:is([type="hidden"], [type="file"], [type="password"], [type="submit"], [type="reset"], [type="button"], [type="image"])';
+
 function fieldsOf(form: HTMLFormElement) {
   return [...form.elements].filter(
-    (
-      field
-    ): field is HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement =>
-      field instanceof HTMLTextAreaElement ||
-      field instanceof HTMLSelectElement ||
-      (field instanceof HTMLInputElement &&
-        field.type !== "hidden" &&
-        field.type !== "file")
+    (field): field is Field =>
+      (field instanceof HTMLInputElement ||
+        field instanceof HTMLSelectElement ||
+        field instanceof HTMLTextAreaElement) &&
+      Boolean(field.name) &&
+      !field.matches(EXCLUDED)
   );
 }
 
-export function keepWords(
-  form: HTMLFormElement,
-  action: string,
-  writer: string
-) {
-  keepFor(writer);
-  const fields = fieldsOf(form)
-    .filter(
-      (field) =>
-        !(field instanceof HTMLInputElement && isChoice(field)) || field.checked
-    )
-    .map(({ name, value }): [string, string] => [name, value]);
-  if (fields.every(([, value]) => value.trim() === "")) {
-    words.delete(action);
-    return;
+function fieldValues(field: Field): Values {
+  if (field instanceof HTMLSelectElement) {
+    return [...field.selectedOptions].map((option) => option.value);
   }
-  const request = new FormData(form).get("request");
-  words.set(action, {
-    fields,
-    request: typeof request === "string" ? request : null,
-  });
+  return field instanceof HTMLInputElement &&
+    field.matches(CHOICE) &&
+    !field.checked
+    ? []
+    : [field.value];
 }
 
-export const dropWords = (action: string) => words.delete(action);
+function snapshot(groups: Map<string, Field[]>) {
+  return new Map(
+    [...groups].map(([name, fields]) => [name, fields.flatMap(fieldValues)])
+  );
+}
 
-export const dropAllWords = () => words.clear();
+const equal = (a: Values, b: Values) => JSON.stringify(a) === JSON.stringify(b);
 
-/** Fills the form in as it was left. Null when there was nothing to put in. */
-export function bringBack(
-  form: HTMLFormElement,
-  action: string,
-  writer: string
-): Words | null {
-  keepFor(writer);
-  const kept = words.get(action);
-  if (!kept) return null;
-  let filled = false;
-  for (const field of fieldsOf(form)) {
-    const values = kept.fields.filter(([name]) => name === field.name);
-    if (field instanceof HTMLInputElement && isChoice(field)) {
-      field.checked =
-        !field.disabled && values.some(([, value]) => value === field.value);
-      filled ||= field.checked;
-      continue;
+function fillField(field: Field, value: Values) {
+  if (field instanceof HTMLSelectElement) {
+    for (const option of field.options) {
+      option.selected = value.includes(option.value);
     }
-    const value = values[0]?.[1];
-    if (value === undefined) continue;
-    // Somebody who left the team is no choice any more.
-    const gone =
-      field instanceof HTMLSelectElement &&
-      ![...field.options].some((option) => option.value === value);
-    if (gone) continue;
-    field.value = value;
-    filled ||= value.trim() !== "";
+  } else if (field instanceof HTMLInputElement && field.matches(CHOICE)) {
+    field.checked = value.includes(field.value);
+  } else {
+    field.value = value[0] ?? "";
   }
-  return filled ? kept : null;
+}
+
+function canFill(field: Field, value: Values) {
+  if (!(field instanceof HTMLSelectElement)) return true;
+  const available = [...field.options].filter(
+    (option) => !option.matches(":disabled")
+  );
+  return value.every((item) =>
+    available.some((option) => option.value === item)
+  );
+}
+
+const PAGE_STATE =
+  /^(?:writer|request|version|revision|round|seen(?:_key)?|was_.*|shown(?:\..*)?|state_key|latest|replaces|items|conditions_version|list_version|page)$/u;
+
+function formKey(form: HTMLFormElement) {
+  const identity = [...form.elements].flatMap((field) => {
+    if (
+      !(field instanceof HTMLInputElement || field instanceof HTMLButtonElement)
+    )
+      return [];
+    const { name, type, value } = field;
+    return name &&
+      !field.hasAttribute("data-no-draft") &&
+      (type === "submit" || (type === "hidden" && !PAGE_STATE.test(name)))
+      ? [[name, value]]
+      : [];
+  });
+  return JSON.stringify([
+    window.location.pathname,
+    form.getAttribute("action"),
+    form.dataset.draftKey,
+    identity.sort(),
+  ]);
+}
+
+function restoreFields(
+  kept: Words,
+  groups: Map<string, Field[]>,
+  baseline: Map<string, Values>
+) {
+  let returned: "restored" | "changed" | undefined;
+  for (const [name, { before, value }] of kept.fields) {
+    const fields = groups.get(name);
+    const shown = baseline.get(name);
+    if (!(fields && shown && fields.every((field) => canFill(field, value))))
+      continue;
+    for (const field of fields) fillField(field, value);
+    if (equal(shown, before)) returned ??= "restored";
+    else returned = "changed";
+  }
+  return returned;
+}
+
+/** Capture what this render showed, then overlay only the person's edits. */
+export function openWords(form: HTMLFormElement, writer: string) {
+  keepFor(writer);
+  const key = formKey(form);
+  // A form without a unique identity has nowhere to keep a draft.
+  if (
+    [
+      ...document.querySelectorAll<HTMLFormElement>("form[data-keeps-words]"),
+    ].some((other) => other !== form && formKey(other) === key)
+  )
+    return;
+  const groups = Map.groupBy(fieldsOf(form), ({ name }) => name);
+  let baseline = snapshot(groups);
+  const privacy = form.querySelector<HTMLInputElement>("[data-draft-privacy]");
+  const canKeepPrivacy = () =>
+    privacy?.matches(
+      'input[type="checkbox"]:enabled[name="private"][value="true"]'
+    );
+  const kept = words.get(key);
+  let returned: "restored" | "changed" | undefined;
+  if (kept && (kept.privacy === undefined || canKeepPrivacy())) {
+    if (privacy && kept.privacy !== undefined) privacy.checked = kept.privacy;
+    returned = restoreFields(kept, groups, baseline);
+  }
+  if (kept && !returned) words.delete(key);
+
+  return {
+    returned,
+    request: returned ? kept?.request : null,
+    drop() {
+      if (owner === writer) words.delete(key);
+    },
+    restart() {
+      if (owner !== writer) return;
+      words.delete(key);
+      baseline = snapshot(Map.groupBy(fieldsOf(form), ({ name }) => name));
+    },
+    keep() {
+      if (owner !== writer) return;
+      if (privacy && !canKeepPrivacy()) {
+        words.delete(key);
+        return;
+      }
+      const fields: Words["fields"] = [];
+      for (const [name, group] of Map.groupBy(
+        fieldsOf(form),
+        (field) => field.name
+      )) {
+        const before = baseline.get(name);
+        const value = group.flatMap(fieldValues);
+        if (before && !equal(value, before))
+          fields.push([name, { before, value }]);
+      }
+      if (fields.length === 0) {
+        words.delete(key);
+        return;
+      }
+      const request = form.querySelector<HTMLInputElement>(
+        'input[type="hidden"][name="request"]'
+      );
+      words.set(key, {
+        fields,
+        privacy: privacy?.checked,
+        request: request?.value ?? null,
+      });
+    },
+  };
 }

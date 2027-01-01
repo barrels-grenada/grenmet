@@ -16,6 +16,8 @@ const MINUTE = 60_000;
 const LOCK_WARNING_MS = 5 * MINUTE;
 const END_WARNING_MS = 10 * MINUTE;
 const CHECK_EVERY_MS = 15_000;
+const AWAY_MS = 5000;
+const VEIL_MS = 3000;
 /** How often an API without a lock is asked whether it has one by now. */
 const ASK_AGAIN_MS = MINUTE;
 /** How long a page stays open when the server has never said when it locks. */
@@ -192,6 +194,7 @@ function useWatch(account: string, coverOthers: boolean) {
     why: string;
   } | null>(null);
   const latest = useRef(watched);
+  const veil = useRef<HTMLDivElement>(null);
   /** The last press or key; opening the page is the first. */
   const lastInput = useRef(Number.POSITIVE_INFINITY);
   const lastReport = useRef(0);
@@ -256,26 +259,86 @@ function useWatch(account: string, coverOthers: boolean) {
       if (!latest.current.noLock) event.preventDefault();
       ask(false);
     };
-    // Somebody comes back to the page: it may be another person by now.
-    const back = () => {
-      if (document.hidden) return;
-      coverIfDue();
-      ask(false);
-      cameBack.current = asked.current;
+    let hiddenAt = document.hidden ? Date.now() : undefined;
+    let showTimer: ReturnType<typeof setTimeout> | undefined;
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+    const element = veil.current;
+    const setVeil = (show: boolean) => {
+      if (!element || element.hidden === !show) return;
+      if (show) {
+        element.hidden = false;
+        if (element.showPopover) {
+          element.setAttribute("popover", "manual");
+          element.showPopover();
+        }
+      } else {
+        element.hidePopover?.();
+        element.hidden = true;
+      }
     };
+    const hide = () => {
+      clearTimeout(deadline);
+      deadline = undefined;
+      setVeil(false);
+    };
+    const back = (event: Event) => {
+      if (document.hidden) return;
+      const persisted = event instanceof PageTransitionEvent && event.persisted;
+      const away = hiddenAt !== undefined && Date.now() - hiddenAt >= AWAY_MS;
+      hiddenAt = undefined;
+      clearTimeout(showTimer);
+      coverIfDue();
+      if (deadline !== undefined && !persisted) return;
+      const checking =
+        coverOthers && (away || persisted) && !latest.current.cover;
+      if (checking) {
+        setVeil(true);
+        deadline ??= setTimeout(hide, VEIL_MS);
+      } else {
+        hide();
+      }
+      const answer = ask(false);
+      cameBack.current = asked.current;
+      const question = cameBack.current;
+      if (checking)
+        void answer.finally(() => {
+          if (question === cameBack.current && !document.hidden) hide();
+        });
+    };
+    const showWhileAway = () => {
+      if (!document.hidden) return;
+      hide();
+      hiddenAt = Date.now();
+      clearTimeout(showTimer);
+      if (coverOthers && !latest.current.cover) {
+        showTimer = setTimeout(() => setVeil(true), AWAY_MS);
+      }
+    };
+    const visibility = (event: Event) => {
+      if (document.hidden) showWhileAway();
+      else back(event);
+    };
+    const restored = (event: PageTransitionEvent) => {
+      if (coverOthers && event.persisted) back(event);
+    };
+    if (document.hidden) showWhileAway();
     const first = setTimeout(check, 0);
     const timer = setInterval(check, CHECK_EVERY_MS);
-    document.addEventListener("visibilitychange", back);
+    document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("pageshow", restored);
     window.addEventListener("focus", back);
     window.addEventListener(CHECK_SIGN_IN_EVENT, refused);
     return () => {
       clearTimeout(first);
       clearInterval(timer);
-      document.removeEventListener("visibilitychange", back);
+      clearTimeout(showTimer);
+      hide();
+      document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("pageshow", restored);
       window.removeEventListener("focus", back);
       window.removeEventListener(CHECK_SIGN_IN_EVENT, refused);
     };
-  }, [ask, take]);
+  }, [ask, coverOthers, take]);
 
   useEffect(() => {
     const act = (event: Event) => {
@@ -312,6 +375,11 @@ function useWatch(account: string, coverOthers: boolean) {
     // While the page is covered no press reaches what is behind: the page could be left
     // for another, and what was typed with it.
     const stop = (event: Event) => {
+      if (veil.current?.hidden === false) {
+        event.stopImmediatePropagation();
+        event.preventDefault();
+        return;
+      }
       if (!latest.current.cover || isOnCover(event.target)) return;
       event.stopImmediatePropagation();
       // The browser's own keys, such as those for reloading, still work.
@@ -385,7 +453,7 @@ function useWatch(account: string, coverOthers: boolean) {
     return () => window.removeEventListener("submit", hold, { capture: true });
   }, [ask, take]);
 
-  return { ask, take, unsent, watched };
+  return { ask, take, unsent, veil, watched };
 }
 
 /** What is about to happen, or nothing. The end of the sign-in comes first. */
@@ -515,12 +583,27 @@ function LockScreen({
  * whatever this shows.
  */
 export function SignInWatch(props: SignInWatchProps) {
-  const { ask, take, unsent, watched } = useWatch(
+  const { ask, take, unsent, veil, watched } = useWatch(
     props.account,
     props.coverOthers === true
   );
+  const checking = props.coverOthers ? (
+    <div
+      className="bg-background text-foreground fixed inset-0 z-60 m-0 size-full max-h-none max-w-none place-items-center border-0 text-sm print:hidden! [&:not([hidden])]:grid"
+      hidden
+      ref={veil}
+      role="status"
+    >
+      Checking your sign-in…
+    </div>
+  ) : null;
   if (watched.cover) {
-    return <LockScreen {...props} cover={watched.cover} onAnswer={take} />;
+    return (
+      <>
+        {checking}
+        <LockScreen {...props} cover={watched.cover} onAnswer={take} />
+      </>
+    );
   }
   const warning = warningOf(watched);
   const notSent = unsent ? (
@@ -533,9 +616,16 @@ export function SignInWatch(props: SignInWatchProps) {
       {unsent.why}
     </p>
   ) : null;
-  if (!warning) return notSent;
+  if (!warning)
+    return (
+      <>
+        {checking}
+        {notSent}
+      </>
+    );
   return (
     <>
+      {checking}
       {notSent}
       <div
         className="border-warning bg-warning/10 text-foreground flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-2 text-sm lg:px-6"

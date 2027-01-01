@@ -16,7 +16,7 @@ function LevelForm({
   level,
 }: Readonly<{ api: string; level: PassLevelInput | null }>) {
   return (
-    <KeptForm action={api} className={CARD}>
+    <KeptForm action={api} className={CARD} comesBack>
       <input name="code" type="hidden" value={level?.code ?? ""} />
       <label className="block">
         Name
@@ -138,7 +138,7 @@ export default async function PassSettingsPage({
                   : "There are no conditions yet. Nobody can apply before they are published."}
               </p>
               {may ? (
-                <KeptForm action={`${api}/conditions`}>
+                <KeptForm action={`${api}/conditions`} comesBack>
                   <input
                     name="replaces"
                     type="hidden"

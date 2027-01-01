@@ -7,7 +7,11 @@ export function Find({
   q,
 }: Readonly<{ action: string; label: string; q: string }>) {
   return (
-    <form action={action} className="flex max-w-xl flex-wrap items-end gap-3">
+    <form
+      action={action}
+      autoComplete="off"
+      className="flex max-w-xl flex-wrap items-end gap-3"
+    >
       <label className="block">
         {label}
         <input

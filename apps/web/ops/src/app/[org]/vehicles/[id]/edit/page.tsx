@@ -36,6 +36,7 @@ export default async function EditVehiclePage({
             <KeptForm
               action={`/api/org${page}/edit`}
               className="max-w-xl space-y-4"
+              comesBack
             >
               <VehicleFields places={places} vehicle={vehicle} />
               <button className={BUTTON} type="submit">

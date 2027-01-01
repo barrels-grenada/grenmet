@@ -165,10 +165,11 @@ below.
 ## Browser journeys (CI)
 
 The `Browser journeys` workflow (`.github/workflows/e2e.yml`) runs on every pull
-request into `dev`, where it runs only the `@smoke` journeys. The whole set runs
-when started by hand, and each night on `dev` through
-`.github/workflows/nightly-journeys.yml`, which opens an issue if it does not
-pass. It starts the API from source against a Postgres service and
+request into `dev`, where it runs only the `@smoke` journeys. Every journey it has
+a step for runs when started by hand. `.github/workflows/nightly-journeys.yml`
+also starts that on `dev` each night, once the file is on `main`, and opens an
+issue if it does not pass. Neither runs the `tests/journeys` sets `admin`, `bus`,
+`gmsdash`, `janitor-day`, `ops` or `phone-back`. It starts the API from source against a Postgres service and
 a local Redis, runs the migrations and seeds, builds six apps once (the account app runs beside auth for the two-step journey), serves each
 in production mode (`next start`) and runs its Playwright suite:
 

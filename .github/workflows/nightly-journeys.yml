@@ -1,10 +1,13 @@
-# Every browser journey of every app, once a night on dev. A pull request runs
-# only the @smoke ones, so a journey can stay broken for days unseen.
+# Every journey that e2e.yml runs, once a night on dev. A pull request runs only
+# the @smoke ones, so a journey can stay broken for days unseen.
 #
 # This only starts "Browser journeys" (e2e.yml) on dev, waits for it, and opens
-# an issue if it does not pass. GitHub runs schedules from main alone, so the
-# journeys and their workflow are both taken from dev and always match. It
-# blocks no pull request and no release.
+# an issue if it does not pass. It does not run the sets in tests/journeys that
+# e2e.yml has no step for: admin, bus, gmsdash, janitor-day, ops and phone-back.
+#
+# GitHub runs schedules from the default branch alone, so nothing runs by night
+# until this file is on main. The journeys and their workflow are then both taken
+# from dev, so they always match. It blocks no pull request and no release.
 
 name: Nightly browser journeys
 
@@ -64,5 +67,5 @@ jobs:
             gh issue comment "$number" --body "Failed again: $RUN_URL"
           else
             gh issue create --title "$TITLE" --label testing \
-              --body "The full browser journeys did not pass on dev: $RUN_URL. The reports and traces are attached to that run."
+              --body "The nightly browser journeys did not pass on dev: $RUN_URL. Reports and traces, where kept, are attached to that run."
           fi

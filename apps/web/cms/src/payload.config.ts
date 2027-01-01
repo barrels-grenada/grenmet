@@ -24,7 +24,7 @@ import { limitLockedDocuments } from "./lib/locked-documents";
 import { reportPayloadError } from "./lib/report-payload-error";
 import { limitSignedOut } from "./lib/signed-out";
 import { socialAttachmentEndpoint } from "./lib/social-attachments";
-import { tenantsPlugin } from "./lib/tenants";
+import { pickerIgnoresSelector, tenantsPlugin } from "./lib/tenants";
 
 const env = getEnv();
 const baseDir = path.dirname(fileURLToPath(import.meta.url));
@@ -99,4 +99,5 @@ export default buildConfig({
   },
 })
   .then(limitSignedOut)
-  .then(limitLockedDocuments);
+  .then(limitLockedDocuments)
+  .then(pickerIgnoresSelector);

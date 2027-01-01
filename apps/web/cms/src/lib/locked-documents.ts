@@ -6,29 +6,53 @@ import { tenantSlugsOf } from "./tenants";
 const SIGNAL_COLLECTIONS = ["signal-briefs", "signal-stories"];
 
 interface Lock {
-  document?: { relationTo?: string } | null;
+  document?: { relationTo?: string; value?: unknown } | null;
   globalSlug?: string | null;
-  user?: { value?: number | string | { id?: number | string } } | null;
+  user?: unknown;
 }
+
+const idOf = (value: unknown): unknown =>
+  value && typeof value === "object" ? (value as { id?: unknown }).id : value;
 
 /**
  * Payload's own list of who is editing which record. It adds that collection to
  * the finished config, so its rules are set here. Each publication's staff work
- * with the locks on their own records and, for files, with their own locks.
+ * with the locks on its own records and files.
  */
 export function limitLockedDocuments(config: SanitizedConfig): SanitizedConfig {
   const weatherCollections = config.collections
     .map(({ slug }) => String(slug))
     .filter((slug) => slug !== "media" && !SIGNAL_COLLECTIONS.includes(slug));
 
+  /** The publications of these files, by id; a file without one is weather's. */
+  const filesOf = async (req: PayloadRequest, ids: unknown[]) => {
+    if (ids.length === 0) return new Map<string, string>();
+    const { docs } = await req.payload.find({
+      collection: "media",
+      depth: 1,
+      overrideAccess: true,
+      pagination: false,
+      req,
+      where: { id: { in: ids as number[] } },
+    });
+    return new Map(
+      (docs as unknown as { id: number; tenant?: { slug?: string } }[]).map(
+        (file) => [String(file.id), file.tenant?.slug ?? "gms"]
+      )
+    );
+  };
+
   /** Whether this lock is one of theirs to see, take over or end. */
-  const covers = (user: NonNullable<StaffUser>, lock: Lock): boolean => {
+  const covers = (
+    user: NonNullable<StaffUser>,
+    lock: Lock,
+    files: Map<string, string>
+  ): boolean => {
     if (lock.globalSlug) return isWeatherStaff(user);
     const target = lock.document?.relationTo ?? "";
     if (target === "media") {
-      const holder = lock.user?.value;
-      const id = typeof holder === "object" ? holder?.id : holder;
-      return String(id) === String(user.id);
+      const file = files.get(String(idOf(lock.document?.value)));
+      return tenantSlugsOf(user).some((own) => own === file);
     }
     if (SIGNAL_COLLECTIONS.includes(target)) return isSignalStaff(user);
     return weatherCollections.includes(target) && isWeatherStaff(user);
@@ -47,38 +71,65 @@ export function limitLockedDocuments(config: SanitizedConfig): SanitizedConfig {
       pagination: false,
       req,
     });
-    const ids = (docs as unknown as (Lock & { id: number })[])
-      .filter((lock) => covers(user, lock))
+    const locks = docs as unknown as (Lock & { id: number })[];
+    const files = await filesOf(
+      req,
+      locks
+        .filter((lock) => lock.document?.relationTo === "media")
+        .map((lock) => idOf(lock.document?.value))
+    );
+    const ids = locks
+      .filter((lock) => covers(user, lock, files))
       .map((lock) => lock.id);
     return ids.length > 0 ? { id: { in: ids } } : false;
   };
 
-  /** Whether the record a lock names is one this person works on. */
-  const mayLock: Access = async ({ req, data }) => {
+  /** Whether the person works on the record named, given as Payload names it. */
+  const worksOn = async (
+    req: PayloadRequest,
+    user: NonNullable<StaffUser>,
+    { document, globalSlug }: Lock
+  ): Promise<boolean> => {
+    if (globalSlug !== undefined && globalSlug !== null)
+      return (
+        !document &&
+        typeof globalSlug === "string" &&
+        config.globals.some(({ slug }) => slug === globalSlug) &&
+        isWeatherStaff(user)
+      );
+    const target: unknown = document?.relationTo;
+    if (typeof target !== "string") return false;
+    if (SIGNAL_COLLECTIONS.includes(target)) return isSignalStaff(user);
+    if (weatherCollections.includes(target)) return isWeatherStaff(user);
+    if (target !== "media") return false;
+    const file = (await filesOf(req, [idOf(document?.value)])).get(
+      String(idOf(document?.value))
+    );
+    return tenantSlugsOf(user).some((own) => own === file);
+  };
+
+  /**
+   * A lock is written for the person asking, on a record they work on. `whole`
+   * is a new lock, which must name its record.
+   */
+  const mayWrite = (
+    req: PayloadRequest,
+    data: unknown,
+    { whole }: { whole: boolean }
+  ): boolean | Promise<boolean> => {
     const user = req.user as StaffUser;
     if (!(user && isCmsStaff(user))) return false;
-    const { document, globalSlug } = (data ?? {}) as {
-      document?: { relationTo?: string; value?: unknown };
-      globalSlug?: string;
-    };
-    if (globalSlug) return isWeatherStaff(user);
-    const target = document?.relationTo;
-    if (!target) return false;
-    if (SIGNAL_COLLECTIONS.includes(target)) return isSignalStaff(user);
-    if (target !== "media") return isWeatherStaff(user);
-    const value = document?.value;
-    const file = (await req.payload.findByID({
-      collection: "media",
-      id: (typeof value === "object" && value
-        ? (value as { id: number }).id
-        : value) as number,
-      depth: 1,
-      disableErrors: true,
-      overrideAccess: true,
-      req,
-    })) as { tenant?: { slug?: string } | null } | null;
-    const slug = file?.tenant?.slug ?? "gms";
-    return Boolean(file) && tenantSlugsOf(user).some((own) => own === slug);
+    const lock = (data ?? {}) as Lock;
+    if (lock.user !== undefined) {
+      const holder = lock.user as { relationTo?: unknown; value?: unknown };
+      if (
+        holder?.relationTo !== "users" ||
+        String(idOf(holder.value)) !== String(user.id)
+      )
+        return false;
+    }
+    const names = lock.document !== undefined || lock.globalSlug !== undefined;
+    return names || whole ? worksOn(req, user, lock) : true;
   };
 
   // A filter that matches nothing, not a refusal: the start and document pages
@@ -91,18 +142,13 @@ export function limitLockedDocuments(config: SanitizedConfig): SanitizedConfig {
       item.access = {
         ...item.access,
         // Without data, Payload only asks whether the person may lock at all.
-        create: (args) =>
-          args.data ? mayLock(args) : isCmsStaff(args.req.user),
+        create: ({ req, data }) =>
+          data ? mayWrite(req, data, { whole: true }) : isCmsStaff(req.user),
         read,
-        update: async (args) => {
-          const { data } = args;
-          if (
-            data &&
-            (data.document || data.globalSlug) &&
-            !(await mayLock(args))
-          )
+        update: async ({ req, data }) => {
+          if (data && !(await mayWrite(req, data, { whole: false })))
             return false;
-          return theirs(args.req);
+          return theirs(req);
         },
         delete: ({ req }) => theirs(req),
       };

@@ -1,11 +1,10 @@
-import { getUserTenantIDs } from "@payloadcms/plugin-multi-tenant/utilities";
 import type { AuthStrategy } from "payload";
 import { getEnv } from "../env";
 import { isFromAnotherSite } from "./another-site";
 import { getAuthConfig } from "./auth-config";
 import { lookForDeletedAccounts } from "./deleted-accounts";
 import { readFastApiIdentity } from "./fastapi-identity";
-import { fillFilePublicationsOnce, tenantSlugsOf } from "./tenants";
+import { fillFilePublicationsNow, tenantSlugsOf } from "./tenants";
 
 export const fastApiStrategy: AuthStrategy = {
   name: "fastapi-session",
@@ -22,7 +21,7 @@ export const fastApiStrategy: AuthStrategy = {
     const identity = await readFastApiIdentity(headers, getAuthConfig());
     if (!identity) return { user: null };
     lookForDeletedAccounts(payload);
-    fillFilePublicationsOnce(payload);
+    fillFilePublicationsNow(payload);
     // The mirrored account holds everything but the name, which is read each time.
     const { shownName = null, ...account } = identity;
     const role =
@@ -57,6 +56,11 @@ export const fastApiStrategy: AuthStrategy = {
         user = raced.docs[0];
       }
     }
+    // The account is read with its publications filled in, so each has its slug.
+    const held = (user.tenants ?? []).map((row) =>
+      typeof row.tenant === "object" ? row.tenant?.slug : undefined
+    );
+    const wanted: string[] = tenantSlugsOf({ ...identity, id: user.id });
     if (
       user.role !== role ||
       user.email !== identity.email ||
@@ -65,8 +69,7 @@ export const fastApiStrategy: AuthStrategy = {
       JSON.stringify(user.permissionKeys ?? []) !==
         JSON.stringify(identity.permissionKeys) ||
       // An account mirrored before tenants has none yet; the save fills it in.
-      getUserTenantIDs(user as never).length !==
-        tenantSlugsOf({ ...identity, id: user.id }).length
+      held.sort().join() !== wanted.sort().join()
     ) {
       user = await payload.update({
         collection: "users",

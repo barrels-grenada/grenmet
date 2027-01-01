@@ -4,7 +4,12 @@ import { postgresAdapter } from "@payloadcms/db-postgres";
 import { sql } from "@payloadcms/db-postgres/drizzle";
 import { lexicalEditor } from "@payloadcms/richtext-lexical";
 import type { Payload } from "payload";
-import { buildConfig, getPayload, handleEndpoints } from "payload";
+import {
+  buildConfig,
+  createLocalReq,
+  getPayload,
+  handleEndpoints,
+} from "payload";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { DeskUpdates } from "./collections/desk-updates";
 import { Discover } from "./collections/discover";
@@ -23,6 +28,7 @@ import { Homepage } from "./globals/homepage";
 import { WeatherNow } from "./globals/weather-now";
 import { forgetDeletedAccounts } from "./lib/deleted-accounts";
 import { readFastApiIdentity } from "./lib/fastapi-identity";
+import { lockingFormState } from "./lib/form-state";
 import { grenadaToday } from "./lib/grenada-day";
 import { limitLockedDocuments } from "./lib/locked-documents";
 import { findNewsletterItems } from "./lib/newsletter-feed";
@@ -2031,6 +2037,144 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
             ...as(user),
           })
         ).rejects.toThrow();
+    });
+
+    it("checks every part of a lock request", async () => {
+      const draft = await story(writer, "Locked with care");
+      const second = await person("second-editor", [
+        "cms.article.create",
+        "cms.article.edit.all",
+        "cms.article.manage",
+      ]);
+      const holder = (user: User) => ({ relationTo: "users", value: user.id });
+      const record = { relationTo: "signal-stories", value: draft.id };
+      const add = (user: User, data: object) =>
+        payload.create({
+          collection: "payload-locked-documents",
+          data: data as never,
+          ...as(user),
+        });
+      const change = (user: User, id: number, data: object) =>
+        payload.update({
+          collection: "payload-locked-documents",
+          id,
+          data: data as never,
+          ...as(user),
+        });
+      for (const data of [
+        { document: record, globalSlug: "homepage", user: holder(editor) },
+        { document: record, user: holder(editor) },
+        {
+          document: { relationTo: ["signal-stories"], value: draft.id },
+          user: holder(editor),
+        },
+        { globalSlug: "homepage", user: holder(second) },
+        { globalSlug: "no-such-page", user: holder(editor) },
+        { user: holder(editor) },
+      ])
+        await expect(add(editor, data)).rejects.toThrow();
+      await expect(
+        add(writer, { globalSlug: "homepage", user: holder(writer) })
+      ).rejects.toThrow();
+      const page = await add(editor, {
+        globalSlug: "homepage",
+        user: holder(editor),
+      });
+      // A colleague takes it over, as themselves only.
+      await expect(
+        change(second, page.id, { user: holder(author) })
+      ).rejects.toThrow();
+      await expect(
+        change(writer, page.id, { user: holder(writer) })
+      ).rejects.toThrow();
+      await expect(
+        change(second, page.id, { document: record })
+      ).rejects.toThrow();
+      await expect(
+        change(second, page.id, { user: holder(second) })
+      ).resolves.toMatchObject({ id: page.id });
+    });
+
+    it("shows colleagues a lock on their publication's file", async () => {
+      const colleague = await person("desk-colleague", ["cms.article.create"]);
+      const photo = await upload(editor, "colleague-photo");
+      const held = await payload.create({
+        collection: "payload-locked-documents",
+        data: {
+          document: { relationTo: "media", value: photo.id },
+          user: { relationTo: "users", value: editor.id },
+        } as never,
+        ...as(editor),
+      });
+      const seen = async (user: User) =>
+        (
+          await payload.find({
+            collection: "payload-locked-documents",
+            limit: 100,
+            ...as(user),
+          })
+        ).docs.map((doc) => doc.id);
+      expect(await seen(colleague)).toContain(held.id);
+      expect(await seen(writer)).not.toContain(held.id);
+    });
+
+    it("asks for a lock only for a record the person may change", async () => {
+      const draft = await story(writer, "Form state");
+      const build = vi.fn().mockResolvedValue({});
+      const ask = async (user: User, args: object) => {
+        build.mockClear();
+        await lockingFormState(build)({
+          ...args,
+          permissions: { canAccessAdmin: true },
+          req: await createLocalReq(
+            { user: { ...user, collection: "users" } },
+            payload
+          ),
+          returnLockStatus: true,
+        } as never);
+        return build.mock.calls[0]?.[0].returnLockStatus;
+      };
+      const record = { collectionSlug: "signal-stories", id: draft.id };
+      expect(await ask(writer, record)).toBe(true);
+      expect(await ask(editor, record)).toBe(false);
+      expect(await ask(writer, { globalSlug: "homepage" })).toBe(false);
+      expect(await ask(writer, { ...record, globalSlug: "homepage" })).toBe(
+        false
+      );
+      expect(await ask(writer, { collectionSlug: "signal-stories" })).toBe(
+        false
+      );
+      await expect(
+        lockingFormState(build)({ req: {} } as never)
+      ).rejects.toThrow();
+    });
+
+    it("puts an account's publications right at its next sign-in", async () => {
+      const ids = await tenantIds(payload);
+      // A save recomputes them from the keys, so write the wrong one beneath it.
+      await payload.db.updateOne({
+        collection: "users",
+        id: writer.id,
+        data: { tenants: [{ id: randomUUID(), tenant: ids.gms }] },
+      });
+      expect(await slugsOf(writer)).toEqual(["gms"]);
+      vi.mocked(readFastApiIdentity).mockResolvedValue({
+        email: writer.email,
+        fastapiUserId: writer.fastapiUserId,
+        isSuperuser: false,
+        permissionKeys: writer.permissionKeys as string[],
+        username: writer.username,
+      });
+      await handleEndpoints({
+        config,
+        request: new Request("http://localhost:3006/api/users/me", {
+          headers: {
+            cookie: "grenmet_session=valid",
+            origin: "http://localhost:3006",
+          },
+        }),
+      });
+      expect(await slugsOf(writer)).toEqual(["signal"]);
     });
   });
 });

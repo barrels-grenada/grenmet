@@ -8,6 +8,7 @@ import type {
   CollectionBeforeValidateHook,
   Payload,
   PayloadRequest,
+  SanitizedConfig,
   Where,
 } from "payload";
 import type { StaffUser } from "./permissions";
@@ -113,32 +114,52 @@ export const signalTenant: CollectionBeforeValidateHook = async ({
   req,
 }) => data && { ...data, tenant: (await tenantIds(req.payload, req)).signal };
 
+/**
+ * On a post or page the field's own filter picks the publication's files, so the
+ * publication selector must not narrow the picker as well.
+ */
+export function pickerIgnoresSelector(
+  config: SanitizedConfig
+): SanitizedConfig {
+  for (const { slug, admin } of config.collections) {
+    const selected = admin.baseFilter;
+    if (slug !== "media" || !selected) continue;
+    admin.baseFilter = (args) =>
+      editedPublication(args.req.headers.get("referer"))
+        ? null
+        : selected(args);
+  }
+  return config;
+}
+
 /** Gives a file added without a publication to the weather service. */
 export async function fillFilePublications(payload: Payload): Promise<void> {
   const ids = await tenantIds(payload);
-  await payload.update({
+  const { errors } = await payload.update({
     collection: "media",
     data: { tenant: ids.gms },
     overrideAccess: true,
     where: { tenant: { exists: false } },
   });
+  if (errors.length > 0)
+    throw new Error(
+      errors.map(({ id, message }) => `${id}: ${message}`).join("; ")
+    );
 }
 
-const filling = new WeakMap<Payload, Promise<void>>();
+const FILL_EVERY = 60 * 60 * 1000;
+const filledAt = new WeakMap<Payload, number>();
 
-/** Once for each server process, and again later if it failed. */
-export function fillFilePublicationsOnce(payload: Payload): void {
-  if (filling.has(payload)) return;
-  filling.set(
-    payload,
-    fillFilePublications(payload).catch((error: unknown) => {
-      filling.delete(payload);
-      payload.logger?.error({
-        err: error,
-        msg: "Could not fill file publications",
-      });
-    })
-  );
+/** Called on each sign-in check; does the work at most once an hour. */
+export function fillFilePublicationsNow(payload: Payload): void {
+  if (Date.now() - (filledAt.get(payload) ?? 0) < FILL_EVERY) return;
+  filledAt.set(payload, Date.now());
+  fillFilePublications(payload).catch((error: unknown) => {
+    payload.logger?.error({
+      err: error,
+      msg: "Could not fill file publications",
+    });
+  });
 }
 
 /**

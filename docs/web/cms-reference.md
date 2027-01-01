@@ -58,8 +58,9 @@ reads none of it, and signal.barrels.gd still builds from its own files.
 
 A Signal item is always Signal's. A file added from a weather post or page is the
 weather service's, and one added from a Signal item is Signal's; in the media
-library the publication is the one picked. Weather posts and pages take only the
-weather service's files.
+library the publication is the one picked. The picture fields of weather posts
+and pages take only the weather service's files. Pictures placed inside body
+text are not limited this way.
 
 Import those files as drafts (sourced stories and briefs only, safe to repeat), in
 `apps/web/cms`, after the person named has signed in to the CMS once:

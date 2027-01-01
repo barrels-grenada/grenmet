@@ -14,6 +14,7 @@ import {
 } from "@barrelsgd/api-client";
 import type { ActionResult } from "@/lib/actions";
 import { orgRequest, safeId } from "@/lib/api";
+import { onceHeaders } from "@/lib/once";
 import { write } from "@/lib/org-calls";
 import type { ChangeRequest } from "@/lib/requests/inputs";
 import { seenOf } from "@/lib/requests/inputs";
@@ -54,8 +55,12 @@ function operation(id: string, input: ChangeRequest, team: string | null) {
         return requestsAssignRequest({ ...call, body }).unwrap();
       }
       case "note": {
-        const body = { text: input.text };
-        return requestsCreateRequestNote({ ...call, body }).unwrap();
+        const { opened_at, request, text } = input;
+        return requestsCreateRequestNote({
+          ...call,
+          body: { opened_at, text },
+          headers: onceHeaders(request),
+        }).unwrap();
       }
       case "reopen": {
         const body = { reason: input.reason, seen: seenOf(input) };

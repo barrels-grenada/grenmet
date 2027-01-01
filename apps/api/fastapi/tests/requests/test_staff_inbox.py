@@ -3,6 +3,7 @@
 import asyncio
 import json
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -10,8 +11,10 @@ import pytest
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import idempotency
 from src.audit.models import AuditEntry
 from src.notifications.models import Notification, OutboundEmail
+from src.requests import router
 from src.requests.models import RequestSettings, SenderRequest
 from tests.factories import make_user
 from tests.organisations.support import headers_for
@@ -587,6 +590,58 @@ async def test_a_found_item_sent_twice_is_one_item(
     assert again.headers["Idempotency-Replayed"] == "true"
     other = await desk.post("/found-items", headers, {**ITEM, "category": "keys"})
     assert other.status_code == 409
+
+
+async def test_note_retry_records_one_note(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    path = f"/requests/{await desk.request_id()}/notes"
+    headers = {**desk.owner_headers, "Idempotency-Key": str(uuid.uuid4())}
+    body = {"text": "They phoned."}
+    first = await desk.post(path, headers, body)
+    assert first.status_code == 201, first.text
+    again = await desk.post(path, headers, body)
+    assert again.status_code == 201, again.text
+    assert again.headers["Idempotency-Replayed"] == "true"
+    assert [
+        line["text"] for line in again.json()["history"] if line["action"] == "note"
+    ] == [body["text"]]
+    changed = await desk.post(path, headers, {"text": "Call back later."})
+    assert changed.status_code == 409, changed.text
+
+
+@pytest.mark.parametrize("kind", ["note", "found item"])
+async def test_keyed_form_replays_until_it_expires(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    kind: str,
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    path = "/found-items"
+    body = dict(ITEM)
+    if kind == "note":
+        path = f"/requests/{await desk.request_id()}/notes"
+        body = {"text": "They phoned."}
+    opened = datetime(2026, 12, 28, 12, tzinfo=UTC).replace(tzinfo=None)
+    body["opened_at"] = opened.replace(tzinfo=UTC).isoformat()
+    headers = {**desk.owner_headers, "Idempotency-Key": str(uuid.uuid4())}
+    monkeypatch.setattr(router, "utc_now", lambda: opened - timedelta(minutes=2))
+    first = await desk.post(path, headers, body)
+    assert first.status_code == 201, first.text
+
+    expires = opened + idempotency.TTL
+    monkeypatch.setattr(router, "utc_now", lambda: expires - timedelta(seconds=1))
+    replay = await desk.post(path, headers, body)
+    assert replay.status_code == 201, replay.text
+    assert replay.headers["Idempotency-Replayed"] == "true"
+    assert replay.json() == first.json()
+
+    monkeypatch.setattr(router, "utc_now", lambda: expires)
+    expired = await desk.post(path, headers, body)
+    assert expired.status_code == 422, expired.text
+    assert "This form is too old" in expired.json()["detail"]
 
 
 async def test_who_may_assign_also_reads_the_teams(

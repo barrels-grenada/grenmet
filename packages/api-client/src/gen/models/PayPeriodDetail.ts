@@ -14,4 +14,6 @@ export type PayPeriodDetail = {
   allowed_actions: string[];
   prepared_by_caller: boolean;
   overtime_bands_available: boolean;
+  warnings?: string[];
+  warning_version?: string | null;
 };

@@ -199,11 +199,23 @@ export async function changePayPeriodAction(
   if (!isPeriodChange(change)) {
     return refused("Choose what to do.");
   }
+  const workflowInstanceId = formText(data, "workflow_instance_id");
+  if (change === "approve" && !isUuid(workflowInstanceId)) {
+    return refused(MOVED_ON);
+  }
   const unconfirmed = await confirmTyped(opened.token, data);
   if (unconfirmed) {
     return unconfirmed;
   }
-  const outcome = await changePayPeriod(opened.token, opened.periodId, change);
+  const warningVersion = data.has("warnings_checked")
+    ? formText(data, "warning_version")
+    : "";
+  const outcome = await changePayPeriod(
+    opened.token,
+    opened.periodId,
+    change,
+    change === "approve" ? workflowInstanceId : warningVersion
+  );
   if (wantsCode(outcome)) {
     return CONFIRM_AGAIN;
   }
@@ -230,10 +242,15 @@ export async function returnPayPeriodAction(
   if (!opened.ok) {
     return opened.state;
   }
+  const workflowInstanceId = formText(data, "workflow_instance_id");
+  if (!isUuid(workflowInstanceId)) {
+    return refused(MOVED_ON);
+  }
   const outcome = await returnPayPeriod(
     opened.token,
     opened.periodId,
-    comments
+    comments,
+    workflowInstanceId
   );
   return outcome.ok
     ? finish(opened.path, "return")

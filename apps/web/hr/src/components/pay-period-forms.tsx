@@ -36,6 +36,7 @@ export interface PeriodRef {
   orgSlug: string;
   periodId: string;
   sentAt: string;
+  workflowInstanceId?: string;
 }
 
 function PeriodFields({ period }: { period: PeriodRef }) {
@@ -45,6 +46,7 @@ function PeriodFields({ period }: { period: PeriodRef }) {
         org_slug: period.orgSlug,
         period_id: period.periodId,
         sent_at: period.sentAt,
+        workflow_instance_id: period.workflowInstanceId ?? "",
       }}
     />
   );
@@ -214,6 +216,7 @@ export function PeriodChangeForm({
   period,
   quiet = false,
   tick,
+  warningVersion,
 }: {
   change: string;
   /** What the change does. */
@@ -222,6 +225,7 @@ export function PeriodChangeForm({
   period: PeriodRef;
   quiet?: boolean;
   tick?: string;
+  warningVersion?: string | null;
 }) {
   const id = useId();
   const { form, pending, state } = useKeptForm(
@@ -242,6 +246,14 @@ export function PeriodChangeForm({
         <CheckboxField id={`${id}-sure`} name="sure">
           {tick}
         </CheckboxField>
+      ) : null}
+      {warningVersion ? (
+        <>
+          <HiddenFields values={{ warning_version: warningVersion }} />
+          <CheckboxField id={`${id}-warnings`} name="warnings_checked">
+            I reviewed the pay warnings
+          </CheckboxField>
+        </>
       ) : null}
       <ConfirmField state={state} />
       <Button

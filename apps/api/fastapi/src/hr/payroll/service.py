@@ -12,6 +12,7 @@ Logs carry IDs and counts only: no names, quantities or reasons.
 import calendar as calendar_module
 import logging
 import uuid
+from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from datetime import date, timedelta
@@ -27,6 +28,7 @@ from sqlalchemy import (
     insert,
     or_,
     select,
+    true,
     update,
 )
 from sqlalchemy.exc import IntegrityError
@@ -51,10 +53,11 @@ from src.hr.workflow.schemas import WorkflowActionRequest
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
 
-from . import access, deductions, export, gross, overtime, rules
+from . import access, coverage, deductions, export, gross, overtime, rules
 from . import transitions as period_transitions
 from .models import (
     LOCKED_STATUSES,
+    EmployeeBasicPay,
     EmployeePayProfile,
     PayBasis,
     PayCalendar,
@@ -88,7 +91,7 @@ FORTNIGHT_DAYS = 14
 DEFAULT_FREQUENCY = {"gaa": PayFrequency.FORTNIGHTLY}
 #: Periods a year, for annualised calculations in later slices.
 PERIODS_PER_YEAR = {PayFrequency.MONTHLY: 12, PayFrequency.FORTNIGHTLY: 26}
-ATTENDANCE_SOURCE = "attendance"
+ATTENDANCE_SOURCE = coverage.ATTENDANCE_SOURCE
 MANUAL_SOURCE = "manual"
 LOCKED_VALUES = frozenset(status.value for status in LOCKED_STATUSES)
 
@@ -167,8 +170,9 @@ async def create_calendar(
         raise PayrollValidationError(
             "The approving department must belong to this organisation"
         )
-    has_default = await session.scalar(
-        select(PayCalendar.id).where(
+    await access.lock_organisation(session, payload.organisation_id)
+    old_default = await session.scalar(
+        select(PayCalendar).where(
             PayCalendar.organisation_id == payload.organisation_id,
             PayCalendar.is_default.is_(True),
         )
@@ -180,14 +184,9 @@ async def create_calendar(
         raise PayrollValidationError(
             "Give the first day of one fortnightly pay period as the anchor date"
         )
-    is_default = payload.is_default or has_default is None
-    if is_default and has_default is not None:
-        await session.execute(
-            update(PayCalendar)
-            .where(PayCalendar.organisation_id == payload.organisation_id)
-            .values(is_default=False, updated_at=utc_now())
-        )
+    is_default = payload.is_default or old_default is None
     calendar = PayCalendar(
+        id=uuid.uuid4(),
         organisation_id=payload.organisation_id,
         name=payload.name,
         frequency=frequency.value,
@@ -198,6 +197,42 @@ async def create_calendar(
         ),
         created_by_user_id=actor.id,
     )
+    if is_default:
+        people = list(
+            await session.scalars(
+                select(EmploymentRecord.user_id)
+                .outerjoin(
+                    EmployeePayProfile,
+                    EmployeePayProfile.user_id == EmploymentRecord.user_id,
+                )
+                .where(
+                    EmploymentRecord.organisation_id == payload.organisation_id,
+                    EmployeePayProfile.calendar_id.is_(None),
+                )
+            )
+        )
+        if frequency not in gross.WAGE_PERIOD_OK and await session.scalar(
+            select(EmployeeBasicPay.id)
+            .where(
+                EmployeeBasicPay.organisation_id == payload.organisation_id,
+                EmployeeBasicPay.user_id.in_(people),
+                EmployeeBasicPay.pay_basis == PayBasis.HOURLY,
+                or_(
+                    EmployeeBasicPay.effective_to.is_(None),
+                    EmployeeBasicPay.effective_to >= local_today(),
+                ),
+            )
+            .limit(1)
+        ):
+            raise PayrollConflictError(
+                "Choose a fortnightly default calendar, or assign hourly-paid staff to their own calendars first."
+            )
+        if old_default is not None:
+            for user_id in people:
+                await coverage.refuse_move(session, user_id, old_default, calendar)
+            old_default.is_default = False
+            old_default.updated_at = utc_now()
+            await session.flush()
     session.add(calendar)
     try:
         await session.commit()
@@ -317,6 +352,7 @@ async def update_profile(
     )
     if user_id == actor.id:
         raise AppException("You cannot change your own pay profile", 403)
+    await access.lock_organisation(session, organisation_id)
     existing = await session.get(EmployeePayProfile, user_id)
     # A preparer who cannot see the reason cannot clear it by omitting it: an
     # empty value keeps the stored reason. Those who can see it replace it.
@@ -331,10 +367,18 @@ async def update_profile(
     )
     if employment is None:
         raise NotFoundError("Employee not found in this organisation")
+    default = await session.scalar(
+        select(PayCalendar).where(
+            PayCalendar.organisation_id == organisation_id,
+            PayCalendar.is_default.is_(True),
+        )
+    )
+    calendar = default
     if payload.calendar_id is not None:
         calendar = await session.get(PayCalendar, payload.calendar_id)
         if calendar is None or calendar.organisation_id != organisation_id:
             raise PayrollValidationError("Pay calendar not found in this organisation")
+    if calendar is not None:
         # Only a reason supplied in this request satisfies the rule; a stored
         # reason is kept on save but never counts as this change's justification.
         if (
@@ -347,6 +391,13 @@ async def update_profile(
                 "Hourly-paid staff must be paid at least fortnightly; choose a "
                 "fortnightly calendar or give an override reason"
             )
+        old = (
+            await session.get(PayCalendar, existing.calendar_id)
+            if existing and existing.calendar_id is not None
+            else default
+        )
+        if old is not None and old.organisation_id == organisation_id:
+            await coverage.refuse_move(session, user_id, old, calendar)
     profile = existing
     if profile is None:
         profile = EmployeePayProfile(user_id=user_id, organisation_id=organisation_id)
@@ -402,6 +453,7 @@ async def update_department_setting(
     await access.require_organisation_wide(
         session, actor, department.organisation_id, access.PREPARE
     )
+    await access.lock_organisation(session, department.organisation_id)
     setting = await session.get(PayrollDepartmentSetting, department_id)
     if setting is None:
         setting = PayrollDepartmentSetting(
@@ -432,6 +484,7 @@ async def create_period(
     await access.require_organisation_wide(
         session, actor, calendar.organisation_id, access.PREPARE
     )
+    await access.lock_organisation(session, calendar.organisation_id)
     start = payload.start_date
     if calendar.frequency == PayFrequency.FORTNIGHTLY:
         assert calendar.anchor_date is not None
@@ -552,7 +605,12 @@ async def allowed_actions(
     actions: list[str] = []
     if prepare and status == PayPeriodStatus.OPEN:
         actions += ["compute", "add_line", "submit"]
-    if approve and not own and status == PayPeriodStatus.IN_REVIEW:
+    if (
+        approve
+        and not own
+        and status == PayPeriodStatus.IN_REVIEW
+        and not await access.period_conflict(session, actor, period)
+    ):
         actions += ["approve", "return"]
     if exporter and status in LOCKED_VALUES:
         actions.append("export")
@@ -600,6 +658,10 @@ async def period_detail(
         )
     ).one()
     view = await period_view(session, period)
+    actions = await allowed_actions(session, actor, period)
+    warnings = (
+        await coverage.warnings_for(session, period) if "submit" in actions else []
+    )
     return {
         "view": view,
         "totals": [
@@ -617,7 +679,9 @@ async def period_detail(
         ],
         "employee_count": counts[0] or 0,
         "line_count": counts[1] or 0,
-        "allowed_actions": await allowed_actions(session, actor, period),
+        "allowed_actions": actions,
+        "warnings": warnings,
+        "warning_version": coverage.warning_version(warnings),
         "prepared_by_caller": period.submitted_by_user_id == actor.id,
     }
 
@@ -714,6 +778,7 @@ class LineSpec:
     work_date: date
     adjusts_period_id: uuid.UUID | None = None
     source_type: str = ATTENDANCE_SOURCE
+    salary_days: list[date] | None = None
 
 
 async def _runs(session: AsyncSession, period: PayPeriod) -> dict[str, PayRun]:
@@ -757,6 +822,8 @@ async def approved_shifts(
     session: AsyncSession,
     calendar: PayCalendar,
     ranges: Iterable[tuple[date, date]],
+    *,
+    users: set[uuid.UUID] | None = None,
 ) -> list[rules.ShiftFacts]:
     """Approved, completed attendance whose roster date falls in any range.
 
@@ -820,6 +887,7 @@ async def approved_shifts(
                 Department.organisation_id == org,
                 EmploymentRecord.organisation_id == org,
                 AttendanceRecord.departed_at.is_not(None),
+                AttendanceRecord.user_id.in_(users) if users is not None else true(),
                 in_calendar,
                 or_(
                     *(
@@ -973,6 +1041,7 @@ async def _sync_run(
                     "source_revision": spec.source_revision,
                     "source_key": key,
                     "work_date": spec.work_date,
+                    "salary_days": spec.salary_days,
                     "adjusts_period_id": spec.adjusts_period_id,
                     "created_by_user_id": actor_id,
                     "created_at": utc_now(),
@@ -983,6 +1052,8 @@ async def _sync_run(
             or line.source_revision != spec.source_revision
             or line.department_id != spec.department_id
             or line.adjusts_period_id != spec.adjusts_period_id
+            or line.work_date != spec.work_date
+            or line.salary_days != spec.salary_days
         ):
             await session.execute(
                 update(PayLine)
@@ -992,6 +1063,8 @@ async def _sync_run(
                     source_revision=spec.source_revision,
                     department_id=spec.department_id,
                     adjusts_period_id=spec.adjusts_period_id,
+                    work_date=spec.work_date,
+                    salary_days=spec.salary_days,
                 )
             )
             changes += 1
@@ -1040,6 +1113,38 @@ async def _adjustments(
     shifts = await approved_shifts(
         session, calendar, ((start, end) for _, start, end in locked)
     )
+    foreign = (
+        await session.execute(
+            select(
+                PayLine.source_id,
+                PayLine.user_id,
+                PayPeriod.start_date,
+                PayPeriod.end_date,
+            )
+            .join(PayPeriod, PayPeriod.id == PayLine.period_id)
+            .where(
+                PayPeriod.organisation_id == period.organisation_id,
+                PayPeriod.calendar_id != calendar.id,
+                PayPeriod.status.in_(LOCKED_VALUES),
+                PayPeriod.start_date < period.start_date,
+            )
+        )
+    ).all()
+    foreign_sources = {source for source, _, _, _ in foreign}
+    foreign_ranges: dict[uuid.UUID, set[tuple[date, date]]] = defaultdict(set)
+    for _, user, start, end in foreign:
+        foreign_ranges[user].add((start, end))
+
+    def belongs_elsewhere(source: uuid.UUID, user: uuid.UUID, day: date) -> bool:
+        return source in foreign_sources or any(
+            start <= day <= end for start, end in foreign_ranges[user]
+        )
+
+    shifts = [
+        shift
+        for shift in shifts
+        if not belongs_elsewhere(shift.attendance_id, shift.user_id, shift.work_date)
+    ]
     now = await shift_quantities(session, calendar.organisation_id, items, shifts)
     recorded_rows = (
         await session.execute(
@@ -1054,6 +1159,7 @@ async def _adjustments(
             .join(PayPeriod, PayPeriod.id == PayLine.period_id)
             .where(
                 PayPeriod.calendar_id == calendar.id,
+                PayPeriod.status.in_(LOCKED_VALUES),
                 PayLine.period_id != period.id,
                 PayLine.source_type == ATTENDANCE_SOURCE,
                 PayLine.work_date < period.start_date,
@@ -1071,7 +1177,12 @@ async def _adjustments(
         tuple[uuid.UUID, uuid.UUID], tuple[uuid.UUID, str, date, Decimal]
     ] = {}
     for source_id, item_id, user_id, department_id, work_date, total in recorded_rows:
-        if source_id is None or work_date is None or owner(work_date) is None:
+        if (
+            source_id is None
+            or work_date is None
+            or owner(work_date) is None
+            or belongs_elsewhere(source_id, user_id, work_date)
+        ):
             continue
         key = (source_id, item_id)
         previous = recorded.get(key)
@@ -1156,6 +1267,19 @@ async def _compute(session: AsyncSession, period: PayPeriod, actor: User) -> int
     shifts = await approved_shifts(
         session, calendar, [(period.start_date, period.end_date)]
     )
+    settled = set(
+        await session.scalars(
+            select(PayLine.source_id)
+            .join(PayPeriod, PayPeriod.id == PayLine.period_id)
+            .where(
+                PayPeriod.organisation_id == period.organisation_id,
+                PayPeriod.status.in_(LOCKED_VALUES),
+                PayLine.source_type == ATTENDANCE_SOURCE,
+                PayLine.source_id.in_([shift.attendance_id for shift in shifts]),
+            )
+        )
+    )
+    shifts = [shift for shift in shifts if shift.attendance_id not in settled]
     regular = [
         LineSpec(
             user_id=shift.user_id,
@@ -1182,6 +1306,7 @@ async def _compute(session: AsyncSession, period: PayPeriod, actor: User) -> int
             source_revision=0,
             work_date=row.work_date,
             source_type=gross.BASIC_SOURCE,
+            salary_days=row.salary_days,
         )
         for row in await gross.basic_salary_rows(session, period, calendar)
     ]
@@ -1204,16 +1329,24 @@ async def _compute(session: AsyncSession, period: PayPeriod, actor: User) -> int
     changes += await gross.price_period(session, period)
     changes += await deductions.compute(session, period)
     period.computed_at = period.updated_at = utc_now()
-    if changes:
-        await audit_service.record_change(
+    if changes or not await access.has_computed(session, actor, period):
+        audit_service.stage_entry(
             session,
             entity_type=ENTITY_TYPE,
             entity_id=str(period.id),
             record_type="pay_period_computation",
             record_id=str(period.id),
             action="compute",
-            changes={"changed_lines": (None, changes)},
+            changes=[
+                {
+                    "field": "changed_lines",
+                    "old": None,
+                    "new": changes,
+                    "sensitive": False,
+                }
+            ],
             organisation_id=period.organisation_id,
+            actor_user_id=actor.id,
         )
     logger.info(
         "Pay period computed",
@@ -1358,7 +1491,13 @@ async def delete_manual_line(
 # ── Review, lock, export ───────────────────────────────────────────────────────
 
 
-async def submit(session: AsyncSession, actor: User, period_id: uuid.UUID) -> PayPeriod:
+async def submit(
+    session: AsyncSession,
+    actor: User,
+    period_id: uuid.UUID,
+    *,
+    warning_version: str | None,
+) -> PayPeriod:
     period = await access.lock_period(session, actor, period_id, access.PREPARE)
     if period.status != PayPeriodStatus.OPEN:
         raise PayrollConflictError("Only an open period can be submitted for approval")
@@ -1366,6 +1505,24 @@ async def submit(session: AsyncSession, actor: User, period_id: uuid.UUID) -> Pa
     assert calendar is not None
     # What the approver sees is what approved attendance yields at submission.
     await _compute(session, period, actor)
+    await coverage.refuse_conflicting_review(session, period)
+    await deductions.require_statutory(session, period)
+    warnings = await coverage.warnings_for(session, period)
+    if warnings and coverage.warning_version(warnings) != warning_version:
+        raise PayrollConflictError(
+            "Work out the period again, then review and acknowledge the current pay warnings before submitting."
+        )
+    if warnings:
+        await audit_service.record_change(
+            session,
+            entity_type=ENTITY_TYPE,
+            entity_id=str(period.id),
+            record_type="pay_period_warnings",
+            record_id=str(period.id),
+            action="acknowledge",
+            changes={"warning_count": (None, len(warnings))},
+            organisation_id=period.organisation_id,
+        )
     instance_id = await workflow_service.start_workflow_for_entity(
         session=session,
         current_user=actor,
@@ -1397,6 +1554,7 @@ async def _review(
     action: WorkflowAction,
     comments: str | None,
     token: str | None,
+    workflow_instance_id: uuid.UUID | None,
 ) -> PayPeriod:
     period = await access.lock_period(session, actor, period_id, access.APPROVE)
     if token is not None:
@@ -1406,8 +1564,14 @@ async def _review(
         or period.workflow_instance_id is None
     ):
         raise PayrollConflictError("This period is not awaiting approval")
+    if workflow_instance_id not in (None, period.workflow_instance_id):
+        raise PayrollConflictError(
+            "This pay period has been submitted again. Reload it and review the new version."
+        )
     if reason := await access.period_conflict(session, actor, period):
         raise AppException(reason, 403)
+    if action == WorkflowAction.APPROVE:
+        await coverage.refuse_conflicting_review(session, period)
     await workflow_service.apply_workflow_action(
         session=session,
         current_user=actor,
@@ -1436,17 +1600,35 @@ async def approve(
     *,
     comments: str | None,
     token: str,
+    workflow_instance_id: uuid.UUID | None,
 ) -> PayPeriod:
     return await _review(
-        session, actor, period_id, WorkflowAction.APPROVE, comments, token
+        session,
+        actor,
+        period_id,
+        WorkflowAction.APPROVE,
+        comments,
+        token,
+        workflow_instance_id,
     )
 
 
 async def return_for_changes(
-    session: AsyncSession, actor: User, period_id: uuid.UUID, *, comments: str
+    session: AsyncSession,
+    actor: User,
+    period_id: uuid.UUID,
+    *,
+    comments: str,
+    workflow_instance_id: uuid.UUID | None,
 ) -> PayPeriod:
     return await _review(
-        session, actor, period_id, WorkflowAction.RETURN, comments, None
+        session,
+        actor,
+        period_id,
+        WorkflowAction.RETURN,
+        comments,
+        None,
+        workflow_instance_id,
     )
 
 

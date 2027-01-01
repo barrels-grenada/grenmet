@@ -27,7 +27,7 @@ type HrApprovePayPeriodResponses = {
 
 /**
  * `POST /api/v1/hr/payroll/periods/{period_id}/approval`
- * @description Needs organisation-wide hr.payroll.approve, a session verified with two-step verification, and the approval stage; never someone who submitted the period, added lines to it, has their own pay in it, or changed a pay profile or shift-worker default it relies on. The final approval locks the period.
+ * @description Approves the named submission. Needs organisation-wide hr.payroll.approve and two-step verification. Anyone who prepared or has a conflict with the period cannot approve it. The final approval locks the period.
  * @summary Approve a pay period
  */
 export function hrApprovePayPeriod<ThrowOnError extends boolean = true>(

@@ -12,9 +12,10 @@ reported as not found, never as forbidden.
 import logging
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.audit.models import AuditEntry
 from src.auth import privileged_mfa
 from src.auth.models import RoleAssignmentScope, User
 from src.exceptions import AppException, NotFoundError
@@ -135,6 +136,17 @@ async def load_period(
     return period, await require_visible(session, actor, period.organisation_id)
 
 
+async def lock_organisation(session: AsyncSession, organisation_id: str) -> None:
+    """Keep payroll writes in order within one organisation."""
+    await session.execute(
+        select(
+            func.pg_advisory_xact_lock(
+                func.hashtextextended(f"payroll:{organisation_id}", 0)
+            )
+        )
+    )
+
+
 async def lock_period(
     session: AsyncSession, actor: User, period_id: uuid.UUID, key: str
 ) -> PayPeriod:
@@ -149,6 +161,7 @@ async def lock_period(
     sent_by = period.submitted_by_user_id
     await grants.hold_accounts(session, actor.id, sent_by or actor.id)
     await grants.refuse_deleted_account(session, actor.id)
+    await lock_organisation(session, period.organisation_id)
     await session.refresh(period, with_for_update=True)
     if period.submitted_by_user_id != sent_by:
         # Sent again while this waited: the account of the new sender is not held.
@@ -247,6 +260,17 @@ async def period_conflict(
     ):
         return "Someone who prepared or added lines to this period cannot approve or return it"
     if await session.scalar(
+        select(AuditEntry.id)
+        .where(
+            AuditEntry.entity_type == "pay_period",
+            AuditEntry.entity_id == str(period.id),
+            AuditEntry.actor_user_id == actor.id,
+            AuditEntry.record_type.in_(("pay_period_computation", "pay_line")),
+        )
+        .limit(1)
+    ):
+        return "You worked out or changed lines in this period, so you cannot approve or return it"
+    if await session.scalar(
         select(PayLine.id)
         .where(PayLine.period_id == period.id, PayLine.user_id == actor.id)
         .limit(1)
@@ -274,3 +298,18 @@ async def period_conflict(
             "so you cannot approve or return it"
         )
     return None
+
+
+async def has_computed(session: AsyncSession, actor: User, period: PayPeriod) -> bool:
+    return bool(
+        await session.scalar(
+            select(AuditEntry.id)
+            .where(
+                AuditEntry.entity_type == "pay_period",
+                AuditEntry.entity_id == str(period.id),
+                AuditEntry.record_type == "pay_period_computation",
+                AuditEntry.actor_user_id == actor.id,
+            )
+            .limit(1)
+        )
+    )

@@ -130,7 +130,11 @@ async def test_separation_of_duty_and_hidden_reasons(
     )
     assert submitted.status_code == 200, submitted.text
     refused = await async_client.post(
-        f"{API}/periods/{period_id}/approval", headers=helper, json={}
+        f"{API}/periods/{period_id}/approval",
+        headers=helper,
+        json={
+            "workflow_instance_id": submitted.json()["period"]["workflow_instance_id"]
+        },
     )
     assert refused.status_code == 403
     assert "added lines" in refused.json()["detail"]
@@ -223,10 +227,15 @@ async def test_own_pay_and_changed_profiles_bar_approval(
         f"{API}/periods/{period_id}/submission", headers=preparer
     )
     assert submitted.status_code == 200, submitted.text
+    decision = {
+        "workflow_instance_id": submitted.json()["period"]["workflow_instance_id"]
+    }
     for who, text in ((own, "your own pay"), (changer, "changed a pay profile")):
         for path, body in (("approval", {}), ("return", {"comments": "No thanks"})):
             refused = await async_client.post(
-                f"{API}/periods/{period_id}/{path}", headers=who, json=body
+                f"{API}/periods/{period_id}/{path}",
+                headers=who,
+                json={**decision, **body},
             )
             assert refused.status_code == 403, (text, path, refused.text)
             assert text in refused.json()["detail"]
@@ -234,9 +243,103 @@ async def test_own_pay_and_changed_profiles_bar_approval(
         db_async, await make_user(db_async, superuser=True), mfa=True
     )
     approved = await async_client.post(
-        f"{API}/periods/{period_id}/approval", headers=clean, json={}
+        f"{API}/periods/{period_id}/approval", headers=clean, json=decision
     )
     assert approved.status_code == 200, approved.text
+
+
+@pytest.mark.usefixtures("totp_keys")
+async def test_review_decisions_name_the_submission_the_reviewer_saw(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    _, _, accounts = await departments(db_async)
+    await approval_setup(db_async, accounts.id)
+    preparer = await headers_for(db_async, await make_user(db_async, superuser=True))
+    reviewer = await headers_for(
+        db_async, await make_user(db_async, superuser=True), mfa=True
+    )
+    _, period = await calendar_and_period(
+        async_client, preparer, accounts.id, SEPTEMBER
+    )
+    path = f"{API}/periods/{period}"
+    first = await async_client.post(f"{path}/submission", headers=preparer)
+    assert first.status_code == 200, first.text
+    old = first.json()["period"]["workflow_instance_id"]
+    returned = await async_client.post(
+        f"{path}/return",
+        headers=reviewer,
+        # An older page does not name the submission.
+        json={"comments": "Check the period again"},
+    )
+    assert returned.status_code == 200, returned.text
+    second = await async_client.post(f"{path}/submission", headers=preparer)
+    assert second.status_code == 200, second.text
+    current = second.json()["period"]["workflow_instance_id"]
+    assert current != old
+    for action, details in (("approval", {}), ("return", {"comments": "Please check"})):
+        refused = await async_client.post(
+            f"{path}/{action}",
+            headers=reviewer,
+            json={**details, "workflow_instance_id": old},
+        )
+        assert refused.status_code == 409, refused.text
+        assert "submitted again" in refused.text
+    approved = await async_client.post(
+        f"{path}/approval", headers=reviewer, json={"workflow_instance_id": current}
+    )
+    assert approved.status_code == 200, approved.text
+
+
+@pytest.mark.usefixtures("totp_keys")
+@pytest.mark.parametrize("action", ["compute", "remove"])
+async def test_a_preparer_cannot_approve_after_computing_or_removing_a_line(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, action: str
+) -> None:
+    ops, _, accounts = await departments(db_async)
+    await approval_setup(db_async, accounts.id)
+    employee = await employee_in(db_async, ops)
+    preparer = await headers_for(db_async, await make_user(db_async, superuser=True))
+    helper = await headers_for(
+        db_async, await make_user(db_async, superuser=True), mfa=True
+    )
+    _, period = await calendar_and_period(
+        async_client, preparer, accounts.id, SEPTEMBER
+    )
+    path = f"{API}/periods/{period}"
+    if action == "compute":
+        computed = await async_client.post(f"{path}/computation", headers=helper)
+        assert computed.status_code == 200, computed.text
+    else:
+        items = (
+            await async_client.get(f"{API}/items?organisation_id=gaa", headers=preparer)
+        ).json()
+        call_out = next(item for item in items["data"] if item["code"] == "CALL_OUT")
+        line = await async_client.post(
+            f"{path}/lines",
+            headers=preparer,
+            json={
+                "user_id": str(employee.id),
+                "pay_item_id": call_out["id"],
+                "quantity": "1",
+                "reason": "Approved call-out",
+            },
+        )
+        assert line.status_code == 201, line.text
+        removed = await async_client.delete(
+            f"{path}/lines/{line.json()['id']}", headers=helper
+        )
+        assert removed.status_code == 204, removed.text
+    submitted = await async_client.post(f"{path}/submission", headers=preparer)
+    assert submitted.status_code == 200, submitted.text
+    refused = await async_client.post(
+        f"{path}/approval",
+        headers=helper,
+        json={
+            "workflow_instance_id": submitted.json()["period"]["workflow_instance_id"]
+        },
+    )
+    assert refused.status_code == 403, refused.text
+    assert "worked out or changed lines" in refused.text
 
 
 async def test_recompute_stops_when_manual_bands_would_count_twice(

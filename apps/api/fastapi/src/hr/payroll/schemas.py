@@ -139,6 +139,8 @@ class PayPeriodDetail(BaseModel):
     #: The caller prepared this period, so they cannot approve or return it.
     prepared_by_caller: bool
     overtime_bands_available: bool
+    warnings: list[str] = Field(default_factory=list)
+    warning_version: str | None = None
 
 
 class PayLinePublic(BaseModel):
@@ -189,13 +191,23 @@ class PayLineManualCreate(BaseModel):
 
 
 class PayPeriodReview(BaseModel):
+    #: The submission the reviewer saw; an older page does not send it.
+    workflow_instance_id: uuid.UUID | None = None
     comments: (
         Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] | None
     ) = None
 
 
 class PayPeriodReturn(BaseModel):
+    #: The submission the reviewer saw; an older page does not send it.
+    workflow_instance_id: uuid.UUID | None = None
     comments: Reason
+
+
+class PayPeriodSubmission(BaseModel):
+    warning_version: (
+        Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")] | None
+    ) = None
 
 
 class EmployeePayProfilePublic(BaseModel):

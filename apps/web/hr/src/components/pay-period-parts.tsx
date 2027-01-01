@@ -178,14 +178,24 @@ export function PeriodActions({
           </PeriodChangeForm>
         ) : null}
         {allowed.has("submit") ? (
-          <PeriodChangeForm
-            change="submit"
-            label="Send for approval"
-            period={period}
-          >
-            The hours are worked out once more and then held. You cannot approve
-            a period that you sent.
-          </PeriodChangeForm>
+          <div className="space-y-2">
+            {detail.warnings?.length ? (
+              <ul aria-label="Pay warnings" className="list-disc pl-5 text-sm">
+                {detail.warnings.map((warning) => (
+                  <li key={warning}>{warning}</li>
+                ))}
+              </ul>
+            ) : null}
+            <PeriodChangeForm
+              change="submit"
+              label="Send for approval"
+              period={period}
+              warningVersion={detail.warning_version}
+            >
+              The hours are worked out once more and then held. You cannot
+              approve a period that you worked on.
+            </PeriodChangeForm>
+          </div>
         ) : null}
         {allowed.has("approve") ? (
           <PeriodChangeForm

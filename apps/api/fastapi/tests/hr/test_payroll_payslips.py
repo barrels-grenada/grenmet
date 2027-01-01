@@ -7,6 +7,7 @@ import csv
 import io
 import uuid
 from collections.abc import Callable
+from datetime import date
 from decimal import Decimal
 
 import httpx
@@ -20,9 +21,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.config import auth_settings
 from src.auth.models import User
 from src.database import async_session_factory
+from src.hr.models import Department, EmploymentRecord
 from src.hr.payroll import config, export, payslips
 from tests.factories import assign_role, make_role_with_permission, make_user
-from tests.hr.payroll_setup import API, headers_for
+from tests.hr.payroll_setup import API, headers_for, worked_shift
 from tests.hr.test_payroll_deductions import _confirm, _fortnight_with_pay
 
 
@@ -34,10 +36,25 @@ def totp_keys(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 async def _ready_period(
-    client: httpx.AsyncClient, db: AsyncSession
+    client: httpx.AsyncClient, db: AsyncSession, *, with_normal_hours: bool = False
 ) -> tuple[dict[str, str], str, User, dict[str, str]]:
     """Everything up to, but not including, the issue approval."""
     headers, period_id, _, employee, nis_id = await _fortnight_with_pay(client, db)
+    if with_normal_hours:
+        employment = await db.scalar(
+            select(EmploymentRecord).where(EmploymentRecord.user_id == employee.id)
+        )
+        assert employment is not None
+        department = await db.get(Department, employment.department_id)
+        assert department is not None
+        await worked_shift(
+            db,
+            employee,
+            department,
+            day=date(2026, 9, 14),
+            arrive="2026-09-14T08:00:00-04:00",
+            depart="2026-09-14T16:00:00-04:00",
+        )
     confirmer = await headers_for(db, await make_user(db, superuser=True), mfa=True)
     tables = (
         await client.get(f"{API}/statutory-tables?organisation_id=gaa", headers=headers)
@@ -45,10 +62,17 @@ async def _ready_period(
     await _confirm(client, confirmer, "social-insurance", nis_id)
     await _confirm(client, confirmer, "tax", tables["tax_tables"][0]["id"])
     await client.post(f"{API}/periods/{period_id}/computation", headers=headers)
-    await client.post(f"{API}/periods/{period_id}/submission", headers=headers)
+    submitted = await client.post(
+        f"{API}/periods/{period_id}/submission", headers=headers
+    )
+    assert submitted.status_code == 200, submitted.text
     approver = await headers_for(db, await make_user(db, superuser=True), mfa=True)
     approved = await client.post(
-        f"{API}/periods/{period_id}/approval", headers=approver, json={}
+        f"{API}/periods/{period_id}/approval",
+        headers=approver,
+        json={
+            "workflow_instance_id": submitted.json()["period"]["workflow_instance_id"]
+        },
     )
     assert approved.status_code == 200, approved.text
     issuer = await headers_for(db, await make_user(db, superuser=True), mfa=True)
@@ -64,6 +88,26 @@ async def _issued_period(
     )
     assert issued.status_code == 200, issued.text
     return headers, period_id, employee
+
+
+@pytest.mark.usefixtures("totp_keys")
+async def test_salary_covers_normal_hours_when_issuing(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    headers, period, _, issuer = await _ready_period(
+        async_client, db_async, with_normal_hours=True
+    )
+    summary = await async_client.get(
+        f"{API}/periods/{period}/pay-summary", headers=headers
+    )
+    assert summary.status_code == 200, summary.text
+    [employee] = summary.json()["employees"]
+    assert employee["unpriced_line_count"] == 0
+    assert employee["gross_minor"] == 240_000
+    issued = await async_client.post(
+        f"{API}/periods/{period}/issue-approval", headers=issuer
+    )
+    assert issued.status_code == 200, issued.text
 
 
 @pytest.mark.usefixtures("totp_keys")

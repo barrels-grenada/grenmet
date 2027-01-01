@@ -28,9 +28,11 @@ from src.hr.models import EmploymentRecord
 from src.utils.datetime import utc_now
 
 from . import access, statutory, transitions
+from . import gross as gross_pay
 from .models import (
     LOCKED_STATUSES,
     DeductionCategory,
+    DeductionKind,
     DeductionType,
     EmployeeDeduction,
     PayCalendar,
@@ -58,6 +60,13 @@ logger = logging.getLogger(__name__)
 STATUTORY = frozenset(
     {DeductionCategory.INCOME_TAX.value, DeductionCategory.SOCIAL_INSURANCE.value}
 )
+TABLE_BY_CATEGORY: dict[
+    str, type[TaxTable] | type[SocialInsuranceScheme] | type[DeductionType]
+] = {
+    DeductionCategory.INCOME_TAX.value: TaxTable,
+    DeductionCategory.SOCIAL_INSURANCE.value: SocialInsuranceScheme,
+    DeductionCategory.OTHER.value: DeductionType,
+}
 LOCKED_VALUES = frozenset(status.value for status in LOCKED_STATUSES)
 
 
@@ -118,7 +127,7 @@ async def compute(session: AsyncSession, period: PayPeriod) -> int:
         ).all()
     )
     existing = {
-        (line.user_id, line.code): line
+        (line.user_id, line.category, line.deduction_code): line
         for line in (
             await session.execute(
                 select(PayDeductionLine).where(PayDeductionLine.period_id == period.id)
@@ -248,15 +257,24 @@ async def _sync(
     session: AsyncSession,
     period: PayPeriod,
     specs: list[DeductionSpec],
-    existing: dict[tuple[uuid.UUID, str], PayDeductionLine],
+    existing: dict[tuple[uuid.UUID, str, str], PayDeductionLine],
 ) -> int:
-    wanted = {(spec.user_id, spec.code): spec for spec in specs}
+    wanted = {(spec.user_id, spec.category, spec.code): spec for spec in specs}
+    if len(wanted) != len(specs):
+        raise AppException(
+            "Overlapping deductions need to be corrected before pay can be calculated",
+            409,
+        )
     stale = [line.id for key, line in existing.items() if key not in wanted]
     changed = len(stale)
     if stale:
         await session.execute(
             delete(PayDeductionLine).where(PayDeductionLine.id.in_(stale))
         )
+    occupied = {
+        (line.user_id, line.code) for key, line in existing.items() if key in wanted
+    }
+    requested = {(spec.user_id, spec.code) for spec in specs}
     inserts = []
     for key, spec in wanted.items():
         values = {
@@ -270,12 +288,21 @@ async def _sync(
         }
         line = existing.get(key)
         if line is None:
+            stored = spec.code
+            if (spec.user_id, stored) in occupied:
+                while (spec.user_id, stored) in occupied or (
+                    spec.user_id,
+                    stored,
+                ) in requested:
+                    stored = uuid.uuid4().hex
+            occupied.add((spec.user_id, stored))
             inserts.append(
                 {
                     "id": uuid.uuid4(),
                     "period_id": period.id,
                     "user_id": spec.user_id,
-                    "code": spec.code,
+                    "code": stored,
+                    "display_code": spec.code if stored != spec.code else None,
                     "created_at": utc_now(),
                     **values,
                 }
@@ -297,18 +324,63 @@ async def _sync(
 
 
 async def provisional_codes(
-    session: AsyncSession, lines: list[PayDeductionLine]
+    session: AsyncSession, lines: list[PayDeductionLine], *, live: bool = True
 ) -> list[str]:
-    """Statutory tables that were PROVISIONAL when the period was computed.
-
-    The rule state is snapshotted onto each deduction line, so confirming or
-    reopening a table later never rewrites a computed period's history:
-    confirm the table, then recompute while the period is open.
-    """
-    del session
+    """Tables that still need confirmation or a snapshot refresh."""
+    states = await _table_states(session, lines) if live else {}
     return sorted(
-        {d.code for d in lines if d.source_rule_state == TableState.PROVISIONAL}
+        {
+            d.deduction_code
+            for d in lines
+            if d.source_rule_state == TableState.PROVISIONAL
+            or (
+                live
+                and states.get((d.category, d.source_id), TableState.PROVISIONAL)
+                == TableState.PROVISIONAL
+            )
+        }
     )
+
+
+async def _table_states(
+    session: AsyncSession, lines: list[PayDeductionLine]
+) -> dict[tuple[str, uuid.UUID], str]:
+    states: dict[tuple[str, uuid.UUID], str] = {}
+    for category, model in TABLE_BY_CATEGORY.items():
+        ids = {line.source_id for line in lines if line.category == category}
+        if ids:
+            rows = await session.execute(
+                select(model.id, model.rule_state).where(model.id.in_(ids))
+            )
+            states.update({(category, row_id): state for row_id, state in rows})
+    return states
+
+
+async def require_statutory(
+    session: AsyncSession, period: PayPeriod, *, issuing: bool = False
+) -> None:
+    priced = set(
+        await session.scalars(
+            select(PayLine.user_id)
+            .where(PayLine.period_id == period.id, PayLine.amount_minor.is_not(None))
+            .distinct()
+        )
+    )
+    covered: dict[uuid.UUID, set[str]] = defaultdict(set)
+    rows = await session.execute(
+        select(PayDeductionLine.user_id, PayDeductionLine.category).where(
+            PayDeductionLine.period_id == period.id,
+            PayDeductionLine.category.in_(STATUTORY),
+        )
+    )
+    for user_id, category in rows:
+        covered[user_id].add(category)
+    if (issuing and not priced) or any(covered[user] != STATUTORY for user in priced):
+        raise AppException(
+            "Income tax and social insurance must be calculated for everyone with priced pay. "
+            "Check that both tables cover the last day of this period.",
+            409,
+        )
 
 
 async def pay_summary(
@@ -327,12 +399,13 @@ async def pay_summary(
 async def summary_for(
     session: AsyncSession, period: PayPeriod, name_of: Any
 ) -> dict[str, Any]:
+    unpriced_ids = await gross_pay.unpriced_lines(session, period)
     gross_rows = (
         await session.execute(
             select(
                 PayLine.user_id,
                 func.coalesce(func.sum(PayLine.amount_minor), 0),
-                func.count(PayLine.id) - func.count(PayLine.amount_minor),
+                func.count(PayLine.id).filter(PayLine.id.in_(unpriced_ids)),
             )
             .where(PayLine.period_id == period.id)
             .group_by(PayLine.user_id)
@@ -364,7 +437,7 @@ async def summary_for(
                 "deductions": [
                     {
                         "category": d.category,
-                        "code": d.code,
+                        "code": d.deduction_code,
                         "name": d.name,
                         "base_minor": d.base_minor,
                         "employee_minor": d.employee_minor,
@@ -381,7 +454,9 @@ async def summary_for(
                 "shortfall_minor": max(0, -net),
             }
         )
-    blocking = await provisional_codes(session, lines)
+    blocking = await provisional_codes(
+        session, lines, live=period.issue_approved_at is None
+    )
     return {
         "period_id": period.id,
         "currency": "XCD",
@@ -435,15 +510,8 @@ async def approve_for_issue(
             "below zero. Correct the deductions first.",
             409,
         )
-    if not {d.category for d in lines} >= STATUTORY:
-        raise AppException(
-            "No income tax or social insurance was calculated for this period", 409
-        )
-    unpriced = await session.scalar(
-        select(func.count(PayLine.id)).where(
-            PayLine.period_id == period.id, PayLine.amount_minor.is_(None)
-        )
-    )
+    await require_statutory(session, period, issuing=True)
+    unpriced = sum(e["unpriced_line_count"] for e in summary["employees"])
     if unpriced:
         raise AppException(
             f"{unpriced} pay lines have no rate or basic pay; price them first", 409
@@ -496,8 +564,8 @@ async def _require_issue_separation(
             "Whoever approved this period's quantities cannot approve it for issue", 403
         )
     reviewers = approvers | {period.submitted_by_user_id}
-    source_ids = {d.source_id for d in lines}
-    for model in (TaxTable, SocialInsuranceScheme, DeductionType):
+    for category, model in TABLE_BY_CATEGORY.items():
+        source_ids = {line.source_id for line in lines if line.category == category}
         for created_by, confirmed_by in (
             await session.execute(
                 select(model.created_by_user_id, model.confirmed_by_user_id).where(
@@ -582,22 +650,13 @@ async def refresh_table_state(
             )
         ).scalars()
     )
-    states: dict[uuid.UUID, str] = {}
-    for model in (TaxTable, SocialInsuranceScheme, DeductionType):
-        for row_id, state in (
-            await session.execute(
-                select(model.id, model.rule_state).where(
-                    model.id.in_({d.source_id for d in lines})
-                )
-            )
-        ).all():
-            states[row_id] = state
+    states = await _table_states(session, lines)
     changed = 0
     await session.execute(
         text("SELECT set_config('payroll.refresh_table_state', 'on', true)")
     )
     for line in lines:
-        live = states.get(line.source_id)
+        live = states.get((line.category, line.source_id))
         if live is not None and live != line.source_rule_state:
             await session.execute(
                 update(PayDeductionLine)
@@ -647,6 +706,7 @@ async def _require_writer(
     await access.require_organisation_wide(session, actor, org, access.RATES_MANAGE)
     await access.require_mfa(session, actor, token)
     await access.require_step_up(session, actor, token)
+    await access.lock_organisation(session, org)
 
 
 async def list_tables(
@@ -895,6 +955,8 @@ async def set_table_state(
         raise AppException(
             "Someone other than the table's creator must confirm it", 403
         )
+    await access.lock_organisation(session, record.organisation_id)
+    await session.refresh(record)
     if kind == "tax" and payload.rule_state is not TableState.PROVISIONAL:
         stored = await session.scalars(
             select(TaxBand.width_minor)
@@ -962,6 +1024,25 @@ async def create_employee_deduction(
         raise NotFoundError("Employee not found in this organisation")
     if payload.user_id == actor.id:
         raise AppException("You cannot set up your own deductions", 403)
+    if payload.employee_amount_minor is not None and kind.kind != DeductionKind.FIXED:
+        raise AppException("An employee amount is only used for a fixed deduction", 400)
+    overlap = await session.scalar(
+        select(EmployeeDeduction.id)
+        .where(
+            EmployeeDeduction.deduction_type_id == kind.id,
+            EmployeeDeduction.user_id == payload.user_id,
+            EmployeeDeduction.effective_from <= (payload.effective_to or date.max),
+            or_(
+                EmployeeDeduction.effective_to.is_(None),
+                EmployeeDeduction.effective_to >= payload.effective_from,
+            ),
+        )
+        .limit(1)
+    )
+    if overlap is not None:
+        raise AppException(
+            "This employee already has this deduction on some of those dates", 409
+        )
     enrolment = EmployeeDeduction(
         **payload.model_dump(exclude={"authorisation_reference"}),
         created_by_user_id=actor.id,
@@ -1014,6 +1095,8 @@ async def confirm_my_deduction(
     enrolment = await session.get(EmployeeDeduction, deduction_id)
     if enrolment is None or enrolment.user_id != actor.id:
         raise NotFoundError("Deduction not found")
+    await access.lock_organisation(session, enrolment.organisation_id)
+    await session.refresh(enrolment)
     if enrolment.authorisation_reference is None:
         raise AppException(
             "HR must record your signed authorisation before you confirm", 409

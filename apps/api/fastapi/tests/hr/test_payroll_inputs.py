@@ -371,7 +371,9 @@ async def _submit_and_approve(
     approved = await client.post(
         f"{API}/periods/{period_id}/approval",
         headers=await headers_for(db, approver, mfa=True),
-        json={},
+        json={
+            "workflow_instance_id": submitted.json()["period"]["workflow_instance_id"]
+        },
     )
     assert approved.status_code == 200, approved.text
     assert approved.json()["period"]["status"] == "APPROVED"
@@ -421,7 +423,10 @@ async def test_correction_after_approval_adjusts_the_next_period(
     approved = await async_client.post(
         f"{API}/periods/{september}/approval",
         headers=await headers_for(db_async, approver, mfa=True),
-        json={"comments": "Checked against the roster"},
+        json={
+            "comments": "Checked against the roster",
+            "workflow_instance_id": submitted.json()["period"]["workflow_instance_id"],
+        },
     )
     assert approved.status_code == 200, approved.text
     assert approved.json()["period"]["status"] == "APPROVED"
@@ -513,7 +518,11 @@ async def test_preparer_cannot_approve_own_period(
     assert "approve" not in submitted.json()["allowed_actions"]
     assert submitted.json()["prepared_by_caller"] is True
     refused = await async_client.post(
-        f"{API}/periods/{period_id}/approval", headers=headers, json={}
+        f"{API}/periods/{period_id}/approval",
+        headers=headers,
+        json={
+            "workflow_instance_id": submitted.json()["period"]["workflow_instance_id"]
+        },
     )
     assert refused.status_code == 403
     # The generic workflow inbox cannot be used to bypass the payroll checks.
@@ -602,6 +611,17 @@ async def test_export_needs_mfa_and_is_audited_without_personal_data(
     db_async: AsyncSession,
 ) -> None:
     ops, _, accounts = await departments(db_async)
+    await db_async.execute(
+        text(
+            "UPDATE hr.tax_table SET effective_to = '2026-08-31' WHERE organisation_id = 'gaa' AND effective_from <= '2026-08-31'"
+        )
+    )
+    await db_async.execute(
+        text(
+            "UPDATE hr.social_insurance_scheme SET effective_to = '2026-08-31' WHERE organisation_id = 'gaa' AND effective_from <= '2026-08-31'"
+        )
+    )
+    await db_async.commit()
     await approval_setup(db_async, accounts.id)
     employee = await employee_in(db_async, ops)
     await worked_shift(
@@ -622,16 +642,19 @@ async def test_export_needs_mfa_and_is_audited_without_personal_data(
     )
     assert submitted.status_code == 200, submitted.text
     approver = await make_user(db_async, superuser=True)
+    decision = {
+        "workflow_instance_id": submitted.json()["period"]["workflow_instance_id"]
+    }
     without_mfa = await async_client.post(
         f"{API}/periods/{period_id}/approval",
         headers=await headers_for(db_async, approver),
-        json={},
+        json=decision,
     )
     assert without_mfa.status_code == 403
     approved = await async_client.post(
         f"{API}/periods/{period_id}/approval",
         headers=await headers_for(db_async, approver, mfa=True),
-        json={},
+        json=decision,
     )
     assert approved.status_code == 200, approved.text
 

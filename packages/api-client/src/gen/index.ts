@@ -11472,6 +11472,7 @@ export type { PayPeriodReturn } from "./models/PayPeriodReturn.js";
 export type { PayPeriodReview } from "./models/PayPeriodReview.js";
 export type { PayPeriodStatus } from "./models/PayPeriodStatus.js";
 export { payPeriodStatus } from "./models/PayPeriodStatus.js";
+export type { PayPeriodSubmission } from "./models/PayPeriodSubmission.js";
 export type { PayPeriodsPublic } from "./models/PayPeriodsPublic.js";
 export type { PayRunKind } from "./models/PayRunKind.js";
 export { payRunKind } from "./models/PayRunKind.js";
@@ -24824,6 +24825,7 @@ export {
   hrSubmitParkingPermitStatus422Schema,
 } from "./zod/hrSubmitParkingPermitSchema.js";
 export {
+  hrSubmitPayPeriodBodySchema,
   hrSubmitPayPeriodErrorSchema,
   hrSubmitPayPeriodPathPeriodIdSchema,
   hrSubmitPayPeriodPathSchema,
@@ -29420,6 +29422,7 @@ export { payPeriodPublicSchema } from "./zod/payPeriodPublicSchema.js";
 export { payPeriodReturnSchema } from "./zod/payPeriodReturnSchema.js";
 export { payPeriodReviewSchema } from "./zod/payPeriodReviewSchema.js";
 export { payPeriodStatusSchema } from "./zod/payPeriodStatusSchema.js";
+export { payPeriodSubmissionSchema } from "./zod/payPeriodSubmissionSchema.js";
 export { payPeriodsPublicSchema } from "./zod/payPeriodsPublicSchema.js";
 export { payRunKindSchema } from "./zod/payRunKindSchema.js";
 export { payrollDepartmentSettingPublicSchema } from "./zod/payrollDepartmentSettingPublicSchema.js";

@@ -1714,6 +1714,7 @@ export type { PayPeriodReturn } from "./PayPeriodReturn.js";
 export type { PayPeriodReview } from "./PayPeriodReview.js";
 export type { PayPeriodStatus } from "./PayPeriodStatus.js";
 export { payPeriodStatus } from "./PayPeriodStatus.js";
+export type { PayPeriodSubmission } from "./PayPeriodSubmission.js";
 export type { PayPeriodsPublic } from "./PayPeriodsPublic.js";
 export type { PayRunKind } from "./PayRunKind.js";
 export { payRunKind } from "./PayRunKind.js";

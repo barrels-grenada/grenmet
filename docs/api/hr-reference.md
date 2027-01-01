@@ -81,12 +81,28 @@ payslips for it, and a reconciliation trail.
 - **Computation is idempotent.** Computed lines are keyed by `source_key`
   (`att:<attendance>:<item>`, `adj:<attendance>:<item>:<kind>`); recomputing with
   unchanged inputs changes no row. Computed lines are bulk writes; one
-  `pay_period_computation` audit entry summarises each changing computation.
+  `pay_period_computation` audit entry records changing computations and each
+  preparer's first computation, including one that leaves the lines as they are.
+- **Calendar moves.** Computation checks approved pay lines on every calendar.
+  Each salary line records the days it covers. Older salary lines use their
+  saved first day and fraction. Finish any open or submitted pay and resolve
+  known gaps before moving someone, including through a change of default
+  calendar. Submission and approval check for other periods with the same salary
+  days or shifts. If one is awaiting review, finish that review first. Days
+  and shifts in returned periods are eligible again. A late correction that
+  belongs to another calendar is flagged for review.
+- **Pay warnings.** The preparer sees the names and dates for salary before
+  starting work or after leaving, unpaid leave, and uncovered salary days or
+  approved shifts. Submission requires acknowledgement of the current warnings.
+  Warnings keep the calculated figures intact.
 - **Two people.** Submitting starts a `PAYROLL_RUN` workflow on the calendar's
   approving department with self-approval off. The generic workflow action and
   instance-create endpoints refuse `pay_period`; approve and return go through
   `/hr/payroll/periods/{id}/approval|return`, which check `hr.payroll.approve`
-  (organisation-wide) and, for approve, an MFA-verified session.
+  (organisation-wide) and, for approve, an MFA-verified session. Both requests
+  can name the submitted workflow instance the reviewer saw (`workflow_instance_id`);
+  another one is refused. The HR screens always send it. Anyone who computed
+  the period or added or removed a line is excluded from reviewing it.
 - **Access.** `hr.payroll.read.department`, `.prepare`, `.approve`, `.export` are
   granted to no default role. Reading is department-scoped (ALL or DEPARTMENT
   assignments; SELF grants nothing); prepare, approve and export need ALL scope.
@@ -130,7 +146,9 @@ payslips for it, and a reconciliation trail.
   (`real_step_up`). Passkey-only staff cannot step up in `hr` yet. `hr.payroll.rates.manage` writes
   need MFA; nobody sets their own basic pay.
 - Hourly-paid staff on a calendar longer than fortnightly need an override
-  reason (Employment Act wage periods, secondary source).
+  reason, including when a profile uses the default calendar. To make a
+  monthly calendar the default, first assign hourly-paid staff to their own
+  calendars.
 
 ### Deductions (slice 3, `deductions.py`, `statutory.py`)
 - Generic dated tables per organisation: `tax_table` + `tax_band` (ANNUALISED:
@@ -141,10 +159,17 @@ payslips for it, and a reconciliation trail.
   fixed, split premium) and `employee_deduction`. A type that requires
   authorisation is never deducted until the employee's authorisation is recorded.
 - Deduction lines are computed with the period while OPEN and locked by the
-  same trigger as pay lines. Tables are immutable apart from their rule state.
+  same trigger as pay lines. Each line is identified by person, category and
+  code. Enrolments for the same person and deduction need separate date ranges.
+  A personal amount is accepted for a fixed deduction. Tables are immutable
+  apart from their rule state.
+- Before submission, everyone with priced pay must have both income tax and
+  social insurance calculated. Quantity-only periods can still be submitted,
+  approved and exported as hours.
 - **HARD RULE:** `issue-approval` refuses while any income tax or social
   insurance table a period used is PROVISIONAL now (live state), or any line is
-  unpriced. The preview is labelled "Provisional figures". OWNER_CONFIRMED counts
+  unpriced. A normal-hours line is covered when an actual salary line pays its
+  work date. The preview is labelled "Provisional figures". OWNER_CONFIRMED counts
   as not provisional (PAYE, from a real GAA payslip; HR still verifies).
 - GAA seed (marker `payroll:gaa-statutory:v1`): PAYE EC$36,000 allowance, 10%
   on the first EC$24,000 then 28% (OWNER_CONFIRMED; the conflicting 15%/30%

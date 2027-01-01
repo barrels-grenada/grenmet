@@ -340,21 +340,101 @@ main.home {
   color: var(--barrels-muted);
 }
 
-/* A GMS warning in force comes before the apps. */
+/* The warning check and any active GMS alerts come before the apps. */
 .gms-alerts {
   display: grid;
-  gap: var(--barrels-space-2);
-  padding: 1.25rem 1.5rem;
+  gap: var(--barrels-space-3);
+  padding: calc(var(--barrels-space-4) + var(--barrels-space-1));
   margin-bottom: var(--barrels-space-4);
-  border: medium solid var(--barrels-negative);
-  border-radius: 2rem;
+  overflow-wrap: anywhere;
+  border: 2px solid var(--barrels-ink);
+  border-radius: calc(var(--radius) + var(--barrels-space-4));
 }
 .gms-alerts h2 {
   font-size: var(--font-size-heading-sm);
   line-height: var(--line-height-heading-sm);
 }
+.gms-alerts ul {
+  display: grid;
+  gap: var(--barrels-space-4);
+}
 .gms-alerts li {
-  font-weight: var(--barrels-weight-semibold);
+  display: grid;
+  gap: var(--barrels-space-1);
+  justify-items: start;
+  min-width: 0;
+}
+.gms-alerts strong {
+  font-weight: var(--barrels-weight-heading);
+}
+.gms-alerts small {
+  font-size: var(--font-size-body-sm);
+  color: var(--barrels-muted);
+}
+.gms-alerts a {
+  justify-self: start;
+}
+.gms-alerts .warning-level {
+  display: inline-flex;
+  gap: var(--barrels-space-1);
+  align-items: center;
+  max-width: 100%;
+  padding: calc(var(--barrels-space-3) / 2) var(--barrels-space-3);
+  font-weight: var(--barrels-weight-heading);
+  color: var(--warning-foreground);
+  background: var(--warning-background);
+  border: 1px solid var(--barrels-ink);
+  border-radius: calc(var(--radius) + var(--barrels-space-4));
+}
+.gms-alerts .warning-level svg {
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
+/* Resolved GMS warning pairs from packages/gms/src/styles/foundation.css.
+   The warning foregrounds and backgrounds resolve identically in both themes. */
+.gms-alerts [data-warning-colour="red"] {
+  --warning-background: #cc0033;
+  --warning-foreground: #ffffff;
+}
+.gms-alerts [data-warning-colour="amber"] {
+  --warning-background: #ff9900;
+  --warning-foreground: #111827;
+}
+.gms-alerts [data-warning-colour="yellow"] {
+  --warning-background: #ffe923;
+  --warning-foreground: #111827;
+}
+.gms-alerts [data-warning-colour="green"] {
+  --warning-background: #00843d;
+  --warning-foreground: #ffffff;
+}
+.gms-alerts [data-warning-colour="grey"] {
+  --warning-background: #dcdcdc;
+  --warning-foreground: #111827;
+}
+@media (forced-colors: active) {
+  .gms-alerts .warning-level {
+    border: 2px solid CanvasText;
+  }
+}
+@media print {
+  .gms-alerts .warning-level {
+    color: #000;
+    background: #fff;
+    border: 2px solid #000;
+  }
+  .gms-alerts {
+    color: #000;
+    background: #fff;
+    border-color: #000;
+  }
+  .gms-alerts :is(a, small) {
+    color: inherit;
+  }
+  .gms-alerts li {
+    break-inside: avoid;
+  }
 }
 
 /* The bands: the bars of the mark. The open one is the widest. */

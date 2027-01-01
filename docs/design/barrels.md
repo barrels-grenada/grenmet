@@ -64,8 +64,14 @@ order:
   (frosted, 84% of the ground colour), never in front of them, so the text keeps
   at least 4.5:1. Results show
   under the field while typing, from every tile and every coming-soon app.
-- **Weather warnings:** only while GMS has a warning in force, above the apps,
-  with a link to the Alert hub.
+- **Weather warning status:** above the apps in a rounded, neutral ink frame
+  with a link to the Alert hub. CAP block selection follows the GMS
+  `partToTell` rule: keep blocks that have yet to expire when possible, then
+  prefer a warning over All Clear, English, severity and sequence. Use the
+  site's HTTP clock to read the times. Each item credits GMS and shows
+  readable issue, upcoming start and expiry times in Grenada time. The
+  strongest alerts come first and All Clear comes last in the green pair.
+  Level chips keep their words and borders in print and forced colours.
 - **Bands:** grouped by what a visitor wants to do: "Weather and news" (yellow),
   "Everyday life" (coral), "Travel" (blue) and "For your business" (light blue).
   Staff and internal apps are never tiles. One is open at a time and the first starts open. A band is
@@ -106,9 +112,11 @@ GMS public forecast publishes (`GET /api/v1/wxproducts/public/forecast`), with
 its day named, and says when there are no active warnings
 (`GET /api/cap/latest-active`). The attribution to the Grenada Meteorological
 Service is in the page without scripts, and the tile opens the GMS site, which
-has all the days. If the data is unavailable the tile says so. If only the
-warnings can't be read, the tile says that they could not be checked: an unknown
-is never shown as calm.
+has all the days. If the forecast is unavailable the tile says so. The tile
+points to the Alert hub while the check is pending or scripts are off.
+The card opens for alerts or a failed check. A failed reread keeps the last
+alerts visible with a message about the failure. Only a complete check with
+no active alerts confirms the absence of active warnings in the Weather tile.
 
 **Motion ([ADR-0087](../adr/0087-app-design-families-and-brand-architecture.md)).**
 Motion only answers the visitor: a band opens, a tile gives under the finger, a
@@ -157,8 +165,8 @@ prints a warning.
 **Next.** App pages follow in #2475.
 
 Source: `apps/web/barrels/` (`brand.css` for tokens, `home.css` for the home page,
-`style.css` for the rest). No
-GMS palette or assets. Mobile hides the secondary geographic label; keyboard
+`style.css` for the rest). The level chips use the public GMS warning colours.
+Mobile hides the secondary geographic label; keyboard
 focus stays visible in the focus blue. Copy is draft until the owner edits it.
 
 **Phone header (#2695).** Below 36rem (576 px) the header is one row of 44 px

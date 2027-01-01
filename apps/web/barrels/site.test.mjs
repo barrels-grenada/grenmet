@@ -3075,8 +3075,12 @@ test("the Weather tile shows the GMS forecast, attributed and linked", () => {
   // Each place forecast.mjs fills is in the page.
   for (const [name] of read("forecast.mjs").matchAll(/data-forecast[\w-]*/gu))
     assert.ok(html.includes(name), `${name} is on the page`);
-  // The warnings card is there, hidden until a warning is in force.
-  assert.ok(html.includes("data-forecast-alerts-card\n          hidden"));
+  assert.ok(html.includes("data-forecast-alerts-card\n        hidden"));
+  assert.ok(weather.tile.includes("See the Alert hub for current warnings."));
+  assert.ok(
+    !weather.tile.includes('data-forecast-alerts-status role="status"')
+  );
+  assert.ok(!html.includes("No active warnings from GMS."));
   assert.ok(html.includes('src="/forecast.mjs"'));
   assert.ok(existsSync(new URL("./dist/forecast.mjs", import.meta.url)));
   assert.ok(existsSync(new URL("./dist/forecast-logic.mjs", import.meta.url)));
@@ -3091,20 +3095,36 @@ const forecastPage = async ({ back, late, ...first }) => {
   let answers = first;
   const waiting = [];
   const listeners = {};
-  const part = () => ({ hidden: true, textContent: "" });
+  const part = () => ({
+    hidden: true,
+    dataset: {},
+    children: [],
+    textContent: "",
+    writes: 0,
+    append(...children) {
+      this.children.push(...children);
+    },
+    replaceChildren(...children) {
+      this.writes += 1;
+      this.children = children;
+    },
+    setAttribute(name, value) {
+      this[name] = value;
+    },
+  });
   const tileParts = {
     "[data-forecast-high]": part(),
     "[data-forecast-line]": part(),
     "[data-forecast-alerts-status]": part(),
   };
-  let headlines = [];
+  const cardParts = {
+    "[data-forecast-alerts]": part(),
+    "[data-forecast-alerts-title]": part(),
+    "[data-forecast-alerts-note]": part(),
+  };
   const card = {
     hidden: true,
-    querySelector: () => ({
-      replaceChildren: (...items) => {
-        headlines = items.map((item) => item.textContent);
-      },
-    }),
+    querySelector: (name) => cardParts[name],
   };
   const tile = {
     dataset: { forecast: "" },
@@ -3115,11 +3135,13 @@ const forecastPage = async ({ back, late, ...first }) => {
       return "forecast" in tile.dataset ? tile : null;
     },
     "[data-forecast-alerts-card]": card,
+    "[data-forecast-alerts-announcement]": part(),
   };
   const stand = {
     document: {
       querySelector: (name) => page[name],
-      createElement: () => ({ dataset: {}, textContent: "" }),
+      createElement: part,
+      createElementNS: part,
     },
     location: { hostname: "barrels.gd" },
     addEventListener: (name, listener) => {
@@ -3171,7 +3193,13 @@ const forecastPage = async ({ back, late, ...first }) => {
   }
   return {
     card,
-    headlines,
+    headlines: cardParts["[data-forecast-alerts]"].children.map(
+      (item) => item.children[1]?.textContent ?? item.textContent
+    ),
+    title: cardParts["[data-forecast-alerts-title]"].textContent,
+    note: cardParts["[data-forecast-alerts-note]"].textContent,
+    announcement: page["[data-forecast-alerts-announcement]"].textContent,
+    listWrites: cardParts["[data-forecast-alerts]"].writes,
     line: tileParts["[data-forecast-line]"].textContent,
     status: tileParts["[data-forecast-alerts-status]"].textContent,
     unavailable: tile.dataset.forecast === "unavailable",
@@ -3191,20 +3219,22 @@ const FORECAST_BODY = {
     },
   ],
 };
-const NOT_CHECKED = /warnings could not be checked/iu;
+const NOT_CHECKED = /could not check for warnings/iu;
+const NEWEST_FAILED = /newest check failed/iu;
 const NO_WARNINGS = /No active warnings/u;
 const NO_FORECAST = /forecast is not available right now/u;
 
 test("warnings that could not be read are never shown as calm weather", async () => {
   const failed = await forecastPage({ forecast: FORECAST_BODY, alerts: null });
   assert.equal(failed.line, "High for Sunday. Mostly sunny");
-  assert.match(failed.status, NOT_CHECKED);
-  assert.doesNotMatch(failed.status, NO_WARNINGS);
+  assert.match(failed.title, NOT_CHECKED);
+  assert.ok(!failed.card.hidden);
+  assert.equal(failed.status, "Weather warnings could not be checked.");
   // An answer that is not a list of warnings is a failed read too.
   const odd = await forecastPage({ forecast: FORECAST_BODY, alerts: {} });
-  assert.match(odd.status, NOT_CHECKED);
+  assert.match(odd.title, NOT_CHECKED);
   const nothing = await forecastPage({ forecast: null, alerts: null });
-  assert.match(nothing.status, NOT_CHECKED);
+  assert.match(nothing.title, NOT_CHECKED);
   assert.ok(nothing.unavailable, "no sunny picture without a forecast");
   assert.ok(!failed.unavailable, "the forecast itself was read");
 
@@ -3214,6 +3244,7 @@ test("warnings that could not be read are never shown as calm weather", async ()
   });
   assert.match(calm.status, NO_WARNINGS);
   assert.ok(calm.card.hidden, "no card without a warning");
+  assert.equal(calm.announcement, calm.status);
   const warned = await forecastPage({
     forecast: FORECAST_BODY,
     alerts: {
@@ -3226,7 +3257,7 @@ test("warnings that could not be read are never shown as calm weather", async ()
       ],
     },
   });
-  assert.equal(warned.status, "");
+  assert.equal(warned.status, "See the warnings above.");
   assert.ok(!warned.card.hidden, "the card shows");
   assert.deepEqual(warned.headlines, ["Small craft warning"]);
 });
@@ -3247,7 +3278,7 @@ test("a warning waits for no forecast, and is read again after Back", async () =
   const worse = await forecastPage({ ...quiet, back: storm });
   assert.deepEqual(worse.headlines, ["Storm warning"]);
   assert.ok(!worse.card.hidden);
-  assert.equal(worse.status, "");
+  assert.equal(worse.status, "See the warnings above.");
   assert.ok(worse.unavailable);
   assert.match(worse.line, NO_FORECAST);
   const over = await forecastPage({ ...storm, back: quiet });
@@ -3259,7 +3290,13 @@ test("a warning waits for no forecast, and is read again after Back", async () =
     ...storm,
     back: { forecast: null, alerts: null },
   });
-  assert.match(lost.status, NOT_CHECKED);
+  assert.match(lost.note, NEWEST_FAILED);
+  assert.deepEqual(lost.headlines, ["Storm warning"]);
+  assert.ok(!lost.card.hidden);
+  assert.equal(lost.listWrites, 1);
+
+  const unchanged = await forecastPage({ ...storm, back: storm });
+  assert.equal(unchanged.listWrites, 1);
 });
 
 test("an older answer that arrives last never replaces a newer one", async () => {
@@ -3282,7 +3319,7 @@ test("an older answer that arrives last never replaces a newer one", async () =>
     });
     assert.deepEqual(page.headlines, ["Storm warning"]);
     assert.ok(!page.card.hidden, "the warning stays");
-    assert.equal(page.status, "");
+    assert.equal(page.status, "See the warnings above.");
     assert.equal(page.line, "High for Sunday. Mostly sunny");
     assert.ok(!page.unavailable);
   }

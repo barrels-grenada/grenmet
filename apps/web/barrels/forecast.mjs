@@ -1,15 +1,13 @@
-// GMS forecast and warnings on the barrels.gd home page (#2552): the Weather
-// tile and, while a warning is in force, a card above the apps.
-// Progressive enhancement: the static tile already names GMS and links to its
-// site, so with scripts off or the API down the visitor still gets the
-// official source. This script only fills in the published forecast and the
-// active warnings, shown as GMS publishes them (ADR-0033).
+// GMS forecast and warnings on the barrels.gd home page (#2552).
+// The Weather tile leads visitors to the official source while the check is
+// pending or scripts are off. The card opens for alerts or a failed check.
 
 import { API_ORIGIN as BUILD_API_ORIGIN } from "./api-config.mjs";
 import {
-  alertsLine,
+  ALERTS_UNKNOWN_TEXT,
   alertsRoute,
   forecastRoute,
+  NO_ALERTS_TEXT,
   parseAlerts,
   parseForecast,
   UNAVAILABLE_TEXT,
@@ -59,16 +57,143 @@ function renderForecast(tile, forecast) {
   tile.querySelector("[data-forecast-line]").textContent = UNAVAILABLE_TEXT;
 }
 
-function renderAlerts(card, status, alerts) {
-  status.textContent = alertsLine(alerts);
-  const items = (alerts ?? []).map(({ headline, severity }) => {
-    const item = document.createElement("li");
-    item.textContent = headline;
-    if (severity) item.dataset.severity = severity;
-    return item;
-  });
-  card.querySelector("[data-forecast-alerts]").replaceChildren(...items);
-  card.hidden = items.length === 0;
+function warningIcon() {
+  const namespace = "http://www.w3.org/2000/svg";
+  const icon = document.createElementNS(namespace, "svg");
+  icon.setAttribute("viewBox", "0 0 16 16");
+  icon.setAttribute("aria-hidden", "true");
+  const triangle = document.createElementNS(namespace, "path");
+  triangle.setAttribute("d", "M8 1.5 15 14H1L8 1.5ZM8 6v3.5m0 2v.25");
+  triangle.setAttribute("fill", "none");
+  triangle.setAttribute("stroke", "currentColor");
+  triangle.setAttribute("stroke-linejoin", "round");
+  triangle.setAttribute("stroke-linecap", "round");
+  icon.append(triangle);
+  return icon;
+}
+
+function alertItem({ colour, level, headline, issued, validUntil, starts }) {
+  const item = document.createElement("li");
+  const chip = document.createElement("span");
+  chip.className = "warning-level";
+  chip.dataset.warningColour = colour;
+  chip.append(warningIcon(), level);
+  const title = document.createElement("strong");
+  title.textContent = headline;
+  const details = document.createElement("small");
+  details.textContent = [
+    "Grenada Meteorological Service",
+    issued && `Issued ${issued}`,
+    starts && `Starts ${starts}`,
+    validUntil && `Valid until ${validUntil}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  item.append(chip, title, details);
+  return item;
+}
+
+function alertsHeading(alerts) {
+  if (alerts.some(({ level }) => level === "All clear"))
+    return "Weather alerts and updates";
+  const hasWarning = alerts.some(
+    ({ colour }) => colour !== "green" && colour !== "grey"
+  );
+  const hasAlert = alerts.some(
+    ({ colour }) => colour === "green" || colour === "grey"
+  );
+  const title = hasWarning ? "Weather warnings" : "Weather alerts";
+  const subject = hasWarning && hasAlert ? `${title} and alerts` : title;
+  return alerts.some(({ starts }) => starts) ? subject : `${subject} in force`;
+}
+
+function setText(element, value) {
+  if (element.textContent !== value) element.textContent = value;
+}
+
+let shownAlerts = [];
+
+function renderAlerts(card, status, result) {
+  const previous = shownAlerts;
+  if (result) {
+    shownAlerts = result.alerts;
+    if (result.incomplete) {
+      // Keep previously seen alerts that the partial answer could not confirm.
+      const missing = previous.filter(
+        (old) =>
+          !shownAlerts.some((fresh) =>
+            old.identifier
+              ? old.identifier === fresh.identifier
+              : old.headline === fresh.headline
+          )
+      );
+      shownAlerts = [...shownAlerts, ...missing].sort(
+        (a, b) => a.rank - b.rank
+      );
+    }
+  }
+  const hasAlerts = shownAlerts.length > 0;
+  const quiet = Boolean(result && !hasAlerts);
+  const title = card.querySelector("[data-forecast-alerts-title]");
+  const note = card.querySelector("[data-forecast-alerts-note]");
+  const list = card.querySelector("[data-forecast-alerts]");
+  const announcement = document.querySelector(
+    "[data-forecast-alerts-announcement]"
+  );
+  let heading = alertsHeading(shownAlerts);
+  if (!result || result.incomplete) {
+    heading = hasAlerts
+      ? "Last reported weather alerts"
+      : "We could not check for warnings";
+  }
+  let message = "";
+  if (!result) {
+    message = hasAlerts
+      ? "The newest check failed. These alerts may have changed. Check the Alert hub for the current warnings."
+      : "This is not the same as no warnings. Check the Alert hub.";
+  } else if (result.incomplete) {
+    message =
+      "The newest check was incomplete. Check the Alert hub for the current warnings.";
+  }
+  if (JSON.stringify(previous) !== JSON.stringify(shownAlerts))
+    list.replaceChildren(...shownAlerts.map(alertItem));
+  list.hidden = !hasAlerts;
+  note.hidden = !message;
+  setText(note, message);
+  if (!quiet) setText(title, heading);
+  card.hidden = quiet;
+  let tileLine = NO_ALERTS_TEXT;
+  if (hasAlerts) tileLine = "See the warnings above.";
+  if (!result || result.incomplete) tileLine = ALERTS_UNKNOWN_TEXT;
+  setText(status, tileLine);
+  setText(
+    announcement,
+    quiet
+      ? NO_ALERTS_TEXT
+      : [
+          `${heading}.`,
+          message,
+          ...shownAlerts.map(({ level, headline }) => `${level}. ${headline}.`),
+        ]
+          .filter(Boolean)
+          .join(" ")
+  );
+}
+
+async function readSiteTime() {
+  // The API's Date header is not exposed across origins. Use the static
+  // site's HTTP clock, never the visitor's wall clock. Read it only for alerts
+  // with an expiry or start to interpret.
+  try {
+    const response = await fetch("/", {
+      method: "HEAD",
+      cache: "no-store",
+      signal: AbortSignal.timeout(1500),
+    });
+    return response.ok ? Date.parse(response.headers.get("Date")) : Number.NaN;
+  } catch {
+    return Number.NaN;
+  }
 }
 
 // Only the newest read may write: an older answer that arrives later could hide
@@ -87,8 +212,19 @@ async function load() {
     getJson(forecastRoute(API_ORIGIN)).then((body) => {
       if (run === newest) renderForecast(tile, parseForecast(body));
     }),
-    getJson(alertsRoute(API_ORIGIN)).then((body) => {
-      if (run === newest) renderAlerts(card, status, parseAlerts(body));
+    getJson(alertsRoute(API_ORIGIN)).then(async (body) => {
+      if (run !== newest) return;
+      const timed =
+        Array.isArray(body?.data) &&
+        body.data.some(
+          (item) =>
+            Array.isArray(item?.info) &&
+            item.info.some(
+              (part) => part?.expires || part?.onset || part?.effective
+            )
+        );
+      const now = timed ? await readSiteTime() : Number.NaN;
+      if (run === newest) renderAlerts(card, status, parseAlerts(body, now));
     }),
   ]);
 }

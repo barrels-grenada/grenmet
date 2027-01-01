@@ -8,12 +8,12 @@ export const GMS_SITE_URL = "https://weather.barrels.gd";
 export const UNAVAILABLE_TEXT =
   "The Grenada Meteorological Service forecast is not available right now. See the official forecast and warnings on the GMS site.";
 export const NO_ALERTS_TEXT = "No active warnings from GMS.";
-export const ALERTS_UNKNOWN_TEXT =
-  "Weather warnings could not be checked. Open the GMS site to see them.";
+// A failed warning check is never the line for a quiet day.
+export const ALERTS_UNKNOWN_TEXT = "Weather warnings could not be checked.";
 
-// For a warning in force that came without a title.
+// For an alert in force that came without a title.
 export const UNNAMED_ALERT_TEXT =
-  "A warning without a title. Open the Alert hub to read it.";
+  "An alert without a title. Open the Alert hub to read it.";
 
 export function forecastRoute(apiOrigin) {
   return `${apiOrigin}/api/v1/wxproducts/public/forecast`;
@@ -72,25 +72,115 @@ export function parseForecast(body) {
   return { days };
 }
 
-// Active public warnings: real (Actual) alerts that are not cancellations.
-// Null when the body is not an alert list, so the caller can tell "no
-// warnings" from "could not read warnings".
-export function parseAlerts(body) {
-  if (!(body && Array.isArray(body.data))) return null;
-  const alerts = [];
-  for (const item of body.data) {
-    if (item?.status !== "Actual" || item.msg_type === "Cancel") continue;
-    const info = Array.isArray(item.info) ? item.info[0] : null;
-    // Never dropped: a missing title must not read as "no warnings".
-    const headline = info?.headline || info?.event || UNNAMED_ALERT_TEXT;
-    alerts.push({ headline, severity: info?.severity ?? "" });
-  }
-  return alerts;
+// Same CAP order and public words as packages/gms/src/warning-levels.ts.
+const warningLevels = new Map(
+  [
+    ["Extreme", "red", "Red · Take action now"],
+    ["Severe", "amber", "Orange · Be prepared"],
+    ["Moderate", "yellow", "Yellow · Be aware"],
+    ["Minor", "green", "Green alert"],
+    ["Unknown", "grey", "Severity not stated"],
+  ].map(([severity, colour, level], rank) => [
+    severity,
+    { colour, level, rank },
+  ])
+);
+const warningLevel = (severity) =>
+  warningLevels.get(severity) ?? warningLevels.get("Unknown");
+
+const OTHER_STATUSES = new Set(["Exercise", "System", "Test", "Draft"]);
+const MESSAGE_TYPES = new Set(["Alert", "Update", "Ack", "Error"]);
+const text = (value) => (typeof value === "string" ? value.trim() : "");
+const CAP_TIME =
+  /^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/u;
+const grenadaTime = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "America/Grenada",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+function formatTime(value) {
+  const match = typeof value === "string" && CAP_TIME.exec(value);
+  if (!match) return "";
+  const day = new Date(match[1]);
+  const time = Date.parse(value);
+  // Date.parse rolls some impossible dates over into the next month.
+  if (
+    !(
+      Number.isFinite(time) &&
+      Number.isFinite(day.getTime()) &&
+      day.toISOString().startsWith(match[1])
+    )
+  )
+    return "";
+  return `${grenadaTime.format(time)} Grenada time`;
 }
 
-// The line on the Weather tile. Null means the warnings could not be read, and
-// that must never look like calm weather. Warnings in force have their own card.
-export function alertsLine(alerts) {
-  if (alerts === null) return ALERTS_UNKNOWN_TEXT;
-  return alerts.length === 0 ? NO_ALERTS_TEXT : "";
+const readTime = (value) =>
+  typeof value === "string" ? Date.parse(value) : Number.NaN;
+const isAllClear = (part) =>
+  Array.isArray(part?.response_types) &&
+  part.response_types.includes("AllClear");
+const languageOf = (part) =>
+  typeof part.language === "string"
+    ? part.language.slice(0, 2).toLowerCase()
+    : "en";
+const sequenceOf = (part) =>
+  Number.isFinite(part.sequence) ? part.sequence : 0;
+const allClear = {
+  colour: "green",
+  level: "All clear",
+  rank: warningLevels.size,
+};
+
+// Match partToTell in packages/gms/src/warning-parts.ts. A missing server
+// clock leaves every part eligible, even when the visitor's clock is wrong.
+function partToTell(blocks, now) {
+  const all = (Array.isArray(blocks) ? blocks : []).filter(
+    (block) => block && typeof block === "object" && !Array.isArray(block)
+  );
+  const left = all.filter((part) => !(readTime(part.expires) <= now));
+  return (left.length > 0 ? left : all).sort(
+    (a, b) =>
+      Number(isAllClear(a)) - Number(isAllClear(b)) ||
+      Number(languageOf(a) !== "en") - Number(languageOf(b) !== "en") ||
+      warningLevel(a.severity).rank - warningLevel(b.severity).rank ||
+      sequenceOf(a) - sequenceOf(b)
+  )[0];
+}
+
+// Use readable entries from a partial list, but only a fully read list can
+// confirm there are no active warnings.
+export function parseAlerts(body, now = Number.NaN) {
+  if (!(body && Array.isArray(body.data))) return null;
+  const alerts = [];
+  let incomplete = false;
+  for (const item of body.data) {
+    if (item?.msg_type === "Cancel" || OTHER_STATUSES.has(item?.status))
+      continue;
+    if (item?.status !== "Actual") {
+      incomplete = true;
+      continue;
+    }
+    if (!MESSAGE_TYPES.has(item.msg_type)) incomplete = true;
+    const info = partToTell(item.info, now);
+    const start = Number.isFinite(readTime(info?.onset))
+      ? info.onset
+      : info?.effective;
+    alerts.push({
+      ...(isAllClear(info) ? allClear : warningLevel(info?.severity)),
+      identifier: text(item.identifier),
+      headline: text(info?.headline) || text(info?.event) || UNNAMED_ALERT_TEXT,
+      // CAP sent is shared by all blocks. Only expiry comes from the block.
+      issued: formatTime(item.sent),
+      validUntil: formatTime(info?.expires),
+      starts: readTime(start) > now ? formatTime(start) : "",
+    });
+  }
+  if (incomplete && alerts.length === 0) return null;
+  return { alerts: alerts.sort((a, b) => a.rank - b.rank), incomplete };
 }

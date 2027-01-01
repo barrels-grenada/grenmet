@@ -10,6 +10,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 from src.orm import Base
 from src.utils.datetime import utc_now
 
+DEDUPE_KEY_MAX_LENGTH = 300
+
 
 class DeliveryStatus(str, Enum):
     PENDING = "pending"
@@ -46,7 +48,7 @@ class Notification(Base):
     entity_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
     # Per-recipient idempotency key for reminders (e.g. a 7-day expiry notice).
     dedupe_key: Mapped[str | None] = mapped_column(
-        String(300), nullable=True, unique=True
+        String(DEDUPE_KEY_MAX_LENGTH), nullable=True, unique=True
     )
     # False when the person turned the bell off for this event but still wants
     # the email (the email needs a row). Never listed or counted in the bell.
@@ -63,7 +65,9 @@ class NotificationOccurrence(Base):
 
     __tablename__ = "notification_occurrence"
 
-    dedupe_key: Mapped[str] = mapped_column(String(300), primary_key=True)
+    dedupe_key: Mapped[str] = mapped_column(
+        String(DEDUPE_KEY_MAX_LENGTH), primary_key=True
+    )
     # None: the person had both channels off, so no notification row exists.
     notification_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("notification.id", ondelete="CASCADE"), index=True

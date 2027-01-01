@@ -171,6 +171,7 @@ export { authUpdateUser } from "./clients/authUpdateUser.js";
 export { authUpdateUserMe } from "./clients/authUpdateUserMe.js";
 export { authWipeClosedAccount } from "./clients/authWipeClosedAccount.js";
 export { aviationmetAcceptHandover } from "./clients/aviationmetAcceptHandover.js";
+export { aviationmetAddHandoverCorrection } from "./clients/aviationmetAddHandoverCorrection.js";
 export { aviationmetAmendTaf } from "./clients/aviationmetAmendTaf.js";
 export { aviationmetAmendWarning } from "./clients/aviationmetAmendWarning.js";
 export { aviationmetCancelTaf } from "./clients/aviationmetCancelTaf.js";
@@ -2375,6 +2376,11 @@ export {
   aviationmetAcceptHandoverMutationOptions,
   useAviationmetAcceptHandover,
 } from "./hooks/useAviationmetAcceptHandover.js";
+export {
+  aviationmetAddHandoverCorrectionMutationKey,
+  aviationmetAddHandoverCorrectionMutationOptions,
+  useAviationmetAddHandoverCorrection,
+} from "./hooks/useAviationmetAddHandoverCorrection.js";
 export {
   aviationmetAmendTafMutationKey,
   aviationmetAmendTafMutationOptions,
@@ -10792,6 +10798,8 @@ export type { GuidanceSystemPropertiesFeatureTypeEnum } from "./models/GuidanceS
 export { guidanceSystemPropertiesFeatureTypeEnum } from "./models/GuidanceSystemPropertiesFeatureTypeEnum.js";
 export type { HandOver } from "./models/HandOver.js";
 export type { HandoverAccept } from "./models/HandoverAccept.js";
+export type { HandoverCorrection } from "./models/HandoverCorrection.js";
+export type { HandoverCorrectionPublic } from "./models/HandoverCorrectionPublic.js";
 export type { HandoverCreate } from "./models/HandoverCreate.js";
 export type { HandoverHeading } from "./models/HandoverHeading.js";
 export { handoverHeading } from "./models/HandoverHeading.js";
@@ -14572,6 +14580,22 @@ export {
   aviationmetAcceptHandoverStatus409Schema,
   aviationmetAcceptHandoverStatus422Schema,
 } from "./zod/aviationmetAcceptHandoverSchema.js";
+export {
+  aviationmetAddHandoverCorrectionBodySchema,
+  aviationmetAddHandoverCorrectionErrorSchema,
+  aviationmetAddHandoverCorrectionHeadersSchema,
+  aviationmetAddHandoverCorrectionHeaderXBarrelsOrganisationSchema,
+  aviationmetAddHandoverCorrectionPathHandoverIdSchema,
+  aviationmetAddHandoverCorrectionPathSchema,
+  aviationmetAddHandoverCorrectionResponseSchema,
+  aviationmetAddHandoverCorrectionStatus201Schema,
+  aviationmetAddHandoverCorrectionStatus400Schema,
+  aviationmetAddHandoverCorrectionStatus401Schema,
+  aviationmetAddHandoverCorrectionStatus403Schema,
+  aviationmetAddHandoverCorrectionStatus404Schema,
+  aviationmetAddHandoverCorrectionStatus409Schema,
+  aviationmetAddHandoverCorrectionStatus422Schema,
+} from "./zod/aviationmetAddHandoverCorrectionSchema.js";
 export {
   aviationmetAmendTafBodySchema,
   aviationmetAmendTafErrorSchema,
@@ -22228,6 +22252,8 @@ export { guidanceSystemPropertiesFeatureTypeEnumSchema } from "./zod/guidanceSys
 export { guidanceSystemSchema } from "./zod/guidanceSystemSchema.js";
 export { handOverSchema } from "./zod/handOverSchema.js";
 export { handoverAcceptSchema } from "./zod/handoverAcceptSchema.js";
+export { handoverCorrectionPublicSchema } from "./zod/handoverCorrectionPublicSchema.js";
+export { handoverCorrectionSchema } from "./zod/handoverCorrectionSchema.js";
 export { handoverCreateSchema } from "./zod/handoverCreateSchema.js";
 export { handoverHeadingSchema } from "./zod/handoverHeadingSchema.js";
 export { handoverItemKindSchema } from "./zod/handoverItemKindSchema.js";

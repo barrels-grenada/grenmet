@@ -146583,6 +146583,133 @@
         }
       }
     },
+    "/api/v1/aviationmet/org/handovers/{handover_id}/corrections": {
+      "post": {
+        "tags": [
+          "aviationmet"
+        ],
+        "summary": "Add a correction to a signed handover",
+        "description": "Shift staff may add up to 50 dated corrections after both people sign. The original stays as signed. Read it again if either count has changed.",
+        "operationId": "aviationmetAddHandoverCorrection",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "handover_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^avh_[0-9a-f]{16}$",
+              "title": "Handover Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandoverCorrection"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoverPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/aviationmet/org/handovers/{handover_id}/removals": {
       "post": {
         "tags": [
@@ -194655,6 +194782,64 @@
         ],
         "title": "HandoverAccept"
       },
+      "HandoverCorrection": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "seen_corrections": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Seen Corrections"
+          },
+          "seen_removals": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Seen Removals"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "seen_corrections",
+          "seen_removals"
+        ],
+        "title": "HandoverCorrection"
+      },
+      "HandoverCorrectionPublic": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "created_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "created_at",
+          "created_by_name"
+        ],
+        "title": "HandoverCorrectionPublic"
+      },
       "HandoverCreate": {
         "properties": {
           "previous_id": {
@@ -195088,6 +195273,13 @@
             ],
             "title": "Remark"
           },
+          "corrections": {
+            "items": {
+              "$ref": "#/components/schemas/HandoverCorrectionPublic"
+            },
+            "type": "array",
+            "title": "Corrections"
+          },
           "removals": {
             "items": {
               "$ref": "#/components/schemas/HandoverRemovalPublic"
@@ -195134,6 +195326,7 @@
           "accepted_at",
           "accepted_by_name",
           "remark",
+          "corrections",
           "removals",
           "corrects_id",
           "corrected_by_id"

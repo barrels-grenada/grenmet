@@ -150,6 +150,7 @@ ORGANISATION = frozenset(
         "baseline_audit",
         "aviationmet.shift_handover",
         "aviationmet.shift_handover_acceptance",
+        "aviationmet.shift_handover_correction",
         "aviationmet.shift_handover_removal",
         "aviationmet.sigmet_coordination",
         "aviationmet.taf",

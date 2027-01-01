@@ -1355,6 +1355,16 @@ async def aviationmet_handover(w: World) -> Params:
     return {"handover_id": made["id"]}
 
 
+async def aviationmet_signed_handover(w: World) -> Params:
+    params = await aviationmet_handover(w)
+    await _made(
+        w,
+        f"/aviationmet/org/handovers/{params['handover_id']}/accept",
+        {"seen_removals": 0},
+    )
+    return params
+
+
 async def aviationmet_owned_draft(w: World) -> Params:
     """A draft warning of A drafted by A's owner, who alone may edit it."""
     warning = await _made(w, "/aviationmet/org/warnings", _warning_body())
@@ -2686,6 +2696,12 @@ CASES: list[Case] = [
         "/aviationmet/org/handovers/{handover_id}/accept",
         aviationmet_handover,
         {"seen_removals": 0},
+    ),
+    Case(
+        "POST",
+        "/aviationmet/org/handovers/{handover_id}/corrections",
+        aviationmet_signed_handover,
+        {"text": "Visibility improved", "seen_corrections": 0, "seen_removals": 0},
     ),
     Case(
         "POST",

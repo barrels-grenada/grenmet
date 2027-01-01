@@ -9,6 +9,7 @@ import { AviationPanel, PublicPanel } from "@/components/warning-panels";
 import type { ScreenPicture } from "@/lib/picture";
 import {
   formatTime,
+  incidentDetails,
   isSevere,
   newestFirst,
   sectionTitle,
@@ -93,7 +94,7 @@ function useWakeLock(active: boolean) {
   }, [active]);
 }
 
-/** Incidents as cards: title, a written severity and the opening time, each linking to the incident. */
+/** Linked incident cards with severity, opening time and any supplied details. */
 export function IncidentList({
   items,
   org,
@@ -123,7 +124,10 @@ export function IncidentList({
             </span>
           </div>
           <p className="text-muted-foreground mt-0.5 text-xs">
-            Opened {formatTime(item.occurred_at)}
+            {[
+              `Opened ${formatTime(item.occurred_at)}`,
+              ...incidentDetails(item),
+            ].join(" · ")}
           </p>
         </li>
       ))}

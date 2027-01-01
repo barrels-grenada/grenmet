@@ -87,6 +87,10 @@ export const NOT_FOUND = /page not found/iu;
 
 // GMS Pro (apps/web/gmsdash).
 export const DASHBOARD_HEADING = /^gms pro$/iu;
+/** The home of a member whose organisation has GMS Pro. */
+export const PRO_HEADING = /^overview$/iu;
+export const PRO_WARNINGS_FAILED = /warnings could not be loaded/iu;
+export const PRO_ORGANISATIONS = /^your organisations$/iu;
 export const WARNINGS_HEADING = /^warnings$/iu;
 export const WARNINGS_UNAVAILABLE = /warnings unavailable/iu;
 export const RAW_GUIDANCE_NOTE = /raw model guidance/iu;
@@ -154,6 +158,7 @@ const ACCOUNT_SECURITY = "apps/web/account/src/app/security/page.tsx";
 const SKY_HERO = "apps/web/gms/src/components/home/sky-hero.tsx";
 const GMSDASH_HOME = "apps/web/gmsdash/src/app/(site)/page.tsx";
 const BASIC_HOME = "apps/web/gmsdash/src/components/basic-home.tsx";
+const PRO_WARNINGS = "apps/web/gmsdash/src/components/warnings-panel.tsx";
 const ADMIN_HOME = "apps/web/admin/src/app/(console)";
 const CAP_DESK = "apps/web/cap/src/app/desk/page.tsx";
 const CAP_ACTIONS = "apps/web/cap/src/components/desk/alert-actions.tsx";
@@ -376,6 +381,21 @@ export const APP_WORDS: AppWord[] = [
     name: "DASHBOARD_HEADING",
     pattern: DASHBOARD_HEADING,
     sources: [at(GMSDASH_HOME, ">GMS Pro<"), at(BASIC_HOME, 'title="GMS Pro"')],
+  },
+  {
+    name: "PRO_HEADING",
+    pattern: PRO_HEADING,
+    sources: [at(GMSDASH_HOME, 'title="Overview"')],
+  },
+  {
+    name: "PRO_WARNINGS_FAILED",
+    pattern: PRO_WARNINGS_FAILED,
+    sources: [at(PRO_WARNINGS, "Warnings could not be loaded")],
+  },
+  {
+    name: "PRO_ORGANISATIONS",
+    pattern: PRO_ORGANISATIONS,
+    sources: [at(GMSDASH_HOME, ">Your organisations<")],
   },
   {
     name: "WARNINGS_HEADING",

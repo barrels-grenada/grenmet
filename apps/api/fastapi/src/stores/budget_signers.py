@@ -284,7 +284,7 @@ async def announce_waiting(
         step=rule.step if rule else None,
         deputy_id=req.deputy_user_id,
         actor_id=actor_id,
-        among=await _eligible_holders(session, req) if rule else None,
+        among=await _eligible_holders(session, req),
     )
 
 
@@ -316,11 +316,12 @@ async def note_state(session: AsyncSession, req: BudgetRequest, reference: str) 
                 session, req, reference, actor_id=req.requester_user_id
             )
         return True
-    if req.nobody_since is not None:
-        return False
-    req.nobody_since = utc_now()
+    changed = req.nobody_since is None
+    if req.nobody_since is None:
+        req.nobody_since = utc_now()
+    # A snooze can leave the episode without a notice. Retry with the same keys.
     await _tell_nobody(session, req, reference, req.nobody_since)
-    return True
+    return changed
 
 
 async def _tell_nobody(

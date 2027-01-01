@@ -11,14 +11,15 @@ from __future__ import annotations
 
 import html
 import json
+from datetime import UTC
 from typing import Any
 
 import httpx
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.cap.leading import note_on_other_parts, part_to_tell
-from src.cap.models import CapJobEvent, CapStatus
+from src.cap.leading import expected_from, note_on_other_parts, part_to_tell
+from src.cap.models import CapJobEvent, CapMessageType, CapStatus
 from src.cap.public_queries import public_latest_active
 from src.cap.schemas import CapAlertPublic
 from src.db_io import end_transaction
@@ -33,7 +34,12 @@ def _alert_entry(alert: CapAlertPublic) -> dict[str, Any]:
     # Read later than it is written, when the site is down: what comes belongs in it.
     now = utc_now()
     info = part_to_tell(alert.info, now)
-    return {
+    expected = (
+        expected_from(info, alert.sent)
+        if info and alert.msg_type != CapMessageType.CANCEL
+        else None
+    )
+    entry: dict[str, Any] = {
         "identifier": alert.identifier,
         "sent": alert.sent.isoformat(),
         "msg_type": alert.msg_type.value,
@@ -48,6 +54,9 @@ def _alert_entry(alert: CapAlertPublic) -> dict[str, Any]:
         "description": info.description if info else None,
         "instruction": info.instruction if info else None,
     }
+    if expected:
+        entry["expected_from"] = expected.replace(tzinfo=UTC).isoformat()
+    return entry
 
 
 def build_snapshot(
@@ -70,7 +79,7 @@ def render_html(snapshot: dict[str, Any]) -> str:
         items.append(
             "<li><h2>{headline}</h2><p><b>{severity}</b> &middot; {areas}</p>"
             "<p>{description}</p><p>{instruction}</p>{other_parts}"
-            "<p><small>Sent {sent} UTC{starts} &middot; expires {expires}</small></p></li>".format(
+            "<p><small>Sent {sent} UTC{starts}{expected} &middot; expires {expires}</small></p></li>".format(
                 headline=esc(alert["headline"] or alert["event"] or "Alert"),
                 severity=esc(alert["severity"] or ""),
                 areas=esc(areas),
@@ -83,8 +92,15 @@ def render_html(snapshot: dict[str, Any]) -> str:
                 ),
                 sent=esc(alert["sent"]),
                 starts=(
-                    f" &middot; starts {esc(alert['effective'])}"
+                    f" &middot; warning valid from {esc(alert['effective'] or alert['sent'])}"
+                    if alert.get("expected_from")
+                    else f" &middot; starts {esc(alert['effective'])}"
                     if alert.get("effective")
+                    else ""
+                ),
+                expected=(
+                    f" &middot; expected from {esc(alert['expected_from'])}"
+                    if alert.get("expected_from")
                     else ""
                 ),
                 expires=esc(alert["expires"] or "not stated"),

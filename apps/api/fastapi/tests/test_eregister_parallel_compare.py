@@ -232,6 +232,38 @@ def _period(start: str, end: str) -> list[str]:
 ONE_HOUR = _period("2027-01-04T16:00:00Z", "2027-01-04T17:00:00Z")
 
 
+@pytest.mark.parametrize(
+    ("observed_at", "status", "message"),
+    [
+        ("2027-01-01", 2, "observed_at must include a UTC offset"),
+        ("2027-01-01T00:00:00", 2, "observed_at must include a UTC offset"),
+        ("2027-01-01T00:00:00Z", 0, "Hours in both records: 1 of 1; identical: 1"),
+        (
+            "2026-12-31T20:00:00-04:00",
+            0,
+            "Hours in both records: 1 of 1; identical: 1",
+        ),
+    ],
+)
+def test_trial_opening_hour_requires_an_explicit_instant(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    observed_at: str,
+    status: int,
+    message: str,
+) -> None:
+    opening_hour = datetime(2027, 1, 1, tzinfo=UTC)
+    workbook = sheet(cells(c0=2026, c1=12, c2=31, c3=20))
+    old, unreadable = parallel_compare.old_hours(workbook)
+    assert unreadable == []
+    exported = export_row(dict(old[opening_hour]), at=observed_at)
+    args = _files(tmp_path, workbook, [exported])
+    period = _period("2027-01-01T00:00:00Z", "2027-01-01T01:00:00Z")
+
+    assert compare_parallel_run.main([*args, *period]) == status
+    assert message in capsys.readouterr().out
+
+
 def test_first_utc_day_compares_both_monthly_workbooks(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

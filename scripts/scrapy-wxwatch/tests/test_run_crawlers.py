@@ -220,6 +220,57 @@ def test_the_real_program_says_why_it_failed_and_opens_no_console(tmp_path):
         assert console not in said
 
 
+@pytest.mark.parametrize(
+    ("stored", "gone", "exit_code"),
+    [
+        (30, 8, 0),  # the source removed some maps
+        (29, 8, 1),  # one picture it still has was not stored
+        (4, 34, 1),  # most of the page is gone: the source is broken
+        (0, 38, 1),
+    ],
+)
+def test_pictures_the_source_removed_do_not_fail_the_run(stored, gone, exit_code):
+    policy = run_crawlers.CRAWL_POLICIES["trackthetropics"]
+    outcome = run_crawlers.CrawlOutcome({"trackthetropics": policy})
+    values = {"wxwatch/expected_images": 38, "wxwatch/gone_images": gone}
+    spider = SimpleNamespace(
+        name="trackthetropics",
+        logger=logging.getLogger("test"),
+        crawler=SimpleNamespace(stats=SimpleNamespace(get_value=values.get)),
+    )
+    now = datetime.now(UTC).isoformat()
+    for index in range(stored):
+        item = ImageItem(fetched_at=now, images=[{"path": f"{index}.png"}])
+        outcome.record_item(item, None, spider)
+
+    outcome.record_closed(spider, "finished")
+
+    assert outcome.exit_code == exit_code
+
+
+def test_a_picture_stored_after_a_404_head_does_not_excuse_another(caplog):
+    policy = run_crawlers.CRAWL_POLICIES["trackthetropics"]
+    outcome = run_crawlers.CrawlOutcome({"trackthetropics": policy})
+    values = {"wxwatch/expected_images": 2, "wxwatch/gone_images": 1}
+    spider = SimpleNamespace(
+        name="trackthetropics",
+        logger=logging.getLogger("test"),
+        crawler=SimpleNamespace(stats=SimpleNamespace(get_value=values.get)),
+    )
+    # HEAD said 404, GET stored it; the other listed picture failed.
+    item = ImageItem(
+        fetched_at=datetime.now(UTC).isoformat(),
+        images=[{"path": "stored.png"}],
+        raw_metadata={"http_status": 404},
+    )
+    outcome.record_item(item, None, spider)
+
+    outcome.record_closed(spider, "finished")
+
+    assert outcome.exit_code == 1
+    assert "Excused" not in caplog.text
+
+
 def test_clean_close_without_required_images_fails_the_run():
     outcome = run_crawlers.CrawlOutcome(
         {"goes19": run_crawlers.CrawlPolicy(required_images=1)}

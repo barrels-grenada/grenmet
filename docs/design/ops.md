@@ -48,7 +48,8 @@ at the foot of the sidebar. Colours stay the GMS palette.
 ## Screens
 
 1. **Now (`/<org>`):** the two warning panels, then one card per other section (incidents, ops
-   log) with its open items, newest first.
+   log) with its open items, newest first. Incident cards show the place and checklist
+   progress when the API supplies them.
    A section the organisation has not switched on says "Not switched on"; it is
    never shown as empty.
 2. **Home (`/`):** sends a person with one organisation and no airport service straight to its Now view,
@@ -82,6 +83,10 @@ at the foot of the sidebar. Colours stay the GMS palette.
    one. Same tokens as the incident screens; no wall variant. From it, "Airports of
    the logs" (`/<org>/log/airports`) lists the open logs, each with an airport choice,
    a box to confirm it and its own Save; a refusal stands beside that button.
+   "What I hear about" (`/<org>/log/following`) opens for the selected log. Choose
+   whether to get its daily summary, and follow or stop following its categories.
+   Categories show which parent already covers them. Plain forms return to the
+   same log's preferences with a notice.
 
 6. **Shift handover (`/<org>/log/handovers`, `.../<id>`):** reached from the ops
    log. A form (shift start and end, note) and past handovers; one handover shows
@@ -104,6 +109,7 @@ at the foot of the sidebar. Colours stay the GMS palette.
 9. **Projects (`/<org>/projects`):** name, newest weekly note, and a form for this week.
 
 Controls on these three are 48 px high. Refused forms keep the text (`KeptForm`).
+A save that would refresh the page keeps it open while another save is running.
 
 **What a form carries.** Forms send back, in hidden fields, what the page put in them.
 Every form that writes carries `writer`, and every route refuses a form without it. The
@@ -392,8 +398,9 @@ its notes and photos.
 - Every form carries `writer` and is refused without it. One that decides or mails also
   carries `seen` (the length of the history).
   When somebody else did something since, nothing is sent and the text stays. One's own
-  steps do not count. `items` does the same for its found items, and the forms of an item
-  carry the match that was shown. FastAPI compares them under its lock, so two people
+  steps do not count. `items` does the same for its found items, carrying up to 200
+  found and 200 collected IDs. The forms of an item carry the match that was shown.
+  FastAPI compares them under its lock, so two people
   who press in the same second cannot both go through. The settings
   and the edit of an item are compared there with what was shown as well.
 - FastAPI leaves passenger assistance out for a person who may not read it. Never say

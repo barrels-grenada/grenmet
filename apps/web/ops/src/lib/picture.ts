@@ -1,4 +1,8 @@
-import type { OpsPicture, PictureSection } from "@barrelsgd/api-client";
+import type {
+  OpsPicture,
+  PictureItemPublic,
+  PictureSection,
+} from "@barrelsgd/api-client";
 import type { PublicWarningsRead } from "@/lib/public-warnings";
 
 /** What the Now view polls: the picture of the API, and the public warnings beside it. */
@@ -37,6 +41,18 @@ export function newestFirst<T extends { occurred_at: string }>(
   return [...items].sort(
     (a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at)
   );
+}
+
+/** The place and progress supplied for a desk incident card. */
+export function incidentDetails(item: PictureItemPublic): string[] {
+  const parts: string[] = [];
+  const location = item.location?.trim();
+  if (location) parts.push(location);
+  const { checks_done: done, checks_total: total } = item;
+  if (done != null && total != null && total > 0) {
+    parts.push(`${done} of ${total} checks done`);
+  }
+  return parts;
 }
 
 /** Grenada wall-clock time, or "unknown time" for a bad value. */

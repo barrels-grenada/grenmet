@@ -80,6 +80,8 @@ def test_render_alert_pdf_escapes_markup(monkeypatch) -> None:
                 "headline": "<script>alert(1)</script>",
                 "description": "Line one\nLine two & more",
                 "instruction": "<b>Move</b>",
+                "starts": datetime(2026, 6, 28, 12, 0, tzinfo=UTC),
+                "expected_from": datetime(2026, 6, 28, 16, 0, tzinfo=UTC),
             }
         ],
     )
@@ -91,6 +93,8 @@ def test_render_alert_pdf_escapes_markup(monkeypatch) -> None:
     assert "GRD-&lt;2026&gt;" in html
     assert "Line one\nLine two &amp; more" in html
     assert "white-space: pre-wrap" in html
+    assert "Warning valid from: 28 Jun 2026, 8:00 am." in html
+    assert "Expected from: 28 Jun 2026, 12:00 pm (Grenada time)." in html
 
 
 def test_cap_font_file_exists() -> None:

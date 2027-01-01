@@ -1,3 +1,4 @@
+import hashlib
 import logging
 import uuid
 from collections.abc import Collection, Iterable, Sequence
@@ -23,6 +24,7 @@ from src.utils.email_hash import hash_email
 from . import events, usefulness
 from .config import notification_settings
 from .models import (
+    DEDUPE_KEY_MAX_LENGTH,
     DeliveryStatus,
     EmailSuppression,
     Notification,
@@ -378,15 +380,24 @@ class NotificationBatch:
         return f"{listed} and {len(values) - listed.count(', ') - 1} more"
 
 
+def _stored_dedupe_key(key: str) -> str:
+    if len(key) <= DEDUPE_KEY_MAX_LENGTH:
+        return key
+    return f"sha256:{hashlib.sha256(key.encode()).hexdigest()}"
+
+
 async def counted_keys(session: AsyncSession, keys: list[str]) -> set[str]:
     """Which of a grouped event's ``dedupe_key:user_id`` keys are already counted,
     in one query with one array parameter however many keys there are."""
+    stored = {key: _stored_dedupe_key(key) for key in keys}
     rows = await session.scalars(
         select(NotificationOccurrence.dedupe_key).where(
-            NotificationOccurrence.dedupe_key == any_(literal(keys, ARRAY(String)))
+            NotificationOccurrence.dedupe_key
+            == any_(literal(list(stored.values()), ARRAY(String)))
         )
     )
-    return set(rows)
+    counted = set(rows)
+    return {key for key, value in stored.items() if value in counted}
 
 
 async def _deliveries(
@@ -480,7 +491,9 @@ async def notify(
     if not active:
         return 0
     keys = (
-        {user_id: f"{dedupe_key}:{user_id}" for user_id in active} if dedupe_key else {}
+        {user_id: _stored_dedupe_key(f"{dedupe_key}:{user_id}") for user_id in active}
+        if dedupe_key
+        else {}
     )
     if keys:
         seen_column = (
@@ -961,6 +974,7 @@ def _setting_public(
         audience=event.audience,
         variables=list(event.variables),
         email_mutable=event.email_mutable,
+        fixed_text=event.fixed_text,
         enabled=effective.enabled,
         email_enabled=effective.email_enabled,
         recipient_roles=list(effective.roles),

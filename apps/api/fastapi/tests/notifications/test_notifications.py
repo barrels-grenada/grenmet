@@ -489,6 +489,17 @@ async def test_settings_validate_and_apply_custom_wording(
     assert waiting.title == f"Please approve: {requester.full_name}"
 
 
+async def test_settings_identify_fixed_wording(db_async: AsyncSession) -> None:
+    admin = await make_user(db_async, superuser=True)
+    settings = await notification_service.read_settings(
+        session=db_async, actor=admin, organisation_id="gaa"
+    )
+    by_key = {event.event_key: event for event in settings.events}
+
+    assert by_key["stores.budget_request_needs_role"].fixed_text is True
+    assert by_key["workflow.step_awaiting"].fixed_text is False
+
+
 async def test_settings_require_manage_permission(db_async: AsyncSession) -> None:
     await make_department(db_async, "dept_ntf_perm")
     user = await make_user(db_async)

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type {
+  PaginatedResponseTenancyItemPublic,
   TenancyDocumentPublic,
   TenancyItemPublic,
   TenancyListing,
@@ -10,6 +11,7 @@ import { CARD, Fold } from "@/components/fold";
 import { KeptForm } from "@/components/kept-form";
 import { AddDocument } from "@/components/tenancies/documents";
 import { Choice, Text } from "@/components/tenancies/fields";
+import { Pages } from "@/components/tickets/parts";
 import { grenadaToday } from "@/lib/log-day";
 import { longDay, when } from "@/lib/report-format";
 import {
@@ -28,14 +30,14 @@ const out = (item: TenancyItemPublic) => !(item.returned_at || item.lost_at);
 export function Moves({
   api,
   can,
-  items,
   lease,
+  outstandingCount,
 }: Readonly<{
   api: string;
   can: Can;
-  /** Null for a person who may not see what is out. */
-  items: TenancyItemPublic[] | null;
   lease: TenancyListing;
+  /** Null for a person who may not see what is out. */
+  outstandingCount: number | null;
 }>) {
   if (lease.status === "draft" && can.has("tenancies.leases.activate")) {
     return lease.end_date <= grenadaToday() ? (
@@ -68,7 +70,7 @@ export function Moves({
     );
   }
   if (lease.status === "ending" && can.has("tenancies.leases.end")) {
-    const left = items?.filter(out).length ?? 0;
+    const left = outstandingCount ?? 0;
     return (
       <Fold title="End the tenancy">
         <KeptForm action={`${api}/end`} className={CARD}>
@@ -86,7 +88,9 @@ export function Moves({
           ) : null}
           <Text
             hint={
-              items ? undefined : "Needed when keys or equipment are still out."
+              outstandingCount === null
+                ? "Needed when keys or equipment are still out."
+                : undefined
             }
             label="Reason"
             most={500}
@@ -189,7 +193,13 @@ function Item({
   api,
   can,
   item,
-}: Readonly<{ api: string; can: Can; item: TenancyItemPublic }>) {
+  history = false,
+}: Readonly<{
+  api: string;
+  can: Can;
+  item: TenancyItemPublic;
+  history?: boolean;
+}>) {
   const name = `${ITEM_WORDS[item.kind]}${item.number ? ` ${item.number}` : ""}`;
   return (
     <li className="space-y-2 py-3">
@@ -206,7 +216,9 @@ function Item({
         </p>
       ) : null}
       {item.returned_at ? <p>Returned {when(item.returned_at)}</p> : null}
-      {!item.returned_at && can.has("tenancies.items.return") ? (
+      {!item.returned_at &&
+      (!history || item.lost_at) &&
+      can.has("tenancies.items.return") ? (
         <KeptForm action={`${api}/item-back`}>
           <input name="item_id" type="hidden" value={item.id} />
           <button className={LINK} type="submit">
@@ -215,7 +227,7 @@ function Item({
           </button>
         </KeptForm>
       ) : null}
-      {out(item) && can.has("tenancies.items.lost") ? (
+      {!history && out(item) && can.has("tenancies.items.lost") ? (
         <Fold title="Record it as lost">
           <KeptForm action={`${api}/item-lost`} className={CARD}>
             <input name="item_id" type="hidden" value={item.id} />
@@ -235,27 +247,41 @@ export function Items({
   can,
   items,
   lease,
+  outstanding,
+  page,
   people,
 }: Readonly<{
   api: string;
   can: Can;
-  items: TenancyItemPublic[];
+  items: PaginatedResponseTenancyItemPublic;
   lease: TenancyListing;
+  outstanding: PaginatedResponseTenancyItemPublic;
+  page: string;
   people: string[];
 }>) {
-  const present = items.filter((item) => !item.returned_at);
-  const back = items.filter((item) => item.returned_at);
+  const historyPage = items.page ?? 1;
+  const outstandingPage = outstanding.page ?? 1;
   return (
     <section aria-labelledby="items" className="space-y-3">
       <h2 className="text-lg font-semibold" id="items">
         Keys and equipment
       </h2>
-      {present.length === 0 ? <p>Nothing is out.</p> : null}
+      <h3 className="font-semibold">Items still out</h3>
+      {outstanding.count === 0 ? <p>Nothing is out.</p> : null}
       <ul className="divide-y">
-        {present.map((item) => (
+        {outstanding.data.map((item) => (
           <Item api={api} can={can} item={item} key={item.id} />
         ))}
       </ul>
+      <Pages
+        address={(next) =>
+          `${page}?history=${historyPage}&outstanding=${next}#items`
+        }
+        count={outstanding.count}
+        label="Pages of items still out"
+        page={outstandingPage}
+        size={outstanding.size ?? 100}
+      />
       {running(lease) && can.has("tenancies.items.issue") ? (
         <Fold title="Hand out a key or equipment">
           <KeptForm action={`${api}/item`} className={CARD} once={randomUUID()}>
@@ -275,7 +301,7 @@ export function Items({
               label="What it is"
               most={160}
               name="description"
-              options={items.map(({ description }) => description)}
+              options={items.data.map(({ description }) => description)}
             />
             <Text label="How many" name="quantity" type="number" value="1" />
             <Text
@@ -283,7 +309,7 @@ export function Items({
               label="Who gets it"
               most={120}
               name="issued_to"
-              options={[...people, ...items.map((item) => item.issued_to)]}
+              options={[...people, ...items.data.map((item) => item.issued_to)]}
             />
             <button className={BUTTON} type="submit">
               Hand it out
@@ -291,14 +317,26 @@ export function Items({
           </KeptForm>
         </Fold>
       ) : null}
-      {back.length > 0 ? (
-        <Fold title={`Returned (${back.length})`}>
+      {items.count > 0 ? (
+        <>
+          <h3 className="font-semibold" id="item-history">
+            Handout history
+          </h3>
           <ul className="divide-y">
-            {back.map((item) => (
-              <Item api={api} can={can} item={item} key={item.id} />
+            {items.data.map((item) => (
+              <Item api={api} can={can} history item={item} key={item.id} />
             ))}
           </ul>
-        </Fold>
+          <Pages
+            address={(next) =>
+              `${page}?history=${next}&outstanding=${outstandingPage}#item-history`
+            }
+            count={items.count}
+            label="Pages of handout history"
+            page={historyPage}
+            size={items.size ?? 100}
+          />
+        </>
       ) : null}
     </section>
   );

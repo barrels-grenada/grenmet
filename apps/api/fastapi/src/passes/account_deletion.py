@@ -22,7 +22,7 @@ async def on_account_deleted(session: AsyncSession, deletion: AccountDeletion) -
         if row.status == PassStatus.ISSUED:
             move_pass(row, PassStatus.REVOKED)
             await service.post_alert(session, row)
-        # Keep the number reserved. No lookup or decision includes an unlinked row.
+        # Keep the number reserved and the physical card available for collection.
         row.applicant_id = None
         row.applicant_name = None
         row.company = None

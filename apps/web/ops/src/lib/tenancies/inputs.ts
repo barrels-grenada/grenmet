@@ -18,7 +18,9 @@ const code = (missing: string) =>
     CODE,
     "Use only letters, digits, dots, dashes, underscores and slashes"
   );
-const SIZE = "Write the size in square metres, for example 24.5";
+const SIZE_NUMBER = /^\d{1,8}(?:\.\d{1,2})?$/u;
+const SIZE =
+  "Enter a size greater than zero in square metres, or leave it blank.";
 
 const unit = {
   code: code("Give the unit its code"),
@@ -30,16 +32,17 @@ const unit = {
   place: required("Say where the unit is", 200),
   site: required("Give the site", 120),
   size_m2: z
-    .union(
-      [z.literal(""), z.string().regex(/^\d{1,8}(?:\.\d{1,2})?$/u, SIZE)],
-      {
-        error: SIZE,
-      }
+    .string(SIZE)
+    .refine(
+      (given) => given === "" || (SIZE_NUMBER.test(given) && Number(given) > 0),
+      SIZE
     )
-    .optional()
-    .transform((given) => (Number(given) > 0 ? Number(given) : null)),
+    .transform((given) => (given === "" ? null : Number(given))),
 };
-export const newUnitSchema = z.object(unit);
+export const newUnitSchema = z.object({
+  ...unit,
+  size_m2: unit.size_m2.default(null),
+});
 export const changeUnitSchema = withId({ ...unit, in_use: tick });
 export const removeSchema = z.object({ unit_id: id });
 
@@ -58,6 +61,7 @@ function withId<T extends Record<string, z.ZodType>>(details: T) {
     context.addIssue({
       code: "custom",
       message: changes.error.issues[0]?.message ?? STALE_FORM,
+      path: changes.error.issues[0]?.path,
     });
     return z.NEVER;
   });

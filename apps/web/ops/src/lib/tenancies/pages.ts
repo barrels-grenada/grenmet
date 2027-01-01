@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 /** What the shared guards need to know about the tenancy pages (#1898). */
 
 const SLUG = "[A-Za-z0-9-]{1,100}";
@@ -35,6 +37,15 @@ export function tenancyFormPage(org: string, route: string): string | null {
   if (!(id && step)) return null;
   const page = step.startsWith("check-") ? "/check" : "";
   return `/${org}/tenancies/${id}${page}`;
+}
+
+const contactCompany = z.object({ record: z.uuid() });
+
+export function contactRefusalPage(back: string, raw: unknown): string {
+  const company = contactCompany.safeParse(raw);
+  return company.success
+    ? `${back}/${encodeURIComponent(company.data.record)}`
+    : back;
 }
 
 /** Form codes for the flash cookie, with what a success reads as. */

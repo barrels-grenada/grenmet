@@ -144,6 +144,7 @@ interface Props {
   earlierHour?: string | null;
   /** Why emailing is not possible now (the observation is not accepted); null when it is. */
   emailBlocked?: string | null;
+  /** Null when the check finished without a report. */
   expectedMetar?: string | null;
   issues: ValidationIssue[];
   metarPreview: string;
@@ -413,6 +414,12 @@ export function ERegisterWorkbook({
   const copyNeedsCheck =
     hasVerticalVisibilityHeight(values) &&
     !REPORTED_VERTICAL_VISIBILITY.test(expectedMetar ?? "");
+  const needsTypedMetar =
+    expectedMetar === null &&
+    (validationStatus === "valid" || validationStatus === "invalid");
+  const verticalVisibilityCopyHint = needsTypedMetar
+    ? "Type the report by hand."
+    : "Check the observation to get a report with vertical visibility before copying.";
   async function copyMetar() {
     if (copyNeedsCheck) return;
     try {
@@ -1196,7 +1203,7 @@ export function ERegisterWorkbook({
                 Built from the observation (SPECI is a special report: the same
                 elements are checked).{" "}
                 {copyNeedsCheck
-                  ? "Check the observation to get a report with vertical visibility before copying."
+                  ? verticalVisibilityCopyHint
                   : "Copy it, or type the report you send."}{" "}
                 Differences in the report you enter are flagged.
               </p>

@@ -26,6 +26,8 @@ Routes: authenticated `/api/v1/cap/*` and `/api/v1/cap/hazard-profiles/*`; **pub
   colleagues when nobody eligible is on duty, plus eligible configured recipients.
   Authors and editors qualify only when the CAP policy allows self-approval. If
   the submitter is the only eligible approver, the submitter receives the notice.
+  The settings describe the eligibility check for added roles. When nobody
+  qualifies, the review request logs one warning without any identifying details.
 
 ### Key splits
 
@@ -59,6 +61,11 @@ Routes: authenticated `/api/v1/cap/*` and `/api/v1/cap/hazard-profiles/*`; **pub
 ### Public views, fetches and feed URLs
 
 - Public routes (`/api/cap/alerts`, `/alerts/{identifier}`, `/past`, `/latest-active`) return `CapAlertPublicView`, which leaves out `schema_conformant`, `schema_error`, `import_source`, `created_by_user_id` and `updated_by_user_id`. `note` stays: the CAP XML publishes it. Staff routes keep the full `CapAlertPublic`; the desk's detail page reads `GET /api/v1/cap/alerts/by-identifier/{identifier}`. URL and feed fetches go through `safe_fetch.py`, a wrapper over the kernel `webhooks_out/pinned_fetch.py` (https only, connect to the checked address, no redirects, size cap). A feed URL is checked when it is saved (`validation.validate_feed_url`: https on port 443 only, no credentials, no literal private host, no DNS; refusal is a generic 422). Only a changed URL is checked on update. A feed saved on plain http before that rule gets a 14-day grace (`common.INSECURE_FEED_GRACE`) from `feed_import.insecure_since`, set by the migration or, failing that, the first poll (`import_feed`) and never reset; the API returns `insecure_since`, `grace_ends_at` and `grace_expired`, the feed is fetched until then, and afterwards `import_feed` skips it (logged, `last_error` `plain http no longer allowed`) without deleting it. Saving an https URL clears the flag. A feed's `last_error` is a generic class message (`host refused`, `could not fetch`, `ingest failed`); the detail is logged. Identifiers and senders written here follow the CAP character rules (`schemas.cap_name_problem`: no spaces, commas, `<` or `&`), checked on save, on submit and on publish (`validation.identity_errors`) and for the `sender` setting; an import keeps what its sender wrote, and a Cancel is never held back. Settings `web` must be an https address and `contact` plain text (no control characters or angle brackets); the settings audit payload lists changed fields and masks `signing_certificate_ref`.
+
+The alert pages and `llms.txt` show "Expected from" only when the onset minute
+is later than both the issue minute and the minute the warning takes effect.
+They omit it for cancellations, replacements and warnings ended before their
+scheduled expiry. The saved HTML copy displays each time in UTC.
 
 ### Webhooks
 

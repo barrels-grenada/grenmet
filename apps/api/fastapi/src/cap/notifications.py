@@ -6,6 +6,7 @@ rolled-back publish never notifies. Recipients and delivery live in
 exercises.
 """
 
+import logging
 import uuid
 from collections.abc import Collection
 
@@ -39,6 +40,8 @@ from .publish.content import (
     withdrawn_by,
 )
 from .transitions import EVER_PUBLISHED_STATES
+
+logger = logging.getLogger(__name__)
 
 ACTIONS = {
     CapMessageType.ALERT: "issued",
@@ -197,6 +200,9 @@ async def notify_review_requested(
     reviewers = ((colleagues & on_duty) or colleagues or eligible) | (
         configured & colleagues
     )
+    if not reviewers:
+        logger.warning("No eligible reviewers for a warning review request")
+        return 0
     return await gms.tell(
         session,
         gms.REVIEW_REQUESTED,

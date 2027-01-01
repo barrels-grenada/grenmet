@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { CoursePage } from "@/components/course-page";
 import { itLab } from "@/content/courses";
+import { env } from "@/env";
 
 export const metadata: Metadata = {
   title: itLab.name,
@@ -26,5 +27,10 @@ function IslandCard() {
 }
 
 export default function ItLabPage() {
-  return <CoursePage course={itLab} extra={<IslandCard />} />;
+  return (
+    <CoursePage
+      course={itLab}
+      extra={env.SHOW_ISLAND ? <IslandCard /> : null}
+    />
+  );
 }

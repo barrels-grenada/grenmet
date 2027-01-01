@@ -1,5 +1,6 @@
 import { examCourses } from "@/content/courses";
 import { creoleLessonPath, creoleLessons } from "@/content/myrote";
+import { env } from "@/env";
 
 export interface SitePage {
   readonly description: string;
@@ -22,7 +23,7 @@ export const siteSections: readonly SiteSection[] = [
         title: course.name,
         description: course.summary,
       },
-      ...(course.id === "it-lab"
+      ...(course.id === "it-lab" && env.SHOW_ISLAND
         ? [
             {
               path: "/it-lab/island",

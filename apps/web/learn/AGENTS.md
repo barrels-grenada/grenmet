@@ -15,6 +15,8 @@ prototype at the owner's direction (31 Dec 2026). Its code is plain JavaScript
 in `src/island/`, started once by `island-game.tsx` and styled under `.dg` only.
 Enter and leave it with a plain `<a>`, never `Link`. `three` loads on that page
 only. Biome skips `src/island/` until the code is tidied (owner, 1 Jan 2027).
+It is live only when the Pages project sets `LEARN_SHOW_ISLAND=true`; staging
+and `next dev` always show it (`src/env.ts`, `page.island.tsx`).
 `record()` in `src/island/store.js` is the one place a result is saved.
 
 ## Content rules

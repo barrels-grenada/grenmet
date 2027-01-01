@@ -1241,7 +1241,6 @@ export type { KeyCreate } from "./KeyCreate.js";
 export type { KeyEventPublic } from "./KeyEventPublic.js";
 export type { KeyEventPublicPropertiesActionEnum } from "./KeyEventPublicPropertiesActionEnum.js";
 export { keyEventPublicPropertiesActionEnum } from "./KeyEventPublicPropertiesActionEnum.js";
-export type { KeyHistoryEventPublic } from "./KeyHistoryEventPublic.js";
 export type { KeyPublic } from "./KeyPublic.js";
 export type { KeySeen } from "./KeySeen.js";
 export type { KeyStatus } from "./KeyStatus.js";
@@ -1586,7 +1585,7 @@ export type { PaginatedResponseAuditEntryPublic } from "./PaginatedResponseAudit
 export type { PaginatedResponseCheckPublic } from "./PaginatedResponseCheckPublic.js";
 export type { PaginatedResponseColleague } from "./PaginatedResponseColleague.js";
 export type { PaginatedResponseDefectPublic } from "./PaginatedResponseDefectPublic.js";
-export type { PaginatedResponseKeyHistoryEventPublic } from "./PaginatedResponseKeyHistoryEventPublic.js";
+export type { PaginatedResponseKeyEventPublic } from "./PaginatedResponseKeyEventPublic.js";
 export type { PaginatedResponseKeyPublic } from "./PaginatedResponseKeyPublic.js";
 export type { PaginatedResponseNotificationPublic } from "./PaginatedResponseNotificationPublic.js";
 export type { PaginatedResponseOrgAttendee } from "./PaginatedResponseOrgAttendee.js";

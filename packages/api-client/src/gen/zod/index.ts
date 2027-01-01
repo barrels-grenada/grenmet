@@ -14120,7 +14120,6 @@ export { keyChangeSchema } from "./keyChangeSchema.js";
 export { keyCreateSchema } from "./keyCreateSchema.js";
 export { keyEventPublicPropertiesActionEnumSchema } from "./keyEventPublicPropertiesActionEnumSchema.js";
 export { keyEventPublicSchema } from "./keyEventPublicSchema.js";
-export { keyHistoryEventPublicSchema } from "./keyHistoryEventPublicSchema.js";
 export { keyPublicSchema } from "./keyPublicSchema.js";
 export { keySeenSchema } from "./keySeenSchema.js";
 export { keyStatusSchema } from "./keyStatusSchema.js";
@@ -16007,7 +16006,7 @@ export { paginatedResponseAuditEntryPublicSchema } from "./paginatedResponseAudi
 export { paginatedResponseCheckPublicSchema } from "./paginatedResponseCheckPublicSchema.js";
 export { paginatedResponseColleagueSchema } from "./paginatedResponseColleagueSchema.js";
 export { paginatedResponseDefectPublicSchema } from "./paginatedResponseDefectPublicSchema.js";
-export { paginatedResponseKeyHistoryEventPublicSchema } from "./paginatedResponseKeyHistoryEventPublicSchema.js";
+export { paginatedResponseKeyEventPublicSchema } from "./paginatedResponseKeyEventPublicSchema.js";
 export { paginatedResponseKeyPublicSchema } from "./paginatedResponseKeyPublicSchema.js";
 export { paginatedResponseNotificationPublicSchema } from "./paginatedResponseNotificationPublicSchema.js";
 export { paginatedResponseOrgAttendeeSchema } from "./paginatedResponseOrgAttendeeSchema.js";

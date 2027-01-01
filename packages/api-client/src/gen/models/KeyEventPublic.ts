@@ -16,6 +16,10 @@ export type KeyEventPublic = {
   loan_id: string | null;
   offered_to: string | null;
   /**
+   * @description Filled when reading. Null when the account shows no name.
+   */
+  offered_to_name?: string | null;
+  /**
    * Format: `uuid`
    */
   id: string;
@@ -32,16 +36,12 @@ export type KeyEventPublic = {
    * Format: `uuid`
    */
   recorded_by: string;
-  client_time: string | null;
-  client_key: string | null;
-  holder_removed_at: string | null;
-  /**
-   * @description Filled when reading. Null when the account shows no name.
-   */
-  offered_to_name?: string | null;
   /**
    * @description Filled when reading. Null when the account shows no name.
    */
   recorded_by_name?: string | null;
+  client_time: string | null;
+  client_key: string | null;
+  holder_removed_at: string | null;
   note: string | null;
 };

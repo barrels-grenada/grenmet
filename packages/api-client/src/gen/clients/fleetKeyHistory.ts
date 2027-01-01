@@ -11,11 +11,11 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
-import type { PaginatedResponseKeyHistoryEventPublic } from "../models/PaginatedResponseKeyHistoryEventPublic.js";
+import type { PaginatedResponseKeyEventPublic } from "../models/PaginatedResponseKeyEventPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type FleetKeyHistoryResponses = {
-  "200": PaginatedResponseKeyHistoryEventPublic;
+  "200": PaginatedResponseKeyEventPublic;
   "400": ApiError;
   "401": ApiError;
   "403": ApiError;
@@ -25,7 +25,7 @@ type FleetKeyHistoryResponses = {
 
 /**
  * `GET /api/v1/fleet/org/keys/{key_id}/history`
- * @description Key movements and changes, without names, remarks or what a key opens.
+ * @description Key movements and changes. Names and remarks are always empty, and what a key opens is never repeated.
  * @summary Read key history
  */
 export function fleetKeyHistory<ThrowOnError extends boolean = true>(

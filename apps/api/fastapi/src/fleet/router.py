@@ -159,10 +159,10 @@ async def update_key(
 
 @router.get(
     "/org/keys/{key_id}/history",
-    response_model=PaginatedResponse[s.KeyHistoryEventPublic],
+    response_model=PaginatedResponse[s.KeyEventPublic],
     status_code=200,
     summary="Read key history",
-    description="Key movements and changes, without names, remarks or what a key opens.",
+    description="Key movements and changes. Names and remarks are always empty, and what a key opens is never repeated.",
     operation_id="fleetKeyHistory",
     responses=READ_ERRORS,
 )

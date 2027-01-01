@@ -22,7 +22,7 @@ import {
   keyEventPublicSchema,
   keyPublicSchema,
   paginatedResponseColleagueSchema,
-  paginatedResponseKeyHistoryEventPublicSchema,
+  paginatedResponseKeyEventPublicSchema,
   paginatedResponseKeyPublicSchema,
   paginatedResponseVehiclePublicSchema,
 } from "@barrelsgd/api-client";
@@ -128,7 +128,7 @@ export function loadKey(token: string, slug: string, id: string) {
       orgRequest(
         token,
         orgId,
-        paginatedResponseKeyHistoryEventPublicSchema,
+        paginatedResponseKeyEventPublicSchema,
         (client) =>
           fleetKeyHistory({ client, path, query: { size: EVENTS } }).unwrap()
       ),

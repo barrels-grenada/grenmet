@@ -458,9 +458,10 @@ async def move(
 
 async def history(
     session: AsyncSession, org: OrgContext, key_id: UUID, paging: PaginationParams
-) -> PaginatedResponse[s.KeyHistoryEventPublic]:
+) -> PaginatedResponse[s.KeyEventPublic]:
+    """Movements without names and remarks: those fields stay in the answer, empty."""
     await service.get(session, Key, org.organisation_id, key_id)
-    return await service.page(
+    page = await service.page(
         session,
         select(KeyEvent)
         .where(
@@ -468,5 +469,9 @@ async def history(
         )
         .order_by(KeyEvent.recorded_at.desc(), KeyEvent.id),
         paging,
-        s.KeyHistoryEventPublic,
+        s.KeyEventPublic,
     )
+    for event in page.data:
+        event.holder_member_name = event.holder_name = event.holder_company = None
+        event.offered_to_name = event.recorded_by_name = event.note = None
+    return page

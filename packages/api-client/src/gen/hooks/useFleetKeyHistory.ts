@@ -14,7 +14,7 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { fleetKeyHistory } from "../clients/fleetKeyHistory.js";
 import type { ApiError } from "../models/ApiError.js";
-import type { PaginatedResponseKeyHistoryEventPublic } from "../models/PaginatedResponseKeyHistoryEventPublic.js";
+import type { PaginatedResponseKeyEventPublic } from "../models/PaginatedResponseKeyEventPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type FleetKeyHistoryOptions = {
@@ -58,11 +58,11 @@ export function fleetKeyHistoryQueryOptions(
 ) {
   const queryKey = fleetKeyHistoryQueryKey({ path, query, headers });
   return queryOptions<
-    PaginatedResponseKeyHistoryEventPublic,
+    PaginatedResponseKeyEventPublic,
     ResponseErrorConfig<
       ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    PaginatedResponseKeyHistoryEventPublic,
+    PaginatedResponseKeyEventPublic,
     typeof queryKey
   >({
     queryKey,
@@ -81,12 +81,12 @@ export function fleetKeyHistoryQueryOptions(
 
 /**
  * `GET /api/v1/fleet/org/keys/{key_id}/history`
- * @description Key movements and changes, without names, remarks or what a key opens.
+ * @description Key movements and changes. Names and remarks are always empty, and what a key opens is never repeated.
  * @summary Read key history
  */
 export function useFleetKeyHistory<
-  TData = PaginatedResponseKeyHistoryEventPublic,
-  TQueryData = PaginatedResponseKeyHistoryEventPublic,
+  TData = PaginatedResponseKeyEventPublic,
+  TQueryData = PaginatedResponseKeyEventPublic,
   TQueryKey extends QueryKey = FleetKeyHistoryQueryKey,
 >(
   {
@@ -107,7 +107,7 @@ export function useFleetKeyHistory<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        PaginatedResponseKeyHistoryEventPublic,
+        PaginatedResponseKeyEventPublic,
         ResponseErrorConfig<
           ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,

@@ -1,4 +1,4 @@
-import type { KeyHistoryEventPublic, KeyPublic } from "@barrelsgd/api-client";
+import type { KeyEventPublic, KeyPublic } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import { KeyState, withTenant } from "@/components/fleet/key-state";
 import {
@@ -60,7 +60,7 @@ function Steps({
   );
 }
 
-function History({ events }: { events: KeyHistoryEventPublic[] }) {
+function History({ events }: { events: KeyEventPublic[] }) {
   if (events.length === 0) return <p>Nothing happened with this key yet.</p>;
   return (
     <ul className="divide-y">

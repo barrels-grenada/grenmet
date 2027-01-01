@@ -84,11 +84,12 @@ async def test_records_carry_names(w: World) -> None:
     event = history[0]
     assert event["recorded_by"] == str(w.manager.id)
     assert event["action"] == "signed_out"
-    assert {
+    for field in (
         "recorded_by_name",
         "holder_member_name",
         "holder_name",
         "holder_company",
         "offered_to_name",
         "note",
-    }.isdisjoint(event)
+    ):
+        assert event[field] is None

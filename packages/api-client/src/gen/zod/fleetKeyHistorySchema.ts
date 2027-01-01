@@ -5,7 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
-import { paginatedResponseKeyHistoryEventPublicSchema } from "./paginatedResponseKeyHistoryEventPublicSchema.js";
+import { paginatedResponseKeyEventPublicSchema } from "./paginatedResponseKeyEventPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
@@ -44,10 +44,10 @@ export const fleetKeyHistoryHeaderXBarrelsOrganisationSchema = z
   .optional();
 
 /**
- * PaginatedResponse[KeyHistoryEventPublic]
+ * PaginatedResponse[KeyEventPublic]
  */
 export const fleetKeyHistoryStatus200Schema =
-  paginatedResponseKeyHistoryEventPublicSchema;
+  paginatedResponseKeyEventPublicSchema;
 
 /**
  * ApiError

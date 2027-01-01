@@ -74,12 +74,26 @@ it("asks for the list only for who may read tenancies", async () => {
 
 it("reads only the parts of a tenancy that the role allows", async () => {
   may("leases.read", "items.read");
-  expect(await loadTenancy("tok", "gaa", ID)).toMatchObject({
+  api.tenanciesListItems
+    .mockReturnValueOnce(answers({ count: 1200, data: [{ id: "back" }] }))
+    .mockReturnValueOnce(answers({ count: 4, data: [{ id: "out" }] }));
+  expect(await loadTenancy("tok", "gaa", ID, 2, 1)).toMatchObject({
     checks: null,
     documents: null,
-    items: [{ id: "x-1" }],
+    items: { count: 1200, data: [{ id: "back" }] },
+    outstanding: { count: 4, data: [{ id: "out" }] },
     people: [],
   });
+  expect(api.tenanciesListItems).toHaveBeenCalledWith(
+    expect.objectContaining({
+      query: { outstanding: false, page: 2, size: 100 },
+    })
+  );
+  expect(api.tenanciesListItems).toHaveBeenCalledWith(
+    expect.objectContaining({
+      query: { outstanding: true, page: 1, size: 100 },
+    })
+  );
   for (const call of [
     api.tenanciesGetContacts,
     api.tenanciesListDocuments,
@@ -92,6 +106,7 @@ it("reads only the parts of a tenancy that the role allows", async () => {
     checks: [{ id: "h-1" }],
     documents: [{ id: "x-1" }],
     items: null,
+    outstanding: null,
     people: ["Pat One"],
   });
 });

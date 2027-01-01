@@ -126783,8 +126783,8 @@
         "tags": [
           "passes"
         ],
-        "summary": "Revoke an issued pass",
-        "description": "Invalidate the pass immediately and notify the operations log.",
+        "summary": "Revoke an issued pass or its issued successors",
+        "description": "Invalidate issued passes in the chain and notify the operations log. An expired or replaced predecessor keeps its state.",
         "operationId": "passesRevoke",
         "security": [
           {
@@ -156597,6 +156597,16 @@
           "mine": {
             "type": "boolean",
             "title": "Mine"
+          },
+          "holder_deleted": {
+            "type": "boolean",
+            "title": "Holder Deleted",
+            "default": false
+          },
+          "has_issued_successors": {
+            "type": "boolean",
+            "title": "Has Issued Successors",
+            "default": false
           },
           "company": {
             "type": "string",

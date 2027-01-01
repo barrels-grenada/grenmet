@@ -39,7 +39,7 @@ const SOURCE = /^From the tenancy that ends on/u;
 const CONDITIONS = /conditions/u;
 const WAITS = /waits for another colleague/u;
 const STAYS = /stays without a confirmation/u;
-const STILL_OUT = /still out/u;
+const STILL_OUT = /entries are still out/u;
 
 async function show(page: Promise<React.ReactElement>) {
   const element = await page;
@@ -239,6 +239,7 @@ describe("one tenancy", () => {
         documents: null,
         items: null,
         lease,
+        outstanding: null,
         people: [],
         ...extra,
       })
@@ -246,7 +247,7 @@ describe("one tenancy", () => {
 
   it("shows only the parts and steps of the role", async () => {
     open({});
-    await show(TenancyPage({ params }));
+    await show(TenancyPage({ params, searchParams: none }));
     expect(screen.queryAllByRole("button")).toHaveLength(0);
     expect(screen.queryByText("Documents")).toBeNull();
     expect(screen.queryByText("Keys and equipment")).toBeNull();
@@ -254,20 +255,55 @@ describe("one tenancy", () => {
 
   it("asks for a reason to end it while a key is out", async () => {
     const ending = { ...lease, status: "ending" };
-    open({ can: can("leases.end"), items: [item], lease: ending });
-    await show(TenancyPage({ params }));
-    expect(screen.getByText(STILL_OUT)).toBeInTheDocument();
-    expect(screen.getByLabelText("Reason")).toBeRequired();
-    cleanup();
     const back = { ...item, returned_at: "2026-12-01T12:00:00Z" };
-    open({ can: can("leases.end"), items: [back], lease: ending });
-    await show(TenancyPage({ params }));
+    const lost = {
+      ...item,
+      id: "i-2",
+      lost_at: "2026-12-01T12:00:00Z",
+      number: "K-2",
+    };
+    const items = { count: 1500, data: [back, lost], page: 2, size: 100 };
+    open({
+      can: can("leases.end", "items.return"),
+      items,
+      lease: ending,
+      outstanding: { count: 101, data: [item], page: 1, size: 100 },
+    });
+    await show(
+      TenancyPage({ params, searchParams: Promise.resolve({ history: "2" }) })
+    );
+    expect(loads.loadTenancy).toHaveBeenCalledWith("tok", "gaa", "l-1", 2, 1);
+    expect(screen.getByText(STILL_OUT)).toHaveTextContent("101 entries");
+    expect(screen.getByLabelText("Reason")).toBeRequired();
+    expect(
+      screen.getByRole("button", { name: "It is back: Key K-1" })
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "It was found and is back: Key K-2" })
+    ).toBeVisible();
+    const next = screen.getAllByRole("link", { name: "Next" });
+    expect(next[0]).toHaveAttribute(
+      "href",
+      "/gaa/tenancies/l-1?history=2&outstanding=2#items"
+    );
+    expect(next[1]).toHaveAttribute(
+      "href",
+      "/gaa/tenancies/l-1?history=3&outstanding=1#item-history"
+    );
+    cleanup();
+    open({
+      can: can("leases.end"),
+      items,
+      lease: ending,
+      outstanding: { count: 0, data: [], page: 1, size: 100 },
+    });
+    await show(TenancyPage({ params, searchParams: none }));
     expect(screen.getByLabelText("Reason (optional)")).not.toBeRequired();
   });
 
   it("warns without insurance", async () => {
     open({ can: can("documents.read"), documents: [] });
-    await show(TenancyPage({ params }));
+    await show(TenancyPage({ params, searchParams: none }));
     expect(screen.getByText("No insurance is recorded.")).toBeVisible();
   });
 });

@@ -134,28 +134,20 @@ export function loadTenancies(token: string, slug: string, query: LeaseFilter) {
 }
 
 /** One tenancy with the parts this person may read; null for the others. */
-export function loadTenancy(token: string, slug: string, id: string) {
+export function loadTenancy(
+  token: string,
+  slug: string,
+  id: string,
+  historyPage = 1,
+  outstandingPage = 1
+) {
   return load(token, slug, async (orgId) => {
     const [can, lease] = await Promise.all([
       rights(token, orgId),
       leaseOf(token, orgId, id),
     ]);
     const path = { tenancy_id: safeId(id) };
-    const [documents, checks, items, contacts] = await Promise.all([
-      can.has("tenancies.documents.read")
-        ? orgRequest(
-            token,
-            orgId,
-            paginatedResponseTenancyDocumentPublicSchema,
-            (client) =>
-              tenanciesListDocuments({
-                client,
-                path,
-                query: { size: ALL },
-              }).unwrap()
-          )
-        : null,
-      can.has("tenancies.handovers.read") ? checksOf(token, orgId, id) : null,
+    const itemsOn = (page: number, outstanding: boolean) =>
       can.has("tenancies.items.read")
         ? orgRequest(
             token,
@@ -165,20 +157,40 @@ export function loadTenancy(token: string, slug: string, id: string) {
               tenanciesListItems({
                 client,
                 path,
-                query: { size: ALL },
+                query: { outstanding, page, size: PAGE },
               }).unwrap()
           )
-        : null,
-      can.has("tenancies.contacts.read")
-        ? contactsOf(token, orgId, lease.tenant_id)
-        : null,
-    ]);
+        : null;
+    const [documents, checks, items, outstanding, contacts] = await Promise.all(
+      [
+        can.has("tenancies.documents.read")
+          ? orgRequest(
+              token,
+              orgId,
+              paginatedResponseTenancyDocumentPublicSchema,
+              (client) =>
+                tenanciesListDocuments({
+                  client,
+                  path,
+                  query: { size: ALL },
+                }).unwrap()
+            )
+          : null,
+        can.has("tenancies.handovers.read") ? checksOf(token, orgId, id) : null,
+        itemsOn(historyPage, false),
+        itemsOn(outstandingPage, true),
+        can.has("tenancies.contacts.read")
+          ? contactsOf(token, orgId, lease.tenant_id)
+          : null,
+      ]
+    );
     return {
       can,
       checks,
       documents: documents?.data ?? null,
-      items: items?.data ?? null,
+      items,
       lease,
+      outstanding,
       people: contacts?.contacts.map(({ name }) => name) ?? [],
     };
   });

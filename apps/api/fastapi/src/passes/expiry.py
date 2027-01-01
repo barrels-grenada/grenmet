@@ -48,6 +48,7 @@ async def process(session: AsyncSession, *, now: datetime) -> int:
             successor.organisation_id == AccessPass.organisation_id,
             successor.previous_id == AccessPass.id,
             successor.issued_at.is_not(None),
+            successor.valid_from <= AccessPass.valid_to + 1,
             successor.cancelled_before_use_at.is_(None),
         )
         .exists()

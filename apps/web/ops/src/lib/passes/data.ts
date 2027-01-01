@@ -68,21 +68,27 @@ const searchFor = (
   token: string,
   orgId: string,
   body: PassSearch,
-  size: number
+  size: number,
+  page?: number
 ) =>
   orgRequest(token, orgId, accessPassPageSchema, (client) =>
-    passesSearch({ body, client, query: { size } }).unwrap()
+    passesSearch({ body, client, query: { page, size } }).unwrap()
   );
 
 /** The person's own passes and, for the security team, the list they chose. */
-export function loadPasses(token: string, slug: string, filter: PassSearch) {
+export function loadPasses(
+  token: string,
+  slug: string,
+  filter: PassSearch,
+  page?: number
+) {
   return load(token, slug, async (orgId) => {
     const me = await passMe(token, orgId);
     const can = new Set(me.can);
     const [own, team] = await Promise.all([
       can.has("passes.applications.export") ? ownOf(token, orgId) : null,
       can.has("passes.applications.read")
-        ? searchFor(token, orgId, filter, TEAM)
+        ? searchFor(token, orgId, filter, TEAM, page)
         : null,
     ]);
     return { can, own, team };
@@ -140,17 +146,14 @@ export function loadSettings(token: string, slug: string) {
   });
 }
 
-/** Visitor passes that are out; the API says which are past their time. */
-export function loadVisitors(token: string, slug: string) {
+/** One page of visitor passes that are out. */
+export function loadVisitors(token: string, slug: string, page: number) {
   return load(token, slug, async (orgId) => {
     const can = new Set((await passMe(token, orgId)).can);
-    const list = (overdue: boolean) =>
+    const [out, colleagues] = await Promise.all([
       orgRequest(token, orgId, visitorPassPageSchema, (client) =>
-        passesListVisitors({ client, query: { overdue, size: TEAM } }).unwrap()
-      );
-    const [out, late, colleagues] = await Promise.all([
-      list(false),
-      list(true),
+        passesListVisitors({ client, query: { page, size: TEAM } }).unwrap()
+      ),
       can.has("passes.visitors.issue")
         ? orgRequest(
             token,
@@ -164,10 +167,8 @@ export function loadVisitors(token: string, slug: string) {
     const names = colleagues?.data.flatMap(({ name }) => (name ? [name] : []));
     return {
       can,
-      count: out.count,
-      late: new Set(late.data.map(({ id }) => id)),
       names: [...new Set(names)],
-      out: out.data,
+      out,
     };
   });
 }

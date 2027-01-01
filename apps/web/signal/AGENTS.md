@@ -8,7 +8,7 @@ international audience. Light mode; readers subscribe to the newsletter (no sign
 
 ## Delivery order
 
-- **CMS:** Signal's content types are in `apps/web/cms` (`docs/web/cms-reference.md`, "Grenada Signal"). This site still builds from the files here.
+- **CMS:** Signal's content types are in `apps/web/cms` (`docs/web/cms-reference.md`, "Grenada Signal"). The build reads them only when `SIGNAL_CMS_URL` is set (`scripts/cms-content.mjs`, `docs/deployment.md`); without it, and today, the site builds from the files here.
 - **Demo material:** the original fixtures remain at their URLs and in the archive. The homepage uses sixteen source-attributed editorial previews awaiting human review; keep notices. The site is indexed (owner decision, 16 Nov 2026); only `subscribe/status` is `noindex`.
 
 ## Reader
@@ -29,6 +29,7 @@ international audience. Light mode; readers subscribe to the newsletter (no sign
 
 - Content Collections compiles trusted repository MDX through `content-collections.ts`. `src/lib/content.ts` queries it; `content-utils.ts` supplies draft-filtering helpers.
 - Seven topic folders are supported. `getCurrentArticles` selects sourced editorial previews for discovery; `getPublishedArticles` retains both previews and legacy samples for archive/static paths. `draft: false` means preview-visible, not human publication approval.
+- `scripts/cms-content.mjs` writes `src/generated/cms.json` (gitignored) and `public/cms/` from `content-collections.ts`. `src/lib/content.ts` then serves one source, never a mix, so an item taken down in the CMS cannot return from its file. Under the CMS, the preview banner and notes are off.
 - Test commands generate content before Vitest so clean CI checkouts exercise the real MDX fixtures. Keep the originals until this site reads the CMS.
 
 ## Static export (Cloudflare Pages)

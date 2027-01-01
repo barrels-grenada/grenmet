@@ -2,8 +2,8 @@ import type { Metadata, Route } from "next";
 import { notFound } from "next/navigation";
 import { ArchiveInvitation, DemoNote } from "@/components/editorial";
 import { Eyebrow } from "@/components/eyebrow";
-import { MdxContent } from "@/components/mdx-content";
 import { SectionBlock } from "@/components/section-block";
+import { StoryBody } from "@/components/story-body";
 import { StoryListItem } from "@/components/story-list-item";
 import { getBrief, getBriefs, getPublishedArticles } from "@/lib/content";
 import { formatLongDate } from "@/lib/format";
@@ -51,7 +51,7 @@ export default async function BriefPage({ params }: Props) {
 
         <DemoNote reviewStatus={brief.reviewStatus} />
         <div className="prose prose-lg prose-neutral prose-h2:mb-2 prose-h2:border-signal-gold prose-h2:border-b-2 prose-h2:pb-1 prose-h2:font-semibold prose-headings:font-serif prose-a:text-signal-green prose-h2:text-2xl prose-h2:text-signal-green mt-8 max-w-none">
-          <MdxContent code={brief.body} />
+          <StoryBody text={brief} />
         </div>
       </article>
 

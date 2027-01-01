@@ -1,6 +1,16 @@
 import { cn } from "@barrelsgd/ui/lib/utils";
 import Image from "next/image";
+import type { Picture } from "@/lib/content";
 import { STORY_IMAGES } from "@/lib/story-images";
+
+interface StoryPicture {
+  alt: string;
+  caption: string | null;
+  credit: string | null;
+  license?: { label: string; url: string };
+  source?: string;
+  src: string;
+}
 
 export function StoryImage({
   article,
@@ -9,13 +19,16 @@ export function StoryImage({
   priority = false,
   className,
 }: {
-  article: { section: string; slug: string };
+  article: { section: string; slug: string; picture?: Picture };
   compact?: boolean;
   wide?: boolean;
   priority?: boolean;
   className?: string;
 }) {
-  const image = STORY_IMAGES[`${article.section}/${article.slug}`];
+  // The editor's picture, else the archive one chosen for this address.
+  const image: StoryPicture | undefined = article.picture
+    ? { ...article.picture, caption: null }
+    : STORY_IMAGES[`${article.section}/${article.slug}`];
   if (!image) return null;
   return (
     <figure className={cn("mb-5", compact && "max-w-56", className)}>
@@ -34,24 +47,30 @@ export function StoryImage({
           src={image.src}
         />
       </div>
-      <figcaption className="text-signal-muted mt-2 text-xs leading-relaxed">
-        {image.caption}{" "}
-        <a className="underline underline-offset-2" href={image.source}>
-          {image.credit}
-        </a>
-        {image.license ? (
-          <>
-            {" "}
-            ·{" "}
-            <a
-              className="underline underline-offset-2"
-              href={image.license.url}
-            >
-              {image.license.label}
+      {image.caption || image.credit ? (
+        <figcaption className="text-signal-muted mt-2 text-xs leading-relaxed">
+          {image.caption}{" "}
+          {image.source ? (
+            <a className="underline underline-offset-2" href={image.source}>
+              {image.credit}
             </a>
-          </>
-        ) : null}
-      </figcaption>
+          ) : (
+            image.credit
+          )}
+          {image.license ? (
+            <>
+              {" "}
+              ·{" "}
+              <a
+                className="underline underline-offset-2"
+                href={image.license.url}
+              >
+                {image.license.label}
+              </a>
+            </>
+          ) : null}
+        </figcaption>
+      ) : null}
     </figure>
   );
 }

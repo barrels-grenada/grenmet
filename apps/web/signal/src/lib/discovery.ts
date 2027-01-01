@@ -45,6 +45,12 @@ export function selectStories<T extends ArticleLike>(
     return article ? [article] : [];
   });
 }
+/** The chosen leads that exist, made up to five with the newest of the rest. */
+export function leadStories<T extends ArticleLike>(articles: T[]): T[] {
+  const chosen = selectStories(articles, HOME_LEAD_PATHS);
+  const rest = articles.filter((item) => !chosen.includes(item));
+  return [...chosen, ...rest].slice(0, HOME_LEAD_PATHS.length);
+}
 export interface SearchEntry {
   description: string;
   href: Route;

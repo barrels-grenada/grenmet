@@ -7,7 +7,7 @@ import { ArchiveInvitation, StoryCard } from "@/components/editorial";
 import { Eyebrow } from "@/components/eyebrow";
 import { LeadStories } from "@/components/lead-stories";
 import { getCurrentArticles, getLatestBrief } from "@/lib/content";
-import { COLLECTIONS, HOME_LEAD_PATHS, selectStories } from "@/lib/discovery";
+import { COLLECTIONS, leadStories, selectStories } from "@/lib/discovery";
 import { env } from "@/lib/env";
 import { daysSince, formatLongDate } from "@/lib/format";
 import { SECTIONS } from "@/lib/nav";
@@ -35,8 +35,9 @@ export default function HomePage() {
   const collectionStories = collection
     ? selectStories(articles, collection.paths)
     : [];
+  const leads = leadStories(articles);
   const featuredPaths = new Set([
-    ...HOME_LEAD_PATHS,
+    ...leads.map((article) => `${article.section}/${article.slug}`),
     ...(collection?.paths.slice(0, 2) ?? []),
   ]);
   return (
@@ -94,7 +95,7 @@ export default function HomePage() {
         ) : (
           <h1 className="py-8 font-serif text-4xl">The latest from Signal</h1>
         )}
-        <LeadStories articles={selectStories(articles, HOME_LEAD_PATHS)} />
+        <LeadStories articles={leads} />
         {collection && collectionStories.length > 0 ? (
           <section className="border-signal-rule border-b py-10">
             <header className="mb-8 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">

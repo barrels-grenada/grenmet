@@ -36,6 +36,7 @@ function post(headers: Record<string, string>) {
 
 describe("POST /auth/logout", () => {
   it("warns the person when the browser sign-out was not confirmed", async () => {
+    const log = vi.spyOn(process.stderr, "write").mockReturnValue(true);
     const error = new Error("offline");
     vi.mocked(fetch).mockRejectedValue(error);
     const response = await POST(post({ origin: "https://ops.barrels.gd" }));
@@ -45,6 +46,8 @@ describe("POST /auth/logout", () => {
     );
     expect(response.headers.get("set-cookie")).toContain("ops_session=;");
     expect(reportError).toHaveBeenCalledWith(error, "ops-logout");
+    expect(log).toHaveBeenCalledWith("ops-logout sign-out was not confirmed\n");
+    log.mockRestore();
   });
   it("refuses a post from another origin and keeps the session", async () => {
     const response = await POST(post({ origin: "https://cap.barrels.gd" }));

@@ -2506,7 +2506,7 @@
         },
         "production": {
           "origin": "https://hr.barrels.gd",
-          "deployment": "pending",
+          "deployment": "unverified",
           "release": null,
           "analytics": {
             "status": "intentionally-disabled",
@@ -2528,7 +2528,7 @@
             "kind": "probe",
             "monitorId": null,
             "deliveryEvidence": [],
-            "reason": "Not open yet, so the probe runner skips it. Set deployment to \"unverified\" in the change that records the address as open."
+            "reason": "Open, so the probe runner checks it. No separate monitor exists."
           }
         }
       },
@@ -2598,7 +2598,7 @@
         },
         "production": {
           "origin": "https://ops.barrels.gd",
-          "deployment": "pending",
+          "deployment": "unverified",
           "release": null,
           "analytics": {
             "status": "intentionally-disabled",
@@ -2620,7 +2620,7 @@
             "kind": "probe",
             "monitorId": null,
             "deliveryEvidence": [],
-            "reason": "Not open yet, so the probe runner skips it. Set deployment to \"unverified\" in the change that records the address as open."
+            "reason": "Open, so the probe runner checks it. No separate monitor exists."
           }
         }
       },
@@ -2690,7 +2690,7 @@
         },
         "production": {
           "origin": "https://learn.barrels.gd",
-          "deployment": "pending",
+          "deployment": "unverified",
           "release": null,
           "analytics": {
             "status": "intentionally-disabled",
@@ -2712,7 +2712,7 @@
             "kind": "probe",
             "monitorId": null,
             "deliveryEvidence": [],
-            "reason": "Not open yet, so the probe runner skips it. Set deployment to \"unverified\" in the change that records the address as open."
+            "reason": "Open, so the probe runner checks it. No separate monitor exists."
           }
         }
       },
@@ -2782,7 +2782,7 @@
         },
         "production": {
           "origin": "https://gaa.barrels.gd",
-          "deployment": "pending",
+          "deployment": "unverified",
           "release": null,
           "analytics": {
             "status": "intentionally-disabled",
@@ -2804,7 +2804,7 @@
             "kind": "probe",
             "monitorId": null,
             "deliveryEvidence": [],
-            "reason": "Not open yet, so the probe runner skips it. Set deployment to \"unverified\" in the change that records the address as open."
+            "reason": "Open, so the probe runner checks it. No separate monitor exists."
           }
         }
       },
@@ -2874,7 +2874,7 @@
         },
         "production": {
           "origin": "https://park.barrels.gd",
-          "deployment": "pending",
+          "deployment": "unverified",
           "release": null,
           "analytics": {
             "status": "intentionally-disabled",
@@ -2896,7 +2896,7 @@
             "kind": "probe",
             "monitorId": null,
             "deliveryEvidence": [],
-            "reason": "Not open yet, so the probe runner skips it. Set deployment to \"unverified\" in the change that records the address as open."
+            "reason": "Open, so the probe runner checks it. No separate monitor exists."
           }
         }
       },
@@ -2965,7 +2965,7 @@
           }
         },
         "production": {
-          "origin": "https://bishop.barrels.gd",
+          "origin": null,
           "deployment": "pending",
           "release": null,
           "analytics": {
@@ -2988,7 +2988,7 @@
             "kind": "probe",
             "monitorId": null,
             "deliveryEvidence": [],
-            "reason": "Not open yet, so the probe runner skips it. Set deployment to \"unverified\" in the change that records the address as open."
+            "reason": "Staging only: the production address redirects to the homepage."
           }
         }
       },

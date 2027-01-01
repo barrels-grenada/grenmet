@@ -49,6 +49,7 @@ export type ActionResult =
       gone?: true;
       kind: "ok";
       message: string;
+      notice?: "opened";
       to?: string;
     }
   | { kind: "partial"; message: string }

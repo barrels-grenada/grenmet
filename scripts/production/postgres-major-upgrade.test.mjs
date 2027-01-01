@@ -162,6 +162,7 @@ function sandbox() {
     "locks",
     "work",
     "infra/postgres",
+    "db-scripts",
   ])
     mkdirSync(join(root, dir), { recursive: true });
   copyFileSync(
@@ -388,6 +389,26 @@ test("the upgrade starts the db with the db scripts mounted from the fixed path 
   const { status, output, log } = run(UPGRADE);
   assert.equal(status, 0, output);
   assert.match(log, FIXED_DB_SCRIPTS);
+});
+
+test("an unavailable database scripts path fails preflight", () => {
+  const root = sandbox();
+  try {
+    for (const args of [DRY_RUN, UPGRADE]) {
+      const { status, output, log } = run(
+        args,
+        { CORE_DB_SCRIPTS_DIR: join(root, "log", "postgres") },
+        root
+      );
+      assert.equal(status, 1, output);
+      assert.ok(output.includes("missing or not writable by this runner"));
+      assert.match(output, NOTHING_CHANGED);
+      assert.doesNotMatch(log, MUTATING);
+      assert.equal(log.includes("--no-deps"), false);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("an upgrade holds the writers, dumps, marks, switches, restores, checks and reopens in order", () => {

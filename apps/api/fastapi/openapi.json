@@ -104660,7 +104660,7 @@
           "opslog"
         ],
         "summary": "Create an operations log",
-        "description": "A named logbook with its own edit rule: `open` (the author may edit, within `edit_window_minutes` when set), `append_only` (comments only) or `locked`. Names are unique per organisation, ignoring case.",
+        "description": "A named logbook with its own edit rule: `open` (the author may edit, within `edit_window_minutes` when set), `append_only` (comments only) or `locked`. Names are unique per organisation, ignoring case. With `only_if_no_open_log` set, an existing open log causes a 409.",
         "operationId": "opslogCreateLog",
         "security": [
           {
@@ -212790,6 +212790,12 @@
               }
             ],
             "title": "Edit Window Minutes"
+          },
+          "only_if_no_open_log": {
+            "type": "boolean",
+            "title": "Only If No Open Log",
+            "description": "Refuse creation if the organisation already has an open log.",
+            "default": false
           },
           "automatic_entries": {
             "type": "boolean",

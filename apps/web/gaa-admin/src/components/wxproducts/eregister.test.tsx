@@ -609,6 +609,46 @@ it("sends the observation time with the check and drops the checked METAR when a
   expect(screen.queryByText("Checked")).toBeNull();
 });
 
+it("copies vertical visibility only from the checked METAR for the current readings", async () => {
+  userEvent.setup();
+  const writeText = vi.spyOn(navigator.clipboard, "writeText");
+  const incompleteReport = "METAR TGPY 081200Z /////KT //// VV/// ///// Q////=";
+  const checkedReport = "METAR TGPY 081200Z /////KT //// VV002 ///// Q////=";
+  mocks.validate
+    .mockResolvedValueOnce({
+      data: { expected_metar: incompleteReport, issues: [], valid: true },
+    })
+    .mockResolvedValueOnce({
+      data: { expected_metar: checkedReport, issues: [], valid: true },
+    });
+  await openEntryForm();
+
+  fireEvent.change(screen.getByLabelText("Total Cloud (N)"), {
+    target: { value: "9" },
+  });
+  const [amount] = screen.getAllByLabelText("Amt of Layer (Ns)");
+  fireEvent.change(amount as HTMLElement, { target: { value: "9" } });
+  const height = screen.getByLabelText("Height of Lowest Layer (hshs)");
+  fireEvent.change(height, { target: { value: "02" } });
+  const copy = screen.getByRole("button", { name: "Copy" });
+  expect(copy).toBeDisabled();
+
+  clickButton("Validate observation");
+  await screen.findByText("Checked");
+  expect(copy).toBeDisabled();
+  expect(writeText).not.toHaveBeenCalled();
+
+  clickButton("Validate observation");
+  await screen.findByText(codedReport(checkedReport));
+  expect(copy).toBeEnabled();
+  await act(async () => fireEvent.click(copy));
+  expect(writeText).toHaveBeenCalledExactlyOnceWith(checkedReport);
+
+  fireEvent.change(height, { target: { value: "03" } });
+  expect(copy).toBeDisabled();
+  writeText.mockRestore();
+});
+
 // Save and approve on the entry screen.
 const SAVED = {
   body: {},
@@ -671,7 +711,8 @@ const restoreResult = (original = ORIGINAL) => ({
 });
 
 async function rejectArchiveCorrection(
-  readRestored: () => Promise<unknown> = () => Promise.resolve(restoreResult())
+  readRestored: () => Promise<unknown> = () => Promise.resolve(restoreResult()),
+  originalListed = true
 ) {
   const correction = {
     ...SAVED,
@@ -690,11 +731,14 @@ async function rejectArchiveCorrection(
     let observations: object[] = [];
     if (query.kind === "SYNOP") {
       if (query.limit === 24) {
-        observations = [
-          correction,
-          { ...ORIGINAL, state: "superseded" },
-          earlier,
-        ];
+        observations = originalListed
+          ? [correction, { ...ORIGINAL, state: "superseded" }, earlier]
+          : [
+              ...newerHours()
+                .slice(0, 23)
+                .map((item) => ({ ...item, state: "rejected" })),
+              correction,
+            ];
       } else if (query.observed_at) {
         return readRestored();
       } else if (
@@ -722,6 +766,13 @@ async function rejectArchiveCorrection(
 it("shows the restored entry after rejecting a correction from the archive", async () => {
   await rejectArchiveCorrection();
   expect(await screen.findByText("1215")).toBeVisible();
+  expect(screen.getByText(codedReport(ORIGINAL.coded))).toBeVisible();
+});
+
+it("shows the restored readings and SYNOP when the original was outside the archive page", async () => {
+  await rejectArchiveCorrection(undefined, false);
+
+  expect(screen.getByText("1215")).toBeVisible();
   expect(screen.getByText(codedReport(ORIGINAL.coded))).toBeVisible();
 });
 
@@ -813,6 +864,115 @@ it("keeps a restored observation superseded if it was corrected again during the
     .getByText(codedReport(ORIGINAL.coded))
     .closest("tr");
   expect(originalRow).toHaveTextContent("Superseded");
+});
+
+it("keeps a draft superseded when its acceptance reply arrives after a correction", async () => {
+  const draft = { ...SAVED, coded: "AAXX original draft" };
+  const accepted = {
+    ...draft,
+    state: "accepted",
+    updated_at: "2026-11-08T12:04:00Z",
+  };
+  const correction = {
+    ...draft,
+    id: "new-correction",
+    created_at: "2026-11-08T12:05:00Z",
+    updated_at: "2026-11-08T12:05:00Z",
+    supersedes_id: draft.id,
+    coded: "AAXX new correction",
+  };
+  const delayed = Promise.withResolvers<{ data: typeof accepted }>();
+  let holder = draft;
+  mocks.list.mockImplementation(({ query }) =>
+    Promise.resolve({
+      data: {
+        observations:
+          query.kind === "SYNOP" && query.state !== "accepted" ? [holder] : [],
+      },
+    })
+  );
+  mocks.accept.mockImplementation(() => {
+    holder = accepted;
+    return delayed.promise;
+  });
+  mocks.correct.mockImplementation(() => {
+    holder = correction;
+    return Promise.resolve({ data: correction });
+  });
+  checked([]);
+  render(<ERegister keepsTyped />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
+  clickButton("Accept observation");
+  expect(mocks.accept).toHaveBeenCalledTimes(1);
+  clickButton("Cancel");
+  clickButton("New observation");
+  editAirTemperature();
+  clickButton("Save draft");
+  fireEvent.click(await screen.findByRole("button", { name: REPLACE }));
+  await screen.findByText(DRAFT_SAVED);
+  clickButton("Observation archive");
+
+  mocks.list.mockClear();
+  await act(async () => delayed.resolve({ data: accepted }));
+
+  expect(mocks.list).toHaveBeenCalledWith(
+    expect.objectContaining({
+      query: expect.objectContaining({ observed_at: draft.observed_at }),
+    })
+  );
+  const synop = screen.getByRole("tabpanel", { name: "SYNOP" });
+  expect(within(synop).getByText(codedReport(correction.coded))).toBeVisible();
+  clickButton("View all (2)");
+  const history = screen.getByRole("table", { name: "SYNOP history" });
+  expect(
+    within(history).getByText(codedReport(draft.coded)).closest("tr")
+  ).toHaveTextContent("Superseded");
+});
+
+it("shows a draft as rejected when the reply arrives after the hour was read again", async () => {
+  const draft = { ...SAVED, coded: "AAXX original draft" };
+  const rejected = {
+    ...draft,
+    state: "rejected",
+    updated_at: "2026-11-08T12:04:00Z",
+  };
+  const delayed = Promise.withResolvers<{ data: typeof rejected }>();
+  let held = [draft];
+  mocks.list.mockImplementation(({ query }) =>
+    Promise.resolve({
+      data: {
+        observations:
+          query.kind === "SYNOP" && query.state !== "accepted" ? held : [],
+      },
+    })
+  );
+  mocks.reject.mockReturnValue(delayed.promise);
+  checked([]);
+  render(<ERegister keepsTyped />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
+  const [reason] = screen.getAllByRole("textbox");
+  fireEvent.change(reason as HTMLElement, { target: { value: "Wrong hour" } });
+  clickButton("Reject observation");
+  expect(mocks.reject).toHaveBeenCalledTimes(1);
+  clickButton("Cancel");
+  clickButton("New observation");
+  editAirTemperature();
+  clickButton("Save draft");
+  await screen.findByRole("button", { name: REPLACE });
+  clickButton("Go back");
+  clickButton("Observation archive");
+
+  held = [];
+  await act(async () => delayed.resolve({ data: rejected }));
+
+  expect(screen.getByText("No current SYNOP report.")).toBeVisible();
+  clickButton("View all (1)");
+  const history = screen.getByRole("table", { name: "SYNOP history" });
+  expect(
+    within(history).getByText(codedReport(draft.coded)).closest("tr")
+  ).toHaveTextContent("Rejected");
 });
 
 it("shows generated SYNOP text and only the raw text for aviation reports", async () => {

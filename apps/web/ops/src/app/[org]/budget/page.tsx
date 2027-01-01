@@ -56,12 +56,20 @@ function Requests({
   list: { page, show },
 }: Readonly<{ base: string; list: List }>) {
   const to = (number: number) => `${base}?show=${show}&page=${number}`;
+  const lastPage = Math.max(1, Math.ceil(page.count / page.size));
   return (
     <section aria-labelledby="list" className="space-y-4">
       <h2 className="text-lg font-semibold" id="list">
         {SHOW[show]}
       </h2>
       {page.count === 0 ? <p>{EMPTY[show]}</p> : null}
+      {page.page > lastPage ? (
+        <p>
+          <a className={LINK} href={to(lastPage)}>
+            Go to the last page
+          </a>
+        </p>
+      ) : null}
       <ul className="divide-y">
         {page.data.map((request) => (
           <li className="space-y-1 py-4" key={request.id}>
@@ -84,7 +92,7 @@ function Requests({
           </li>
         ))}
       </ul>
-      {page.count > page.size ? (
+      {lastPage > 1 && page.page <= lastPage ? (
         <nav aria-label="Pages" className="flex flex-wrap items-center gap-3">
           {page.page > 1 ? (
             <a className={LINK} href={to(page.page - 1)}>
@@ -92,7 +100,7 @@ function Requests({
             </a>
           ) : null}
           <span>
-            Page {page.page} of {Math.ceil(page.count / page.size)}
+            Page {page.page} of {lastPage}
           </span>
           {page.page * page.size < page.count ? (
             <a className={LINK} href={to(page.page + 1)}>

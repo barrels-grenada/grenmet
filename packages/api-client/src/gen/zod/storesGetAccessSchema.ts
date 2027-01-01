@@ -9,10 +9,24 @@ import { storesAccessPublicSchema } from "./storesAccessPublicSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
+ * X-Barrels-Organisation
+ * When supplied, must match the caller's current employer.
+ */
+export const storesGetAccessHeaderXBarrelsOrganisationSchema = z
+  .union([z.string(), z.null().nullable()])
+  .optional();
+
+/**
  * StoresAccessPublic
  * UI hint: the API still enforces every permission.
  */
 export const storesGetAccessStatus200Schema = storesAccessPublicSchema;
+
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesGetAccessStatus400Schema = apiErrorSchema;
 
 /**
  * ApiError
@@ -35,7 +49,12 @@ export const storesGetAccessStatus422Schema = validationErrorResponseSchema;
 export const storesGetAccessResponseSchema = storesGetAccessStatus200Schema;
 
 export const storesGetAccessErrorSchema = z.union([
+  storesGetAccessStatus400Schema,
   storesGetAccessStatus401Schema,
   storesGetAccessStatus403Schema,
   storesGetAccessStatus422Schema,
 ]);
+
+export const storesGetAccessHeadersSchema = z.object({
+  "X-Barrels-Organisation": storesGetAccessHeaderXBarrelsOrganisationSchema,
+});

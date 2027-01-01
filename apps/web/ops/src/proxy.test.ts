@@ -101,14 +101,17 @@ describe("posts without a session cookie", () => {
     ["log/entries/e_1/follow-up", "/gaa/log/entries/e_1"],
     ["log/olg_1/handovers", "/gaa/log/handovers"],
     ["log/olg_1/airport", "/gaa/log/airports"],
+    ["log/olg_1/summary", "/gaa/log/following?log=olg_1"],
+    ["log/olg_1/categories/cat_1/follow", "/gaa/log/following?log=olg_1"],
     ["handovers/h_1/acknowledge", "/gaa/log/handovers/h_1"],
     ["handovers/h_1/take-back", "/gaa/log/handovers/h_1"],
     ["requests/r_1/change", "/gaa/requests/r_1"],
     ["requests/found-items", "/gaa/requests/found-items"],
     ["requests/found-items/i_1/change", "/gaa/requests/found-items/i_1"],
     ["requests/settings", "/gaa/requests/settings"],
-  ])("%s", (route, page) => {
+  ])("%s", (route, returnTo) => {
     const path = `gaa/${route}`;
+    const page = returnTo.split("?", 1)[0] ?? "/";
 
     it("sends a form through sign-in to its page", () => {
       const response = post(`${path}?returnTo=/other`, {
@@ -118,7 +121,7 @@ describe("posts without a session cookie", () => {
       const location = new URL(response.headers.get("location") ?? "");
       expect(location.origin).toBe(origin);
       expect(location.pathname).toBe("/signin");
-      expect(location.searchParams.get("returnTo")).toBe(page);
+      expect(location.searchParams.get("returnTo")).toBe(returnTo);
       const name = `ops_lost${page.replaceAll("/", ".")}`;
       const flash = response.cookies.get(name);
       expect(flash).toMatchObject({
@@ -283,6 +286,13 @@ describe("the handover notice", () => {
     const response = proxy(request("/gaa/log/airports", cookies));
     expect(response.headers.get("set-cookie")).toContain(
       "ops_flash=; Path=/gaa/log/airports; Max-Age=0"
+    );
+  });
+
+  it("is spent on the log preferences page", () => {
+    const response = proxy(request("/gaa/log/following?log=olg_1", cookies));
+    expect(response.headers.get("set-cookie")).toContain(
+      "ops_flash=; Path=/gaa/log/following; Max-Age=0"
     );
   });
 

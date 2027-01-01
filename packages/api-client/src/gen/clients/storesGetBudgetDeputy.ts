@@ -16,6 +16,7 @@ import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.
 
 type StoresGetBudgetDeputyResponses = {
   "200": BudgetDeputyPublic;
+  "400": ApiError;
   "401": ApiError;
   "403": ApiError;
   "422": ValidationErrorResponse;
@@ -32,7 +33,9 @@ export function storesGetBudgetDeputy<ThrowOnError extends boolean = true>(
       body?: never;
       path?: never;
       query?: never;
-      headers?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
     },
     ThrowOnError
   > = {}

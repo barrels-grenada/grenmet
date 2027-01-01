@@ -9,11 +9,24 @@ import { budgetDeputyPersonSchema } from "./budgetDeputyPersonSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
+ * X-Barrels-Organisation
+ * When supplied, must match the caller's current employer.
+ */
+export const storesListPossibleBudgetDeputiesHeaderXBarrelsOrganisationSchema =
+  z.union([z.string(), z.null().nullable()]).optional();
+
+/**
  * Response Storeslistpossiblebudgetdeputies
  */
 export const storesListPossibleBudgetDeputiesStatus200Schema = z.array(
   budgetDeputyPersonSchema
 );
+
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesListPossibleBudgetDeputiesStatus400Schema = apiErrorSchema;
 
 /**
  * ApiError
@@ -38,7 +51,13 @@ export const storesListPossibleBudgetDeputiesResponseSchema =
   storesListPossibleBudgetDeputiesStatus200Schema;
 
 export const storesListPossibleBudgetDeputiesErrorSchema = z.union([
+  storesListPossibleBudgetDeputiesStatus400Schema,
   storesListPossibleBudgetDeputiesStatus401Schema,
   storesListPossibleBudgetDeputiesStatus403Schema,
   storesListPossibleBudgetDeputiesStatus422Schema,
 ]);
+
+export const storesListPossibleBudgetDeputiesHeadersSchema = z.object({
+  "X-Barrels-Organisation":
+    storesListPossibleBudgetDeputiesHeaderXBarrelsOrganisationSchema,
+});

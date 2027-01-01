@@ -17,14 +17,27 @@ import type { ApiError } from "../models/ApiError.js";
 import type { StoresAccessPublic } from "../models/StoresAccessPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-export const storesGetAccessQueryKey = () =>
-  [{ url: "/api/v1/stores/access" }] as const;
+type StoresGetAccessOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
+
+export const storesGetAccessQueryKey = ({
+  headers,
+}: Omit<StoresGetAccessOptions, "headers"> & {
+  headers?: StoresGetAccessOptions["headers"];
+} = {}) => [{ url: "/api/v1/stores/access" }] as const;
 
 export type StoresGetAccessQueryKey = ReturnType<
   typeof storesGetAccessQueryKey
 >;
 
 export function storesGetAccessQueryOptions(
+  { headers }: StoresGetAccessOptions = {},
   config: Partial<
     Omit<
       RequestConfig,
@@ -32,10 +45,12 @@ export function storesGetAccessQueryOptions(
     >
   > = {}
 ) {
-  const queryKey = storesGetAccessQueryKey();
+  const queryKey = storesGetAccessQueryKey({ headers });
   return queryOptions<
     StoresAccessPublic,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      ApiError | ApiError | ApiError | ValidationErrorResponse
+    >,
     StoresAccessPublic,
     typeof queryKey
   >({
@@ -43,6 +58,7 @@ export function storesGetAccessQueryOptions(
     queryFn: async ({ signal }) => {
       return storesGetAccess({
         ...config,
+        headers,
         signal: config.signal ?? signal,
         throwOnError: true,
       }).unwrap();
@@ -60,11 +76,20 @@ export function useStoresGetAccess<
   TQueryData = StoresAccessPublic,
   TQueryKey extends QueryKey = StoresGetAccessQueryKey,
 >(
+  {
+    headers,
+  }: {
+    headers?:
+      | StoresGetAccessOptions["headers"]
+      | (() => StoresGetAccessOptions["headers"]);
+  } = {},
   options: {
     query?: Partial<
       QueryObserverOptions<
         StoresAccessPublic,
-        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+        ResponseErrorConfig<
+          ApiError | ApiError | ApiError | ValidationErrorResponse
+        >,
         TData,
         TQueryData,
         TQueryKey
@@ -86,18 +111,24 @@ export function useStoresGetAccess<
 ) {
   const { query: queryConfig = {}, client: config = {} } = options ?? {};
   const { client: queryClient, ...resolvedOptions } = queryConfig;
-  const queryKey = resolvedOptions?.queryKey ?? storesGetAccessQueryKey();
+  const resolvedParams = {
+    headers: typeof headers === "function" ? headers() : headers,
+  };
+  const queryKey =
+    resolvedOptions?.queryKey ?? storesGetAccessQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
-      ...storesGetAccessQueryOptions(config),
+      ...storesGetAccessQueryOptions(resolvedParams, config),
       ...resolvedOptions,
       queryKey,
     } as unknown as QueryObserverOptions,
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
+    ResponseErrorConfig<
+      ApiError | ApiError | ApiError | ValidationErrorResponse
+    >
   > & { queryKey: TQueryKey };
 
   return withQueryKey(queryResult, queryKey as TQueryKey);

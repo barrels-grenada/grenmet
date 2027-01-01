@@ -8,6 +8,9 @@ import { fetchAlert } from "@/lib/cap-api";
 import { fetchEventIcons } from "@/lib/event-icons";
 import AlertPage from "./page";
 
+const OTHER_AREA_TIMES =
+  /South · warning valid from .*18 Oct, 12:00 · expected from .*18 Oct, 14:00/u;
+
 vi.mock("@/lib/cap-api", () => ({ fetchAlert: vi.fn() }));
 vi.mock("@/lib/event-icons", () => ({ fetchEventIcons: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -232,6 +235,60 @@ describe("alert page", () => {
     expect(others).toHaveTextContent("Violent wind in the South");
     expect(others).toHaveTextContent("South · from");
     expect(others).toHaveTextContent("What to do: Leave the shore by noon.");
+  });
+
+  it("shows when the warning takes effect and when the hazard is expected in each area", async () => {
+    const [part] = alert().info ?? [];
+    vi.mocked(fetchAlert).mockResolvedValue(
+      ok(
+        alert({
+          info: [
+            {
+              ...part,
+              id: "north",
+              onset: "2026-10-18T16:00:00Z",
+            },
+            {
+              ...part,
+              areas: [{ area_desc: "South" }],
+              effective: "2099-10-18T16:00:00Z",
+              id: "south",
+              onset: "2099-10-18T18:00:00Z",
+            },
+          ],
+        })
+      )
+    );
+
+    await renderPage();
+
+    expect(
+      screen.getByText("Warning valid from").nextElementSibling
+    ).toHaveTextContent("Sun 18 Oct, 08:00");
+    expect(
+      screen.getByText("Expected from").nextElementSibling
+    ).toHaveTextContent("Sun 18 Oct, 12:00");
+    const others = screen.getByRole("region", { name: "Other areas" });
+    expect(others).toHaveTextContent(OTHER_AREA_TIMES);
+  });
+
+  it("shows one effective time when the hazard begins at the same instant", async () => {
+    vi.mocked(fetchAlert).mockResolvedValue(
+      ok(
+        alert(
+          {},
+          {
+            effective: "2026-10-18T12:00:00Z",
+            onset: "2026-10-18T08:00:00-04:00",
+          }
+        )
+      )
+    );
+    await renderPage();
+    expect(screen.getByText("Effective").nextElementSibling).toHaveTextContent(
+      "Sun 18 Oct, 08:00"
+    );
+    expect(screen.queryByText("Expected from")).toBeNull();
   });
 
   it("says all clear for another area that is safe again, never its colour", async () => {

@@ -10,6 +10,7 @@ import {
   Section,
   Text,
 } from "react-email";
+import { emailPalette } from "./components/palette";
 
 /**
  * A published CAP weather alert sent to confirmed subscribers of the alert
@@ -155,14 +156,14 @@ export default CapAlertEmail;
 // ─── Styles ──────────────────────────────────────────────────────────────────
 
 const bodyStyle: React.CSSProperties = {
-  backgroundColor: "#f3f8fc",
+  backgroundColor: emailPalette.page,
   fontFamily: "Arial, Helvetica, sans-serif",
   margin: 0,
   padding: 0,
 };
 
 const container: React.CSSProperties = {
-  backgroundColor: "#ffffff",
+  backgroundColor: emailPalette.card,
   margin: "40px auto",
   maxWidth: "600px",
   borderRadius: "8px",
@@ -170,12 +171,12 @@ const container: React.CSSProperties = {
 };
 
 const header: React.CSSProperties = {
-  backgroundColor: "#ffffff",
+  backgroundColor: emailPalette.card,
   padding: "32px 40px 0",
 };
 
 const eyebrow: React.CSSProperties = {
-  color: "#6b7280",
+  color: emailPalette.muted,
   fontSize: "13px",
   letterSpacing: "0.04em",
   margin: "0 0 8px",
@@ -183,7 +184,7 @@ const eyebrow: React.CSSProperties = {
 };
 
 const heading: React.CSSProperties = {
-  color: "#0b132b",
+  color: emailPalette.ink,
   fontSize: "22px",
   fontWeight: "600",
   lineHeight: "1.4",
@@ -195,14 +196,14 @@ const content: React.CSSProperties = {
 };
 
 const paragraph: React.CSSProperties = {
-  color: "#4b5563",
+  color: emailPalette.secondaryText,
   fontSize: "16px",
   lineHeight: "1.6",
   margin: "12px 0",
 };
 
 const detail: React.CSSProperties = {
-  color: "#4b5563",
+  color: emailPalette.secondaryText,
   fontSize: "14px",
   lineHeight: "1.5",
   margin: "4px 0",
@@ -213,9 +214,9 @@ const buttonSection: React.CSSProperties = {
 };
 
 const button: React.CSSProperties = {
-  backgroundColor: "#0b63ee",
+  backgroundColor: emailPalette.alertAction,
   borderRadius: "8px",
-  color: "#ffffff",
+  color: emailPalette.onAction,
   display: "inline-block",
   fontSize: "16px",
   fontWeight: "600",
@@ -224,12 +225,12 @@ const button: React.CSSProperties = {
 };
 
 const divider: React.CSSProperties = {
-  borderColor: "#d0d5dd",
+  borderColor: emailPalette.divider,
   margin: "24px 0",
 };
 
 const footer: React.CSSProperties = {
-  color: "#6b7280",
+  color: emailPalette.muted,
   fontSize: "14px",
   lineHeight: "1.5",
   margin: 0,

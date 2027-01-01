@@ -21,7 +21,8 @@ describe("POST /auth/logout, deployed", () => {
     const response = await POST(
       new Request("https://ops.barrels.gd/auth/logout", {
         headers: {
-          cookie: "__Host-ops_draft_at=%2Fgaa%2Flog%2Fhandovers",
+          cookie:
+            "__Host-ops_draft_at=%2Fgaa%2Flog%2Fhandovers; __Host-ops_log_draft_at=%2Fgaa%2Flog",
           host: "ops.barrels.gd",
           origin: "https://ops.barrels.gd",
         },
@@ -36,6 +37,17 @@ describe("POST /auth/logout, deployed", () => {
         value: "",
       });
     }
+    expect(response.cookies.get("__Secure-ops_log_draft0")).toMatchObject({
+      maxAge: 0,
+      path: "/gaa/log",
+      secure: true,
+      value: "",
+    });
+    expect(response.cookies.get("__Host-ops_log_draft_at")).toMatchObject({
+      maxAge: 0,
+      path: "/",
+      secure: true,
+    });
     expect(response.cookies.get("__Host-ops_draft_at")).toMatchObject({
       maxAge: 0,
       path: "/",

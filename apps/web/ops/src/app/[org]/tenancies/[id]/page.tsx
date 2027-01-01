@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { LINK, ReportFrame } from "@/components/report-frame";
 import { Documents, Items, Moves } from "@/components/tenancies/lease-parts";
 import { LeaseState } from "@/components/tenancies/lease-state";
+import { pageNumber } from "@/components/tickets/parts";
 import { longDay } from "@/lib/report-format";
 import { loadTenancy } from "@/lib/tenancies/data";
 import { CHECK_WORDS, running } from "@/lib/tenancies/words";
@@ -12,24 +13,34 @@ export const metadata: Metadata = { title: "Tenancy" };
 
 export default async function TenancyPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string; org: string }>;
+  searchParams: Promise<{
+    history?: string | string[];
+    outstanding?: string | string[];
+  }>;
 }) {
   const { id, org } = await params;
+  const query = await searchParams;
+  const historyPage = pageNumber(query.history);
+  const outstandingPage = pageNumber(query.outstanding);
   const slug = encodeURIComponent(org);
   const base = `/${slug}/tenancies`;
   const page = `${base}/${encodeURIComponent(id)}`;
   const api = `/api/org${page}`;
   return (
     <ReportFrame
-      load={(token) => loadTenancy(token, org, id)}
+      load={(token) =>
+        loadTenancy(token, org, id, historyPage, outstandingPage)
+      }
       org={org}
       part="Tenants"
       path={`/${org}/tenancies/${id}`}
       title="tenancy"
       what="The tenancies"
     >
-      {({ can, checks, documents, items, lease, people }) => (
+      {({ can, checks, documents, items, lease, outstanding, people }) => (
         <>
           <a className={LINK} href={base}>
             Tenants
@@ -48,7 +59,12 @@ export default async function TenancyPage({
               {lease.end_reason ? `: ${lease.end_reason}` : ""}
             </p>
           ) : null}
-          <Moves api={api} can={can} items={items} lease={lease} />
+          <Moves
+            api={api}
+            can={can}
+            lease={lease}
+            outstandingCount={outstanding?.count ?? null}
+          />
           {running(lease) && can.has("tenancies.leases.create") ? (
             <a
               className={LINK}
@@ -76,12 +92,14 @@ export default async function TenancyPage({
               </a>
             </section>
           ) : null}
-          {items ? (
+          {items && outstanding ? (
             <Items
               api={api}
               can={can}
               items={items}
               lease={lease}
+              outstanding={outstanding}
+              page={page}
               people={people}
             />
           ) : null}

@@ -141,19 +141,20 @@ export function Choices({
 export function Pages({
   address,
   count,
+  label = "Pages of the list",
   page,
+  size = PAGE_SIZE,
 }: {
   address: (page: number) => string;
   count: number;
+  label?: string;
   page: number;
+  size?: number;
 }) {
-  const last = Math.max(1, Math.ceil(count / PAGE_SIZE));
+  const last = Math.max(1, Math.ceil(count / size));
   if (last === 1 && page === 1) return null;
   return (
-    <nav
-      aria-label="Pages of the list"
-      className="flex flex-wrap items-center gap-3"
-    >
+    <nav aria-label={label} className="flex flex-wrap items-center gap-3">
       {page > 1 ? (
         <Link
           className={LINK}

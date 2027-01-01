@@ -9,6 +9,7 @@ const mockCookies = {
   })),
   set: vi.fn(),
 };
+const mode = vi.hoisted(() => ({ nodeEnv: "production" }));
 
 vi.mock("next/headers", () => ({
   cookies: () => Promise.resolve(mockCookies),
@@ -16,7 +17,9 @@ vi.mock("next/headers", () => ({
 vi.mock("@/lib/env", () => ({
   env: {
     AUTH_APP_URL: "https://auth.staging.barrels.gd",
-    NODE_ENV: "production",
+    get NODE_ENV() {
+      return mode.nodeEnv;
+    },
   },
 }));
 vi.mock("@/lib/modern-auth", () => ({
@@ -86,9 +89,32 @@ function expectBindingCleared() {
 }
 
 beforeEach(() => {
+  mode.nodeEnv = "production";
   passkeyUpgradeDestination.mockResolvedValue(null);
   mockCookies.get.mockReturnValue({ value: "binding" });
 });
+
+it.each(["production", "development"])(
+  "sends no-store on success, cancellation and the code prompt in %s",
+  async (nodeEnv) => {
+    mode.nodeEnv = nodeEnv;
+    const cancelled = await GET(
+      new NextRequest(new URL("?error=access_denied", CALLBACK))
+    );
+    const finished = await GET(new NextRequest(CALLBACK));
+    vi.mocked(googleComplete).mockResolvedValueOnce({
+      challenge: "challenge",
+      requires_totp: true,
+    });
+    const waiting = await GET(new NextRequest(CALLBACK));
+    expect(redirectTarget(cancelled).pathname).toBe("/google/sign-in-failed");
+    expect(redirectTarget(finished).pathname).toBe("/");
+    expect(redirectTarget(waiting).pathname).toBe("/google/confirm");
+    for (const response of [cancelled, finished, waiting]) {
+      expect(response.headers.get("cache-control")).toBe("no-store");
+    }
+  }
+);
 
 afterEach(() => vi.clearAllMocks());
 

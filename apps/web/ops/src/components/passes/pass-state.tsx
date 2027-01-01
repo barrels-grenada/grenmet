@@ -35,8 +35,9 @@ export function PassState({ pass }: Readonly<{ pass: AccessPassPublic }>) {
         {STATUS_WORDS[state]}
       </p>
       <p className="break-words">
-        {pass.level}
-        {pass.number ? `, card ${pass.number}` : ""}
+        {pass.holder_deleted
+          ? `Card ${pass.number}`
+          : `${pass.level}${pass.number ? `, card ${pass.number}` : ""}`}
       </p>
       {pass.valid_from && pass.valid_to ? (
         <p>

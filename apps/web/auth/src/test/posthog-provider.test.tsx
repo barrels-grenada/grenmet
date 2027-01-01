@@ -206,10 +206,11 @@ it("accepts once, deduplicates strict effects, and stops capture on withdrawal",
   openChoices();
   fireEvent.click(screen.getByRole("button", { name: "Accept" }));
   await waitFor(() => expect(posthog.init).toHaveBeenCalledTimes(1));
-  await waitFor(() => expect(posthog.capture).toHaveBeenCalledTimes(1));
+  // Each page is counted twice over: ours, and PostHog's `$pageview`.
+  await waitFor(() => expect(posthog.capture).toHaveBeenCalledTimes(2));
   await startAnalytics(config);
   capturePage("/results", "results");
-  expect(posthog.capture).toHaveBeenCalledTimes(1);
+  expect(posthog.capture).toHaveBeenCalledTimes(2);
   state.pathname = "/sources";
   view.rerender(
     <PostHogProvider app="elections">
@@ -217,7 +218,7 @@ it("accepts once, deduplicates strict effects, and stops capture on withdrawal",
       <PrivacyChoicesButton />
     </PostHogProvider>
   );
-  await waitFor(() => expect(posthog.capture).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(posthog.capture).toHaveBeenCalledTimes(4));
   localStorage.setItem("ph_test", "identifier");
   writeBrowserCookie("_ga=identifier");
   // Withdrawing is one tap in the reopened prompt.
@@ -225,7 +226,7 @@ it("accepts once, deduplicates strict effects, and stops capture on withdrawal",
   expect(screen.getByText("You accepted analytics.")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Decline" }));
   captureEvent("csv_download_clicked", {});
-  expect(posthog.capture).toHaveBeenCalledTimes(2);
+  expect(posthog.capture).toHaveBeenCalledTimes(4);
   expect(localStorage.getItem("ph_test")).toBeNull();
   expect(document.cookie).not.toContain("identifier");
   expect(document.getElementById("optional-google-analytics")).toBeNull();
@@ -327,7 +328,7 @@ async function showCollecting() {
   accept();
   show();
   await waitFor(() => expect(posthog.init).toHaveBeenCalledTimes(1));
-  await waitFor(() => expect(posthog.capture).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(posthog.capture).toHaveBeenCalledTimes(2));
   expect(document.getElementById("optional-google-analytics")).not.toBeNull();
   localStorage.setItem("ph_test", "identifier");
   writeBrowserCookie("_ga=identifier");
@@ -341,7 +342,7 @@ function expectCollectorsStopped() {
   expect(document.cookie).not.toContain("identifier");
   captureEvent("csv_download_clicked", {});
   capturePage("/sources", "sources");
-  expect(posthog.capture).toHaveBeenCalledTimes(1);
+  expect(posthog.capture).toHaveBeenCalledTimes(2);
 }
 
 /** A Decline made in another tab of this site: the local key changes. */

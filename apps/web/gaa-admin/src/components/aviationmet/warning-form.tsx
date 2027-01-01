@@ -6,6 +6,7 @@ import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import { useState } from "react";
+import { useKeepFocus } from "@/hooks/use-keep-focus";
 import type {
   FieldErrors,
   WarningFormValues,
@@ -77,6 +78,8 @@ export function WarningForm({
     client: { client: useAccountClient() },
   });
 
+  const rememberFocus = useKeepFocus(create.isPending);
+
   function set<K extends keyof WarningFormValues>(
     key: K,
     value: WarningFormValues[K]
@@ -99,6 +102,7 @@ export function WarningForm({
     const result = validateWarningForm(values, now());
     setErrors(result.errors);
     if (!result.payload) return;
+    rememberFocus();
     create.mutate(
       {
         body: result.payload,

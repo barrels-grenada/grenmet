@@ -181,3 +181,36 @@ it("displays NHC assets without legacy paths and opens originals at full size", 
     vi.useRealTimers();
   }
 });
+
+it("shows Model Monitoring pictures at once, by sheet date or as unknown", () => {
+  const picture = (
+    id: string,
+    nominal_time: string | null
+  ): ArchiveEdition => ({
+    ...item(id),
+    source: "model_monitoring",
+    nominal_time,
+    time_basis: nominal_time ? "sheet_date" : "unknown",
+    storage_path: `model_monitoring/ab/${id}.png`,
+    verification_status: "verified",
+    replica_state: "verified",
+  });
+  render(
+    <ArchiveBrowser
+      archive={{
+        items: [picture("1", "2019-01-15T00:00:00Z"), picture("2", null)],
+        has_more: false,
+        offset: 0,
+      }}
+      history={null}
+      query="source=model_monitoring"
+    />
+  );
+  expect(screen.getByText("Sheet date: 2019-01-15")).toBeInTheDocument();
+  expect(screen.getByText("Date unknown")).toBeInTheDocument();
+  expect(screen.getAllByRole("img")).toHaveLength(2);
+  expect(screen.queryByText("View image")).not.toBeInTheDocument();
+  expect(
+    screen.queryByText("Observation time", { exact: false })
+  ).not.toBeInTheDocument();
+});

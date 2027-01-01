@@ -36,6 +36,7 @@ from .transitions import PassConflict, invalid_reason, is_valid, move_pass
 RECORD_KIND = "passes.access_pass"
 
 logger = logging.getLogger(__name__)
+SUCCESSOR_ONLY = (PassStatus.EXPIRED, PassStatus.REPLACED)
 
 DEFAULT_LEVELS = {
     "restricted": "Whole restricted area",
@@ -186,7 +187,11 @@ async def _revoked_ids(
 
 
 async def present(
-    session: AsyncSession, org: OrgContext, rows: Sequence[AccessPass]
+    session: AsyncSession,
+    org: OrgContext,
+    rows: Sequence[AccessPass],
+    *,
+    show_successors: bool = False,
 ) -> list[schemas.AccessPassPublic]:
     """What this reader may see. A reviewer and the applicant see notes and reasons; the
     desk sees why a card is lost or revoked. The applicant never sees who issued it."""
@@ -207,7 +212,7 @@ async def present(
     }
     result = []
     for row in rows:
-        assert row.applicant_id is not None
+        holder_deleted = row.applicant_id is None
         mine = row.applicant_id == org.user.id
         full = mine or decides
         left, to_collect = now_of[row.id]
@@ -217,17 +222,37 @@ async def present(
             for name in schemas.AccessPassPublic.model_fields
             if name in AccessPass.__mapper__.columns
         }
+        if holder_deleted:
+            stored.update(
+                applicant_name="",
+                company="",
+                phone="",
+                conditions_version="",
+                level="",
+                level_code="",
+                previous_id=None,
+            )
         stored |= {
-            "account_name": names.get(row.applicant_id),
+            "holder_deleted": holder_deleted,
+            "has_issued_successors": (
+                show_successors
+                and "passes.cards.revoke" in held
+                and row.status in SUCCESSOR_ONLY
+                and not holder_deleted
+                and bool(await session.scalar(select(_issued_successors(row).exists())))
+            ),
+            "account_name": (
+                names.get(row.applicant_id) if row.applicant_id is not None else None
+            ),
             "mine": mine,
             "note": row.note if full else None,
             "reason": row.reason if full or ended else None,
-            "issued_by": None if mine else row.issued_by,
+            "issued_by": None if mine or holder_deleted else row.issued_by,
             "left": left,
             "to_collect": to_collect,
             "revoked_before": (
                 bool(revoked.get(row.applicant_id, set()) - {row.id})
-                if decides
+                if decides and row.applicant_id is not None
                 else None
             ),
         }
@@ -236,9 +261,27 @@ async def present(
 
 
 async def get_pass(
-    session: AsyncSession, org_id: str, pass_id: uuid.UUID, *, lock: bool = False
+    session: AsyncSession,
+    org_id: str,
+    pass_id: uuid.UUID,
+    *,
+    lock: bool = False,
+    include_unlinked_card: bool = False,
 ) -> AccessPass:
-    query = _active(org_id).where(AccessPass.id == pass_id)
+    query = select(AccessPass).where(
+        AccessPass.organisation_id == org_id, AccessPass.id == pass_id
+    )
+    linked: ColumnElement[bool] = AccessPass.applicant_id.is_not(None)
+    if include_unlinked_card:
+        linked = linked | AccessPass.status.in_(
+            (
+                PassStatus.REVOKED,
+                PassStatus.REPLACED,
+                PassStatus.EXPIRED,
+                PassStatus.RETURNED,
+            )
+        )
+    query = query.where(linked)
     if lock:
         query = query.with_for_update().execution_options(populate_existing=True)
     row = await session.scalar(query)
@@ -497,23 +540,39 @@ async def end(
 ) -> AccessPass:
     """A card is lost, revoked or handed back."""
     # As in issue, lock the account, then the current card, then related cards.
-    found = await get_pass(session, org.organisation_id, pass_id)
-    assert found.applicant_id is not None
-    await grants.lock_user(session, found.applicant_id, refuse_deleted=False)
-    row = await get_pass(session, org.organisation_id, pass_id, lock=True)
-    if target == PassStatus.RETURNED:
+    taking_back = target == PassStatus.RETURNED
+    found = await get_pass(
+        session, org.organisation_id, pass_id, include_unlinked_card=taking_back
+    )
+    if found.applicant_id is not None:
+        await grants.lock_user(session, found.applicant_id, refuse_deleted=False)
+    row = await get_pass(
+        session,
+        org.organisation_id,
+        pass_id,
+        lock=True,
+        include_unlinked_card=taking_back,
+    )
+    if taking_back:
         _refuse_own(org, row, message="You cannot take back your own card")
-    if target == PassStatus.RETURNED and row.status == PassStatus.REVOKED:
+    if taking_back and row.status == PassStatus.REVOKED:
         if row.collected_at is not None:
             raise PassConflict("This card is back already")
         row.collected_at = utc_now()
         await session.flush()
         return row
+    if target == PassStatus.REVOKED and row.status in SUCCESSOR_ONLY:
+        if not await _revoke_successors(session, row, reason):
+            raise PassConflict("No later issued pass to revoke")
+        await _invalidate_reviews(session, row)
+        await session.flush()
+        _log_move(org)
+        return row
     was_issued = row.status == PassStatus.ISSUED
     move_pass(row, target)
     row.reason = reason
     if target == PassStatus.REVOKED:
-        await _revoke_successors(session, row)
+        await _revoke_successors(session, row, reason)
     if was_issued:
         # The search for other issued cards must not find this one.
         await session.flush()
@@ -527,7 +586,7 @@ async def end(
     return row
 
 
-async def _revoke_successors(session: AsyncSession, row: AccessPass) -> None:
+def _issued_successors(row: AccessPass) -> Select[tuple[AccessPass]]:
     """Follow issued cards through any intermediate status, including replaced."""
     cards = select(AccessPass.id).where(
         AccessPass.organisation_id == row.organisation_id,
@@ -536,26 +595,34 @@ async def _revoke_successors(session: AsyncSession, row: AccessPass) -> None:
     )
     chain = cards.where(AccessPass.previous_id == row.id).cte(recursive=True)
     chain = chain.union(cards.where(AccessPass.previous_id == chain.c.id))
-    successors = await session.scalars(
-        _active(row.organisation_id)
-        .where(
-            AccessPass.applicant_id == row.applicant_id,
-            AccessPass.id.in_(select(chain.c.id)),
-            AccessPass.status == PassStatus.ISSUED,
-        )
-        .order_by(AccessPass.id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
+    return _active(row.organisation_id).where(
+        AccessPass.applicant_id == row.applicant_id,
+        AccessPass.id.in_(select(chain.c.id)),
+        AccessPass.status == PassStatus.ISSUED,
     )
+
+
+async def _revoke_successors(
+    session: AsyncSession, row: AccessPass, reason: str | None
+) -> bool:
+    successors = (
+        await session.scalars(
+            _issued_successors(row)
+            .order_by(AccessPass.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        )
+    ).all()
     today = local_today()
     for card in successors:
         move_pass(card, PassStatus.REVOKED)
-        card.reason = row.reason
+        card.reason = reason
         # Only the selected card can restore days to its predecessor.
         card.previous_valid_to = None
         if card.valid_from is not None and card.valid_from > today:
             card.cancelled_before_use_at = utc_now()
         await post_alert(session, card)
+    return bool(successors)
 
 
 async def _restore_previous(session: AsyncSession, row: AccessPass) -> None:
@@ -702,7 +769,7 @@ async def issue(
             row.action,
             issuing=True,
         )
-        if row.action != PassAction.RENEWAL and old.status == PassStatus.ISSUED:
+        if old.status == PassStatus.ISSUED:
             assert old.valid_from is not None
             assert old.valid_to is not None
             if payload.valid_from > today and old.valid_from < payload.valid_from:
@@ -711,12 +778,13 @@ async def issue(
                     raise AppValidationError(
                         "Choose a first day no later than the day after the current pass ends"
                     )
-                if handover < old.valid_to or (
-                    old.valid_from > today and old.previous_valid_to is not None
-                ):
-                    row.previous_valid_to = old.valid_to
-                old.valid_to = min(old.valid_to, handover)
-            else:
+                if row.action != PassAction.RENEWAL:
+                    if handover < old.valid_to or (
+                        old.valid_from > today and old.previous_valid_to is not None
+                    ):
+                        row.previous_valid_to = old.valid_to
+                    old.valid_to = min(old.valid_to, handover)
+            elif row.action != PassAction.RENEWAL:
                 if old.valid_from <= today:
                     old.previous_valid_to = None
                 elif payload.valid_from > today and old.previous_valid_to is not None:
@@ -775,6 +843,15 @@ async def search(
     own: bool = False,
 ) -> schemas.AccessPassPage:
     query = _active(org.organisation_id)
+    if (
+        filters.to_collect
+        and not own
+        and "passes.cards.return"
+        in await grants.effective_keys(session, membership=org.membership)
+    ):
+        query = select(AccessPass).where(
+            AccessPass.organisation_id == org.organisation_id
+        )
     if own:
         query = query.where(AccessPass.applicant_id == org.user.id)
     if filters.waiting:

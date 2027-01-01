@@ -244,6 +244,34 @@ describe("the incident notice", () => {
   });
 });
 
+it("spends the first-log notice on the log page as it is served", () => {
+  const response = proxy(
+    request(
+      "/gaa/log?log=olg_first",
+      "ops_session=abc; ops_log_flash=opened.log-start; ops_lost.gaa.log=signed-out.post"
+    )
+  );
+  expect(response.headers.get("set-cookie")).toContain(
+    "ops_log_flash=; Path=/gaa/log; Max-Age=0"
+  );
+  expect(response.headers.get("set-cookie")).toContain(
+    "ops_lost.gaa.log=; Path=/; Max-Age=0"
+  );
+});
+
+it("leaves a log notice and both drafts alone on the handover page", () => {
+  const response = proxy(
+    request(
+      "/gaa/log/handovers",
+      "ops_session=abc; ops_log_flash=conflict.log-start; ops_flash=invalid.entry; ops_log_draft0=log; ops_draft0=handover"
+    )
+  );
+  expect(response.headers.get("set-cookie")).toContain(
+    "ops_flash=; Path=/gaa/log/handovers"
+  );
+  expect(response.headers.get("set-cookie")).not.toContain("ops_log_flash");
+});
+
 describe("the safety notice", () => {
   it.each(["/gaa/safety", "/gaa/safety/new", "/gaa/safety/safety/cas_1"])(
     "is spent on %s as the page is served",

@@ -12,6 +12,7 @@ import type { OlderDates } from "@/lib/wxproducts/dated-replace";
 import { oldestDate } from "@/lib/wxproducts/dated-replace";
 
 export interface FillApply {
+  manual?: boolean;
   patch: ProductValues;
   prefix: string;
   /** Keys that may be overwritten although they have a value. */
@@ -50,15 +51,25 @@ interface Answer {
 }
 
 /** What each button fills, so their names differ for a screen reader. */
+const DATE_HINTS = {
+  almanac: "Set the date for this day first.",
+  "tide table": "Set the date for this day first.",
+  register: "Set the issue date first.",
+  "climate register": "Set the review month first.",
+};
+
 const FILLS = {
   almanac: "sun and moon",
   "tide table": "tides",
   register: "midday temperature",
+  "climate register": "observed climate",
 };
 
 /** One read per date or explicit retry. Ordinary edits never start a read. */
 export function DatedFillButton({
   automatic,
+  compare,
+  compareOnly,
   beginFill,
   date,
   fields,
@@ -72,13 +83,15 @@ export function DatedFillButton({
   values,
 }: FillProps & {
   prefix: string;
+  compare?: boolean;
+  compareOnly?: boolean;
   read: (
     day: string,
     signal: AbortSignal,
     current: ProductValues,
     older: OlderDates
   ) => Promise<Answer>;
-  source: "almanac" | "tide table" | "register";
+  source: keyof typeof FILLS;
   hint: string;
   values: ProductValues;
 }) {
@@ -112,7 +125,14 @@ export function DatedFillButton({
       }
       const { patch, replace, rows = 0, notes, summary = [] } = result;
       onOutcome?.(prefix, Object.values(patch).some(Boolean));
-      const written = onFill({ patch, prefix, replace, rows });
+      if (compareOnly || (compare && !automatic && !attempt)) return;
+      const written = onFill({
+        patch,
+        prefix,
+        replace,
+        rows,
+        ...(compare ? { manual: attempt > 0 } : {}),
+      });
       if (written.some((key) => patch[key])) {
         setLines([...lead, hint, ...summary, ...notes]);
       } else if (written.length) {
@@ -142,12 +162,13 @@ export function DatedFillButton({
   });
 
   useEffect(() => {
-    if (!(automatic || (date && attempt))) return;
+    if (!(automatic || compare || (date && attempt))) return;
     const controller = new AbortController();
     void fill(controller.signal);
     return () => controller.abort();
-  }, [automatic, attempt, date]);
+  }, [automatic, attempt, compare, date]);
 
+  if (compareOnly) return null;
   return (
     <div className="flex basis-full flex-col gap-1">
       <div className="flex flex-wrap items-center gap-2">
@@ -174,9 +195,7 @@ export function DatedFillButton({
         ) : null}
         {date ? null : (
           <span className="text-muted-foreground text-xs">
-            {source === "register"
-              ? "Set the issue date first."
-              : "Set the date for this day first."}
+            {DATE_HINTS[source]}
           </span>
         )}
       </div>
@@ -188,9 +207,8 @@ export function DatedFillButton({
         className="text-muted-foreground space-y-0.5 text-xs"
       >
         {error ? <p className="text-destructive">{error}</p> : null}
-        {lines.map((line) => (
-          <p key={line}>{line}</p>
-        ))}
+        {source !== "climate register" &&
+          lines.map((line) => <p key={line}>{line}</p>)}
       </div>
     </div>
   );

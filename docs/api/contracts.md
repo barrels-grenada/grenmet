@@ -654,6 +654,11 @@ list above, the authoring routes of `src/wxproducts` and the same
 `src/baseline/product_access.py` lists both kinds for the organisation product
 access check, and the generated client enums and Zod schemas include them.
 
+For the Climate Bulletin editor, `GET /eregister/org/season-summary?month=YYYY-MM`
+returns accepted register coverage and suggested values for MBIA. This is a
+staff-only read governed by Climate Bulletin grade access and
+`wxproducts.products.draft`. See [the eRegister climate reference](eregister-reference.md#climate-indices).
+
 **Marine Forecast** (`marine-forecast`, title "Marine Forecast"). Daily, issued at
 05:00 Grenada time. On save, FastAPI sets `area` to "Waters of Grenada, Carriacou
 and Petite Martinique", forces `issuedAt` and `validFrom` to 05:00 on the issue

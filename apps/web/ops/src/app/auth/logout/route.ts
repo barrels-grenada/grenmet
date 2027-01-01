@@ -30,7 +30,11 @@ export async function POST(request: Request): Promise<NextResponse> {
   const refused = await refuseSignOutOfOther(config, request);
   if (refused) return refused;
   const response = await browserSignOutResponse(config, {
-    reportError,
+    // Also logged until the Worker has its Sentry key. Nothing about the session.
+    reportError: (error, area) => {
+      process.stderr.write(`${area} sign-out was not confirmed\n`);
+      reportError(error, area);
+    },
     signedOutUrl: getSignedOutUrl(),
   });
   clearDraft(

@@ -3,17 +3,21 @@
 // browser. GMS owns the data (ADR-0033): values are shown as published,
 // never edited, and always attributed with a link to the GMS site.
 
-export const ATTRIBUTION = "Forecast by the Grenada Meteorological Service";
+const GMS_NAME = "Grenada Meteorological Service";
+export const ATTRIBUTION = `Forecast by the ${GMS_NAME}`;
 export const GMS_SITE_URL = "https://weather.barrels.gd";
 export const UNAVAILABLE_TEXT =
   "The Grenada Meteorological Service forecast is not available right now. See the official forecast and warnings on the GMS site.";
+export const CHECK_ALERT_HUB = "See the Alert hub for current warnings.";
 export const NO_ALERTS_TEXT = "No active warnings from GMS.";
-export const ALERTS_UNKNOWN_TEXT =
-  "Weather warnings could not be checked. Open the GMS site to see them.";
+// A failed warning check is never the line for a quiet day.
+export const ALERTS_UNKNOWN_TEXT = "Weather warnings could not be checked.";
+export const OTHER_PARTS_TEXT =
+  "This warning has other parts. See the Alert hub.";
 
-// For a warning in force that came without a title.
+// For an alert in force that came without a title.
 export const UNNAMED_ALERT_TEXT =
-  "A warning without a title. Open the Alert hub to read it.";
+  "An alert without a title. Open the Alert hub to read it.";
 
 export function forecastRoute(apiOrigin) {
   return `${apiOrigin}/api/v1/wxproducts/public/forecast`;
@@ -72,25 +76,272 @@ export function parseForecast(body) {
   return { days };
 }
 
-// Active public warnings: real (Actual) alerts that are not cancellations.
-// Null when the body is not an alert list, so the caller can tell "no
-// warnings" from "could not read warnings".
-export function parseAlerts(body) {
-  if (!(body && Array.isArray(body.data))) return null;
-  const alerts = [];
-  for (const item of body.data) {
-    if (item?.status !== "Actual" || item.msg_type === "Cancel") continue;
-    const info = Array.isArray(item.info) ? item.info[0] : null;
-    // Never dropped: a missing title must not read as "no warnings".
-    const headline = info?.headline || info?.event || UNNAMED_ALERT_TEXT;
-    alerts.push({ headline, severity: info?.severity ?? "" });
-  }
-  return alerts;
+// Same CAP order and public words as packages/gms/src/warning-levels.ts.
+const warningLevels = new Map(
+  [
+    ["Extreme", "red", "Red · Take action now"],
+    ["Severe", "amber", "Orange · Be prepared"],
+    ["Moderate", "yellow", "Yellow · Be aware"],
+    ["Minor", "green", "Green alert"],
+    ["Unknown", "grey", "Severity not stated"],
+  ].map(([severity, colour, level], rank) => [
+    severity,
+    { colour, level, rank },
+  ])
+);
+const warningLevel = (severity) =>
+  warningLevels.get(severity) ?? warningLevels.get("Unknown");
+
+const OTHER_STATUSES = new Set(["Exercise", "System", "Test", "Draft"]);
+const MESSAGE_TYPES = new Set(["Alert", "Update", "Ack", "Error"]);
+const text = (value) => (typeof value === "string" ? value.trim() : "");
+const CAP_TIME =
+  /^(\d{4}-\d{2}-\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/u;
+const grenadaTime = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "America/Grenada",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+export const formatSiteTime = (time) =>
+  Number.isFinite(time) ? `${grenadaTime.format(time)} Grenada time` : "";
+
+function capTime(value) {
+  const match = typeof value === "string" && CAP_TIME.exec(value);
+  if (!match) return Number.NaN;
+  const day = new Date(match[1]);
+  const time = Date.parse(value);
+  // Date.parse rolls some impossible dates over into the next month.
+  if (
+    !(
+      Number.isFinite(time) &&
+      Number.isFinite(day.getTime()) &&
+      day.toISOString().startsWith(match[1])
+    )
+  )
+    return Number.NaN;
+  return time;
 }
 
-// The line on the Weather tile. Null means the warnings could not be read, and
-// that must never look like calm weather. Warnings in force have their own card.
-export function alertsLine(alerts) {
-  if (alerts === null) return ALERTS_UNKNOWN_TEXT;
-  return alerts.length === 0 ? NO_ALERTS_TEXT : "";
+const isAllClear = (part) =>
+  Array.isArray(part?.response_types) &&
+  part.response_types.includes("AllClear");
+const languageOf = (part) =>
+  typeof part.language === "string"
+    ? part.language.slice(0, 2).toLowerCase()
+    : "en";
+const sequenceOf = (part) =>
+  Number.isFinite(part.sequence) ? part.sequence : 0;
+const allClear = {
+  colour: "green",
+  level: "All clear",
+  rank: warningLevels.size,
+};
+const levelOf = (part) =>
+  isAllClear(part) ? allClear : warningLevel(part?.severity);
+
+// GMS gives English priority for parts in effect. The chronology view uses
+// rank first at equal upcoming starts, and throughout an undated read.
+const byStrength = (a, b) => levelOf(a).rank - levelOf(b).rank;
+const compareParts = (a, b) =>
+  Number(isAllClear(a)) - Number(isAllClear(b)) ||
+  Number(languageOf(a) !== "en") - Number(languageOf(b) !== "en") ||
+  warningLevel(a.severity).rank - warningLevel(b.severity).rank ||
+  sequenceOf(a) - sequenceOf(b);
+const strongestFirst = (a, b) => byStrength(a, b) || compareParts(a, b);
+const effectiveTime = (part) =>
+  part.effective ? capTime(part.effective) : Number.NEGATIVE_INFINITY;
+
+function areaNames(part) {
+  const areas = Array.isArray(part.areas) ? part.areas : [];
+  return [...new Set(areas.map((area) => text(area?.area_desc).toLowerCase()))]
+    .filter(Boolean)
+    .sort();
+}
+
+function translates(part, shown) {
+  return (
+    languageOf(part) !== languageOf(shown) &&
+    part.severity === shown.severity &&
+    isAllClear(part) === isAllClear(shown) &&
+    (part.effective ?? null) === (shown.effective ?? null) &&
+    (part.expires ?? null) === (shown.expires ?? null) &&
+    JSON.stringify(areaNames(part)) === JSON.stringify(areaNames(shown))
+  );
+}
+
+function distinctParts(parts) {
+  const shown = [];
+  for (const part of parts)
+    if (!shown.some((visible) => translates(part, visible))) shown.push(part);
+  return shown;
+}
+
+function partsToShow(parts, now) {
+  if (!Number.isFinite(now)) {
+    return {
+      shown: distinctParts([...parts].sort(strongestFirst)),
+      active: [],
+    };
+  }
+
+  const left = parts
+    .filter((part) => {
+      const end = capTime(part.expires);
+      return !(end <= now || end <= effectiveTime(part));
+    })
+    .sort(compareParts);
+  const active = left.filter((part) => effectiveTime(part) <= now);
+  const future = left.filter((part) => effectiveTime(part) > now);
+  const warning = active.find((part) => !isAllClear(part));
+  const clear = active.find(isAllClear);
+  const futureWarnings = future.filter((part) => !isAllClear(part));
+  const coming = futureWarnings.sort(
+    (a, b) => effectiveTime(a) - effectiveTime(b) || strongestFirst(a, b)
+  )[0];
+  // A later All Clear cannot clear a warning that is still active or upcoming.
+  const showFutureClear = active.length === 0 && !coming;
+  const futureClear = showFutureClear
+    ? future.sort(
+        (a, b) => effectiveTime(a) - effectiveTime(b) || strongestFirst(a, b)
+      )[0]
+    : undefined;
+  const shown = [warning, coming, clear, futureClear].filter(Boolean);
+  // An unreadable start cannot establish whether a readable part is in force.
+  if (shown.length === 0 && left.length > 0) shown.push(left[0]);
+  const other = left.filter(
+    (part) =>
+      (showFutureClear || !isAllClear(part) || !future.includes(part)) &&
+      !shown.some((visible) => part === visible || translates(part, visible))
+  );
+  const rank = Math.min(...shown.map((part) => levelOf(part).rank));
+  const moreSerious = other.some(
+    (part) => effectiveTime(part) > now && levelOf(part).rank < rank
+  );
+  let otherParts = other.length > 0 ? OTHER_PARTS_TEXT : "";
+  if (moreSerious)
+    otherParts = "A more serious part follows later. See the Alert hub.";
+  return { shown, active, otherParts };
+}
+
+function clearGuidance(part) {
+  const areas = Array.isArray(part.areas) ? part.areas : [];
+  const names = [
+    ...new Set(areas.map((area) => text(area?.area_desc)).filter(Boolean)),
+  ];
+  return names.length > 0
+    ? `The danger has passed for these areas: ${names.join(", ")}.`
+    : "The danger has passed for these areas.";
+}
+
+export function warningDisplay(alerts) {
+  const parts = alerts.flatMap((alert) => alert.parts);
+  if (parts.length === 0) return { heading: "", line: NO_ALERTS_TEXT };
+  const warning = parts.some(
+    ({ colour }) => colour !== "green" && colour !== "grey"
+  );
+  const clear = parts.some((part) => part.allClear);
+  const other = parts.some(
+    (part) =>
+      !part.allClear && (part.colour === "green" || part.colour === "grey")
+  );
+  const subject = warning ? "Weather warnings" : "Weather alerts";
+  const title = warning && other ? `${subject} and alerts` : subject;
+  let heading = title;
+  if (clear) heading = `${title} and updates`;
+  else if (parts.every(({ inEffect }) => inEffect))
+    heading = `${title} in force`;
+  let line = "See the alerts above.";
+  if (warning) line = "See the warnings above.";
+  else if (clear && !other) line = "See the update above.";
+  return { heading, line };
+}
+
+function describePart(info, sent, now, inEffect) {
+  // The warning takes effect at effective. The hazard itself can start later.
+  const times = [capTime(info?.effective), capTime(info?.onset)].filter(
+    Number.isFinite
+  );
+  const start = times.length > 0 ? Math.max(...times) : Number.NaN;
+  let startLabel = "Start";
+  if (Number.isFinite(now)) startLabel = start > now ? "Starts" : "Started";
+  return {
+    ...levelOf(info),
+    allClear: isAllClear(info),
+    guidance: isAllClear(info) && inEffect ? clearGuidance(info) : "",
+    headline: text(info?.headline) || text(info?.event) || UNNAMED_ALERT_TEXT,
+    issuer: text(info?.sender_name) || GMS_NAME,
+    // CAP sent is shared by all blocks. Start and expiry come from the block.
+    issued: formatSiteTime(capTime(sent)),
+    validUntil: formatSiteTime(capTime(info?.expires)),
+    starts: formatSiteTime(start),
+    startLabel: Number.isFinite(start) ? startLabel : "",
+    inEffect,
+  };
+}
+
+function readAlert(item, now, moments) {
+  const blocks = (Array.isArray(item.info) ? item.info : []).filter(
+    (part) => part && typeof part === "object" && !Array.isArray(part)
+  );
+  for (const part of blocks) {
+    for (const value of [part.effective, part.onset, part.expires]) {
+      const moment = capTime(value);
+      if (Number.isFinite(moment)) moments.add(moment);
+    }
+  }
+  const { shown, active, otherParts } = partsToShow(blocks, now);
+  if (blocks.length > 0 && shown.length === 0) return null;
+  const parts = (shown.length > 0 ? shown : [undefined]).map((part) =>
+    describePart(part, item.sent, now, active.includes(part))
+  );
+  return {
+    identifier: text(item.identifier),
+    parts,
+    rank: Math.min(...parts.map(({ rank }) => rank)),
+    otherParts: otherParts ?? "",
+  };
+}
+
+// Use readable entries from a partial list, but only a fully read list can
+// confirm there are no active warnings.
+export function parseAlerts(body, now = Number.NaN) {
+  if (!(body && Array.isArray(body.data))) return null;
+  // CapAlertListPublicView requires count. Compare the raw list before filters.
+  if (
+    body.data.length === 0 &&
+    typeof body.count === "number" &&
+    body.count > 0
+  )
+    return null;
+  const alerts = [];
+  const ended = [];
+  const moments = new Set();
+  const countMismatch = body.count !== body.data.length;
+  let incomplete = countMismatch;
+  let unreadableEntry = false;
+  for (const item of body.data) {
+    if (item?.msg_type === "Cancel" || OTHER_STATUSES.has(item?.status))
+      continue;
+    if (item?.status !== "Actual") {
+      incomplete = true;
+      unreadableEntry = true;
+      continue;
+    }
+    if (!MESSAGE_TYPES.has(item.msg_type)) incomplete = true;
+    const alert = readAlert(item, now, moments);
+    if (alert) alerts.push(alert);
+    else if (text(item.identifier)) ended.push(text(item.identifier));
+  }
+  if (unreadableEntry && alerts.length === 0 && !countMismatch) return null;
+  return {
+    alerts: alerts.sort((a, b) => a.rank - b.rank),
+    incomplete,
+    moments: [...moments],
+    ended,
+  };
 }

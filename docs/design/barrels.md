@@ -66,8 +66,20 @@ order:
   (frosted, 84% of the ground colour), never in front of them, so the text keeps
   at least 4.5:1. Results show
   under the field while typing, from every tile and every coming-soon app.
-- **Weather warnings:** only while GMS has a warning in force, above the apps,
-  with a link to the Alert hub.
+- **Weather warning status:** above the apps in a rounded, neutral ink frame
+  with a link to the Alert hub. The homepage differs from GMS `partToTell`:
+  with the site's HTTP clock it drops ended parts and shows the strongest
+  warning in force and earliest coming warning in the same item, while
+  without the clock it shows every distinct part in severity order.
+  Leave out translations and point to the Alert hub for additional parts,
+  identifying a more serious part later when one exists. Each block credits its issuer and shows
+  readable issue, start and expiry times in Grenada time. The start is the
+  later of CAP onset and effective. Sort items by the strongest level they
+  show. Upcoming All Clear shows only by itself, with its start and no
+  statement that danger has passed. An All Clear in force follows any
+  warnings in the same alert and names the areas where the danger passed,
+  when supplied. All Clear uses the green pair. Level chips keep their words
+  and borders in print and forced colours.
 - **Bands:** grouped by what a visitor wants to do: "Weather and news" (yellow),
   "Everyday life" (coral), "Travel" (blue) and "For your business" (light blue).
   Staff and internal apps are never tiles. One is open at a time and the first starts open. A band is
@@ -108,9 +120,16 @@ GMS public forecast publishes (`GET /api/v1/wxproducts/public/forecast`), with
 its day named, and says when there are no active warnings
 (`GET /api/cap/latest-active`). The attribution to the Grenada Meteorological
 Service is in the page without scripts, and the tile opens the GMS site, which
-has all the days. If the data is unavailable the tile says so. If only the
-warnings can't be read, the tile says that they could not be checked: an unknown
-is never shown as calm.
+has all the days. If the forecast is unavailable the tile says so. The tile
+points to the Alert hub while the check is pending or scripts are off.
+The card opens for alerts or a failed check. It checks again when the page
+returns, after sleep, every five minutes while visible and shortly after a
+part starts or ends. The routine interval matches the CAP hub's staleness
+threshold. Automatically reuse the last good forecast for up to 30 minutes.
+While a warning check is due, the tile points to the Alert hub and the card
+keeps the last alerts and their check time. A failed reread shows the failure.
+Only a current, complete check with no active alerts confirms the absence of
+active warnings.
 
 **Motion ([ADR-0087](../adr/0087-app-design-families-and-brand-architecture.md)).**
 Motion only answers the visitor: a band opens, a tile gives under the finger, a
@@ -159,8 +178,8 @@ prints a warning.
 **Next.** App pages follow in #2475.
 
 Source: `packages/ui/src/styles/barrels.css` for tokens and `apps/web/barrels/`
-(`home.css` for the home page, `style.css` for the rest). No
-GMS palette or assets. Mobile hides the secondary geographic label; keyboard
+(`home.css` for the home page, `style.css` for the rest). The level chips use the
+public GMS warning colours. Mobile hides the secondary geographic label; keyboard
 focus stays visible in the focus blue. Copy is draft until the owner edits it.
 
 **Phone header (#2695).** Below 36rem (576 px) the header is one row of 44 px

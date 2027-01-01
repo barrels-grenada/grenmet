@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { env, pageExtensions } from "./src/env";
 
 const nextConfig: NextConfig = {
   // Next.js must not write to AGENTS.md (scripts/guardrails/next-agent-settings.test.mjs).
@@ -8,6 +9,7 @@ const nextConfig: NextConfig = {
   output: "export",
   // Link hrefs are checked against the app's routes at build time.
   typedRoutes: true,
+  pageExtensions: pageExtensions(env.SHOW_ISLAND),
   poweredByHeader: false,
   reactCompiler: true,
 };

@@ -3723,7 +3723,11 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     renderDialog(ROLES);
     const access = await screen.findByRole("combobox", { name: "CMS access" });
     fireEvent.change(access, { target: { value: "writer" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save CMS access" }));
+    const save = screen.getByRole("button", { name: "Save CMS access" });
+    // A press also moves focus to the button; fireEvent.click does not. Without
+    // it, focus returns to whatever the dialog focused first as it opened.
+    save.focus();
+    fireEvent.click(save);
     await screen.findByLabelText("Authenticator code");
     expect(access).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));

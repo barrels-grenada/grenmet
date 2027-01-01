@@ -17,13 +17,31 @@ interface Props {
 
 export default async function QualityMetricsPage({ searchParams }: Props) {
   const range = cleanRange(await searchParams);
-  const report = await loadQmsMetrics(range);
+  const read = await loadQmsMetrics(range);
+  const header = (
+    <PageHeader
+      description="Quality targets against what the system measured. Targets with no record behind them show why, not a guess."
+      title="Quality metrics"
+    />
+  );
+  if (!read.ok) {
+    return (
+      <div className="space-y-5">
+        {header}
+        <p role="alert">{read.message}</p>
+        {/* A refused range stays in the address; this is the way out of it. */}
+        {range.start || range.end ? (
+          <a className="text-primary underline" href="/quality-metrics">
+            Show the usual range
+          </a>
+        ) : null}
+      </div>
+    );
+  }
+  const report = read.data;
   return (
     <div className="space-y-5">
-      <PageHeader
-        description="Quality targets against what the system measured. Targets with no record behind them show why, not a guess."
-        title="Quality metrics"
-      />
+      {header}
       {/* A plain GET form: works before hydration and with scripts off. */}
       <form className="flex flex-wrap items-end gap-3 text-sm" method="get">
         <label className="space-y-1">

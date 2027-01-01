@@ -25,6 +25,8 @@ describe("scheduled show and take-off times", () => {
       checkTakeOff("2026-10-29T18:00:00.000Z", "2026-10-29T18:00:00.000Z")
     ).toBe("Take it off after the time it shows from.");
     expect(checkTakeOff(undefined, "2026-10-29T18:00:00.000Z")).toBe(true);
+    for (const value of [0, 1, true, "soon"])
+      expect(checkTakeOff(value, null)).toBe("Give a date and time.");
     expect(checkTakeOff("2026-10-30T00:00:00.000Z", null)).toBe(true);
   });
   it("stamps a new publication with its scheduled start", () => {

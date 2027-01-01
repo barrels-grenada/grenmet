@@ -7,7 +7,7 @@ import type {
 } from "payload";
 import { APIError } from "payload";
 import { isLive } from "./publication-status";
-import { isOnSite } from "./publication-window";
+import { isOnSite, time } from "./publication-window";
 import type { EditorialSlug } from "./reader-fields";
 
 export const PUBLICATION_ACTIONS = [
@@ -29,12 +29,6 @@ interface Snapshot {
   status?: unknown;
   unpublishAt?: unknown;
 }
-
-const time = (value: unknown): number | null => {
-  if (typeof value !== "string" && !(value instanceof Date)) return null;
-  const parsed = new Date(value).getTime();
-  return Number.isNaN(parsed) ? null : parsed;
-};
 
 const isFuture = (value: unknown, now: Date) =>
   (time(value) ?? 0) > now.getTime();
@@ -96,6 +90,24 @@ export function publicationEvents(
   return events;
 }
 
+/**
+ * The row as it is stored. A hook's `doc` holds only the fields the request
+ * selected, and its `data` is what the request sent, so neither is enough.
+ */
+const savedRow = async (
+  req: PayloadRequest,
+  collection: EditorialSlug | "signal-briefs" | "signal-stories",
+  id: number | string
+) =>
+  (await req.payload.findByID({
+    collection,
+    depth: 0,
+    disableErrors: true,
+    id,
+    overrideAccess: true,
+    req,
+  })) as unknown as Record<string, unknown> | null;
+
 async function record(
   req: PayloadRequest,
   collection: string,
@@ -123,12 +135,12 @@ async function record(
  * in the same transaction, naming the signed-in editor who made the change.
  */
 export function recordPublication(
-  collection: string,
+  collection: EditorialSlug | "signal-briefs" | "signal-stories",
   titleField: string
 ): CollectionAfterChangeHook {
-  return async ({ data, doc, previousDoc, req }) => {
-    // The answer holds only the fields the request selected; the saved data has all.
-    const saved = { ...doc, ...data };
+  return async ({ doc, previousDoc, req }) => {
+    const saved = await savedRow(req, collection, doc.id);
+    if (!saved) return doc;
     for (const event of publicationEvents(previousDoc, saved, new Date())) {
       await record(req, collection, titleField, saved, event);
     }
@@ -142,14 +154,7 @@ export function recordRemoval(
   titleField: string
 ): CollectionBeforeDeleteHook {
   return async ({ id, req }) => {
-    const doc = (await req.payload.findByID({
-      collection,
-      depth: 0,
-      disableErrors: true,
-      id,
-      overrideAccess: true,
-      req,
-    })) as unknown as Record<string, unknown> | null;
+    const doc = await savedRow(req, collection, id);
     if (!(doc && isLive(doc))) return;
     const now = new Date();
     if (isOnSite(doc, now) || isFuture(doc.publishAt, now)) {

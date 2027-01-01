@@ -12,7 +12,7 @@ export type SignalKind = keyof typeof SIGNAL_KINDS;
 export const isSignalKind = (value: string | null): value is SignalKind =>
   Boolean(value && Object.hasOwn(SIGNAL_KINDS, value));
 
-/** A build reads every page, so an old address never drops off the site. */
+/** A build reads every page, to have the whole archive. */
 export const SIGNAL_PAGE_SIZE = 100;
 
 type Doc = Record<string, unknown>;

@@ -16,7 +16,8 @@ export interface PublicationWindow {
   unpublishAt?: unknown;
 }
 
-const time = (value: unknown): number | null => {
+/** The instant a stored date names, or null where it names none. */
+export const time = (value: unknown): number | null => {
   if (typeof value !== "string" && !(value instanceof Date)) return null;
   const parsed = new Date(value).getTime();
   return Number.isNaN(parsed) ? null : parsed;

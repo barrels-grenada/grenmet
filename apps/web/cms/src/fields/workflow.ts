@@ -6,6 +6,7 @@ import type {
 import { APIError } from "payload";
 import { canPublish, staffField } from "../access";
 import { isLive, PUBLISHED } from "../lib/publication-status";
+import { time } from "../lib/publication-window";
 
 /**
  * Review before publication: authors submit ("Ready for review") and only a
@@ -47,9 +48,12 @@ export function checkTakeOff(
   unpublishAt: unknown,
   publishAt: unknown
 ): true | string {
-  if (typeof unpublishAt !== "string" || !unpublishAt) return true;
-  if (typeof publishAt !== "string" || !publishAt) return true;
-  return new Date(unpublishAt).getTime() > new Date(publishAt).getTime()
+  if (unpublishAt === null || unpublishAt === undefined || unpublishAt === "")
+    return true;
+  const until = time(unpublishAt);
+  if (until === null) return "Give a date and time.";
+  const from = time(publishAt);
+  return from === null || until > from
     ? true
     : "Take it off after the time it shows from.";
 }

@@ -1966,6 +1966,64 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
       ]);
     });
 
+    it("logs from the stored row, whatever the request sent", async () => {
+      const live = await story(writer, "Stored row", { status: "review" });
+      await publish("signal-stories", live.id);
+      const change = (data: object) =>
+        payload.update({
+          collection: "signal-stories",
+          id: live.id,
+          data: data as never,
+          ...as(publisher),
+        });
+      await expect(change({ unpublishAt: 0 })).rejects.toThrow();
+      // An id in the body does not choose the record that is logged.
+      await change({ id: live.id + 1000, status: "draft" });
+      const { docs } = await payload.find({
+        collection: "publication-log",
+        sort: "id",
+        where: { title: { equals: "Stored row" } },
+      });
+      expect(docs.map((row) => [row.action, row.documentId])).toEqual([
+        ["published", String(live.id)],
+        ["unpublished", String(live.id)],
+      ]);
+    });
+
+    it("logs a weather post taken down by a bulk delete", async () => {
+      const post = await payload.create({
+        collection: "desk-updates",
+        data: {
+          title: "Bulk removed",
+          summary: "Out now.",
+          body: body("Out now."),
+          status: "review",
+        } as never,
+        draft: false,
+        ...as(editor),
+      });
+      await payload.update({
+        collection: "desk-updates",
+        id: post.id,
+        data: { status: "published" },
+        ...as(editor),
+      });
+      await payload.delete({
+        collection: "desk-updates",
+        where: { id: { equals: post.id } },
+        ...as(editor),
+      });
+      const { docs } = await payload.find({
+        collection: "publication-log",
+        sort: "id",
+        where: { title: { equals: "Bulk removed" } },
+      });
+      expect(docs.map((row) => row.action)).toEqual([
+        "published",
+        "unpublished",
+      ]);
+    });
+
     it("logs Signal publishing for Signal's publishers only", async () => {
       const live = await story(publisher, "Logged story", { status: "review" });
       await publish("signal-stories", live.id);

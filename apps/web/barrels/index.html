@@ -77,7 +77,6 @@
             >Search apps</label
           >
           <input
-            aria-describedby="store-search-status"
             autocomplete="off"
             id="store-search-input"
             placeholder="Search apps"
@@ -147,6 +146,7 @@
           <div class="field">
             <label for="newsletter-email">Email address</label>
             <input
+              aria-describedby="newsletter-email-error newsletter-status"
               autocomplete="email"
               data-validate
               id="newsletter-email"
@@ -160,7 +160,12 @@
           <div class="form-actions">
             <button type="submit">Subscribe</button>
           </div>
-          <p aria-live="polite" class="form-status" role="status"></p>
+          <p
+            aria-live="polite"
+            class="form-status"
+            id="newsletter-status"
+            role="status"
+          ></p>
         </form>
         <noscript>
           <p class="form-note">

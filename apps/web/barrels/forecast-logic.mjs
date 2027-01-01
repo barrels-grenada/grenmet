@@ -10,6 +10,7 @@ export const UNAVAILABLE_TEXT =
   "The Grenada Meteorological Service forecast is not available right now. See the official forecast and warnings on the GMS site.";
 export const CHECK_ALERT_HUB = "See the Alert hub for current warnings.";
 export const NO_ALERTS_TEXT = "No active warnings from GMS.";
+export const DANGER_PASSED_TEXT = "The danger has passed for these areas";
 // A failed warning check is never the line for a quiet day.
 export const ALERTS_UNKNOWN_TEXT = "Weather warnings could not be checked.";
 export const OTHER_PARTS_TEXT =
@@ -144,15 +145,11 @@ const allClear = {
 const levelOf = (part) =>
   isAllClear(part) ? allClear : warningLevel(part?.severity);
 
-// GMS gives English priority for parts in effect. The chronology view uses
-// rank first at equal upcoming starts, and throughout an undated read.
 const byStrength = (a, b) => levelOf(a).rank - levelOf(b).rank;
-const compareParts = (a, b) =>
-  Number(isAllClear(a)) - Number(isAllClear(b)) ||
+const strongestFirst = (a, b) =>
+  byStrength(a, b) ||
   Number(languageOf(a) !== "en") - Number(languageOf(b) !== "en") ||
-  warningLevel(a.severity).rank - warningLevel(b.severity).rank ||
   sequenceOf(a) - sequenceOf(b);
-const strongestFirst = (a, b) => byStrength(a, b) || compareParts(a, b);
 const effectiveTime = (part) =>
   part.effective ? capTime(part.effective) : Number.NEGATIVE_INFINITY;
 
@@ -194,7 +191,7 @@ function partsToShow(parts, now) {
       const end = capTime(part.expires);
       return !(end <= now || end <= effectiveTime(part));
     })
-    .sort(compareParts);
+    .sort(strongestFirst);
   const active = left.filter((part) => effectiveTime(part) <= now);
   const future = left.filter((part) => effectiveTime(part) > now);
   const warning = active.find((part) => !isAllClear(part));
@@ -218,32 +215,42 @@ function partsToShow(parts, now) {
       (showFutureClear || !isAllClear(part) || !future.includes(part)) &&
       !shown.some((visible) => part === visible || translates(part, visible))
   );
-  const rank = Math.min(...shown.map((part) => levelOf(part).rank));
-  const moreSerious = other.some(
-    (part) => effectiveTime(part) > now && levelOf(part).rank < rank
-  );
   let otherParts = other.length > 0 ? OTHER_PARTS_TEXT : "";
-  if (moreSerious)
+  const activeRank = levelOf(warning ?? shown[0]).rank;
+  const strongestShownRank = Math.min(
+    activeRank,
+    levelOf(coming ?? shown[0]).rank
+  );
+  if (
+    other.some(
+      (part) =>
+        effectiveTime(part) > now && levelOf(part).rank < strongestShownRank
+    )
+  )
     otherParts = "A more serious part follows later. See the Alert hub.";
+  else if (
+    other.some(
+      (part) =>
+        Number.isNaN(effectiveTime(part)) && levelOf(part).rank < activeRank
+    )
+  )
+    otherParts = "This warning has a more serious part. See the Alert hub.";
   return { shown, active, otherParts };
 }
 
-function clearGuidance(part) {
+function clearAreas(part) {
   const areas = Array.isArray(part.areas) ? part.areas : [];
-  const names = [
+  return [
     ...new Set(areas.map((area) => text(area?.area_desc)).filter(Boolean)),
-  ];
-  return names.length > 0
-    ? `The danger has passed for these areas: ${names.join(", ")}.`
-    : "The danger has passed for these areas.";
+  ].join(", ");
 }
+
+const isWarning = ({ colour }) => colour !== "green" && colour !== "grey";
 
 export function warningDisplay(alerts) {
   const parts = alerts.flatMap((alert) => alert.parts);
   if (parts.length === 0) return { heading: "", line: NO_ALERTS_TEXT };
-  const warning = parts.some(
-    ({ colour }) => colour !== "green" && colour !== "grey"
-  );
+  const warning = parts.some(isWarning);
   const clear = parts.some((part) => part.allClear);
   const other = parts.some(
     (part) =>
@@ -261,7 +268,7 @@ export function warningDisplay(alerts) {
   return { heading, line };
 }
 
-function describePart(info, sent, now, inEffect) {
+function describePart(info, sent, now, inEffect, showClearance) {
   // The warning takes effect at effective. The hazard itself can start later.
   const times = [capTime(info?.effective), capTime(info?.onset)].filter(
     Number.isFinite
@@ -269,10 +276,15 @@ function describePart(info, sent, now, inEffect) {
   const start = times.length > 0 ? Math.max(...times) : Number.NaN;
   let startLabel = "Start";
   if (Number.isFinite(now)) startLabel = start > now ? "Starts" : "Started";
+  const allClear = isAllClear(info);
+  const areas = allClear ? clearAreas(info) : "";
+  const guidance =
+    allClear && showClearance ? `${DANGER_PASSED_TEXT}: ${areas}.` : "";
   return {
     ...levelOf(info),
-    allClear: isAllClear(info),
-    guidance: isAllClear(info) && inEffect ? clearGuidance(info) : "",
+    allClear,
+    areas,
+    guidance,
     headline: text(info?.headline) || text(info?.event) || UNNAMED_ALERT_TEXT,
     issuer: text(info?.sender_name) || GMS_NAME,
     // CAP sent is shared by all blocks. Start and expiry come from the block.
@@ -284,10 +296,26 @@ function describePart(info, sent, now, inEffect) {
   };
 }
 
-function readAlert(item, now, moments) {
-  const blocks = (Array.isArray(item.info) ? item.info : []).filter(
-    (part) => part && typeof part === "object" && !Array.isArray(part)
+const isBlock = (part) =>
+  part && typeof part === "object" && !Array.isArray(part);
+const alertBlocks = (item) =>
+  (Array.isArray(item.info) ? item.info : []).filter(isBlock);
+
+function contradictsClock(item, now) {
+  if (item?.status !== "Actual" || item.msg_type === "Cancel") return false;
+  if (capTime(item.sent) > now + 60_000) return true;
+  const blocks = alertBlocks(item);
+  return (
+    blocks.length > 0 &&
+    blocks.every((part) => capTime(part.expires) < now - 60_000)
   );
+}
+
+const feedContradictsClock = (items, now) =>
+  Number.isFinite(now) && items.some((item) => contradictsClock(item, now));
+
+function readAlert(item, now, moments, showClearance) {
+  const blocks = alertBlocks(item);
   for (const part of blocks) {
     for (const value of [part.effective, part.onset, part.expires]) {
       const moment = capTime(value);
@@ -297,7 +325,7 @@ function readAlert(item, now, moments) {
   const { shown, active, otherParts } = partsToShow(blocks, now);
   if (blocks.length > 0 && shown.length === 0) return null;
   const parts = (shown.length > 0 ? shown : [undefined]).map((part) =>
-    describePart(part, item.sent, now, active.includes(part))
+    describePart(part, item.sent, now, active.includes(part), showClearance)
   );
   return {
     identifier: text(item.identifier),
@@ -307,33 +335,84 @@ function readAlert(item, now, moments) {
   };
 }
 
+const outOfScope = (item) =>
+  item?.msg_type === "Cancel" || OTHER_STATUSES.has(item?.status);
+
+const optionalTime = (value) =>
+  value == null || value === "" ? Number.NEGATIVE_INFINITY : capTime(value);
+
+function clearanceBlock(part, now) {
+  if (!isBlock(part)) return "unknown";
+  const start = optionalTime(part.effective);
+  const end = capTime(part.expires);
+  if (!(start < end)) return "unknown";
+  if (end <= now) return "ended";
+  if (
+    start <= now &&
+    optionalTime(part.onset) <= now &&
+    isAllClear(part) &&
+    part.response_types.every((type) => type === "AllClear") &&
+    (text(part.headline) || text(part.event)) &&
+    Array.isArray(part.areas) &&
+    part.areas.length > 0 &&
+    part.areas.every((area) => text(area?.area_desc))
+  )
+    return "current";
+  return "unknown";
+}
+
+// Require a trusted clock and a complete list. Skip cancels, excluded statuses
+// and blocks with a readable time range that has ended. Read the raw blocks
+// of every Actual Alert or Update before choosing what to show. At least one
+// block must remain. All must be in force with only AllClear, a title and
+// named areas.
+function allowsClearance(items, now, incomplete) {
+  if (!Number.isFinite(now) || incomplete) return false;
+  let current = false;
+  for (const item of items) {
+    if (outOfScope(item)) continue;
+    if (
+      item?.status !== "Actual" ||
+      (item.msg_type !== "Alert" && item.msg_type !== "Update")
+    )
+      return false;
+    if (!Array.isArray(item.info) || item.info.length === 0) return false;
+    for (const part of item.info) {
+      const state = clearanceBlock(part, now);
+      if (state === "unknown") return false;
+      if (state === "current") current = true;
+    }
+  }
+  return current;
+}
+
 // Use readable entries from a partial list, but only a fully read list can
 // confirm there are no active warnings.
 export function parseAlerts(body, now = Number.NaN) {
   if (!(body && Array.isArray(body.data))) return null;
   // CapAlertListPublicView requires count. Compare the raw list before filters.
+  const countMismatch = body.count !== body.data.length;
   if (
     body.data.length === 0 &&
     typeof body.count === "number" &&
     body.count > 0
   )
     return null;
+  const clockUnknown = feedContradictsClock(body.data, now);
+  const displayTime = clockUnknown ? Number.NaN : now;
+  const scoped = body.data.filter((item) => !outOfScope(item));
+  const actual = scoped.filter((item) => item?.status === "Actual");
+  const unreadableEntry = actual.length !== scoped.length;
+  const incomplete =
+    countMismatch ||
+    unreadableEntry ||
+    actual.some((item) => !MESSAGE_TYPES.has(item.msg_type));
+  const showClearance = allowsClearance(body.data, displayTime, incomplete);
   const alerts = [];
   const ended = [];
   const moments = new Set();
-  const countMismatch = body.count !== body.data.length;
-  let incomplete = countMismatch;
-  let unreadableEntry = false;
-  for (const item of body.data) {
-    if (item?.msg_type === "Cancel" || OTHER_STATUSES.has(item?.status))
-      continue;
-    if (item?.status !== "Actual") {
-      incomplete = true;
-      unreadableEntry = true;
-      continue;
-    }
-    if (!MESSAGE_TYPES.has(item.msg_type)) incomplete = true;
-    const alert = readAlert(item, now, moments);
+  for (const item of actual) {
+    const alert = readAlert(item, displayTime, moments, showClearance);
     if (alert) alerts.push(alert);
     else if (text(item.identifier)) ended.push(text(item.identifier));
   }
@@ -343,5 +422,6 @@ export function parseAlerts(body, now = Number.NaN) {
     incomplete,
     moments: [...moments],
     ended,
+    ...(clockUnknown && { clockUnknown }),
   };
 }

@@ -4,7 +4,6 @@ import { stripTypeScriptTypes } from "node:module";
 import test from "node:test";
 import {
   severityLevel,
-  WARNING_LEVEL_GUIDANCE,
   WARNING_SEVERITY_RANK,
   warningLevelHeading,
 } from "../../../packages/gms/src/warning-levels.ts";
@@ -367,9 +366,12 @@ for (const row of partsTable.cases) {
     const parts = parseAlerts(body, now.getTime()).alerts.flatMap(
       (item) => item.parts
     );
+    // The homepage picks the stronger French part in this shared GMS case.
+    const strongerFrench =
+      row.name === "a warning that exists in another language only";
     assert.equal(
       parts.find(({ inEffect }) => inEffect)?.headline ?? null,
-      row.inEffect
+      strongerFrench ? "fr" : row.inEffect
     );
     for (const part of parts) {
       const source = info.find(({ headline }) => headline === part.headline);
@@ -377,7 +379,7 @@ for (const row of partsTable.cases) {
     }
     // Retain the overlap with partToTell when it chooses an active part, or
     // the sole future warning. The homepage table covers the different cases.
-    if (inEffect === told && partLevel(told) !== "all-clear")
+    if (!strongerFrench && inEffect === told && partLevel(told) !== "all-clear")
       assert.equal(parts[0]?.headline, row.toTell);
     if (row.parts.length === 1 && row.inEffect === null)
       assert.equal(parts[0]?.headline, row.toTell);
@@ -406,17 +408,23 @@ test("at the minute of expiry, an ended red block gives way to yellow", () => {
 
 test("an All Clear follows grey and uses the package's All clear words and the green pair", () => {
   const data = [
-    alert({}, { severity: "Severe", response_types: ["AllClear"] }),
+    alert(
+      {},
+      {
+        severity: "Severe",
+        response_types: ["AllClear"],
+        expires: at("18:00"),
+        areas: [{ area_desc: "North" }],
+      }
+    ),
     alert({}, { severity: "Unknown" }),
   ];
-  const { alerts } = parseAlerts({ data }, feedTime);
+  const { alerts } = parseAlerts(feed(...data), feedTime);
   assert.equal(alerts[0].parts[0].colour, "grey");
   assert.equal(alerts[1].parts[0].colour, "green");
   assert.equal(alerts[1].parts[0].level, warningLevelHeading("all-clear"));
-  assert.equal(
-    alerts[1].parts[0].guidance,
-    WARNING_LEVEL_GUIDANCE["all-clear"]
-  );
+  assert.equal(alerts[1].parts[0].areas, "North");
+  assert.equal(alerts[1].parts[0].guidance, "");
 });
 
 test("unreadable part fields keep the warning and a readable onset or effective time", () => {
@@ -525,6 +533,156 @@ const later = block("Red later", "Extreme", "16:00", "19:00");
 const clearNow = clearPart("Clear now", "13:00", "18:00");
 const clearLater = clearPart("Clear later", "14:30", "18:00");
 
+const clearEntry = alert({ info: [clearNow] });
+const clearFeed = feed(clearEntry);
+const guidanceFor = (body, clock = known) =>
+  parseAlerts(body, clock)
+    ?.alerts.flatMap(({ parts }) => parts.map(({ guidance }) => guidance))
+    .filter(Boolean) ?? [];
+
+for (const [name, clock, overrides] of [
+  ["unreadable clock", unknown, {}],
+  ["missing count", known, { count: undefined }],
+  ["string count", known, { count: "1" }],
+  ["wrong count", known, { count: 2 }],
+]) {
+  test(`All Clear feed: ${name} withholds the sentence`, () => {
+    assert.deepEqual(guidanceFor(clearFeed), [dangerPassed]);
+    assert.deepEqual(guidanceFor({ ...clearFeed, ...overrides }, clock), []);
+  });
+}
+
+for (const [name, overrides] of [
+  ["sent ahead of the clock", { sent: at("14:02") }],
+  ["unknown status", { status: "Unknown" }],
+  ["missing status", { status: undefined }],
+  ["acknowledgement", { msg_type: "Ack" }],
+  ["error message", { msg_type: "Error" }],
+  ["unknown message type", { msg_type: "Unknown" }],
+  ["missing info", { info: undefined }],
+  ["non-array info", { info: clearNow }],
+  ["empty info", { info: [] }],
+]) {
+  test(`All Clear entry: ${name} withholds the sentence in the whole feed`, () => {
+    const changed = { ...clearEntry, ...overrides };
+    assert.deepEqual(guidanceFor(clearFeed), [dangerPassed]);
+    assert.deepEqual(guidanceFor(feed(changed)), []);
+    assert.deepEqual(guidanceFor(feed(clearEntry, changed)), []);
+  });
+}
+
+for (const [name, changed] of [
+  ["null info item", null],
+  ["array info item", []],
+  ["expiry at effective", { ...clearNow, expires: clearNow.effective }],
+  ["expiry before effective", { ...clearNow, expires: at("12:00") }],
+  ["missing expiry", { ...clearNow, expires: undefined }],
+  ["unreadable expiry", { ...clearNow, expires: "18:00" }],
+  ["unreadable effective", { ...clearNow, effective: "13:00" }],
+  ["false effective", { ...clearNow, effective: false }],
+  ["future effective", { ...clearNow, effective: at("15:00") }],
+  ["unreadable onset", { ...clearNow, onset: "13:00" }],
+  ["future onset", { ...clearNow, onset: at("15:00") }],
+  ["missing response types", { ...clearNow, response_types: undefined }],
+  ["non-array response types", { ...clearNow, response_types: "AllClear" }],
+  ["empty response types", { ...clearNow, response_types: [] }],
+  [
+    "mixed response types",
+    { ...clearNow, response_types: ["AllClear", "Shelter"] },
+  ],
+  ["no readable title", { ...clearNow, headline: " " }],
+  ["missing areas", { ...clearNow, areas: undefined }],
+  ["non-array areas", { ...clearNow, areas: clearNow.areas[0] }],
+  ["empty areas", { ...clearNow, areas: [] }],
+  [
+    "one unreadable area",
+    { ...clearNow, areas: [...clearNow.areas, { area_desc: " " }] },
+  ],
+  ["severity not stated", block("Grey alert", undefined, "13:00", "18:00")],
+  ["green in force", block("Green alert", "Minor", "13:00", "18:00")],
+  ["red later", later],
+]) {
+  test(`All Clear block: ${name} withholds the sentence in the whole feed`, () => {
+    const changedEntry = { ...clearEntry, info: [changed] };
+    assert.deepEqual(guidanceFor(clearFeed), [dangerPassed]);
+    assert.deepEqual(guidanceFor(feed(changedEntry)), []);
+    assert.deepEqual(
+      guidanceFor(feed(alert({ info: [clearNow, changed] }))),
+      []
+    );
+    assert.deepEqual(guidanceFor(feed(clearEntry, changedEntry)), []);
+  });
+}
+
+for (const [name, changed] of [
+  ["Exercise", alert({ status: "Exercise", info: [] })],
+  ["System", alert({ status: "System", info: [] })],
+  ["Test", alert({ status: "Test", info: [] })],
+  ["Draft", alert({ status: "Draft", info: [] })],
+  ["Cancel", alert({ msg_type: "Cancel", info: [] })],
+  ["ended at the boundary", alert({ info: [ended] })],
+  [
+    "ended with absent effective",
+    alert({ info: [{ ...ended, effective: "" }] }),
+  ],
+]) {
+  test(`All Clear: an out-of-scope or ended entry (${name}) is ignored`, () => {
+    assert.deepEqual(guidanceFor(clearFeed), [dangerPassed]);
+    assert.deepEqual(guidanceFor(feed(clearEntry, changed)), [dangerPassed]);
+    assert.deepEqual(guidanceFor(feed(changed)), []);
+  });
+}
+
+for (const [name, overrides] of [
+  ["empty effective", { effective: "" }],
+  ["null effective", { effective: null }],
+  ["missing effective", { effective: undefined }],
+  ["effective now", { effective: at("14:00") }],
+  ["onset now", { onset: at("14:00") }],
+  ["event supplies the title", { headline: "", event: "Clear" }],
+  ["only AllClear values", { response_types: ["AllClear", "AllClear"] }],
+]) {
+  test(`All Clear: ${name} still allows the sentence`, () => {
+    assert.deepEqual(guidanceFor(clearFeed), [dangerPassed]);
+    const info = [{ ...clearNow, ...overrides }];
+    assert.deepEqual(guidanceFor(feed(alert({ info }))), [dangerPassed]);
+  });
+}
+
+test("a second current All Clear Update in another entry keeps both sentences", () => {
+  const second = alert({
+    msg_type: "Update",
+    info: [{ ...clearNow, areas: [{ area_desc: "South" }] }],
+  });
+  assert.deepEqual(guidanceFor(clearFeed), [dangerPassed]);
+  assert.deepEqual(guidanceFor(feed(clearEntry, second)), [
+    dangerPassed,
+    "The danger has passed for these areas: South.",
+  ]);
+});
+
+test("an omitted part or an unreadable start withholds all clearance", () => {
+  const guidanceWith = (...others) =>
+    guidanceFor(feed(alert({ info: [clearNow, ...others] })));
+  assert.deepEqual(guidanceFor(clearFeed), [dangerPassed]);
+  assert.deepEqual(guidanceWith(ended), [dangerPassed]);
+  assert.deepEqual(
+    [yellow, { ...later, effective: "unreadable" }, clearLater].map((part) =>
+      guidanceWith(part)
+    ),
+    [[], [], []]
+  );
+  const extraClear = { ...clearNow, areas: [{ area_desc: "South" }] };
+  const body = (part) => feed(alert({ info: [clearNow, part] }));
+  assert.deepEqual(guidanceFor(body(extraClear)), [dangerPassed]);
+  const omitted = body({ ...extraClear, areas: [] });
+  assert.equal(
+    parseAlerts(omitted, known).alerts[0].otherParts,
+    otherPartsLine
+  );
+  assert.deepEqual(guidanceFor(omitted), []);
+});
+
 const displayCases = [
   [
     "all expired at the boundary",
@@ -601,7 +759,7 @@ const displayCases = [
     known,
     [clearLater, clearNow],
     ["Clear now"],
-    [dangerPassed],
+    [],
     "Weather alerts and updates",
     updateAbove,
     "",
@@ -641,7 +799,7 @@ const displayCases = [
     known,
     [clearNow, yellow],
     ["Yellow now", "Clear now"],
-    [dangerPassed],
+    [],
     "Weather warnings and updates",
     warningsAbove,
     "",
@@ -651,7 +809,7 @@ const displayCases = [
     known,
     [clearNow, soon],
     ["Orange soon", "Clear now"],
-    [dangerPassed],
+    [],
     "Weather warnings and updates",
     warningsAbove,
     "",
@@ -810,9 +968,83 @@ test("display table: separate All Clear ranks after an independent warning", () 
     result.alerts.map(({ parts }) => parts[0].headline),
     ["Yellow now", "Clear now"]
   );
-  assert.equal(result.alerts[1].parts[0].guidance, dangerPassed);
+  assert.equal(result.alerts[1].parts[0].guidance, "");
+  assert.equal(result.alerts[1].parts[0].areas, "North");
   assert.deepEqual(rules.warningDisplay(result.alerts), {
     heading: "Weather warnings and updates",
     line: warningsAbove,
   });
+});
+
+test("severity outranks language in force, and English wins an equal translation", () => {
+  const frenchRed = {
+    ...yellow,
+    headline: "French red",
+    severity: "Extreme",
+    language: "fr",
+  };
+  const englishRed = { ...frenchRed, headline: "English red", language: "en" };
+  const selected = (...info) =>
+    parseAlerts(feed(alert({ info })), known).alerts[0];
+  assert.equal(selected(yellow, frenchRed).parts[0].headline, "French red");
+  const translated = selected(yellow, frenchRed, englishRed);
+  assert.equal(translated.parts[0].headline, "English red");
+  assert.equal(translated.otherParts, otherPartsLine);
+});
+
+test("omitted stronger parts describe a later start or an unreadable start", () => {
+  const selected = (...info) =>
+    parseAlerts(feed(alert({ info })), known).alerts[0];
+  assert.equal(selected(yellow, soon, later).otherParts, moreSerious);
+  assert.equal(
+    selected(yellow, { ...later, effective: "unreadable" }).otherParts,
+    "This warning has a more serious part. See the Alert hub."
+  );
+});
+
+test("a later red is not more serious than a red already in force", () => {
+  const redNow = { ...yellow, headline: "Red now", severity: "Extreme" };
+  const yellowNext = {
+    ...yellow,
+    headline: "Yellow next",
+    effective: at("15:00"),
+  };
+  const [shown] = parseAlerts(
+    feed(alert({ info: [redNow, yellowNext, later] })),
+    known
+  ).alerts;
+  assert.deepEqual(
+    shown.parts.map(({ headline }) => headline),
+    ["Red now", "Yellow next"]
+  );
+  assert.equal(shown.otherParts, otherPartsLine);
+});
+
+test("clock disagreement is measured across the feed with a one-minute allowance", () => {
+  const endedAt = (milliseconds) => ({
+    ...ended,
+    expires: new Date(known - milliseconds).toISOString(),
+  });
+  const within = parseAlerts(feed(alert({ info: [endedAt(60_000)] })), known);
+  assert.deepEqual(within.alerts, []);
+  const invalid = parseAlerts(
+    feed(
+      alert({ info: [endedAt(60_001)] }),
+      alert({ info: [yellow, soon, later] })
+    ),
+    known
+  );
+  assert.equal(invalid.clockUnknown, true);
+  assert.deepEqual(
+    invalid.alerts.flatMap(({ parts }) =>
+      parts.map(({ headline }) => headline)
+    ),
+    ["Ended red", "Red later", "Orange soon", "Yellow now"]
+  );
+  const notAllEnded = parseAlerts(
+    feed(alert({ info: [endedAt(60_001), yellow] })),
+    known
+  );
+  assert.equal(notAllEnded.alerts[0].parts[0].headline, "Yellow now");
+  assert.equal(notAllEnded.clockUnknown, undefined);
 });

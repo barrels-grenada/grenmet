@@ -552,12 +552,17 @@ def drop_unsent(mail: OutboundEmail, *, reason: str, placeholder: str) -> bool:
 
 async def _no_longer_wanted(session: AsyncSession, row: OutboundEmail) -> bool:
     """A newsletter or "now open" mail (#2495) whose subscriber unsubscribed or was
-    erased since it was queued. Checked at send time, not at queue time."""
+    erased since it was queued, or a warnings-stopped note whose reader is confirmed
+    again. Checked at send time, not at queue time."""
     key = getattr(row, "dedupe_key", None) or ""
     if key.startswith(NEWSLETTER_KEY_PREFIX):
         from src.subscriptions import newsletter
 
         return not await newsletter.still_wanted(session, key)
+    if key.startswith("alerts-stopped:"):
+        from src.subscriptions import service as subscriptions_service
+
+        return not await subscriptions_service.stopped_note_wanted(session, key)
     if not key.startswith("app-open:"):
         return False
     # Local import: the subscriptions domain imports this module. The app_waitlists

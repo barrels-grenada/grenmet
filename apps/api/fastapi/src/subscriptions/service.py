@@ -65,9 +65,9 @@ def _make_token(
         "typ": "subscription",
     }
     now = datetime.now(UTC)
-    claims["sent"] = now.timestamp()  # read by ``_sent_after``
     if ttl is not None:
         claims["exp"] = now + ttl
+    claims["sent"] = now.timestamp()  # read by ``_sent_after``
     return signed_jwt.sign(claims)
 
 
@@ -336,7 +336,10 @@ async def confirm(*, session: AsyncSession, token: str) -> str:
     # the first sign-up may be opened twice.
     asked_again = closed_at is not None and (pending or _sent_after(token, closed_at))
     if asked_again:
-        row.requested_at = now
+        # Dated from the link itself where that is still after the closing, so the
+        # unsubscribe link of the same mail goes on working.
+        made = _sent_moment(token)
+        row.requested_at = made if made and closed_at and made > closed_at else now
     if pending:
         transitions.move_subscription(row, "confirm")
         row.confirmed_at = now
@@ -363,32 +366,52 @@ async def _mark_unsubscribed(
     await list_hooks.unsubscribed(session, row)
 
 
+#: Links mailed without ``sent`` cannot be dated. A sign-up that began after this,
+#: well past the release that added it, was never sent one.
+UNDATED_LINKS_END = datetime(2027, 2, 1, tzinfo=UTC).replace(tzinfo=None)
+
+ALERTS_STOPPED_KEY_PREFIX = "alerts-stopped:"
+
+
+def _sent_moment(token: str) -> datetime | None:
+    """When a valid link was made (UTC, without a zone), if it says."""
+    sent = _verify_token(token).get("sent")
+    if not isinstance(sent, int | float):
+        return None
+    return datetime.fromtimestamp(sent, UTC).replace(tzinfo=None)
+
+
+def _link_acts_on(token: str, row: ListSubscription) -> bool:
+    """Whether a valid unsubscribe link may act on ``row``: one made since that
+    sign-up began.
+
+    A row is reused when the address signs up again, and a link in an older mail
+    belongs to the earlier subscription. This holds for the row the link names and
+    for every other list it reaches through the preferences."""
+    if "sent" in _verify_token(token):
+        return _sent_after(token, row.requested_at)
+    # Mailed before links said when they were made: good until a second sign-up.
+    return row.requested_at < UNDATED_LINKS_END and (
+        row.unsubscribed_at is None or row.status == SubscriptionStatus.UNSUBSCRIBED
+    )
+
+
 async def _unsubscribe_row(
     session: AsyncSession, token: str
 ) -> ListSubscription | None:
-    """The row an unsubscribe link may act on: one made since that sign-up began.
-
-    A row is reused when the address signs up again, and a link in an older mail
-    belongs to the earlier subscription."""
     subscription_id = _read_token(token, purpose=UNSUBSCRIBE_PURPOSE)
     if subscription_id is None:
         return None
     row = await session.get(ListSubscription, subscription_id)
-    if row is None:
-        return None
-    if "sent" in _verify_token(token):
-        return row if _sent_after(token, row.requested_at) else None
-    # Mailed before links said when they were made: good until a second sign-up.
-    if row.unsubscribed_at is None or row.status == SubscriptionStatus.UNSUBSCRIBED:
-        return row
-    return None
+    return row if row is not None and _link_acts_on(token, row) else None
 
 
 async def _stop_by_link(
     session: AsyncSession, row: ListSubscription, now: datetime
 ) -> None:
     """Unsubscribe from an emailed link. A reader who stops weather warnings is told,
-    once per sign-up, so a stop they did not mean can be put right."""
+    once per sign-up, so a stop they did not mean can be put right. The stop stands
+    even when the note cannot be queued."""
     email = (
         row.email
         if row.list_key == CAP_ALERTS_LIST_KEY
@@ -398,6 +421,19 @@ async def _stop_by_link(
     await _mark_unsubscribed(session, row, now)
     if email is None:
         return
+    row_id = row.id
+    try:
+        async with session.begin_nested():
+            await _queue_stopped_note(session, row, email)
+    except Exception:
+        logger.exception(
+            "Warnings-stopped note not queued", extra={"target_id": str(row_id)}
+        )
+
+
+async def _queue_stopped_note(
+    session: AsyncSession, row: ListSubscription, email: str
+) -> None:
     list_name = await _list_name(session, row.list_key)
     base = await site_url_for(session, row.list_key)
     subject = f"You no longer get {list_name}"
@@ -405,7 +441,9 @@ async def _stop_by_link(
         session=session,
         to_email=email,
         subject=subject,
-        dedupe_key=f"alerts-stopped:{row.id}:{row.requested_at.isoformat()}",
+        dedupe_key=(
+            f"{ALERTS_STOPPED_KEY_PREFIX}{row.id}:{row.requested_at.isoformat()}"
+        ),
         template=email_layout.CARD_TEMPLATE,
         props=email_layout.to_props(
             email_layout.EmailCard(
@@ -424,6 +462,14 @@ async def _stop_by_link(
             )
         ),
     )
+
+
+async def stopped_note_wanted(session: AsyncSession, dedupe_key: str) -> bool:
+    """Asked at send time: a reader who is confirmed again needs no note. A sign-up
+    still waiting does not count, since anybody can type an address."""
+    row_id = dedupe_key.removeprefix(ALERTS_STOPPED_KEY_PREFIX).partition(":")[0]
+    row = await session.get(ListSubscription, uuid.UUID(row_id), populate_existing=True)
+    return row is None or row.status != SubscriptionStatus.CONFIRMED.value
 
 
 async def _list_name(session: AsyncSession, list_key: str) -> str:
@@ -510,7 +556,7 @@ async def _address_rows(
 
 
 async def _preference_lists(
-    session: AsyncSession, *, email_hash: str | None, email: str | None
+    session: AsyncSession, *, token: str, email_hash: str | None, email: str | None
 ) -> list[dict[str, str]]:
     rows = await _address_rows(
         session, email_hash=email_hash, email=email, confirmed_only=True
@@ -518,6 +564,7 @@ async def _preference_lists(
     lists = [
         {"list_key": row.list_key, "list_name": await _list_name(session, row.list_key)}
         for row in rows
+        if _link_acts_on(token, row)
     ]
     return sorted(lists, key=lambda item: item["list_name"])
 
@@ -533,7 +580,9 @@ async def _token_row(session: AsyncSession, token: str) -> ListSubscription:
 async def preferences(*, session: AsyncSession, token: str) -> list[dict[str, str]]:
     """Confirmed lists of the address named by the token (read only)."""
     row = await _token_row(session, token)
-    return await _preference_lists(session, email_hash=row.email_hash, email=row.email)
+    return await _preference_lists(
+        session, token=token, email_hash=row.email_hash, email=row.email
+    )
 
 
 async def unsubscribe_one_list(
@@ -549,10 +598,12 @@ async def unsubscribe_one_list(
     for row in await _address_rows(
         session, email_hash=email_hash, email=email, confirmed_only=True
     ):
-        if row.list_key == list_key:
+        if row.list_key == list_key and _link_acts_on(token, row):
             await _stop_by_link(session, row, now)
     await session.commit()
-    return await _preference_lists(session, email_hash=email_hash, email=email)
+    return await _preference_lists(
+        session, token=token, email_hash=email_hash, email=email
+    )
 
 
 def preferences_link(base: str, subscription_id: uuid.UUID) -> str:

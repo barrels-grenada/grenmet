@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 from sqlalchemy import select, update
@@ -273,3 +274,31 @@ async def test_the_mail_of_a_new_sign_up_outlives_the_deletion(
         (CONFIRMATION_TEMPLATE, OutboundEmailStatus.PENDING.value)
     ]
     assert mail[0].props["confirmLink"]
+
+
+async def test_the_unsubscribe_link_of_the_confirmation_mail_still_works_afterwards(
+    db_async: AsyncSession,
+) -> None:
+    user, row = await _closed_reader(db_async, CONFIRMED)
+    email, row_id = user.email, row.id
+    await _sign_up(db_async, email)
+    mail = await db_async.scalar(
+        select(OutboundEmail).where(
+            OutboundEmail.to_email == email,
+            OutboundEmail.template == CONFIRMATION_TEMPLATE,
+        )
+    )
+    assert mail is not None
+    links = {
+        name: parse_qs(urlparse(mail.props[name]).query)["token"][0]
+        for name in ("confirmLink", "unsubscribeLink")
+    }
+
+    await subscriptions.confirm(session=db_async, token=links["confirmLink"])
+
+    assert await subscriptions.unsubscribe(
+        session=db_async, token=links["unsubscribeLink"]
+    )
+    stored = await _stored(db_async, row_id)
+    assert stored is not None
+    assert stored.status == UNSUBSCRIBED

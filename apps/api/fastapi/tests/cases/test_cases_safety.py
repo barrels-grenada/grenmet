@@ -1,7 +1,7 @@
 """Case engine, safety programme (ADR-0069): lifecycle, risk rules, actions, access."""
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 import httpx
 import pytest
@@ -616,7 +616,8 @@ async def test_when_it_happened_cannot_be_in_the_future(
     # A time stored before the rule does not stop the other details being saved.
     case = await db_async.get(Case, made.json()["id"])
     assert case is not None
-    case.occurred_at = naive_utc(utc_now() + timedelta(days=30))
+    later = naive_utc(utc_now() + timedelta(days=30))
+    case.occurred_at = later
     await db_async.commit()
     stored = (await async_client.get(path, headers=headers)).json()["occurred_at"]
     kept = await async_client.patch(
@@ -627,5 +628,5 @@ async def test_when_it_happened_cannot_be_in_the_future(
     )
     assert kept.status_code == 200, kept.text
     await db_async.refresh(case)
-    assert case.occurred_at == naive_utc(datetime.fromisoformat(stored))
+    assert case.occurred_at == later  # seconds and all
     assert kept.json()["title"] == "Renamed"

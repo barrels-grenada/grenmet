@@ -3,9 +3,6 @@ from datetime import UTC, date, datetime
 import pytest
 from pydantic import SecretStr
 
-from src.auth.browser import get_browser_or_token_user
-from src.auth.models import User
-from src.main import app
 from src.wxwatch.alerts import ONE_OFF_SOURCES
 from src.wxwatch.config import wxwatch_settings
 from src.wxwatch.public_router import SOURCES
@@ -17,7 +14,7 @@ BASE = "/api/v1/wxwatch"
 
 @pytest.mark.no_db_reset
 async def test_sheet_dates_are_browsable_but_never_observations(
-    async_client, image_database, monkeypatch
+    async_client, image_database, monkeypatch, normal_user_token_headers_async
 ):
     assert image_database is None
     monkeypatch.setattr(wxwatch_settings, "LOCAL_IMAGES_DIR", None)
@@ -62,39 +59,37 @@ async def test_sheet_dates_are_browsable_but_never_observations(
     other = await run("cimss")
     assert (await send(payload(other, "cimss", "x.png", **sheet))).status_code == 422
 
-    app.dependency_overrides[get_browser_or_token_user] = lambda: User(
-        email="staff@example.test"
+    assert (await async_client.get(BASE + "/archive")).status_code == 401
+
+    async def browse(**params):
+        response = await async_client.get(
+            BASE + "/archive",
+            params={"source": "model_monitoring"} | params,
+            headers=normal_user_token_headers_async,
+        )
+        assert response.status_code == 200, response.text
+        return response.json()["items"]
+
+    found = await browse(start="2019-01-15", end="2019-01-15")
+    assert [(i["title"], i["observed_at"]) for i in found] == [
+        ("Model Monitoring 2019", None)
+    ]
+    assert datetime.fromisoformat(found[0]["nominal_time"]) == datetime(
+        2019, 1, 15, tzinfo=UTC
     )
-    try:
-
-        async def browse(**params):
-            response = await async_client.get(
-                BASE + "/archive",
-                params={"source": "model_monitoring"} | params,
-            )
-            assert response.status_code == 200, response.text
-            return response.json()["items"]
-
-        found = await browse(start="2019-01-15", end="2019-01-15")
-        assert [(i["title"], i["observed_at"]) for i in found] == [
-            ("Model Monitoring 2019", None)
-        ]
-        assert datetime.fromisoformat(found[0]["nominal_time"]) == datetime(
-            2019, 1, 15, tzinfo=UTC
-        )
-        unknown = await browse(unknown_time="true")
-        assert sorted(i["title"] for i in unknown) == [
-            "Model Monitoring 2018-03",
-            "Model Monitoring date unknown",
-        ]
-        assert {i["nominal_time"] for i in unknown} == {None}
-        gallery = await async_client.get(
-            BASE + "/metadata", params={"day": date(2019, 1, 15).isoformat()}
-        )
-        assert gallery.status_code == 200, gallery.text
-        assert gallery.json()["groups"] == []
-    finally:
-        app.dependency_overrides.pop(get_browser_or_token_user, None)
+    unknown = await browse(unknown_time="true")
+    assert sorted(i["title"] for i in unknown) == [
+        "Model Monitoring 2018-03",
+        "Model Monitoring date unknown",
+    ]
+    assert {i["nominal_time"] for i in unknown} == {None}
+    gallery = await async_client.get(
+        BASE + "/metadata",
+        params={"day": date(2019, 1, 15).isoformat()},
+        headers=normal_user_token_headers_async,
+    )
+    assert gallery.status_code == 200, gallery.text
+    assert gallery.json()["groups"] == []
 
 
 def test_the_import_is_private_and_never_stale():

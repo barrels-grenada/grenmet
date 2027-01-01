@@ -455,6 +455,12 @@ imported hours. It is kept through a pause and can be changed only while sending
 rollback in which the present routes carried hours again, set a later first hour before turning
 sending on, or those hours can be sent a second time.
 
+A later first hour also holds back a correction of an hour that eRegister itself had sent
+before. eRegister records it only; the GMS lead decides who sends the corrected report.
+
+**Before a software roll back to a version without `send_from`, or a database downgrade past
+`eregister_0019`, turn sending off.** The older version does not know the first hour.
+
 **If turning off ends in an error,** sending can be off while an email or a file still waits to go
 out. Look at `GET /observations/{id}/sends` for the latest hours. If a row says `queued`,
 or you cannot tell, a switch holder makes the "off" call above once more, with the

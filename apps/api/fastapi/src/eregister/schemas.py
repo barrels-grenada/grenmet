@@ -547,7 +547,10 @@ class StationSendingUpdate(BaseModel):
     def whole_hour(cls, value: datetime | None) -> datetime | None:
         if value is None:
             return None
-        value = value.astimezone(UTC)
+        try:
+            value = value.astimezone(UTC)
+        except OverflowError as error:
+            raise ValueError("send_from is outside the calendar") from error
         if value.minute or value.second or value.microsecond:
             raise ValueError("send_from must be a whole hour")
         return value

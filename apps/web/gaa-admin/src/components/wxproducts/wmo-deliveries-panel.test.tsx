@@ -84,7 +84,7 @@ it("shows hours left unsent while sending was off as sending off, not missing", 
     screen.getByRole("columnheader", { name: "Sending off" })
   ).toBeInTheDocument();
   expect(screen.getByTestId("wmo-totals")).toHaveTextContent(
-    "9 more hours were not sent because sending was switched off."
+    "9 more hours were not sent because sending was switched off or had not started."
   );
 });
 

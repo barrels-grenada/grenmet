@@ -1,15 +1,16 @@
 """Tells the observer when no report of the station was seen on WMO's network (#4756).
 
 ``network_seen`` proves that eRegister's own file arrived, so it has nothing to say while
-the station's sending is off. The present routes report the station then, and an hour that
-they lose is just as lost. This is the look for that time: for every hour that belongs to
+the station's sending is off, or for hours before its ``send_from``. The present routes
+report the station then, and an hour that they lose is just as lost. This is the look for
+those hours: for every hour that belongs to
 the observer, did a Global Cache announce *any* report of the station, ``GRACE`` after the
 hour?
 
 It says what was seen and nothing more. It does not know who sent a report, does not
 compare the report with eRegister, and does not need the hour to be recorded there. It
-only reads, and it has a flag of its own: the two looks are never on at one time,
-because this one stops where sending begins. Only when sending goes off, the hours of the
+only reads, and it has a flag of its own: the two looks never take the same hour,
+because this one stops where sending begins (the switch, or ``send_from``). Only when sending goes off, the hours of the
 last ``GRACE`` are looked at here too: the other look may not have come to them.
 
 The station is asked for under the topic of every centre. The present route publishes

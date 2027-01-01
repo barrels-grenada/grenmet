@@ -161,9 +161,12 @@ async def create(register: AsyncSession, data: StationCreate) -> StationRecord:
         await register.execute(
             text(
                 "INSERT INTO observations.stations (station_id, name, wigos_id,"
-                " aerodrome_icao, source_kind, schedule, manual_hours_utc, active) VALUES"
+                " aerodrome_icao, source_kind, schedule, manual_hours_utc, active,"
+                # A new station sends nothing until a person switches it on, which
+                # needs its first hour to send.
+                " sends_enabled) VALUES"
                 " (:station, :name, :wigos, :aerodrome, :kind, :schedule,"
-                " CAST(:hours AS smallint[]), :active)"
+                " CAST(:hours AS smallint[]), :active, false)"
             ),
             {
                 "station": data.station_id,

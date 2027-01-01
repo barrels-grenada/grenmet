@@ -425,6 +425,9 @@ _LEGACY_MAIL_KEY = notification_dispatch.OUTBOUND_KEY_PREFIX
 _LOST_EMAIL_LOOKBACK = timedelta(days=7)
 REPLACED_MAIL = "Replaced by another report of the same hour before it was sent"
 REJECTED_MAIL = "The observation was rejected before this email was sent"
+#: Not ``SWITCHED_OFF_ERROR``: the worker counts its own stop as a try, and this one
+#: must still read as never sent (``_received``).
+RECORD_ONLY_MAIL = "This hour is record only, so the email was not sent"
 
 
 def mail_key(send_id: UUID, mail_id: UUID) -> str:
@@ -486,6 +489,12 @@ async def _overtaken(
     async with register:
         if await _observation_state(register, row.observation_id) == "rejected":
             return REJECTED_MAIL
+        # The switch-off cancels waiting mail; this holds also if that step failed.
+        # The send log keeps naive UTC.
+        if await stations.record_only(
+            register, row.station_id, row.observed_at.replace(tzinfo=UTC)
+        ):
+            return RECORD_ONLY_MAIL
         corrected_id = await _unsent_correction(session, register, row)
         if corrected_id is not None:
             try:
@@ -1719,7 +1728,8 @@ async def settle_email(session: AsyncSession, log: ERegisterSend) -> bool:
             for mail in gave_up
             if not rejected
             and str(mail.id) not in replaced
-            and mail.last_error not in {mail_recipients.HELD, REJECTED_MAIL}
+            and mail.last_error
+            not in {mail_recipients.HELD, REJECTED_MAIL, RECORD_ONLY_MAIL}
         ]
         if missing:
             reason = OUT_OF_TIME if missing[0] in waiting else missing[0].last_error
@@ -1731,6 +1741,8 @@ async def settle_email(session: AsyncSession, log: ERegisterSend) -> bool:
                 log.last_error = REJECTED_MAIL
             elif str(first.id) in replaced:
                 log.last_error = REPLACED_MAIL
+            elif first.last_error == RECORD_ONLY_MAIL:
+                log.last_error = RECORD_ONLY_MAIL
             else:
                 log.last_error = mail_recipients.HELD
             log.refused_by_policy = True

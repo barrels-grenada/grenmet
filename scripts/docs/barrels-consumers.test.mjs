@@ -6,7 +6,7 @@ const repo = new URL("../../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, repo), "utf8");
 const ui = JSON.parse(read("packages/ui/package.json"));
 const source = read(
-  `packages/ui/${ui.exports["./styles/*"].replace("*", "barrels")}`
+  `packages/ui/${ui.exports["./styles/*"].replaceAll("*", "barrels")}`
 );
 const deviceModes = {
   light: [":root"],

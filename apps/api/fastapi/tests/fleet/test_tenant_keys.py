@@ -56,6 +56,20 @@ async def test_reverse_delivery_and_disabled_product(w: World) -> None:
     await w.call(path + "/sign-out", phone(**GUEST), code=409)
 
 
+async def test_retirement_waits_for_tenant_return(w: World) -> None:
+    path = await w.key()
+    await tenant_keys.receive(w.db, message(w))
+    await w.db.commit()
+    body = {"reason": "No longer used"}
+    refused = await w.call(path + "/retire", body, code=409)
+    assert "with a tenant" in refused["detail"]
+    assert (await w.call(path))["status"] == "in"
+    assert (await w.call(path + "/history"))["count"] == 0
+    await tenant_keys.receive(w.db, message(w, back=True))
+    await w.db.commit()
+    assert (await w.call(path + "/retire", body))["action"] == "retired"
+
+
 async def test_conflict_alert_once(w: World) -> None:
     path = await w.key()
     await w.call(path + "/sign-out", phone(holder_user_id=str(w.driver.id)))

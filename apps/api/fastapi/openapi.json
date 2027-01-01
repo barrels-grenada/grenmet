@@ -110918,7 +110918,7 @@
           "fleet"
         ],
         "summary": "Read key history",
-        "description": "Changes never repeat what a key opens.",
+        "description": "Key movements and changes. Names and remarks are always empty, and what a key opens is never repeated.",
         "operationId": "fleetKeyHistory",
         "security": [
           {

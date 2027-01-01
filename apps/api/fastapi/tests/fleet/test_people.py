@@ -72,11 +72,24 @@ async def test_records_carry_names(w: World) -> None:
     assert points == {None, "Tyres"}
     key = await w.key()
     await w.call(
-        key + "/sign-out", phone(holder_user_id=str(w.driver.id)), by=w.manager
+        key + "/sign-out",
+        phone(holder_user_id=str(w.driver.id), note="Desk remark"),
+        by=w.manager,
     )
     seen = await w.call(key)
     assert seen["holder_member_name"] == "Ada Example"
     assert seen["signed_out_by_name"] == "Ben Example"
-    assert (await w.call(key + "/history"))["data"][0][
-        "recorded_by_name"
-    ] == "Ben Example"
+    history = (await w.call(key + "/history", by=w.manager))["data"]
+    assert len(history) == 1
+    event = history[0]
+    assert event["recorded_by"] == str(w.manager.id)
+    assert event["action"] == "signed_out"
+    for field in (
+        "recorded_by_name",
+        "holder_member_name",
+        "holder_name",
+        "holder_company",
+        "offered_to_name",
+        "note",
+    ):
+        assert event[field] is None

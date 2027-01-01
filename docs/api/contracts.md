@@ -28,6 +28,8 @@ This document must stay in sync with the code. Do not mark a gap as resolved unt
 both `loan_id` and `custody_id`. Send the last `custody_id` for desk handovers,
 losses and recoveries. The reference covers when older clients can omit it.
 A release requires the current `block_id`. Stale key moves and releases return 409.
+Key history (`fleetKeyHistory`) returns `KeyEventPublic` entries in which names,
+company names and free-text remarks are always null.
 
 Vehicle checks may include the last `release_id`. Omission means null, which
 matches only a vehicle that has never been released. Checks for another release

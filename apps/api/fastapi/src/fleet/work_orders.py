@@ -34,6 +34,33 @@ async def switched_on(session: AsyncSession, organisation_id: str) -> bool:
     )
 
 
+async def completed_by(
+    session: AsyncSession, vehicle: Vehicle, actor: UUID, *, lock: bool
+) -> bool:
+    """Did this person complete an order since the last release? Also while off."""
+    sent = await session.scalars(
+        select(Defect.id)
+        .where(
+            Defect.organisation_id == vehicle.organisation_id,
+            Defect.vehicle_id == vehicle.id,
+            or_(Defect.request_id.is_not(None), Defect.work_order_id.is_not(None)),
+        )
+        .order_by(Defect.id)
+    )
+    for defect_id in sent.all():
+        if await product_hooks.completed_order_since(
+            session,
+            vehicle.organisation_id,
+            messages.SOURCE,
+            str(defect_id),
+            actor,
+            vehicle.released_at,
+            lock=lock,
+        ):
+            return True
+    return False
+
+
 async def release_stop(
     session: AsyncSession, vehicle: Vehicle, actor: UUID, *, lock: bool
 ) -> schemas.ReleaseStop | None:

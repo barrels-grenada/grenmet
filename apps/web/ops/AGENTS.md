@@ -12,7 +12,6 @@ Port **3044** (`docs/ports.md`), host `ops.barrels.gd/<org>` (GAA at `/gaa`); he
 - On the empty Ops log page, people with `opslog.settings.manage` can start the first open log. The form uses `KeptForm`, and a refused plain post keeps the name and edit rule in an account-bound draft. A retry with the same name and edit rule opens that log.
 - Shift handover (#1875): `/<org>/log/handovers` (make one for a log; `?log=&page=`, archived logs read only) and `/<org>/log/handovers/<id>` (read, acknowledge, withdraw your own, PDF); an entry page marks or closes an open item. Plain forms post to `/api/org/<org>/log/<logId>/handovers` (never a folder named `logs/`: `.gitignore` drops it), `/handovers/<id>/acknowledge`, `/handovers/<id>/take-back` and `/log/entries/<id>/follow-up`; `/handovers/<id>/pdf` proxies the API's PDF. A refused hand-over keeps `from`, `to`, `note` and the API's reason in httpOnly `ops_draft*` cookies on the page's path, shown only to the person who typed them and cleared by sign-out (`src/lib/draft.ts`: the value is signed by the server, reasons come from a fixed list, and deployed the field cookies are `__Secure-` and the path marker `__Host-`). The refusal is announced once: `proxy.ts` expires the flash cookie as the page is served. Logic in `src/lib/handover.ts`; times are entered and shown as Grenada time.
 - Daily report, actions and projects (#1873): `/<org>/daily`, `/<org>/daily/<id>` (as sent, `?version=`, PDF), `/<org>/daily/<id>/edit`, `/<org>/actions` (`?show=finished&mine=1`; `?kind=&id=#new` starts one from a record) and `/<org>/projects`. Logic in `src/lib/reports.ts`, forms in `report-inputs.ts`, form pages and notice codes in `report-pages.ts` (the shared guards read them), frame in `src/components/report-frame.tsx`. `KeptForm` posts plainly without scripts and keeps the text on a refusal with them. A lost answer is `unsure`, never "did not go through".
-- Set `autoComplete="off"` on forms present at page load, including GET filters. Draft-enabled forms keep edited, uncontrolled fields in page memory under their account and form identity. Mark signatures, confirmations, codes and attachments with `data-no-draft`.
 - Every form that writes carries `writer` (`src/components/writer.tsx`; `handleAction` refuses one without it or of another person). Report and safety forms add the `version` or `seen_key` shown, a new record `once`: `docs/design/ops.md`, "What a form carries".
 - Safety, vehicles, keys, passes, tenants, budget requests and inspection setup: read their part of `docs/web/ops-reference.md` before you change them. Every one is behind its permission; a form never repeats a write on its own.
 - Security shifts (module `guarding`): `/<org>/security`, see [the reference](../../../docs/api/guarding-reference.md#screens). Never put a real post, patrol or procedure in code, a test or an example.
@@ -24,7 +23,7 @@ Port **3044** (`docs/ports.md`), host `ops.barrels.gd/<org>` (GAA at `/gaa`); he
 
 ## Airport services
 
-Bus, Janitor and Stores (`src/app/(services)`) copy the GMS Admin pages. Inline Ops forms set their own autocomplete policy. See `docs/web/ops-services-reference.md`.
+Bus, Janitor and Stores (`src/app/(services)`) copy the GMS Admin pages; change both. See `docs/web/ops-services-reference.md`.
 
 ## Shell (ADR-0068)
 

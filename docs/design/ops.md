@@ -127,7 +127,8 @@ report, action, project and safety pages also use the others where they apply.
 - `request` (`once={randomUUID()}`): one id for each shown form that makes a record, sent
   as `Idempotency-Key`, so a second send makes no second record.
 
-Forms on the page set autocomplete off. On return within the app, a draft-enabled form
+Forms on the page set `autoComplete="off"`, GET filters too. Fields that must be entered
+afresh carry `data-no-draft`. On return within the app, a draft-enabled form
 restores only the edits kept for that account and form. If an edited field now has
 a different server value, compare the draft with the current record before sending.
 The form sends the current page version. Signatures, confirmations, codes and

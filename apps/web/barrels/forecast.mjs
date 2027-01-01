@@ -82,11 +82,10 @@ function partDetails({
   starts,
   startLabel,
   areas,
-  guidance,
 }) {
   return [
     issuer,
-    !guidance && `Areas: ${areas}`,
+    `Areas: ${areas}`,
     issued && `Issued ${issued}`,
     starts && `${startLabel} ${starts}`,
     validUntil && `Valid until ${validUntil}`,

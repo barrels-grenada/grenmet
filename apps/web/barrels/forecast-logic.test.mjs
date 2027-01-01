@@ -445,6 +445,34 @@ test("every warning lists its areas in the feed's own words", () => {
   );
 });
 
+test("a hidden part for another area is never read as the same warning", () => {
+  const part = (area_desc, fields = {}) => ({
+    severity: "Severe",
+    expires: at("18:00"),
+    areas: [{ area_desc }],
+    ...fields,
+  });
+  const shownWith = (...info) =>
+    parseAlerts(feed(alert({ info })), feedTime).alerts[0];
+  const two = shownWith(
+    part("Carriacou", { severity: "Moderate" }),
+    part("Saint George")
+  );
+  assert.deepEqual(
+    two.parts.map(({ areas }) => areas),
+    ["Saint George"]
+  );
+  assert.equal(two.otherParts, otherPartsLine);
+  const spanish = part("Saint George", { language: "es" });
+  assert.equal(shownWith(part("Saint George"), spanish).otherParts, "");
+  // A translation with one more area, without a name, is not the same warning.
+  spanish.areas = [...spanish.areas, {}];
+  assert.equal(
+    shownWith(part("Saint George"), spanish).otherParts,
+    otherPartsLine
+  );
+});
+
 test("unreadable part fields keep the warning and a readable onset or effective time", () => {
   const info = [
     null,
@@ -524,12 +552,14 @@ test("current and coming parts keep their own issuer and later start, and rank a
 });
 
 // Clock, feed parts, display order, All Clear wording, heading, tile line, other-parts line.
-const dangerPassed = "The danger has passed for these areas: North.";
+const dangerPassed = "The danger has passed for these areas.";
 const warningsAbove = "See the warnings above.";
 const updateAbove = "See the update above.";
 const calm = "No active warnings from GMS.";
-const moreSerious = "A more serious part follows later. See the Alert hub.";
-const otherPartsLine = "This warning has other parts. See the Alert hub.";
+const moreSerious =
+  "A more serious part follows later and may cover other areas. See the Alert hub.";
+const otherPartsLine =
+  "This warning has other parts, which may cover other areas. See the Alert hub.";
 const known = feedTime;
 const unknown = Number.NaN;
 const block = (headline, severity, from, until, overrides = {}) => ({
@@ -675,7 +705,7 @@ test("a second current All Clear Update in another entry keeps both sentences", 
   assert.deepEqual(guidanceFor(clearFeed), [dangerPassed]);
   assert.deepEqual(guidanceFor(feed(clearEntry, second)), [
     dangerPassed,
-    "The danger has passed for these areas: South.",
+    dangerPassed,
   ]);
 });
 
@@ -1016,7 +1046,7 @@ test("omitted stronger parts describe a later start or an unreadable start", () 
   assert.equal(selected(yellow, soon, later).otherParts, moreSerious);
   assert.equal(
     selected(yellow, { ...later, effective: "unreadable" }).otherParts,
-    "This warning has a more serious part. See the Alert hub."
+    "This warning has a more serious part, which may cover other areas. See the Alert hub."
   );
 });
 

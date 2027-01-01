@@ -3713,6 +3713,10 @@ test("the stale mark hides All Clear guidance while waiting and after failure", 
   });
   assert.ok(fresh.renderedList.includes("The danger has passed"));
   assert.ok(fresh.announcement.includes("The danger has passed"));
+  assert.equal(fresh.announcement.split("Areas: South").length, 2);
+  assert.ok(!fresh.announcement.includes("these areas: South"));
+  for (const page of [fresh, pending, failed, recovered])
+    assert.ok(page.renderedList.includes("Areas: South"));
   for (const page of [pending, failed]) {
     assert.ok(page.renderedList.includes("All Clear for South"));
     assert.ok(!page.renderedList.includes("The danger has passed"));

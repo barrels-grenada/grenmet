@@ -188,7 +188,8 @@ payslips for it, and a reconciliation trail.
 - **HARD RULE:** `issue-approval` refuses while any income tax or social
   insurance table a period used is PROVISIONAL now (live state), or any line is
   unpriced. A normal-hours line is covered when an actual salary line pays its
-  work date. The preview is labelled "Provisional figures". OWNER_CONFIRMED counts
+  work date. A reversal of those hours still stops issuing when its
+  replacement has an amount, because the salary already paid them. The preview is labelled "Provisional figures". OWNER_CONFIRMED counts
   as not provisional (PAYE, from a real GAA payslip; HR still verifies).
 - GAA seed (marker `payroll:gaa-statutory:v1`): PAYE EC$36,000 allowance, 10%
   on the first EC$24,000 then 28% (OWNER_CONFIRMED; the conflicting 15%/30%

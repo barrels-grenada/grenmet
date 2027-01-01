@@ -18,8 +18,9 @@ from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from sqlalchemy import ColumnElement, func, or_, select, update
+from sqlalchemy import ColumnElement, and_, exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from src.auth.models import User
 from src.exceptions import AppException, NotFoundError
@@ -138,10 +139,36 @@ async def salary_coverage(
     return covered
 
 
+def _would_pay_salary_again() -> ColumnElement[bool]:
+    """A reversal without an amount whose replacement has one.
+
+    The salary already paid those hours and the person is hourly now, so the
+    replacement would pay them again.
+    """
+    other = aliased(PayLine)
+    return and_(
+        PayLine.line_kind == PayLineKind.REVERSAL.value,
+        exists().where(
+            other.period_id == PayLine.period_id,
+            other.user_id == PayLine.user_id,
+            other.pay_item_id == PayLine.pay_item_id,
+            other.source_id == PayLine.source_id,
+            other.line_kind == PayLineKind.REPLACEMENT.value,
+            other.amount_minor.is_not(None),
+        ),
+    )
+
+
 async def unpriced_lines(session: AsyncSession, period: PayPeriod) -> set[uuid.UUID]:
     rows = (
         await session.execute(
-            select(PayLine.id, PayLine.user_id, PayLine.work_date, PayItem.method)
+            select(
+                PayLine.id,
+                PayLine.user_id,
+                PayLine.work_date,
+                PayItem.method,
+                _would_pay_salary_again(),
+            )
             .join(PayItem, PayItem.id == PayLine.pay_item_id)
             .where(PayLine.period_id == period.id, PayLine.amount_minor.is_(None))
         )
@@ -151,15 +178,17 @@ async def unpriced_lines(session: AsyncSession, period: PayPeriod) -> set[uuid.U
         period.organisation_id,
         {
             user_id
-            for _, user_id, _, method in rows
+            for _, user_id, _, method, _ in rows
             if method == PayItemMethod.ATTENDANCE_BASE
         },
         period.id,
     )
     return {
         line_id
-        for line_id, user_id, day, method in rows
-        if method != PayItemMethod.ATTENDANCE_BASE or day not in covered[user_id]
+        for line_id, user_id, day, method, again in rows
+        if again
+        or method != PayItemMethod.ATTENDANCE_BASE
+        or day not in covered[user_id]
     }
 
 

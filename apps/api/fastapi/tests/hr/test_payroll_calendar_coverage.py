@@ -796,3 +796,60 @@ async def test_first_salary_period_names_earlier_uncovered_days(
     assert (await _summary(async_client, admin, period))["employees"][0][
         "gross_minor"
     ] == 240_000
+
+
+@pytest.mark.usefixtures("totp_keys")
+@pytest.mark.parametrize("now_hourly", [False, True])
+async def test_salaried_hours_are_not_paid_again_after_a_backdated_hourly_rate(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, now_hourly: bool
+) -> None:
+    admin, original, _, employee, _ = await _fortnight_with_pay(async_client, db_async)
+    period = await db_async.get(PayPeriod, UUID(original))
+    employment = await db_async.scalar(
+        select(EmploymentRecord).where(EmploymentRecord.user_id == employee.id)
+    )
+    assert period is not None
+    assert employment is not None
+    calendar_id = str(period.calendar_id)
+    ops = await db_async.get(Department, employment.department_id)
+    assert ops is not None
+    shift = await worked_shift(
+        db_async,
+        employee,
+        ops,
+        day=date(2026, 9, 14),
+        arrive="2026-09-14T08:00:00-04:00",
+        depart="2026-09-14T16:00:00-04:00",
+    )
+    reviewer = await headers_for(
+        db_async, await make_user(db_async, superuser=True), mfa=True
+    )
+    await _approve(async_client, admin, reviewer, original)
+    if now_hourly:
+        changed = await async_client.post(
+            f"{API}/basic-pay",
+            headers=admin,
+            json={
+                "organisation_id": "gaa",
+                "user_id": str(employee.id),
+                "pay_basis": "HOURLY",
+                "amount_minor": 2_000,
+                "standard_monthly_hours": "160",
+                "effective_from": "2026-09-14",
+            },
+        )
+        assert changed.status_code == 201, changed.text
+    assert shift.departed_at is not None
+    shift.departed_at -= timedelta(hours=2)
+    shift.revision += 1
+    await db_async.commit()
+    next_period = await _open_period(async_client, admin, calendar_id, "2026-09-27")
+    await _compute(async_client, admin, next_period)
+    corrections = [
+        row
+        for row in await lines(async_client, admin, next_period)
+        if row["source_type"] == "attendance"
+    ]
+    assert {row["line_kind"] for row in corrections} == {"REVERSAL", "REPLACEMENT"}
+    pay = (await _summary(async_client, admin, next_period))["employees"][0]
+    assert pay["unpriced_line_count"] == (1 if now_hourly else 0)

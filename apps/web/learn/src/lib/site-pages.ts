@@ -22,6 +22,16 @@ export const siteSections: readonly SiteSection[] = [
         title: course.name,
         description: course.summary,
       },
+      ...(course.id === "it-lab"
+        ? [
+            {
+              path: "/it-lab/island",
+              title: "Digital Grenada",
+              description:
+                "A 3D computer lab, four other jobs and practice questions. A first version, not yet checked by a teacher.",
+            },
+          ]
+        : []),
       ...course.lessons.map((lesson) => ({
         path: `/${course.id}/${lesson.slug}`,
         title: lesson.shortTitle,

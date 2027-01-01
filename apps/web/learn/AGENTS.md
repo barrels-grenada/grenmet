@@ -10,6 +10,13 @@ Civic Quest (CSEC Social Studies), IT Lab (CSEC Information Technology) and
 MYROTE (Grenadian Creole, a client's course). All but IT Lab were moved from the
 owner's personal site at the owner's direction; IT Lab was written for Learn.
 
+`/it-lab/island` is Digital Grenada, a 3D game moved from the owner's private
+prototype at the owner's direction (31 Dec 2026). Its code is plain JavaScript
+in `src/island/`, started once by `island-game.tsx` and styled under `.dg` only.
+Enter and leave it with a plain `<a>`, never `Link`. `three` loads on that page
+only. Biome skips `src/island/` until the code is tidied (owner, 1 Jan 2027).
+`record()` in `src/island/store.js` is the one place a result is saved.
+
 ## Content rules
 
 - **Exam courses are original work.** Never copy or reword a CXC past paper,

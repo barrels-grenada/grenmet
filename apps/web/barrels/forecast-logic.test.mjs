@@ -8,6 +8,7 @@ import {
   WARNING_SEVERITY_RANK,
   warningLevelHeading,
 } from "../../../packages/gms/src/warning-levels.ts";
+import * as rules from "./forecast-logic.mjs";
 import {
   ATTRIBUTION,
   alertsRoute,
@@ -140,6 +141,8 @@ test("parseAlerts returns an empty list for a quiet day and null for a bad body"
   assert.deepEqual(parseAlerts(feed()), {
     alerts: [],
     incomplete: false,
+    moments: [],
+    ended: [],
   });
   assert.equal(parseAlerts(null), null);
   assert.equal(parseAlerts({}), null);
@@ -168,6 +171,8 @@ test("a warning in force without a title is still a warning", () => {
   assert.deepEqual(parseAlerts(feed(alert({ info: [], msg_type: "Cancel" }))), {
     alerts: [],
     incomplete: false,
+    moments: [],
+    ended: [],
   });
 });
 
@@ -351,41 +356,31 @@ for (const row of partsTable.cases) {
     }));
     const body = feed(alert({ info }));
     const inEffect = partInEffect(info, now);
-    const later = partToTell(
-      info.filter(
-        (part) =>
-          Date.parse(part.effective) > now && !(Date.parse(part.expires) <= now)
-      ),
-      now
-    );
     const told = partToTell(info, now);
     assert.equal(inEffect?.headline ?? null, row.inEffect);
     assert.equal(told.headline, row.toTell);
-    const unknownClock = parseAlerts(body).alerts[0];
     assert.deepEqual(
-      unknownClock.parts.map(({ headline }) => headline),
-      [partToTell(info, new Date(Number.NaN)).headline]
-    );
-    assert.equal(
-      unknownClock.parts[0].level,
-      warningLevelHeading(partLevel(partToTell(info, new Date(Number.NaN))))
+      otherParts(info, told, now).map((part) => part.headline),
+      row.others
     );
 
-    const selected = [inEffect, later].filter(Boolean);
-    if (selected.length === 0) selected.push(told);
-    const [item] = parseAlerts(body, now.getTime()).alerts;
-    assert.deepEqual(
-      item.parts.map(({ headline }) => headline),
-      selected.map(({ headline }) => headline)
+    const parts = parseAlerts(body, now.getTime()).alerts.flatMap(
+      (item) => item.parts
     );
-    assert.deepEqual(
-      item.parts.map(({ level }) => level),
-      selected.map((part) => warningLevelHeading(partLevel(part)))
+    assert.equal(
+      parts.find(({ inEffect }) => inEffect)?.headline ?? null,
+      row.inEffect
     );
-    const other = otherParts(info, selected[0], now).some(
-      (part) => !selected.includes(part)
-    );
-    assert.equal(item.hasOtherParts, other);
+    for (const part of parts) {
+      const source = info.find(({ headline }) => headline === part.headline);
+      assert.equal(part.level, warningLevelHeading(partLevel(source)));
+    }
+    // Retain the overlap with partToTell when it chooses an active part, or
+    // the sole future warning. The homepage table covers the different cases.
+    if (inEffect === told && partLevel(told) !== "all-clear")
+      assert.equal(parts[0]?.headline, row.toTell);
+    if (row.parts.length === 1 && row.inEffect === null)
+      assert.equal(parts[0]?.headline, row.toTell);
   });
 }
 
@@ -499,5 +494,325 @@ test("current and coming parts keep their own issuer and later start, and rank a
     ]
   );
   assert.equal(warning.rank, WARNING_SEVERITY_RANK.Extreme);
-  assert.equal(warning.hasOtherParts, false);
+  assert.equal(warning.otherParts, "");
+});
+
+// Clock, feed parts, display order, All Clear wording, heading, tile line, other-parts line.
+const dangerPassed = "The danger has passed for these areas: North.";
+const warningsAbove = "See the warnings above.";
+const updateAbove = "See the update above.";
+const calm = "No active warnings from GMS.";
+const moreSerious = "A more serious part follows later. See the Alert hub.";
+const otherPartsLine = "This warning has other parts. See the Alert hub.";
+const known = feedTime;
+const unknown = Number.NaN;
+const block = (headline, severity, from, until, overrides = {}) => ({
+  headline,
+  severity,
+  effective: from && at(from),
+  expires: until && at(until),
+  ...overrides,
+});
+const clearPart = (headline, from, until) =>
+  block(headline, "Severe", from, until, {
+    response_types: ["AllClear"],
+    areas: [{ area_desc: "North" }],
+  });
+const ended = block("Ended red", "Extreme", "09:00", "14:00");
+const yellow = block("Yellow now", "Moderate", "11:00", "18:00");
+const soon = block("Orange soon", "Severe", "15:00", "18:00");
+const later = block("Red later", "Extreme", "16:00", "19:00");
+const clearNow = clearPart("Clear now", "13:00", "18:00");
+const clearLater = clearPart("Clear later", "14:30", "18:00");
+
+const displayCases = [
+  [
+    "all expired at the boundary",
+    known,
+    [ended, clearPart("Ended clear", "09:00", "14:00")],
+    [],
+    [],
+    "",
+    calm,
+    "",
+  ],
+  [
+    "unreadable parts keep a placeholder",
+    known,
+    [null, 4],
+    [UNNAMED_ALERT_TEXT],
+    [],
+    "Weather alerts",
+    "See the alerts above.",
+    "",
+  ],
+  [
+    "expired red dropped beside yellow",
+    known,
+    [ended, yellow],
+    ["Yellow now"],
+    [],
+    "Weather warnings in force",
+    warningsAbove,
+    "",
+  ],
+  [
+    "earliest coming warning and later escalation",
+    known,
+    [later, soon, yellow],
+    ["Yellow now", "Orange soon"],
+    [],
+    "Weather warnings",
+    warningsAbove,
+    moreSerious,
+  ],
+  [
+    "coming only and later escalation",
+    known,
+    [later, soon],
+    ["Orange soon"],
+    [],
+    "Weather warnings",
+    warningsAbove,
+    moreSerious,
+  ],
+  [
+    "coming tie uses strongest",
+    known,
+    [soon, { ...later, effective: soon.effective }],
+    ["Red later"],
+    [],
+    "Weather warnings",
+    warningsAbove,
+    otherPartsLine,
+  ],
+  [
+    "coming clear suppressed beside an active warning",
+    known,
+    [clearLater, yellow],
+    ["Yellow now"],
+    [],
+    "Weather warnings in force",
+    warningsAbove,
+    "",
+  ],
+  [
+    "coming clear suppressed beside an active clear",
+    known,
+    [clearLater, clearNow],
+    ["Clear now"],
+    [dangerPassed],
+    "Weather alerts and updates",
+    updateAbove,
+    "",
+  ],
+  [
+    "only coming clear states its start",
+    known,
+    [clearLater],
+    ["Clear later"],
+    [],
+    "Weather alerts and updates",
+    updateAbove,
+    "",
+  ],
+  [
+    "coming warning wins over an earlier clear",
+    known,
+    [clearLater, soon],
+    ["Orange soon"],
+    [],
+    "Weather warnings",
+    warningsAbove,
+    "",
+  ],
+  [
+    "active clear states its area",
+    known,
+    [clearNow],
+    ["Clear now"],
+    [dangerPassed],
+    "Weather alerts and updates",
+    updateAbove,
+    "",
+  ],
+  [
+    "active warning before active clear",
+    known,
+    [clearNow, yellow],
+    ["Yellow now", "Clear now"],
+    [dangerPassed],
+    "Weather warnings and updates",
+    warningsAbove,
+    "",
+  ],
+  [
+    "coming warning before active clear",
+    known,
+    [clearNow, soon],
+    ["Orange soon", "Clear now"],
+    [dangerPassed],
+    "Weather warnings and updates",
+    warningsAbove,
+    "",
+  ],
+  [
+    "unknown clock displays all unique parts in severity order",
+    unknown,
+    [
+      clearNow,
+      yellow,
+      later,
+      ended,
+      { ...yellow, language: "fr", headline: "Translation" },
+    ],
+    ["Red later", "Ended red", "Yellow now", "Clear now"],
+    [],
+    "Weather warnings and updates",
+    warningsAbove,
+    "",
+  ],
+  [
+    "unknown clock displays a clear without assurance",
+    unknown,
+    [clearLater],
+    ["Clear later"],
+    [],
+    "Weather alerts and updates",
+    updateAbove,
+    "",
+  ],
+  [
+    "unknown clock preserves neutral times",
+    unknown,
+    [yellow, soon],
+    ["Orange soon", "Yellow now"],
+    [],
+    "Weather warnings",
+    warningsAbove,
+    "",
+  ],
+  ["successful empty feed", known, false, [], [], "", calm, ""],
+  [
+    "same start and end cannot be active",
+    known,
+    [block("Zero duration", "Extreme", "14:00", "14:00"), yellow],
+    ["Yellow now"],
+    [],
+    "Weather warnings in force",
+    warningsAbove,
+    "",
+  ],
+  [
+    "end before start is not selected",
+    known,
+    [block("Inverted duration", "Extreme", "16:00", "15:00"), yellow],
+    ["Yellow now"],
+    [],
+    "Weather warnings in force",
+    warningsAbove,
+    "",
+  ],
+  [
+    "onset before effective uses effective start",
+    known,
+    [
+      block("Starts at effective", "Severe", "15:00", "18:00", {
+        onset: at("13:00"),
+      }),
+    ],
+    ["Starts at effective"],
+    [],
+    "Weather warnings",
+    warningsAbove,
+    "",
+  ],
+  [
+    "missing expiry keeps a readable active part",
+    known,
+    [block("Open", "Moderate", "13:00")],
+    ["Open"],
+    [],
+    "Weather warnings in force",
+    warningsAbove,
+    "",
+  ],
+  [
+    "two languages select English and suppress the translation",
+    known,
+    [{ ...yellow, language: "fr", headline: "French" }, yellow],
+    ["Yellow now"],
+    [],
+    "Weather warnings in force",
+    warningsAbove,
+    "",
+  ],
+  [
+    "fifty unique parts can be shown without a clock",
+    unknown,
+    Array.from({ length: 50 }, (_, i) => ({
+      ...yellow,
+      headline: `Part ${i + 1}`,
+    })),
+    Array.from({ length: 50 }, (_, i) => `Part ${i + 1}`),
+    [],
+    "Weather warnings",
+    warningsAbove,
+    "",
+  ],
+];
+
+for (const [
+  name,
+  clock,
+  input,
+  order,
+  wording,
+  heading,
+  line,
+  other,
+] of displayCases) {
+  test(`display table: ${name}`, () => {
+    const result = rules.parseAlerts(
+      input ? feed(alert({ info: input })) : feed(),
+      clock
+    );
+    assert.equal(result.incomplete, false);
+    const parts = result.alerts.flatMap((entry) => entry.parts);
+    assert.deepEqual(
+      parts.map((part) => part.headline),
+      order
+    );
+    assert.deepEqual(
+      parts.map((part) => part.guidance).filter(Boolean),
+      wording
+    );
+    assert.equal(result.alerts[0]?.otherParts ?? "", other);
+    assert.deepEqual(rules.warningDisplay(result.alerts), { heading, line });
+    if (Number.isNaN(clock)) {
+      assert.ok(
+        parts.every(
+          ({ inEffect, startLabel }) => !inEffect && startLabel === "Start"
+        )
+      );
+    }
+    if (input?.[0]?.onset)
+      assert.equal(parts[0].starts, "18 Oct 2026, 11:00 Grenada time");
+  });
+}
+
+test("display table: separate All Clear ranks after an independent warning", () => {
+  const result = rules.parseAlerts(
+    feed(alert({ info: [clearNow] }), alert({ info: [yellow] })),
+    known
+  );
+  assert.deepEqual(
+    result.alerts.map(({ parts }) => parts[0].headline),
+    ["Yellow now", "Clear now"]
+  );
+  assert.equal(result.alerts[1].parts[0].guidance, dangerPassed);
+  assert.deepEqual(rules.warningDisplay(result.alerts), {
+    heading: "Weather warnings and updates",
+    line: warningsAbove,
+  });
 });

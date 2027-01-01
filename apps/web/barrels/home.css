@@ -373,6 +373,9 @@ main.home {
   padding-top: var(--barrels-space-3);
   border-top: 1px solid var(--barrels-line);
 }
+.gms-alerts[data-warning-stale] .warning-guidance {
+  display: none;
+}
 .gms-alerts strong {
   font-weight: var(--barrels-weight-heading);
 }

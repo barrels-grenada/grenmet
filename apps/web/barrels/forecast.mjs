@@ -6,13 +6,14 @@ import { API_ORIGIN as BUILD_API_ORIGIN } from "./api-config.mjs";
 import {
   ALERTS_UNKNOWN_TEXT,
   alertsRoute,
+  CHECK_ALERT_HUB,
   forecastRoute,
   formatSiteTime,
   NO_ALERTS_TEXT,
-  OTHER_PARTS_TEXT,
   parseAlerts,
   parseForecast,
   UNAVAILABLE_TEXT,
+  warningDisplay,
 } from "./forecast-logic.mjs";
 
 const API_ORIGIN =
@@ -82,9 +83,11 @@ function partDetails({ issuer, issued, validUntil, starts, startLabel }) {
   ].filter(Boolean);
 }
 
-function spokenPart(part) {
+function spokenPart(part, current) {
   const details = [part.level, part.headline, ...partDetails(part)].join(". ");
-  return part.guidance ? `${details}. ${part.guidance}` : `${details}.`;
+  return current && part.guidance
+    ? `${details}. ${part.guidance}`
+    : `${details}.`;
 }
 
 function alertPart(part) {
@@ -102,40 +105,22 @@ function alertPart(part) {
   block.append(chip, title, details);
   if (guidance) {
     const explanation = document.createElement("p");
+    explanation.className = "warning-guidance";
     explanation.textContent = guidance;
     block.append(explanation);
   }
   return block;
 }
 
-function alertItem({ parts, hasOtherParts }) {
+function alertItem({ parts, otherParts }) {
   const item = document.createElement("li");
   item.append(...parts.map(alertPart));
-  if (hasOtherParts) {
+  if (otherParts) {
     const note = document.createElement("p");
-    note.textContent = OTHER_PARTS_TEXT;
+    note.textContent = otherParts;
     item.append(note);
   }
   return item;
-}
-
-function alertsHeading(parts) {
-  // An All Clear for one area never takes "warnings" out of the heading.
-  const hasWarning = parts.some(
-    ({ colour }) => colour !== "green" && colour !== "grey"
-  );
-  if (parts.some(({ guidance }) => guidance))
-    return hasWarning
-      ? "Weather warnings and updates"
-      : "Weather alerts and updates";
-  const hasAlert = parts.some(
-    ({ colour }) => colour === "green" || colour === "grey"
-  );
-  const title = hasWarning ? "Weather warnings" : "Weather alerts";
-  const subject = hasWarning && hasAlert ? `${title} and alerts` : title;
-  return parts.every(({ inEffect }) => inEffect)
-    ? `${subject} in force`
-    : subject;
 }
 
 function setText(element, value) {
@@ -149,41 +134,25 @@ function setHidden(element, hidden) {
 let shownAlerts = [];
 let lastChecked = "";
 
-function renderAlerts(card, status, result, now) {
-  const previous = shownAlerts;
-  if (result) {
-    shownAlerts = result.alerts;
-    if (result.incomplete) {
-      // Keep previously seen alerts that the partial answer could not confirm.
-      const missing = previous.filter(
-        (old) =>
-          !shownAlerts.some((fresh) =>
-            old.identifier
-              ? old.identifier === fresh.identifier
-              : old.parts[0].headline === fresh.parts[0].headline
-          )
-      );
-      shownAlerts = [...shownAlerts, ...missing].sort(
-        (a, b) => a.rank - b.rank
-      );
-    }
-  }
-  const complete = Boolean(result && !result.incomplete);
-  if (complete) lastChecked = formatSiteTime(now);
-  const hasAlerts = shownAlerts.length > 0;
-  const quiet = complete && !hasAlerts;
-  const title = card.querySelector("[data-forecast-alerts-title]");
-  const note = card.querySelector("[data-forecast-alerts-note]");
-  const list = card.querySelector("[data-forecast-alerts]");
-  const announcement = document.querySelector(
-    "[data-forecast-alerts-announcement]"
+function mergeAlerts(previous, result) {
+  if (!result) return previous;
+  if (!result.incomplete) return result.alerts;
+  // Keep previously seen alerts that the partial answer could not confirm.
+  const missing = previous.filter(
+    (old) =>
+      !(
+        result.ended.includes(old.identifier) ||
+        result.alerts.some((fresh) =>
+          old.identifier
+            ? old.identifier === fresh.identifier
+            : old.parts[0].headline === fresh.parts[0].headline
+        )
+      )
   );
-  let heading = alertsHeading(shownAlerts.flatMap(({ parts }) => parts));
-  if (!complete) {
-    heading = hasAlerts
-      ? "Last reported weather alerts"
-      : "We could not check for warnings";
-  }
+  return [...result.alerts, ...missing].sort((a, b) => a.rank - b.rank);
+}
+
+function checkMessage(result, hasAlerts) {
   let message = "";
   if (!result) {
     message = hasAlerts
@@ -193,18 +162,74 @@ function renderAlerts(card, status, result, now) {
     message =
       "The newest check was incomplete. Check the Alert hub for the current warnings.";
   }
-  if (message && lastChecked) message += ` Last checked ${lastChecked}.`;
+  return message && lastChecked
+    ? `${message} Last checked ${lastChecked}.`
+    : message;
+}
+
+function updateCard({
+  tile,
+  card,
+  title,
+  note,
+  list,
+  quiet,
+  heading,
+  message,
+  previous,
+}) {
+  const focused = document.activeElement;
+  const focusWasInCard = focused && card.contains(focused);
   if (JSON.stringify(previous) !== JSON.stringify(shownAlerts))
     list.replaceChildren(...shownAlerts.map(alertItem));
-  setHidden(list, !hasAlerts);
+  setHidden(list, shownAlerts.length === 0);
   setHidden(note, !message);
   setText(note, message);
   if (!quiet) setText(title, heading);
   setHidden(card, quiet);
-  let tileLine = NO_ALERTS_TEXT;
-  if (hasAlerts) tileLine = "See the warnings above.";
-  if (!complete) tileLine = ALERTS_UNKNOWN_TEXT;
-  setText(status, tileLine);
+  if (focusWasInCard && (quiet || !card.contains(focused))) {
+    const neighbour = quiet ? tile : card.querySelector("a");
+    neighbour.focus();
+  }
+}
+
+function renderAlerts(tile, card, status, result, now) {
+  const previous = shownAlerts;
+  shownAlerts = mergeAlerts(previous, result);
+  const complete = Boolean(result && !result.incomplete);
+  if (complete && Number.isFinite(now)) lastChecked = formatSiteTime(now);
+  const hasAlerts = shownAlerts.length > 0;
+  const quiet = complete && !hasAlerts;
+  const title = card.querySelector("[data-forecast-alerts-title]");
+  const note = card.querySelector("[data-forecast-alerts-note]");
+  const list = card.querySelector("[data-forecast-alerts]");
+  const announcement = document.querySelector(
+    "[data-forecast-alerts-announcement]"
+  );
+  const display = warningDisplay(shownAlerts);
+  let { heading } = display;
+  if (!complete) {
+    heading = hasAlerts
+      ? "Last reported weather alerts"
+      : "We could not check for warnings";
+  }
+  const message = checkMessage(result, hasAlerts);
+  updateCard({
+    tile,
+    card,
+    title,
+    note,
+    list,
+    quiet,
+    heading,
+    message,
+    previous,
+  });
+  card.toggleAttribute("data-warning-stale", !complete);
+  setText(status, complete ? display.line : ALERTS_UNKNOWN_TEXT);
+  calmUntil = quiet
+    ? performance.now() + CHECK_EVERY_MS + CLOCK_MARGIN_MS
+    : Number.POSITIVE_INFINITY;
   setText(
     announcement,
     quiet
@@ -212,9 +237,9 @@ function renderAlerts(card, status, result, now) {
       : [
           `${heading}.`,
           message,
-          ...shownAlerts.flatMap(({ parts, hasOtherParts }) => [
-            ...parts.map(spokenPart),
-            hasOtherParts && OTHER_PARTS_TEXT,
+          ...shownAlerts.flatMap(({ parts, otherParts }) => [
+            ...parts.map((part) => spokenPart(part, complete)),
+            otherParts,
           ]),
         ]
           .filter(Boolean)
@@ -237,60 +262,157 @@ async function readSiteTime() {
   }
 }
 
+let goodForecastAt = Number.NEGATIVE_INFINITY;
+
 async function load(canRender) {
   const tile = document.querySelector("[data-forecast]");
   const card = document.querySelector("[data-forecast-alerts-card]");
   if (!(tile && card)) return;
   const status = tile.querySelector("[data-forecast-alerts-status]");
-  // Each shows as soon as it is read: a warning never waits for the forecast.
-  await Promise.all([
-    getJson(forecastRoute(API_ORIGIN)).then((body) => {
-      if (canRender()) renderForecast(tile, parseForecast(body));
-    }),
-    getJson(alertsRoute(API_ORIGIN)).then(async (body) => {
-      if (!canRender()) return;
-      const now = Array.isArray(body?.data) ? await readSiteTime() : Number.NaN;
-      if (canRender()) renderAlerts(card, status, parseAlerts(body, now), now);
-    }),
-  ]);
+  // A warning never waits for the forecast, which is reused for half an hour.
+  const forecast =
+    performance.now() - goodForecastAt < 30 * 60_000
+      ? undefined
+      : getJson(forecastRoute(API_ORIGIN)).then((body) => {
+          if (!canRender()) return;
+          const forecast = parseForecast(body);
+          goodForecastAt = forecast
+            ? performance.now()
+            : Number.NEGATIVE_INFINITY;
+          renderForecast(tile, forecast);
+        });
+  const alerts = getJson(alertsRoute(API_ORIGIN)).then(async (body) => {
+    if (!canRender()) return;
+    const now = Array.isArray(body?.data) ? await readSiteTime() : Number.NaN;
+    if (!canRender()) return;
+    const result = parseAlerts(body, now);
+    recordMoments(result, now);
+    renderAlerts(tile, card, status, result, now);
+  });
+  await Promise.all([forecast, alerts]);
 }
 
-// Use the CAP hub's five-minute staleness threshold for this feed.
-const CHECK_EVERY_MS = 5 * 60 * 1000;
+// Use the CAP hub's five-minute staleness threshold for this feed. The shorter
+// wake probe detects suspended timers without polling the feed between checks.
+const CHECK_EVERY_MS = 5 * 60_000;
+const WAKE_PROBE_MS = 30_000;
+const CLOCK_MARGIN_MS = 5000;
+const MOMENT_GRACE_MS = 3000;
 let suspended = true;
 let timer;
 let reading = false;
-let readOnReturn = false;
+let queued = false;
+let normalDue = Number.POSITIVE_INFINITY;
+let calmUntil = Number.POSITIVE_INFINITY;
+let lastTick;
+const moments = new Map();
+const checkedMoments = new Set();
 
 const canCheck = () => !suspended && document.visibilityState === "visible";
 
+function recordMoments(result, siteTime) {
+  if (!(result && Number.isFinite(siteTime))) return;
+  if (!result.incomplete) moments.clear();
+  const received = performance.now();
+  for (const moment of result.moments) {
+    if (moment > siteTime && !checkedMoments.has(moment)) {
+      moments.set(moment, received + moment - siteTime + MOMENT_GRACE_MS);
+    }
+  }
+}
+
+function takeDueMoments(now) {
+  let due = false;
+  for (const [moment, when] of moments) {
+    if (when > now) continue;
+    moments.delete(moment);
+    checkedMoments.add(moment);
+    due = true;
+  }
+  return due;
+}
+
+function showPending() {
+  const tile = document.querySelector("[data-forecast]");
+  const status = tile?.querySelector("[data-forecast-alerts-status]");
+  if (status) setText(status, CHECK_ALERT_HUB);
+  if (shownAlerts.length === 0) return;
+  const card = document.querySelector("[data-forecast-alerts-card]");
+  card.toggleAttribute("data-warning-stale", true);
+  setText(
+    card.querySelector("[data-forecast-alerts-title]"),
+    "Last reported weather alerts"
+  );
+  const note = card.querySelector("[data-forecast-alerts-note]");
+  if (lastChecked && note.hidden) {
+    setText(note, `Last checked ${lastChecked}.`);
+    setHidden(note, false);
+  }
+}
+
 async function check() {
-  if (reading || !canCheck()) return;
+  queued = false;
   reading = true;
-  readOnReturn = false;
   try {
-    // If the page returns mid-read, discard that answer and check once more
-    // after it settles. Leaving the page never aborts the running read.
-    await load(() => canCheck() && !readOnReturn);
+    // Finish an in-flight request without publishing its answer after another
+    // check becomes due. One queued check is enough, even on a double resume.
+    await load(() => {
+      pulse();
+      return canCheck() && !queued;
+    });
   } finally {
     reading = false;
-    if (readOnReturn) void check();
+    if (queued && canCheck()) void check();
+    schedule();
   }
+}
+
+function requestCheck(now) {
+  normalDue = now + CHECK_EVERY_MS;
+  calmUntil = Number.POSITIVE_INFINITY;
+  showPending();
+  queued = true;
+  if (!reading) void check();
+}
+
+function schedule() {
+  clearTimeout(timer);
+  if (!canCheck()) return;
+  const now = performance.now();
+  // This cap also keeps delays inside setTimeout's signed 32-bit range.
+  let due = Math.min(now + WAKE_PROBE_MS, normalDue, calmUntil);
+  for (const moment of moments.values()) due = Math.min(due, moment);
+  timer = setTimeout(() => pulse(due), Math.max(0, due - now));
+}
+
+function pulse(timerDue = Number.POSITIVE_INFINITY) {
+  if (!canCheck()) return;
+  const now = performance.now();
+  const wall = Date.now();
+  // Some platforms pause performance.now() in sleep. A wall-clock
+  // discontinuity can trigger a check, but never tells us what time it is.
+  const woke =
+    lastTick &&
+    (now - timerDue > CLOCK_MARGIN_MS ||
+      now - lastTick.now > WAKE_PROBE_MS + CLOCK_MARGIN_MS ||
+      Math.abs(wall - lastTick.wall - (now - lastTick.now)) > CLOCK_MARGIN_MS);
+  lastTick = { now, wall };
+  if (takeDueMoments(now) || woke || now >= normalDue || now >= calmUntil)
+    requestCheck(now);
+  schedule();
 }
 
 function suspendChecks() {
   suspended = true;
-  clearInterval(timer);
+  clearTimeout(timer);
 }
 
 function resumeChecks() {
-  // A restore can fire both visibilitychange and pageshow. Only the first
-  // visible event after suspension starts a check and an interval.
+  // Either visibilitychange or pageshow can arrive first after a restore.
   if (!suspended || document.visibilityState !== "visible") return;
   suspended = false;
-  if (reading) readOnReturn = true;
-  else void check();
-  timer = setInterval(check, CHECK_EVERY_MS);
+  normalDue = 0;
+  pulse();
 }
 
 document.addEventListener("visibilitychange", () => {
@@ -301,4 +423,5 @@ addEventListener("pagehide", suspendChecks);
 addEventListener("pageshow", (event) => {
   if (event.persisted) resumeChecks();
 });
+addEventListener("focus", () => pulse());
 resumeChecks();

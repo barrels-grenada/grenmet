@@ -6,7 +6,7 @@ from typing import Any
 
 import httpx
 import pytest
-from fastapi import FastAPI, Request
+from fastapi import APIRouter, FastAPI, Request
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
@@ -317,3 +317,59 @@ async def test_unknown_paths_do_not_walk_every_route_or_keep_state(
 
 async def _filler() -> None:
     return None
+
+
+def test_every_exempt_template_is_a_route_of_the_real_app() -> None:
+    """A renamed route would silently lose its exemption."""
+    from fastapi.routing import iter_route_contexts
+
+    from src.main import app
+    from src.rate_limit import DEFAULT_LIMIT_EXEMPT_TEMPLATES, _template
+
+    templates = {_template(r.path or "") for r in iter_route_contexts(app.routes)}
+    assert DEFAULT_LIMIT_EXEMPT_TEMPLATES - templates == set()
+
+
+@pytest.mark.asyncio
+async def test_routes_of_an_included_router_are_resolved() -> None:
+    """The real app adds its routes through routers: their limits and exemptions count."""
+    limiter = _limiter()
+    app = _app(limiter)
+    router = APIRouter(prefix="/cap")
+
+    @router.get("/warnings")
+    async def warnings() -> dict[str, bool]:
+        return {"ok": True}
+
+    @router.get("/open")
+    @limiter.exempt
+    async def marked_open() -> dict[str, bool]:
+        return {"ok": True}
+
+    outer = APIRouter(prefix="/api")
+    outer.include_router(router)
+    app.include_router(outer)
+
+    for path in ("/api/cap/warnings", "/api/cap/open"):
+        assert await _codes(app, "GET", path, LIMIT + 2) == [200] * (LIMIT + 2)
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "template"),
+    [
+        ("GET", "/api/cap/warnings", "/api/cap/warnings"),
+        ("GET", "/api/v1/utils/ready/", "/utils/ready/"),
+        ("POST", "/api/v1/webhooks/resend", "/webhooks/resend"),
+        ("POST", "/api/v1/auth/token", "/auth/token"),
+    ],
+)
+def test_the_real_apps_routes_are_resolved(
+    method: str, path: str, template: str
+) -> None:
+    from src.main import app
+    from src.rate_limit import limiter
+
+    middleware = DefaultRateLimitMiddleware(app, limiter=limiter)
+    handler, found = middleware._resolve(app, method, path)
+    assert handler is not None
+    assert found == template

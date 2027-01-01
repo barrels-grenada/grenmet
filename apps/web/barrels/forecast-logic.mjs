@@ -16,7 +16,7 @@ export const DANGER_PASSED_TEXT = "The danger has passed for these areas";
 // A failed warning check is never the line for a quiet day.
 export const ALERTS_UNKNOWN_TEXT = "Weather warnings could not be checked.";
 export const OTHER_PARTS_TEXT =
-  "This warning has other parts. See the Alert hub.";
+  "This warning has other parts, which may cover other areas. See the Alert hub.";
 
 // For an alert in force that came without a title.
 export const UNNAMED_ALERT_TEXT =
@@ -168,9 +168,10 @@ const effectiveTime = (part) =>
 
 function areaNames(part) {
   const areas = Array.isArray(part.areas) ? part.areas : [];
-  return [...new Set(areas.map((area) => text(area?.area_desc).toLowerCase()))]
-    .filter(Boolean)
-    .sort();
+  // An unnamed area counts: a block that has one is not the same warning.
+  return [
+    ...new Set(areas.map((area) => text(area?.area_desc).toLowerCase())),
+  ].sort();
 }
 
 function translates(part, shown) {
@@ -240,14 +241,16 @@ function partsToShow(parts, now) {
         effectiveTime(part) > now && levelOf(part).rank < strongestShownRank
     )
   )
-    otherParts = "A more serious part follows later. See the Alert hub.";
+    otherParts =
+      "A more serious part follows later and may cover other areas. See the Alert hub.";
   else if (
     other.some(
       (part) =>
         Number.isNaN(effectiveTime(part)) && levelOf(part).rank < activeRank
     )
   )
-    otherParts = "This warning has a more serious part. See the Alert hub.";
+    otherParts =
+      "This warning has a more serious part, which may cover other areas. See the Alert hub.";
   return { shown, active, otherParts };
 }
 

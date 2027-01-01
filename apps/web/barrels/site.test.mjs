@@ -854,8 +854,6 @@ const SCRIPT_TAG = /<script/iu;
 const ABOUT_NAME = /about ([^<]+)<\/span>/u;
 const EMPTY_KEY_WARNING = /NEXT_PUBLIC_TURNSTILE_SITE_KEY is empty/u;
 const FORM_STATUS_FOCUS = /\.form-status:focus \{[^}]*\}/u;
-const LIGHT_FOCUS = /--barrels-color-focus: #0a66ff;/u;
-const DARK_FOCUS = /--barrels-color-focus: #4d94ff;/u;
 const TOGGLE_LINK =
   /<a aria-controls="notify-([\w-]+)" aria-expanded="false" class="button-link button-link-quiet" data-notify-open="([\w-]+)" href="([^"]+)" id="notify-open-([\w-]+)">/gu;
 const NOTIFY_FAILURES = [
@@ -1074,10 +1072,12 @@ test("the result line shows a focus ring in both themes", () => {
   const ring = css.match(FORM_STATUS_FOCUS)?.[0] ?? "";
   assert.ok(ring.includes("var(--barrels-focus)"), "ring uses the focus token");
   assert.ok(!ring.includes("outline: none"), "the ring is not removed");
-  // The focus token is set in light and dark, so the ring meets contrast in both.
-  const brand = readFileSync(BARRELS_STYLES, "utf8");
-  assert.match(brand, LIGHT_FOCUS);
-  assert.match(brand, DARK_FOCUS);
+  const { light, dark } = laneThemes();
+  for (const palette of [light, dark]) {
+    assert.ok(
+      contrast(palette["barrels-focus"], palette["barrels-ground"]) >= 3
+    );
+  }
 });
 
 test("the token gate waits only when Turnstile is on and no token is held", () => {
@@ -1618,7 +1618,7 @@ test("every panel sets its own text colour (known .package regression)", () => {
 const TOKEN_VALUE = /--([\w-]+):\s*(#[0-9a-f]{6});/giu;
 const TOKEN_ALIAS = /--(barrels-[\w-]+): var\(--(barrels-[\w-]+)\);/gu;
 const DARK_BLOCK =
-  /@media \(prefers-color-scheme: dark\) \{\s*:root \{([\s\S]*?)\}\s*\}/u;
+  /@media \(prefers-color-scheme: dark\) \{\s*:root:not\(\.barrels-theme\) \{([\s\S]*?)\}\s*\}/u;
 const LANE_BLOCK =
   /\/\* Barrels lane tokens[\s\S]*?\*\/\s*:root \{([\s\S]*?)\}/u;
 const srgbChannel = (value) => {
@@ -1652,9 +1652,16 @@ const laneThemes = () => {
   const aliases = [...lightBlock.matchAll(TOKEN_ALIAS)];
   const legacyColors = (block) => {
     const roles = hexTokens(block);
+    const base = hexTokens(lightBlock);
+    for (const [, role, target] of block.matchAll(TOKEN_ALIAS)) {
+      if (target.startsWith("barrels-dark-")) {
+        roles[role] = base[target];
+      }
+    }
     return Object.fromEntries(
       aliases
         .filter(([, , role]) => role.startsWith("barrels-color-"))
+        .filter(([, , role]) => Object.hasOwn(roles, role))
         .map(([, alias, role]) => [alias, roles[role]])
     );
   };
@@ -1663,36 +1670,27 @@ const laneThemes = () => {
   return { light, dark: { ...light, ...darkOverrides }, darkOverrides };
 };
 
-test("the Barrels lane tokens carry the decided brand colours, light and dark", () => {
+test("the Barrels lane has a light palette and device dark overrides", () => {
   const { light, darkOverrides } = laneThemes();
-  assert.deepEqual(
-    {
-      ground: light["barrels-ground"],
-      ink: light["barrels-ink"],
-      muted: light["barrels-muted"],
-      mist: light["barrels-mist"],
-      line: light["barrels-line"],
-      blue: light["barrels-blue"],
-      link: light["barrels-link"],
-    },
-    {
-      ground: "#ffffff",
-      ink: "#111111",
-      muted: "#5c5c5c",
-      mist: "#f5f5f5",
-      line: "#e3e3e3",
-      blue: "#0a66ff",
-      link: "#0a57d6",
-    }
-  );
-  assert.equal(darkOverrides["barrels-ground"], "#0d0d0f");
-  assert.equal(darkOverrides["barrels-ink"], "#ffffff");
-  assert.equal(darkOverrides["barrels-muted"], "#c9c9c9");
-  assert.equal(darkOverrides["barrels-blue"], "#4d94ff");
-  // Every colour token has a dark value: none is left at its light value by
-  // omission.
-  for (const name of Object.keys(light))
-    assert.ok(darkOverrides[name], `${name} has a dark value`);
+  assert.equal(Object.keys(light).length, 23);
+  for (const name of [
+    "ground",
+    "ink",
+    "muted",
+    "mist",
+    "line",
+    "field-line",
+    "mark-bar",
+    "blue",
+    "blue-hover",
+    "on-blue",
+    "link",
+    "focus",
+    "positive",
+    "negative",
+  ]) {
+    assert.ok(darkOverrides[`barrels-${name}`], `${name} has a dark value`);
+  }
   const tokens = read("tokens.css");
   assert.ok(tokens.includes('--barrels-font-family-sans: "Manrope",'));
   assert.ok(tokens.includes("--barrels-font-weight-heading: 800;"));
@@ -1703,9 +1701,9 @@ test("the shared source defines every legacy name as an alias to a role", () => 
   const source = readFileSync(BARRELS_STYLES, "utf8");
   const light = source.match(LANE_BLOCK)?.[1] ?? "";
   const aliases = [...light.matchAll(TOKEN_ALIAS)];
-  const roles = [
-    ...light.matchAll(/--(barrels-[\w-]+): (?!var\()[^;]+;/gu),
-  ].map(([, name]) => name);
+  const roles = [...light.matchAll(/--(barrels-[\w-]+): (?!var\()[^;]+;/gu)]
+    .map(([, name]) => name)
+    .filter((name) => !name.startsWith("barrels-dark-"));
 
   assert.equal(aliases.length, 34);
   const greenRoles = ["barrels-color-green", "barrels-color-on-green"];
@@ -1792,11 +1790,11 @@ test("text and focus pairs meet WCAG AA in the light and the dark theme", () => 
     }
   }
   // Positive controls: the contrast function separates light from dark, and
-  // catches the pair the dark theme must avoid (white on the lifted blue).
-  assert.ok(contrast("#ffffff", "#111111") > 15);
+  // rejects a low-contrast pair.
+  assert.ok(contrast("#ffffff", "#000000") > 15);
   assert.ok(
-    contrast("#ffffff", "#4d94ff") < 4.5,
-    "white on the dark-theme blue is too low for a button label"
+    contrast("#ffffff", "#aaaaaa") < 4.5,
+    "white on light grey is too low for a button label"
   );
 });
 

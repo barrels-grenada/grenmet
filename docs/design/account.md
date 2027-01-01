@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: Barrels account
-description: A person's Barrels account in the Barrels "Plain" skin (owner decision 3 Dec 2026): white ground, near-black ink, Barrels blue for the one primary action, Manrope, the Bands logo. Account-scoped tokens in the app's globals.css.
+description: A person's Barrels account in the Barrels "Plain" skin (owner decision 3 Dec 2026): white ground, near-black ink, Barrels blue for the one primary action, Manrope, the Bands logo. Shared Barrels colours mapped through account-scoped tokens.
 colors:
   ink: "#111111"
   muted: "#5c5c5c"
@@ -70,17 +70,14 @@ components:
 The person's own account at `apps/web/account` (`account.barrels.gd`, ADR-0057).
 **The Plain skin is applied** (owner decision 3 Dec 2026, #2487): the Google
 Account style layout stays, and colour, type and logo come from the Barrels
-"Plain" brand (`apps/web/barrels/brand.css`, `docs/design/barrels.md`). It is a
+"Plain" brand (`packages/ui/src/styles/barrels.css`, `docs/design/barrels.md`). It is a
 skin only: same pages, layout and components.
 
-Source of truth: `apps/web/account/src/app/globals.css`. It defines
-account-scoped `--account-*` tokens (ground, ink, muted, mist, line, field-line,
-blue, on-blue, link, positive, negative, warning, on-status, font-sans) and
-remaps this app's shadcn semantic layer (`--background`, `--primary`, `--ring`,
-`--warning`, …) onto them in `:root` and `.dark`. The shared `@barrelsgd/ui`
-globals are unchanged (`--status-warning` stays `#ff9900`), so no other app
-moves. `src/app/plain-skin.test.ts` checks the cascade order (the skin `:root`
-after every shared `@import`, `.dark` after `:root`), the values and WCAG AA.
+The app imports `@barrelsgd/ui/styles/barrels` and maps its colours through
+`--account-*` aliases to the shadcn semantic layer. The `barrels-theme` class
+on the root lets next-themes pick the palette, including when a saved Light
+or Dark choice overrides System. `src/app/plain-skin.test.ts` checks the
+semantic mappings and WCAG contrast in both palettes.
 
 **Warning (#2489).** `--account-warning` is `#b36b00` in light (4.18:1 on
 `#FFFFFF`, 3.84:1 on mist `#f5f5f5`) and `#ffb020` in dark (10.62:1 on

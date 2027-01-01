@@ -15,9 +15,9 @@ colors:
 
 The phone app of a staff bus service (`apps/pwa/bus`, `bus.barrels.gd`, ADR-0079,
 #2895): drivers run their day, staff see their next bus. It is a Barrels product,
-so it wears the Barrels **Plain** brand (the palette and type of
-`docs/design/janitor.md`), set once in `apps/pwa/bus/src/styles/app.css`. No client
-marks, no `--gm-*`.
+so it wears the Barrels **Plain** brand. It shares Janitor's type and reads its
+colours from `packages/pwa-kit/src/styles/plain.css`. No client marks, no
+`--gm-*`.
 
 ## Who and where
 

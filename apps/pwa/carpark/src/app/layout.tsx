@@ -33,7 +33,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html className="h-full antialiased" lang="en">
+    <html className="pwa-base-light h-full antialiased" lang="en">
       <body className="font-sans">
         <OfflineShell app="carpark" enabled={env.OFFLINE_SHELL} />
         {children}

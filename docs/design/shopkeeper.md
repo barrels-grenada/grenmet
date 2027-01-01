@@ -31,8 +31,8 @@ License). It does not use a client's marks or `--gm-*` tokens.
   `dark-background` (#0e0e0f), and the accent is lightened to `dark-blue` (#4d8dff)
   so text on it stays readable. Everything else inverts through the same names.
 
-The colours are set once, in `apps/pwa/shopkeeper/src/styles/app.css`, as the
-`--color-pwa-*` names that `packages/pwa-kit` reads. Light and dark both live there.
+Both modes use `--color-pwa-*` names from `packages/pwa-kit/src/styles/plain.css`.
+Matching light roles follow the shared Barrels web palette.
 
 ## Type and touch
 

@@ -1,11 +1,11 @@
 """API shapes of public requests (#1892)."""
 
 import uuid
-from datetime import date
+from datetime import UTC, date, datetime
 from enum import Enum
 from typing import Annotated, Self
 
-from pydantic import AfterValidator, EmailStr, Field, model_validator
+from pydantic import AfterValidator, EmailStr, Field, field_validator, model_validator
 
 from src.models import BaseModel, UtcDateTime
 
@@ -224,7 +224,23 @@ class RequestReopen(SeenForm):
     reason: Text = Field(min_length=5, max_length=1000)
 
 
-class RequestNoteCreate(FormModel):
+class RetryableForm(FormModel):
+    opened_at: UtcDateTime | None = Field(
+        default=None, description="When the keyed form opened, valid for 24 hours."
+    )
+
+    @field_validator("opened_at")
+    @classmethod
+    def _opened_at_in_utc(cls, value: datetime | None) -> datetime | None:
+        if value is None or value.tzinfo is None:
+            return value
+        try:
+            return value.astimezone(UTC).replace(tzinfo=None)
+        except OverflowError as error:
+            raise ValueError("The date is out of range") from error
+
+
+class RequestNoteCreate(RetryableForm):
     """An internal note. It is never mailed."""
 
     text: Text = Field(min_length=2, max_length=1000)
@@ -237,7 +253,7 @@ class RequestAssignment(SeenForm):
     team: Line | None = Field(default=None, max_length=80)
 
 
-class FoundItemCreate(FormModel):
+class FoundItemCreate(RetryableForm):
     """Do not write a name or a document number in the description."""
 
     category: PropertyCategory

@@ -19,6 +19,7 @@ from tests.personal_data.map import (
     FIXED_CHOICE,
     KINDS,
     NOT_PERSONAL,
+    ORGANISATION,
     PERSON,
     ROW_ABOUT_PERSON,
 )
@@ -177,3 +178,11 @@ def test_a_column_with_an_innocent_name_is_seen() -> None:
     """``received_by`` holds a name and does not look like it."""
     assert "received_by" not in person_columns()["hr.parking_permit"]
     assert "received_by" in value_columns("hr.parking_permit")
+
+
+def test_guarding_locations_and_point_labels_are_organisation_records() -> None:
+    found = person_columns()
+    for table, column in (("guarding.report", "place"), ("guarding.patrol", "points")):
+        assert table in ORGANISATION
+        assert column in found[table]
+        assert f"{table}.{column}" in KNOWN_COLUMNS

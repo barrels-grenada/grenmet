@@ -8,6 +8,10 @@
  */
 export type RequestNoteCreate = {
   /**
+   * @description When the keyed form opened, valid for 24 hours.
+   */
+  opened_at?: string | null;
+  /**
    * @minLength 2
    * @maxLength 1000
    */

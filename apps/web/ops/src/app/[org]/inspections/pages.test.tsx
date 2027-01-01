@@ -50,6 +50,8 @@ const UNKNOWN = /so nobody knows who did it/u;
 const SAME = /^The same person did the repair/u;
 const NO_PLACE = /Your role does not show its place/u;
 const NOT_SHOWN = /you sign without seeing them/u;
+const NOBODY = "00000000-0000-0000-0000-000000000000";
+const LEVEL = /low|medium|high|critical/iu;
 const NO_ACCESS = /or Inspections is not/u;
 
 async function show(page: Promise<React.ReactElement>) {
@@ -308,6 +310,13 @@ describe("finishing an inspection of a person's work", () => {
     await open(true);
     expect(screen.queryByText(NOT_SHOWN)).toBeNull();
     expect(sign()).toBeNull();
+  });
+
+  it("shows the fault without a level when its words are withheld", async () => {
+    await open(false, [{ ...answered, answered_by: NOBODY, severity: null }]);
+    const faults = screen.getByRole("region", { name: "Faults" });
+    expect(within(faults).getByText("Edge lights")).toBeVisible();
+    expect(within(faults).queryByText(LEVEL)).toBeNull();
   });
 });
 

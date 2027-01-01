@@ -38,7 +38,8 @@ NAMED = frozenset({"staff_tickets.ticket.place"})
 #: Columns whose name says nothing, and that still hold somebody's words or say something
 #: about a person. Named one by one, so the patterns stay narrow.
 ALSO: dict[str, tuple[str, ...]] = {
-    "guarding.report": ("action_taken", "outcome", "closed_alone"),
+    "guarding.patrol": ("points",),
+    "guarding.report": ("action_taken", "outcome", "closed_alone", "place"),
     "guarding.shift": ("accepted_alone",),
     "guarding.workplace": ("airport",),
 }

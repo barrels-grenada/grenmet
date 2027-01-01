@@ -111,8 +111,17 @@ saved, unless they are the ones being sent: the same save again after a lost ans
 `can_open_found_items` on a request says whether the reader may open its items: the
 assistance and approver roles read requests, not found items.
 
-`POST /org/found-items` takes an `Idempotency-Key`. `unmatch` and `hand-over` take the
-`matched_request_id` that was shown (null for none at a hand-over) and answer 409 when the
+`POST /org/requests/{id}/notes` and `POST /org/found-items` accept an optional
+`Idempotency-Key`. Repeat the same write with the same key to read the current
+record with `Idempotency-Replayed: true`. Changing the write under the same key
+returns 409 while the key is held. Ops sends the time the form opened as
+`opened_at` and asks staff to check the record before using a fresh form.
+If supplied, `opened_at` requires a key, may be up to two minutes ahead of the
+server and expires after 24 hours (422). Without `opened_at`, keys last 24 hours
+from the first write. Old clients may still write without a key.
+
+`unmatch` and `hand-over` take the `matched_request_id` that was shown (null for none
+at a hand-over) and answer 409 when the
 item is matched to another request now. An item taken off a request is an ordinary item
 again, also when that request's contact details were removed: whoever collects it later is
 recorded, and that name goes with the retention period.

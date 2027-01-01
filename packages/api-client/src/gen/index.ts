@@ -31270,6 +31270,8 @@ export { storesAccessPublicSchema } from "./zod/storesAccessPublicSchema.js";
 export {
   storesApproveBudgetRequestBodySchema,
   storesApproveBudgetRequestErrorSchema,
+  storesApproveBudgetRequestHeadersSchema,
+  storesApproveBudgetRequestHeaderXBarrelsOrganisationSchema,
   storesApproveBudgetRequestPathRequestIdSchema,
   storesApproveBudgetRequestPathSchema,
   storesApproveBudgetRequestResponseSchema,
@@ -31298,6 +31300,8 @@ export {
 export {
   storesCancelBudgetRequestBodySchema,
   storesCancelBudgetRequestErrorSchema,
+  storesCancelBudgetRequestHeadersSchema,
+  storesCancelBudgetRequestHeaderXBarrelsOrganisationSchema,
   storesCancelBudgetRequestPathRequestIdSchema,
   storesCancelBudgetRequestPathSchema,
   storesCancelBudgetRequestResponseSchema,
@@ -31405,26 +31409,35 @@ export {
 } from "./zod/storesDeliverRequisitionSchema.js";
 export {
   storesGetAccessErrorSchema,
+  storesGetAccessHeadersSchema,
+  storesGetAccessHeaderXBarrelsOrganisationSchema,
   storesGetAccessResponseSchema,
   storesGetAccessStatus200Schema,
+  storesGetAccessStatus400Schema,
   storesGetAccessStatus401Schema,
   storesGetAccessStatus403Schema,
   storesGetAccessStatus422Schema,
 } from "./zod/storesGetAccessSchema.js";
 export {
   storesGetBudgetDeputyErrorSchema,
+  storesGetBudgetDeputyHeadersSchema,
+  storesGetBudgetDeputyHeaderXBarrelsOrganisationSchema,
   storesGetBudgetDeputyResponseSchema,
   storesGetBudgetDeputyStatus200Schema,
+  storesGetBudgetDeputyStatus400Schema,
   storesGetBudgetDeputyStatus401Schema,
   storesGetBudgetDeputyStatus403Schema,
   storesGetBudgetDeputyStatus422Schema,
 } from "./zod/storesGetBudgetDeputySchema.js";
 export {
   storesGetBudgetRequestErrorSchema,
+  storesGetBudgetRequestHeadersSchema,
+  storesGetBudgetRequestHeaderXBarrelsOrganisationSchema,
   storesGetBudgetRequestPathRequestIdSchema,
   storesGetBudgetRequestPathSchema,
   storesGetBudgetRequestResponseSchema,
   storesGetBudgetRequestStatus200Schema,
+  storesGetBudgetRequestStatus400Schema,
   storesGetBudgetRequestStatus401Schema,
   storesGetBudgetRequestStatus403Schema,
   storesGetBudgetRequestStatus404Schema,
@@ -31443,6 +31456,8 @@ export {
 } from "./zod/storesGetRequisitionSchema.js";
 export {
   storesListBudgetRequestsErrorSchema,
+  storesListBudgetRequestsHeadersSchema,
+  storesListBudgetRequestsHeaderXBarrelsOrganisationSchema,
   storesListBudgetRequestsQueryDepartmentIdSchema,
   storesListBudgetRequestsQueryMineSchema,
   storesListBudgetRequestsQueryPageSchema,
@@ -31452,6 +31467,7 @@ export {
   storesListBudgetRequestsQueryWaitingForMeSchema,
   storesListBudgetRequestsResponseSchema,
   storesListBudgetRequestsStatus200Schema,
+  storesListBudgetRequestsStatus400Schema,
   storesListBudgetRequestsStatus401Schema,
   storesListBudgetRequestsStatus403Schema,
   storesListBudgetRequestsStatus422Schema,
@@ -31480,8 +31496,11 @@ export {
 } from "./zod/storesListLocationsSchema.js";
 export {
   storesListPossibleBudgetDeputiesErrorSchema,
+  storesListPossibleBudgetDeputiesHeadersSchema,
+  storesListPossibleBudgetDeputiesHeaderXBarrelsOrganisationSchema,
   storesListPossibleBudgetDeputiesResponseSchema,
   storesListPossibleBudgetDeputiesStatus200Schema,
+  storesListPossibleBudgetDeputiesStatus400Schema,
   storesListPossibleBudgetDeputiesStatus401Schema,
   storesListPossibleBudgetDeputiesStatus403Schema,
   storesListPossibleBudgetDeputiesStatus422Schema,
@@ -31530,6 +31549,8 @@ export {
 export {
   storesReceiveBudgetRequestBodySchema,
   storesReceiveBudgetRequestErrorSchema,
+  storesReceiveBudgetRequestHeadersSchema,
+  storesReceiveBudgetRequestHeaderXBarrelsOrganisationSchema,
   storesReceiveBudgetRequestPathRequestIdSchema,
   storesReceiveBudgetRequestPathSchema,
   storesReceiveBudgetRequestResponseSchema,
@@ -31544,6 +31565,8 @@ export {
 export {
   storesRejectBudgetRequestBodySchema,
   storesRejectBudgetRequestErrorSchema,
+  storesRejectBudgetRequestHeadersSchema,
+  storesRejectBudgetRequestHeaderXBarrelsOrganisationSchema,
   storesRejectBudgetRequestPathRequestIdSchema,
   storesRejectBudgetRequestPathSchema,
   storesRejectBudgetRequestResponseSchema,
@@ -31572,6 +31595,8 @@ export {
 export {
   storesReturnBudgetRequestBodySchema,
   storesReturnBudgetRequestErrorSchema,
+  storesReturnBudgetRequestHeadersSchema,
+  storesReturnBudgetRequestHeaderXBarrelsOrganisationSchema,
   storesReturnBudgetRequestPathRequestIdSchema,
   storesReturnBudgetRequestPathSchema,
   storesReturnBudgetRequestResponseSchema,
@@ -31586,6 +31611,8 @@ export {
 export {
   storesSetBudgetDeputyBodySchema,
   storesSetBudgetDeputyErrorSchema,
+  storesSetBudgetDeputyHeadersSchema,
+  storesSetBudgetDeputyHeaderXBarrelsOrganisationSchema,
   storesSetBudgetDeputyResponseSchema,
   storesSetBudgetDeputyStatus200Schema,
   storesSetBudgetDeputyStatus400Schema,
@@ -31598,6 +31625,8 @@ export {
 export {
   storesSubmitBudgetRequestBodySchema,
   storesSubmitBudgetRequestErrorSchema,
+  storesSubmitBudgetRequestHeadersSchema,
+  storesSubmitBudgetRequestHeaderXBarrelsOrganisationSchema,
   storesSubmitBudgetRequestPathRequestIdSchema,
   storesSubmitBudgetRequestPathSchema,
   storesSubmitBudgetRequestResponseSchema,
@@ -31625,6 +31654,8 @@ export {
 export {
   storesUpdateBudgetRequestBodySchema,
   storesUpdateBudgetRequestErrorSchema,
+  storesUpdateBudgetRequestHeadersSchema,
+  storesUpdateBudgetRequestHeaderXBarrelsOrganisationSchema,
   storesUpdateBudgetRequestPathRequestIdSchema,
   storesUpdateBudgetRequestPathSchema,
   storesUpdateBudgetRequestResponseSchema,

@@ -17,14 +17,27 @@ import type { ApiError } from "../models/ApiError.js";
 import type { BudgetDeputyPublic } from "../models/BudgetDeputyPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
-export const storesGetBudgetDeputyQueryKey = () =>
-  [{ url: "/api/v1/stores/budget-deputy" }] as const;
+type StoresGetBudgetDeputyOptions = {
+  body?: never;
+  path?: never;
+  query?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
+};
+
+export const storesGetBudgetDeputyQueryKey = ({
+  headers,
+}: Omit<StoresGetBudgetDeputyOptions, "headers"> & {
+  headers?: StoresGetBudgetDeputyOptions["headers"];
+} = {}) => [{ url: "/api/v1/stores/budget-deputy" }] as const;
 
 export type StoresGetBudgetDeputyQueryKey = ReturnType<
   typeof storesGetBudgetDeputyQueryKey
 >;
 
 export function storesGetBudgetDeputyQueryOptions(
+  { headers }: StoresGetBudgetDeputyOptions = {},
   config: Partial<
     Omit<
       RequestConfig,
@@ -32,10 +45,12 @@ export function storesGetBudgetDeputyQueryOptions(
     >
   > = {}
 ) {
-  const queryKey = storesGetBudgetDeputyQueryKey();
+  const queryKey = storesGetBudgetDeputyQueryKey({ headers });
   return queryOptions<
     BudgetDeputyPublic,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      ApiError | ApiError | ApiError | ValidationErrorResponse
+    >,
     BudgetDeputyPublic,
     typeof queryKey
   >({
@@ -43,6 +58,7 @@ export function storesGetBudgetDeputyQueryOptions(
     queryFn: async ({ signal }) => {
       return storesGetBudgetDeputy({
         ...config,
+        headers,
         signal: config.signal ?? signal,
         throwOnError: true,
       }).unwrap();
@@ -60,11 +76,20 @@ export function useStoresGetBudgetDeputy<
   TQueryData = BudgetDeputyPublic,
   TQueryKey extends QueryKey = StoresGetBudgetDeputyQueryKey,
 >(
+  {
+    headers,
+  }: {
+    headers?:
+      | StoresGetBudgetDeputyOptions["headers"]
+      | (() => StoresGetBudgetDeputyOptions["headers"]);
+  } = {},
   options: {
     query?: Partial<
       QueryObserverOptions<
         BudgetDeputyPublic,
-        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+        ResponseErrorConfig<
+          ApiError | ApiError | ApiError | ValidationErrorResponse
+        >,
         TData,
         TQueryData,
         TQueryKey
@@ -86,18 +111,24 @@ export function useStoresGetBudgetDeputy<
 ) {
   const { query: queryConfig = {}, client: config = {} } = options ?? {};
   const { client: queryClient, ...resolvedOptions } = queryConfig;
-  const queryKey = resolvedOptions?.queryKey ?? storesGetBudgetDeputyQueryKey();
+  const resolvedParams = {
+    headers: typeof headers === "function" ? headers() : headers,
+  };
+  const queryKey =
+    resolvedOptions?.queryKey ?? storesGetBudgetDeputyQueryKey(resolvedParams);
 
   const queryResult = useQuery(
     {
-      ...storesGetBudgetDeputyQueryOptions(config),
+      ...storesGetBudgetDeputyQueryOptions(resolvedParams, config),
       ...resolvedOptions,
       queryKey,
     } as unknown as QueryObserverOptions,
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
+    ResponseErrorConfig<
+      ApiError | ApiError | ApiError | ValidationErrorResponse
+    >
   > & { queryKey: TQueryKey };
 
   return withQueryKey(queryResult, queryKey as TQueryKey);

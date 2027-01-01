@@ -284,7 +284,7 @@ async def announce_waiting(
         step=rule.step if rule else None,
         deputy_id=req.deputy_user_id,
         actor_id=actor_id,
-        among=await _eligible_holders(session, req) if rule else None,
+        among=await _eligible_holders(session, req),
     )
 
 

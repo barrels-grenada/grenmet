@@ -56,6 +56,18 @@ for (const [label, before, after, diagnostic] of [
     /dark palettes differ for --barrels-color-action/iu,
   ],
   [
+    "missing device dark role",
+    /(:root:not\(\.barrels-theme\)\s*\{[^{}]*?)--barrels-color-border:[^;]+;/u,
+    "$1",
+    /Barrels device dark is missing --barrels-color-border/u,
+  ],
+  [
+    "missing class dark role",
+    /(:root\.barrels-theme\.dark\s*\{[^{}]*?)--barrels-color-border:[^;]+;/u,
+    "$1",
+    /Barrels class dark is missing --barrels-color-border/u,
+  ],
+  [
     "broken alias",
     /(--barrels-color-sun:)[^;]+;/u,
     "$1 var(--barrels-unavailable);",
@@ -136,9 +148,9 @@ test("contrast checks all three Barrels palettes and the five GMS warning levels
   repo.write(barrels, source);
   const { status, stdout, stderr } = repo.run();
   assert.equal(status, 0, stdout + stderr);
-  assert.equal(stdout.match(/^PASS Barrels light /gmu)?.length, 28);
-  assert.equal(stdout.match(/^PASS Barrels device dark /gmu)?.length, 28);
-  assert.equal(stdout.match(/^PASS Barrels class dark /gmu)?.length, 28);
+  assert.equal(stdout.match(/^PASS Barrels light /gmu)?.length, 27);
+  assert.equal(stdout.match(/^PASS Barrels device dark /gmu)?.length, 27);
+  assert.equal(stdout.match(/^PASS Barrels class dark /gmu)?.length, 27);
   assert.equal(
     stdout.match(/^PASS (?:green|yellow|amber|red|grey):/gmu)?.length,
     5

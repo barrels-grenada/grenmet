@@ -137,6 +137,17 @@ const languageOf = (part) =>
   typeof part.language === "string"
     ? part.language.slice(0, 2).toLowerCase()
     : "en";
+
+function titleLanguage(language) {
+  if (typeof language !== "string") return "";
+  try {
+    const [tag] = Intl.getCanonicalLocales(language);
+    return tag.split("-")[0] === "en" ? "" : tag;
+  } catch {
+    return "";
+  }
+}
+
 const sequenceOf = (part) =>
   Number.isFinite(part.sequence) ? part.sequence : 0;
 const allClear = {
@@ -294,6 +305,7 @@ function describePart(info, sent, now, inEffect, showClearance) {
     areas,
     guidance,
     headline: text(info?.headline) || text(info?.event) || UNNAMED_ALERT_TEXT,
+    language: titleLanguage(info?.language),
     issuer: text(info?.sender_name) || GMS_NAME,
     // CAP sent is shared by all blocks. Start and expiry come from the block.
     issued: formatSiteTime(capTime(sent)),

@@ -200,9 +200,15 @@ function setupForm(
 ) {
   const turnstile = setupTurnstile(form, { deferred });
   const status = form.querySelector(".form-status");
-  const report = (text, tone, { moveFocus = focusStatus } = {}) => {
+  const report = (
+    text,
+    tone,
+    { moveFocus = focusStatus, unconfirmed = false } = {}
+  ) => {
     const message =
-      signup && tone === "error" ? `Your sign-up was not sent. ${text}` : text;
+      signup && tone === "error" && !unconfirmed
+        ? `Your sign-up was not sent. ${text}`
+        : text;
     setStatus(status, message, tone);
     if (moveFocus) status.focus();
   };
@@ -214,7 +220,11 @@ function setupForm(
     setStatus(status, MESSAGES.sending, "");
     const { code, data } = await postJson(url, payload);
     if (code === 202) form.reset();
-    report(resultText(code, data), code === 202 ? "success" : "error");
+    const unconfirmed = signup && (code === 0 || code >= 500);
+    const message = unconfirmed
+      ? "We could not confirm your sign-up. You can try again."
+      : resultText(code, data);
+    report(message, code === 202 ? "success" : "error", { unconfirmed });
     // Tokens are single-use: fetch a fresh one after every attempt.
     turnstile.reset();
     button.disabled = false;

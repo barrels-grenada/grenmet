@@ -49,6 +49,7 @@ export interface PartView {
   areas: string[];
   description: string;
   effective: string | null;
+  expectedFrom: string | null;
   expires: string | null;
   headline: string;
   id: string;
@@ -65,6 +66,7 @@ export interface AlertView {
   /** When it ended, if the record says (cancel or expiry time); else null. */
   endedAt: string | null;
   event: string;
+  expectedFrom: string | null;
   expires: string | null;
   headline: string;
   identifier: string;
@@ -72,7 +74,6 @@ export interface AlertView {
   level: WarningLevel;
   lifecycle: string;
   msgType: string;
-  onset: string | null;
   /** The other parts that are not over: other areas with their own level. */
   others: PartView[];
   /** Identifier of the warning that replaced this one, if any. */
@@ -103,17 +104,28 @@ function endedAtOf(
   return null;
 }
 
-function toPartView(info: Info): PartView {
+function toPartView(info: Info, alert: CapAlertPublicView): PartView {
   const areas = (info.areas ?? []).map((area) => area.area_desc.trim());
+  const level = partLevel(info);
+  const start = info.effective ?? alert.sent;
+  const expectedFrom =
+    info.onset &&
+    alert.msg_type !== "Cancel" &&
+    level !== "all-clear" &&
+    Math.floor(Date.parse(info.onset) / 60_000) >
+      Math.floor(Date.parse(start) / 60_000)
+      ? info.onset
+      : null;
   return {
     areas: [...new Set(areas)].filter(Boolean),
     description: info.description,
-    effective: info.effective ?? info.onset ?? null,
+    effective: expectedFrom ? start : (info.effective ?? info.onset ?? null),
+    expectedFrom,
     expires: info.expires ?? null,
     headline: info.headline,
     id: info.id,
     instruction: info.instruction ?? null,
-    level: partLevel(info),
+    level,
   };
 }
 
@@ -135,7 +147,7 @@ function viewOf(
   others: Info[],
   now: Date
 ): AlertView {
-  const { id: _id, ...part } = toPartView(info);
+  const { id: _id, ...part } = toPartView(info, alert);
   return {
     ...part,
     certainty: info.certainty ?? "Unknown",
@@ -145,8 +157,7 @@ function viewOf(
     lifecycle: alert.lifecycle_state,
     msgType: alert.msg_type,
     replacedBy: alert.replaced_by_identifier ?? null,
-    onset: info.onset ?? null,
-    others: others.map(toPartView),
+    others: others.map((other) => toPartView(other, alert)),
     sent: alert.sent,
     severity: info.severity ?? "Unknown",
     startsLater: !hasStarted(info, now),

@@ -62,7 +62,7 @@ class WarningPart:
     urgency: str = ""
     certainty: str = ""
     language: str = "en"
-    # When the warning takes effect, and when the hazard is expected to start.
+    # Official effective time and the time shown at the start of the period.
     effective: datetime | None = None
     starts: datetime | None = None
     ends: datetime | None = None
@@ -72,6 +72,7 @@ class WarningPart:
     contact: str = ""
     web: str = ""
     map: WarningMap | None = None
+    expected_from: datetime | None = None
 
 
 @dataclass(frozen=True)

@@ -126,6 +126,7 @@ it("shows the newest signed handover even with no late duties", async () => {
     data: {
       id: "avh_1",
       accepted_at: "2026-12-24T18:00:00Z",
+      corrections: [{ text: "Mast checked" }],
       shift_title: "Morning shift",
       items: [
         { key: "fault", state: "open", text: "Anemometer reads zero" },
@@ -137,6 +138,7 @@ it("shows the newest signed handover even with no late duties", async () => {
   const handover = screen.getByRole("region", { name: "Last handover" });
   expect(within(handover).getByText("Morning shift")).toBeTruthy();
   expect(within(handover).getByText("Signed by both people.")).toBeTruthy();
+  expect(within(handover).getByText("Correction added.")).toBeTruthy();
   expect(within(handover).getByText("Anemometer reads zero")).toBeTruthy();
   expect(within(handover).queryByText("Printer jam")).toBeNull();
   expect(within(handover).getByRole("link")).toHaveAttribute(

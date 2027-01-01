@@ -110,16 +110,28 @@ Tests: `tests/aviationmet/test_taf_iwxxm.py`.
   organisation's handovers form one line under one advisory lock: a new one names the newest
   it saw (`previous_id`, else 409) and answers for every item open there (else 422), so no
   fault gets lost. One shift has one handover, also after the roster moved its start: the same code with
-  more than an hour in common is a 409. A correction is a new row (`corrects_id`), by the same writer, and is accepted again. Someone
+  more than an hour in common is a 409. The original replacement operation creates a new row
+  (`corrects_id`) by the same writer and needs a fresh acceptance. The page offers it only
+  while the newest handover waits for its second signature. Someone
   else than the writer accepts, once, and says how many removals the text had when it was read
   (`seen_removals`, required; another number is a 409). `lines` are what the web app filled in, as the signer
-  saw them; the API does not check them against the records. The facts have no end date; the
+  saw them. The API does not check them against the records.
+- **Corrections after both signatures** (`POST …/handovers/{handover_id}/corrections`,
+  `aviationmetAddHandoverCorrection`). Either the write or accept key through a role grant
+  admits a shift worker, including someone who did not sign. The server adds a dated note
+  to `shift_handover_correction` under the same lock. It leaves both signatures and the
+  original untouched. Each `HandoverPublic` includes `corrections` oldest first, with
+  `text`, `created_at` and `created_by_name`. Send trimmed text (1–2,000 characters),
+  `seen_corrections` and `seen_removals`. Either count changing means 409, including
+  a retry after success. A handover awaiting acceptance, a replaced version or a 51st
+  correction also gets 409. Earlier shifts still accept corrections.
+- **Retention and removals.** The facts have no end date. The
   trigger refuses every UPDATE and DELETE with two exceptions: emptying who signed after
   `names_until` (731 days), which the daily job `remove_handover_names` does, and taking words
   about a person out (`POST …/removals`, key `aviationmet.handovers.remove`, organisation admins
-  only). That covers every version of the handover, its remark, and the copies of its faults and
+  only). That covers every version of the handover, its remark, later corrections and the copies of its faults and
   actions elsewhere, and needs a `shift_handover_removal` row of the same transaction (who, when,
-  a fixed reason, in how many places; never the words). A correction says how many removals its
+  a fixed reason, in how many places; never the words). A replacement says how many removals its
   writer saw (`previous_removals`, else 409), so that removed words do not come back. The writer
   sees on the page that words were taken out of what they signed. The answer names the other handovers that
   hold the same words.

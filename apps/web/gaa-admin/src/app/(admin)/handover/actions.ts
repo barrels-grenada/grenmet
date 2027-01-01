@@ -3,14 +3,17 @@
 import type {
   createClient,
   HandoverAccept,
+  HandoverCorrection,
   HandoverCreate,
   HandoverLine,
   RemovalReason,
 } from "@barrelsgd/api-client";
 import {
   aviationmetAcceptHandover,
+  aviationmetAddHandoverCorrection,
   aviationmetCreateHandover,
   aviationmetRemoveFromHandover,
+  handoverCorrectionSchema,
   handoverCreateSchema,
   handoverRemovalSchema,
 } from "@barrelsgd/api-client";
@@ -172,6 +175,27 @@ export async function acceptHandover(
   return await send(account, async (request) =>
     aviationmetAcceptHandover({
       body,
+      ...request,
+      path: { handover_id: handoverId },
+    })
+  );
+}
+
+export async function addHandoverCorrection(
+  account: string,
+  handoverId: string,
+  draft: HandoverCorrection
+): Promise<Outcome> {
+  const parsed = handoverCorrectionSchema.safeParse({
+    ...draft,
+    text: typeof draft?.text === "string" ? draft.text.trim() : undefined,
+  });
+  if (typeof handoverId !== "string" || !parsed.success) {
+    return { error: "Write a correction of up to 2,000 characters." };
+  }
+  return await send(account, async (request) =>
+    aviationmetAddHandoverCorrection({
+      body: parsed.data,
       ...request,
       path: { handover_id: handoverId },
     })

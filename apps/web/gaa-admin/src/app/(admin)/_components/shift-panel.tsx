@@ -188,6 +188,9 @@ function LastHandover({ handover }: { handover: HandoverPublic | null }) {
           ? "Signed by both people."
           : "Waiting for the incoming person to sign."}
       </p>
+      {handover.corrections.length ? (
+        <p className="text-sm font-medium">Correction added.</p>
+      ) : null}
       {openItems.length > 0 ? (
         <ul aria-label="Open items" className="divide-y text-sm">
           {openItems.map((item) => (

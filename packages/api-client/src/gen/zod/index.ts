@@ -1890,6 +1890,22 @@ export {
   aviationmetAcceptHandoverStatus422Schema,
 } from "./aviationmetAcceptHandoverSchema.js";
 export {
+  aviationmetAddHandoverCorrectionBodySchema,
+  aviationmetAddHandoverCorrectionErrorSchema,
+  aviationmetAddHandoverCorrectionHeadersSchema,
+  aviationmetAddHandoverCorrectionHeaderXBarrelsOrganisationSchema,
+  aviationmetAddHandoverCorrectionPathHandoverIdSchema,
+  aviationmetAddHandoverCorrectionPathSchema,
+  aviationmetAddHandoverCorrectionResponseSchema,
+  aviationmetAddHandoverCorrectionStatus201Schema,
+  aviationmetAddHandoverCorrectionStatus400Schema,
+  aviationmetAddHandoverCorrectionStatus401Schema,
+  aviationmetAddHandoverCorrectionStatus403Schema,
+  aviationmetAddHandoverCorrectionStatus404Schema,
+  aviationmetAddHandoverCorrectionStatus409Schema,
+  aviationmetAddHandoverCorrectionStatus422Schema,
+} from "./aviationmetAddHandoverCorrectionSchema.js";
+export {
   aviationmetAmendTafBodySchema,
   aviationmetAmendTafErrorSchema,
   aviationmetAmendTafHeadersSchema,
@@ -9545,6 +9561,8 @@ export { guidanceSystemPropertiesFeatureTypeEnumSchema } from "./guidanceSystemP
 export { guidanceSystemSchema } from "./guidanceSystemSchema.js";
 export { handOverSchema } from "./handOverSchema.js";
 export { handoverAcceptSchema } from "./handoverAcceptSchema.js";
+export { handoverCorrectionPublicSchema } from "./handoverCorrectionPublicSchema.js";
+export { handoverCorrectionSchema } from "./handoverCorrectionSchema.js";
 export { handoverCreateSchema } from "./handoverCreateSchema.js";
 export { handoverHeadingSchema } from "./handoverHeadingSchema.js";
 export { handoverItemKindSchema } from "./handoverItemKindSchema.js";

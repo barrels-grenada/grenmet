@@ -24,6 +24,7 @@ import {
   loadShiftCatalogue,
 } from "../_components/shift-loaders";
 import { AcceptForm } from "./accept-form";
+import { CorrectionForm } from "./correction-form";
 import { fillIn } from "./fill-in";
 import type { HandoverOffer } from "./handover-panel";
 import { HandoverPanel } from "./handover-panel";
@@ -96,6 +97,44 @@ async function formOf(
   };
 }
 
+function mayReplace(row: HandoverPublic, canWrite: boolean) {
+  return (
+    canWrite && row.created_by_me && !row.accepted_at && !row.corrected_by_id
+  );
+}
+
+function SignedRecord({
+  handover,
+  canSign,
+  correctable = false,
+}: {
+  handover: HandoverPublic;
+  canSign: boolean;
+  correctable?: boolean;
+}) {
+  const canAdd =
+    canSign &&
+    !!handover.accepted_at &&
+    !handover.corrected_by_id &&
+    handover.corrections.length < 50;
+  return (
+    <>
+      <HandoverView
+        canAdd={canAdd}
+        correctable={correctable}
+        handover={handover}
+      />
+      {canAdd ? (
+        <CorrectionForm
+          handoverId={handover.id}
+          seenCorrections={handover.corrections.length}
+          seenRemovals={handover.removals.length}
+        />
+      ) : null}
+    </>
+  );
+}
+
 function NewestPanel({
   canRemove,
   canAccept,
@@ -108,7 +147,7 @@ function NewestPanel({
   newest: HandoverPublic;
 }) {
   const waiting = newest.accepted_at === null;
-  const correctable = canWrite && newest.created_by_me;
+  const correctable = mayReplace(newest, canWrite);
   return (
     <Panel
       description={
@@ -119,7 +158,12 @@ function NewestPanel({
       title={heading(newest.shift_title, newest.period_from, newest.period_to)}
     >
       <div className="space-y-4">
-        <HandoverView correctable={correctable} handover={newest} />
+        <SignedRecord
+          canSign={canAccept || canWrite}
+          correctable={correctable}
+          handover={newest}
+          key={`record-${newest.id}`}
+        />
         {correctable ? (
           <Button
             className="min-h-11"
@@ -155,11 +199,13 @@ const mayAccept = (row: HandoverPublic, canAccept: boolean): boolean =>
 function Earlier({
   canRemove,
   canAccept,
+  canWrite,
   opened,
   rows,
 }: {
   canRemove: boolean;
   canAccept: boolean;
+  canWrite: boolean;
   /** The handover that a link asked for. */
   opened: Search["open"];
   rows: readonly HandoverPublic[];
@@ -171,15 +217,16 @@ function Earlier({
         {rows.map((row) => (
           <li className="py-2" key={row.id}>
             <details id={row.id} open={row.id === opened}>
-              <summary className="cursor-pointer text-sm">
+              <summary className="min-h-11 cursor-pointer py-3 text-sm">
                 {heading(row.shift_title, row.period_from, row.period_to)}
+                {row.corrections.length ? " (correction added)" : ""}
                 {row.corrected_by_id ? " (corrected later)" : ""}
                 {row.accepted_at || row.corrected_by_id
                   ? ""
                   : " (not taken over)"}
               </summary>
               <div className="space-y-4 pt-3">
-                <HandoverView handover={row} />
+                <SignedRecord canSign={canWrite || canAccept} handover={row} />
                 {mayAccept(row, canAccept) ? (
                   <AcceptForm
                     handoverId={row.id}
@@ -240,6 +287,7 @@ function OlderHandovers({
       <Earlier
         canAccept={found.can_accept}
         canRemove={found.can_remove}
+        canWrite={found.can_write}
         opened={opened}
         rows={found.data}
       />
@@ -273,7 +321,8 @@ async function firstPage(
   );
   const next =
     open.find((shift) => shift.start.toISOString() === chosen) ?? open[0];
-  const correcting = correct === "1" && newest?.created_by_me === true;
+  const correcting =
+    correct === "1" && newest !== null && mayReplace(newest, page.can_write);
   const form = page.can_write
     ? await formOf(newest, correcting, next, now)
     : null;
@@ -309,6 +358,7 @@ async function firstPage(
         <Earlier
           canAccept={page.can_accept}
           canRemove={page.can_remove}
+          canWrite={page.can_write}
           opened={opened}
           rows={page.data.slice(1)}
         />

@@ -2,6 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   accept: vi.fn(),
+  add: vi.fn(),
   create: vi.fn(),
   fillIn: vi.fn(),
   organisation: vi.fn(),
@@ -15,6 +16,7 @@ vi.mock("@/lib/report-error", () => ({ reportError: mocks.report }));
 vi.mock("@barrelsgd/api-client", async (original) => ({
   ...(await original<typeof import("@barrelsgd/api-client")>()),
   aviationmetAcceptHandover: mocks.accept,
+  aviationmetAddHandoverCorrection: mocks.add,
   aviationmetCreateHandover: mocks.create,
   aviationmetRemoveFromHandover: mocks.remove,
 }));
@@ -29,6 +31,7 @@ vi.mock("./fill-in", () => ({ fillIn: mocks.fillIn }));
 
 import {
   acceptHandover,
+  addHandoverCorrection,
   refill,
   removeFromHandover,
   writeHandover,
@@ -208,4 +211,23 @@ it("sends with the client that was checked", async () => {
   mocks.accept.mockResolvedValue({ data: { id: "avh_1" } });
   await acceptHandover(ANN, "avh_1", "", 0);
   expect(mocks.accept.mock.calls[0]?.[0].client).toBe(client);
+});
+
+it("checks the account and sends only the correction and counts read", async () => {
+  const body = { text: "  Fixed  ", seen_corrections: 2, seen_removals: 1 };
+  mocks.add.mockResolvedValue({ data: {} });
+  expect(await addHandoverCorrection(ANN, "avh_1", body)).toEqual({ ok: true });
+  expect(mocks.signer).toHaveBeenCalledWith(ANN);
+  expect(mocks.add).toHaveBeenCalledWith(
+    expect.objectContaining({
+      path: { handover_id: "avh_1" },
+      headers: { "X-Barrels-Organisation": "org_1" },
+      body: { ...body, text: "Fixed" },
+    })
+  );
+  expect(mocks.revalidate).toHaveBeenCalledWith("/handover");
+  expect(
+    await addHandoverCorrection(ANN, "avh_1", { ...body, text: "  " })
+  ).toHaveProperty("error");
+  expect(mocks.add).toHaveBeenCalledOnce();
 });

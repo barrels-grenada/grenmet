@@ -14,7 +14,10 @@ import { attachmentHref } from "./social-attachments-view";
 
 afterEach(() => vi.unstubAllGlobals());
 
-const call = (query: string, user: unknown = { id: 1 }) =>
+const call = (
+  query: string,
+  user: unknown = { id: 1, permissionKeys: ["cms.article.create"] }
+) =>
   socialAttachmentEndpoint({
     url: `http://cms.test/api/social-attachment?${query}`,
     user,

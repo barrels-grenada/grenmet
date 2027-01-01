@@ -1524,4 +1524,91 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
       }
     });
   });
+  it("shows a signed-in account without weather keys no more than a reader", async () => {
+    // As another organisation's writer would be, once the CMS holds its content.
+    const outsider = await payload.create({
+      draft: true,
+      collection: "users",
+      data: {
+        email: "outsider@example.test",
+        username: "outsider",
+        fastapiUserId: "fastapi-outsider",
+        role: "author",
+        permissionKeys: ["cms.signal.write"],
+      },
+    });
+    const as = { overrideAccess: false as const, user: outsider };
+    const draft = await payload.create({
+      draft: true,
+      collection: "desk-updates",
+      user: editor,
+      data: {
+        title: "Not yet for readers",
+        summary: "A draft of the weather office.",
+        status: "draft",
+        body: body("Only the office reads this"),
+      },
+    });
+    const picture = await payload.create({
+      collection: "media",
+      data: { alt: "Not yet used" },
+      file: {
+        data: Buffer.from("a,b\n1,2\n"),
+        mimetype: "text/csv",
+        name: "unused.csv",
+        size: 8,
+      },
+    });
+    const found = await payload.find({
+      collection: "desk-updates",
+      ...as,
+      where: { id: { equals: draft.id } },
+    });
+    expect(found.totalDocs).toBe(0);
+    await expect(
+      payload.findVersions({ collection: "desk-updates", ...as })
+    ).rejects.toThrow();
+    await expect(
+      payload.update({
+        collection: "desk-updates",
+        id: draft.id,
+        data: { title: "Taken over" },
+        ...as,
+      })
+    ).rejects.toThrow();
+    await expect(
+      payload.findGlobal({ slug: "card-pictures", ...as })
+    ).rejects.toThrow();
+    await expect(
+      payload.findGlobalVersions({ slug: "homepage", ...as })
+    ).rejects.toThrow();
+    await expect(
+      payload.find({ collection: "publication-log", ...as })
+    ).rejects.toThrow();
+    const listed = await handleEndpoints({
+      config,
+      request: new Request("http://localhost:3006/api/media"),
+    });
+    expect(listed.status).toBe(403);
+    vi.mocked(readFastApiIdentity).mockResolvedValue({
+      email: outsider.email,
+      fastapiUserId: outsider.fastapiUserId,
+      isSuperuser: false,
+      permissionKeys: ["cms.signal.write"],
+      username: outsider.username,
+    });
+    const rest = (path: string) =>
+      handleEndpoints({
+        config,
+        request: new Request(`http://localhost:3006/api${path}`, {
+          headers: {
+            cookie: "grenmet_session=valid",
+            origin: "http://localhost:3006",
+          },
+        }),
+      });
+    expect((await rest("/media")).status).toBe(403);
+    expect((await rest(`/media/${picture.id}`)).status).toBe(200);
+    expect((await rest(`/desk-updates/${draft.id}`)).status).toBe(404);
+  });
 });

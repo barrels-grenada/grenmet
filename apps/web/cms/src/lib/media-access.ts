@@ -7,6 +7,7 @@ import type {
   Where,
 } from "payload";
 import { hasPermission } from "../access";
+import { isWeatherStaff } from "./permissions";
 import { PUBLISHED } from "./publication-status";
 
 const MANAGE_KEY = "cms.article.manage";
@@ -98,7 +99,7 @@ export const editMedia: Access = async ({ req, id }) => {
  * server-side reading; the signed-out REST list and count do not.
  */
 export const readMedia: Access = ({ req, id, isReadingStaticFile }) =>
-  Boolean(req.user) ||
+  isWeatherStaff(req.user) ||
   Boolean(isReadingStaticFile) ||
   req.payloadAPI !== "REST" ||
   id !== undefined;
@@ -121,7 +122,7 @@ export const uploadedByField: Field = {
   relationTo: "users",
   access: {
     create: () => false,
-    read: ({ req }) => Boolean(req.user),
+    read: ({ req }) => isWeatherStaff(req.user),
     update: () => false,
   },
   admin: { readOnly: true, position: "sidebar" },

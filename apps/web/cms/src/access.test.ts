@@ -31,7 +31,15 @@ describe("reading posts", () => {
     readPosts(collection)({ req: { user } } as unknown as AccessArgs);
 
   it("lets staff read every post", () => {
-    expect(read("stories", { id: 1 })).toBe(true);
+    expect(
+      read("stories", { id: 1, permissionKeys: ["cms.article.create"] })
+    ).toBe(true);
+  });
+  it("gives a signed-in account without weather keys only what is public", () => {
+    vi.useFakeTimers({ now: new Date("2026-12-01T12:00:00.000Z") });
+    expect(
+      read("stories", { id: 2, permissionKeys: ["cms.signal.write"] })
+    ).toEqual(publicWhere("stories", new Date()));
   });
   it("holds a signed-out request to the feed's rule, at the time it asks", () => {
     vi.useFakeTimers({ now: new Date("2026-12-01T12:00:00.000Z") });

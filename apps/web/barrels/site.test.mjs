@@ -3131,15 +3131,31 @@ test("the Weather tile shows the GMS forecast, attributed and linked", () => {
 // `back` holds the answers after the visitor comes back with the Back button,
 // and `late` what the slow first read answers after that.
 let forecastRuns = 0;
-const forecastPage = async ({ back, late, ...first }) => {
+const forecastPage = async ({ back, late, steps, ...first }) => {
   let answers = first;
   const waiting = [];
   const listeners = {};
+  const intervals = new Map();
+  let visible = true;
+  let reads = 0;
   const part = () => ({
     hidden: true,
     dataset: {},
     children: [],
-    textContent: "",
+    get textContent() {
+      return (
+        this.text ??
+        this.children
+          .map((child) =>
+            typeof child === "string" ? child : child.textContent
+          )
+          .join(" ")
+      );
+    },
+    set textContent(text) {
+      this.text = text;
+      this.writes += 1;
+    },
     writes: 0,
     append(...children) {
       this.children.push(...children);
@@ -3180,6 +3196,12 @@ const forecastPage = async ({ back, late, ...first }) => {
   const stand = {
     document: {
       querySelector: (name) => page[name],
+      get visibilityState() {
+        return visible ? "visible" : "hidden";
+      },
+      addEventListener: (name, listener) => {
+        listeners[name] = listener;
+      },
       createElement: part,
       createElementNS: part,
     },
@@ -3187,13 +3209,35 @@ const forecastPage = async ({ back, late, ...first }) => {
     addEventListener: (name, listener) => {
       listeners[name] = listener;
     },
-    fetch: (url) => {
+    setInterval: (callback, delay) => {
+      intervals.set(callback, delay);
+      return callback;
+    },
+    clearInterval: (callback) => intervals.delete(callback),
+    fetch: (url, options) => {
+      if (options?.method === "HEAD") {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => answers.clock ?? null },
+        });
+      }
       const feed = String(url).includes("latest-active")
         ? "alerts"
         : "forecast";
+      if (feed === "alerts") reads += 1;
       const answer = (body) =>
         body
-          ? Promise.resolve({ ok: true, json: () => Promise.resolve(body) })
+          ? Promise.resolve({
+              ok: true,
+              json: () =>
+                Promise.resolve(
+                  feed === "alerts" &&
+                    body.data &&
+                    !Object.hasOwn(body, "count")
+                    ? { count: body.data.length, ...body }
+                    : body
+                ),
+            })
           : Promise.reject(new TypeError("no connection"));
       if (answers[feed] !== "slow") return answer(answers[feed]);
       return new Promise((resolve) => {
@@ -3207,23 +3251,39 @@ const forecastPage = async ({ back, late, ...first }) => {
   ]);
   for (const [name, value] of Object.entries(stand))
     Object.defineProperty(globalThis, name, { configurable: true, value });
+  const snapshots = [];
   try {
     forecastRuns += 1;
     await import(`./dist/forecast.mjs?run=${forecastRuns}`);
-    // The script loads by itself; its answers here are already settled.
+    // Allow immediate mock answers to settle without advancing the fake timer.
     const settled = () =>
       new Promise((resolve) => {
-        setTimeout(resolve, 20);
+        setImmediate(resolve);
       });
+    const visibility = (next) => {
+      visible = next;
+      listeners.visibilitychange?.();
+    };
     await settled();
-    listeners.pageshow({ persisted: false });
+    listeners.pageshow?.({ persisted: false });
     if (back) {
       answers = back;
-      listeners.pageshow({ persisted: true });
+      listeners.pagehide?.({ persisted: true });
+      listeners.pageshow?.({ persisted: true });
       await settled();
     }
+    for (const step of steps ?? []) {
+      if (step.answers) answers = step.answers;
+      if (step.event === "hidden") visibility(false);
+      if (step.event === "visible") visibility(true);
+      if (step.event === "pagehide") listeners.pagehide?.({ persisted: true });
+      if (step.event === "pageshow") listeners.pageshow?.({ persisted: true });
+      if (step.event === "tick") for (const tick of intervals.keys()) tick();
+      await settled();
+      snapshots.push(snapshot());
+    }
     if (late) {
-      for (const arrive of waiting) arrive();
+      for (const arrive of waiting.splice(0)) arrive();
       await settled();
     }
   } finally {
@@ -3231,19 +3291,32 @@ const forecastPage = async ({ back, late, ...first }) => {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);
       else delete globalThis[name];
   }
-  return {
-    card,
-    headlines: cardParts["[data-forecast-alerts]"].children.map(
-      (item) => item.children[1]?.textContent ?? item.textContent
-    ),
-    title: cardParts["[data-forecast-alerts-title]"].textContent,
-    note: cardParts["[data-forecast-alerts-note]"].textContent,
-    announcement: page["[data-forecast-alerts-announcement]"].textContent,
-    listWrites: cardParts["[data-forecast-alerts]"].writes,
-    line: tileParts["[data-forecast-line]"].textContent,
-    status: tileParts["[data-forecast-alerts-status]"].textContent,
-    unavailable: tile.dataset.forecast === "unavailable",
-  };
+  return { ...snapshot(), snapshots };
+
+  function snapshot() {
+    return {
+      card,
+      headlines: cardParts["[data-forecast-alerts]"].children.map(
+        (item) =>
+          item.children[0]?.children[1]?.textContent ??
+          item.children[1]?.textContent ??
+          item.textContent
+      ),
+      title: cardParts["[data-forecast-alerts-title]"].textContent,
+      note: cardParts["[data-forecast-alerts-note]"].textContent,
+      announcement: page["[data-forecast-alerts-announcement]"].textContent,
+      reads,
+      interval: [...intervals.values()],
+      announcementWrites: page["[data-forecast-alerts-announcement]"].writes,
+      renderedList: cardParts["[data-forecast-alerts]"].children
+        .map((item) => item.textContent)
+        .join(" "),
+      listWrites: cardParts["[data-forecast-alerts]"].writes,
+      line: tileParts["[data-forecast-line]"].textContent,
+      status: tileParts["[data-forecast-alerts-status]"].textContent,
+      unavailable: tile.dataset.forecast === "unavailable",
+    };
+  }
 };
 const FORECAST_BODY = {
   as_of: "2026-12-27T10:00:00Z",
@@ -3370,4 +3443,122 @@ test("an older answer that arrives last never replaces a newer one", async () =>
     late: { forecast: FORECAST_BODY, alerts: storm },
   });
   assert.deepEqual(alone.headlines, ["Storm warning"]);
+});
+
+const PAGE_CLOCK = "Fri, 01 Jan 2027 13:15:00 GMT";
+const warningAnswer = (...data) => ({
+  forecast: FORECAST_BODY,
+  alerts: { data, count: data.length },
+  clock: PAGE_CLOCK,
+});
+const liveAlert = (identifier, severity) => ({
+  identifier,
+  status: "Actual",
+  msg_type: "Alert",
+  info: [{ severity, headline: identifier, effective: "2027-01-01T10:00:00Z" }],
+});
+
+test("visible ticks and returns read once, moving from quiet to new, raised, updated and ended", async () => {
+  const initial = warningAnswer();
+  const first = warningAnswer(liveAlert("Surf", "Moderate"));
+  const raised = warningAnswer(liveAlert("Surf", "Severe"));
+  const update = warningAnswer({
+    ...liveAlert("Surge", "Extreme"),
+    msg_type: "Update",
+  });
+  const {
+    snapshots: [one, same, hidden, idle, away, back, shown, updated, ended],
+  } = await forecastPage({
+    ...initial,
+    steps: [
+      { event: "tick", answers: first },
+      { event: "tick" },
+      { event: "hidden" },
+      { event: "tick", answers: raised },
+      { event: "pagehide" },
+      { event: "visible" },
+      { event: "pageshow" },
+      { event: "tick", answers: update },
+      { event: "tick", answers: initial },
+    ],
+  });
+  assert.deepEqual(one.interval, [300_000]);
+  assert.equal(one.announcement, same.announcement);
+  assert.equal(one.listWrites, same.listWrites);
+  assert.equal(one.announcementWrites, same.announcementWrites);
+  assert.deepEqual(hidden.interval, []);
+  assert.equal(idle.reads, same.reads);
+  assert.equal(away.reads, idle.reads);
+  assert.equal(back.reads, idle.reads + 1);
+  assert.equal(shown.reads, back.reads);
+  assert.equal(back.announcementWrites, one.announcementWrites + 1);
+  assert.ok(one.announcement.includes("Yellow · Be aware"));
+  assert.ok(back.announcement.includes("Orange · Be prepared"));
+  assert.ok(updated.announcement.includes("Red · Take action now"));
+  assert.deepEqual(updated.headlines, ["Surge"]);
+  assert.equal(ended.status, "No active warnings from GMS.");
+});
+
+test("a successful site clock separates current and coming parts and reads their start aloud", async () => {
+  const current = liveAlert("Yellow water", "Moderate");
+  current.info.push({
+    severity: "Extreme",
+    headline: "Red water",
+    effective: "2027-01-01T16:00:00Z",
+  });
+  const page = await forecastPage(warningAnswer(current));
+  assert.deepEqual(page.headlines, ["Yellow water"]);
+  assert.ok(page.renderedList.includes("Red water"));
+  assert.ok(
+    page.announcement.includes("Starts 1 Jan 2027, 12:00 Grenada time")
+  );
+  const withoutClock = await forecastPage({
+    ...warningAnswer(current),
+    clock: null,
+  });
+  assert.deepEqual(withoutClock.headlines, ["Red water"]);
+  assert.ok(!withoutClock.title.includes("in force"));
+});
+
+test("an All Clear for one area keeps warnings in the heading while one is in force", async () => {
+  const ended = liveAlert("Advisory ends for the south", "Severe");
+  ended.info[0].response_types = ["AllClear"];
+  const both = await forecastPage(
+    warningAnswer(ended, liveAlert("Surge", "Extreme"))
+  );
+  assert.equal(both.title, "Weather warnings and updates");
+  assert.deepEqual(both.headlines, ["Surge", "Advisory ends for the south"]);
+  const only = await forecastPage(warningAnswer(ended));
+  assert.equal(only.title, "Weather alerts and updates");
+});
+
+test("partial and failed rereads keep prior alerts and the last good check time", async () => {
+  const first = warningAnswer(liveAlert("Surf", "Moderate"));
+  const partial = warningAnswer(liveAlert("Surge", "Extreme"));
+  partial.alerts.count = 2;
+  const failure = { ...first, alerts: null };
+  const {
+    snapshots: [incomplete, failed, stillFailed, calm, lostCalm],
+  } = await forecastPage({
+    ...first,
+    steps: [
+      { event: "tick", answers: partial },
+      { event: "tick", answers: failure },
+      { event: "tick" },
+      { event: "tick", answers: warningAnswer() },
+      { event: "tick", answers: failure },
+    ],
+  });
+  assert.deepEqual(incomplete.headlines, ["Surge", "Surf"]);
+  assert.ok(incomplete.note.includes("incomplete"));
+  assert.ok(
+    failed.note.includes("Last checked 1 Jan 2027, 09:15 Grenada time")
+  );
+  assert.ok(!failed.title.includes("in force"));
+  assert.deepEqual(stillFailed.headlines, failed.headlines);
+  assert.equal(stillFailed.note, failed.note);
+  assert.equal(stillFailed.announcementWrites, failed.announcementWrites);
+  assert.match(calm.status, NO_WARNINGS);
+  assert.match(lostCalm.title, NOT_CHECKED);
+  assert.equal(lostCalm.status, "Weather warnings could not be checked.");
 });

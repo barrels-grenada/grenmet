@@ -7,7 +7,9 @@ import {
   ALERTS_UNKNOWN_TEXT,
   alertsRoute,
   forecastRoute,
+  formatSiteTime,
   NO_ALERTS_TEXT,
+  OTHER_PARTS_TEXT,
   parseAlerts,
   parseForecast,
   UNAVAILABLE_TEXT,
@@ -34,27 +36,26 @@ async function getJson(url) {
 // the line says what the number is and which day it belongs to.
 function renderDay(tile, day) {
   const high = tile.querySelector("[data-forecast-high]");
-  high.hidden = day.high === null;
-  high.textContent = day.high === null ? "" : `${Math.round(day.high)}°`;
+  setHidden(high, day.high === null);
+  setText(high, day.high === null ? "" : `${Math.round(day.high)}°`);
   const name = day.weekday || day.date;
-  tile.querySelector("[data-forecast-line]").textContent = [
-    day.high === null ? name : `High for ${name}`,
-    day.summary,
-  ]
+  const line = [day.high === null ? name : `High for ${name}`, day.summary]
     .filter(Boolean)
     .join(". ");
+  setText(tile.querySelector("[data-forecast-line]"), line);
 }
 
 function renderForecast(tile, forecast) {
   if (forecast) {
     // Empty, not deleted: load() finds the tile by this attribute.
-    tile.dataset.forecast = "";
+    if (tile.dataset.forecast !== "") tile.dataset.forecast = "";
     renderDay(tile, forecast.days[0]);
     return;
   }
-  tile.dataset.forecast = "unavailable";
-  tile.querySelector("[data-forecast-high]").hidden = true;
-  tile.querySelector("[data-forecast-line]").textContent = UNAVAILABLE_TEXT;
+  if (tile.dataset.forecast !== "unavailable")
+    tile.dataset.forecast = "unavailable";
+  setHidden(tile.querySelector("[data-forecast-high]"), true);
+  setText(tile.querySelector("[data-forecast-line]"), UNAVAILABLE_TEXT);
 }
 
 function warningIcon() {
@@ -72,8 +73,24 @@ function warningIcon() {
   return icon;
 }
 
-function alertItem({ colour, level, headline, issued, validUntil, starts }) {
-  const item = document.createElement("li");
+function partDetails({ issuer, issued, validUntil, starts, startLabel }) {
+  return [
+    issuer,
+    issued && `Issued ${issued}`,
+    starts && `${startLabel} ${starts}`,
+    validUntil && `Valid until ${validUntil}`,
+  ].filter(Boolean);
+}
+
+function spokenPart(part) {
+  const details = [part.level, part.headline, ...partDetails(part)].join(". ");
+  return part.guidance ? `${details}. ${part.guidance}` : `${details}.`;
+}
+
+function alertPart(part) {
+  const { colour, level, headline, guidance } = part;
+  const block = document.createElement("div");
+  block.className = "warning-part";
   const chip = document.createElement("span");
   chip.className = "warning-level";
   chip.dataset.warningColour = colour;
@@ -81,39 +98,58 @@ function alertItem({ colour, level, headline, issued, validUntil, starts }) {
   const title = document.createElement("strong");
   title.textContent = headline;
   const details = document.createElement("small");
-  details.textContent = [
-    "Grenada Meteorological Service",
-    issued && `Issued ${issued}`,
-    starts && `Starts ${starts}`,
-    validUntil && `Valid until ${validUntil}`,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-  item.append(chip, title, details);
+  details.textContent = partDetails(part).join(" · ");
+  block.append(chip, title, details);
+  if (guidance) {
+    const explanation = document.createElement("p");
+    explanation.textContent = guidance;
+    block.append(explanation);
+  }
+  return block;
+}
+
+function alertItem({ parts, hasOtherParts }) {
+  const item = document.createElement("li");
+  item.append(...parts.map(alertPart));
+  if (hasOtherParts) {
+    const note = document.createElement("p");
+    note.textContent = OTHER_PARTS_TEXT;
+    item.append(note);
+  }
   return item;
 }
 
-function alertsHeading(alerts) {
-  if (alerts.some(({ level }) => level === "All clear"))
-    return "Weather alerts and updates";
-  const hasWarning = alerts.some(
+function alertsHeading(parts) {
+  // An All Clear for one area never takes "warnings" out of the heading.
+  const hasWarning = parts.some(
     ({ colour }) => colour !== "green" && colour !== "grey"
   );
-  const hasAlert = alerts.some(
+  if (parts.some(({ guidance }) => guidance))
+    return hasWarning
+      ? "Weather warnings and updates"
+      : "Weather alerts and updates";
+  const hasAlert = parts.some(
     ({ colour }) => colour === "green" || colour === "grey"
   );
   const title = hasWarning ? "Weather warnings" : "Weather alerts";
   const subject = hasWarning && hasAlert ? `${title} and alerts` : title;
-  return alerts.some(({ starts }) => starts) ? subject : `${subject} in force`;
+  return parts.every(({ inEffect }) => inEffect)
+    ? `${subject} in force`
+    : subject;
 }
 
 function setText(element, value) {
   if (element.textContent !== value) element.textContent = value;
 }
 
-let shownAlerts = [];
+function setHidden(element, hidden) {
+  if (element.hidden !== hidden) element.hidden = hidden;
+}
 
-function renderAlerts(card, status, result) {
+let shownAlerts = [];
+let lastChecked = "";
+
+function renderAlerts(card, status, result, now) {
   const previous = shownAlerts;
   if (result) {
     shownAlerts = result.alerts;
@@ -124,7 +160,7 @@ function renderAlerts(card, status, result) {
           !shownAlerts.some((fresh) =>
             old.identifier
               ? old.identifier === fresh.identifier
-              : old.headline === fresh.headline
+              : old.parts[0].headline === fresh.parts[0].headline
           )
       );
       shownAlerts = [...shownAlerts, ...missing].sort(
@@ -132,16 +168,18 @@ function renderAlerts(card, status, result) {
       );
     }
   }
+  const complete = Boolean(result && !result.incomplete);
+  if (complete) lastChecked = formatSiteTime(now);
   const hasAlerts = shownAlerts.length > 0;
-  const quiet = Boolean(result && !hasAlerts);
+  const quiet = complete && !hasAlerts;
   const title = card.querySelector("[data-forecast-alerts-title]");
   const note = card.querySelector("[data-forecast-alerts-note]");
   const list = card.querySelector("[data-forecast-alerts]");
   const announcement = document.querySelector(
     "[data-forecast-alerts-announcement]"
   );
-  let heading = alertsHeading(shownAlerts);
-  if (!result || result.incomplete) {
+  let heading = alertsHeading(shownAlerts.flatMap(({ parts }) => parts));
+  if (!complete) {
     heading = hasAlerts
       ? "Last reported weather alerts"
       : "We could not check for warnings";
@@ -155,16 +193,17 @@ function renderAlerts(card, status, result) {
     message =
       "The newest check was incomplete. Check the Alert hub for the current warnings.";
   }
+  if (message && lastChecked) message += ` Last checked ${lastChecked}.`;
   if (JSON.stringify(previous) !== JSON.stringify(shownAlerts))
     list.replaceChildren(...shownAlerts.map(alertItem));
-  list.hidden = !hasAlerts;
-  note.hidden = !message;
+  setHidden(list, !hasAlerts);
+  setHidden(note, !message);
   setText(note, message);
   if (!quiet) setText(title, heading);
-  card.hidden = quiet;
+  setHidden(card, quiet);
   let tileLine = NO_ALERTS_TEXT;
   if (hasAlerts) tileLine = "See the warnings above.";
-  if (!result || result.incomplete) tileLine = ALERTS_UNKNOWN_TEXT;
+  if (!complete) tileLine = ALERTS_UNKNOWN_TEXT;
   setText(status, tileLine);
   setText(
     announcement,
@@ -173,7 +212,10 @@ function renderAlerts(card, status, result) {
       : [
           `${heading}.`,
           message,
-          ...shownAlerts.map(({ level, headline }) => `${level}. ${headline}.`),
+          ...shownAlerts.flatMap(({ parts, hasOtherParts }) => [
+            ...parts.map(spokenPart),
+            hasOtherParts && OTHER_PARTS_TEXT,
+          ]),
         ]
           .filter(Boolean)
           .join(" ")
@@ -182,8 +224,7 @@ function renderAlerts(card, status, result) {
 
 async function readSiteTime() {
   // The API's Date header is not exposed across origins. Use the static
-  // site's HTTP clock, never the visitor's wall clock. Read it only for alerts
-  // with an expiry or start to interpret.
+  // site's HTTP clock for selection and the time of the last good check.
   try {
     const response = await fetch("/", {
       method: "HEAD",
@@ -196,42 +237,68 @@ async function readSiteTime() {
   }
 }
 
-// Only the newest read may write: an older answer that arrives later could hide
-// a warning.
-let newest = 0;
-
-async function load() {
+async function load(canRender) {
   const tile = document.querySelector("[data-forecast]");
   const card = document.querySelector("[data-forecast-alerts-card]");
   if (!(tile && card)) return;
   const status = tile.querySelector("[data-forecast-alerts-status]");
-  newest += 1;
-  const run = newest;
   // Each shows as soon as it is read: a warning never waits for the forecast.
   await Promise.all([
     getJson(forecastRoute(API_ORIGIN)).then((body) => {
-      if (run === newest) renderForecast(tile, parseForecast(body));
+      if (canRender()) renderForecast(tile, parseForecast(body));
     }),
     getJson(alertsRoute(API_ORIGIN)).then(async (body) => {
-      if (run !== newest) return;
-      const timed =
-        Array.isArray(body?.data) &&
-        body.data.some(
-          (item) =>
-            Array.isArray(item?.info) &&
-            item.info.some(
-              (part) => part?.expires || part?.onset || part?.effective
-            )
-        );
-      const now = timed ? await readSiteTime() : Number.NaN;
-      if (run === newest) renderAlerts(card, status, parseAlerts(body, now));
+      if (!canRender()) return;
+      const now = Array.isArray(body?.data) ? await readSiteTime() : Number.NaN;
+      if (canRender()) renderAlerts(card, status, parseAlerts(body, now), now);
     }),
   ]);
 }
 
-// getJson never rejects, and the static tile already names the official source.
-void load();
-// Back and Forward can bring the page back as it was, with old warnings on it.
-addEventListener("pageshow", (event) => {
-  if (event.persisted) void load();
+// Use the CAP hub's five-minute staleness threshold for this feed.
+const CHECK_EVERY_MS = 5 * 60 * 1000;
+let suspended = true;
+let timer;
+let reading = false;
+let readOnReturn = false;
+
+const canCheck = () => !suspended && document.visibilityState === "visible";
+
+async function check() {
+  if (reading || !canCheck()) return;
+  reading = true;
+  readOnReturn = false;
+  try {
+    // If the page returns mid-read, discard that answer and check once more
+    // after it settles. Leaving the page never aborts the running read.
+    await load(() => canCheck() && !readOnReturn);
+  } finally {
+    reading = false;
+    if (readOnReturn) void check();
+  }
+}
+
+function suspendChecks() {
+  suspended = true;
+  clearInterval(timer);
+}
+
+function resumeChecks() {
+  // A restore can fire both visibilitychange and pageshow. Only the first
+  // visible event after suspension starts a check and an interval.
+  if (!suspended || document.visibilityState !== "visible") return;
+  suspended = false;
+  if (reading) readOnReturn = true;
+  else void check();
+  timer = setInterval(check, CHECK_EVERY_MS);
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") resumeChecks();
+  else suspendChecks();
 });
+addEventListener("pagehide", suspendChecks);
+addEventListener("pageshow", (event) => {
+  if (event.persisted) resumeChecks();
+});
+resumeChecks();

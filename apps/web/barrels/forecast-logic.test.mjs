@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { stripTypeScriptTypes } from "node:module";
 import test from "node:test";
 import {
   severityLevel,
+  WARNING_LEVEL_GUIDANCE,
   WARNING_SEVERITY_RANK,
   warningLevelHeading,
 } from "../../../packages/gms/src/warning-levels.ts";
@@ -101,6 +103,8 @@ test("parseForecast rejects anything that is not a forecast", () => {
   assert.equal(parseForecast(forecast([{ date: 5 }])), null);
 });
 
+const feed = (...data) => ({ count: data.length, data });
+
 const alert = (overrides = {}, info = {}) => ({
   identifier: "gms-1",
   status: "Actual",
@@ -126,14 +130,14 @@ test("parseAlerts lists active Actual alerts and drops tests and cancels", () =>
     ],
   });
   assert.deepEqual(
-    alerts.map((a) => a.headline),
+    alerts.map((a) => a.parts[0].headline),
     ["High surf advisory"]
   );
-  assert.equal(alerts[0].colour, "yellow");
+  assert.equal(alerts[0].parts[0].colour, "yellow");
 });
 
 test("parseAlerts returns an empty list for a quiet day and null for a bad body", () => {
-  assert.deepEqual(parseAlerts({ data: [] }), {
+  assert.deepEqual(parseAlerts(feed()), {
     alerts: [],
     incomplete: false,
   });
@@ -145,7 +149,7 @@ test("parseAlerts falls back to the event when there is no headline", () => {
   const {
     alerts: [result],
   } = parseAlerts({ data: [alert({}, { headline: "" })] });
-  assert.equal(result.headline, "High surf");
+  assert.equal(result.parts[0].headline, "High surf");
 });
 
 test("a warning in force without a title is still a warning", () => {
@@ -157,14 +161,14 @@ test("a warning in force without a title is still a warning", () => {
   ]) {
     const { alerts } = parseAlerts({ data: [nameless] });
     assert.deepEqual(
-      alerts.map(({ headline }) => headline),
+      alerts.map(({ parts }) => parts[0].headline),
       [UNNAMED_ALERT_TEXT]
     );
   }
-  assert.deepEqual(
-    parseAlerts({ data: [alert({ info: [], msg_type: "Cancel" })] }),
-    { alerts: [], incomplete: false }
-  );
+  assert.deepEqual(parseAlerts(feed(alert({ info: [], msg_type: "Cancel" }))), {
+    alerts: [],
+    incomplete: false,
+  });
 });
 
 test("the unavailable text points to GMS and never invents a forecast", () => {
@@ -179,7 +183,7 @@ const capSeverities = [
   ["Unknown", "grey", "Severity not stated"],
 ];
 
-const parseOne = (entry) => parseAlerts({ data: [entry] }).alerts[0];
+const parseOne = (entry) => parseAlerts(feed(entry)).alerts[0].parts[0];
 
 for (const [severity, colour, heading] of capSeverities) {
   test(`CAP ${severity} is shown as ${heading} and agrees with the GMS package`, () => {
@@ -187,7 +191,10 @@ for (const [severity, colour, heading] of capSeverities) {
     assert.equal(item.colour, colour);
     assert.equal(item.level, heading);
     assert.equal(item.level, warningLevelHeading(severityLevel(severity)));
-    assert.equal(item.rank, WARNING_SEVERITY_RANK[severity]);
+    assert.equal(
+      parseAlerts(feed(alert({}, { severity }))).alerts[0].rank,
+      WARNING_SEVERITY_RANK[severity]
+    );
   });
 }
 
@@ -237,8 +244,8 @@ test("missing, misspelt and non-string severities stay grey", () => {
   const { alerts } = parseAlerts({ data });
   assert.equal(alerts.length, data.length);
   for (const item of alerts) {
-    assert.equal(item.colour, "grey");
-    assert.equal(item.level, "Severity not stated");
+    assert.equal(item.parts[0].colour, "grey");
+    assert.equal(item.parts[0].level, "Severity not stated");
   }
 });
 
@@ -249,7 +256,7 @@ test("alerts sort strongest first and preserve feed order among equal levels", (
   );
   const { alerts } = parseAlerts({ data });
   assert.deepEqual(
-    alerts.map(({ headline }) => headline),
+    alerts.map(({ parts }) => parts[0].headline),
     ["4", "2", "5", "3", "1", "0", "6"]
   );
 });
@@ -290,14 +297,14 @@ test("missing, invalid and timezone-less times are omitted", () => {
 
 test("unreadable entries never look like an empty list", () => {
   for (const unreadable of [null, {}, { status: "Actul" }]) {
-    assert.equal(parseAlerts({ data: [unreadable] }), null);
-    const result = parseAlerts({ data: [unreadable, alert()] });
+    assert.equal(parseAlerts(feed(unreadable)), null);
+    const result = parseAlerts(feed(unreadable, alert()));
     assert.equal(result.incomplete, true);
     assert.equal(result.alerts.length, 1);
   }
-  const malformed = parseAlerts({ data: [alert({ msg_type: 2 })] });
+  const malformed = parseAlerts(feed(alert({ msg_type: 2 })));
   assert.equal(malformed.incomplete, true);
-  assert.equal(malformed.alerts[0].level, "Yellow · Be aware");
+  assert.equal(malformed.alerts[0].parts[0].level, "Yellow · Be aware");
 });
 
 const at = (clock) => `2026-10-18T${clock}:00Z`;
@@ -313,8 +320,25 @@ const partsTable = JSON.parse(
   )
 );
 
+// Load the shared package rules in Node. Its bundler resolves the extensionless
+// import, so use the source file URL when exercising it outside that bundler.
+const gmsPartsPath = new URL(
+  "../../../packages/gms/src/warning-parts.ts",
+  import.meta.url
+);
+const sharedParts = await readFile(gmsPartsPath, "utf8");
+const { partInEffect, partToTell, partLevel, otherParts } = await import(
+  `data:text/javascript,${encodeURIComponent(
+    stripTypeScriptTypes(sharedParts).replace(
+      '"./warning-levels"',
+      JSON.stringify(new URL("./warning-levels.ts", gmsPartsPath).href)
+    )
+  )}`
+);
+
 for (const row of partsTable.cases) {
-  test(`partToTell: ${row.name}`, () => {
+  test(`CAP parts: ${row.name}`, () => {
+    const now = new Date(at(row.now));
     const info = row.parts.map((part, sequence) => ({
       headline: part.id,
       severity: part.severity,
@@ -322,17 +346,46 @@ for (const row of partsTable.cases) {
       expires: part.until && at(part.until),
       language: part.language,
       response_types: part.responses,
+      areas: part.areas.map((area_desc) => ({ area_desc })),
       sequence,
     }));
-    const {
-      alerts: [item],
-    } = parseAlerts({ data: [alert({ info })] }, Date.parse(at(row.now)));
-    assert.equal(item.headline, row.toTell);
-    const selected = info.find(({ headline }) => headline === row.toTell);
-    const level = selected.response_types?.includes("AllClear")
-      ? "all-clear"
-      : severityLevel(selected.severity);
-    assert.equal(item.level, warningLevelHeading(level));
+    const body = feed(alert({ info }));
+    const inEffect = partInEffect(info, now);
+    const later = partToTell(
+      info.filter(
+        (part) =>
+          Date.parse(part.effective) > now && !(Date.parse(part.expires) <= now)
+      ),
+      now
+    );
+    const told = partToTell(info, now);
+    assert.equal(inEffect?.headline ?? null, row.inEffect);
+    assert.equal(told.headline, row.toTell);
+    const unknownClock = parseAlerts(body).alerts[0];
+    assert.deepEqual(
+      unknownClock.parts.map(({ headline }) => headline),
+      [partToTell(info, new Date(Number.NaN)).headline]
+    );
+    assert.equal(
+      unknownClock.parts[0].level,
+      warningLevelHeading(partLevel(partToTell(info, new Date(Number.NaN))))
+    );
+
+    const selected = [inEffect, later].filter(Boolean);
+    if (selected.length === 0) selected.push(told);
+    const [item] = parseAlerts(body, now.getTime()).alerts;
+    assert.deepEqual(
+      item.parts.map(({ headline }) => headline),
+      selected.map(({ headline }) => headline)
+    );
+    assert.deepEqual(
+      item.parts.map(({ level }) => level),
+      selected.map((part) => warningLevelHeading(partLevel(part)))
+    );
+    const other = otherParts(info, selected[0], now).some(
+      (part) => !selected.includes(part)
+    );
+    assert.equal(item.hasOtherParts, other);
   });
 }
 
@@ -345,9 +398,15 @@ test("at the minute of expiry, an ended red block gives way to yellow", () => {
       ],
     }),
   ];
-  assert.equal(parseAlerts({ data }, feedTime - 1).alerts[0].headline, "Red");
-  assert.equal(parseAlerts({ data }, feedTime).alerts[0].headline, "Yellow");
-  assert.equal(parseAlerts({ data }).alerts[0].headline, "Red");
+  assert.equal(
+    parseAlerts({ data }, feedTime - 1).alerts[0].parts[0].headline,
+    "Red"
+  );
+  assert.equal(
+    parseAlerts({ data }, feedTime).alerts[0].parts[0].headline,
+    "Yellow"
+  );
+  assert.equal(parseAlerts({ data }).alerts[0].parts[0].headline, "Red");
 });
 
 test("an All Clear follows grey and uses the package's All clear words and the green pair", () => {
@@ -356,9 +415,13 @@ test("an All Clear follows grey and uses the package's All clear words and the g
     alert({}, { severity: "Unknown" }),
   ];
   const { alerts } = parseAlerts({ data }, feedTime);
-  assert.equal(alerts[0].colour, "grey");
-  assert.equal(alerts[1].colour, "green");
-  assert.equal(alerts[1].level, warningLevelHeading("all-clear"));
+  assert.equal(alerts[0].parts[0].colour, "grey");
+  assert.equal(alerts[1].parts[0].colour, "green");
+  assert.equal(alerts[1].parts[0].level, warningLevelHeading("all-clear"));
+  assert.equal(
+    alerts[1].parts[0].guidance,
+    WARNING_LEVEL_GUIDANCE["all-clear"]
+  );
 });
 
 test("unreadable part fields keep the warning and a readable onset or effective time", () => {
@@ -378,11 +441,63 @@ test("unreadable part fields keep the warning and a readable onset or effective 
   ];
   const data = [alert({ info })];
   assert.equal(
-    parseAlerts({ data }, feedTime).alerts[0].starts,
+    parseAlerts(feed(...data), feedTime).alerts[0].parts[1].starts,
     "18 Oct 2026, 14:00 Grenada time"
   );
   info[1].onset = [];
-  const [item] = parseAlerts({ data }, feedTime).alerts;
+  const item = parseAlerts(feed(...data), feedTime).alerts[0].parts[1];
   assert.equal(item.headline, "Surge");
   assert.equal(item.starts, "18 Oct 2026, 12:00 Grenada time");
+});
+
+test("the public feed requires count and never silently confirms a truncated list", () => {
+  assert.equal(parseAlerts({ data: [], count: 2 }), null);
+  assert.equal(parseAlerts({ data: [] }).incomplete, true);
+  assert.equal(parseAlerts({ data: [null], count: 0 }).incomplete, true);
+  for (const count of [undefined, -1, 0, 2, "1"]) {
+    const { alerts, incomplete } = parseAlerts({ count, data: [alert()] });
+    assert.equal(incomplete, true);
+    assert.equal(alerts.length, 1);
+  }
+});
+
+test("current and coming parts keep their own issuer and later start, and rank as one warning", () => {
+  const info = [
+    {
+      severity: "Moderate",
+      headline: "Yellow",
+      sender_name: "<Official>",
+      onset: at("11:00"),
+      effective: at("12:00"),
+    },
+    {
+      severity: "Extreme",
+      headline: "Red",
+      sender_name: {},
+      onset: at("16:00"),
+      effective: at("15:00"),
+    },
+  ];
+  const { alerts } = parseAlerts(
+    feed(alert({}, { severity: "Severe" }), alert({ info })),
+    feedTime
+  );
+  const [warning] = alerts;
+  assert.deepEqual(
+    warning.parts.map(({ headline, issuer, starts }) => [
+      headline,
+      issuer,
+      starts,
+    ]),
+    [
+      ["Yellow", "<Official>", "18 Oct 2026, 08:00 Grenada time"],
+      [
+        "Red",
+        "Grenada Meteorological Service",
+        "18 Oct 2026, 12:00 Grenada time",
+      ],
+    ]
+  );
+  assert.equal(warning.rank, WARNING_SEVERITY_RANK.Extreme);
+  assert.equal(warning.hasOtherParts, false);
 });

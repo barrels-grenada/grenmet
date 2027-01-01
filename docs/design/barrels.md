@@ -67,13 +67,16 @@ order:
   at least 4.5:1. Results show
   under the field while typing, from every tile and every coming-soon app.
 - **Weather warning status:** above the apps in a rounded, neutral ink frame
-  with a link to the Alert hub. CAP block selection follows the GMS
-  `partToTell` rule: keep blocks that have yet to expire when possible, then
-  prefer a warning over All Clear, English, severity and sequence. Use the
-  site's HTTP clock to read the times. Each item credits GMS and shows
-  readable issue, upcoming start and expiry times in Grenada time. The
-  strongest alerts come first and All Clear comes last in the green pair.
-  Level chips keep their words and borders in print and forced colours.
+  with a link to the Alert hub. Use the site's HTTP clock to show the GMS
+  `partInEffect` block first and the strongest upcoming block next in the
+  same item. Leave out translations of a shown block and point to the Alert
+  hub for additional parts. If the clock is unavailable, use `partToTell` and
+  leave “in force” out of the heading. Each block credits its issuer and shows
+  readable issue, start and expiry times in Grenada time. The start is the
+  later of CAP onset and effective. Sort items by the strongest level they
+  show. Area-specific All Clear uses the green pair and ranks after every
+  other level. Level chips keep their words and borders in print and forced
+  colours.
 - **Bands:** grouped by what a visitor wants to do: "Weather and news" (yellow),
   "Everyday life" (coral), "Travel" (blue) and "For your business" (light blue).
   Staff and internal apps are never tiles. One is open at a time and the first starts open. A band is
@@ -116,9 +119,12 @@ its day named, and says when there are no active warnings
 Service is in the page without scripts, and the tile opens the GMS site, which
 has all the days. If the forecast is unavailable the tile says so. The tile
 points to the Alert hub while the check is pending or scripts are off.
-The card opens for alerts or a failed check. A failed reread keeps the last
-alerts visible with a message about the failure. Only a complete check with
-no active alerts confirms the absence of active warnings in the Weather tile.
+The card opens for alerts or a failed check. It checks again when the page
+returns and every five minutes while visible, matching the CAP hub's
+staleness threshold for the feed. A failed reread labels the last alerts with
+the failure and the time of the last good check when available. Only a
+complete check with no active alerts confirms the absence of active warnings
+in the Weather tile.
 
 **Motion ([ADR-0087](../adr/0087-app-design-families-and-brand-architecture.md)).**
 Motion only answers the visitor: a band opens, a tile gives under the finger, a

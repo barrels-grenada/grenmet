@@ -61,6 +61,13 @@ export const incidentsListIncidentsQueryReportOverdueSchema = z
   .optional();
 
 /**
+ * Airport Or Unspecified
+ */
+export const incidentsListIncidentsQueryAirportOrUnspecifiedSchema = z
+  .union([z.string().regex(/^[A-Z]{4}$/), z.null().nullable()])
+  .optional();
+
+/**
  * Page
  * Page number (1-indexed)
  */
@@ -145,6 +152,7 @@ export const incidentsListIncidentsQuerySchema = z.object({
   kind: incidentsListIncidentsQueryKindSchema,
   severity: incidentsListIncidentsQuerySeveritySchema,
   report_overdue: incidentsListIncidentsQueryReportOverdueSchema,
+  airport_or_unspecified: incidentsListIncidentsQueryAirportOrUnspecifiedSchema,
   page: incidentsListIncidentsQueryPageSchema,
   size: incidentsListIncidentsQuerySizeSchema,
 });

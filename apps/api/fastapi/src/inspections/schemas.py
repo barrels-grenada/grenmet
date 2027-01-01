@@ -364,7 +364,9 @@ class AnswerPublic(BaseModel):
     longitude: float | None
     raise_now: bool
     known_finding_id: str | None
-    answered_by: uuid.UUID
+    answered_by: uuid.UUID = Field(
+        description="All zeroes when the caller may not read the words of the answer."
+    )
     answered_by_name: str | None = None
     client_time: UtcDateTime
     received_at: UtcDateTime

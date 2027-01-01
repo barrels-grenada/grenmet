@@ -126,8 +126,8 @@ async def _end_work(
     ):
         duty.ended_at = now
         duty.ended_by = org.user.id
-    for walk in await session.scalars(
-        select(Round)
+    for walk, unchecked in await session.execute(
+        select(Round, Round.has_unchecked_points())
         .where(
             Round.organisation_id == org.organisation_id,
             Round.officer_id == user_id,
@@ -139,7 +139,9 @@ async def _end_work(
     ):
         walk.finished_at = now
         walk.finished_by = org.user.id
-        walk.stopped_reason = "This person no longer works at this airport."
+        walk.stopped_reason = (
+            "This person no longer works at this airport." if unchecked else None
+        )
     await session.flush()
 
 

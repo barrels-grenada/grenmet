@@ -114886,7 +114886,7 @@
           "incidents"
         ],
         "summary": "List incidents",
-        "description": "Newest first. `q` searches the title and reference. `exercise` filters training exercises in or out. `kind` and `severity` filter by the report's classification. `report_overdue=true` lists drafts past their 48-hour due time at the safety office (never an exercise).",
+        "description": "Newest first. `q` searches the title and reference. `exercise` filters training exercises in or out. `kind` and `severity` filter by the report's classification. `report_overdue=true` lists drafts past their 48-hour due time at the safety office (never an exercise). `airport_or_unspecified` lists incidents at that airport or with no airport recorded.",
         "operationId": "incidentsListIncidents",
         "security": [
           {
@@ -115006,6 +115006,23 @@
                 }
               ],
               "title": "Report Overdue"
+            }
+          },
+          {
+            "name": "airport_or_unspecified",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Z]{4}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Airport Or Unspecified"
             }
           },
           {
@@ -130448,7 +130465,7 @@
           "guarding"
         ],
         "summary": "Link a report to an airport incident",
-        "description": "A new link needs an open incident the caller can read. Closing the incident leaves the link in place. Readers of incidents do not see the security report.",
+        "description": "A new link needs an open incident the caller can read, at the same airport or with no airport recorded. Closing the incident leaves the link in place. Readers of incidents do not see the security report.",
         "operationId": "guardingLinkReport",
         "security": [
           {
@@ -152369,7 +152386,7 @@
           "requests"
         ],
         "summary": "Write an internal note",
-        "description": "Staff only; it is never mailed to the sender.",
+        "description": "Staff only; it is never mailed to the sender. The same note and request with the same Idempotency-Key write once within 24 hours. A keyed form can send opened_at, up to two minutes ahead, and expires after 24 hours.",
         "operationId": "requestsCreateRequestNote",
         "security": [
           {
@@ -152405,6 +152422,25 @@
               "title": "X-Barrels-Organisation"
             },
             "description": "Id of the organisation the request acts for. The caller must be an active member."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -153299,7 +153335,7 @@
           "requests"
         ],
         "summary": "Record a found item",
-        "description": "Answers the reference to write on the item's label. With an `Idempotency-Key` the same form sent twice records one item.",
+        "description": "Answers the reference to write on the item's label. With an `Idempotency-Key` the same form sent twice within 24 hours records one item. A keyed form can send opened_at, up to two minutes ahead, and expires after 24 hours.",
         "operationId": "requestsCreateFoundItem",
         "security": [
           {
@@ -159713,7 +159749,8 @@
           "answered_by": {
             "type": "string",
             "format": "uuid",
-            "title": "Answered By"
+            "title": "Answered By",
+            "description": "All zeroes when the caller may not read the words of the answer."
           },
           "answered_by_name": {
             "anyOf": [
@@ -190469,6 +190506,19 @@
       },
       "FoundItemCreate": {
         "properties": {
+          "opened_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opened At",
+            "description": "When the keyed form opened, valid for 24 hours."
+          },
           "category": {
             "$ref": "#/components/schemas/PropertyCategory"
           },
@@ -192159,6 +192209,10 @@
             "type": "string",
             "title": "Name"
           },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived"
+          },
           "officers": {
             "items": {
               "$ref": "#/components/schemas/GuardBoardOfficer"
@@ -192182,6 +192236,7 @@
         "required": [
           "id",
           "name",
+          "archived",
           "officers",
           "note"
         ],
@@ -193901,7 +193956,7 @@
             },
             "type": "array",
             "title": "Airports",
-            "description": "The caller's airports that have a post or a patrol, or where a shift, a duty or a round still runs."
+            "description": "The caller's airports with an active post or patrol, work still running, a recent duty note, or an unaccepted handover."
           },
           "airport": {
             "anyOf": [
@@ -232706,6 +232761,19 @@
       },
       "RequestNoteCreate": {
         "properties": {
+          "opened_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opened At",
+            "description": "When the keyed form opened, valid for 24 hours."
+          },
           "text": {
             "type": "string",
             "maxLength": 1000,

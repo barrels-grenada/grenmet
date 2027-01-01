@@ -9,7 +9,7 @@ import type { GuardShiftPublic } from "./GuardShiftPublic.js";
 
 export type GuardingBoard = {
   /**
-   * @description The caller's airports that have a post or a patrol, or where a shift, a duty or a round still runs.
+   * @description The caller's airports with an active post or patrol, work still running, a recent duty note, or an unaccepted handover.
    */
   airports: string[];
   /**

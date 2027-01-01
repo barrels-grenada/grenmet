@@ -111,6 +111,14 @@ export default async function LogPage({
         >
           Shift handover
         </a>
+        {result.kind === "ok" && result.logId ? (
+          <a
+            className={`hover:bg-muted ${COMPACT_LINK}`}
+            href={`${base}/log/following?log=${encodeURIComponent(result.logId)}`}
+          >
+            What I hear about
+          </a>
+        ) : null}
         {mayChange ? (
           <a
             className={`hover:bg-muted ${COMPACT_LINK}`}

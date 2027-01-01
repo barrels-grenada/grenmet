@@ -19,9 +19,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.config import auth_settings
 from src.auth.models import RoleAssignmentScope, User
 from src.database import async_session_factory
-from src.hr.models import Organisation
+from src.hr.models import EmploymentRecord, Organisation
 from src.hr.payroll import access, statutory
-from src.hr.payroll.models import SocialInsuranceScheme, TaxBand, TaxTable
+from src.hr.payroll.models import (
+    EmployeeDeduction,
+    SocialInsuranceScheme,
+    TaxBand,
+    TaxTable,
+)
+from src.utils.datetime import utc_now
 from tests.factories import assign_role, make_role_with_permission, make_user
 from tests.hr.payroll_setup import (
     API,
@@ -111,6 +117,12 @@ async def _fortnight_with_pay(
     ops, _, accounts = await departments(db)
     await approval_setup(db, accounts.id)
     employee = await employee_in(db, ops)
+    employment = await db.scalar(
+        select(EmploymentRecord).where(EmploymentRecord.user_id == employee.id)
+    )
+    assert employment is not None
+    employment.start_date = FORTNIGHT
+    await db.commit()
     preparer = await make_user(db, superuser=True)
     headers = await headers_for(db, preparer, mfa=True)
     calendar = await client.post(
@@ -215,6 +227,14 @@ async def test_fortnightly_deductions_net_and_provisional_figures(
     assert summary["label"] == "Provisional figures"
     assert summary["blocking_tables"] == ["NIS", "PAYE"]  # PAYE is provisional too
 
+    # An imported enrolment may have dates but still lack a signed reference.
+    unsigned = await db_async.scalar(
+        select(EmployeeDeduction).where(EmployeeDeduction.user_id == employee.id)
+    )
+    assert unsigned is not None
+    unsigned.authorised_at = unsigned.employee_confirmed_at = utc_now()
+    await db_async.commit()
+
     # The signed form is recorded, but nothing is taken until the employee confirms.
     created = await async_client.post(
         f"{API}/employee-deductions",
@@ -241,7 +261,10 @@ async def test_fortnightly_deductions_net_and_provisional_figures(
         f"{API}/me/deductions/{created.json()['id']}/confirmation", headers=own
     )
     assert confirmed.status_code == 200, confirmed.text
-    await async_client.post(f"{API}/periods/{period_id}/computation", headers=headers)
+    computed = await async_client.post(
+        f"{API}/periods/{period_id}/computation", headers=headers
+    )
+    assert computed.status_code == 200, computed.text
     pension = next(
         d
         for d in (await _summary(async_client, headers, period_id))["employees"][0][

@@ -85,16 +85,26 @@ payslips for it, and a reconciliation trail.
   preparer's first computation, including one that leaves the lines as they are.
 - **Calendar moves.** Computation checks approved pay lines on every calendar.
   Each salary line records the days it covers. Older salary lines use their
-  saved first day and fraction. Finish any open or submitted pay and resolve
-  known gaps before moving someone, including through a change of default
-  calendar. Submission and approval check for other periods with the same salary
-  days or shifts. If one is awaiting review, finish that review first. Days
-  and shifts in returned periods are eligible again. A late correction that
-  belongs to another calendar is flagged for review.
+  saved first day and fraction. Finish outstanding pay and resolve known gaps
+  before moving someone, including through a change of default calendar. The
+  move check skips upcoming periods opened in advance with no computation or
+  lines. Attendance adjustments use the person's current calendar assignment.
+  A shift already paid there can be corrected there even if its date falls in
+  another calendar's period. A shift recorded in any locked period on another
+  calendar counts as settled, including a late replacement. Submission and
+  approval check for the same salary days or shifts in other periods. If
+  one is awaiting review, finish that review first. Days and shifts in returned
+  periods are eligible again. A late correction that belongs to another calendar
+  is flagged for review.
 - **Pay warnings.** The preparer sees the names and dates for salary before
   starting work or after leaving, unpaid leave, and uncovered salary days or
-  approved shifts. Submission requires acknowledgement of the current warnings.
-  Warnings keep the calculated figures intact.
+  approved shifts. Missing salary days include the gap from basic pay or hire,
+  whichever is later, to the first salary line, but never a day before the
+  organisation's first pay period. A revised approved shift is
+  flagged when its current quantities differ from the quantities recorded for
+  that shift. Submission requires acknowledgement of the current warnings.
+  The audit entry stores the warning count and version. Warnings keep the
+  calculated figures intact.
 - **Two people.** Submitting starts a `PAYROLL_RUN` workflow on the calendar's
   approving department with self-approval off. The generic workflow action and
   instance-create endpoints refuse `pay_period`; approve and return go through
@@ -103,6 +113,9 @@ payslips for it, and a reconciliation trail.
   can name the submitted workflow instance the reviewer saw (`workflow_instance_id`);
   another one is refused. The HR screens always send it. Anyone who computed
   the period or added or removed a line is excluded from reviewing it.
+  When the API reports a review conflict for the caller
+  (`PayPeriodDetail.review_blocked_by_caller`), both HR screens tell them
+  someone else must approve.
 - **Access.** `hr.payroll.read.department`, `.prepare`, `.approve`, `.export` are
   granted to no default role. Reading is department-scoped (ALL or DEPARTMENT
   assignments; SELF grants nothing); prepare, approve and export need ALL scope.
@@ -146,9 +159,14 @@ payslips for it, and a reconciliation trail.
   (`real_step_up`). Passkey-only staff cannot step up in `hr` yet. `hr.payroll.rates.manage` writes
   need MFA; nobody sets their own basic pay.
 - Hourly-paid staff on a calendar longer than fortnightly need an override
-  reason, including when a profile uses the default calendar. To make a
-  monthly calendar the default, first assign hourly-paid staff to their own
-  calendars.
+  reason, including when a profile uses the default calendar. When a preparer
+  without amounts access leaves the reason empty, the stored reason counts if
+  the employee stays on the same calendar, including when switching to the
+  default assignment for that calendar. A move to another monthly calendar
+  requires a reason in the request. To make a monthly calendar the default,
+  first assign hourly-paid staff to their own calendars. The GMS Admin pay
+  profile shows the override reason field when the selected calendar or the
+  default it inherits is monthly.
 
 ### Deductions (slice 3, `deductions.py`, `statutory.py`)
 - Generic dated tables per organisation: `tax_table` + `tax_band` (ANNUALISED:
@@ -161,8 +179,9 @@ payslips for it, and a reconciliation trail.
 - Deduction lines are computed with the period while OPEN and locked by the
   same trigger as pay lines. Each line is identified by person, category and
   code. Enrolments for the same person and deduction need separate date ranges.
-  A personal amount is accepted for a fixed deduction. Tables are immutable
-  apart from their rule state.
+  An enrolment missing its required signed reference can overlap a new signed
+  enrolment and is excluded from computation. A personal amount is accepted for
+  a fixed deduction. Tables are immutable apart from their rule state.
 - Before submission, everyone with priced pay must have both income tax and
   social insurance calculated. Quantity-only periods can still be submitted,
   approved and exported as hours.

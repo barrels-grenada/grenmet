@@ -280,11 +280,12 @@ function ActionBar({
           Return to preparer
         </Button>
       )}
-      {detail.prepared_by_caller && detail.period.status === "IN_REVIEW" && (
-        <p className="text-muted-foreground text-sm">
-          You prepared this period, so someone else must approve it.
-        </p>
-      )}
+      {(detail.review_blocked_by_caller || detail.prepared_by_caller) &&
+        detail.period.status === "IN_REVIEW" && (
+          <p className="text-muted-foreground text-sm">
+            Someone else must approve this period.
+          </p>
+        )}
     </div>
   );
 }

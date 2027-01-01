@@ -556,8 +556,7 @@ async def test_override_reason_is_withheld_from_readers_without_amounts(
     assert limited_row["calendar_override_reason"] is None
     assert limited_row["calendar_id"] == calendar_id
 
-    # A preparer without amounts re-saves the profile without a reason: the
-    # stored reason is kept, and their response does not show it.
+    # A preparer without amounts switches to inheriting the same calendar.
     preparer = await payroll_user(db_async, "hr.payroll.prepare", department_id=ops.id)
     resaved = await async_client.put(
         f"{API}/profiles/{employee.id}",
@@ -565,6 +564,7 @@ async def test_override_reason_is_withheld_from_readers_without_amounts(
         json={"organisation_id": "gaa", "calendar_id": None},
     )
     assert resaved.status_code == 200, resaved.text
+    assert resaved.json()["calendar_id"] is None
     assert resaved.json()["calendar_override_reason"] is None
     after = await async_client.get(f"{API}/profiles?organisation_id=gaa", headers=admin)
     assert row_for(after.json())["calendar_override_reason"] == "Agreed in writing"

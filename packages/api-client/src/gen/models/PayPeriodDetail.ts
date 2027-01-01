@@ -13,6 +13,10 @@ export type PayPeriodDetail = {
   line_count: number;
   allowed_actions: string[];
   prepared_by_caller: boolean;
+  /**
+   * @default false
+   */
+  review_blocked_by_caller?: boolean;
   overtime_bands_available: boolean;
   warnings?: string[];
   warning_version?: string | null;

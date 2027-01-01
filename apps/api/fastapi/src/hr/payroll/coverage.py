@@ -4,6 +4,7 @@ import json
 import uuid
 from collections import defaultdict
 from datetime import date, timedelta
+from decimal import Decimal
 from hashlib import sha256
 
 from sqlalchemy import ColumnElement, func, or_, select
@@ -16,6 +17,7 @@ from src.hr.attendance.models import AttendanceRecord
 from src.hr.leave.models import LeaveRequest, LeaveType
 from src.hr.models import Department, EmploymentRecord, RequestStatus
 from src.hr.roster.models import RosterAssignment
+from src.utils.timezones import local_today
 
 from . import gross
 from .models import (
@@ -91,7 +93,14 @@ async def refuse_move(
             PayPeriod.organisation_id == org,
             PayPeriod.status.in_((PayPeriodStatus.OPEN, PayPeriodStatus.IN_REVIEW)),
             or_(
-                has_line, (PayPeriod.calendar_id == old.id) & or_(has_basic, has_shift)
+                has_line,
+                (PayPeriod.calendar_id == old.id)
+                & or_(
+                    PayPeriod.start_date <= local_today(),
+                    PayPeriod.computed_at.is_not(None),
+                    PayPeriod.status == PayPeriodStatus.IN_REVIEW,
+                )
+                & or_(has_basic, has_shift),
             ),
         )
         .order_by(PayPeriod.start_date)
@@ -247,6 +256,7 @@ async def refuse_conflicting_review(session: AsyncSession, period: PayPeriod) ->
                 continue
         elif (
             earlier.status != PayPeriodStatus.IN_REVIEW
+            and earlier.calendar_id == period.calendar_id
             and line.line_kind != PayLineKind.COMPUTED
         ):
             continue
@@ -268,7 +278,7 @@ def warning_version(warnings: list[str]) -> str | None:
 
 
 async def warnings_for(session: AsyncSession, period: PayPeriod) -> list[str]:
-    from .service import approved_shifts
+    from .service import _computed_items, approved_shifts, shift_quantities
 
     calendar = await session.get(PayCalendar, period.calendar_id)
     assert calendar is not None
@@ -290,6 +300,13 @@ async def warnings_for(session: AsyncSession, period: PayPeriod) -> list[str]:
         current_salary[row.user_id].update(row.salary_days)
     warnings = []
     first_due = {}
+    # Salary before the organisation's first pay period was paid outside this system.
+    first_period = await session.scalar(
+        select(func.min(PayPeriod.start_date)).where(
+            PayPeriod.organisation_id == period.organisation_id
+        )
+    )
+    assert first_period is not None
     for employment, name in people:
         user = employment.user_id
         days = current_salary[user]
@@ -308,7 +325,11 @@ async def warnings_for(session: AsyncSession, period: PayPeriod) -> list[str]:
                     f"{name}: salary includes days {label} ({_dates(dates)})."
                 )
         prior = [day for day in covered[user] if day < period.start_date]
-        first_due[user] = max(prior) + timedelta(days=1) if prior else period.start_date
+        first_due[user] = (
+            max(prior) + timedelta(days=1)
+            if prior
+            else max(employment.start_date or date.min, first_period)
+        )
     due = await _salary_days_due(
         session, period.organisation_id, first_due, period.end_date
     )
@@ -345,6 +366,7 @@ async def warnings_for(session: AsyncSession, period: PayPeriod) -> list[str]:
             )
 
     recorded: dict[uuid.UUID, int] = {}
+    recorded_quantities: dict[uuid.UUID, dict[uuid.UUID, Decimal]] = defaultdict(dict)
     first_paid: dict[uuid.UUID, date] = {}
     history = await session.execute(
         select(PayLine, PayPeriod.start_date, PayPeriod.id)
@@ -357,15 +379,22 @@ async def warnings_for(session: AsyncSession, period: PayPeriod) -> list[str]:
     )
     for line, start, period_id in history:
         if period_id != period.id:
+            if line.source_type == ATTENDANCE_SOURCE and line.work_date is not None:
+                start = min(start, line.work_date)
             first_paid[line.user_id] = min(start, first_paid.get(line.user_id, start))
         if line.source_type == ATTENDANCE_SOURCE and line.source_id is not None:
             recorded[line.source_id] = max(
                 recorded.get(line.source_id, 0), line.source_revision or 0
             )
+            quantities = recorded_quantities[line.source_id]
+            quantities[line.pay_item_id] = (
+                quantities.get(line.pay_item_id, Decimal(0)) + line.quantity
+            )
     first = min(period.start_date, min(first_paid.values(), default=period.start_date))
     shifts = await approved_shifts(
         session, calendar, [(first, period.end_date)], users=set(names)
     )
+    revised = []
     for shift in shifts:
         if shift.work_date < min(
             period.start_date, first_paid.get(shift.user_id, period.start_date)
@@ -378,8 +407,23 @@ async def warnings_for(session: AsyncSession, period: PayPeriod) -> list[str]:
                 f"at {shift.arrived:%H:%M}."
             )
         elif recorded[shift.attendance_id] < shift.revision:
+            revised.append(shift)
+    if revised:
+        items = await _computed_items(session, period.organisation_id, period.end_date)
+        current: dict[uuid.UUID, dict[uuid.UUID, Decimal]] = defaultdict(dict)
+        for (source, item), (_, quantity) in (
+            await shift_quantities(session, period.organisation_id, items, revised)
+        ).items():
+            current[source][item] = quantity
+        for shift in revised:
+            source = shift.attendance_id
+            paid = {
+                item: qty for item, qty in recorded_quantities[source].items() if qty
+            }
+            if current[source] == paid:
+                continue
             warnings.append(
-                f"{name}: check the revised shift on {shift.work_date} "
+                f"{names[shift.user_id]}: check the revised shift on {shift.work_date} "
                 f"at {shift.arrived:%H:%M} against its earlier pay."
             )
     return sorted(set(warnings))

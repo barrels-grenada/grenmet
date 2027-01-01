@@ -36,6 +36,10 @@ export const payPeriodDetailSchema = z.object({
    */
   prepared_by_caller: z.boolean(),
   /**
+   * Review Blocked By Caller
+   */
+  review_blocked_by_caller: z.boolean().optional().default(false),
+  /**
    * Overtime Bands Available
    */
   overtime_bands_available: z.boolean(),

@@ -23,7 +23,7 @@ vi.mock("@/lib/page-account-client", () => ({
 
 const BASE = "http://localhost";
 const PATTERN_0 = /Overtime bands are not computed yet/u;
-const PATTERN_1 = /someone else must approve it/u;
+const PATTERN_1 = "Someone else must approve this period.";
 const CALL_OUT_OPTION = /Call-out/u;
 const API = `${BASE}/api/v1/hr/payroll`;
 const PERIOD_ID = "p1";
@@ -208,18 +208,26 @@ describe("PayPeriodDetail", () => {
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
   });
 
-  it("tells the preparer someone else must approve", async () => {
-    detail = {
-      ...detail,
-      period: period("IN_REVIEW"),
-      allowed_actions: [],
-      prepared_by_caller: true,
-    };
-    renderDetail();
-    expect(await screen.findByText(PATTERN_1)).toBeInTheDocument();
-    expect(screen.getByText("Awaiting approval")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
-  });
+  it.each([true, false])(
+    "explains who approves when the caller worked on the period (submitted it: %s)",
+    async (submitted) => {
+      detail = {
+        ...detail,
+        period: period("IN_REVIEW"),
+        allowed_actions: [],
+        prepared_by_caller: submitted,
+        review_blocked_by_caller: true,
+      };
+      renderDetail();
+      expect(await screen.findByText(PATTERN_1)).toBeInTheDocument();
+      expect(screen.getAllByText("7.00 h").length).toBeGreaterThan(0);
+      expect(screen.getByText("Awaiting approval")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: "Return to preparer" })
+      ).toBeNull();
+    }
+  );
 
   it("shows the two-step verification refusal when approving", async () => {
     approveStatus = 403;

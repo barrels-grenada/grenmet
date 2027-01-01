@@ -291,8 +291,8 @@ async def test_review_decisions_name_the_submission_the_reviewer_saw(
 
 
 @pytest.mark.usefixtures("totp_keys")
-@pytest.mark.parametrize("action", ["compute", "remove"])
-async def test_a_preparer_cannot_approve_after_computing_or_removing_a_line(
+@pytest.mark.parametrize("action", ["compute", "add", "remove"])
+async def test_period_review_needs_someone_who_did_not_work_on_its_lines(
     async_client: httpx.AsyncClient, db_async: AsyncSession, action: str
 ) -> None:
     ops, _, accounts = await departments(db_async)
@@ -316,7 +316,7 @@ async def test_a_preparer_cannot_approve_after_computing_or_removing_a_line(
         call_out = next(item for item in items["data"] if item["code"] == "CALL_OUT")
         line = await async_client.post(
             f"{path}/lines",
-            headers=preparer,
+            headers=helper if action == "add" else preparer,
             json={
                 "user_id": str(employee.id),
                 "pay_item_id": call_out["id"],
@@ -325,12 +325,19 @@ async def test_a_preparer_cannot_approve_after_computing_or_removing_a_line(
             },
         )
         assert line.status_code == 201, line.text
-        removed = await async_client.delete(
-            f"{path}/lines/{line.json()['id']}", headers=helper
-        )
-        assert removed.status_code == 204, removed.text
+        if action == "remove":
+            removed = await async_client.delete(
+                f"{path}/lines/{line.json()['id']}", headers=helper
+            )
+            assert removed.status_code == 204, removed.text
     submitted = await async_client.post(f"{path}/submission", headers=preparer)
     assert submitted.status_code == 200, submitted.text
+    detail = await async_client.get(path, headers=helper)
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["prepared_by_caller"] is False
+    assert detail.json()["review_blocked_by_caller"] is True
+    assert detail.json()["allowed_actions"] == []
+    assert detail.json()["line_count"] == (1 if action == "add" else 0)
     refused = await async_client.post(
         f"{path}/approval",
         headers=helper,
@@ -339,7 +346,9 @@ async def test_a_preparer_cannot_approve_after_computing_or_removing_a_line(
         },
     )
     assert refused.status_code == 403, refused.text
-    assert "worked out or changed lines" in refused.text
+    assert (
+        "prepared or added lines" if action == "add" else "worked out or changed lines"
+    ) in refused.text
 
 
 async def test_recompute_stops_when_manual_bands_would_count_twice(

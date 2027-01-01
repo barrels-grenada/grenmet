@@ -476,7 +476,9 @@ function ProfileRow({
   );
   const [shift, setShift] = useState(shiftChoice(profile.shift_worker));
   const [reference, setReference] = useState(profile.payroll_reference ?? "");
-  const chosen = calendars.find((calendar) => calendar.id === calendarId);
+  const chosen = calendars.find((calendar) =>
+    calendarId ? calendar.id === calendarId : calendar.is_default
+  );
   // Hourly-paid staff on a calendar longer than fortnightly need a reason; the API decides.
   const needsReason =
     chosen !== undefined && chosen.frequency !== "FORTNIGHTLY";
@@ -515,7 +517,7 @@ function ProfileRow({
           onChange={(event) => setCalendarId(event.target.value)}
           value={calendarId}
         >
-          <option value="">No calendar</option>
+          <option value="">Default calendar</option>
           {calendars.map((calendar) => (
             <option key={calendar.id} value={calendar.id}>
               {calendar.name}

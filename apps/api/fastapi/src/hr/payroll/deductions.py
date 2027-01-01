@@ -120,6 +120,10 @@ async def compute(session: AsyncSession, period: PayPeriod) -> int:
                 .where(
                     EmployeeDeduction.organisation_id == org,
                     DeductionType.is_active.is_(True),
+                    or_(
+                        DeductionType.requires_authorisation.is_(False),
+                        EmployeeDeduction.authorisation_reference.is_not(None),
+                    ),
                     _covering(EmployeeDeduction, day),
                     _covering(DeductionType, day),
                 )
@@ -1026,11 +1030,18 @@ async def create_employee_deduction(
         raise AppException("You cannot set up your own deductions", 403)
     if payload.employee_amount_minor is not None and kind.kind != DeductionKind.FIXED:
         raise AppException("An employee amount is only used for a fixed deduction", 400)
+    # An unsigned enrolment is never taken, so it does not stand in a signed one's way.
+    unsigned_may_overlap = (
+        [EmployeeDeduction.authorisation_reference.is_not(None)]
+        if kind.requires_authorisation and payload.authorisation_reference
+        else []
+    )
     overlap = await session.scalar(
         select(EmployeeDeduction.id)
         .where(
             EmployeeDeduction.deduction_type_id == kind.id,
             EmployeeDeduction.user_id == payload.user_id,
+            *unsigned_may_overlap,
             EmployeeDeduction.effective_from <= (payload.effective_to or date.max),
             or_(
                 EmployeeDeduction.effective_to.is_(None),

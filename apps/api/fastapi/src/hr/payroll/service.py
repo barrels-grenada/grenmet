@@ -379,23 +379,27 @@ async def update_profile(
         if calendar is None or calendar.organisation_id != organisation_id:
             raise PayrollValidationError("Pay calendar not found in this organisation")
     if calendar is not None:
-        # Only a reason supplied in this request satisfies the rule; a stored
-        # reason is kept on save but never counts as this change's justification.
-        if (
-            calendar.frequency not in gross.WAGE_PERIOD_OK
-            and await gross.current_basis(session, user_id, local_today())
-            == PayBasis.HOURLY
-            and not payload.calendar_override_reason
-        ):
-            raise PayrollConflictError(
-                "Hourly-paid staff must be paid at least fortnightly; choose a "
-                "fortnightly calendar or give an override reason"
-            )
         old = (
             await session.get(PayCalendar, existing.calendar_id)
             if existing and existing.calendar_id is not None
             else default
         )
+        # A retained reason applies to the same effective calendar.
+        applicable_reason = (
+            reason
+            if old is not None and old.id == calendar.id
+            else payload.calendar_override_reason
+        )
+        if (
+            calendar.frequency not in gross.WAGE_PERIOD_OK
+            and await gross.current_basis(session, user_id, local_today())
+            == PayBasis.HOURLY
+            and not applicable_reason
+        ):
+            raise PayrollConflictError(
+                "Hourly-paid staff must be paid at least fortnightly; choose a "
+                "fortnightly calendar or give an override reason"
+            )
         if old is not None and old.organisation_id == organisation_id:
             await coverage.refuse_move(session, user_id, old, calendar)
     profile = existing
@@ -594,23 +598,17 @@ async def _holds(
 
 
 async def allowed_actions(
-    session: AsyncSession, actor: User, period: PayPeriod
+    session: AsyncSession, actor: User, period: PayPeriod, *, review_blocked: bool
 ) -> list[str]:
     org = period.organisation_id
     prepare = await _holds(session, actor, org, access.PREPARE)
     approve = await _holds(session, actor, org, access.APPROVE)
     exporter = await _holds(session, actor, org, access.EXPORT)
-    own = period.submitted_by_user_id == actor.id
     status = period.status
     actions: list[str] = []
     if prepare and status == PayPeriodStatus.OPEN:
         actions += ["compute", "add_line", "submit"]
-    if (
-        approve
-        and not own
-        and status == PayPeriodStatus.IN_REVIEW
-        and not await access.period_conflict(session, actor, period)
-    ):
+    if approve and status == PayPeriodStatus.IN_REVIEW and not review_blocked:
         actions += ["approve", "return"]
     if exporter and status in LOCKED_VALUES:
         actions.append("export")
@@ -658,7 +656,12 @@ async def period_detail(
         )
     ).one()
     view = await period_view(session, period)
-    actions = await allowed_actions(session, actor, period)
+    review_blocked = period.status == PayPeriodStatus.IN_REVIEW and bool(
+        await access.period_conflict(session, actor, period)
+    )
+    actions = await allowed_actions(
+        session, actor, period, review_blocked=review_blocked
+    )
     warnings = (
         await coverage.warnings_for(session, period) if "submit" in actions else []
     )
@@ -683,6 +686,7 @@ async def period_detail(
         "warnings": warnings,
         "warning_version": coverage.warning_version(warnings),
         "prepared_by_caller": period.submitted_by_user_id == actor.id,
+        "review_blocked_by_caller": review_blocked,
     }
 
 
@@ -1117,6 +1121,7 @@ async def _adjustments(
         await session.execute(
             select(
                 PayLine.source_id,
+                PayLine.source_type,
                 PayLine.user_id,
                 PayPeriod.start_date,
                 PayPeriod.end_date,
@@ -1126,26 +1131,20 @@ async def _adjustments(
                 PayPeriod.organisation_id == period.organisation_id,
                 PayPeriod.calendar_id != calendar.id,
                 PayPeriod.status.in_(LOCKED_VALUES),
-                PayPeriod.start_date < period.start_date,
+                or_(
+                    PayLine.source_type == ATTENDANCE_SOURCE,
+                    PayPeriod.start_date < period.start_date,
+                ),
             )
         )
     ).all()
-    foreign_sources = {source for source, _, _, _ in foreign}
+    foreign_sources = {
+        source for source, kind, _, _, _ in foreign if kind == ATTENDANCE_SOURCE
+    }
     foreign_ranges: dict[uuid.UUID, set[tuple[date, date]]] = defaultdict(set)
-    for _, user, start, end in foreign:
-        foreign_ranges[user].add((start, end))
-
-    def belongs_elsewhere(source: uuid.UUID, user: uuid.UUID, day: date) -> bool:
-        return source in foreign_sources or any(
-            start <= day <= end for start, end in foreign_ranges[user]
-        )
-
-    shifts = [
-        shift
-        for shift in shifts
-        if not belongs_elsewhere(shift.attendance_id, shift.user_id, shift.work_date)
-    ]
-    now = await shift_quantities(session, calendar.organisation_id, items, shifts)
+    for _, _, user, start, end in foreign:
+        if start < period.start_date:
+            foreign_ranges[user].add((start, end))
     recorded_rows = (
         await session.execute(
             select(
@@ -1157,12 +1156,16 @@ async def _adjustments(
                 func.sum(PayLine.quantity),
             )
             .join(PayPeriod, PayPeriod.id == PayLine.period_id)
+            .outerjoin(
+                EmployeePayProfile, EmployeePayProfile.user_id == PayLine.user_id
+            )
             .where(
                 PayPeriod.calendar_id == calendar.id,
                 PayPeriod.status.in_(LOCKED_VALUES),
                 PayLine.period_id != period.id,
                 PayLine.source_type == ATTENDANCE_SOURCE,
                 PayLine.work_date < period.start_date,
+                coverage.assigned_to(calendar),
             )
             .group_by(
                 PayLine.source_id,
@@ -1181,13 +1184,27 @@ async def _adjustments(
             source_id is None
             or work_date is None
             or owner(work_date) is None
-            or belongs_elsewhere(source_id, user_id, work_date)
+            or source_id in foreign_sources
         ):
             continue
         key = (source_id, item_id)
         previous = recorded.get(key)
         quantity = Decimal(total) + (previous[3] if previous else Decimal(0))
         recorded[key] = (user_id, department_id, work_date, quantity)
+    local_sources = {source for source, _ in recorded}
+
+    def belongs_elsewhere(source: uuid.UUID, user: uuid.UUID, day: date) -> bool:
+        return source in foreign_sources or (
+            source not in local_sources
+            and any(start <= day <= end for start, end in foreign_ranges[user])
+        )
+
+    shifts = [
+        shift
+        for shift in shifts
+        if not belongs_elsewhere(shift.attendance_id, shift.user_id, shift.work_date)
+    ]
+    now = await shift_quantities(session, calendar.organisation_id, items, shifts)
     revisions = {shift.attendance_id: shift.revision for shift, _ in now.values()}
     specs: list[LineSpec] = []
     for key in sorted(set(now) | set(recorded), key=lambda k: (str(k[0]), str(k[1]))):
@@ -1508,7 +1525,8 @@ async def submit(
     await coverage.refuse_conflicting_review(session, period)
     await deductions.require_statutory(session, period)
     warnings = await coverage.warnings_for(session, period)
-    if warnings and coverage.warning_version(warnings) != warning_version:
+    current_warning_version = coverage.warning_version(warnings)
+    if warnings and current_warning_version != warning_version:
         raise PayrollConflictError(
             "Work out the period again, then review and acknowledge the current pay warnings before submitting."
         )
@@ -1520,7 +1538,10 @@ async def submit(
             record_type="pay_period_warnings",
             record_id=str(period.id),
             action="acknowledge",
-            changes={"warning_count": (None, len(warnings))},
+            changes={
+                "warning_count": (None, len(warnings)),
+                "warning_version": (None, current_warning_version),
+            },
             organisation_id=period.organisation_id,
         )
     instance_id = await workflow_service.start_workflow_for_entity(

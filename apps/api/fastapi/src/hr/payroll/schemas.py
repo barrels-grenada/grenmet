@@ -138,6 +138,8 @@ class PayPeriodDetail(BaseModel):
     allowed_actions: list[str]
     #: The caller prepared this period, so they cannot approve or return it.
     prepared_by_caller: bool
+    #: The caller has a conflict that requires someone else to review this period.
+    review_blocked_by_caller: bool = False
     overtime_bands_available: bool
     warnings: list[str] = Field(default_factory=list)
     warning_version: str | None = None

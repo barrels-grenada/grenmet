@@ -146,7 +146,9 @@ export function PeriodActions({
   period: PeriodRef;
 }) {
   const allowed = new Set(detail.allowed_actions);
-  const own = detail.prepared_by_caller && detail.period.status === "IN_REVIEW";
+  const needsReviewer =
+    (detail.review_blocked_by_caller || detail.prepared_by_caller) &&
+    detail.period.status === "IN_REVIEW";
   const any = [
     "compute",
     "submit",
@@ -155,16 +157,14 @@ export function PeriodActions({
     "export",
     "close",
   ].some((action) => allowed.has(action));
-  if (!(any || own)) {
+  if (!(any || needsReviewer)) {
     return null;
   }
   return (
     <PayrollSection id="next-heading" title="Next step">
       <div className="space-y-6">
-        {own ? (
-          <p className="text-sm">
-            You prepared this period, so somebody else must approve it.
-          </p>
+        {needsReviewer ? (
+          <p className="text-sm">Someone else must approve this period.</p>
         ) : null}
         {allowed.has("compute") ? (
           <PeriodChangeForm

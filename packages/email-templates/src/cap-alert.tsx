@@ -26,6 +26,7 @@ export interface CapAlertEmailProps {
   certainty: string;
   effective?: string | null;
   event: string;
+  expectedFrom?: string | null;
   expires?: string | null;
   headline: string;
   instruction?: string | null;
@@ -52,6 +53,7 @@ export function CapAlertEmail({
   certainty,
   areas,
   effective,
+  expectedFrom,
   expires,
   otherParts,
   advice,
@@ -79,11 +81,18 @@ export function CapAlertEmail({
               <strong>{event}</strong>
               {areas ? ` for ${areas}` : ""}.
             </Text>
+            {expectedFrom ? (
+              <Text style={paragraph}>
+                <strong>{`Expected from: ${expectedFrom}`}</strong>
+              </Text>
+            ) : null}
             <Text style={detail}>
               Severity: {severity}. Urgency: {urgency}. Certainty: {certainty}.
             </Text>
             {effective ? (
-              <Text style={detail}>Effective: {effective}</Text>
+              <Text style={detail}>
+                {expectedFrom ? "Warning valid from" : "Effective"}: {effective}
+              </Text>
             ) : null}
             {expires ? <Text style={detail}>Expires: {expires}</Text> : null}
             {otherParts ? <Text style={paragraph}>{otherParts}</Text> : null}

@@ -176,6 +176,8 @@ def _part(warning: PublishedWarning, part: WarningPart) -> dict[str, Any]:
         ("Website", part.web),
         ("Reference", _whole_reference(warning)),
     ]
+    if expected := _local(part.expected_from):
+        facts.insert(3, ("Expected from", period_end(expected, starting=True)))
     headline = part.headline.strip()
     description = part.description.strip()
     instruction = part.instruction.strip()

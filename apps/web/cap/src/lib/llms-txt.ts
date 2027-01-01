@@ -10,7 +10,9 @@ type ListedAlert = Pick<
   AlertView,
   "areas" | "headline" | "identifier" | "sent"
 > &
-  Partial<Pick<AlertView, "effective" | "level" | "startsLater">>;
+  Partial<
+    Pick<AlertView, "effective" | "expectedFrom" | "level" | "startsLater">
+  >;
 
 function alertLinks(siteUrl: string, alerts: readonly ListedAlert[]) {
   return alerts.map((alert) => ({
@@ -22,7 +24,13 @@ function alertLinks(siteUrl: string, alerts: readonly ListedAlert[]) {
     description: [
       alert.level === "all-clear" ? "All clear: it warns of nothing" : "",
       `Issued ${alert.sent}`,
-      alert.startsLater ? `Starts ${alert.effective}` : "",
+      alert.expectedFrom && alert.effective
+        ? `Warning valid from ${alert.effective}`
+        : "",
+      alert.startsLater && !alert.expectedFrom
+        ? `Starts ${alert.effective}`
+        : "",
+      alert.expectedFrom ? `Weather expected from ${alert.expectedFrom}` : "",
       alert.areas.join(", "),
     ]
       .filter(Boolean)

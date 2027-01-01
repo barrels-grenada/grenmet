@@ -3561,6 +3561,7 @@ Public `PublicObservation.status` gains `historical`, and a month summary's
   /wmo-deliveries` counts unsent hours before it as `sending_off`.
   `PUT .../sending` also takes an optional `expected_send_from`, the first hour the caller read
   (`null` for none). When present and no longer stored, nothing changes (`409`).
+  Omit `expected_send_from` when turning sending off.
 - _Station registry._ `GET /api/v1/eregister/stations` (list; `include_inactive=false`
   hides retired ones), `POST` (add, `201`), `GET /stations/{station_id}` and
   `PATCH /stations/{station_id}` (edit the keys sent; `station_id` is fixed). A
@@ -3611,10 +3612,12 @@ Public `PublicObservation.status` gains `historical`, and a month summary's
 decoded summary to `EREGISTER_OBS_RECIPIENTS` through the notifications outbox,
 the second writes a csv2bufr CSV for wis2box through an ARQ job with retries.
 `GET /api/v1/eregister/observations/{id}/sends` lists the history (`target`
-`email` or `wis2`, `status` `queued`, `sent` or `failed`). Errors: `404` unknown
-observation, `409` no recipients or WIS2 not configured, rejected or superseded
-or non-SYNOP observation, or already sent without `resend`, `422` the stored
-workbook fails validation. Details: `docs/operations/eregister-wmo-conformance.md`.
+`email` or `wis2`, `status` `queued`, `sent` or `failed`). Partial email delivery
+uses `failed` with a count-only `last_error` beginning with "Email reached ".
+Errors: `404` unknown observation, `409` no recipients or WIS2 not configured,
+rejected or superseded or non-SYNOP observation, or already sent without
+`resend`, `422` the stored workbook fails validation.
+Details: `docs/operations/eregister-wmo-conformance.md`.
 
 #### eRegister QC, review and corrections
 

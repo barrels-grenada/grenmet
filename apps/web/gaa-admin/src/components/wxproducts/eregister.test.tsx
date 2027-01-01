@@ -66,7 +66,7 @@ vi.mock("@barrelsgd/auth", () => ({
 
 import { OLD_REGISTER_PAGE } from "@/lib/page-account";
 import { codedReport } from "@/test/coded-report";
-import { ERegister } from "./eregister";
+import { ERegister, STATION } from "./eregister";
 
 const UNAVAILABLE_NOTE = /The eRegister service is unavailable/u;
 const NO_ACCESS_NOTE = /Ask an administrator for the eRegister observer role/u;
@@ -396,6 +396,117 @@ it.each([
     expect((await screen.findByTestId("sending-result")).textContent).toContain(
       "Check the state above"
     );
+  }
+);
+
+const FIRST_SEND_HOUR = "2027-01-01T12:00:00Z";
+const NEXT_SEND_HOUR = "2027-01-01T13:00:00Z";
+
+function switchReading(sendFrom: string, sendsEnabled = false) {
+  return {
+    data: {
+      ...SWITCH_SETTINGS,
+      send_from: sendFrom,
+      sends_enabled: sendsEnabled,
+      station_id: STATION.number,
+    },
+  };
+}
+
+async function openTurnOn() {
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Turn sending on" })
+  );
+}
+
+async function confirmTurnOn() {
+  const confirm = screen.getByRole<HTMLButtonElement>("button", {
+    name: "Turn on sending",
+  });
+  await waitFor(() => expect(confirm.disabled).toBe(false));
+  fireEvent.click(confirm);
+}
+
+it("sends the read hour and refreshes the unchanged switch after a 409", async () => {
+  mocks.settings
+    .mockResolvedValueOnce(switchReading(FIRST_SEND_HOUR))
+    .mockResolvedValueOnce(switchReading(FIRST_SEND_HOUR))
+    .mockResolvedValueOnce(switchReading(NEXT_SEND_HOUR));
+  mocks.putSending.mockResolvedValue({
+    error: { detail: "Switch sending off before changing the first hour." },
+    response: { status: 409 },
+  });
+  render(<ERegister keepsTyped />);
+
+  await openTurnOn();
+  await confirmTurnOn();
+
+  expect(mocks.putSending).toHaveBeenCalledWith({
+    body: {
+      enabled: true,
+      expected_send_from: FIRST_SEND_HOUR,
+      send_from: FIRST_SEND_HOUR,
+    },
+    client: "page-client",
+    path: { station_id: STATION.number },
+    throwOnError: false,
+  });
+  expect((await screen.findByTestId("sending-result")).textContent).toContain(
+    "Nothing was changed. Check the current setting above and try again."
+  );
+  expect(mocks.settings).toHaveBeenCalledTimes(3);
+  expect(screen.getByTestId("sending-first-hour").textContent).toContain(
+    "13:00"
+  );
+  expect(screen.getByRole("button", { name: "Turn sending on" })).toBeTruthy();
+});
+
+it.each(["cancelled", "reopened", "saved", "another station"] as const)(
+  "ignores a late sending read when the dialog is %s",
+  async (stage) => {
+    const originalStation = STATION.number;
+    const old = Promise.withResolvers<ReturnType<typeof switchReading>>();
+    mocks.settings
+      .mockResolvedValueOnce(switchReading(FIRST_SEND_HOUR))
+      .mockReturnValueOnce(old.promise)
+      .mockResolvedValue(switchReading(NEXT_SEND_HOUR));
+    mocks.putSending.mockResolvedValue(switchReading(NEXT_SEND_HOUR, true));
+
+    const page = render(<ERegister keepsTyped />);
+    try {
+      await openTurnOn();
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      if (stage === "reopened" || stage === "saved") {
+        await openTurnOn();
+        await waitFor(() =>
+          expect(
+            screen.getByTestId("sending-first-hour").textContent
+          ).toContain("13:00")
+        );
+      }
+      if (stage === "saved") {
+        await confirmTurnOn();
+        await screen.findByRole("button", { name: "Turn sending off" });
+      }
+      if (stage === "another station") {
+        STATION.number = "99999";
+        mocks.settings.mockResolvedValue(switchReading(NEXT_SEND_HOUR));
+        page.rerender(<ERegister keepsTyped />);
+      }
+      await act(async () => old.resolve(switchReading("2027-01-01T11:00:00Z")));
+      const firstHour = stage === "cancelled" ? "12:00" : "13:00";
+      expect(screen.getByTestId("sending-first-hour").textContent).toContain(
+        firstHour
+      );
+      expect(
+        screen.getByRole("button", {
+          name: stage === "saved" ? "Turn sending off" : "Turn sending on",
+          hidden: stage === "reopened",
+        })
+      ).toBeTruthy();
+    } finally {
+      STATION.number = originalStation;
+    }
   }
 );
 

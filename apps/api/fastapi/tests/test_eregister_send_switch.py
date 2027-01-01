@@ -441,3 +441,25 @@ async def test_the_failed_send_sweep_does_not_alert_for_sends_switched_off(
     assert await gms_sweeps.send_failed(db_async) == 0
     assert (await db_async.scalars(select(Notification))).all() == []
     del actor
+
+
+@pytest.mark.usefixtures("recipients")
+async def test_switching_off_reports_mail_that_already_reached_some_recipients(
+    send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
+) -> None:
+    client, _ = send_client
+    observation = await send_tests.save(client, accepted=True)
+    assert (
+        await client.post(send_tests.qc_url(observation, "email"))
+    ).status_code == 202
+    delivered, pending = list(await db_async.scalars(select(OutboundEmail)))
+    delivered.status, delivered.sent_at = "sent", utc_now()
+    await db_async.commit()
+
+    assert (await client.put(URL, json={"enabled": False})).status_code == 200
+
+    history = await client.get(send_tests.qc_url(observation, "sends"))
+    (listed,) = history.json()["sends"]
+    assert listed["last_error"] == "Email reached 1 of 2 recipients (1 stopped)"
+    await db_async.refresh(pending)
+    assert pending.status == "skipped"

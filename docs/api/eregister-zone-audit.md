@@ -74,6 +74,7 @@ No operation serves only the caller's own records (`me`).
 | `eregisterPutStationSending` | PUT | `/api/v1/eregister/stations/{station_id}/sending` | admin | `eregister.stations.sending` | Migrate |
 | `eregisterGetStationSettings` | GET | `/api/v1/eregister/stations/{station_id}/settings` | admin | Register access | Migrate |
 | `eregisterPutStationSettings` | PUT | `/api/v1/eregister/stations/{station_id}/settings` | admin | `eregister.stations.manage` | Migrate |
+| `eregisterSeasonSummary` | GET | `/api/v1/eregister/org/season-summary` | org | Climate Bulletin author and `wxproducts.products.draft` | Keep |
 | `eregisterListAwcCrosscheck` | GET | `/api/v1/eregister/awc-crosscheck` | admin | Register access | Migrate |
 | `eregisterExportRegisterObservations` | GET | `/api/v1/eregister/export` | admin | `eregister.observations.export` | Migrate |
 | `eregisterGetWmoDeliveries` | GET | `/api/v1/eregister/wmo-deliveries` | admin | Register access | Migrate |

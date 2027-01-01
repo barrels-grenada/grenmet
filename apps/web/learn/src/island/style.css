@@ -4,7 +4,7 @@
 .dg{
 &{--sky:#c3e7ee;--sea:#0d6c82;--ink:#15303a;--mace:#c62b43;--sun:#ffc531;--leaf:#23783f;--paper:#fff;--line:#b5cdd3;--wash:#eaf5f7}
 *{box-sizing:border-box}
-&{position:fixed;inset:0;z-index:50;margin:0;overflow:hidden;background:var(--sky);color:var(--ink);font:400 17px/1.5 Atkinson,system-ui,sans-serif}
+&{color-scheme:light;position:fixed;inset:0;z-index:50;margin:0;overflow:hidden;background:var(--sky);color:var(--ink);font:400 17px/1.5 Atkinson,system-ui,sans-serif}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;touch-action:manipulation}
 :focus-visible{outline:3px solid var(--mace);outline-offset:2px}

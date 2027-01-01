@@ -6,7 +6,7 @@ export const cleanWord = (s) => s.toUpperCase().replace(/[^A-Z0-9 ]/g, "").trim(
 export function createLab({ $, esc, tell, show, say, mix, state, save, record, quiz, home, getStage, stills }) {
   const ctx = { word: "NUTMEG", saved: false, file: 0 }; let stage = null, guessed = {};
   const page = (html) => { show(html, { lab: true }); stage = getStage(); if (stage) { stage.onpick = stage.ontick = null; stage.tag([]); } };
-  const still = (key) => (stage ? "" : stills[key] ? `<img class="still3d" alt="" src="${stills[key]}">` : "");
+  const still = (key, alt) => (stage ? "" : stills[key] ? `<img class="still3d" alt="${esc(alt)}" src="${stills[key]}">` : "");
 
   function menu() {
     page(`<h1>Computer lab</h1><p>Five machines, taken apart so that you can see them work. Pick one.</p><ul class="missions">${LESSONS.map((l, i) => `<li><button data-i="${i}"><i style="background:var(--sea)"></i><b>${l.name}</b><em>${state.done["lab-" + l.id] ? "Done" : ""}</em><span>${l.blurb}</span></button></li>`).join("")}</ul><button class="quiet" id="out">Back to the island</button>`);
@@ -17,7 +17,7 @@ export function createLab({ $, esc, tell, show, say, mix, state, save, record, q
 
   function guess(l) {
     const g = l.guess, opts = mix([g.a, ...g.w]);
-    page(`${crumb}<h1>${l.title}</h1>${still(l.id + "-start")}<h2>First, guess</h2><p>${g.q}</p><div class="opts">${opts.map((o, i) => `<button class="opt" data-i="${i}">${esc(o)}</button>`).join("")}</div>`);
+    page(`${crumb}<h1>${l.title}</h1>${still(l.id + "-start", `${l.name}, before you start`)}<h2>First, guess</h2><p>${g.q}</p><div class="opts">${opts.map((o, i) => `<button class="opt" data-i="${i}">${esc(o)}</button>`).join("")}</div>`);
     $(".crumb").onclick = menu; $(".opts").onclick = (e) => { const b = e.target.closest(".opt"); if (b) { guessed[l.id] = opts[b.dataset.i]; watch(l); } };
     if (stage) { stage.focus(l.id); stage.look(l.steps[0].view); stage.pose(0, 0, ctx); stage.onpick = (id) => name(l, id); }
   }
@@ -32,7 +32,7 @@ export function createLab({ $, esc, tell, show, say, mix, state, save, record, q
     const s = () => l.steps[i], text = () => (s().after && !waiting ? s().after(ctx) : (!stage && s().flat) || s().p);
     const words = () => {
       const variant = l.id === "memory" && i > 2 && ctx.saved ? "-saved" : "";
-      $("#step").innerHTML = `<p class="small">Step ${i + 1} of ${n}</p><h2>${s().t}</h2>${still(`${l.id}-${i}${variant}`)}<p>${waiting ? s().ask : text()}</p>${s().again && !waiting ? `<button class="quiet" id="other">Try it ${ctx.saved ? "without saving" : "with saving"}</button>` : ""}${i === n - 1 && l.note ? `<p class="small">${l.note}</p>` : ""}`;
+      $("#step").innerHTML = `<p class="small">Step ${i + 1} of ${n}</p><h2>${s().t}</h2>${still(`${l.id}-${i}${variant}`, `Picture of this step: ${s().t}`)}<p>${waiting ? s().ask : text()}</p>${s().again && !waiting ? `<button class="quiet" id="other">Try it ${ctx.saved ? "without saving" : "with saving"}</button>` : ""}${i === n - 1 && l.note ? `<p class="small">${l.note}</p>` : ""}`;
       const o = $("#other"); if (o) o.onclick = () => { ctx.saved = !ctx.saved; open(3, true); };
       $("#next").textContent = i === n - 1 ? "Finish" : "Next"; $("#next").hidden = $("#play").hidden = waiting || !stage; $("#next").hidden = waiting; $("#prev").disabled = !i;
     };
@@ -40,7 +40,8 @@ export function createLab({ $, esc, tell, show, say, mix, state, save, record, q
     const labels = () => stage?.tag(s().tags.map((x) => { const [, id, right, short] = x.match(/^(\w+)(>?)(?:\|(.*))?$/); return { id, right: !!right, html: esc(short || l.parts[id][0]) }; }));
     const button = () => { const b = $("#play"), over = t >= i + 1; b.textContent = playing && !over ? "Pause" : over ? "Play again" : "Play"; };
     function open(k, chosen) {
-      i = k; t = k; hold = 0; waiting = !!s().need && !chosen && (!!stage || s().need === "save"); // the 2D pictures show one word and one file $("#need").innerHTML = "";
+      i = k; t = k; hold = 0; waiting = !!s().need && !chosen && (!!stage || s().need === "save"); // the 2D pictures show one word and one file
+      $("#need").innerHTML = "";
       stage?.look(s().view); labels(); playing = !waiting; if (calm && !waiting) t = k + 1;
       words(); if (waiting) needs(); tell(`${s().t}. ${waiting ? s().ask : text()}`); button(); $("#panel").scrollTop = 0; stage?.relayout();
     }
@@ -78,7 +79,7 @@ export function createLab({ $, esc, tell, show, say, mix, state, save, record, q
 
   function find(l, k = 0, listed = false) {
     const q = l.find.ask[k], ids = Object.keys(l.parts).filter((id) => !["side", "lid", "paper"].includes(id)); let first = true, over = false;
-    page(`${crumb}<p class="small">${k + 1} of ${l.find.ask.length}${l.find.lead ? ". " + l.find.lead : ""}</p><h2>${q.q}</h2>${still(l.id + "-find")}<div class="fb"></div><div id="list"></div>`);
+    page(`${crumb}<p class="small">${k + 1} of ${l.find.ask.length}${l.find.lead ? ". " + l.find.lead : ""}</p><h2>${q.q}</h2>${still(l.id + "-find", `${l.name}, with its parts`)}<div class="fb"></div><div id="list"></div>`);
     $(".crumb").onclick = menu;
     const list = () => { listed = true; $("#list").innerHTML = `<div class="opts parts">${ids.map((id) => `<button class="opt" data-id="${id}">${esc(l.parts[id][0])}</button>`).join("")}</div>`; $("#list .opts").onclick = (e) => { const b = e.target.closest(".opt"); if (b) choose(b.dataset.id); }; };
     const choose = (id) => {

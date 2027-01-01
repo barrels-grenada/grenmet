@@ -17,6 +17,8 @@ Enter and leave it with a plain `<a>`, never `Link`. `three` loads on that page
 only. Biome skips `src/island/` until the code is tidied (owner, 1 Jan 2027).
 It is live only when the Pages project sets `LEARN_SHOW_ISLAND=true`; staging
 and `next dev` always show it (`src/env.ts`, `page.island.tsx`).
+Exception to the no-guest-points rule, for this first version only: the game
+keeps points in the browser for visitors who are not signed in.
 `record()` in `src/island/store.js` is the one place a result is saved.
 
 ## Content rules

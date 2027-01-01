@@ -5,6 +5,7 @@ import { createRepair } from "./repair.js";
 import { createStage } from "./stage.js";
 import { createLab } from "./lab.js";
 import STILL_NAMES from "./stills.json";
+import { EXAM_NOTE } from "../content/exam-note";
 
 /** Builds the game inside the page's markup. Call once per page load. */
 export function start() {
@@ -37,12 +38,12 @@ function ask(box, q, done) {
   box.onclick = (e) => {
     const b = e.target.closest(".opt"); if (!b || b.disabled) return;
     const right = opts[b.dataset.i] === q.a;
-    if (!right && q.why && !q.once) { first = false; b.classList.add("wrong"); b.disabled = true; $(".fb", box).innerHTML = say(false, "Not that one", esc(q.why[opts[b.dataset.i]] || "Try another.")); q.miss?.(); tell("Not that one"); return; }
+    if (!right && q.why && !q.once) { first = false; b.classList.add("wrong"); b.disabled = true; $(".fb", box).innerHTML = say(false, "Not that one", esc(q.why[opts[b.dataset.i]] || "Try another.")); q.miss?.(); tell(`Not that one. ${q.why[opts[b.dataset.i]] || "Try another."}`); return; }
     if (!right) { first = false; b.classList.add("wrong"); }
     box.querySelectorAll(".opt").forEach((x) => { x.disabled = true; if (opts[x.dataset.i] === q.a) x.classList.add("right"); });
     record(q.o, first); seen(q);
     $(".fb", box).innerHTML = say(right, first ? "Correct" : right ? "Yes, that works" : "The answer is " + esc(q.a), esc(q.y || "")) + `<div class="row"><button class="go">${q.next || "Next question"}</button></div>`;
-    tell(first ? "Correct" : "Answer shown"); $(".go", box).onclick = () => done(first); $(".go", box).focus({ preventScroll: true }); $(".fb", box).scrollIntoView({ block: "nearest" });
+    tell(first ? "Correct" : right ? "Yes, that works" : `The answer is ${q.a}`); $(".go", box).onclick = () => done(first); $(".go", box).focus({ preventScroll: true }); $(".fb", box).scrollIntoView({ block: "nearest" });
   };
 }
 
@@ -223,7 +224,7 @@ const MISSIONS = [
   { id: "repair", pin: "Market stall", colour: "#23783f", b: "Fix the market stall", s: "Spreadsheet functions and copying", start: () => repair() },
 ];
 function home() {
-  show(`<h1>Learn ICT by keeping an island running</h1><p>Pick a job. Each one teaches part of the CSEC Information Technology syllabus.</p><ul class="missions">${MISSIONS.map((m, i) => `<li><button data-i="${i}"><i style="background:${m.colour}"></i><b>${m.b}</b><em>${state.done[m.id] ? "Done" : ""}</em><span>${m.s}</span></button></li>`).join("")}</ul><button class="go">Practise 5 questions</button><p class="small" style="margin-top:16px">First version. ${questions.length} questions, not yet checked by a teacher. Not affiliated with CXC.</p>`, { map: true });
+  show(`<h1>Learn ICT by keeping an island running</h1><p class="small">First version. ${questions.length} questions, not yet checked by a teacher. ${EXAM_NOTE}</p><p>Pick a job. Each one teaches part of the CSEC Information Technology syllabus.</p><ul class="missions">${MISSIONS.map((m, i) => `<li><button data-i="${i}"><i style="background:${m.colour}"></i><b>${m.b}</b><em>${state.done[m.id] ? "Done" : ""}</em><span>${m.s}</span></button></li>`).join("")}</ul><button class="go">Practise 5 questions</button>`, { map: true });
   world?.home(); $(".missions").onclick = (e) => { const b = e.target.closest("button"); if (b) MISSIONS[b.dataset.i].start(); }; $(".go").onclick = () => practice("all");
 }
 $("#brand").onclick = home;

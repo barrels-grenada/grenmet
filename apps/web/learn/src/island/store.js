@@ -3,7 +3,23 @@ import objectives from "./objectives.json";
 export { questions, objectives };
 const KEY = "digital-grenada-mvp", DAY = 864e5, GAP = [0, 1, 3, 7, 14];
 let s = { points: 0, m: {}, done: {}, q: {} };
-try { s = { ...s, ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch { /* private browsing: play without saving */ }
+const isMap = (x) => typeof x === "object" && x !== null && !Array.isArray(x);
+/** Saved text from an older or damaged copy is dropped part by part, never trusted. */
+export function restore(saved) {
+  const from = isMap(saved) ? saved : {};
+  const kept = (x, ok) => Object.fromEntries(Object.entries(isMap(x) ? x : {}).filter(([, v]) => ok(v)));
+  return {
+    points: Number.isFinite(from.points) ? from.points : 0,
+    m: Object.fromEntries(
+      Object.entries(kept(from.m, (v) => isMap(v) && [v.l, v.due, v.seen].every(Number.isFinite))).map(
+        ([k, { l, due, seen }]) => [k, { l, due, seen }]
+      )
+    ),
+    done: Object.fromEntries(Object.keys(kept(from.done, Boolean)).map((k) => [k, 1])),
+    q: kept(from.q, Number.isFinite),
+  };
+}
+try { s = restore(JSON.parse(localStorage.getItem(KEY) || "{}")); } catch { /* private browsing or unreadable: start afresh */ }
 export const state = s;
 export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* not saved */ } };
 export const reset = () => { s.points = 0; s.m = {}; s.done = {}; s.q = {}; save(); };

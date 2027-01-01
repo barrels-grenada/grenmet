@@ -2,7 +2,7 @@
 
 import { MAIN_CONTENT_ID } from "@barrelsgd/ui/components/ui/skip-link";
 import "@/island/style.css";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 /**
  * The frame the Digital Grenada game draws into. The game and the 3D library
@@ -12,7 +12,8 @@ import { useEffect, useRef, useState } from "react";
  */
 export function IslandGame() {
   const root = useRef<HTMLDivElement>(null);
-  const [failed, setFailed] = useState(false);
+  // The game replaces this line, so React must never render it again.
+  const loading = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
     const element = root.current;
@@ -22,7 +23,12 @@ export function IslandGame() {
     element.dataset.started = "true";
     import("@/island/main.js")
       .then(({ start }) => start())
-      .catch(() => setFailed(true));
+      .catch(() => {
+        if (loading.current) {
+          loading.current.textContent =
+            "The game did not load. Check your connection, then reload the page.";
+        }
+      });
   }, []);
 
   return (
@@ -51,11 +57,9 @@ export function IslandGame() {
       </header>
       <span id={MAIN_CONTENT_ID} tabIndex={-1} />
       <main id="panel" tabIndex={-1}>
-        {failed ? (
-          <p role="alert">
-            The game did not load. Check your connection, then reload the page.
-          </p>
-        ) : null}
+        <p ref={loading} role="status">
+          Loading the game…
+        </p>
       </main>
       <div aria-live="polite" className="sr" id="live" />
     </div>

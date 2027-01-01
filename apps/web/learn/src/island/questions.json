@@ -1,0 +1,3054 @@
+[
+ {
+  "id": "BAR-001",
+  "q": "Which activity is the best example of information technology at work?",
+  "a": "A clinic using computers and a network to store and share patient records",
+  "w": [
+   "A carpenter using a calculator that has no memory or connection",
+   "A clerk filing handwritten patient cards in a metal cabinet",
+   "A farmer sending a neighbour to deliver a spoken message"
+  ],
+  "y": "Information technology means using computers and communication systems to collect, process, store and share information.",
+  "o": "1.1",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-002",
+  "q": "A microwave oven contains a small controller that only runs the timer and heating. What type of computer system is it?",
+  "a": "Embedded device",
+  "w": [
+   "Mainframe",
+   "Supercomputer",
+   "Desktop system"
+  ],
+  "y": "An embedded device is built into a larger product to do one dedicated job.",
+  "o": "1.2",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-003",
+  "q": "A bank must process millions of transactions from many branches at the same time. Which computer type suits it best?",
+  "a": "Mainframe",
+  "w": [
+   "Tablet",
+   "Embedded device",
+   "Games console"
+  ],
+  "y": "Mainframes are built for very large volumes of transactions from many users. Supercomputers are built for heavy calculation, such as weather models.",
+  "o": "1.2",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-004",
+  "q": "The electricity goes off while you are typing and unsaved work disappears. Where was that work held?",
+  "a": "RAM",
+  "w": [
+   "ROM",
+   "Hard disk",
+   "Flash drive"
+  ],
+  "y": "RAM is volatile: it loses its contents without power. ROM and secondary storage keep theirs.",
+  "o": "1.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-005",
+  "q": "Which list goes from smallest to largest?",
+  "a": "Byte, kilobyte, megabyte, gigabyte",
+  "w": [
+   "Kilobyte, byte, gigabyte, megabyte",
+   "Megabyte, gigabyte, kilobyte, byte",
+   "Byte, megabyte, kilobyte, gigabyte"
+  ],
+  "y": "Each step up is roughly a thousand times bigger.",
+  "o": "1.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-006",
+  "q": "A cashier scans a tin of milk, the till looks up and adds the price, and the total appears on a screen. Which part is processing?",
+  "a": "Looking up and adding the price",
+  "w": [
+   "Scanning the tin",
+   "Showing the total on the screen",
+   "Handing over the receipt"
+  ],
+  "y": "Scanning is input, looking up and adding is processing, and the screen shows output.",
+  "o": "1.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-007",
+  "q": "A school keeps its records only in the cloud. What is the main problem if its internet connection fails?",
+  "a": "Staff cannot reach the records until it returns",
+  "w": [
+   "The records are permanently deleted from the cloud",
+   "Staff must buy new computers to read the records",
+   "The records change to an older version by themselves"
+  ],
+  "y": "Cloud storage lives on remote servers, so access depends on a connection. A local copy covers the gap.",
+  "o": "1.5",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-008",
+  "q": "Which device should a school use to mark 300 multiple-choice answer sheets shaded in pencil?",
+  "a": "Optical mark reader (OMR)",
+  "w": [
+   "Magnetic ink character reader (MICR)",
+   "Bar code reader",
+   "Light pen"
+  ],
+  "y": "OMR detects the position of marks on a form. MICR reads the magnetic ink on cheques.",
+  "o": "1.6",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-009",
+  "q": "An architect needs to print a very large, accurate building plan. Which output device fits best?",
+  "a": "Plotter",
+  "w": [
+   "Dot matrix printer",
+   "Thermal receipt printer",
+   "Monitor"
+  ],
+  "y": "Plotters produce large, precise line drawings.",
+  "o": "1.6",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-010",
+  "q": "Which program is system software?",
+  "a": "Operating system",
+  "w": [
+   "Word processor",
+   "Payroll package",
+   "Photo editor"
+  ],
+  "y": "System software runs and manages the computer. The others are applications that do tasks for the user.",
+  "o": "1.7",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-011",
+  "q": "A hotel pays a developer to write a booking program made only for that hotel. What is this software called?",
+  "a": "Custom-written software",
+  "w": [
+   "Off-the-shelf software",
+   "Utility software",
+   "An integrated package"
+  ],
+  "y": "Custom-written software is made for one client. It fits well but usually costs more than off-the-shelf software.",
+  "o": "1.7",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-012",
+  "q": "Which user interface makes the user remember and type exact instructions?",
+  "a": "Command line",
+  "w": [
+   "Menu-driven",
+   "Graphical user interface",
+   "Touch interface"
+  ],
+  "y": "A command line is fast for experts and light on memory, but beginners must learn the commands.",
+  "o": "1.8",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-013",
+  "q": "A student wants a computer for editing long videos. Which upgrade matters LEAST?",
+  "a": "A louder keyboard",
+  "w": [
+   "A faster CPU",
+   "More RAM",
+   "Larger, faster storage"
+  ],
+  "y": "Video editing needs processing speed, memory and fast storage with plenty of room.",
+  "o": "1.9",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-014",
+  "q": "The computer's fan is running and its lights are on, but the monitor is completely blank. What should you check first?",
+  "a": "The monitor's power and video cables",
+  "w": [
+   "The computer's network cable",
+   "The hard disk's power cable",
+   "The keyboard and mouse cables"
+  ],
+  "y": "Start with the simplest likely cause. The computer has power, so check the monitor and its cables.",
+  "o": "1.10",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-015",
+  "q": "Which one is information rather than data?",
+  "a": "The class average was 72%, higher than last term",
+  "w": [
+   "72, 65, 80, 71 and 68, in the order marked",
+   "A list of every student's date of birth",
+   "The ticks on 30 survey forms, not yet counted"
+  ],
+  "y": "Data are raw facts. Processing them gives information with meaning.",
+  "o": "1.11",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-016",
+  "q": "A water bill has a slip that you return with your payment, and a machine then reads the slip. What type of document is it?",
+  "a": "Turnaround document",
+  "w": [
+   "Soft copy",
+   "Primary document",
+   "Pivot table"
+  ],
+  "y": "A turnaround document is computer output that later comes back as input.",
+  "o": "1.11",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-017",
+  "q": "You find a post claiming schools close tomorrow. Which check best tests whether it is authentic?",
+  "a": "See whether the Ministry of Education's official site says the same",
+  "w": [
+   "Count how many people liked and shared the post",
+   "Ask the friend who sent it if it is true",
+   "See whether other posts repeat the same words"
+  ],
+  "y": "Confirm a claim with the organisation responsible. Popularity is not proof.",
+  "o": "1.12",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-018",
+  "q": "Typing a new password twice so the system can compare both entries is an example of what?",
+  "a": "Verification",
+  "w": [
+   "Validation",
+   "Encryption",
+   "Formatting"
+  ],
+  "y": "Verification checks that data was entered as intended. Validation checks that data is sensible and allowed.",
+  "o": "1.13",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-019",
+  "q": "An exam mark must be from 0 to 100. Which check rejects an entry of 140?",
+  "a": "Range check",
+  "w": [
+   "Presence check",
+   "Double entry",
+   "Proofreading"
+  ],
+  "y": "A range check tests a value against a lower and an upper limit.",
+  "o": "1.14",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-020",
+  "q": "A form refuses to submit because the surname box is empty. Which check did that?",
+  "a": "Presence check",
+  "w": [
+   "Range check",
+   "Consistency check",
+   "Length check"
+  ],
+  "y": "A presence check makes sure that a required field is not left blank.",
+  "o": "1.14",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-021",
+  "q": "An airline must find one passenger's booking immediately. Which file access method is best?",
+  "a": "Direct (random) access",
+  "w": [
+   "Serial access",
+   "Sequential access from the first record",
+   "Reading an archive tape"
+  ],
+  "y": "Direct access jumps to the record. Serial and sequential access read through earlier records first.",
+  "o": "1.15",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-022",
+  "q": "A school links the computers in its own buildings on one compound. What type of network is this?",
+  "a": "LAN",
+  "w": [
+   "WAN",
+   "MAN",
+   "The Internet"
+  ],
+  "y": "A local area network covers a small area such as a home, office or school.",
+  "o": "2.1",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-023",
+  "q": "A company lets approved suppliers log in to part of its private network. What is that part called?",
+  "a": "Extranet",
+  "w": [
+   "Intranet",
+   "Internet",
+   "Hotspot"
+  ],
+  "y": "An intranet is for insiders only. An extranet opens part of it to chosen outsiders.",
+  "o": "2.1",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-024",
+  "q": "Which device directs data between your home network and other networks?",
+  "a": "Router",
+  "w": [
+   "Switch",
+   "Printer",
+   "Monitor"
+  ],
+  "y": "A router connects networks. A switch connects devices inside one network.",
+  "o": "2.2",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-025",
+  "q": "Which transmission medium carries data as pulses of light?",
+  "a": "Fibre optic cable",
+  "w": [
+   "Twisted pair cable",
+   "Coaxial cable",
+   "Microwave"
+  ],
+  "y": "Fibre carries light through glass, which gives high speed over long distances.",
+  "o": "2.2",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-026",
+  "q": "What does a network interface card do?",
+  "a": "Lets a device connect to a network",
+  "w": [
+   "Stores web pages for everyone",
+   "Converts formulas into charts",
+   "Checks spelling in emails"
+  ],
+  "y": "The network card or adapter is the device's own connection point to a network.",
+  "o": "2.2",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-027",
+  "q": "A reporter in Carriacou sends live video of a regatta from a phone, with no Wi-Fi nearby. What makes this possible?",
+  "a": "A mobile network",
+  "w": [
+   "An intranet",
+   "A coaxial cable in the phone",
+   "Bluetooth to the newsroom"
+  ],
+  "y": "Mobile networks use radio links to nearby base stations, so people can communicate while moving about.",
+  "o": "2.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-028",
+  "q": "What is a URL?",
+  "a": "The address of a resource on the web",
+  "w": [
+   "A program that displays web pages",
+   "The language used to write web pages",
+   "A device that joins two networks"
+  ],
+  "y": "The browser displays pages, HTML describes them, and the URL says where to find them.",
+  "o": "2.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-029",
+  "q": "You send your photo from your phone to a website. What is this called?",
+  "a": "Uploading",
+  "w": [
+   "Downloading",
+   "Debugging",
+   "Filtering"
+  ],
+  "y": "Uploading sends a file to a remote computer. Downloading brings one to yours.",
+  "o": "2.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-030",
+  "q": "An office never updates its software, leaving a known weakness. In security terms, what is that weakness?",
+  "a": "A vulnerability",
+  "w": [
+   "A countermeasure",
+   "An attack",
+   "A backup"
+  ],
+  "y": "A vulnerability is a weakness. A threat could exploit it, an attack does, and a countermeasure reduces the risk.",
+  "o": "3.1",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-031",
+  "q": "A flood of fake requests makes an online shop too busy to serve real customers. What is this?",
+  "a": "Denial of service attack",
+  "w": [
+   "Identity theft",
+   "Software piracy",
+   "Electronic eavesdropping"
+  ],
+  "y": "A denial of service attack overwhelms a system so that real users cannot use it.",
+  "o": "3.2",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-032",
+  "q": "An email that looks like it is from your bank asks you to 'confirm' your password through a link. What is this most likely to be?",
+  "a": "Phishing",
+  "w": [
+   "Mail merge",
+   "Verification",
+   "Telecommuting"
+  ],
+  "y": "Phishing tricks people into giving away private details. Contact the bank through its official app or number.",
+  "o": "3.2",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-033",
+  "q": "A laptop full of client files is stolen. Which measure best stops the thief from reading the files?",
+  "a": "Encryption of the data",
+  "w": [
+   "A strong password on the email account",
+   "A firewall on the office network",
+   "An alarm on the office door"
+  ],
+  "y": "Encrypted files are unreadable without the key, even if someone has the device.",
+  "o": "3.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-034",
+  "q": "Which of these is a physical security measure?",
+  "a": "A lock on the server room door",
+  "w": [
+   "Antivirus software on every computer",
+   "A strong password on the server",
+   "Encryption of the data on the server"
+  ],
+  "y": "Physical measures control access to equipment. The others work through software.",
+  "o": "3.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-035",
+  "q": "A supermarket installs self-checkout machines. Which statement is the most balanced?",
+  "a": "Some cashier jobs may go, while output rises and new support work may appear",
+  "w": [
+   "Every cashier will lose their job on the same day",
+   "No job will change, because machines need no staff",
+   "Output will fall, but every worker will be paid more"
+  ],
+  "y": "Automation trades possible job losses against productivity gains, and often changes the skills needed.",
+  "o": "3.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-036",
+  "q": "Who studies how a business works and specifies what a new computer system should do?",
+  "a": "Computer systems analyst",
+  "w": [
+   "Computer support specialist",
+   "Social media specialist",
+   "Data entry clerk"
+  ],
+  "y": "The analyst works out the requirements. Programmers build to them, and support staff help users.",
+  "o": "3.5",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-037",
+  "q": "A doctor in St. George's examines a Petite Martinique patient by video call. What is this called?",
+  "a": "Telemedicine",
+  "w": [
+   "Telecommuting",
+   "E-commerce",
+   "E-surveillance"
+  ],
+  "y": "Telemedicine delivers health care at a distance.",
+  "o": "3.6",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-038",
+  "q": "You need a chart from your spreadsheet inside a report. What is the best method?",
+  "a": "Copy or import the chart into the document",
+  "w": [
+   "Retype every number as a paragraph",
+   "Photograph the screen with a phone",
+   "Rename the spreadsheet as a document"
+  ],
+  "y": "Word processors can bring in text, images, tables and charts from other files.",
+  "o": "4.1",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-039",
+  "q": "Which feature is needed to write the 2 in H₂O correctly?",
+  "a": "Subscript",
+  "w": [
+   "Superscript",
+   "Footnote",
+   "Justification"
+  ],
+  "y": "Subscript sits below the line. Superscript sits above it, as in x².",
+  "o": "4.2",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-040",
+  "q": "A 40-page document spells 'Gouyave' wrongly in many places. What is the fastest reliable fix?",
+  "a": "Search and replace",
+  "w": [
+   "Retype the document",
+   "Change the font",
+   "Insert a page break"
+  ],
+  "y": "Search and replace finds each match and corrects it. Check the matches so that you don't change the wrong text.",
+  "o": "4.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-041",
+  "q": "Two students are editing one report and want to see and approve each other's edits. Which feature helps?",
+  "a": "Track changes",
+  "w": [
+   "Word wrap",
+   "Mail merge",
+   "Column break"
+  ],
+  "y": "Track changes records each edit so that it can be accepted or rejected.",
+  "o": "4.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-042",
+  "q": "How can you let people read a document but stop them from changing it?",
+  "a": "Set edit restrictions with a password",
+  "w": [
+   "Save it with a different file name",
+   "Turn on track changes for everyone",
+   "Convert the headings to a new style"
+  ],
+  "y": "Edit restrictions control what others may change.",
+  "o": "4.5",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-043",
+  "q": "What should you apply to section titles before generating an automatic table of contents?",
+  "a": "Heading styles",
+  "w": [
+   "Yellow highlight",
+   "Superscript",
+   "A text box"
+  ],
+  "y": "The table of contents is built from headings, so it can update when page numbers change.",
+  "o": "4.6",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-044",
+  "q": "A principal must send the same letter to 200 parents, each with the parent's own name. Which two files does mail merge combine?",
+  "a": "A primary document and a data source",
+  "w": [
+   "Two copies of the same letter",
+   "A table of contents and a header",
+   "A spreadsheet and a chart of the fees"
+  ],
+  "y": "The primary document holds the fixed text and merge fields. The data source supplies each name.",
+  "o": "4.7",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-045",
+  "q": "On an online form, students must choose one parish from a fixed list. Which control fits best?",
+  "a": "Drop-down list",
+  "w": [
+   "Date picker",
+   "Empty text box",
+   "Page border"
+  ],
+  "y": "A drop-down list allows only listed choices, which prevents spelling differences.",
+  "o": "4.8",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-046",
+  "q": "What should you decide first when planning a website?",
+  "a": "Its purpose and intended audience",
+  "w": [
+   "The colour of the last button",
+   "The number of visitors last year",
+   "The printer to use"
+  ],
+  "y": "Purpose and audience shape the pages, content and layout.",
+  "o": "4.9",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-047",
+  "q": "Which page is normally the first one visitors see, with links to the rest of the site?",
+  "a": "Home page",
+  "w": [
+   "Footer",
+   "Data source",
+   "Worksheet"
+  ],
+  "y": "The home page introduces the site and links to its other pages.",
+  "o": "4.10",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-048",
+  "q": "A page has a link that opens a new message to the school office. What type of link is it?",
+  "a": "A link to an email address",
+  "w": [
+   "A link to a location within the page",
+   "A link to a worksheet cell",
+   "A link to a printer"
+  ],
+  "y": "Links can go to other pages, places in the same page, files or email addresses.",
+  "o": "4.11",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-049",
+  "q": "Which check should be done just before publishing a website?",
+  "a": "Test that every hyperlink works",
+  "w": [
+   "Test that the site name is short",
+   "Test that every page has the same text",
+   "Test that every picture is full size"
+  ],
+  "y": "Check links, accuracy and dates, and try the site with a test audience.",
+  "o": "4.12",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-050",
+  "q": "Which task suits a spreadsheet best?",
+  "a": "Recalculating a club's budget whenever a price changes",
+  "w": [
+   "Typing a two-page letter to a club's members",
+   "Designing a poster for a club's next event",
+   "Storing scanned photographs of a club's trips"
+  ],
+  "y": "Spreadsheets hold values and formulas, so results update when the inputs change.",
+  "o": "5.1",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-051",
+  "q": "In a spreadsheet, what does B2:B6 describe?",
+  "a": "A range of five cells",
+  "w": [
+   "Two cells, B2 and B6 only",
+   "The value of B2 divided by B6",
+   "A block of six cells in column B"
+  ],
+  "y": "The colon means 'from B2 through B6', so B2, B3, B4, B5 and B6.",
+  "o": "5.2",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-052",
+  "q": "Which formula counts how many marks in C2:C30 are 50 or more?",
+  "a": "=COUNTIF(C2:C30,\">=50\")",
+  "w": [
+   "=COUNT(C2:C30,\">=50\")",
+   "=SUM(C2:C30,\">=50\")",
+   "=COUNTIF(C2:C30,\">50\")"
+  ],
+  "y": "COUNTIF counts only the cells that meet a condition. COUNT counts every number.",
+  "o": "5.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-053",
+  "q": "A1 holds 4, B1 holds 6 and C1 holds 2. What does =(A1+B1)*C1 give?",
+  "a": "20",
+  "w": [
+   "16",
+   "12",
+   "48"
+  ],
+  "y": "Brackets come first: 4 + 6 = 10, then 10 × 2 = 20. Without brackets the answer would be 16.",
+  "o": "5.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-054",
+  "q": "D2 holds =C2*$F$1. What does it become when copied to D3?",
+  "a": "=C3*$F$1",
+  "w": [
+   "=C3*$F$2",
+   "=C2*$F$1",
+   "=D2*$F$1"
+  ],
+  "y": "C2 is relative, so it moves down a row. $F$1 is absolute, so it stays.",
+  "o": "5.5",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-055",
+  "q": "You forgot a student in the middle of a sorted class list. What should you do?",
+  "a": "Insert a row in the right place",
+  "w": [
+   "Type the name over the next student's row",
+   "Add the row at the end and leave it there",
+   "Insert a column in the right place"
+  ],
+  "y": "Inserting a row makes room without overwriting data.",
+  "o": "5.6",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-056",
+  "q": "Which tool shows only the students from St. Andrew and temporarily hides the rest?",
+  "a": "Filter",
+  "w": [
+   "Sort",
+   "Merge cells",
+   "Footnote"
+  ],
+  "y": "A filter shows rows that meet a condition. Sorting changes the order but hides nothing.",
+  "o": "5.7",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-057",
+  "q": "Which chart best shows how rainfall changed from month to month over a year?",
+  "a": "Line graph",
+  "w": [
+   "Pie chart",
+   "A table of contents",
+   "Flowchart"
+  ],
+  "y": "Line graphs show change over time. Pie charts show parts of one whole.",
+  "o": "5.8",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-058",
+  "q": "A formula on the Summary sheet uses a total from the January sheet. What is the benefit?",
+  "a": "The summary updates when January changes",
+  "w": [
+   "The summary keeps the old total until you retype it",
+   "January can no longer be edited by anyone",
+   "The January sheet is copied into the summary"
+  ],
+  "y": "Linked worksheets keep one source for each value, so you don't retype it.",
+  "o": "5.9",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-059",
+  "q": "What best describes a relational database?",
+  "a": "A collection of related tables of data",
+  "w": [
+   "One large table that holds every fact",
+   "A set of documents kept in one folder",
+   "A spreadsheet that contains many charts"
+  ],
+  "y": "A database organises data into tables that can be linked, searched and reported on.",
+  "o": "6.1",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-060",
+  "q": "Which field is the best primary key for a table of students?",
+  "a": "Student ID number",
+  "w": [
+   "Surname and first name",
+   "Date of birth",
+   "Home telephone number"
+  ],
+  "y": "A primary key must be unique and never blank. Names, parishes and birthdays can repeat.",
+  "o": "6.2",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-061",
+  "q": "ClassID is the primary key of the Classes table and also appears in the Students table. What is it in Students?",
+  "a": "A foreign key",
+  "w": [
+   "A calculated field",
+   "A form",
+   "A report title"
+  ],
+  "y": "A foreign key refers to the primary key of another table, which creates the link.",
+  "o": "6.2",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-062",
+  "q": "One class has many students, and each student is in one class. What relationship is this?",
+  "a": "One-to-many",
+  "w": [
+   "One-to-one",
+   "Many-to-none",
+   "None"
+  ],
+  "y": "One record in Classes matches many records in Students.",
+  "o": "6.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-063",
+  "q": "Which database object finds all members who joined after 2024 and owe fees?",
+  "a": "Query",
+  "w": [
+   "Form",
+   "Primary key",
+   "Field name"
+  ],
+  "y": "A query selects the records that meet your criteria. A form is for entering or viewing records.",
+  "o": "6.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-064",
+  "q": "What is the first step in solving a problem?",
+  "a": "Define the problem",
+  "w": [
+   "Write the program",
+   "Test the solution",
+   "Print the results"
+  ],
+  "y": "You can't choose or test a solution until you know exactly what must be solved.",
+  "o": "7.1",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-065",
+  "q": "Planning a school fair, you split the work into food, games, tickets and safety. What is this approach called?",
+  "a": "Divide and conquer",
+  "w": [
+   "Trial and error testing",
+   "Double entry checking",
+   "Top-to-bottom reading"
+  ],
+  "y": "Breaking a large problem into smaller tasks makes each one easier to solve.",
+  "o": "7.2",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-066",
+  "q": "A program reads hours worked and hourly rate, then shows the wage. Which is the processing step?",
+  "a": "Multiply hours by rate",
+  "w": [
+   "Read hours and rate",
+   "Show the wage",
+   "Store the worker's name"
+  ],
+  "y": "An IPO chart separates inputs, processing and outputs.",
+  "o": "7.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-067",
+  "q": "A program uses the number of days in a week and today's temperature. Which should be a constant?",
+  "a": "The number of days in a week",
+  "w": [
+   "Today's temperature",
+   "Both of these values",
+   "Neither of these values"
+  ],
+  "y": "A constant keeps the same value while the program runs. A variable can change.",
+  "o": "7.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-068",
+  "q": "Which is NOT a characteristic of a good algorithm?",
+  "a": "It may run forever",
+  "w": [
+   "Its steps are precise",
+   "It has a finite number of steps",
+   "Its steps are unambiguous"
+  ],
+  "y": "An algorithm must end after a finite number of clear, precise steps.",
+  "o": "7.5",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-069",
+  "q": "Which flowchart symbol represents a decision?",
+  "a": "Diamond",
+  "w": [
+   "Rectangle",
+   "Parallelogram",
+   "Oval"
+  ],
+  "y": "A diamond asks a question. A rectangle is a process, a parallelogram is input or output, and an oval is start or stop.",
+  "o": "7.6",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-070",
+  "q": "What is the result of 17 MOD 5?",
+  "a": "2",
+  "w": [
+   "3",
+   "3.4",
+   "12"
+  ],
+  "y": "MOD gives the remainder: 17 = 3 × 5 + 2. DIV gives the whole-number part, 3.",
+  "o": "7.6",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-071",
+  "q": "What is a trace table used for?",
+  "a": "Recording how variables change as you step through an algorithm",
+  "w": [
+   "Listing the errors that the compiler found",
+   "Showing the steps of an algorithm as shapes",
+   "Storing the final version of the program"
+  ],
+  "y": "A trace table is a dry run on paper. It helps you find logic errors.",
+  "o": "7.7",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-072",
+  "q": "Which language can a computer's processor execute directly, without translation?",
+  "a": "Machine language",
+  "w": [
+   "Assembly language",
+   "High-level language",
+   "Pseudocode"
+  ],
+  "y": "Processors run machine language. High-level code must be translated first.",
+  "o": "8.1",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-073",
+  "q": "Which order is correct when implementing a program?",
+  "a": "Create source code, translate it, run it, maintain it",
+  "w": [
+   "Run it, create source code, maintain it, translate it",
+   "Translate it, maintain it, create source code, run it",
+   "Maintain it, run it, translate it, create source code"
+  ],
+  "y": "Source code must exist before it can be translated, and be translated before it can run.",
+  "o": "8.2",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-074",
+  "q": "A program runs without stopping, but adds the discount instead of subtracting it. What type of error is this?",
+  "a": "Logic error",
+  "w": [
+   "Syntax error",
+   "Runtime error",
+   "Printer error"
+  ],
+  "y": "A logic error gives the wrong answer. A syntax error breaks the language rules, and a runtime error happens during execution.",
+  "o": "8.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-075",
+  "q": "Which data type best stores whether a student has paid, as true or false?",
+  "a": "Boolean",
+  "w": [
+   "Integer",
+   "Real",
+   "Character"
+  ],
+  "y": "A Boolean variable has only two values, true and false.",
+  "o": "8.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-076",
+  "q": "Which structure repeats steps while a condition stays true?",
+  "a": "A WHILE loop",
+  "w": [
+   "An IF-THEN statement",
+   "An assignment statement",
+   "A comment"
+  ],
+  "y": "A WHILE loop tests the condition before each pass, so it may run zero times.",
+  "o": "8.5",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-077",
+  "q": "Which is an example of internal documentation?",
+  "a": "Comments inside the source code",
+  "w": [
+   "A printed manual for the users",
+   "A help page on the company's website",
+   "A video on how to install the program"
+  ],
+  "y": "Internal documentation is in the code itself: comments, clear names and indentation. A user manual is external.",
+  "o": "8.6",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-078",
+  "q": "An AI chatbot gives you a confident answer with a source you can't find. What should you do?",
+  "a": "Treat it as unproven and check a source you can open",
+  "w": [
+   "Trust it, because a chatbot checks its sources",
+   "Trust it if a second chatbot gives the same answer",
+   "Ask it to confirm, then use the answer"
+  ],
+  "y": "AI tools can invent facts and references. Confidence is not evidence.",
+  "o": "1.12",
+  "b": 1,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-079",
+  "q": "Your password is stolen. Which protection can still stop the thief from logging in?",
+  "a": "Multi-factor authentication",
+  "w": [
+   "A longer username on the account",
+   "A new password hint on the account",
+   "Logging out at the end of each day"
+  ],
+  "y": "Multi-factor authentication needs a second proof, such as a code or fingerprint.",
+  "o": "3.3",
+  "b": 1,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-080",
+  "q": "What is binary 101 in ordinary (decimal) numbers?",
+  "a": "5",
+  "w": [
+   "3",
+   "101",
+   "6"
+  ],
+  "y": "The places are 4, 2 and 1, so 101 is 4 + 0 + 1 = 5.",
+  "o": "1.3",
+  "b": 1,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-081",
+  "q": "What does the Domain Name System (DNS) do?",
+  "a": "Turns a website name into the IP address computers use",
+  "w": [
+   "Checks that a website is safe to open",
+   "Stores a copy of every page on the web",
+   "Encrypts the data sent to a website"
+  ],
+  "y": "DNS works like a phone book: you know the name and it finds the number.",
+  "o": "2.4",
+  "b": 1,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-082",
+  "q": "A sorted list has 1,000 names. Which search usually needs far fewer checks?",
+  "a": "Binary search",
+  "w": [
+   "Checking every name from the top",
+   "Checking names at random",
+   "Printing the list"
+  ],
+  "y": "Binary search halves the list each time, so about 10 checks are enough.",
+  "o": "7.5",
+  "b": 1,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-083",
+  "q": "Which SQL statement lists every student in Form 4?",
+  "a": "SELECT * FROM Students WHERE Form = 4",
+  "w": [
+   "PRINT Students IF Form = 4",
+   "DELETE FROM Students WHERE Form = 4",
+   "OPEN Students = 4"
+  ],
+  "y": "SELECT chooses the fields, FROM names the table and WHERE sets the condition.",
+  "o": "6.4",
+  "b": 1,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-084",
+  "q": "Cells B2 to B6 hold 4, 9, 2, 7 and 3. What does =MAX(B2:B6)-MIN(B2:B6) give?",
+  "a": "7",
+  "w": [
+   "5",
+   "9",
+   "25"
+  ],
+  "y": "The largest value is 9 and the smallest is 2, so the answer is 9 - 2 = 7.",
+  "o": "5.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-085",
+  "q": "Which function counts every cell in a range that is not empty, including cells with names in them?",
+  "a": "COUNTA",
+  "w": [
+   "COUNT",
+   "COUNTIF",
+   "SUM"
+  ],
+  "y": "COUNT only counts numbers. COUNTA counts any cell with something in it.",
+  "o": "5.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-086",
+  "q": "C5 holds 48. What does =IF(C5>=50,\"Pass\",\"Fail\") show?",
+  "a": "Fail",
+  "w": [
+   "Pass",
+   "TRUE",
+   "48"
+  ],
+  "y": "The test 48 >= 50 is false, so IF shows its second result.",
+  "o": "5.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-087",
+  "q": "In =VLOOKUP(E2,A2:D40,3,FALSE), what does the 3 mean?",
+  "a": "Take the answer from the third column of A2:D40",
+  "w": [
+   "Look only at the first three rows of A2:D40",
+   "Return the third match that is found",
+   "Round the answer to three decimal places"
+  ],
+  "y": "The four parts are: the value to find, the table, the column to read from, and FALSE for an exact match.",
+  "o": "5.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-088",
+  "q": "Which function works out the regular payment on a loan from the interest rate, the number of payments and the amount borrowed?",
+  "a": "PMT",
+  "w": [
+   "SUM",
+   "MAX",
+   "DATE"
+  ],
+  "y": "PMT is short for payment. It needs the rate for each period, the number of periods and the loan amount.",
+  "o": "5.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-089",
+  "q": "A cell shows #NAME? after someone types =AVG(C2:C9). What is the best repair?",
+  "a": "Change AVG to AVERAGE",
+  "w": [
+   "Change the colon to a comma",
+   "Put C2:C9 in quotation marks",
+   "Make the column wider"
+  ],
+  "y": "#NAME? means the sheet doesn't recognise a word in the formula. The function's full name is AVERAGE.",
+  "o": "5.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-090",
+  "q": "What does =DATE(2027,5,14) give in most spreadsheet programs?",
+  "a": "14 May 2027",
+  "w": [
+   "The number of days until May 2027",
+   "2027 divided by 5, then by 14",
+   "Today's date"
+  ],
+  "y": "DATE builds a date from a year, a month and a day, in that order.",
+  "o": "5.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-091",
+  "q": "B8 holds =SUM(B2:B7). It is copied across to C8. What does C8 hold?",
+  "a": "=SUM(C2:C7)",
+  "w": [
+   "=SUM(B3:B8)",
+   "=SUM(B2:B7)",
+   "=SUM(C3:C8)"
+  ],
+  "y": "Copying one column to the right changes the letters. The row numbers stay the same.",
+  "o": "5.5",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-092",
+  "q": "Which reference stays the same wherever the formula is copied?",
+  "a": "$K$4",
+  "w": [
+   "K4",
+   "K$4",
+   "$K4"
+  ],
+  "y": "A $ before the letter fixes the column and a $ before the number fixes the row. You need both to fix the cell.",
+  "o": "5.5",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-093",
+  "q": "A tax rate is kept in H1. Prices are in column C from row 2 down. Which formula should go in D2 so that it can be copied down?",
+  "a": "=C2*$H$1",
+  "w": [
+   "=$C$2*H1",
+   "=C2*H1",
+   "=$C$2*$H$1"
+  ],
+  "y": "The price must move down with each row, but the tax rate must stay at H1.",
+  "o": "5.5",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-094",
+  "q": "E2 holds =C2*H1 and gives the right answer. It is copied down to E3, which shows 0. H2 is empty. What went wrong?",
+  "a": "H1 changed to H2 in the copy",
+  "w": [
+   "C2 stayed the same in the copy",
+   "Column E is too narrow for the answer",
+   "Formulas can only be copied across"
+  ],
+  "y": "A plain reference moves with the copy, so E3 multiplies by the empty cell H2. Use $H$1.",
+  "o": "5.5",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-095",
+  "q": "D6 holds =B6+C6. It is copied up to D4. What does D4 hold?",
+  "a": "=B4+C4",
+  "w": [
+   "=B6+C6",
+   "=B8+C8",
+   "=B5+C5"
+  ],
+  "y": "The copy moved up two rows, so each row number goes down by two.",
+  "o": "5.5",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-096",
+  "q": "Why might you name the cell H1 \"TaxRate\" and write =C2*TaxRate?",
+  "a": "The formula is easier to read, and the name still points at H1 when copied",
+  "w": [
+   "The formula runs faster, because names are stored in memory",
+   "The value in H1 is locked, so nobody can change it by mistake",
+   "The sheet can look up the current tax rate on the internet"
+  ],
+  "y": "A named cell or range works like an absolute reference, and tells the reader what the number means.",
+  "o": "5.5",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-097",
+  "q": "D9 holds =SUM(D2:D8). A new row is inserted between rows 4 and 5. What happens to the formula, which is now in D10?",
+  "a": "It becomes =SUM(D2:D9)",
+  "w": [
+   "It stays as =SUM(D2:D8)",
+   "It becomes =SUM(D3:D9)",
+   "It shows an error"
+  ],
+  "y": "Inserting a row inside the range stretches the range to include it.",
+  "o": "5.5",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-098",
+  "q": "A phone costs $800 and is reduced by 15%. The price is in B2 and 15% is in C2. Which formula gives the sale price?",
+  "a": "=B2-B2*C2",
+  "w": [
+   "=B2-C2",
+   "=B2*C2",
+   "=B2/C2"
+  ],
+  "y": "B2*C2 is the discount, $120. Take it away from the price to get $680.",
+  "o": "5.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-099",
+  "q": "Which formula adds B2 and B3, then divides the result by 4?",
+  "a": "=(B2+B3)/4",
+  "w": [
+   "=B2+B3/4",
+   "=B2/4+B3",
+   "=B2+(B3/4)"
+  ],
+  "y": "Division happens before addition, so the addition needs brackets.",
+  "o": "5.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-100",
+  "q": "B2 holds 10 and B3 holds 0. What will =B2/B3 show?",
+  "a": "#DIV/0!",
+  "w": [
+   "0",
+   "10",
+   "#NAME?"
+  ],
+  "y": "A number can't be divided by zero, so the sheet shows a divide-by-zero error.",
+  "o": "5.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-101",
+  "q": "What must every spreadsheet formula begin with?",
+  "a": "An equals sign",
+  "w": [
+   "A cell address",
+   "A function name",
+   "An opening bracket"
+  ],
+  "y": "Without the equals sign, the sheet stores what you typed as text.",
+  "o": "5.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-102",
+  "q": "C2 holds the hours worked and D2 holds the hourly rate. A $25 travel allowance is added once. Which formula gives the pay?",
+  "a": "=C2*D2+25",
+  "w": [
+   "=C2*(D2+25)",
+   "=(C2+25)*D2",
+   "=C2+D2+25"
+  ],
+  "y": "Multiply hours by rate first, then add the allowance once.",
+  "o": "5.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-103",
+  "q": "A cell holds =B4*1.15, where B4 is a price. What does the formula work out?",
+  "a": "The price with 15% added",
+  "w": [
+   "15% of the price",
+   "The price with 15% taken off",
+   "The price multiplied by 15"
+  ],
+  "y": "Multiplying by 1.15 keeps the whole price (1) and adds 15% (0.15).",
+  "o": "5.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-104",
+  "q": "A1 holds 20, A2 holds 6 and A3 holds 2. What does =A1-A2*A3 give?",
+  "a": "8",
+  "w": [
+   "28",
+   "14",
+   "-8"
+  ],
+  "y": "Multiply first: 6 x 2 = 12. Then 20 - 12 = 8.",
+  "o": "5.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-105",
+  "q": "Which data type best suits the average rainfall for a month, such as 187.4 mm?",
+  "a": "Real",
+  "w": [
+   "Integer",
+   "Boolean",
+   "Character"
+  ],
+  "y": "The value has a decimal part, so it needs a real (floating point) type.",
+  "o": "7.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-106",
+  "q": "A program stores whether a member has paid, as either true or false. Which data type fits best?",
+  "a": "Boolean",
+  "w": [
+   "String",
+   "Integer",
+   "Real"
+  ],
+  "y": "A Boolean holds one of two values: true or false.",
+  "o": "7.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-107",
+  "q": "Which data type is best for a phone number such as 473-555-0142?",
+  "a": "String",
+  "w": [
+   "Integer",
+   "Real",
+   "Boolean"
+  ],
+  "y": "It contains dashes and you never do arithmetic with it, so store it as text.",
+  "o": "7.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-108",
+  "q": "A program adds each sale to TotalSales. What kind of item is TotalSales?",
+  "a": "A variable",
+  "w": [
+   "A constant",
+   "An operator",
+   "A comment"
+  ],
+  "y": "Its value changes while the program runs, so it is a variable.",
+  "o": "7.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-109",
+  "q": "A program works out the area of circles. Which item should be a constant?",
+  "a": "The value of pi",
+  "w": [
+   "The radius",
+   "The area",
+   "The number of circles typed in"
+  ],
+  "y": "Pi never changes. The radius and area are different for each circle.",
+  "o": "7.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-110",
+  "q": "Why declare a tax rate as a constant instead of typing 0.15 in ten places?",
+  "a": "It can be updated in one place, and can't change by accident while running",
+  "w": [
+   "It lets the user type a new rate each time the program runs",
+   "It makes the program run without needing any variables",
+   "It stops the rate from being used more than once"
+  ],
+  "y": "One named value is easier to update and read, and the program can't overwrite it.",
+  "o": "7.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-111",
+  "q": "Which data type should store the number of students in a class?",
+  "a": "Integer",
+  "w": [
+   "Real",
+   "String",
+   "Boolean"
+  ],
+  "y": "You count whole students, so there is never a decimal part.",
+  "o": "7.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-112",
+  "q": "Which pseudocode prints \"Free entry\" only for people under 12 or over 65?",
+  "a": "IF age < 12 OR age > 65 THEN PRINT \"Free entry\"",
+  "w": [
+   "IF age < 12 AND age > 65 THEN PRINT \"Free entry\"",
+   "IF age > 12 OR age < 65 THEN PRINT \"Free entry\"",
+   "IF age > 12 AND age < 65 THEN PRINT \"Free entry\""
+  ],
+  "y": "Nobody is both under 12 and over 65, so AND would never be true. OR needs only one of them.",
+  "o": "7.6",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-113",
+  "q": "In a flowchart, which shape is used for READ price?",
+  "a": "Parallelogram",
+  "w": [
+   "Rectangle",
+   "Diamond",
+   "Oval"
+  ],
+  "y": "A parallelogram shows input or output. A rectangle is for processing.",
+  "o": "7.6",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-114",
+  "q": "A program must keep asking for a password until the correct one is entered. The user must be asked at least once. Which loop fits best?",
+  "a": "REPEAT ... UNTIL",
+  "w": [
+   "FOR ... ENDFOR",
+   "IF ... ENDIF",
+   "FOR a fixed 10 times"
+  ],
+  "y": "REPEAT tests its condition at the end, so its instructions always run at least once.",
+  "o": "7.6",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-115",
+  "q": "How many times does this loop print? FOR n = 3 TO 7, PRINT n, ENDFOR",
+  "a": "5",
+  "w": [
+   "4",
+   "7",
+   "3"
+  ],
+  "y": "It prints 3, 4, 5, 6 and 7. Count both ends.",
+  "o": "7.6",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-116",
+  "q": "What is the result of 23 DIV 6?",
+  "a": "3",
+  "w": [
+   "5",
+   "3.83",
+   "4"
+  ],
+  "y": "DIV gives the whole number of times 6 goes into 23. The remainder, 5, is what MOD gives.",
+  "o": "7.6",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-117",
+  "q": "How many arrows leave a decision symbol, and how should they be marked?",
+  "a": "Two, marked Yes and No",
+  "w": [
+   "One, marked Next",
+   "Two, with no marks needed",
+   "Three, marked Yes, No and Maybe"
+  ],
+  "y": "The test is either true or false, so each path needs a label to show when it is taken.",
+  "o": "7.6",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-118",
+  "q": "total = 0, then FOR n = 1 TO 3, total = total + n, ENDFOR. What is total at the end?",
+  "a": "6",
+  "w": [
+   "3",
+   "4",
+   "0"
+  ],
+  "y": "The total goes 1, then 3, then 6.",
+  "o": "7.7",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-119",
+  "q": "x = 5, y = 8, then x = y, then y = x. What are x and y now?",
+  "a": "Both are 8",
+  "w": [
+   "x is 8 and y is 5",
+   "x is 5 and y is 8",
+   "Both are 5"
+  ],
+  "y": "The first step overwrites the 5, so it is lost. A swap needs a third variable to hold it.",
+  "o": "7.7",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-120",
+  "q": "A program accepts ages from 11 to 18. Which set of test values checks the limits best?",
+  "a": "10, 11, 18 and 19",
+  "w": [
+   "12, 14, 15 and 16",
+   "11, 12, 13 and 14",
+   "0, 50, 75 and 100"
+  ],
+  "y": "Mistakes hide at the edges. Test the limits themselves and the values just outside them.",
+  "o": "7.7",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-121",
+  "q": "n = 10, then WHILE n > 3, n = n - 4, ENDWHILE, PRINT n. What is printed?",
+  "a": "2",
+  "w": [
+   "3",
+   "6",
+   "-2"
+  ],
+  "y": "n goes 10, 6, 2. Now 2 > 3 is false, so the loop stops.",
+  "o": "7.7",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-122",
+  "q": "In a trace table, what do the column headings usually show?",
+  "a": "The names of the variables",
+  "w": [
+   "The line numbers that contain errors",
+   "The names of the programmers",
+   "The shapes in the flowchart"
+  ],
+  "y": "Each column follows one variable, and each row shows a pass through the algorithm.",
+  "o": "7.7",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-123",
+  "q": "count = 0, then for each of the marks 45, 50, 62 and 38: IF mark >= 50 THEN count = count + 1. What is count at the end?",
+  "a": "2",
+  "w": [
+   "3",
+   "1",
+   "112"
+  ],
+  "y": "Only 50 and 62 are 50 or more. The count goes up by one each time, not by the mark.",
+  "o": "7.7",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-124",
+  "q": "What is a dry run?",
+  "a": "Working through an algorithm by hand to check its logic",
+  "w": [
+   "Running a program without saving the results first",
+   "Running a program with no data to see if it stops",
+   "Checking that a program has no spelling mistakes"
+  ],
+  "y": "You act as the computer and record each value, before or without running the code.",
+  "o": "7.7",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-125",
+  "q": "Which task suits a database better than a word processor?",
+  "a": "Finding every patient who missed a visit in May",
+  "w": [
+   "Writing a letter to a patient about a visit",
+   "Designing a poster about visiting hours",
+   "Making a leaflet with a map of the clinic"
+  ],
+  "y": "A database stores records in fields, so it can search and sort them.",
+  "o": "6.1",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-126",
+  "q": "A shop writes each customer's address on every order. The customer moves house. What problem does this cause?",
+  "a": "Some orders may show the old address and some the new one",
+  "w": [
+   "The shop can no longer print any of the old orders",
+   "The customer's name must become the primary key",
+   "The database will delete all of the older orders"
+  ],
+  "y": "Storing the same fact many times leads to records that disagree. Store it once in a Customers table.",
+  "o": "6.1",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-127",
+  "q": "What does a database management system (DBMS) do?",
+  "a": "Lets users create, store, search and update data in a database",
+  "w": [
+   "Connects the computers in two different buildings",
+   "Checks files for viruses before they are opened",
+   "Changes program code into machine code"
+  ],
+  "y": "The DBMS is the software. The database is the organised data it looks after.",
+  "o": "6.1",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-128",
+  "q": "Which one is a database, in the general sense of the word?",
+  "a": "An organised store of library book records",
+  "w": [
+   "A single photograph of a library",
+   "A printer in a library",
+   "The opening hours painted on a library door"
+  ],
+  "y": "A database is an organised collection of related data that can be searched.",
+  "o": "6.1",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-129",
+  "q": "What is the main reason for splitting data into related tables?",
+  "a": "To avoid storing the same facts again and again",
+  "w": [
+   "To make every table hold the same number of rows",
+   "To hide some of the data from its owner",
+   "To remove the need for any primary keys"
+  ],
+  "y": "Each fact is stored once, and the tables are linked by keys.",
+  "o": "6.1",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-130",
+  "q": "A teacher moves paper records into a database. Which benefit is most direct?",
+  "a": "One student's record can be found in seconds",
+  "w": [
+   "A student's record can never be lost or damaged",
+   "Nobody needs to type in the students' records",
+   "Every student's record is certain to be correct"
+  ],
+  "y": "Searching is much faster. Data can still be lost or typed wrongly, so backups and checks still matter.",
+  "o": "6.1",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-131",
+  "q": "Which database object is designed for entering and viewing one record at a time on screen?",
+  "a": "Form",
+  "w": [
+   "Report",
+   "Query",
+   "Relationship"
+  ],
+  "y": "A form gives a friendly screen for data entry. A report is for presenting results.",
+  "o": "6.1",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-132",
+  "q": "In a table of buses, what is one row called?",
+  "a": "A record",
+  "w": [
+   "A field",
+   "A key",
+   "A file name"
+  ],
+  "y": "A row holds everything about one bus. That is one record.",
+  "o": "6.2",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-133",
+  "q": "In a table of buses, SeatCount is a column. What is a column called in database terms?",
+  "a": "A field",
+  "w": [
+   "A record",
+   "A query",
+   "A form"
+  ],
+  "y": "Each column stores one kind of fact about every record.",
+  "o": "6.2",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-134",
+  "q": "A Members table has MemberID and NationalID. Either could identify each member. What are both called before one is chosen?",
+  "a": "Candidate keys",
+  "w": [
+   "Foreign keys",
+   "Secondary keys",
+   "Calculated fields"
+  ],
+  "y": "Any field that could be the primary key is a candidate key. One of them is chosen.",
+  "o": "6.2",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-135",
+  "q": "Which data type best suits a field that stores whether a book is on loan?",
+  "a": "Logical (yes/no)",
+  "w": [
+   "Text (one character)",
+   "Date/time",
+   "Currency"
+  ],
+  "y": "There are only two possible values, so a logical field is enough.",
+  "o": "6.2",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-136",
+  "q": "Why is Surname a poor primary key?",
+  "a": "Two people can have the same surname",
+  "w": [
+   "Surnames contain letters",
+   "Surnames can't be sorted",
+   "A key must be the last field in the table"
+  ],
+  "y": "A primary key must be different for every record.",
+  "o": "6.2",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-137",
+  "q": "A table has 40 records and 6 fields. How many columns and rows of data does it have?",
+  "a": "6 columns and 40 rows",
+  "w": [
+   "40 columns and 6 rows",
+   "6 columns and 6 rows",
+   "40 columns and 40 rows"
+  ],
+  "y": "Fields are columns. Records are rows.",
+  "o": "6.2",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-138",
+  "q": "A Farmers table and a Deliveries table are linked. One farmer makes many deliveries. Where should the foreign key go?",
+  "a": "FarmerID in the Deliveries table",
+  "w": [
+   "DeliveryID in the Farmers table",
+   "FarmerName in both tables",
+   "DeliveryDate in the Farmers table"
+  ],
+  "y": "Put the key from the \"one\" side into the \"many\" side. Each delivery then points to its farmer.",
+  "o": "6.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-139",
+  "q": "Which field in an Events table should use the date/time data type?",
+  "a": "The day on which the event starts",
+  "w": [
+   "The number of days the event lasts",
+   "The name of the day's main speaker",
+   "The price of a ticket on the day"
+  ],
+  "y": "Storing it as a date lets you sort events in order and find those in a given week.",
+  "o": "6.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-140",
+  "q": "A field for a two-letter parish code has its size set to 2. What does this help to prevent?",
+  "a": "Entries that are too long",
+  "w": [
+   "Entries that are the wrong parish",
+   "Two records with the same code",
+   "Empty tables"
+  ],
+  "y": "Field size limits the number of characters. It can't tell if the code is the right one.",
+  "o": "6.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-141",
+  "q": "A phone number field was set to numeric, and 0412 became 412. What change fixes the design?",
+  "a": "Change the data type to text",
+  "w": [
+   "Make the field the primary key",
+   "Change the data type to currency",
+   "Sort the table by phone number"
+  ],
+  "y": "Numbers lose their leading zeros. Phone numbers are labels, not amounts, so store them as text.",
+  "o": "6.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-142",
+  "q": "Each student has one locker, and each locker has one student. What type of relationship is this?",
+  "a": "One-to-one",
+  "w": [
+   "One-to-many",
+   "Many-to-many",
+   "No relationship"
+  ],
+  "y": "Each record on one side matches only one on the other.",
+  "o": "6.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-143",
+  "q": "You need to record each member's email address, but the Members table has no place for it. What should you do?",
+  "a": "Add a new field to the table",
+  "w": [
+   "Add a new record to the table",
+   "Create a report",
+   "Change the primary key"
+  ],
+  "y": "A new kind of fact needs a new column, which is a field.",
+  "o": "6.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-144",
+  "q": "Two tables can be linked on CustomerID only if the matching fields have what in common?",
+  "a": "The same type of data",
+  "w": [
+   "The same number of records",
+   "The same position in both tables",
+   "The same colour"
+  ],
+  "y": "The values must be comparable, so the data types must match. The field names may differ.",
+  "o": "6.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-145",
+  "q": "A query must show members from Carriacou who owe more than $50. How should the two conditions be joined?",
+  "a": "With AND",
+  "w": [
+   "With OR",
+   "With NOT",
+   "They need two reports"
+  ],
+  "y": "Both conditions must be true for the same member.",
+  "o": "6.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-146",
+  "q": "In a query grid, the criteria \"Gouyave\" and \"Sauteurs\" are on two separate rows under Town. Which records appear?",
+  "a": "Those from Gouyave or from Sauteurs",
+  "w": [
+   "Those from both Gouyave and Sauteurs at once",
+   "Those from every town except these two",
+   "None, because the criteria disagree"
+  ],
+  "y": "Separate rows mean OR. Conditions on the same row mean AND.",
+  "o": "6.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-147",
+  "q": "Which criterion finds products that cost $20 or less in a Price field?",
+  "a": "<=20",
+  "w": [
+   "<20",
+   ">=20",
+   "=\"$20 or less\""
+  ],
+  "y": "The $ sign and words don't belong in a criterion on a currency field. \"Or less\" includes 20 itself.",
+  "o": "6.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-148",
+  "q": "A query needs the total cost, from the fields Quantity and UnitPrice. What should be added?",
+  "a": "A calculated field",
+  "w": [
+   "A second primary key",
+   "A sub-form for totals",
+   "A one-to-one relationship"
+  ],
+  "y": "A calculated field works out a value from other fields, such as Total: [Quantity]*[UnitPrice].",
+  "o": "6.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-149",
+  "q": "A report should list sales under a heading for each parish, with a total for each. Which report features are needed?",
+  "a": "Grouping and a sum",
+  "w": [
+   "Filtering and a form",
+   "Sorting and a password",
+   "A foreign key and a chart"
+  ],
+  "y": "Group by parish, then use a summary option to add up each group.",
+  "o": "6.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-150",
+  "q": "A table of runners is sorted by Time in ascending order. Who is first in the list?",
+  "a": "The runner with the smallest time",
+  "w": [
+   "The runner with the largest time",
+   "The runner whose name begins with A",
+   "The runner added last"
+  ],
+  "y": "Ascending means smallest to largest, or A to Z.",
+  "o": "6.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-151",
+  "q": "Which list shows data that has not yet been processed?",
+  "a": "14, 17, 9, 21, 16",
+  "w": [
+   "The average score was 15.4",
+   "Sales rose by 8% in March",
+   "Three students need extra help"
+  ],
+  "y": "Raw data is just recorded values. The others have been worked out from data and have meaning.",
+  "o": "1.11",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-152",
+  "q": "A nurse writes a patient's temperature on a chart. The chart is later typed into a computer. What is the chart?",
+  "a": "A source document",
+  "w": [
+   "A turnaround document",
+   "A soft copy",
+   "An output device"
+  ],
+  "y": "A source document is where the data is first recorded.",
+  "o": "1.11",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-153",
+  "q": "Which of these is a soft copy?",
+  "a": "A report open on a tablet",
+  "w": [
+   "A printed bus ticket",
+   "A letter in an envelope",
+   "A poster on a wall"
+  ],
+  "y": "Soft copy is viewed on a screen. Hard copy is on paper.",
+  "o": "1.11",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-154",
+  "q": "Which of these is machine-readable but not easily read by a person?",
+  "a": "A bar code",
+  "w": [
+   "A handwritten note",
+   "A printed menu",
+   "A street sign"
+  ],
+  "y": "A scanner reads the pattern of lines. People read the number printed below it.",
+  "o": "1.11",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-155",
+  "q": "What turns data into information?",
+  "a": "Processing it so that it has meaning",
+  "w": [
+   "Typing it twice to make sure it matches",
+   "Saving it in more than one place",
+   "Sending it to someone else to read"
+  ],
+  "y": "Sorting, calculating or comparing gives data a meaning someone can use.",
+  "o": "1.11",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-156",
+  "q": "A multiple-choice answer sheet is printed with the student's name, filled in by the student, then read by a machine. Why is it a turnaround document?",
+  "a": "The computer's output comes back to it as input",
+  "w": [
+   "The student turns over the page to finish",
+   "The sheet can be used again next year",
+   "The answers are printed on both sides"
+  ],
+  "y": "A turnaround document is produced by a computer, has data added, and is then read back in.",
+  "o": "1.11",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-157",
+  "q": "A web page about hurricane safety was last updated in 2009. Which quality should you question first?",
+  "a": "Currency",
+  "w": [
+   "Bias",
+   "Copyright",
+   "File size"
+  ],
+  "y": "Currency means how up to date the information is.",
+  "o": "1.12",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-158",
+  "q": "A company that sells a diet drink publishes an article saying the drink is healthy. What should you check for?",
+  "a": "Bias",
+  "w": [
+   "Bandwidth",
+   "Currency only",
+   "A secondary key"
+  ],
+  "y": "The writer gains if you believe it, so look for an independent source.",
+  "o": "1.12",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-159",
+  "q": "You need facts on fishing rules in Grenada. A page on fishing rules in Norway is accurate and up to date. Why is it still a poor source?",
+  "a": "It is not relevant to your question",
+  "w": [
+   "It must be biased towards Norway",
+   "It can't be authentic if it is foreign",
+   "It is likely to be out of date"
+  ],
+  "y": "Good information about the wrong thing doesn't answer your question.",
+  "o": "1.12",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-160",
+  "q": "Which sign best supports the reliability of a health article?",
+  "a": "It names its author and links to the studies it used",
+  "w": [
+   "It has been shared thousands of times this week",
+   "It has professional pictures and a clear layout",
+   "It is the first result in a web search"
+  ],
+  "y": "You can check a named author and listed sources. Popularity and design prove nothing.",
+  "o": "1.12",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-161",
+  "q": "Two websites give different populations for the same town. What is the best next step?",
+  "a": "Check an official source, such as the census",
+  "w": [
+   "Use the larger number, as populations grow",
+   "Work out the average of the two numbers",
+   "Use the site that has the better design"
+  ],
+  "y": "Go to the organisation that collected the figures, and note the date.",
+  "o": "1.12",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-162",
+  "q": "Why does copying the same claim onto 50 websites not make it more reliable?",
+  "a": "They may all repeat one unchecked source",
+  "w": [
+   "Websites can't be used in school work",
+   "Only printed books can be reliable",
+   "Fifty websites are too few to count"
+  ],
+  "y": "Look for sources that checked the facts separately.",
+  "o": "1.12",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-163",
+  "q": "What does validation check?",
+  "a": "That data is sensible and follows the rules",
+  "w": [
+   "That data matches the original document",
+   "That data is saved in two places",
+   "That data can be printed"
+  ],
+  "y": "Validation asks if the data could be right. Verification asks if it was copied correctly.",
+  "o": "1.13",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-164",
+  "q": "A form shows 51 on paper, but the clerk types 15. The system allows ages from 0 to 120. What happens?",
+  "a": "Validation accepts it, although it is wrong",
+  "w": [
+   "Validation rejects it as out of range",
+   "The system corrects it to 51",
+   "Verification is not possible here"
+  ],
+  "y": "15 is a sensible age, so it passes. Only checking against the paper would find the mistake.",
+  "o": "1.13",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-165",
+  "q": "A clerk compares the screen with the paper form before saving. What is this?",
+  "a": "Verification by proofreading",
+  "w": [
+   "Validation by range check",
+   "Validation by presence check",
+   "Encryption"
+  ],
+  "y": "The clerk is checking that the data was copied correctly from its source.",
+  "o": "1.13",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-166",
+  "q": "Which kind of mistake is double entry designed to catch?",
+  "a": "Typing mistakes made while copying data",
+  "w": [
+   "Mistakes already on the original form",
+   "Values the user is not allowed to see",
+   "Files saved in the wrong folder"
+  ],
+  "y": "Two people, or one person twice, are unlikely to make the same slip. A mistake on the form itself is copied both times.",
+  "o": "1.13",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-167",
+  "q": "Data passes every validation and verification check. What can you safely say?",
+  "a": "It is sensible and matches its source, but could still be untrue",
+  "w": [
+   "It is certain to be true, because it was checked",
+   "It has never been changed since it was entered",
+   "It was entered by someone with permission"
+  ],
+  "y": "If someone gave the wrong date of birth, every check can pass and the data is still untrue.",
+  "o": "1.13",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-168",
+  "q": "A clerk types 1896 instead of 1986. What is this type of error called?",
+  "a": "Transposition error",
+  "w": [
+   "Consistency error",
+   "Presence error",
+   "Syntax error"
+  ],
+  "y": "Two digits swapped places. Double entry or proofreading helps to find it.",
+  "o": "1.13",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-169",
+  "q": "Which pair is in the right order: validation example, then verification example?",
+  "a": "Range check, then double entry",
+  "w": [
+   "Double entry, then range check",
+   "Proofreading, then length check",
+   "Presence check, then type check"
+  ],
+  "y": "Range, type, length and presence checks are validation. Double entry and proofreading are verification.",
+  "o": "1.13",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-170",
+  "q": "A booking form has a departure date and a return date. Which check makes sure the return is not before the departure?",
+  "a": "Consistency check",
+  "w": [
+   "Length check",
+   "Presence check",
+   "Data type check"
+  ],
+  "y": "A consistency check compares two fields to see if they agree with each other.",
+  "o": "1.14",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-171",
+  "q": "A worker enters \"twelve\" where the hours worked should be a number. Which check rejects it?",
+  "a": "Data type check",
+  "w": [
+   "Range check",
+   "Presence check",
+   "Proofreading"
+  ],
+  "y": "The field expects a number and got text.",
+  "o": "1.14",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-172",
+  "q": "A vehicle number must be one letter, then up to four digits, such as P1234. Which check tests this pattern?",
+  "a": "Format check",
+  "w": [
+   "Range check",
+   "Consistency check",
+   "Double entry"
+  ],
+  "y": "A format check compares the entry with a set pattern.",
+  "o": "1.14",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-173",
+  "q": "A school ID must have exactly 8 characters. Which check finds an ID with only 7?",
+  "a": "Length check",
+  "w": [
+   "Range check",
+   "Data type check",
+   "Consistency check"
+  ],
+  "y": "It counts characters. It doesn't test which characters they are.",
+  "o": "1.14",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-174",
+  "q": "A temperature reading of 58 degrees C is sent from a weather station in Grenada. It is a number and nothing is missing. Which check should question it?",
+  "a": "Reasonableness check",
+  "w": [
+   "Presence check",
+   "Data type check",
+   "Double entry check"
+  ],
+  "y": "The value is the right type, but not believable for Grenada.",
+  "o": "1.14",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-175",
+  "q": "A range check allows marks from 0 to 100. Which wrong entry will it miss?",
+  "a": "76 typed as 67",
+  "w": [
+   "76 typed as 760",
+   "76 typed as -76",
+   "76 typed as 176"
+  ],
+  "y": "67 is inside the range, so the check can't tell that it is wrong.",
+  "o": "1.14",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-176",
+  "q": "A payroll program pays every worker, one after another, each month. Which file organisation suits it well?",
+  "a": "Sequential",
+  "w": [
+   "Direct (random)",
+   "No organisation at all",
+   "Encrypted"
+  ],
+  "y": "Every record is needed in order, so there is no benefit in jumping around.",
+  "o": "1.15",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-177",
+  "q": "In a serial file, how are records stored?",
+  "a": "In the order in which they arrive",
+  "w": [
+   "In order of a key field",
+   "In order of size, smallest first",
+   "In alphabetical order of name"
+  ],
+  "y": "Serial means one after another as they come. Sequential means sorted by a key.",
+  "o": "1.15",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-178",
+  "q": "What is the difference between a serial file and a sequential file?",
+  "a": "A sequential file is kept in key order",
+  "w": [
+   "A serial file has no records",
+   "A sequential file can only be printed",
+   "A serial file must be on the internet"
+  ],
+  "y": "Both are read from the start. Only the sequential file is sorted on a key field.",
+  "o": "1.15",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-179",
+  "q": "Old school records are copied to magnetic tape and kept in case they are needed. Which access method does tape use?",
+  "a": "Sequential",
+  "w": [
+   "Direct",
+   "Random",
+   "Wireless"
+  ],
+  "y": "Tape has to be wound past earlier records to reach a later one. That is fine for archives.",
+  "o": "1.15",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-180",
+  "q": "A cash machine must check one account balance while the customer waits. Why is sequential access a poor choice?",
+  "a": "It may have to read many other records first",
+  "w": [
+   "It can only read records that contain names",
+   "It changes each record as it goes past",
+   "It can't be used on a file of numbers"
+  ],
+  "y": "Direct access goes straight to the record, which a real-time system needs.",
+  "o": "1.15",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-181",
+  "q": "Which application most needs direct access?",
+  "a": "Looking up a price when an item is scanned",
+  "w": [
+   "Printing every payslip at month end",
+   "Backing up a whole disk",
+   "Copying last year's files to an archive"
+  ],
+  "y": "The till needs one record at once. The others work through every record.",
+  "o": "1.15",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-182",
+  "q": "A file has 1,000 records in key order and is read from the start. About how many records are read to reach the 900th?",
+  "a": "900",
+  "w": [
+   "1",
+   "100",
+   "10"
+  ],
+  "y": "Sequential access passes every earlier record on the way.",
+  "o": "1.15",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-183",
+  "q": "What is a threat in computer security?",
+  "a": "Something that could cause harm to a system or its data",
+  "w": [
+   "A weakness that already exists in a system",
+   "A step taken to reduce the risk to a system",
+   "A copy of the system kept in another place"
+  ],
+  "y": "A threat might use a vulnerability, which is the weakness. The countermeasure reduces the risk.",
+  "o": "3.1",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-184",
+  "q": "A thief uses a stolen password to log in to a school's system. In security terms, what is this action?",
+  "a": "An attack",
+  "w": [
+   "A vulnerability",
+   "A countermeasure",
+   "A backup"
+  ],
+  "y": "An attack is an attempt to use a weakness. The easy-to-steal password was the vulnerability.",
+  "o": "3.1",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-185",
+  "q": "A school installs a firewall after a break-in to its network. In security terms, what is the firewall?",
+  "a": "A countermeasure",
+  "w": [
+   "A threat",
+   "An attack",
+   "A vulnerability"
+  ],
+  "y": "A countermeasure is anything that reduces the risk or the harm.",
+  "o": "3.1",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-186",
+  "q": "Which one is an internal threat?",
+  "a": "A worker who copies customer files before leaving",
+  "w": [
+   "A stranger who sends phishing emails to workers",
+   "A storm that cuts the power to the building",
+   "A rival company that attacks the website"
+  ],
+  "y": "An internal threat comes from inside the organisation, from people who already have access.",
+  "o": "3.1",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-187",
+  "q": "A server room floods because it is below ground level, near a river. What was the vulnerability?",
+  "a": "The room's position",
+  "w": [
+   "The rain",
+   "The flood",
+   "The insurance claim"
+  ],
+  "y": "The weakness was where the room was. The heavy rain was the threat.",
+  "o": "3.1",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-188",
+  "q": "Which one is computer misuse?",
+  "a": "Reading a classmate's messages without permission",
+  "w": [
+   "Changing your own password twice in a day",
+   "Using a school computer for your homework",
+   "Reporting a suspicious email to a teacher"
+  ],
+  "y": "Using a system or data without permission is misuse, even if nothing is damaged.",
+  "o": "3.1",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-189",
+  "q": "Can the risk to a computer system be reduced to zero?",
+  "a": "No, but countermeasures can make it much smaller",
+  "w": [
+   "Yes, by installing antivirus software",
+   "Yes, by using one strong password",
+   "No, so countermeasures are not worth using"
+  ],
+  "y": "Security is about reducing risk to a level you can accept.",
+  "o": "3.1",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-190",
+  "q": "A student downloads a paid app from a site that gives it away without the owner's permission. What is this?",
+  "a": "Software piracy",
+  "w": [
+   "Phishing",
+   "Eavesdropping",
+   "Denial of service"
+  ],
+  "y": "Piracy is copying or using software without the right to do so.",
+  "o": "3.2",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-191",
+  "q": "Someone opens a loan account using another person's name and ID number. What is this?",
+  "a": "Identity theft",
+  "w": [
+   "Propaganda",
+   "Copyright infringement",
+   "Cyberbullying"
+  ],
+  "y": "The criminal pretends to be the victim, who may be left with the debt.",
+  "o": "3.2",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-192",
+  "q": "A software company's secret designs are stolen by a rival. What is this called?",
+  "a": "Industrial espionage",
+  "w": [
+   "Cyberbullying",
+   "Software piracy",
+   "Data verification"
+  ],
+  "y": "Industrial espionage is spying on an organisation to gain a business advantage.",
+  "o": "3.2",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-193",
+  "q": "Someone secretly captures messages as they travel over an open Wi-Fi network. What is this?",
+  "a": "Electronic eavesdropping",
+  "w": [
+   "Denial of service attack",
+   "Copyright infringement",
+   "Software piracy"
+  ],
+  "y": "The attacker listens in on data while it is moving.",
+  "o": "3.2",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-194",
+  "q": "A hospital's files are locked by malware. Who is affected most directly by the delay in treatment?",
+  "a": "The patients",
+  "w": [
+   "The makers of the computers",
+   "Other hospitals abroad",
+   "The internet provider"
+  ],
+  "y": "Misuse aimed at an organisation can still harm individuals.",
+  "o": "3.2",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-195",
+  "q": "A student uses a photographer's picture in a paid advert without asking. Which right has been ignored?",
+  "a": "Copyright",
+  "w": [
+   "Freedom of movement",
+   "The right to vote",
+   "Data validation"
+  ],
+  "y": "The person who made the picture decides how it may be used.",
+  "o": "3.2",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-196",
+  "q": "A company encrypts its messages. An attacker captures one. What does the attacker get?",
+  "a": "Text that has no meaning without the key",
+  "w": [
+   "Nothing, because it can't be captured",
+   "The full message",
+   "A virus warning"
+  ],
+  "y": "Encryption doesn't stop data from being captured. It stops it from being understood.",
+  "o": "3.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-197",
+  "q": "A fire destroys a shop's computer. Which measure lets the shop recover its sales records?",
+  "a": "A recent backup kept in another place",
+  "w": [
+   "A strong password on every account",
+   "A firewall on the shop's network",
+   "Antivirus software that is up to date"
+  ],
+  "y": "The other measures keep people or malware out. Only a copy elsewhere survives the fire.",
+  "o": "3.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-198",
+  "q": "An email from \"your bank\" has a link. What is the safest action?",
+  "a": "Open the bank's site yourself, without using the link",
+  "w": [
+   "Open the link, then check that the page looks right",
+   "Reply to the email and ask if it is real",
+   "Forward the email to a friend for advice"
+  ],
+  "y": "The link and the reply address both belong to the sender. Go to the bank in a way you already trust.",
+  "o": "3.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-199",
+  "q": "What does a firewall do?",
+  "a": "Controls which network traffic may pass in or out",
+  "w": [
+   "Puts out fires in a server room",
+   "Makes copies of important files",
+   "Turns data into code that others can't read"
+  ],
+  "y": "It blocks traffic that breaks its rules. It doesn't encrypt or back up data.",
+  "o": "3.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-200",
+  "q": "A phone unlocks with a fingerprint. What type of security measure is this?",
+  "a": "Biometrics",
+  "w": [
+   "Encryption",
+   "Backup",
+   "Proofreading"
+  ],
+  "y": "Biometrics uses a feature of the body, such as a fingerprint or face.",
+  "o": "3.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-201",
+  "q": "A post says a famous bank is giving away money, but its web address is spelled slightly wrong. Which quality fails?",
+  "a": "Authenticity",
+  "w": [
+   "Currency",
+   "Relevance",
+   "Length"
+  ],
+  "y": "Authentic means it really comes from who it says it does. A misspelled address is a strong warning sign.",
+  "o": "1.12",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-202",
+  "q": "A school wants to stop students from guessing the office password. Which password is strongest?",
+  "a": "Mango-Kettle-Rain-82",
+  "w": [
+   "Password-2027!",
+   "StMarysOffice",
+   "Office12345"
+  ],
+  "y": "Long and unrelated words are hard to guess. The school's name, the year and common words are the first things people try.",
+  "o": "3.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-203",
+  "q": "A Books table has the fields Title, Year and OnLoan. Which criteria on one row find books from after 2020 that are on loan?",
+  "a": "Year: >2020 and OnLoan: Yes",
+  "w": [
+   "Year: >2020 and OnLoan: No",
+   "Year: <2020 and OnLoan: Yes",
+   "Year: =2020 and OnLoan: Yes"
+  ],
+  "y": "\"After 2020\" doesn't include 2020 itself, so use >2020. Both criteria go on the same row.",
+  "o": "6.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-204",
+  "q": "A technician takes one part out of a broken computer and uses it to get back the owner's documents. Which part is it?",
+  "a": "Hard disk",
+  "w": [
+   "RAM",
+   "Power supply",
+   "Motherboard"
+  ],
+  "y": "Documents are kept in secondary storage, such as a hard disk or SSD, which holds data without power.",
+  "o": "1.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-205",
+  "q": "Which part connects the processor, memory and storage so that they can exchange data?",
+  "a": "Motherboard",
+  "w": [
+   "Power supply",
+   "Monitor",
+   "Heat sink"
+  ],
+  "y": "The motherboard is the main circuit board. Data moves between the other parts across it.",
+  "o": "1.4",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-206",
+  "q": "Two laptops differ only in RAM: one has 4 GB and the other has 16 GB. What will the 16 GB laptop do better?",
+  "a": "Keep many programs open at once",
+  "w": [
+   "Store more photos when it is switched off",
+   "Show brighter colours on its screen",
+   "Run longer on one battery charge"
+  ],
+  "y": "Open programs are held in RAM. Photos are stored on the hard disk or SSD.",
+  "o": "1.9",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-207",
+  "q": "A program checks whether age >= 18. Which part of the processor compares the two values?",
+  "a": "Arithmetic logic unit",
+  "w": [
+   "Control unit",
+   "Registers",
+   "Clock"
+  ],
+  "y": "The arithmetic logic unit (ALU) does sums and logical comparisons.",
+  "o": "1.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-208",
+  "q": "What does the control unit in a processor do?",
+  "a": "Fetches and decodes instructions, and directs the other parts",
+  "w": [
+   "Adds and compares the numbers that a program is using now",
+   "Keeps files safe while the computer is switched off",
+   "Turns mains electricity into a low voltage for the parts"
+  ],
+  "y": "The control unit runs the fetch, decode and execute cycle. The ALU does the sums.",
+  "o": "1.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-209",
+  "q": "Processor A runs at 2.4 GHz and processor B at 3.6 GHz. They have the same design. What does this tell you?",
+  "a": "B completes more clock ticks each second",
+  "w": [
+   "B can store more files than A",
+   "B needs a larger monitor than A",
+   "B keeps its data without electricity"
+  ],
+  "y": "GHz measures clock speed: billions of ticks a second. It says nothing about storage.",
+  "o": "1.9",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-210",
+  "q": "Why does a computer need ROM when it is switched on?",
+  "a": "It holds the first instructions for starting up",
+  "w": [
+   "It holds the documents that you saved last week",
+   "It gives RAM extra space for open programs",
+   "It makes the screen brighter during start-up"
+  ],
+  "y": "RAM is empty at start-up, so the first instructions must come from memory that keeps its contents without power.",
+  "o": "1.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-211",
+  "q": "Ria types a report, saves it, then types one more paragraph. The program does not save automatically. The power fails. What can she open afterwards?",
+  "a": "The report without the last paragraph",
+  "w": [
+   "The report with the last paragraph",
+   "Only the last paragraph",
+   "Nothing at all"
+  ],
+  "y": "The saved copy is on the disk. The last paragraph was only in RAM, so it was lost.",
+  "o": "1.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-212",
+  "q": "A computer stores the letter C as 01000011. How much storage does the letter use?",
+  "a": "One byte",
+  "w": [
+   "One bit",
+   "Four bytes",
+   "One kilobyte"
+  ],
+  "y": "There are eight binary digits, or bits, and eight bits make one byte.",
+  "o": "1.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-213",
+  "q": "A clinic must open any patient's record at once, in any order. Which storage suits it best?",
+  "a": "Hard disk, because it allows direct access",
+  "w": [
+   "Magnetic tape, because it is read in order",
+   "Magnetic tape, because each reel is cheap",
+   "ROM, because its contents rarely change"
+  ],
+  "y": "Direct access goes straight to a record. Tape must wind past the records before it.",
+  "o": "1.15",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-214",
+  "q": "Which statement about a solid state drive (SSD) is true?",
+  "a": "It has no moving parts",
+  "w": [
+   "It reads data with a laser",
+   "It loses its files without power",
+   "It stores data on a spinning platter"
+  ],
+  "y": "An SSD keeps data in memory chips, so it has nothing to spin and copes better with knocks.",
+  "o": "1.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-215",
+  "q": "A laptop with a hard disk is dropped while it is copying files. Why might files be lost?",
+  "a": "The head may touch the platter and scrape it",
+  "w": [
+   "The knock may erase the start-up instructions in ROM",
+   "The magnetic tape may unwind",
+   "The files may be moved into RAM"
+  ],
+  "y": "The head floats just above the spinning platter. If they touch, the magnetic coating can be scraped away.",
+  "o": "1.3",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-216",
+  "q": "Which printer uses heat to melt dry powder onto the paper?",
+  "a": "Laser printer",
+  "w": [
+   "Inkjet printer",
+   "Dot matrix printer",
+   "Plotter"
+  ],
+  "y": "A laser printer's fuser melts the toner powder. Inkjet printers spray liquid ink.",
+  "o": "1.6",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-217",
+  "q": "The pages from a laser printer have been getting fainter all week. Nothing else has changed. What should you try first?",
+  "a": "Replace the toner cartridge",
+  "w": [
+   "Fit a longer power cable",
+   "Add more RAM to the computer",
+   "Reinstall the operating system"
+  ],
+  "y": "Fading print usually means that the toner is running out.",
+  "o": "1.10",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-218",
+  "q": "An office prints 2,000 pages of black text every day. Which printer suits it best?",
+  "a": "Laser, because it prints text quickly and cheaply",
+  "w": [
+   "Inkjet, because it sprays tiny drops of coloured ink",
+   "Dot matrix, because it strikes an inked ribbon",
+   "3D printer, because it builds up thin layers"
+  ],
+  "y": "Laser printers suit large amounts of text: they are fast and the cost of each page is low.",
+  "o": "1.6",
+  "b": 0,
+  "c": "Barrels original"
+ }
+]

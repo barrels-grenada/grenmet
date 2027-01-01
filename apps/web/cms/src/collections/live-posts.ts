@@ -9,6 +9,7 @@ import {
   canPublish,
   hasPermission,
   isEditor,
+  isWeatherStaff,
   PUBLISH_KEYS,
   WEATHER_NOW_NOTE_KEY,
 } from "../access";
@@ -85,7 +86,7 @@ const liveCreate: Access = ({ req }) =>
 /** Editors edit anything; the note holder also edits the notes; authors edit their own drafts. */
 const liveUpdate: Access = ({ req }) => {
   if (isEditor(req.user)) return true;
-  if (!req.user) return false;
+  if (!(req.user && isWeatherStaff(req.user))) return false;
   const own: Where = {
     and: [
       { author: { equals: req.user.id } },

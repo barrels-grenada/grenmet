@@ -28,7 +28,7 @@ import { GRENMET_REPO } from "../lib/repo.mjs";
 import {
   PARKED_FILE,
   PARKED_WARNING,
-  parkedSpecs,
+  parkedEntries,
 } from "./parked-journeys.mjs";
 import { describe, siteStates } from "./public-sites.mjs";
 
@@ -275,6 +275,15 @@ function validAccepted(list) {
   );
 }
 
+function reviewDateProblem(reviewBy, today) {
+  if (!isRealDate(reviewBy)) return "no real review date";
+  const ahead = (Date.parse(reviewBy) - Date.parse(today)) / DAY_MS;
+  if (ahead < 0) return `review date ${reviewBy} passed`;
+  if (ahead > MAX_REVIEW_DAYS)
+    return `review date ${reviewBy} is more than ${MAX_REVIEW_DAYS} days ahead`;
+  return "";
+}
+
 function judgeSkip(skip, accepted, today) {
   const cause = skip.missingAccount ? "missing account" : "skipped";
   // A quarantine names a file, not its journeys, so no entry can cover it.
@@ -287,11 +296,7 @@ function judgeSkip(skip, accepted, today) {
   let verdict = "NOT ACCEPTED";
   let ok = false;
   if (entry) {
-    const ahead = (Date.parse(entry.reviewBy) - Date.parse(today)) / DAY_MS;
-    let refused = "";
-    if (ahead < 0) refused = `review date ${entry.reviewBy} passed`;
-    else if (ahead > MAX_REVIEW_DAYS)
-      refused = `review date ${entry.reviewBy} is more than ${MAX_REVIEW_DAYS} days ahead`;
+    const refused = reviewDateProblem(entry.reviewBy, today);
     ok = refused === "";
     verdict = ok
       ? `accepted, #${entry.issue}, review by ${entry.reviewBy}`
@@ -346,25 +351,27 @@ export function checkJourneySkips(log, accepted, today, link = "") {
 const PARKED_CHECK = "Parked-product journeys (warn only)";
 
 /**
- * Names each failed parked journey in the log. `parked` reads the judged
- * commit's list; a warning for a journey that is not on it fails the report.
+ * Reports failed parked journeys and review dates. `parked` reads the judged
+ * commit's list. A log warning for an unlisted journey fails the report.
  */
-export function checkParked(log, parked, link = "") {
+export function checkParked(log, parked, today, link = "") {
   const { complete, warned = [] } = parseJourneysLog(log);
   const done = (ok, detail, warn = false) => ({
     ...result(PARKED_CHECK, ok, detail, link),
     warn,
   });
-  // checkJourneySkips already fails an unreadable log.
-  if (!complete && warned.length === 0)
-    return done(true, "not read: no complete journeys report");
-  if (warned.length === 0) return done(true, "no parked journey failed");
-  let list = new Set();
+  let entries = [];
   try {
-    list = parked();
+    entries = parked();
   } catch {
     // Nothing is parked, so every warning below is refused.
   }
+  const review = entries.flatMap(({ spec, reviewBy, issue }) => {
+    const problem = reviewDateProblem(reviewBy, today);
+    const reference = Number.isInteger(issue) ? `, #${issue}` : "";
+    return problem ? [`- ${spec} (${problem}${reference})`] : [];
+  });
+  const list = new Set(entries.map(({ spec }) => spec));
   // The title is "project > spec file > ...".
   const unlisted = warned.filter((title) => !list.has(title.split(" > ")[1]));
   const lines = warned.map((title) =>
@@ -372,16 +379,20 @@ export function checkParked(log, parked, link = "") {
       ? `- ${title} (NOT PARKED on this commit: it blocks)`
       : `- ${title} (${PARKED_WARNING})`
   );
+  let summary = "no parked journey failed";
+  // checkJourneySkips already fails an unreadable log.
+  if (warned.length > 0) summary = `${warned.length} failed:`;
+  else if (!complete) summary = "not read: no complete journeys report";
   return done(
     unlisted.length === 0,
-    [`${warned.length} failed:`, ...lines].join("\n      "),
-    unlisted.length === 0
+    [summary, ...lines, ...review].join("\n      "),
+    unlisted.length === 0 && (warned.length > 0 || review.length > 0)
   );
 }
 
 export function parkedAt(api, repo, sha) {
   const file = api(`repos/${repo}/contents/${PARKED_FILE}?ref=${sha}`);
-  return parkedSpecs(Buffer.from(file.content, "base64").toString("utf8"));
+  return parkedEntries(Buffer.from(file.content, "base64").toString("utf8"));
 }
 
 // The list on the judged commit, so a journey renamed or accepted there is
@@ -445,7 +456,7 @@ function journeyChecks({ sha, runs, jobsOf, gh, accepted, parked, today }) {
     const scopedLog = journeyStepLog(log);
     return [
       checkJourneySkips(scopedLog, accepted(), today, smoke.url),
-      checkParked(scopedLog, parked, smoke.url),
+      checkParked(scopedLog, parked, today, smoke.url),
     ];
   } catch (error) {
     return [
@@ -580,20 +591,27 @@ export function run({
       "number",
     ])
   );
+  const parked = () => parkedAt(api, repo, sha);
+  const journeyResults = journeyChecks({
+    sha,
+    runs: smokeRuns,
+    jobsOf,
+    gh,
+    accepted: () => acceptedAt(api, repo, sha),
+    parked,
+    today,
+  });
+  if (journeyResults.length === 1) {
+    // Review dates are useful even when there is no staging log to judge.
+    const review = checkParked("", parked, today);
+    if (review.warn) journeyResults.push(review);
+  }
   const checks = [
     checkNew(compare, tag),
     checkFiles(version, present),
     checkCi(checkRuns, workflows),
     checkSmoke(sha, smokeRuns, jobsOf),
-    ...journeyChecks({
-      sha,
-      runs: smokeRuns,
-      jobsOf,
-      gh,
-      accepted: () => acceptedAt(api, repo, sha),
-      parked: () => parkedAt(api, repo, sha),
-      today,
-    }),
+    ...journeyResults,
     checkIncidents(incidents),
     checkSites(sha, api, repo),
   ];

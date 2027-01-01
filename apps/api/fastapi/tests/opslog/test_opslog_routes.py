@@ -1,5 +1,6 @@
 """Operations log routes (issue #1874): rules, isolation, private entries, audit."""
 
+import asyncio
 import uuid
 from datetime import timedelta
 from types import MappingProxyType
@@ -12,7 +13,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import outbox
 from src.audit.models import AuditEntry
 from src.auth.models import User
+from src.opslog import service
 from src.opslog.models import OpsLogEntry
+from src.opslog.schemas import OpsLogCreate
 from src.organisations import role_bundles
 from src.organisations.models import (
     Membership,
@@ -23,6 +26,7 @@ from src.organisations.models import (
 from src.utils.datetime import utc_now
 from tests.factories import drop_name, make_user
 from tests.organisations.support import headers_for, make_org
+from tests.utils.lock_waits import wait_until_blocked
 
 API = "/api/v1/opslog/org"
 
@@ -89,6 +93,61 @@ async def _log(
     assert response.status_code == 201, response.text
     made: dict[str, object] = response.json()
     return made
+
+
+async def test_only_one_first_log_can_open_at_a_time(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    other = await _world(db_async)
+    await _grant(db_async, world.org_id, world.writer, "opslog-supervisor")
+    responses = await asyncio.gather(
+        async_client.post(
+            f"{API}/logs",
+            headers=world.h(world.owner),
+            json={"name": "First watch", "only_if_no_open_log": True},
+        ),
+        async_client.post(
+            f"{API}/logs",
+            headers=world.h(world.writer),
+            json={"name": "Second watch", "only_if_no_open_log": True},
+        ),
+    )
+    assert sorted(response.status_code for response in responses) == [201, 409]
+    listed = await async_client.get(f"{API}/logs", headers=world.h(world.owner))
+    assert len(listed.json()["data"]) == 1
+    await _log(async_client, world, name="Deliberately another log")
+    await _log(async_client, other, name="First watch", only_if_no_open_log=True)
+    refused = await async_client.post(
+        f"{API}/logs",
+        headers=other.h(other.writer),
+        json={"name": "Third watch", "only_if_no_open_log": True},
+    )
+    assert refused.status_code == 403
+
+
+async def test_first_log_waits_for_an_unguarded_create(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    await service.create_log(
+        db_async,
+        organisation_id=world.org_id,
+        payload=OpsLogCreate(name="Intentional additional log"),
+    )
+    response = asyncio.create_task(
+        async_client.post(
+            f"{API}/logs",
+            headers=world.h(world.owner),
+            json={"name": "First watch", "only_if_no_open_log": True},
+        )
+    )
+    try:
+        await wait_until_blocked()
+    finally:
+        await db_async.commit()
+        refused = await response
+    assert refused.status_code == 409, refused.text
 
 
 async def _entry(

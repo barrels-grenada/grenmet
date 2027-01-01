@@ -3,11 +3,11 @@ import { PrivacyChoicesButton } from "@barrelsgd/ui/components/consent-prompt";
 import { barrelsContactHref } from "@barrelsgd/ui/lib/support";
 import { env } from "@/lib/env";
 
-function SmallPrint() {
+function SmallPrint({ year }: Readonly<{ year: number }>) {
   return (
     <div className="flex flex-col items-center justify-between gap-5 border-t border-zinc-900/5 pt-8 sm:flex-row dark:border-white/5">
       <p className="text-xs text-zinc-600 dark:text-zinc-400">
-        &copy; Copyright {new Date().getFullYear()}. All rights reserved.
+        &copy; Copyright {year}. All rights reserved.
       </p>
       <div className="flex flex-wrap gap-4">
         <a
@@ -22,10 +22,10 @@ function SmallPrint() {
   );
 }
 
-export function Footer() {
+export function Footer({ year }: Readonly<{ year: number }>) {
   return (
     <footer className="mx-auto w-full max-w-2xl space-y-10 pb-16 lg:max-w-5xl">
-      <SmallPrint />
+      <SmallPrint year={year} />
     </footer>
   );
 }

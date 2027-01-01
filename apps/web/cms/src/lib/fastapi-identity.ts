@@ -61,7 +61,7 @@ export async function readFastApiIdentity(
       username: user.username,
       email: user.email,
       isSuperuser: Boolean(user.is_superuser),
-      permissionKeys: user.permission_keys,
+      permissionKeys: user.permission_keys ?? [],
       shownName: user.shown_name ?? null,
     };
   } catch (error) {

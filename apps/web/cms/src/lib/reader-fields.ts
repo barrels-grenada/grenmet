@@ -1,5 +1,6 @@
 import type { Field, FieldAccess, PayloadRequest } from "payload";
 import type { PUBLISH_KEYS } from "../access";
+import { isWeatherStaff } from "./permissions";
 
 export type EditorialSlug = keyof typeof PUBLISH_KEYS;
 
@@ -106,7 +107,7 @@ export const isFeedRead = (req: PayloadRequest): boolean =>
   req.context?.[PUBLIC_FEED] === true;
 
 const staffOrFeed: FieldAccess = ({ req }) =>
-  Boolean(req.user) || isFeedRead(req);
+  isWeatherStaff(req.user) || isFeedRead(req);
 
 /** Gives every field of a collection that is not in `READER_FIELDS` to staff and the feeds. */
 export function limitReaderFields(

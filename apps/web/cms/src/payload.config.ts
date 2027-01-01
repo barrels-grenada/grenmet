@@ -18,6 +18,7 @@ import { CardPictures } from "./globals/card-pictures";
 import { Homepage } from "./globals/homepage";
 import { WeatherNow } from "./globals/weather-now";
 import { brokenLinksEndpoint } from "./lib/broken-links";
+import { limitLockedDocuments } from "./lib/locked-documents";
 import { reportPayloadError } from "./lib/report-payload-error";
 import { limitSignedOut } from "./lib/signed-out";
 import { socialAttachmentEndpoint } from "./lib/social-attachments";
@@ -89,4 +90,6 @@ export default buildConfig({
     ],
     outputFile: path.resolve(baseDir, "payload-types.ts"),
   },
-}).then(limitSignedOut);
+})
+  .then(limitSignedOut)
+  .then(limitLockedDocuments);

@@ -327,36 +327,33 @@ async def _patch(client: httpx.AsyncClient, target, headers, body: dict):
     )
 
 
+@pytest.mark.parametrize("grant", ["cms_access", "cms_signal_access"])
 async def test_a_manager_without_the_cms_key_cannot_assign_cms_access(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
+    async_client: httpx.AsyncClient, db_async: AsyncSession, grant: str
 ) -> None:
     manager, target = await _manager_and_report(db_async)
-    response = await _patch(
-        async_client, target, manager.headers, {"cms_access": "writer"}
-    )
+    response = await _patch(async_client, target, manager.headers, {grant: "writer"})
     assert response.status_code == 403, response.text
 
 
+@pytest.mark.parametrize("grant", ["cms_access", "cms_signal_access"])
 async def test_a_holder_of_the_cms_key_assigns_cms_access_with_a_step_up(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
+    async_client: httpx.AsyncClient, db_async: AsyncSession, grant: str
 ) -> None:
     manager, target = await _manager_and_report(db_async, "cms.access.assign")
-    response = await _patch(
-        async_client, target, manager.headers, {"cms_access": "writer"}
-    )
+    response = await _patch(async_client, target, manager.headers, {grant: "writer"})
     assert response.status_code == 200, response.text
-    assert response.json()["cms_access"] == "writer"
+    assert response.json()[grant] == "writer"
 
 
+@pytest.mark.parametrize("grant", ["cms_access", "cms_signal_access"])
 async def test_a_holder_of_the_cms_key_is_asked_for_a_step_up(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
+    async_client: httpx.AsyncClient, db_async: AsyncSession, grant: str
 ) -> None:
     manager, target = await _manager_and_report(
         db_async, "cms.access.assign", stepped_up=False
     )
-    response = await _patch(
-        async_client, target, manager.headers, {"cms_access": "writer"}
-    )
+    response = await _patch(async_client, target, manager.headers, {grant: "writer"})
     assert _step_up_required(response), response.text
 
 

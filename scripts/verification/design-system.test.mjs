@@ -45,21 +45,33 @@ function fixture(t, name) {
 for (const [label, before, after, diagnostic] of [
   [
     "missing light role",
-    "--barrels-color-sun: #ffd02e;",
+    /--barrels-color-sun:[^;]+;/u,
     "",
     /light .*sun.*missing/iu,
   ],
   [
-    "missing dark value",
-    "--barrels-color-action: #4d94ff;",
-    "",
-    /dark .*action.*missing/iu,
+    "different dark palettes",
+    /(:root\.barrels-theme\.dark\s*\{[^{}]*?--barrels-color-action:)\s*[^;]+;/u,
+    "$1 var(--barrels-dark-action-hover);",
+    /dark palettes differ for --barrels-color-action/iu,
   ],
   [
-    "wrong value",
-    "#5c5c5c",
-    "#555555",
-    /light .*muted-foreground.*expected #5c5c5c.*#555555/iu,
+    "broken alias",
+    /(--barrels-color-sun:)[^;]+;/u,
+    "$1 var(--barrels-unavailable);",
+    /sun.*missing token --barrels-unavailable/iu,
+  ],
+  [
+    "alias loop",
+    /(--barrels-color-sun:)[^;]+;/u,
+    "$1 var(--barrels-sun);",
+    /sun.*circular token reference/iu,
+  ],
+  [
+    "unreadable role",
+    /(--barrels-color-sun:)[^;]+;/u,
+    "$1 gold;",
+    /sun.*expected a hex color/iu,
   ],
   [
     "low text contrast",
@@ -83,7 +95,9 @@ for (const [label, before, after, diagnostic] of [
   test(`contrast reports ${label}`, (t) => {
     const repo = fixture(t, "contrast");
     repo.copy(gms);
-    repo.write(barrels, source.replace(before, after));
+    const modified = source.replace(before, after);
+    assert.notEqual(modified, source, label);
+    repo.write(barrels, modified);
     const { status, stdout, stderr } = repo.run();
     assert.equal(status, 1, stdout + stderr);
     assert.match(stdout + stderr, diagnostic);
@@ -116,14 +130,15 @@ test("audit reports Barrels colour literals without reporting issue numbers", (t
   }
 });
 
-test("contrast checks both Barrels themes and the five GMS warning levels", (t) => {
+test("contrast checks all three Barrels palettes and the five GMS warning levels", (t) => {
   const repo = fixture(t, "contrast");
   repo.copy(gms);
   repo.write(barrels, source);
   const { status, stdout, stderr } = repo.run();
   assert.equal(status, 0, stdout + stderr);
-  assert.equal(stdout.match(/^PASS Barrels light /gmu)?.length, 27);
-  assert.equal(stdout.match(/^PASS Barrels dark /gmu)?.length, 27);
+  assert.equal(stdout.match(/^PASS Barrels light /gmu)?.length, 28);
+  assert.equal(stdout.match(/^PASS Barrels device dark /gmu)?.length, 28);
+  assert.equal(stdout.match(/^PASS Barrels class dark /gmu)?.length, 28);
   assert.equal(
     stdout.match(/^PASS (?:green|yellow|amber|red|grey):/gmu)?.length,
     5

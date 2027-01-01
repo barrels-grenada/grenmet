@@ -3,21 +3,48 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 // The account app's "Plain" skin (owner decision 3 Dec 2026): the brand values
-// from apps/web/barrels/brand.css, account-scoped, checked for WCAG AA.
+// from the shared stylesheet, account-scoped, checked for WCAG AA.
 const css = readFileSync(
   path.resolve(import.meta.dirname, "./globals.css"),
   "utf8"
 );
 
-const HEX = /^#[0-9a-f]{6}$/u;
-const TOKEN = /--account-([a-z-]+):\s*(#[0-9a-f]{6});/gu;
+const shared = readFileSync(
+  new URL(import.meta.resolve("@barrelsgd/ui/styles/barrels")),
+  "utf8"
+);
 
-function tokens(selector: string): Record<string, string> {
-  const start = css.indexOf(`${selector} {\n  --account-`);
+const HEX = /^#[0-9a-f]{6}$/u;
+const TOKEN = /(--[a-z-]+):\s*([^;]+);/gu;
+const REFERENCE = /^var\((--[a-z-]+)\)$/u;
+
+function block(source: string, selector: string): string {
+  const start = source.indexOf(`${selector} {\n`);
   expect(start).toBeGreaterThan(-1);
-  const block = css.slice(start, css.indexOf("\n}", start));
+  return source.slice(start, source.indexOf("}", start));
+}
+
+function tokens(isDark: boolean): Record<string, string | undefined> {
+  const rules = [block(shared, ":root"), block(css, ":root")];
+  if (isDark) {
+    rules.push(block(shared, ":root.barrels-theme.dark"), block(css, ".dark"));
+  }
+  const values = new Map<string, string>();
+  for (const [, name, value] of rules.join("\n").matchAll(TOKEN)) {
+    if (name !== undefined && value !== undefined) {
+      values.set(name, value);
+    }
+  }
+  function resolve(name: string): string | undefined {
+    const value = values.get(name);
+    const reference = value?.match(REFERENCE)?.[1];
+    return reference ? resolve(reference) : value;
+  }
+
   return Object.fromEntries(
-    [...block.matchAll(TOKEN)].map(([, name, hex]) => [name, hex])
+    Array.from(values.keys())
+      .filter((name) => name.startsWith("--account-"))
+      .map((name) => [name.slice("--account-".length), resolve(name)])
   );
 }
 
@@ -40,8 +67,8 @@ function contrast(a: string | undefined, b: string | undefined): number {
   return (Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05);
 }
 
-const light = tokens(":root");
-const dark = { ...light, ...tokens(".dark") };
+const light = tokens(false);
+const dark = tokens(true);
 
 describe("Plain skin cascade", () => {
   // The skin must win over the shared @barrelsgd/ui globals and their .dark,
@@ -64,24 +91,6 @@ describe("Plain skin cascade", () => {
 });
 
 describe("Plain skin tokens", () => {
-  it("uses the Plain brand values", () => {
-    expect(light).toMatchObject({
-      ground: "#ffffff",
-      ink: "#111111",
-      muted: "#5c5c5c",
-      mist: "#f5f5f5",
-      line: "#e3e3e3",
-      blue: "#0a66ff",
-      link: "#0a57d6",
-      warning: "#b36b00",
-    });
-    expect(dark).toMatchObject({
-      ground: "#0d0d0f",
-      blue: "#4d94ff",
-      warning: "#ffb020",
-    });
-  });
-
   it("maps the semantic layer onto the account tokens", () => {
     for (const mapping of [
       "--background: var(--account-ground)",

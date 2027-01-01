@@ -502,6 +502,7 @@ ACCOUNT = {
         {"is_superuser": True},
         {"is_active": False},
         {"cms_access": "writer"},
+        {"cms_signal_access": "writer"},
         {"email_verified_at": None},
         {"last_login_at": datetime(2026, 12, 2, tzinfo=UTC).replace(tzinfo=None)},
     ],

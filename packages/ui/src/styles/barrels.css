@@ -30,6 +30,23 @@
   --barrels-color-print: #111111;
   --barrels-color-coral-print: #25090a;
   --barrels-color-sky-print: #0b1a2b;
+
+  /* Dark values also serve apps with a manual theme choice. */
+  --barrels-dark-background: #0d0d0f;
+  --barrels-dark-foreground: #ffffff;
+  --barrels-dark-muted-foreground: #c9c9c9;
+  --barrels-dark-surface: #1a1a1d;
+  --barrels-dark-border: #2e2e33;
+  --barrels-dark-field-border: #8a8a8a;
+  --barrels-dark-mark-bar: #ffffff;
+  --barrels-dark-action: #4d94ff;
+  --barrels-dark-action-hover: #77aeff;
+  --barrels-dark-on-action: #0d0d0f;
+  --barrels-dark-link: #4d94ff;
+  --barrels-dark-focus: #4d94ff;
+  --barrels-dark-positive: #3ecf7a;
+  --barrels-dark-negative: #ff6b81;
+
   --barrels-font-family-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
   --barrels-font-weight-regular: 400;
   --barrels-font-weight-medium: 500;
@@ -80,29 +97,38 @@
   --barrels-space-4: var(--barrels-spacing-4);
 }
 @media (prefers-color-scheme: dark) {
-  :root {
-    --barrels-color-background: #0d0d0f;
-    --barrels-color-foreground: #ffffff;
-    --barrels-color-muted-foreground: #c9c9c9;
-    --barrels-color-surface: #1a1a1d;
-    --barrels-color-border: #2e2e33;
-    --barrels-color-field-border: #8a8a8a;
-    --barrels-color-mark-bar: #ffffff;
-    --barrels-color-action: #4d94ff;
-    --barrels-color-action-hover: #77aeff;
-    --barrels-color-on-action: #0d0d0f;
-    --barrels-color-link: #4d94ff;
-    --barrels-color-focus: #4d94ff;
-    --barrels-color-positive: #3ecf7a;
-    --barrels-color-negative: #ff6b81;
-    --barrels-color-sun: #ffd02e;
-    --barrels-color-coral: #ff8577;
-    --barrels-color-sky: #a9dcff;
-    --barrels-color-deep: #0a5cf0;
-    --barrels-color-night: #101014;
-    --barrels-color-paper: #ffffff;
-    --barrels-color-print: #111111;
-    --barrels-color-coral-print: #25090a;
-    --barrels-color-sky-print: #0b1a2b;
+  :root:not(.barrels-theme) {
+    --barrels-color-background: var(--barrels-dark-background);
+    --barrels-color-foreground: var(--barrels-dark-foreground);
+    --barrels-color-muted-foreground: var(--barrels-dark-muted-foreground);
+    --barrels-color-surface: var(--barrels-dark-surface);
+    --barrels-color-border: var(--barrels-dark-border);
+    --barrels-color-field-border: var(--barrels-dark-field-border);
+    --barrels-color-mark-bar: var(--barrels-dark-mark-bar);
+    --barrels-color-action: var(--barrels-dark-action);
+    --barrels-color-action-hover: var(--barrels-dark-action-hover);
+    --barrels-color-on-action: var(--barrels-dark-on-action);
+    --barrels-color-link: var(--barrels-dark-link);
+    --barrels-color-focus: var(--barrels-dark-focus);
+    --barrels-color-positive: var(--barrels-dark-positive);
+    --barrels-color-negative: var(--barrels-dark-negative);
   }
+}
+
+/* Opt in on <html> so a saved next-themes choice can override the device. */
+:root.barrels-theme.dark {
+  --barrels-color-background: var(--barrels-dark-background);
+  --barrels-color-foreground: var(--barrels-dark-foreground);
+  --barrels-color-muted-foreground: var(--barrels-dark-muted-foreground);
+  --barrels-color-surface: var(--barrels-dark-surface);
+  --barrels-color-border: var(--barrels-dark-border);
+  --barrels-color-field-border: var(--barrels-dark-field-border);
+  --barrels-color-mark-bar: var(--barrels-dark-mark-bar);
+  --barrels-color-action: var(--barrels-dark-action);
+  --barrels-color-action-hover: var(--barrels-dark-action-hover);
+  --barrels-color-on-action: var(--barrels-dark-on-action);
+  --barrels-color-link: var(--barrels-dark-link);
+  --barrels-color-focus: var(--barrels-dark-focus);
+  --barrels-color-positive: var(--barrels-dark-positive);
+  --barrels-color-negative: var(--barrels-dark-negative);
 }

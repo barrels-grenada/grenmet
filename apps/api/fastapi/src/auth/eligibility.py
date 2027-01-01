@@ -5,6 +5,7 @@ import uuid
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth import cms_access
 from src.auth.models import (
     User,
 )
@@ -81,7 +82,7 @@ async def is_eligible_for_app(
     if user.is_superuser:
         return True
     if app_key == "cms":
-        return user.cms_access in {"writer", "publisher"}
+        return await cms_access.has_grant(session, user)
     from src.auth.access import effective_roles
 
     # App access is granted at SELF scope by design (``account-member``, ``events-member``
@@ -123,9 +124,7 @@ async def eligible_user_ids_for_app(
     eligible = {u.id for u in open_users if u.is_superuser}
     rest = [u for u in open_users if not u.is_superuser]
     if app_key == "cms":
-        return eligible | {
-            u.id for u in rest if u.cms_access in {"writer", "publisher"}
-        }
+        return eligible | {u.id for u in rest if await cms_access.has_grant(session, u)}
     if not rest:
         return eligible
     rest_ids = [u.id for u in rest]

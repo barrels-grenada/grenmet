@@ -8,7 +8,7 @@ import { Questions } from "../collections/questions";
 import { ReportNotes } from "../collections/report-notes";
 import { Stories } from "../collections/stories";
 import { feedRead } from "./reader-fields";
-import { limitReaderSort } from "./reader-sort";
+import { limitCmsReaderSort, limitReaderSort } from "./reader-sort";
 
 const run = (
   sort: unknown,
@@ -64,11 +64,31 @@ describe("the order a signed-out request may ask for", () => {
     DeskUpdates,
     Discover,
     LivePosts,
-    Media,
     Questions,
     ReportNotes,
     Stories,
   ])("covers $slug", ({ hooks }) => {
     expect(hooks?.beforeOperation).toEqual([limitReaderSort]);
+  });
+});
+
+describe("the order Signal's staff may ask for", () => {
+  it("is limited on files for a signed-out request", () => {
+    expect(Media.hooks?.beforeOperation).toEqual([limitCmsReaderSort]);
+  });
+
+  const ask = (hook: typeof limitReaderSort, sort: string) =>
+    hook({
+      args: { sort },
+      req: { context: {}, user: { permissionKeys: ["cms.signal.write"] } },
+    } as unknown as Parameters<typeof limitReaderSort>[0]);
+
+  it("is any on Signal's collections and on files", () => {
+    expect(ask(limitCmsReaderSort, "title")).toBeUndefined();
+    expect(ask(limitCmsReaderSort, "-status")).toBeUndefined();
+  });
+
+  it("is a reader's on the weather service's collections", () => {
+    expect(() => ask(limitReaderSort, "title")).toThrow("Sort by one of");
   });
 });

@@ -11,11 +11,12 @@ const sourcePath = join(rootDir, "packages/gms/src/styles/foundation.css");
 const minimumNormalTextContrast = 4.5;
 const warningLevels = ["green", "yellow", "amber", "red", "grey"];
 const hexColorPattern = /^#([0-9a-f]{3}|[0-9a-f]{6})$/iu;
-const variableRefPattern = /^var\((--gm-[a-z0-9-]+)\)$/iu;
+const variableRefPattern = /^var\((--[a-z0-9-]+)\)$/iu;
 
-function parseVariables(source) {
+const gmsVariablePattern = /^\s*(--gm-[a-z0-9-]+)\s*:\s*([^;]+);/gimu;
+
+function parseVariables(source, variablePattern = gmsVariablePattern) {
   const variables = new Map();
-  const variablePattern = /^\s*(--gm-[a-z0-9-]+)\s*:\s*([^;]+);/gimu;
 
   for (const match of source.matchAll(variablePattern)) {
     variables.set(match[1], match[2].trim());
@@ -83,32 +84,33 @@ function contrastRatio(foreground, background) {
   return (light + 0.05) / (dark + 0.05);
 }
 
-// Light and explicit dark values from the shared Barrels lane decision.
-const barrelsRoles = {
-  background: ["#ffffff", "#0d0d0f"],
-  foreground: ["#111111", "#ffffff"],
-  "muted-foreground": ["#5c5c5c", "#c9c9c9"],
-  surface: ["#f5f5f5", "#1a1a1d"],
-  border: ["#e3e3e3", "#2e2e33"],
-  "field-border": ["#767676", "#8a8a8a"],
-  "mark-bar": ["#111111", "#ffffff"],
-  action: ["#0a66ff", "#4d94ff"],
-  "action-hover": ["#0a57d6", "#77aeff"],
-  "on-action": ["#ffffff", "#0d0d0f"],
-  link: ["#0a57d6", "#4d94ff"],
-  focus: ["#0a66ff", "#4d94ff"],
-  positive: ["#00843d", "#3ecf7a"],
-  negative: ["#cc0033", "#ff6b81"],
-  sun: ["#ffd02e", "#ffd02e"],
-  coral: ["#ff8577", "#ff8577"],
-  sky: ["#a9dcff", "#a9dcff"],
-  deep: ["#0a5cf0", "#0a5cf0"],
-  night: ["#101014", "#101014"],
-  paper: ["#ffffff", "#ffffff"],
-  print: ["#111111", "#111111"],
-  "coral-print": ["#25090a", "#25090a"],
-  "sky-print": ["#0b1a2b", "#0b1a2b"],
-};
+const barrelsRoles = [
+  "background",
+  "foreground",
+  "muted-foreground",
+  "surface",
+  "border",
+  "field-border",
+  "mark-bar",
+  "action",
+  "action-hover",
+  "on-action",
+  "link",
+  "focus",
+  "positive",
+  "negative",
+  "green",
+  "on-green",
+  "sun",
+  "coral",
+  "sky",
+  "deep",
+  "night",
+  "paper",
+  "print",
+  "coral-print",
+  "sky-print",
+];
 
 // Distinct pairs from apps/web/barrels/site.test.mjs, using shared role names.
 const barrelsPairs = [
@@ -128,6 +130,7 @@ const barrelsPairs = [
   ["positive", "background", 3],
   ["action", "background", 3],
   ["mark-bar", "background", 3],
+  ["on-green", "green"],
   ["print", "sun"],
   ["coral-print", "coral"],
   ["sky-print", "sky"],
@@ -145,28 +148,39 @@ const barrelsPairs = [
 
 const barrelsRootPattern = /:root\s*\{([^{}]*)\}/u;
 const barrelsDarkPattern =
-  /@media\s*\(\s*prefers-color-scheme\s*:\s*dark\s*\)\s*\{\s*:root\s*\{([^{}]*)\}\s*\}/u;
-const barrelsRolePattern = /--barrels-color-([\w-]+)\s*:\s*([^;{}]+);/gu;
+  /@media\s*\(\s*prefers-color-scheme\s*:\s*dark\s*\)\s*\{\s*:root:not\(\.barrels-theme\)\s*\{([^{}]*)\}\s*\}/u;
+const barrelsClassPattern = /:root\.barrels-theme\.dark\s*\{([^{}]*)\}/u;
+const barrelsVariablePattern = /(--[\w-]+)\s*:\s*([^;{}]+);/gu;
 const cssCommentPattern = /\/\*[\s\S]*?\*\//gu;
 
-function checkBarrelsTheme(theme, index, block) {
-  const values = new Map(
-    Array.from(block.matchAll(barrelsRolePattern), ([, role, value]) => [
-      role,
-      value.trim().toLowerCase(),
-    ])
-  );
-  let failed = false;
-  for (const [role, expected] of Object.entries(barrelsRoles)) {
-    const actual = values.get(role);
-    if (actual !== expected[index]) {
-      console.log(
-        `FAIL Barrels ${theme} --barrels-color-${role}: expected ${expected[index]}, found ${actual ?? "missing"}`
+function resolveBarrelsRoles(theme, variables) {
+  const values = new Map();
+  for (const role of barrelsRoles) {
+    const token = `--barrels-color-${role}`;
+    try {
+      const value = resolveVariable(variables, token);
+      const channels = parseHexColor(value);
+      values.set(
+        role,
+        `#${channels
+          .map((channel) =>
+            Math.round(channel * 255)
+              .toString(16)
+              .padStart(2, "0")
+          )
+          .join("")}`
       );
-      failed = true;
+    } catch (error) {
+      throw new Error(`Barrels ${theme} ${token}: ${error.message}`, {
+        cause: error,
+      });
     }
   }
+  return values;
+}
 
+function checkBarrelsTheme(theme, values) {
+  let failed = false;
   for (const [
     foreground,
     background,
@@ -174,9 +188,6 @@ function checkBarrelsTheme(theme, index, block) {
   ] of barrelsPairs) {
     const fg = values.get(foreground);
     const bg = values.get(background);
-    if (!(hexColorPattern.test(fg) && hexColorPattern.test(bg))) {
-      continue; // The role checks already reported missing or invalid values.
-    }
     const ratio = contrastRatio(fg, bg);
     const passed = ratio >= minimum;
     console.log(
@@ -190,15 +201,40 @@ function checkBarrelsTheme(theme, index, block) {
 async function runBarrels() {
   const path = join(rootDir, "packages/ui/src/styles/barrels.css");
   const source = (await readFile(path, "utf8")).replace(cssCommentPattern, "");
-  const dark = source.match(barrelsDarkPattern);
-  const light = source
-    .replace(barrelsDarkPattern, "")
-    .match(barrelsRootPattern);
+  const readBlock = (pattern, theme) => {
+    const block = source.match(pattern)?.[1];
+    if (block === undefined) {
+      throw new Error(`Missing Barrels ${theme} block`);
+    }
+    return parseVariables(block, barrelsVariablePattern);
+  };
+  const base = readBlock(barrelsRootPattern, "light");
+  const device = readBlock(barrelsDarkPattern, "device dark");
+  const manual = readBlock(barrelsClassPattern, "class dark");
+  const themes = [
+    ["light", resolveBarrelsRoles("light", base)],
+    [
+      "device dark",
+      resolveBarrelsRoles("device dark", new Map([...base, ...device])),
+    ],
+    [
+      "class dark",
+      resolveBarrelsRoles("class dark", new Map([...base, ...manual])),
+    ],
+  ];
   console.log("\nBarrels colour and contrast check");
-  const lightFailed = checkBarrelsTheme("light", 0, light?.[1] ?? "");
-  const darkFailed = checkBarrelsTheme("dark", 1, dark?.[1] ?? "");
-  if (lightFailed || darkFailed) {
-    process.exitCode = 1;
+  for (const [theme, values] of themes) {
+    if (checkBarrelsTheme(theme, values)) {
+      process.exitCode = 1;
+    }
+  }
+  for (const role of barrelsRoles) {
+    if (themes[1][1].get(role) !== themes[2][1].get(role)) {
+      console.log(
+        `FAIL Barrels dark palettes differ for --barrels-color-${role}`
+      );
+      process.exitCode = 1;
+    }
   }
 }
 

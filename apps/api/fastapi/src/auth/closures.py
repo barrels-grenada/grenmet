@@ -206,6 +206,7 @@ async def close(
     await _sign_out_everywhere(session, user, now)
     user.is_active = False
     user.cms_access = "none"
+    user.cms_signal_access = "none"
     # The approval for staff apps ends too; an administrator gives it again. An approved
     # person whose address was never proved keeps the authenticator all the same.
     if not user.registration_pending and user.email_verified_at is None:

@@ -21,6 +21,7 @@ const sources = {
   "bus.md": plainPhone,
   "bookings.md": ["packages/ui/src/styles/globals.css"],
   "account.md": [
+    "packages/ui/src/styles/barrels.css",
     "packages/ui/src/styles/globals.css",
     "apps/web/account/src/app/globals.css",
   ],

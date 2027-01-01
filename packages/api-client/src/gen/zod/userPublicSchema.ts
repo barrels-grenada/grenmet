@@ -43,6 +43,9 @@ export const userPublicSchema = z.object({
   cms_access: staffMePublicPropertiesCmsAccessEnumSchema
     .optional()
     .default("none"),
+  cms_signal_access: staffMePublicPropertiesCmsAccessEnumSchema
+    .optional()
+    .default("none"),
   /**
    * Registration Pending
    */

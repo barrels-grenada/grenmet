@@ -2,33 +2,29 @@
 /* Native-app touch behaviour shared by every app (no PWA features). */
 @import "@barrelsgd/ui/styles/app-feel";
 @import "@barrelsgd/ui/styles/globals";
+@import "@barrelsgd/ui/styles/barrels";
 
 /* Tailwind v4 only auto-scans this app's own source; scan the shared package
    so the reused primitives' utilities are generated (docs/design-system.md). */
 @source "../../node_modules/@barrelsgd/ui/src";
 
-/* Barrels "Plain" skin for the account app (owner decision 3 Dec 2026).
-   Values come from apps/web/barrels/brand.css. They are account-scoped
-   (--account-*) and only remap this app's semantic layer, so the shared
-   @barrelsgd/ui defaults and every other app stay as they are. Dark follows
-   the `.dark` class that next-themes sets (System follows the device). Both
-   blocks sit after the shared imports so they win over the shared `.dark`. */
+/* Barrels Plain colours feed this app’s semantic tokens. */
 :root {
-  --account-ground: #ffffff;
-  --account-ink: #111111;
-  --account-muted: #5c5c5c;
-  --account-mist: #f5f5f5;
-  --account-line: #e3e3e3;
-  --account-field-line: #767676;
-  --account-blue: #0a66ff;
-  --account-on-blue: #ffffff;
-  --account-link: #0a57d6;
-  --account-positive: #00843d;
-  --account-negative: #cc0033;
+  --account-ground: var(--barrels-ground);
+  --account-ink: var(--barrels-ink);
+  --account-muted: var(--barrels-muted);
+  --account-mist: var(--barrels-mist);
+  --account-line: var(--barrels-line);
+  --account-field-line: var(--barrels-field-line);
+  --account-blue: var(--barrels-blue);
+  --account-on-blue: var(--barrels-on-blue);
+  --account-link: var(--barrels-link);
+  --account-positive: var(--barrels-positive);
+  --account-negative: var(--barrels-negative);
   /* Amber for the password meter and warning tiles: 3:1 non-text contrast on
      ground and mist (the shared --status-warning #ff9900 is 2.14:1 on white). */
   --account-warning: #b36b00;
-  --account-on-status: #ffffff;
+  --account-on-status: var(--barrels-ground);
   --account-font-sans:
     var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
 
@@ -70,19 +66,7 @@
 }
 
 .dark {
-  --account-ground: #0d0d0f;
-  --account-ink: #ffffff;
-  --account-muted: #c9c9c9;
-  --account-mist: #1a1a1d;
-  --account-line: #2e2e33;
-  --account-field-line: #8a8a8a;
-  --account-blue: #4d94ff;
-  --account-on-blue: #0d0d0f;
-  --account-link: #4d94ff;
-  --account-positive: #3ecf7a;
-  --account-negative: #ff6b81;
   --account-warning: #ffb020;
-  --account-on-status: #0d0d0f;
 
   --popover: var(--account-mist);
   color-scheme: dark;

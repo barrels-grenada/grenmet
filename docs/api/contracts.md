@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-27
+**Last updated:** 2027-01-01
 
 This guide documents the current FastAPI contract conventions. It complements the generated OpenAPI schema at `apps/api/fastapi/openapi.json` and the generated TypeScript client in `packages/api-client`.
 
@@ -4170,7 +4170,13 @@ Signed document history also uses the original filing department after an employ
 
 `PATCH /api/v1/auth/users/{user_id}` accepts `cms_access` (`none`, `writer`,
 `publisher`); only superusers may set it, including when the caller otherwise
-has `user.manage`. User responses expose the stored level. Public registration
+has `user.manage`. User responses expose the stored level. The same route takes
+`cms_signal_access`, the grant for Grenada Signal, with the same values and the
+same rules. A CMS account needs one of the two, and each gives only the editorial
+keys of its own office. While Signal's content is switched off (release switch
+`cms-signal`), its grant gives no key and no sign-in, and setting it to `writer`
+or `publisher` is refused with 409 `cms_signal_off`; `none` is always accepted.
+Public registration
 and self-service profile updates cannot grant CMS access.
 
 `GET /api/v1/auth/apps/{app}/me` returns live app-scoped identity and, for CMS,
@@ -4181,7 +4187,8 @@ administrator). Email verification is not required. CMS tokens cannot access
 staff APIs.
 Access changes revoke CMS sessions; already-issued tokens read current grants.
 The additive `cmsaccess20261007` migration defaults existing users to `none`;
-system administrators retain full CMS access.
+system administrators retain full CMS access. `signalcmsaccess20270122` does the
+same for `cms_signal_access`.
 
 ### Administrator-mediated account activation
 

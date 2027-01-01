@@ -270,7 +270,7 @@ function ConfirmDialog({
               <button
                 className={
                   destructive
-                    ? "bg-destructive hover:bg-destructive/90 w-full rounded-lg px-5 py-3 text-sm font-medium text-white transition disabled:opacity-60"
+                    ? "bg-destructive hover:bg-destructive/90 w-full rounded-lg px-5 py-3 text-sm font-medium text-[color:var(--barrels-paper)] transition disabled:opacity-60"
                     : primaryButtonClass
                 }
                 disabled={locked}
@@ -412,7 +412,7 @@ function LostAuthenticatorForm({
         </div>
       )}
       <button
-        className="bg-destructive hover:bg-destructive/90 w-full rounded-lg px-5 py-3 text-sm font-medium text-white transition disabled:opacity-60"
+        className="bg-destructive hover:bg-destructive/90 w-full rounded-lg px-5 py-3 text-sm font-medium text-[color:var(--barrels-paper)] transition disabled:opacity-60"
         disabled={busy}
         type="submit"
       >

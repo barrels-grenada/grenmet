@@ -4728,6 +4728,11 @@ close it. Nothing of this product was released before these rules.
   the incident's time from Met Service observations (90 minutes before to 30 after; 404
   when none); with `report` it stores the typed text as `manual`. Incidents return
   `weather` (`station`, `observed_at`, `report`, `source`). Closed incidents refuse (409).
+- Starting the first Operations log with `POST /opslog/org/logs` requires
+  `opslog.settings.manage`. Optional `only_if_no_open_log: true` returns 409
+  when an open log already exists in the organisation. All creates for that
+  organisation share a transaction lock. Omit the field to allow additional
+  logs. Archived logs still reserve their names.
 - Operations log daily summary (#1875): `GET|PUT /opslog/org/logs/{log_id}/summary-subscription`
   (`subscribed`; needs `opslog.entries.read`). Once a day (10:05 UTC) each subscriber who
   is still an active member with the read key is told, by bell and email

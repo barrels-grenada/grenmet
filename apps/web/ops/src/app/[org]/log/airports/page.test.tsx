@@ -99,7 +99,7 @@ describe("the airports of the logs", () => {
     await show(ok([]));
     expect(
       screen.getByText(
-        "There is no ops log yet. Contact Barrels support to start one."
+        "There is no ops log yet. Start one on the ops log page."
       )
     ).toBeTruthy();
     cleanup();

@@ -1,5 +1,5 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { stripTypeScriptTypes } from "node:module";
+import { createRequire, stripTypeScriptTypes } from "node:module";
 import { argv, env } from "node:process";
 import { withStagingAddresses } from "../../../packages/ui/src/lib/staging-address.ts";
 import { withCspReporting } from "../../../scripts/ops/csp-report-headers.mjs";
@@ -305,8 +305,15 @@ for (const module of [
   writeFileSync(new URL(`${module}.js`, output), stripTypeScriptTypes(source));
 }
 // tokens.css: the shared UI tokens (spacing and the type scale), then the
-// Barrels lane's own colour and type tokens, light and dark (brand.css).
-const brandTokens = readFileSync(new URL("brand.css", directory), "utf8");
+// Barrels lane's own colour and type tokens, light and dark. Resolve the
+// package's style export from its scope so this static build needs no install.
+const fromUi = createRequire(
+  new URL("../../../packages/ui/package.json", directory)
+);
+const brandTokens = readFileSync(
+  fromUi.resolve("@barrelsgd/ui/styles/barrels"),
+  "utf8"
+);
 writeFileSync(
   new URL("tokens.css", output),
   `:root {${tokens}\n}\n${brandTokens}`

@@ -4,6 +4,8 @@ Platform module (ADR-0075, #3997). Counts only: no device id, user reference, ac
 
 - `models.py`: `analytics.daily_count`, one row per day, app, event, dimension (name, value), organisation and source (`server`, `posthog`, `ingest`); upserted on that key, so a rerun is safe. Kept indefinitely.
 - `sources.py`: registry of server count sources. Each source registers through its owning module's manifest `registrations`. Analytics imports no product. `jobs.rollup_daily_counts` (05:10 UTC) rolls up the last two finished UTC days.
+  - Each source/day counts and upserts in one savepoint. An isolated failure rolls back that savepoint and logs an ERROR with the source, UTC day and traceback stripped of exception details. Cancellation and database disconnection abort the run.
+  - The job commits successful counts before raising a summary for a failed cron check-in. The summary is excluded from Sentry error events because each source failure has already been reported. ARQ treats the summary as a terminal failure. The next run upserts the days still in its two-day window.
   - Bookings (`src/bookings/analytics_source.py`): booking business events from history.
   - Events (`src/events/analytics_source.py`): `order_completed` and `rsvp_created` for the organiser's organisation, or Barrels for an unlinked organiser. Cancelled RSVPs are deleted from the source table.
   - Auth (`src/auth/analytics_source.py`): `sign_up_completed` for Barrels, dated by account creation. Unfinished registrations and audited staff onboarding creations are excluded. Other admin, test and seed accounts lack a reliable origin marker and can count.

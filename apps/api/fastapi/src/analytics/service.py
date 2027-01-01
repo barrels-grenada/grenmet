@@ -9,6 +9,7 @@ from datetime import date, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import DBAPIError, PendingRollbackError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.utils.datetime import utc_now
@@ -68,12 +69,38 @@ async def upsert_counts(
     return len(values)
 
 
-async def rollup_day(session: AsyncSession, day: date) -> int:
+async def rollup_day(
+    session: AsyncSession, day: date, *, failed_sources: set[str] | None = None
+) -> int:
     """Run every registered server source for ``day``; returns the rows written."""
     written = 0
     for name, source in sources.registered().items():
-        rows = await source(session, day)
-        written += await upsert_counts(session, day=day, rows=rows)
+        try:
+            async with session.begin_nested():
+                rows = await source(session, day)
+                source_written = await upsert_counts(session, day=day, rows=rows)
+        except Exception as exc:
+            if (
+                not session.is_active
+                or isinstance(exc, PendingRollbackError)
+                or (isinstance(exc, DBAPIError) and exc.connection_invalidated)
+            ):
+                raise
+            if failed_sources is not None:
+                failed_sources.add(name)
+            # Driver errors can include row values even with hide_parameters.
+            # Keep the original traceback and class name, with a fresh exception
+            # so neither its message nor its chained causes reach the log.
+            error_type = type(exc).__name__
+            logger.error(
+                "Analytics source %s failed for %s",
+                name,
+                day,
+                exc_info=(RuntimeError, RuntimeError(error_type), exc.__traceback__),
+                extra={"area": f"analytics.{name}", "error_type": error_type},
+            )
+            continue
+        written += source_written
         logger.info(
             "Analytics source rolled up",
             extra={"area": f"analytics.{name}"},
@@ -81,11 +108,19 @@ async def rollup_day(session: AsyncSession, day: date) -> int:
     return written
 
 
-async def rollup_recent(session: AsyncSession, *, today: date, days: int = 2) -> int:
+async def rollup_recent(
+    session: AsyncSession,
+    *,
+    today: date,
+    days: int = 2,
+    failed_sources: set[str] | None = None,
+) -> int:
     """Roll up the last ``days`` finished days (late rows catch up on the next run)."""
     written = 0
     for back in range(1, days + 1):
-        written += await rollup_day(session, today - timedelta(days=back))
+        written += await rollup_day(
+            session, today - timedelta(days=back), failed_sources=failed_sources
+        )
     return written
 
 

@@ -1040,8 +1040,9 @@ GMS's news pages read published editorial content from the CMS via
 `CMS_API_URL` (optional; pointed at the `apps/web/cms` deployment's base URL).
 With it unset, the editorial homepage sections say their content cannot be
 retrieved. The CMS exposes anonymous, published-only feeds at
-`/api/public/home`, `/api/public/articles`, `/api/public/questions` and
-`/api/public/quizzes` (see `docs/web/cms-reference.md`). The deploy smoke check
+`/api/public/home`, `/api/public/articles`, `/api/public/questions`,
+`/api/public/quizzes` and, for Grenada Signal, `/api/public/signal` (see
+`docs/web/cms-reference.md`). The deploy smoke check
 reads `/api/public/home`.
 
 ### GitHub environment secret names

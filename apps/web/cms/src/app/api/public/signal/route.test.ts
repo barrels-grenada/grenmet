@@ -26,6 +26,7 @@ describe("public Signal feed", () => {
         collection: "signal-stories",
         overrideAccess: false,
         page: 2,
+        sort: ["-publishedAt", "id"],
         where: {
           and: expect.arrayContaining([{ status: { equals: "published" } }]),
         },

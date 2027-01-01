@@ -16,7 +16,11 @@ import {
   isSignalStaff,
   SIGNAL_PUBLISH_KEY,
 } from "../lib/permissions";
-import { recordPublication } from "../lib/publication-log";
+import {
+  recordPublication,
+  recordRemoval,
+  refuseDraftRestore,
+} from "../lib/publication-log";
 import { PUBLISHED } from "../lib/publication-status";
 import { publishedWhere } from "../lib/publication-window";
 import { isFeedRead } from "../lib/reader-fields";
@@ -104,10 +108,11 @@ function signalCollection({
     },
     versions: { maxPerDoc: 20 },
     hooks: {
-      beforeOperation: [limitCmsReaderSort],
+      beforeOperation: [limitCmsReaderSort, refuseDraftRestore],
       beforeValidate: [signalTenant, stampPublication, slugHook],
       beforeChange: [enforceReview(SIGNAL_PUBLISH_KEY)],
       afterChange: [recordPublication(slug, "title")],
+      beforeDelete: [recordRemoval(slug, "title")],
     },
     fields: [...fields, slugField, ...signalWorkflow],
   };

@@ -1905,6 +1905,67 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
       ]);
     });
 
+    it("logs a change however it is made", async () => {
+      const draft = await story(writer, "Selected fields", {
+        status: "review",
+      });
+      await payload.update({
+        collection: "signal-stories",
+        id: draft.id,
+        data: { status: "published" },
+        select: { dek: true },
+        ...as(publisher),
+      });
+      const actions = async () =>
+        (
+          await payload.find({
+            collection: "publication-log",
+            sort: "id",
+            where: {
+              collection: { equals: "signal-stories" },
+              documentId: { equals: String(draft.id) },
+            },
+          })
+        ).docs.map((row) => [row.action, row.title]);
+      expect(await actions()).toEqual([["published", "Selected fields"]]);
+      const { docs } = await payload.findVersions({
+        collection: "signal-stories",
+        where: { parent: { equals: draft.id } },
+      });
+      // Only a web request can ask to restore "as a draft".
+      vi.mocked(readFastApiIdentity).mockResolvedValue({
+        email: publisher.email,
+        fastapiUserId: publisher.fastapiUserId,
+        isSuperuser: false,
+        permissionKeys: ["cms.signal.write", "cms.signal.publish"],
+        username: publisher.username,
+      });
+      const answer = await handleEndpoints({
+        config,
+        request: new Request(
+          `http://localhost:3006/api/signal-stories/versions/${docs[0]?.id}?draft=true`,
+          {
+            method: "POST",
+            headers: {
+              cookie: "grenmet_session=valid",
+              origin: "http://localhost:3006",
+            },
+          }
+        ),
+      });
+      expect(answer.status).toBe(400);
+      expect(await answer.text()).toContain("not as a draft");
+      await payload.delete({
+        collection: "signal-stories",
+        id: draft.id,
+        ...as(publisher),
+      });
+      expect(await actions()).toEqual([
+        ["published", "Selected fields"],
+        ["unpublished", "Selected fields"],
+      ]);
+    });
+
     it("logs Signal publishing for Signal's publishers only", async () => {
       const live = await story(publisher, "Logged story", { status: "review" });
       await publish("signal-stories", live.id);

@@ -19,6 +19,7 @@ def website_message(
     *, site: str, name: str, email: str, subject: str, message: str
 ) -> layout.EmailCard:
     card = layout.EmailCard(
+        accent=CLIENT_ACCENT,
         title="New website message",
         rows=(
             layout.Row("From", f"{name} <{email}>"),

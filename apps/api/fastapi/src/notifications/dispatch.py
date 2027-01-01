@@ -24,13 +24,14 @@ from src import email as email_module
 from src import email_layout, operational_metrics, recipients
 from src.auth import apps, placeholders
 from src.auth.models import User
-from src.email_colour import CLIENT_ACCENT
+from src.email_colour import CLIENT_ACCENT, DEFAULT_ACCENT
 from src.email_config import email_settings
+from src.organisations import service as organisations
 from src.outbox import Outbox, OutboxStatus
 from src.subscriptions.constants import NEWSLETTER_KEY_PREFIX, NEWSLETTER_TEMPLATE
 from src.utils.datetime import utc_now
 
-from . import events, retry, service, transitions, usefulness
+from . import events, notices, retry, service, transitions, usefulness
 from .config import notification_settings
 from .models import (
     Notification,
@@ -321,12 +322,18 @@ async def render_email(notification: Notification) -> tuple[str, str]:
     project_name = email_settings.PROJECT_NAME
     url = link_url(notification.link_path)
     if email_settings.EMAIL_RENDER_URL:
+        accent = (
+            DEFAULT_ACCENT
+            if notification.event_key == notices.NOTICE
+            and notification.organisation_id == organisations.BARRELS_ORGANISATION_ID
+            else CLIENT_ACCENT
+        )
         try:
             rendered = await email_module.render_remote(
                 "notification",
                 {
                     "projectName": project_name,
-                    "accent": CLIENT_ACCENT,
+                    "accent": accent,
                     "title": notification.title,
                     "body": notification.body,
                     "linkUrl": url,

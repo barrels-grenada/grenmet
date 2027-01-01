@@ -1,9 +1,22 @@
-import { MdxContent } from "@/components/mdx-content";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { components, MdxContent } from "@/components/mdx-content";
 import type { StoryText } from "@/lib/content";
 
-/** A story's or brief's text, from either source. */
+/**
+ * A story's or brief's text, from either source. The CMS's is typed by writers,
+ * so it is read as Markdown only: HTML is not run and nothing is compiled as MDX.
+ * Pictures inside the text are not copied into the site, so none are shown.
+ */
 export function StoryBody({ text }: { text: StoryText }) {
   if (text.markdown === undefined) return <MdxContent code={text.body} />;
-  // Stand-in until the CMS is switched on: the text as written, never as markup.
-  return <p className="whitespace-pre-line">{text.markdown}</p>;
+  return (
+    <ReactMarkdown
+      components={components}
+      disallowedElements={["img"]}
+      remarkPlugins={[remarkGfm]}
+    >
+      {text.markdown}
+    </ReactMarkdown>
+  );
 }

@@ -29,7 +29,7 @@ international audience. Light mode; readers subscribe to the newsletter (no sign
 
 - Content Collections compiles trusted repository MDX through `content-collections.ts`. `src/lib/content.ts` queries it; `content-utils.ts` supplies draft-filtering helpers.
 - Seven topic folders are supported. `getCurrentArticles` selects sourced editorial previews for discovery; `getPublishedArticles` retains both previews and legacy samples for archive/static paths. `draft: false` means preview-visible, not human publication approval.
-- `scripts/cms-content.mjs` writes `src/generated/cms.json` (gitignored) and `public/cms/` from `content-collections.ts`. `src/lib/content.ts` then serves one source, never a mix, so an item taken down in the CMS cannot return from its file. Under the CMS, the preview banner and notes are off.
+- `scripts/cms-content.mjs` writes `src/generated/cms.json` (gitignored) and `public/cms/` from `content-collections.ts`. `src/lib/content.ts` then serves one source, never a mix, so an item taken down in the CMS cannot return from its file. Under the CMS, the preview banner and notes are off. CMS story text is Markdown shown by `components/story-body.tsx`; never compile it as MDX, which would run what a writer typed.
 - Test commands generate content before Vitest so clean CI checkouts exercise the real MDX fixtures. Keep the originals until this site reads the CMS.
 
 ## Static export (Cloudflare Pages)

@@ -43,6 +43,7 @@ import {
 import { isOnSite, publicWhere } from "./lib/publication-window";
 import type { EditorialSlug } from "./lib/reader-fields";
 import { feedRead, READER_FIELDS } from "./lib/reader-fields";
+import { findSignal } from "./lib/signal-feed";
 import { importSignal } from "./lib/signal-import";
 import { limitSignedOut } from "./lib/signed-out";
 import { fillFilePublications, tenantIds, tenantsPlugin } from "./lib/tenants";
@@ -1709,6 +1710,16 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
         draft: false,
         ...as(user),
       });
+    const publish = async (
+      collection: "signal-briefs" | "signal-stories",
+      id: number
+    ) =>
+      payload.update({
+        collection,
+        id,
+        data: { status: "published" },
+        ...as(publisher),
+      });
     const slugsOf = async (user: User) =>
       (
         await payload.findByID({ collection: "users", id: user.id, depth: 1 })
@@ -1834,6 +1845,93 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
         });
         expect([path, answer.status]).toEqual([path, 403]);
       }
+    });
+
+    it("gives the public feed only what is on the site, without staff fields", async () => {
+      const picture = await upload(writer, "feed-picture");
+      const hidden = await story(writer, "Still a draft");
+      const live = await story(publisher, "Out now", {
+        status: "review",
+        heroImage: picture.id,
+        sources: [{ label: "The release", url: "https://example.test/a" }],
+      });
+      await publish("signal-stories", live.id);
+      const later = await story(publisher, "Not until next year", {
+        status: "review",
+        publishAt: new Date(Date.now() + 3e10).toISOString(),
+      });
+      await publish("signal-stories", later.id);
+      const { items, nextPage } = await findSignal(payload, "stories");
+      const slugs = items.map((item) => item.slug);
+      expect(slugs).toContain(live.slug);
+      expect(slugs).not.toContain(hidden.slug);
+      expect(slugs).not.toContain(later.slug);
+      expect(nextPage).toBeNull();
+      const item = items.find(({ slug }) => slug === live.slug);
+      expect(Object.keys(item ?? {}).sort()).toEqual([
+        "bodyMarkdown",
+        "byline",
+        "dek",
+        "picture",
+        "publishedAt",
+        "section",
+        "slug",
+        "sources",
+        "tags",
+        "title",
+        "updatedAt",
+      ]);
+      expect(item).toMatchObject({
+        bodyMarkdown: "The story.",
+        picture: { alt: "feed-picture" },
+        sources: [{ label: "The release", url: "https://example.test/a" }],
+      });
+      const brief = await payload.create({
+        collection: "signal-briefs",
+        data: {
+          title: "Today",
+          dek: "A standfirst.",
+          date: "2027-01-02T12:00:00.000Z",
+          presenter: "A. Presenter",
+          body: body("Good morning."),
+          status: "review",
+        } as never,
+        draft: false,
+        ...as(publisher),
+      });
+      await publish("signal-briefs", brief.id);
+      expect((await findSignal(payload, "briefs")).items).toMatchObject([
+        { slug: brief.slug, date: "2027-01-02", presenter: "A. Presenter" },
+      ]);
+    });
+
+    it("logs Signal publishing for Signal's publishers only", async () => {
+      const live = await story(publisher, "Logged story", { status: "review" });
+      await publish("signal-stories", live.id);
+      const log = async (user: User) =>
+        (
+          await payload.find({
+            collection: "publication-log",
+            limit: 200,
+            ...as(user),
+          })
+        ).docs;
+      const seen = await log(publisher);
+      expect(seen).toContainEqual(
+        expect.objectContaining({
+          action: "published",
+          collection: "signal-stories",
+          documentId: String(live.id),
+          title: "Logged story",
+        })
+      );
+      expect(seen.every((row) => row.collection.startsWith("signal-"))).toBe(
+        true
+      );
+      expect(
+        (await log(editor)).some((row) => row.collection.startsWith("signal-"))
+      ).toBe(false);
+      await expect(log(writer)).rejects.toThrow();
     });
 
     it("imports sourced stories once, as drafts at their old addresses", async () => {

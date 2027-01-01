@@ -72,6 +72,26 @@ function ownDates(collection: string, now: Date): Where[] {
 /** Matches nothing: every record has an id. */
 const NOTHING: Where = { id: { exists: false } };
 
+/** Published and inside its show-from / take-off window, as `where` clauses. */
+export function publishedWhere(now: Date): Where[] {
+  const at = now.toISOString();
+  return [
+    { status: { equals: PUBLISHED } },
+    {
+      or: [
+        { publishAt: { exists: false } },
+        { publishAt: { less_than_equal: at } },
+      ],
+    },
+    {
+      or: [
+        { unpublishAt: { exists: false } },
+        { unpublishAt: { greater_than: at } },
+      ],
+    },
+  ];
+}
+
 /**
  * The one rule for when a post is public, as a `where` clause: published, inside its
  * window and its own dates, plus the caller's conditions. The public feeds ask with it,
@@ -84,24 +104,7 @@ export function publicWhere(
   ...conditions: Where[]
 ): Where {
   if (!Object.hasOwn(READER_FIELDS, collection)) return NOTHING;
-  const at = now.toISOString();
   return {
-    and: [
-      { status: { equals: PUBLISHED } },
-      {
-        or: [
-          { publishAt: { exists: false } },
-          { publishAt: { less_than_equal: at } },
-        ],
-      },
-      {
-        or: [
-          { unpublishAt: { exists: false } },
-          { unpublishAt: { greater_than: at } },
-        ],
-      },
-      ...ownDates(collection, now),
-      ...conditions,
-    ],
+    and: [...publishedWhere(now), ...ownDates(collection, now), ...conditions],
   };
 }

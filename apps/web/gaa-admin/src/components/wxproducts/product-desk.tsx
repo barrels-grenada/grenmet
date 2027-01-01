@@ -1526,6 +1526,12 @@ function ProductEditor({
                                   (f) => f.key in OBSERVED_METRICS
                                 ) ? (
                                   <>
+                                    <p className="text-muted-foreground text-xs">
+                                      GMS has not confirmed the rule for these
+                                      register figures yet: rain and wet days
+                                      need every day, temperatures may miss up
+                                      to three days in a month.
+                                    </p>
                                     {comparison?.summary?.provisional ? (
                                       <p
                                         className="text-muted-foreground text-xs"

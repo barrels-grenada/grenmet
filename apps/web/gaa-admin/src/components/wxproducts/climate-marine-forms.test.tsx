@@ -1040,6 +1040,7 @@ it("dates a copy by the day of the click on a desk left open past midnight", asy
 });
 
 const PROVISIONAL = /Register values are provisional/u;
+const UNCONFIRMED_RULE = /GMS has not confirmed the rule/u;
 const MISSING_RAIN = /Rain is missing on 2 days.*August/u;
 const SAVED_CLIMATE = /Climate Bulletin.*2026/u;
 const OBSERVED_BUTTON = /Fill again: observed climate/u;
@@ -1093,6 +1094,17 @@ it("fills observed fields, preserves typed and cleared values, and refreshes unt
   fireEvent.click(button(OBSERVED_BUTTON));
   await waitFor(() => expect(field(WET_OBS).value).toBe("22"));
   expect(sent).toHaveLength(0);
+});
+
+it("says that the rule is not confirmed, also when every reading is accepted", async () => {
+  seasonSummary.mockReturnValue({
+    unwrap: async () => ({ ...climateAnswer(), provisional: false }),
+  });
+  await open("climate-bulletin");
+  type(REVIEW_MONTH, "2026-09");
+  await waitFor(() => expect(field(RAIN_OBS).value).toBe("30.2"));
+  expect(screen.queryByText(PROVISIONAL)).toBeNull();
+  expect(screen.getByText(UNCONFIRMED_RULE)).toBeVisible();
 });
 
 it("preserves edits made while reading and drops an answer for the previous month", async () => {

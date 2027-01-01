@@ -197,7 +197,7 @@ and are re-mapped by presets and `.dark`.
 | Success | `bg-success text-success-foreground` | `#00843d` / white | — | 4.81:1 |
 | Warning | `bg-warning text-warning-foreground` | `#ff9900` / dark | — | 8.29:1 |
 | Caution | `bg-warning-soft text-warning-soft-foreground` | `#ffe923` / dark | — | |
-| Destructive | `bg-destructive` | `#cc0033` | `#ff5a5f` | 6.20:1 dark on page |
+| Destructive | `bg-destructive text-destructive-foreground` | `#cc0033` / white | `#ff5a5f` / the page colour | 6.20:1 dark red on page; dark ink on the fill, white there is 3:1 |
 | Borders | `border` (default) | `#cfe0f3` | 10% white | decorative only |
 | Input outline | `border-input` | `#85888d` (`--gm-border-input`) | 15% white | light passes 3:1; dark still below |
 | Charts | `var(--chart-1…5)` | blue-ink, sky, navy, cloud, green | own set | |

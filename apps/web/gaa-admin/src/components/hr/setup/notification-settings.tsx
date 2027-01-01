@@ -150,6 +150,7 @@ function EditDialog({
                 id="ntf-title"
                 maxLength={200}
                 onChange={(e) => setTitle(e.target.value)}
+                readOnly={setting.fixed_text}
                 value={title}
               />
             </Field>
@@ -159,12 +160,14 @@ function EditDialog({
                 id="ntf-body"
                 maxLength={1000}
                 onChange={(e) => setBody(e.target.value)}
+                readOnly={setting.fixed_text}
                 rows={3}
                 value={body}
               />
               <FieldDescription>
-                Available:{" "}
-                {setting.variables.map((v) => `{{ ${v} }}`).join(" ")}
+                {setting.fixed_text
+                  ? "The title and message are fixed."
+                  : `Available: ${setting.variables.map((v) => `{{ ${v} }}`).join(" ")}`}
               </FieldDescription>
             </Field>
             <Field>
@@ -203,16 +206,18 @@ function EditDialog({
             ))}
           </FieldGroup>
           <DialogFooter>
-            <Button
-              onClick={() => {
-                setTitle(setting.default_title_template);
-                setBody(setting.default_body_template);
-              }}
-              type="button"
-              variant="ghost"
-            >
-              Restore default wording
-            </Button>
+            {setting.fixed_text ? null : (
+              <Button
+                onClick={() => {
+                  setTitle(setting.default_title_template);
+                  setBody(setting.default_body_template);
+                }}
+                type="button"
+                variant="ghost"
+              >
+                Restore default wording
+              </Button>
+            )}
             <Button disabled={saving} type="submit">
               Save
             </Button>

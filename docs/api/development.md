@@ -117,7 +117,7 @@ rebuild rules. Host only, like `pnpm start`.
 
 - The service set: `prestart` (migrations), `api`, `worker`, `nhc-worker`, `redis`, and Postgres as `db` (`postgres` locally).
 - Postgres: the PostGIS 18 image, digest-pinned.
-- Redis: a digest-pinned Redis 7 image with `--appendonly yes --appendfsync everysec --save 60 1 --maxmemory 96mb --maxmemory-policy noeviction`.
+- Redis: a digest-pinned Redis 7 image with `--appendonly yes --appendfsync everysec --save "" --maxmemory 96mb --maxmemory-policy noeviction`.
 - `mem_limit` of `db` 768m, `prestart` 768m, `api` 1g, `redis` 128m, `worker` 768m, `nhc-worker` 640m.
 - The migration step (`scripts/prestart.sh`) and the worker commands (`arq`).
 

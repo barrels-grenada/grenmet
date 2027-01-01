@@ -40,7 +40,11 @@ for (const route of routes)
           }).observe({ type: "layout-shift", buffered: true });
         });
         const response = await page.goto(route, { waitUntil: "load" });
-        await page.waitForLoadState("networkidle").catch(() => undefined);
+        // A request that never answers must not use up the whole test: the checks
+        // below run either way.
+        await page
+          .waitForLoadState("networkidle", { timeout: 10_000 })
+          .catch(() => undefined);
         await page.waitForTimeout(1000);
         const finalUrl = page.url();
         const layoutShift = await page.evaluate(() => window.__shift ?? 0);

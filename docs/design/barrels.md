@@ -72,16 +72,21 @@ order:
   When there are no matches, the message includes the search terms and
   See all apps clears the field and returns focus to it.
 - **Weather warning status:** above the apps in a rounded, neutral ink frame
-  with a link to the Alert hub. Use the site's HTTP clock to show the GMS
-  `partInEffect` block first and the strongest upcoming block next in the
-  same item. Leave out translations of a shown block and point to the Alert
-  hub for additional parts. If the clock is unavailable, use `partToTell` and
-  leave “in force” out of the heading. Each block credits its issuer and shows
+  with a link to the Alert hub. The homepage differs from GMS `partToTell`:
+  with the site's HTTP clock it drops ended parts and shows the strongest
+  warning in force and earliest coming warning in the same item. English
+  breaks ties in severity. Without a reliable clock it shows every distinct
+  part in severity order with neutral times. Treat the clock as unreliable
+  if an alert was sent over a minute ahead of it or all its parts ended more
+  than a minute ago. Leave out translations and point to the Alert hub for
+  additional parts, identifying a more serious omitted part when one exists. Each block credits its issuer and shows
   readable issue, start and expiry times in Grenada time. The start is the
   later of CAP onset and effective. Sort items by the strongest level they
-  show. Area-specific All Clear uses the green pair and ranks after every
-  other level. Level chips keep their words and borders in print and forced
-  colours.
+  show. Upcoming All Clear shows only by itself, with its start and no
+  statement that danger has passed. An All Clear in force follows any
+  warnings in the same alert and keeps its title and areas. Say that danger
+  has passed only when no warning is shown. All Clear uses the green pair. Level chips keep their words
+  and borders in print and forced colours.
 - **Bands:** grouped by what a visitor wants to do: "Weather and news" (yellow),
   "Everyday life" (coral), "Travel" (blue) and "For your business" (green; owner decision, 1 Jan 2027).
   The Coming soon panel is light blue.
@@ -128,15 +133,15 @@ its day named, and says when there are no active warnings
 Service is in the page without scripts, and the tile opens the GMS site, which
 has all the days. If the forecast is unavailable the tile says so. The tile
 points to the Alert hub while the check is pending or scripts are off.
-The card opens for alerts or a failed check. It checks again on return and
-every five minutes while visible, with one read at a time. Try again sits
-beside the Weather link, repeats only failed feeds and restarts the five-minute
-timer. The button shows a busy state during a manual retry and announces the
-result once. If it recovers while focused, focus returns to the Weather link.
-Automatic checks announce changes to warnings and leave focus where it is.
-Incomplete or failed checks retain earlier warnings with the time of the last
-good check when available. Only a complete check with no active alerts confirms
-the absence of active warnings in the Weather tile.
+The card opens for alerts or a failed check. One scheduler checks on return,
+after sleep, every five minutes while visible and shortly after a part starts
+or ends. A first failure gets one check after 30 seconds. A good forecast is
+reused for up to 30 minutes. Try again beside the Weather link reads the failed
+feeds and restarts the five-minute timer. It announces its result once and
+returns focus to the Weather link on recovery.
+A pending, incomplete or failed warning check keeps earlier alerts with their
+last check time and hides clearance guidance. A pending check withdraws calm
+text. Only a current, complete check with no active alerts confirms calm.
 
 **Motion ([ADR-0087](../adr/0087-app-design-families-and-brand-architecture.md)).**
 Motion only answers the visitor: a band opens, a tile gives under the finger, a

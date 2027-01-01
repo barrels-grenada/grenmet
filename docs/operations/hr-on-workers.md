@@ -177,8 +177,8 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
    ([R2](https://dash.cloudflare.com/?to=/:account/r2/overview)). Confirm the production
    `CLOUDFLARE_API_TOKEN` has Workers and R2 edit scope. Check: `wrangler r2 bucket list`.
 2. **Sentry.** Set `SENTRY_DSN_HR` in the `production` GitHub environment so HR reports
-   errors. Ops has no Sentry (`apps/web/ops/AGENTS.md`): the owner decides whether to accept
-   that for day one or defer ops by a day.
+   errors. Ops reports once its Worker has its own key
+   (`docs/operations/ops-on-workers.md`).
 3. **Release.** Cut the first release after `v1.28.1`, or a later one (it must contain their
    production deploy jobs), approve
    `production` once on the `Production Pipeline` run (the Docker deploy and every Worker), and wait for

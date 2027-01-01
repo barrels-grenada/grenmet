@@ -5,9 +5,26 @@ import { SendingSwitchCard, toSendingState } from "./eregister-sending-switch";
 const OFF_NOTE = /record only/u;
 const FIRST_HOUR = /First hour to send/u;
 
+const noHour = () => Promise.resolve({ sendFrom: null });
+const hourOf = (sendFrom: string) => () => Promise.resolve({ sendFrom });
+
+/** Waits for the stored hour to be read into the open dialog. */
+async function dialogReady() {
+  await waitFor(() =>
+    expect(screen.getByLabelText(FIRST_HOUR)).toHaveProperty("disabled", false)
+  );
+}
+
 it("shows the switch state and asks before turning sending off", () => {
   const onSet = vi.fn();
-  render(<SendingSwitchCard onSet={onSet} sending="on" station="78958" />);
+  render(
+    <SendingSwitchCard
+      onRead={noHour}
+      onSet={onSet}
+      sending="on"
+      station="78958"
+    />
+  );
 
   expect(screen.getByTestId("sending-state").textContent).toContain("on");
   fireEvent.click(screen.getByRole("button", { name: "Turn sending off" }));
@@ -22,7 +39,14 @@ it("shows the switch state and asks before turning sending off", () => {
 
 it("cancelling the dialog changes nothing", () => {
   const onSet = vi.fn();
-  render(<SendingSwitchCard onSet={onSet} sending="on" station="78958" />);
+  render(
+    <SendingSwitchCard
+      onRead={noHour}
+      onSet={onSet}
+      sending="on"
+      station="78958"
+    />
+  );
 
   fireEvent.click(screen.getByRole("button", { name: "Turn sending off" }));
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -32,7 +56,14 @@ it("cancelling the dialog changes nothing", () => {
 
 it("turns sending off after confirming", async () => {
   const onSet = vi.fn().mockResolvedValue("saved");
-  render(<SendingSwitchCard onSet={onSet} sending="on" station="78958" />);
+  render(
+    <SendingSwitchCard
+      onRead={noHour}
+      onSet={onSet}
+      sending="on"
+      station="78958"
+    />
+  );
 
   fireEvent.click(screen.getByRole("button", { name: "Turn sending off" }));
   fireEvent.click(screen.getByRole("button", { name: "Turn off sending" }));
@@ -42,10 +73,18 @@ it("turns sending off after confirming", async () => {
 
 it("turns sending back on, also after confirming", async () => {
   const onSet = vi.fn().mockResolvedValue("saved");
-  render(<SendingSwitchCard onSet={onSet} sending="off" station="78958" />);
+  render(
+    <SendingSwitchCard
+      onRead={noHour}
+      onSet={onSet}
+      sending="off"
+      station="78958"
+    />
+  );
 
   expect(screen.getByTestId("sending-state").textContent).toContain("off");
   fireEvent.click(screen.getByRole("button", { name: "Turn sending on" }));
+  await dialogReady();
   // No first hour yet: nothing can be turned on.
   const confirm = screen.getByRole("button", { name: "Turn on sending" });
   expect(confirm).toHaveProperty("disabled", true);
@@ -59,7 +98,7 @@ it("turns sending back on, also after confirming", async () => {
   fireEvent.click(confirm);
 
   await waitFor(() =>
-    expect(onSet).toHaveBeenCalledWith(true, "2027-01-18T12:00:00Z")
+    expect(onSet).toHaveBeenCalledWith(true, "2027-01-18T12:00:00Z", null)
   );
 });
 
@@ -67,6 +106,7 @@ it("shows the stored first hour and offers it again after a pause", async () => 
   const onSet = vi.fn().mockResolvedValue("saved");
   render(
     <SendingSwitchCard
+      onRead={hourOf("2027-01-18T12:00:00Z")}
       onSet={onSet}
       sendFrom="2027-01-18T12:00:00Z"
       sending="off"
@@ -78,16 +118,119 @@ it("shows the stored first hour and offers it again after a pause", async () => 
     "18 Jan 2027, 12:00 UTC"
   );
   fireEvent.click(screen.getByRole("button", { name: "Turn sending on" }));
+  await dialogReady();
   fireEvent.click(screen.getByRole("button", { name: "Turn on sending" }));
 
   await waitFor(() =>
-    expect(onSet).toHaveBeenCalledWith(true, "2027-01-18T12:00:00Z")
+    expect(onSet).toHaveBeenCalledWith(
+      true,
+      "2027-01-18T12:00:00Z",
+      "2027-01-18T12:00:00Z"
+    )
   );
+});
+
+it("shows the hour saved since the page was loaded, and does not put the old one back", async () => {
+  const onSet = vi.fn().mockResolvedValue("saved");
+  render(
+    <SendingSwitchCard
+      onRead={hourOf("2027-01-20T06:00:00Z")}
+      onSet={onSet}
+      sendFrom="2027-01-18T12:00:00Z"
+      sending="off"
+      station="78958"
+    />
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Turn sending on" }));
+  await dialogReady();
+  expect(screen.getByLabelText(FIRST_HOUR)).toHaveProperty(
+    "value",
+    "2027-01-20T06:00"
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Turn on sending" }));
+
+  await waitFor(() =>
+    expect(onSet).toHaveBeenCalledWith(
+      true,
+      "2027-01-20T06:00:00Z",
+      "2027-01-20T06:00:00Z"
+    )
+  );
+});
+
+it("says that nothing changed when someone else saved meanwhile", async () => {
+  const onSet = vi.fn().mockResolvedValue("changed");
+  render(
+    <SendingSwitchCard
+      onRead={noHour}
+      onSet={onSet}
+      sending="off"
+      station="78958"
+    />
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Turn sending on" }));
+  await dialogReady();
+  fireEvent.change(screen.getByLabelText(FIRST_HOUR), {
+    target: { value: "2027-01-18T12:00" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Turn on sending" }));
+
+  const alert = await screen.findByTestId("sending-result");
+  expect(alert.textContent).toContain("Nothing was changed");
+});
+
+it("cannot turn sending on when the stored hour cannot be read", async () => {
+  const onSet = vi.fn();
+  render(
+    <SendingSwitchCard
+      onRead={() => Promise.reject(new Error("offline"))}
+      onSet={onSet}
+      sendFrom="2027-01-18T12:00:00Z"
+      sending="off"
+      station="78958"
+    />
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Turn sending on" }));
+
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("could not be read");
+  expect(
+    screen.getByRole("button", { name: "Turn on sending" })
+  ).toHaveProperty("disabled", true);
+});
+
+it("remarks on an hour more than a day from now", async () => {
+  render(
+    <SendingSwitchCard
+      onRead={noHour}
+      onSet={vi.fn()}
+      sending="off"
+      station="78958"
+    />
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Turn sending on" }));
+  await dialogReady();
+  fireEvent.change(screen.getByLabelText(FIRST_HOUR), {
+    target: { value: "2001-01-01T00:00" },
+  });
+
+  expect(screen.getByTestId("sending-far-hour")).toBeTruthy();
 });
 
 it("says so when the change is refused or fails", async () => {
   const onSet = vi.fn().mockResolvedValue("forbidden");
-  render(<SendingSwitchCard onSet={onSet} sending="on" station="78958" />);
+  render(
+    <SendingSwitchCard
+      onRead={noHour}
+      onSet={onSet}
+      sending="on"
+      station="78958"
+    />
+  );
 
   fireEvent.click(screen.getByRole("button", { name: "Turn sending off" }));
   fireEvent.click(screen.getByRole("button", { name: "Turn off sending" }));
@@ -98,7 +241,14 @@ it("says so when the change is refused or fails", async () => {
 
 it("asks to check the state when a change could not be confirmed", async () => {
   const onSet = vi.fn().mockResolvedValue("error");
-  render(<SendingSwitchCard onSet={onSet} sending="on" station="78958" />);
+  render(
+    <SendingSwitchCard
+      onRead={noHour}
+      onSet={onSet}
+      sending="on"
+      station="78958"
+    />
+  );
 
   fireEvent.click(screen.getByRole("button", { name: "Turn sending off" }));
   fireEvent.click(screen.getByRole("button", { name: "Turn off sending" }));
@@ -112,7 +262,14 @@ it("lets the operator retry when the switch request rejects", async () => {
     .fn()
     .mockRejectedValueOnce(new Error("Network request failed"))
     .mockResolvedValueOnce("saved");
-  render(<SendingSwitchCard onSet={onSet} sending="on" station="78958" />);
+  render(
+    <SendingSwitchCard
+      onRead={noHour}
+      onSet={onSet}
+      sending="on"
+      station="78958"
+    />
+  );
 
   fireEvent.click(screen.getByRole("button", { name: "Turn sending off" }));
   fireEvent.click(screen.getByRole("button", { name: "Turn off sending" }));
@@ -139,11 +296,23 @@ it("lets the operator retry when the switch request rejects", async () => {
 it("does what the open dialog says, also when the switch is read meanwhile", async () => {
   const onSet = vi.fn().mockResolvedValue("saved");
   const { rerender } = render(
-    <SendingSwitchCard onSet={onSet} sending="unknown" station="78958" />
+    <SendingSwitchCard
+      onRead={noHour}
+      onSet={onSet}
+      sending="unknown"
+      station="78958"
+    />
   );
 
   fireEvent.click(screen.getByRole("button", { name: "Turn sending off" }));
-  rerender(<SendingSwitchCard onSet={onSet} sending="off" station="78958" />);
+  rerender(
+    <SendingSwitchCard
+      onRead={noHour}
+      onSet={onSet}
+      sending="off"
+      station="78958"
+    />
+  );
   fireEvent.click(screen.getByRole("button", { name: "Turn off sending" }));
 
   await waitFor(() => expect(onSet).toHaveBeenCalledWith(false));
@@ -151,7 +320,12 @@ it("does what the open dialog says, also when the switch is read meanwhile", asy
 
 it("never says on or off for a switch it could not read, and offers only off", () => {
   render(
-    <SendingSwitchCard onSet={vi.fn()} sending="unknown" station="78958" />
+    <SendingSwitchCard
+      onRead={noHour}
+      onSet={vi.fn()}
+      sending="unknown"
+      station="78958"
+    />
   );
 
   const state = screen.getByTestId("sending-state");
@@ -163,7 +337,12 @@ it("never says on or off for a switch it could not read, and offers only off", (
 
 it("cannot be changed before the switch is read", () => {
   render(
-    <SendingSwitchCard onSet={vi.fn()} sending="loading" station="78958" />
+    <SendingSwitchCard
+      onRead={noHour}
+      onSet={vi.fn()}
+      sending="loading"
+      station="78958"
+    />
   );
 
   expect(screen.getByTestId("sending-state").textContent).toContain("reading");

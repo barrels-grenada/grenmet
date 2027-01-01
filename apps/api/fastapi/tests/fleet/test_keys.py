@@ -262,6 +262,19 @@ async def test_base_loss_and_found_forms_still_work(w: World) -> None:
     assert (await w.call(path))["status"] == "out"
 
 
+async def test_storage_loss_names_the_custody_after_return(w: World) -> None:
+    path = await w.key()
+    await w.call(path + "/sign-out", phone(**GUEST))
+    await w.call(path + "/take-back", await w.custody(path))
+    refused = await w.call(
+        path + "/lost", phone(loan_id=None, reason="Missing"), code=409
+    )
+    assert "Open the key again" in refused["detail"]
+    assert (await w.call(path))["status"] == "in"
+    await w.call(path + "/lost", await w.loan(path, reason="Missing"))
+    assert (await w.call(path))["status"] == "lost"
+
+
 @pytest.mark.parametrize(
     ("step", "fields"),
     [("lost", {"reason": "Missing."}), ("hand-over", GUEST), ("found", {})],

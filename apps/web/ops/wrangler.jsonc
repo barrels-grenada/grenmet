@@ -37,8 +37,8 @@
     "GMS_SITE_URL": "https://weather.barrels.gd",
     // The address in the QR labels of the cleaning areas (/janitor).
     "JANITOR_APP_URL": "https://janitor.barrels.gd",
-    // Cloudflare is the only proxy in front of a Worker and appends the visitor.
     "NEXT_PUBLIC_SENTRY_ENVIRONMENT": "production",
+    // Cloudflare is the only proxy in front of a Worker and appends the visitor.
     "BARRELS_RUNTIME": "workers",
     "VISITOR_IP_PROXY_HOPS": "1"
   },

@@ -4,6 +4,7 @@ Earlier hours belong to the system that reported before: they are record only on
 send path, whatever their state or how they were entered.
 """
 
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -198,6 +199,29 @@ def test_unsent_hours_before_the_first_one_are_not_counted_as_missing() -> None:
     assert (day.sending_off, day.missing) == (12, 3)
 
 
+@pytest.mark.parametrize("enabled", [True, False])
+async def test_a_save_based_on_an_older_first_hour_is_refused(
+    send_client: Client, enabled: bool
+) -> None:
+    client, _ = send_client
+    assert (await _switch(client, False, HOUR)).status_code == 200
+    assert (await _switch(client, False, LATER)).status_code == 200
+    body = {"enabled": enabled, "send_from": HOUR.isoformat()}
+
+    for read in (HOUR.isoformat(), None):
+        stale = await client.put(URL, json={**body, "expected_send_from": read})
+        assert stale.status_code == 409, stale.text
+        assert stations.FIRST_HOUR_MOVED_MESSAGE in stale.text
+
+    stored = (await client.get(SETTINGS)).json()
+    assert datetime.fromisoformat(stored["send_from"]) == LATER
+    assert stored["sends_enabled"] is False
+    current = await client.put(
+        URL, json={**body, "expected_send_from": LATER.isoformat()}
+    )
+    assert current.status_code == 200, current.text
+
+
 async def _later_first_hour(register: AsyncSession) -> None:
     """A later first hour with nothing cancelled: the switch-off step did not run."""
     await register.execute(
@@ -206,18 +230,28 @@ async def _later_first_hour(register: AsyncSession) -> None:
     await register.commit()
 
 
+async def _switched_off(register: AsyncSession) -> None:
+    """Sending off with nothing cancelled, as above."""
+    await register.execute(
+        text("UPDATE observations.stations SET sends_enabled = false")
+    )
+    await register.commit()
+
+
+@pytest.mark.parametrize("change", [_later_first_hour, _switched_off])
 @pytest.mark.usefixtures("production_delivery", "recipients")
-async def test_a_waiting_email_of_an_hour_now_too_early_is_not_delivered(
+async def test_a_waiting_email_of_an_hour_now_record_only_is_not_delivered(
     send_client: Client,
     db_async: AsyncSession,
     register: AsyncSession,
     provider: mail_tests.Provider,
+    change: Callable[[AsyncSession], Awaitable[None]],
 ) -> None:
     client, _ = send_client
     observation = await send_tests.save(client, accepted=True)
     url = send_tests.qc_url(observation, "email")
     assert (await client.post(url)).status_code == 202
-    await _later_first_hour(register)
+    await change(register)
     provider.down = False
 
     await mail_tests._drain()
@@ -237,6 +271,12 @@ async def test_a_waiting_email_of_an_hour_now_too_early_is_not_delivered(
     row = (await db_async.scalars(select(ERegisterSend))).one()
     await db_async.refresh(row)
     assert row.refused_by_policy
+    audited = (
+        await db_async.scalars(
+            select(AuditEntry).where(AuditEntry.entity_type == "eregister_send_refused")
+        )
+    ).one()
+    assert audited.entity_id == str(row.observation_id)
 
 
 @pytest.mark.usefixtures("incoming")

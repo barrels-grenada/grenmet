@@ -162,7 +162,7 @@ async def update_key(
     response_model=PaginatedResponse[s.KeyEventPublic],
     status_code=200,
     summary="Read key history",
-    description="Changes never repeat what a key opens.",
+    description="Key movements and changes. Names and remarks are always empty, and what a key opens is never repeated.",
     operation_id="fleetKeyHistory",
     responses=READ_ERRORS,
 )

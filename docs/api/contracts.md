@@ -28,6 +28,8 @@ This document must stay in sync with the code. Do not mark a gap as resolved unt
 both `loan_id` and `custody_id`. Send the last `custody_id` for desk handovers,
 losses and recoveries. The reference covers when older clients can omit it.
 A release requires the current `block_id`. Stale key moves and releases return 409.
+Key history (`fleetKeyHistory`) returns `KeyEventPublic` entries in which names,
+company names and free-text remarks are always null.
 
 Vehicle checks may include the last `release_id`. Omission means null, which
 matches only a vehicle that has never been released. Checks for another release
@@ -3545,7 +3547,7 @@ Public `PublicObservation.status` gains `historical`, and a month summary's
   `422`, so `{}` can no longer clear everything). Each change writes a change-history
   entry (`eregister_station_settings`, readable by `eregister.qc` or
   `eregister.send`) with the amounts before and after and the actor.
-- _Send switch (#4228)._ `GET .../settings` also returns `sends_enabled` (default `true`).
+- _Send switch (#4228)._ `GET .../settings` also returns `sends_enabled` (`false` for a new station).
   `PUT /api/v1/eregister/stations/{station_id}/sending` with `{"enabled": bool}` (key
   `eregister.stations.sending`, audited as `eregister_station_settings`; `404` unknown
   station) turns the WIS2 and email sends queued by `.../accept` off or on. Off, accepting
@@ -3557,6 +3559,8 @@ Public `PublicObservation.status` gains `historical`, and a month summary's
   off. **Behaviour change:** `{"enabled": true}` is now `409` while no `send_from` is stored;
   omitting it keeps the stored one. Changing it while sending stays on is `409`. `GET
   /wmo-deliveries` counts unsent hours before it as `sending_off`.
+  `PUT .../sending` also takes an optional `expected_send_from`, the first hour the caller read
+  (`null` for none). When present and no longer stored, nothing changes (`409`).
 - _Station registry._ `GET /api/v1/eregister/stations` (list; `include_inactive=false`
   hides retired ones), `POST` (add, `201`), `GET /stations/{station_id}` and
   `PATCH /stations/{station_id}` (edit the keys sent; `station_id` is fixed). A

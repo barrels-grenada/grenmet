@@ -49,7 +49,9 @@ export function freshnessFindings(projects, catalogue, missedChange) {
     if (domains.length === 0) return [];
     const address = domains.find((domain) => known.has(domain));
     if (!address)
-      return [`${domains[0]}: no service in the catalogue has this address`];
+      return [
+        "A Pages project has no service in the catalogue for its address",
+      ];
     const { environment, id } = known.get(address);
     const live = project.canonical_deployment;
     if (!live) return [`${address}: no version is published`];

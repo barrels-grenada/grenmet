@@ -30,6 +30,11 @@ import { fillIn } from "./fill-in";
 import type { HandoverOffer } from "./handover-panel";
 import { HandoverPanel } from "./handover-panel";
 import { HandoverView, heading } from "./handover-view";
+import {
+  HandoverOrganisation,
+  ReadHandoverRecords,
+  ReadHandoversAgain,
+} from "./read-handover-records";
 import { RemoveForm } from "./remove-form";
 
 export const dynamic = "force-dynamic";
@@ -113,11 +118,12 @@ function SignedRecord({
   canWrite: boolean;
   correctable?: boolean;
 }) {
+  const corrections = correctionsOf(handover);
   const canAdd =
     canWrite &&
     !!handover.accepted_at &&
     !handover.corrected_by_id &&
-    correctionsOf(handover).length < 50;
+    corrections.length < 50;
   return (
     <>
       <HandoverView
@@ -128,8 +134,8 @@ function SignedRecord({
       {canWrite && handover.accepted_at ? (
         <CorrectionForm
           available={canAdd}
+          corrections={corrections}
           handoverId={handover.id}
-          seenCorrections={correctionsOf(handover).length}
           seenRemovals={handover.removals.length}
         />
       ) : null}
@@ -298,10 +304,34 @@ function OlderHandovers({
   );
 }
 
+function earlierOnFirstPage(
+  page: HandoverPage,
+  opened: Search["open"],
+  empty: boolean
+) {
+  if (!(empty || page.data.length > 1 || page.total_pages > 1)) return null;
+  return (
+    <>
+      {empty ? (
+        <PanelEmpty>No shift handover has been written yet.</PanelEmpty>
+      ) : null}
+      <Earlier
+        canAccept={page.can_accept}
+        canRemove={page.can_remove}
+        canWrite={page.can_write}
+        opened={opened}
+        rows={page.data.slice(1)}
+      />
+      <Pages {...page} />
+    </>
+  );
+}
+
 /** The newest page of the record, around the form of the shift to hand over. */
 interface FirstPage {
   above: ReactNode;
   below: ReactNode;
+  newestRecord: ReactNode;
   offered: ComponentProps<typeof HandoverPanel>["offered"];
 }
 
@@ -329,16 +359,17 @@ async function firstPage(
     ? await formOf(newest, correcting, next, now)
     : null;
   return {
+    newestRecord:
+      newest && !correcting ? (
+        <NewestPanel
+          canAccept={page.can_accept}
+          canRemove={page.can_remove}
+          canWrite={page.can_write}
+          newest={newest}
+        />
+      ) : null,
     above: (
       <>
-        {newest && !correcting ? (
-          <NewestPanel
-            canAccept={page.can_accept}
-            canRemove={page.can_remove}
-            canWrite={page.can_write}
-            newest={newest}
-          />
-        ) : null}
         {page.can_write || page.can_accept ? null : (
           <p className="text-muted-foreground text-sm">
             You can read handovers here. Signing one needs the role “Met shift
@@ -352,21 +383,7 @@ async function firstPage(
         )}
       </>
     ),
-    below: (
-      <>
-        {newest || form ? null : (
-          <PanelEmpty>No shift handover has been written yet.</PanelEmpty>
-        )}
-        <Earlier
-          canAccept={page.can_accept}
-          canRemove={page.can_remove}
-          canWrite={page.can_write}
-          opened={opened}
-          rows={page.data.slice(1)}
-        />
-        <Pages {...page} />
-      </>
-    ),
+    below: earlierOnFirstPage(page, opened, !(newest || form)),
     offered: form && {
       form,
       others: open
@@ -405,14 +422,33 @@ export default async function ShiftHandoverPage({
         description={`What one shift tells the next. Times are Grenada time. ${INSTRUMENT_CONTACT}`}
         title="Shift handover"
       />
-      {handovers.ok ? null : <PanelUnavailable message={handovers.message} />}
-      {handovers.ok && page > 1 ? (
-        <OlderHandovers found={handovers.data} opened={search.open} />
-      ) : null}
-      {first?.above}
-      {/* Always in this place: when the record cannot be read again, what is typed stays. */}
-      {page === 1 ? <HandoverPanel offered={first?.offered ?? null} /> : null}
-      {first?.below}
+      {handovers.ok ? null : (
+        <div className="space-y-3">
+          <PanelUnavailable message={handovers.message} />
+          {handovers.retryable ? <ReadHandoversAgain /> : null}
+        </div>
+      )}
+      <HandoverOrganisation organisationId={handovers.organisationId}>
+        <ReadHandoverRecords
+          key={`newest-${page}`}
+          retryable={handovers.retryable === true}
+        >
+          {first?.newestRecord}
+        </ReadHandoverRecords>
+        {first?.above}
+        {/* Always in this place: when the record cannot be read again, what is typed stays. */}
+        {page === 1 ? <HandoverPanel offered={first?.offered ?? null} /> : null}
+        <ReadHandoverRecords
+          key={`earlier-${page}`}
+          retryable={handovers.retryable === true}
+        >
+          {handovers.ok && page > 1 ? (
+            <OlderHandovers found={handovers.data} opened={search.open} />
+          ) : (
+            first?.below
+          )}
+        </ReadHandoverRecords>
+      </HandoverOrganisation>
     </div>
   );
 }

@@ -103,6 +103,9 @@ record, which can include later changes.
 
 ## Records and people
 
+The Guarding database downgrade locks all tables in its schema and refuses
+while any hold records.
+
 Closing an account ends its open duties and rounds permanently and leaves its airports and shifts in place.
 Starting a shift, sending a report and adding a note each check that the account is still active.
 Officers read a handover without the number of reports. A deleted

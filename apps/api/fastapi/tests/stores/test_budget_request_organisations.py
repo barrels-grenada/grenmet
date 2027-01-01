@@ -35,6 +35,9 @@ from tests.stores.budget_support import (
 )
 
 OTHER = "other_org"
+REQUEST = "/budget-requests/00000000-0000-4000-8000-000000000001"
+SEEN = {"revision": 1, "round": 1}
+DECISION = {"step": "manager", "round": 1, "note": "For the training room"}
 
 
 async def _outsider(db: AsyncSession) -> User:
@@ -165,3 +168,45 @@ async def test_a_budget_draft_cannot_be_filed_from_another_organisations_page(
     )
     assert saved.status_code == 201, saved.text
     assert saved.json()["organisation_id"] == OTHER
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "body"),
+    [
+        ("GET", "/access", None),
+        ("GET", "/budget-requests", None),
+        ("GET", REQUEST, None),
+        ("PATCH", REQUEST, BODY | SEEN),
+        ("POST", f"{REQUEST}/submit", SEEN),
+        ("POST", f"{REQUEST}/cancel", SEEN),
+        ("POST", f"{REQUEST}/approve", DECISION),
+        ("POST", f"{REQUEST}/reject", DECISION),
+        ("POST", f"{REQUEST}/return", DECISION),
+        ("POST", f"{REQUEST}/receive", {}),
+        ("GET", "/budget-deputy", None),
+        ("GET", "/budget-deputy/people", None),
+        (
+            "PUT",
+            "/budget-deputy",
+            {"user_id": "00000000-0000-4000-8000-000000000002", "replaces": None},
+        ),
+    ],
+)
+async def test_budget_operations_require_the_page_organisation_to_match_employment(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    method: str,
+    path: str,
+    body: dict[str, object] | None,
+) -> None:
+    employee = await _outsider(db_async)
+    response = await async_client.request(
+        method,
+        f"{API}{path}",
+        headers={**auth(employee), "X-Barrels-Organisation": "gaa"},
+        json=body,
+    )
+    assert response.status_code == 403, response.text
+    assert response.json()["detail"].startswith(
+        "You no longer work for the organisation on this page."
+    )

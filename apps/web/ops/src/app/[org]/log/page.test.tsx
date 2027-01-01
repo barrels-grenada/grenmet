@@ -63,6 +63,18 @@ describe("the ops log page", () => {
     expect(picker).toHaveClass("text-base", "lg:text-sm");
   });
 
+  it("links to preferences for the log being shown", async () => {
+    render(
+      await LogPage({
+        params: Promise.resolve({ org: "gaa" }),
+        searchParams: Promise.resolve({}),
+      })
+    );
+    expect(
+      screen.getByRole("link", { name: "What I hear about" })
+    ).toHaveAttribute("href", "/gaa/log/following?log=short");
+  });
+
   it.each([
     [true, "/gaa/log/airports"],
     [false, undefined],

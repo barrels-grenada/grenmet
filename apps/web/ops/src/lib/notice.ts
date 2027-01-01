@@ -69,6 +69,8 @@ const SUBJECT = {
   comment: "Update added.",
   "handover-withdraw": "Handover withdrawn.",
   "log-airport": "The airport of the log is saved.",
+  "log-follow": "Category choice saved.",
+  "log-summary": "Daily summary choice saved.",
   ...REPORT_SUBJECT,
   ...TICKET_SUBJECT,
   ...REQUEST_SUBJECT,

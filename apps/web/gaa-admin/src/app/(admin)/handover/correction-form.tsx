@@ -1,6 +1,9 @@
 "use client";
 
-import type { HandoverCorrection } from "@barrelsgd/api-client";
+import type {
+  HandoverCorrection,
+  HandoverCorrectionPublic,
+} from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import {
   Field,
@@ -9,21 +12,22 @@ import {
   FieldLabel,
 } from "@barrelsgd/ui/components/ui/field";
 import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
-import { useId, useState, useTransition } from "react";
+import { useContext, useId, useState, useTransition } from "react";
 import { useLeaveQuestion } from "@/lib/leave-question";
 import { useNamedAction } from "@/lib/page-account-client";
 import { addHandoverCorrection } from "./actions";
 import { NO_ANSWER } from "./no-answer";
+import { HandoverReadFailed } from "./read-handover-records";
 
 export function CorrectionForm({
   available,
   handoverId,
-  seenCorrections,
+  corrections,
   seenRemovals,
 }: {
   available: boolean;
   handoverId: string;
-  seenCorrections: number;
+  corrections: readonly HandoverCorrectionPublic[];
   seenRemovals: number;
 }) {
   const id = useId();
@@ -33,15 +37,21 @@ export function CorrectionForm({
     null
   );
   const displayed = {
-    seen_corrections: seenCorrections,
+    seen_corrections: corrections.length,
     seen_removals: seenRemovals,
   };
   const [error, setError] = useState<string | null>(null);
+  const [alreadySaved, setAlreadySaved] = useState(false);
+  const readFailed = useContext(HandoverReadFailed);
+  const trimmed = text.trim();
+  const duplicate =
+    trimmed !== "" &&
+    corrections.some((entry) => entry.text.trim() === trimmed);
   const [pending, start] = useTransition();
   const named = useNamedAction();
   useLeaveQuestion(Boolean(text));
 
-  if (!(available || text)) return null;
+  if (!(available || text || alreadySaved)) return null;
 
   return (
     <form
@@ -49,8 +59,16 @@ export function CorrectionForm({
       data-unsent={text ? "" : undefined}
       onSubmit={(event) => {
         event.preventDefault();
-        if (!available || pending) return;
-        if (!text.trim()) {
+        if (readFailed || pending) return;
+        if (duplicate) {
+          setAlreadySaved(true);
+          setError(null);
+          setText("");
+          setCounts(null);
+          return;
+        }
+        if (!available) return;
+        if (!trimmed) {
           setError("Write the correction first.");
           return;
         }
@@ -80,6 +98,7 @@ export function CorrectionForm({
             const next = event.target.value;
             if (!next) setCounts(null);
             else if (!text) setCounts(displayed);
+            setAlreadySaved(false);
             setText(next);
           }}
           readOnly={pending}
@@ -90,10 +109,13 @@ export function CorrectionForm({
           change the correction afterwards. Use roles instead of names.
         </FieldDescription>
         {error ? <FieldError>{error}</FieldError> : null}
+        <p className="text-muted-foreground text-sm" role="status">
+          {alreadySaved ? "This correction is already saved." : null}
+        </p>
       </Field>
       <Button
         className="min-h-11"
-        disabled={pending || !available}
+        disabled={readFailed || pending || !(available || duplicate)}
         type="submit"
       >
         {pending ? "Saving…" : "Save correction"}

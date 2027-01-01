@@ -600,6 +600,17 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     }
   }
 
+  async function readFirstHour() {
+    const result = await eregisterGetStationSettings({
+      path: { station_id: STATION.number },
+      throwOnError: false,
+    });
+    if (!result.data) return null;
+    setSendingState(toSendingState(result.data.sends_enabled));
+    setSendFrom(result.data.send_from);
+    return { sendFrom: result.data.send_from ?? null };
+  }
+
   async function setSending(
     enabled: boolean,
     firstHour?: string
@@ -1826,6 +1837,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
 
       {can("eregister.stations.sending") ? (
         <SendingSwitchCard
+          onRead={readFirstHour}
           onSet={setSending}
           sendFrom={sendFrom}
           sending={sending}

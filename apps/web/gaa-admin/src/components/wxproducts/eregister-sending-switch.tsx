@@ -12,13 +12,18 @@ import {
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Label } from "@barrelsgd/ui/components/ui/label";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { SectionCard } from "./eregister-ui";
 
 export type SendingResult = "saved" | "forbidden" | "error";
 export type SendingState = "loading" | "on" | "off" | "unknown";
 
+/** The stored first hour as the register has it now; null when it was not read. */
+export type FirstHourReading = { sendFrom: string | null } | null;
+
 interface Props {
+  /** Reads the setting again: the page may be older than a colleague's change. */
+  onRead: () => Promise<FirstHourReading>;
   onSet: (enabled: boolean, sendFrom?: string) => Promise<SendingResult>;
   /** The first UTC hour eRegister may send; null or absent when none is set. */
   sendFrom?: string | null;
@@ -80,6 +85,13 @@ function FirstHourText({
   return <p data-testid="sending-first-hour">No first hour is set.</p>;
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Typed hours are kept only when they differ: unchanged, the register keeps its own. */
+function toRequest(field: string, stored: string): string | undefined {
+  return field === stored ? undefined : `${field}:00Z`;
+}
+
 const FAILURES: Record<Exclude<SendingResult, "saved">, string> = {
   error:
     "The change could not be confirmed. Check the state above before you try again.",
@@ -93,6 +105,7 @@ const FAILURES: Record<Exclude<SendingResult, "saved">, string> = {
  * A switch that could not be read can still be turned off, never on.
  */
 export function SendingSwitchCard({
+  onRead,
   onSet,
   sendFrom,
   sending,
@@ -105,12 +118,40 @@ export function SendingSwitchCard({
   // Fixed when the dialog opens, so that a later reading cannot turn "off" into "on".
   const [turningOn, setTurningOn] = useState(offersOn);
   const [firstHour, setFirstHour] = useState("");
-  const missingHour = turningOn && !WHOLE_HOUR.test(firstHour);
+  const [stored, setStored] = useState("");
+  const [reading, setReading] = useState<"busy" | "done" | "failed">("done");
+  const [openedAt, setOpenedAt] = useState(0);
+  // Only the answer for the dialog that is open now counts.
+  const asked = useRef(0);
+  const notReady =
+    turningOn && (reading !== "done" || !WHOLE_HOUR.test(firstHour));
+  const farHour =
+    WHOLE_HOUR.test(firstHour) &&
+    Math.abs(Date.parse(`${firstHour}:00Z`) - openedAt) > DAY_MS;
+
+  async function readStored(question: number) {
+    let read: FirstHourReading;
+    try {
+      read = await onRead();
+    } catch {
+      read = null;
+    }
+    if (question !== asked.current) return;
+    const field = toField(read?.sendFrom);
+    setStored(field);
+    setFirstHour(field);
+    setReading(read ? "done" : "failed");
+  }
 
   function ask() {
+    asked.current += 1;
     setTurningOn(offersOn);
-    setFirstHour(toField(sendFrom));
+    setOpenedAt(Date.now());
     setAsking(true);
+    if (!offersOn) return;
+    setReading("busy");
+    setFirstHour(toField(sendFrom));
+    void readStored(asked.current);
   }
 
   async function confirm() {
@@ -119,7 +160,7 @@ export function SendingSwitchCard({
     let result: SendingResult;
     try {
       result = await (turningOn
-        ? onSet(true, `${firstHour}:00Z`)
+        ? onSet(true, toRequest(firstHour, stored))
         : onSet(false));
     } catch {
       // A rejected call must not leave the switch stuck on saving.
@@ -169,6 +210,7 @@ export function SendingSwitchCard({
                 First hour to send (UTC, on the hour)
               </Label>
               <Input
+                disabled={reading !== "done"}
                 id="sending-first-hour"
                 onChange={(event) => setFirstHour(event.target.value)}
                 step={3600}
@@ -179,12 +221,29 @@ export function SendingSwitchCard({
                 Hours before it are recorded only, however and whenever they are
                 entered.
               </p>
+              {reading === "busy" ? <p>Reading the stored hour.</p> : null}
+              {reading === "failed" ? (
+                <p role="alert">
+                  The stored hour could not be read. Cancel and try again.
+                </p>
+              ) : null}
+              {reading === "done" && stored ? (
+                <p>
+                  If another system sent later hours while sending was off, set
+                  a later hour.
+                </p>
+              ) : null}
+              {reading === "done" && farHour ? (
+                <p data-testid="sending-far-hour">
+                  That hour is more than a day from now. Check the date.
+                </p>
+              ) : null}
             </div>
           ) : null}
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              disabled={saving || missingHour}
+              disabled={saving || notReady}
               onClick={(event) => {
                 event.preventDefault();
                 void confirm();

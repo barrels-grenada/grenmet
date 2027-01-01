@@ -3545,7 +3545,7 @@ Public `PublicObservation.status` gains `historical`, and a month summary's
   `422`, so `{}` can no longer clear everything). Each change writes a change-history
   entry (`eregister_station_settings`, readable by `eregister.qc` or
   `eregister.send`) with the amounts before and after and the actor.
-- _Send switch (#4228)._ `GET .../settings` also returns `sends_enabled` (default `true`).
+- _Send switch (#4228)._ `GET .../settings` also returns `sends_enabled` (`false` for a new station).
   `PUT /api/v1/eregister/stations/{station_id}/sending` with `{"enabled": bool}` (key
   `eregister.stations.sending`, audited as `eregister_station_settings`; `404` unknown
   station) turns the WIS2 and email sends queued by `.../accept` off or on. Off, accepting

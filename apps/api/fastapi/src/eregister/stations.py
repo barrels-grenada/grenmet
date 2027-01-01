@@ -7,6 +7,7 @@ QFE, mean sea level and QNH offsets. 78958 is seeded by migration
 Reading is open to register staff; changing them needs ``eregister.stations.manage``.
 """
 
+import logging
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any
@@ -22,6 +23,8 @@ from src.exceptions import AppException
 from . import database, gate
 from .derive import PressureSettings
 from .schemas import PressureAmount, StationSettings, StationSettingsUpdate
+
+logger = logging.getLogger(__name__)
 
 AUDIT_ENTITY = "eregister_station_settings"
 AMOUNTS: tuple[PressureAmount, ...] = (
@@ -223,6 +226,8 @@ async def send_from_if_readable(station_id: str) -> datetime | None:
         try:
             return await send_from(register, station_id)
         except SQLAlchemyError, OSError:
+            # The figures then count earlier hours as missing, not as record only.
+            logger.warning("eregister_send_from_unreadable", exc_info=True)
             return None
 
 

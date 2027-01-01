@@ -2,13 +2,15 @@ import "server-only";
 import type { PushAgentPairingCodeCreate } from "@barrelsgd/api-client";
 import {
   organisationAdminListPublicSchema,
+  organisationsCancelPushAgentPairingCode,
+  organisationsListPushAgentPairingCodes,
   pushAgentDeviceListPublicSchema,
   pushAgentDevicePublicSchema,
   pushAgentPairingCodeCancelledSchema,
   pushAgentPairingCodeCreatedSchema,
   pushAgentPairingCodeListPublicSchema,
 } from "@barrelsgd/api-client";
-import { authApiFetch } from "@barrelsgd/auth/server";
+import { authApiFetch, requestApiClient } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
 import { DEVICES_PAGE_SIZE } from "@/lib/push-agents";
 
@@ -46,31 +48,26 @@ export function listDevices(
   );
 }
 
-export function listUnusedCodes(
+export async function listUnusedCodes(
   accessToken: string,
   organisationId: string,
   page: number
 ) {
-  const params = new URLSearchParams({
-    organisation_id: organisationId,
-    page: String(page),
-    size: String(DEVICES_PAGE_SIZE),
+  const { data } = await organisationsListPushAgentPairingCodes({
+    client: await requestApiClient(getAuthConfig(), { accessToken }),
+    query: { organisation_id: organisationId, page, size: DEVICES_PAGE_SIZE },
+    validator: { response: pushAgentPairingCodeListPublicSchema },
   });
-  return authApiFetch(
-    getAuthConfig(),
-    `/organisations/admin/push-agents/pairing-codes?${params}`,
-    pushAgentPairingCodeListPublicSchema,
-    { accessToken }
-  );
+  return data;
 }
 
-export function cancelPairingCode(accessToken: string, codeId: string) {
-  return authApiFetch(
-    getAuthConfig(),
-    `/organisations/admin/push-agents/pairing-codes/${encodeURIComponent(codeId)}/cancel`,
-    pushAgentPairingCodeCancelledSchema,
-    { accessToken, method: "POST" }
-  );
+export async function cancelPairingCode(accessToken: string, codeId: string) {
+  const { data } = await organisationsCancelPushAgentPairingCode({
+    client: await requestApiClient(getAuthConfig(), { accessToken }),
+    path: { code_id: codeId },
+    validator: { response: pushAgentPairingCodeCancelledSchema },
+  });
+  return data;
 }
 
 /** Needs `organisations.push_agents.pair` and a step-up. The code comes back once. */

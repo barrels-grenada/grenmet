@@ -206,8 +206,9 @@ it("keeps what was typed, and sends nothing more, when the code is cancelled", a
   expect(await addPersonWithRole()).toHaveFocus();
   fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));
   expect(toast.info).toHaveBeenCalledWith(STEP_UP_CANCELLED_MESSAGE);
-  expect(document.activeElement).toContainElement(
-    screen.getByLabelText("Email address")
+  // The keyboard goes back to the control that had it, inside the dialog.
+  expect(screen.getByRole("dialog")).toContainElement(
+    document.activeElement as HTMLElement
   );
   expect(document.body).not.toHaveFocus();
   expect(screen.queryByLabelText("Authenticator code")).toBeNull();

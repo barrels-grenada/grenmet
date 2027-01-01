@@ -229,6 +229,7 @@ async def own_account(
         and not user.registration_pending
         and not user.is_superuser
         and user.cms_access == "none"
+        and user.cms_signal_access == "none"
         and not user.roles
         and granted is None
     ):

@@ -57,6 +57,7 @@ catalog:
   "@payloadcms/db-postgres": 3.97.0
   "@payloadcms/ui": 3.97.0
   "@payloadcms/email-resend": 3.97.0
+  "@payloadcms/plugin-multi-tenant": 3.97.0
   "@payloadcms/richtext-lexical": 3.97.0
   # Payload 3.90.2 supports GraphQL 16; revisit when its peer range allows 17.
   graphql: ^16.15.0

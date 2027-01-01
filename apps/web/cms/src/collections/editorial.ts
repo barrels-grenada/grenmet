@@ -95,6 +95,7 @@ export function editorialCollection({
             });
           }
         : undefined,
+      hidden: ({ user }) => !isWeatherStaff(user),
       ...admin,
     },
     access: {

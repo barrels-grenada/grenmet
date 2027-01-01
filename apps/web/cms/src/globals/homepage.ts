@@ -9,6 +9,8 @@ export const Homepage: GlobalConfig = {
   label: "Hide homepage sections",
   admin: {
     group: "GMS Content",
+    // Anyone may read it, so the access rule does not keep it off the menu.
+    hidden: ({ user }) => !isWeatherStaff(user),
     description:
       "Hide a homepage section for now, for example during a hurricane. What leads a section is set on the posts themselves: Lead story on Stories, Featured on Questions.",
   },

@@ -103,7 +103,10 @@ export function rememberUser(queryClient: QueryClient) {
   const find = () =>
     queryClient.getQueryCache().find({ exact: true, queryKey: ALL_USERS });
   const visit = find();
-  return (changed: UserPublic, about: "cms_access" | "is_active") => {
+  return (
+    changed: UserPublic,
+    about: "cms_access" | "cms_signal_access" | "is_active"
+  ) => {
     if (find() !== visit) return;
     queryClient.setQueryData<Pages<UserPublic>>(ALL_USERS, (list) => {
       if (!list) return;

@@ -7,6 +7,7 @@ import {
   checkShowUntil,
 } from "../lib/card-pictures";
 import { recordGlobalSave } from "../lib/publication-log";
+import { weatherFiles } from "../lib/tenants";
 
 /** The picker shows and reads Grenada time, whatever the editor's computer says. */
 const GRENADA_TIME = {
@@ -25,6 +26,7 @@ function kindFields(key: string, label: string): Field {
         label: "Picture",
         type: "upload",
         relationTo: "media",
+        filterOptions: weatherFiles,
         validate: checkPicture,
         admin: {
           description:

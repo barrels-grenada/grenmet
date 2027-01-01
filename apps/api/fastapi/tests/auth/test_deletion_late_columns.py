@@ -84,7 +84,12 @@ async def test_deletion_clears_access_flags_written_after_the_read(
             await other.execute(
                 update(User)
                 .where(User.id == user_id)
-                .values(is_active=True, is_superuser=True, cms_access="publisher")
+                .values(
+                    is_active=True,
+                    is_superuser=True,
+                    cms_access="publisher",
+                    cms_signal_access="publisher",
+                )
             )
             await other.commit()
         await real(session, target)
@@ -99,6 +104,7 @@ async def test_deletion_clears_access_flags_written_after_the_read(
     assert gone.is_active is False
     assert gone.is_superuser is False
     assert gone.cms_access == "none"
+    assert gone.cms_signal_access == "none"
 
 
 async def test_deletion_uses_the_address_read_after_the_wait_for_the_lock(

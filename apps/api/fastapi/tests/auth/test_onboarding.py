@@ -104,6 +104,7 @@ async def test_activation_without_email_preserves_grants_and_records_audit(
         "issued",
         "activated",
         "password_sign_in",
+        "updated",  # the CMS access given above
     }
     assert all(
         token not in str(row.changes) and PASSWORD not in str(row.changes)

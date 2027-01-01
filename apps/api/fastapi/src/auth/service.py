@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session as SQLAlchemySession
 from src.auth import (
     account_notices,
     breached_passwords,
+    cms_access,
     dob,
     placeholders,
     profile_completed,
@@ -284,7 +285,7 @@ async def update_user(
         db_user.email_verified_at = None
         db_user.email_verification_required = True
         await _unlink_business_contacts(session, db_user.id)
-    audited = ("email", *PROFILE_AUDIT_FIELDS)
+    audited = ("email", *PROFILE_AUDIT_FIELDS, *cms_access.GRANT_FIELDS)
     before = {key: getattr(db_user, key) for key in audited}
     for key, value in {**user_data, **extra_data}.items():
         if key != "password":
@@ -306,6 +307,15 @@ async def update_user(
         after={k: after[k] for k in PROFILE_AUDIT_FIELDS},
         set_actor=False,
     )
+    await _audit_own_edit(
+        session,
+        db_user,
+        record_type="account_cms_access",
+        before={k: before[k] for k in cms_access.GRANT_FIELDS},
+        after={k: after[k] for k in cms_access.GRANT_FIELDS},
+        set_actor=False,
+        personal=False,
+    )
     if (
         user_data.get("is_active") is False
         or "password" in user_data
@@ -319,7 +329,7 @@ async def update_user(
         from src.auth import superuser_invitation
 
         await superuser_invitation.close_for_inviter(session, db_user.id)
-    if "cms_access" in user_data:
+    if cms_access.GRANT_FIELDS & user_data.keys():
         await session.execute(
             delete(AuthSession).where(
                 AuthSession.user_id == db_user.id, AuthSession.app_name == "cms"
@@ -414,14 +424,15 @@ async def _audit_own_edit(
     before: dict[str, Any],
     after: dict[str, Any],
     set_actor: bool = True,
+    personal: bool = True,
 ) -> None:
-    """One audit row under the account for an edit of its name or email (#2906).
+    """One audit row under the account for an edit of its name, email or CMS grants (#2906).
 
     ``set_actor`` names the account itself as the actor (its own edit); an
     administrator's edit passes False and keeps the signed-in actor.
 
-    Only fields whose value changed are listed, and every value is ``sensitive`` so a
-    reader without ``audit.view_sensitive`` sees it masked. The phone is never copied
+    Only fields whose value changed are listed, and every ``personal`` value is
+    ``sensitive`` so a reader without ``audit.view_sensitive`` sees it masked. The phone is never copied
     (the HR audit already tracks ``contact_phone``). Joins the caller's transaction."""
     changes = {
         field: (before[field], after[field])
@@ -442,7 +453,7 @@ async def _audit_own_edit(
         record_id=str(user.id),
         action="updated",
         changes=changes,
-        sensitive=frozenset(changes),
+        sensitive=frozenset(changes) if personal else frozenset(),
     )
 
 
@@ -1131,6 +1142,7 @@ def _anonymise_fields(user: User, token: str, now: datetime) -> None:
     user.is_active = False
     user.is_superuser = False
     user.cms_access = "none"
+    user.cms_signal_access = "none"
     user.updated_at = now
 
 
@@ -1389,6 +1401,7 @@ async def delete_user(
             is_active=False,
             is_superuser=False,
             cms_access="none",
+            cms_signal_access="none",
             **dict.fromkeys(ADDRESS_FIELDS),
         )
     )

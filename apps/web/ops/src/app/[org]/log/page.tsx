@@ -18,7 +18,11 @@ import { mayChangeLogs } from "@/lib/log-airports";
 import { dayWindow, grenadaToday } from "@/lib/log-day";
 import { LOG_START_WORDS } from "@/lib/log-start-words";
 import { menuFor } from "@/lib/menu";
-import { FLASH_COOKIE, lostCookie, noticeFromFlash } from "@/lib/notice";
+import {
+  LOG_START_FLASH_COOKIE,
+  lostCookie,
+  noticeFromFlash,
+} from "@/lib/notice";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -120,11 +124,9 @@ function LogStart({
   jar: Awaited<ReturnType<typeof cookies>>;
   org: string;
 }) {
-  const flash = jar.get(FLASH_COOKIE)?.value;
+  const flash = jar.get(LOG_START_FLASH_COOKIE)?.value;
   const notice = noticeFromFlash(
-    flash?.endsWith(".log-start")
-      ? flash
-      : jar.get(lostCookie(`/${org}/log`))?.value,
+    flash ?? jar.get(lostCookie(`/${org}/log`))?.value,
     {
       "log-start": {
         conflict: LOG_START_WORDS.conflict,

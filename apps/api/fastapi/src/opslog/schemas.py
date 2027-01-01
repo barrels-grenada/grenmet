@@ -33,6 +33,10 @@ class OpsLogCreate(BaseModel):
     edit_window_minutes: int | None = Field(
         default=None, ge=1, le=MAX_EDIT_WINDOW_MINUTES
     )
+    only_if_no_open_log: bool = Field(
+        default=False,
+        description="Refuse creation if the organisation already has an open log.",
+    )
     automatic_entries: bool = True
     airport: str | None = Field(
         default=None,

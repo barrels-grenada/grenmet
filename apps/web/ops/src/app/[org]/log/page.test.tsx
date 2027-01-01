@@ -145,7 +145,6 @@ describe("starting the first ops log", () => {
       "An archived log already has this name. Choose another name.",
       [{ ...log, archived_at: log.created_at }],
     ],
-    ["Different watch", "A log is already open. Check the log page.", [log]],
   ] as const)(
     "gives the reason for a refused name in both modes (%j)",
     async (name, message, logs) => {
@@ -166,7 +165,7 @@ describe("starting the first ops log", () => {
       );
 
       // The proxy spends the flash; the handover-style signed draft survives it.
-      jar.delete("ops_flash");
+      jar.delete("ops_log_flash");
       cleanup();
       await showStart();
       expect(screen.queryByRole("alert")).toBeNull();
@@ -175,6 +174,29 @@ describe("starting the first ops log", () => {
       );
     }
   );
+
+  it("shows the open-log outcome on the destination page", async () => {
+    stubFastApi(undefined, { data: [log], can_manage: true });
+    await showStart();
+    const response = await submitRendered("Different watch", "plain");
+    for (const cookie of response.cookies.getAll())
+      jar.set(cookie.name, cookie);
+    cleanup();
+    loadLogScreen.mockResolvedValue({
+      kind: "ok",
+      organisationName: "Example Airport",
+      logs: [log],
+      logId: log.id,
+      page: null,
+    });
+    render(
+      await LogPage({ params, searchParams: Promise.resolve({ log: log.id }) })
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Somebody has just started a log. This is the open log."
+    );
+    expect(screen.queryByRole("textbox", { name: "Log name" })).toBeNull();
+  });
 
   it.each([true, false])(
     "offers the plain form only with permission (%s)",

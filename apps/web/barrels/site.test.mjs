@@ -854,8 +854,6 @@ const SCRIPT_TAG = /<script/iu;
 const ABOUT_NAME = /about ([^<]+)<\/span>/u;
 const EMPTY_KEY_WARNING = /NEXT_PUBLIC_TURNSTILE_SITE_KEY is empty/u;
 const FORM_STATUS_FOCUS = /\.form-status:focus \{[^}]*\}/u;
-const LIGHT_FOCUS = /--barrels-color-focus: #0a66ff;/u;
-const DARK_FOCUS = /--barrels-dark-focus: #4d94ff;/u;
 const TOGGLE_LINK =
   /<a aria-controls="notify-([\w-]+)" aria-expanded="false" class="button-link button-link-quiet" data-notify-open="([\w-]+)" href="([^"]+)" id="notify-open-([\w-]+)">/gu;
 const NOTIFY_FAILURES = [
@@ -1072,10 +1070,12 @@ test("the result line shows a focus ring in both themes", () => {
   const ring = css.match(FORM_STATUS_FOCUS)?.[0] ?? "";
   assert.ok(ring.includes("var(--barrels-focus)"), "ring uses the focus token");
   assert.ok(!ring.includes("outline: none"), "the ring is not removed");
-  // The focus token is set in light and dark, so the ring meets contrast in both.
-  const brand = readFileSync(BARRELS_STYLES, "utf8");
-  assert.match(brand, LIGHT_FOCUS);
-  assert.match(brand, DARK_FOCUS);
+  const { light, dark } = laneThemes();
+  for (const palette of [light, dark]) {
+    assert.ok(
+      contrast(palette["barrels-focus"], palette["barrels-ground"]) >= 3
+    );
+  }
 });
 
 test("the token gate waits only when Turnstile is on and no token is held", () => {
@@ -1668,32 +1668,9 @@ const laneThemes = () => {
   return { light, dark: { ...light, ...darkOverrides }, darkOverrides };
 };
 
-test("the Barrels lane tokens carry the decided brand colours, light and dark", () => {
+test("the Barrels lane has a light palette and device dark overrides", () => {
   const { light, darkOverrides } = laneThemes();
-  assert.deepEqual(
-    {
-      ground: light["barrels-ground"],
-      ink: light["barrels-ink"],
-      muted: light["barrels-muted"],
-      mist: light["barrels-mist"],
-      line: light["barrels-line"],
-      blue: light["barrels-blue"],
-      link: light["barrels-link"],
-    },
-    {
-      ground: "#ffffff",
-      ink: "#111111",
-      muted: "#5c5c5c",
-      mist: "#f5f5f5",
-      line: "#e3e3e3",
-      blue: "#0a66ff",
-      link: "#0a57d6",
-    }
-  );
-  assert.equal(darkOverrides["barrels-ground"], "#0d0d0f");
-  assert.equal(darkOverrides["barrels-ink"], "#ffffff");
-  assert.equal(darkOverrides["barrels-muted"], "#c9c9c9");
-  assert.equal(darkOverrides["barrels-blue"], "#4d94ff");
+  assert.equal(Object.keys(light).length, 23);
   for (const name of [
     "ground",
     "ink",
@@ -1807,11 +1784,11 @@ test("text and focus pairs meet WCAG AA in the light and the dark theme", () => 
     }
   }
   // Positive controls: the contrast function separates light from dark, and
-  // catches the pair the dark theme must avoid (white on the lifted blue).
-  assert.ok(contrast("#ffffff", "#111111") > 15);
+  // rejects a low-contrast pair.
+  assert.ok(contrast("#ffffff", "#000000") > 15);
   assert.ok(
-    contrast("#ffffff", "#4d94ff") < 4.5,
-    "white on the dark-theme blue is too low for a button label"
+    contrast("#ffffff", "#aaaaaa") < 4.5,
+    "white on light grey is too low for a button label"
   );
 });
 

@@ -687,6 +687,19 @@ branch, runner installation privileges, storage lifecycle/capacity,
 controlled incident recovery delivery,
 live per-target incident/maintenance validation and 24-hour staging observation.
 
+### The installed probes keep their own service list
+
+The probe runner reads the catalogue copied onto the server when it was installed,
+not the one on `dev` or `main`. While the deploy does not install monitoring, an
+address that is renamed or moved (`gmsdash` to `gmspro`, December 2026) is still
+probed at its old name, answers with a redirect, counts as down, and stops the
+runner's heartbeat. Reinstall the probes, or replace the installed catalogue, in
+the same change window as any such move.
+
+The production maintenance workflow runs only by hand, so a daily heartbeat on it
+raises an incident about a day after each manual run. Pause that heartbeat until
+production maintenance is scheduled.
+
 ### Known gap: staging probes and the monitoring install (2026-11-14)
 
 Production monitoring (Better Stack) is on. On staging two things are wrong:

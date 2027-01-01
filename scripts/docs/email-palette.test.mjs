@@ -13,7 +13,8 @@ const templates = `${api}/email-templates`;
 const authApp = `${api}/src/auth/app_service.py`;
 const hex =
   /(?<!&)#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{4}|[\da-f]{3})(?![\w-])/giu;
-const functions = /\b(?:rgba?|hsla?)\([^)]*\)/giu;
+const functions =
+  /\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\([^)]*\)/giu;
 const codeTokens =
   /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"((?:\\.|[^"\\])*)"|'((?:\\.|[^'\\])*)'|`((?:\\.|[^`\\])*)`/gu;
 const namedWords = /[a-z][\w-]*/giu;
@@ -22,11 +23,14 @@ const styleValues =
 // An issue number such as "(#1234)", unless it stands where a style value does.
 const issueNumber = /(?<![:=]\s*["']?|\bsolid\s+)#\d{3,5}(?![\w-])/gu;
 const pythonComment = /^\s*#.*$/gmu;
+const pythonAccent = /^NAVY(?::\s*\w+)?\s*=\s*"([^"]+)"/mu;
 const testFile = /\.(?:test|spec)\.[^.]+$/u;
 const lightRoot = /:root\s*\{([^}]+)\}/u;
 const onActionValue = /--barrels-color-on-action:\s*([^;]+);/u;
 const styleShorthand =
   /^(?:[-.\d]+(?:px|em|rem)?\s|inset\s|(?:linear|radial|conic)-gradient\()/iu;
+const borderName =
+  /\b(?:solid|dashed|dotted|double|groove|ridge|inset|outset)\s+([a-z]+)/giu;
 const coloursByName = new Set(
   `aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood
   cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod
@@ -63,6 +67,7 @@ function colourValues(value) {
   const names = [...value.matchAll(styleValues)].flatMap(
     ([_, style]) => style.match(namedWords) ?? []
   );
+  names.push(...[...value.matchAll(borderName)].map(([, name]) => name));
   if (styleShorthand.test(value)) {
     names.push(...(value.match(namedWords) ?? []));
   } else {
@@ -123,13 +128,17 @@ test("fallbacks and inline Python styles use palette values or reviewed exceptio
     `${api}/src/email_layout.py`,
     `${api}/src/email_colour.py`,
   ];
+  const found = new Map();
   const violations = paths.flatMap((path) => {
     const content = read(path);
-    const colours = path.endsWith(".py")
-      ? sourceColours(
-          content.replace(pythonComment, "").replace(issueNumber, "")
-        )
-      : colourValues(content);
+    // Read Python as plain text: an apostrophe in a docstring would hide the rest
+    // of the file from a search for quoted strings.
+    const colours = colourValues(
+      path.endsWith(".py")
+        ? content.replace(pythonComment, "").replace(issueNumber, "")
+        : content
+    );
+    found.set(path, new Set(colours.map(normalize)));
     return [...new Set(colours)]
       .filter((colour) => {
         const value = normalize(colour);
@@ -143,6 +152,55 @@ test("fallbacks and inline Python styles use palette values or reviewed exceptio
       .map((colour) => `${path}: ${colour}`);
   });
   assert.deepEqual(violations, []);
+  // The Python card carries these roles; missing one means the search lost its place.
+  const { ink, card, codeBackground, secondaryText, divider, mutedChipText } =
+    emailPalette;
+  for (const colour of [
+    ink,
+    card,
+    codeBackground,
+    secondaryText,
+    divider,
+    mutedChipText,
+  ]) {
+    assert.ok(found.get(`${api}/src/email_layout.py`).has(colour), colour);
+  }
+  // Other roles share the default accent's value, so the set alone cannot hold it.
+  assert.equal(
+    read(`${api}/src/email_colour.py`).match(pythonAccent)?.[1],
+    emailPalette.accentDefault
+  );
+});
+
+test("roles that share a value in the fallbacks change together", () => {
+  // The fallbacks hold values, not roles. When two of these roles part, go through
+  // every fallback by hand, give each use its own value, then take the pair out here.
+  for (const [first, second] of [
+    ["ink", "accentDefault"],
+    ["card", "onAction"],
+    ["detailDivider", "mutedChipBackground"],
+  ]) {
+    assert.equal(
+      emailPalette[first],
+      emailPalette[second],
+      `${first} and ${second} are one value in the fallback emails`
+    );
+  }
+});
+
+test("the colour search sees every way to write a colour", () => {
+  for (const [text, colour] of [
+    ["color: oklch(60% 0.2 250)", "oklch(60% 0.2 250)"],
+    ["color: hwb(200 10% 10%)", "hwb(200 10% 10%)"],
+    ["color: lab(50% 40 59)", "lab(50% 40 59)"],
+    ["color: color(display-p3 1 0 0)", "color(display-p3 1 0 0)"],
+    ["thin solid red", "red"],
+    ["calc(1px + 2px) solid red", "red"],
+    ["border-top:1px solid #123456", "#123456"],
+  ]) {
+    assert.ok(colourValues(text).includes(colour), text);
+  }
+  assert.deepEqual(colourValues("The reader is well read."), []);
 });
 
 test("email design names the current palette values", () => {
@@ -152,7 +210,8 @@ test("email design names the current palette values", () => {
   assert.ok(section);
   const { page, card, ink, body, muted, accentDefault, onAction } =
     emailPalette;
-  assert.deepEqual(section.match(hex), [
+  const named = new Set(section.match(hex));
+  for (const colour of [
     page,
     card,
     ink,
@@ -160,7 +219,12 @@ test("email design names the current palette values", () => {
     muted,
     accentDefault,
     onAction,
-  ]);
+  ]) {
+    assert.ok(
+      named.has(colour),
+      `docs/email-design.md does not name ${colour}`
+    );
+  }
 });
 
 test("email action text matches the Barrels light action text", () => {

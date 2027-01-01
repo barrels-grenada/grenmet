@@ -35,6 +35,10 @@ import {
 // Notify me forms are built; the no-key build is tested on its own.
 const CONNECT_SRC = /connect-src ([^;]*);/u;
 const QUOTED = /"([^"]+)"/u;
+const BARRELS_STYLES = new URL(
+  "../../../packages/ui/src/styles/barrels.css",
+  import.meta.url
+);
 const BUILD = new URL("./build.mjs", import.meta.url).pathname;
 const TEST_SITE_KEY = "0xTESTKEY";
 // The tests read the live site (branch main) unless they name another branch.
@@ -850,8 +854,8 @@ const SCRIPT_TAG = /<script/iu;
 const ABOUT_NAME = /about ([^<]+)<\/span>/u;
 const EMPTY_KEY_WARNING = /NEXT_PUBLIC_TURNSTILE_SITE_KEY is empty/u;
 const FORM_STATUS_FOCUS = /\.form-status:focus \{[^}]*\}/u;
-const LIGHT_FOCUS = /--barrels-focus: #0a66ff;/u;
-const DARK_FOCUS = /--barrels-focus: #4d94ff;/u;
+const LIGHT_FOCUS = /--barrels-color-focus: #0a66ff;/u;
+const DARK_FOCUS = /--barrels-color-focus: #4d94ff;/u;
 const TOGGLE_LINK =
   /<a aria-controls="notify-([\w-]+)" aria-expanded="false" class="button-link button-link-quiet" data-notify-open="([\w-]+)" href="([^"]+)" id="notify-open-([\w-]+)">/gu;
 const NOTIFY_FAILURES = [
@@ -1069,7 +1073,7 @@ test("the result line shows a focus ring in both themes", () => {
   assert.ok(ring.includes("var(--barrels-focus)"), "ring uses the focus token");
   assert.ok(!ring.includes("outline: none"), "the ring is not removed");
   // The focus token is set in light and dark, so the ring meets contrast in both.
-  const brand = readFileSync(new URL("./brand.css", import.meta.url), "utf8");
+  const brand = readFileSync(BARRELS_STYLES, "utf8");
   assert.match(brand, LIGHT_FOCUS);
   assert.match(brand, DARK_FOCUS);
 });
@@ -1605,11 +1609,12 @@ test("every panel sets its own text colour (known .package regression)", () => {
   assert.match(card, PANEL_BG_DECL);
 });
 
-// WCAG 2.x contrast. Pairs are Barrels lane token names (brand.css, appended
+// WCAG 2.x contrast. Pairs are Barrels lane token names (barrels.css, appended
 // to tokens.css); each rule states the minimum (4.5 for body-size text, 3 for
 // large text, focus rings and field borders). Every pair is checked in the
 // light theme and in the dark theme.
 const TOKEN_VALUE = /--([\w-]+):\s*(#[0-9a-f]{6});/giu;
+const TOKEN_ALIAS = /--(barrels-[\w-]+): var\(--(barrels-[\w-]+)\);/gu;
 const DARK_BLOCK =
   /@media \(prefers-color-scheme: dark\) \{\s*:root \{([\s\S]*?)\}\s*\}/u;
 const LANE_BLOCK =
@@ -1641,8 +1646,18 @@ const hexTokens = (block) =>
 // prefers-color-scheme block.
 const laneThemes = () => {
   const tokens = read("tokens.css");
-  const light = hexTokens(tokens.match(LANE_BLOCK)?.[1] ?? "");
-  const darkOverrides = hexTokens(tokens.match(DARK_BLOCK)?.[1] ?? "");
+  const lightBlock = tokens.match(LANE_BLOCK)?.[1] ?? "";
+  const aliases = [...lightBlock.matchAll(TOKEN_ALIAS)];
+  const legacyColors = (block) => {
+    const roles = hexTokens(block);
+    return Object.fromEntries(
+      aliases
+        .filter(([, , role]) => role.startsWith("barrels-color-"))
+        .map(([, alias, role]) => [alias, roles[role]])
+    );
+  };
+  const light = legacyColors(lightBlock);
+  const darkOverrides = legacyColors(tokens.match(DARK_BLOCK)?.[1] ?? "");
   return { light, dark: { ...light, ...darkOverrides }, darkOverrides };
 };
 
@@ -1675,11 +1690,36 @@ test("the Barrels lane tokens carry the decided brand colours, light and dark", 
   // Every colour token has a dark value: none is left at its light value by
   // omission.
   for (const name of Object.keys(light))
-    assert.ok(name in darkOverrides, `${name} has a dark value`);
+    assert.ok(darkOverrides[name], `${name} has a dark value`);
   const tokens = read("tokens.css");
-  assert.ok(tokens.includes('--barrels-font-sans: "Manrope",'));
-  assert.ok(tokens.includes("--barrels-weight-heading: 800;"));
-  assert.ok(tokens.includes("--barrels-tracking-wordmark: -0.045em;"));
+  assert.ok(tokens.includes('--barrels-font-family-sans: "Manrope",'));
+  assert.ok(tokens.includes("--barrels-font-weight-heading: 800;"));
+  assert.ok(tokens.includes("--barrels-letter-spacing-wordmark: -0.045em;"));
+});
+
+test("the shared source defines every legacy name as an alias to a role", () => {
+  const source = readFileSync(BARRELS_STYLES, "utf8");
+  const light = source.match(LANE_BLOCK)?.[1] ?? "";
+  const aliases = [...light.matchAll(TOKEN_ALIAS)];
+  const roles = [
+    ...light.matchAll(/--(barrels-[\w-]+): (?!var\()[^;]+;/gu),
+  ].map(([, name]) => name);
+
+  assert.equal(aliases.length, 34);
+  assert.deepEqual(aliases.map(([, , role]) => role).sort(), roles.sort());
+  for (const [, alias] of aliases) {
+    assert.equal(source.split(`--${alias}:`).length, 2, alias);
+  }
+});
+
+test("the build appends the shared Barrels stylesheet once after the foundation", () => {
+  const source = readFileSync(BARRELS_STYLES, "utf8");
+  const tokens = read("tokens.css");
+  assert.ok(tokens.endsWith(source));
+  const [foundation, tail] = tokens.split(source);
+  assert.equal(tail, "");
+  assert.ok(foundation.includes("--brand-primary:"));
+  assert.ok(!foundation.includes("--barrels-"));
 });
 
 test("light is the default and dark follows the device", () => {

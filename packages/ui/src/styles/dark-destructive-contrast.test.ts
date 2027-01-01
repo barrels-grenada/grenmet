@@ -10,8 +10,11 @@ const SHEETS = [
   "../../../../apps/web/gms/src/app/globals.css",
   "../../../../apps/web/docs/src/styles/tailwind.css",
 ];
-const PAIR =
-  /--destructive: (#[\da-f]{6});\s*--destructive-foreground: (#[\da-f]{6});/gu;
+// Each block that sets the red literally, with the page colour it names.
+const DARK_BLOCK = /\{[^{}]*--destructive: #[\da-f]{6};[^{}]*\}/gu;
+
+const value = (block: string, name: string) =>
+  new RegExp(`--${name}: ([^;]+);`, "u").exec(block)?.[1] ?? "";
 
 const luminance = (hex: string) => {
   const [r = 0, g = 0, b = 0] = [1, 3, 5].map((at) => {
@@ -32,12 +35,16 @@ const contrast = (one: string, other: string) => {
 
 describe("dark destructive colours", () => {
   it.each(SHEETS)("can be read on a filled badge: %s", (sheet) => {
-    const pairs = [
-      ...readFileSync(new URL(sheet, import.meta.url), "utf8").matchAll(PAIR),
-    ];
-    expect(pairs.length).toBeGreaterThan(0);
-    for (const [, fill = "", text = ""] of pairs) {
-      expect(contrast(fill, text)).toBeGreaterThanOrEqual(4.5);
+    const blocks =
+      readFileSync(new URL(sheet, import.meta.url), "utf8").match(DARK_BLOCK) ??
+      [];
+    expect(blocks.length).toBeGreaterThan(0);
+    for (const block of blocks) {
+      // The text on the red is the page colour: a shared name, dark in dark mode.
+      expect(value(block, "destructive-foreground")).toBe("var(--background)");
+      expect(
+        contrast(value(block, "destructive"), value(block, "background"))
+      ).toBeGreaterThanOrEqual(4.5);
     }
   });
 });

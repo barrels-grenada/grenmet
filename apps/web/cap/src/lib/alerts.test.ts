@@ -81,7 +81,11 @@ describe("toAlertView", () => {
     (_, top) => {
       const expires = "2026-10-18T18:00:00Z";
       const onset = "2026-10-18T16:00:00Z";
-      const view = toAlertView(alert("a", { expires, onset }, top), NOW);
+      const effective = "2026-10-18T15:00:00Z";
+      const view = toAlertView(
+        alert("a", { effective, expires, onset }, top),
+        NOW
+      );
       expect(view?.expectedFrom).toBeNull();
       if (!view) throw new Error("Expected a warning view");
       const text = buildLlmsText("https://alerts.weather.gd", {
@@ -90,6 +94,7 @@ describe("toAlertView", () => {
       });
       expect(text).toContain(view.headline);
       expect(text).not.toContain(onset);
+      expect(text).not.toContain("Starts ");
     }
   );
 

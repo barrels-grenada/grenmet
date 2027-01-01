@@ -65,8 +65,7 @@ Routes: authenticated `/api/v1/cap/*` and `/api/v1/cap/hazard-profiles/*`; **pub
 The alert pages and `llms.txt` show "Expected from" only when the onset minute
 is later than both the issue minute and the minute the warning takes effect.
 They omit it for cancellations, replacements and warnings ended before their
-scheduled expiry. The API uses the same minute comparison when choosing whether
-to show a separate onset. The saved HTML copy displays each time in UTC.
+scheduled expiry. The saved HTML copy displays each time in UTC.
 
 ### Webhooks
 

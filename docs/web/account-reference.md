@@ -152,7 +152,7 @@ src/app/
 
 ## Shell and theme (#2313)
 
-- `AccountShell` (`components/account-shell.tsx`): header (Bands lockup `BarrelsLockup` + "account", app launcher,
+- `AccountShell` (`components/account-shell.tsx`): header (upright cask and Barrels wordmark (`BarrelsLockup`) + "account", app launcher,
   `AvatarMenu` with Theme and sign-out), left `AccountNav` from `lg` (icon tile
   per section, filled active pill, Privacy/Terms/Help at the bottom), and an
   "Account home" link instead of a sidebar on phones (`backToHome`; off only on

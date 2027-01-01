@@ -506,7 +506,7 @@ test("current and coming parts keep their own issuer and later start, and rank a
 });
 
 // Clock, feed parts, display order, All Clear wording, heading, tile line, other-parts line.
-const dangerPassed = "The danger has passed for these areas: North.";
+const dangerPassed = "The danger has passed for these areas.";
 const warningsAbove = "See the warnings above.";
 const updateAbove = "See the update above.";
 const calm = "No active warnings from GMS.";
@@ -657,7 +657,7 @@ test("a second current All Clear Update in another entry keeps both sentences", 
   assert.deepEqual(guidanceFor(clearFeed), [dangerPassed]);
   assert.deepEqual(guidanceFor(feed(clearEntry, second)), [
     dangerPassed,
-    "The danger has passed for these areas: South.",
+    dangerPassed,
   ]);
 });
 

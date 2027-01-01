@@ -219,13 +219,44 @@ test("manual themes use the same palette as device themes", () => {
   }
 });
 
+const caskMark = /\bcask\b/u;
+const oldMark = /\bBands (?:logo|lockup)\b/u;
+const whitespace = /\s+/u;
+
+test("the account and auth docs name the cask", () => {
+  for (const file of [
+    "apps/web/auth/AGENTS.md",
+    "docs/design/account.md",
+    "docs/web/auth-reference.md",
+    "docs/web/account-reference.md",
+  ]) {
+    const document = read(file);
+    assert.match(document, caskMark, file);
+    assert.doesNotMatch(document, oldMark, file);
+  }
+});
+
+test("both repository overviews describe the shared Plain phone palette", () => {
+  for (const file of [
+    "docs/technical-overview.md",
+    "docs/portfolio/repository-delivery-map.md",
+  ]) {
+    assert.ok(
+      read(file).includes(
+        "`--color-pwa-*` colours or imports the shared Plain palette"
+      ),
+      file
+    );
+  }
+});
+
 const kit = JSON.parse(read("packages/pwa-kit/package.json"));
 const plainPath = `packages/pwa-kit/${kit.exports["./styles/*"].replaceAll("*", "plain")}`;
 const plain = read(plainPath).replace(cssComment, "");
+const baseImport = /@import\s+["']@barrelsgd\/pwa-kit\/styles\/base["']\s*;/u;
 const plainImport = /@import\s+["']@barrelsgd\/pwa-kit\/styles\/plain["']\s*;/u;
-const baseLightClass = /\bpwa-base-light\b/u;
+const htmlClassName = /<html\b[^>]*?\sclassName="([^"]*)"/u;
 const themeMeta = /content="([^"]+)" name="theme-color"/u;
-const hexDeclarationValue = /: #[a-f0-9]{6}$/iu;
 const plainTheme = ruleBody(plain, ["@theme"]);
 const plainLight = ruleBody(plain, [":root:where(:not(.pwa-base-light))"]);
 const plainDark = ruleBody(plain, [
@@ -262,10 +293,13 @@ exceptions["apps/pwa/carpark/src/styles/app.css"] = {
 function checkPhoneAliases(dir, { baseLight }) {
   const css = read(`${dir}/src/styles/app.css`).replace(cssComment, "");
   assert.match(css, imports);
+  assert.match(css, baseImport);
   assert.match(css, plainImport);
+  assert.ok(css.search(baseImport) < css.search(plainImport));
   assert.ok(css.search(imports) < css.search(plainImport));
+  const classes = read(`${dir}/src/app/layout.tsx`).match(htmlClassName)?.[1];
   assert.equal(
-    baseLightClass.test(read(`${dir}/src/app/layout.tsx`)),
+    classes?.split(whitespace).includes("pwa-base-light") ?? false,
     Boolean(baseLight)
   );
   const overrides = properties(css).filter(([name]) =>
@@ -555,29 +589,32 @@ for (const consumer of consumers) {
 test("the Plain phone stylesheet has only reviewed literal colours", () => {
   const approved = {
     // Plain's existing light panel, divider, secondary text and refusal tones.
-    light: ["surface", "rule", "muted", "bad"],
+    light: [
+      "surface: #f4f4f4",
+      "rule: #d6d6d6",
+      "muted: #55595f",
+      "bad: #b42318",
+    ],
     // The existing dark phone ramp, including the two button/text pairs.
     dark: [
-      "background",
-      "surface",
-      "rule",
-      "text",
-      "muted",
-      "accent",
-      "on-accent",
-      "bad",
-      "on-bad",
+      "background: #0e0e0f",
+      "surface: #1a1a1c",
+      "rule: #3a3a3e",
+      "text: #f2f2f2",
+      "muted: #b4b7bd",
+      "accent: #4d8dff",
+      "on-accent: #0b0b0c",
+      "bad: #ff8a80",
+      "on-bad: #1a0000",
     ],
   };
-  for (const [css, roles] of [
+  for (const [css, pairs] of [
     [plainLight, approved.light],
     [plainDark, approved.dark],
   ]) {
     assert.deepEqual(
-      cssLiterals(`{${css}}`)
-        .map((literal) => literal.replace(hexDeclarationValue, ""))
-        .sort(),
-      roles.map((role) => `--color-pwa-${role}`).sort()
+      cssLiterals(`{${css}}`).sort(),
+      pairs.map((pair) => `--color-pwa-${pair}`).sort()
     );
   }
   assert.equal(

@@ -174,7 +174,7 @@ access tokens out of browser code.
 | `@barrelsgd/gms` | GMS logo, foundation styles, product metadata, and service-specific presentation |
 | `@barrelsgd/theme` | Shared display preferences and theme utilities |
 | `@barrelsgd/admin-kit` | The shell and page blocks every admin dashboard uses (ADR-0068, [admin kit](./web/admin-kit.md)) |
-| `@barrelsgd/pwa-kit` | Shared base for the phone apps in `apps/pwa`: install guide, sounds and vibration, screen-awake, bottom sheet, barcode camera and reader; each app sets the `--color-pwa-*` colours. `pnpm new:pwa` creates a new app on it |
+| `@barrelsgd/pwa-kit` | Shared base for the phone apps in `apps/pwa`: install guide, sounds and vibration, screen-awake, bottom sheet, barcode camera and reader; each app sets the `--color-pwa-*` colours or imports the shared Plain palette. `pnpm new:pwa` creates a new app on it |
 | `@barrelsgd/bookings-web` | Public booking flow (slot picker, booking form, manage-booking, Turnstile); hosts pass server actions in as props |
 | `@barrelsgd/email-templates` | Shared React Email templates |
 | `@barrelsgd/cms-migrations` | Runtime dependencies for CMS migrations |

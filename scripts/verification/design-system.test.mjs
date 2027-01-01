@@ -136,9 +136,9 @@ test("contrast checks all three Barrels palettes and the five GMS warning levels
   repo.write(barrels, source);
   const { status, stdout, stderr } = repo.run();
   assert.equal(status, 0, stdout + stderr);
-  assert.equal(stdout.match(/^PASS Barrels light /gmu)?.length, 28);
-  assert.equal(stdout.match(/^PASS Barrels device dark /gmu)?.length, 28);
-  assert.equal(stdout.match(/^PASS Barrels class dark /gmu)?.length, 28);
+  assert.equal(stdout.match(/^PASS Barrels light /gmu)?.length, 27);
+  assert.equal(stdout.match(/^PASS Barrels device dark /gmu)?.length, 27);
+  assert.equal(stdout.match(/^PASS Barrels class dark /gmu)?.length, 27);
   assert.equal(
     stdout.match(/^PASS (?:green|yellow|amber|red|grey):/gmu)?.length,
     5

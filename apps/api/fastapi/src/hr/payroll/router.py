@@ -45,6 +45,7 @@ from .schemas import (
     PayPeriodReturn,
     PayPeriodReview,
     PayPeriodsPublic,
+    PayPeriodSubmission,
     PayrollDepartmentSettingPublic,
     PayrollDepartmentSettingsPublic,
     PayrollDepartmentSettingUpdate,
@@ -360,14 +361,23 @@ async def compute_period(
     response_model=PayPeriodDetail,
     status_code=status.HTTP_200_OK,
     summary="Submit a pay period for approval",
-    description="Recomputes, freezes the lines and starts the PAYROLL_RUN approval. The preparer can never approve it.",
+    description="Recomputes, checks statutory coverage for priced pay and any warning acknowledgement, freezes the lines and starts the PAYROLL_RUN approval.",
     operation_id="hrSubmitPayPeriod",
     responses=ERRORS,
 )
 async def submit_period(
-    *, session: SessionDep, current_user: CurrentUser, period_id: uuid.UUID
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    period_id: uuid.UUID,
+    payload: PayPeriodSubmission = PayPeriodSubmission(),
 ) -> PayPeriodDetail:
-    await service.submit(session, current_user, period_id)
+    await service.submit(
+        session,
+        current_user,
+        period_id,
+        warning_version=payload.warning_version,
+    )
     return await _detail(session, current_user, period_id)
 
 
@@ -376,7 +386,7 @@ async def submit_period(
     response_model=PayPeriodDetail,
     status_code=status.HTTP_200_OK,
     summary="Approve a pay period",
-    description="Needs organisation-wide hr.payroll.approve, a session verified with two-step verification, and the approval stage; never someone who submitted the period, added lines to it, has their own pay in it, or changed a pay profile or shift-worker default it relies on. The final approval locks the period.",
+    description="Approves the named submission. Needs organisation-wide hr.payroll.approve and two-step verification. Anyone who prepared or has a conflict with the period cannot approve it. The final approval locks the period.",
     operation_id="hrApprovePayPeriod",
     responses=ERRORS,
 )
@@ -389,7 +399,12 @@ async def approve_period(
     payload: PayPeriodReview,
 ) -> PayPeriodDetail:
     await service.approve(
-        session, current_user, period_id, comments=payload.comments, token=token
+        session,
+        current_user,
+        period_id,
+        comments=payload.comments,
+        token=token,
+        workflow_instance_id=payload.workflow_instance_id,
     )
     return await _detail(session, current_user, period_id)
 
@@ -399,7 +414,7 @@ async def approve_period(
     response_model=PayPeriodDetail,
     status_code=status.HTTP_200_OK,
     summary="Return a pay period to the preparer",
-    description="Needs organisation-wide hr.payroll.approve and a reason; never someone who submitted the period, added lines to it, has their own pay in it, or changed a pay profile or shift-worker default it relies on. The period reopens for changes.",
+    description="Returns the named submission with a reason. Needs organisation-wide hr.payroll.approve. Anyone who prepared or has a conflict with the period cannot return it. The period reopens for changes.",
     operation_id="hrReturnPayPeriod",
     responses=ERRORS,
 )
@@ -411,7 +426,11 @@ async def return_period(
     payload: PayPeriodReturn,
 ) -> PayPeriodDetail:
     await service.return_for_changes(
-        session, current_user, period_id, comments=payload.comments
+        session,
+        current_user,
+        period_id,
+        comments=payload.comments,
+        workflow_instance_id=payload.workflow_instance_id,
     )
     return await _detail(session, current_user, period_id)
 

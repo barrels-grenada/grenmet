@@ -124,10 +124,9 @@ async def test_change_history_masks_the_reason_for_prepare_only_staff(
 
 
 @pytest.mark.usefixtures("totp_keys")
-async def test_hourly_rule_counts_only_the_reason_in_the_request(
+async def test_hourly_profile_requires_a_reason_for_a_different_monthly_calendar(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
-    """N1: a stored reason never satisfies the Employment Act rule for a change."""
     ops, _, accounts = await departments(db_async)
     employee = await employee_in(db_async, ops)
     admin = await headers_for(
@@ -150,8 +149,6 @@ async def test_hourly_rule_counts_only_the_reason_in_the_request(
     assert refused.status_code == 409, refused.text
     assert "fortnightly" in refused.json()["detail"]
 
-    # A reason stored by someone who can see it: still refused for the preparer,
-    # who supplies none of their own, and the stored reason is untouched.
     stored = await async_client.put(
         f"{API}/profiles/{employee.id}",
         headers=admin,
@@ -162,12 +159,25 @@ async def test_hourly_rule_counts_only_the_reason_in_the_request(
         },
     )
     assert stored.status_code == 200, stored.text
-    refused_again = await async_client.put(
+    other = await async_client.post(
+        f"{API}/calendars",
+        headers=admin,
+        json={
+            "organisation_id": "gaa",
+            "name": "Other monthly calendar",
+            "approval_department_id": accounts.id,
+            "frequency": "MONTHLY",
+            "is_default": False,
+        },
+    )
+    assert other.status_code == 201, other.text
+    refused_move = await async_client.put(
         f"{API}/profiles/{employee.id}",
         headers=preparer,
-        json={"organisation_id": "gaa", "calendar_id": calendar_id},
+        json={"organisation_id": "gaa", "calendar_id": other.json()["id"]},
     )
-    assert refused_again.status_code == 409, refused_again.text
+    assert refused_move.status_code == 409, refused_move.text
+    assert "fortnightly" in refused_move.json()["detail"]
     listed = await async_client.get(
         f"{API}/profiles?organisation_id=gaa", headers=admin
     )

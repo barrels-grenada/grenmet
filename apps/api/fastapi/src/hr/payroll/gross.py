@@ -15,11 +15,12 @@ import uuid
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from sqlalchemy import ColumnElement, func, or_, select, update
+from sqlalchemy import ColumnElement, and_, exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from src.auth.models import User
 from src.exceptions import AppException, NotFoundError
@@ -27,6 +28,7 @@ from src.hr.models import EmploymentRecord
 
 from . import access, pricing
 from .models import (
+    LOCKED_STATUSES,
     EmployeeBasicPay,
     EmployeePayProfile,
     PayBasis,
@@ -61,6 +63,7 @@ class BasicRow:
     pay_item_id: uuid.UUID
     quantity: Decimal
     work_date: date
+    salary_days: list[date]
 
 
 def _basic(row: EmployeeBasicPay) -> pricing.BasicPayFacts:
@@ -92,6 +95,101 @@ def _overlaps(start: date, end: date) -> ColumnElement[bool]:
         EmployeeBasicPay.effective_to.is_(None),
         EmployeeBasicPay.effective_to >= start,
     )
+
+
+def days_between(first: date, last: date) -> list[date]:
+    return [first + timedelta(days=n) for n in range((last - first).days + 1)]
+
+
+def salary_line_days(line: PayLine, period: PayPeriod, frequency: str) -> list[date]:
+    if line.salary_days is not None:
+        return line.salary_days
+    if line.work_date is None:
+        return []
+    # Older lines covered consecutive days and stored the fraction to two places.
+    daily = pricing.salary_fraction(1, period.start_date, frequency)
+    count = int((line.quantity / daily).to_integral_value(rounding=ROUND_HALF_UP))
+    length = min(count, (period.end_date - line.work_date).days + 1)
+    return days_between(line.work_date, line.work_date + timedelta(days=length - 1))
+
+
+async def salary_coverage(
+    session: AsyncSession,
+    organisation_id: str,
+    users: set[uuid.UUID],
+    period_id: uuid.UUID | None = None,
+) -> dict[uuid.UUID, set[date]]:
+    covered: dict[uuid.UUID, set[date]] = defaultdict(set)
+    if not users:
+        return covered
+    rows = await session.execute(
+        select(PayLine, PayPeriod, PayCalendar.frequency)
+        .join(PayPeriod, PayPeriod.id == PayLine.period_id)
+        .join(PayCalendar, PayCalendar.id == PayPeriod.calendar_id)
+        .where(
+            PayPeriod.organisation_id == organisation_id,
+            PayLine.user_id.in_(users),
+            PayLine.source_type == BASIC_SOURCE,
+            PayLine.amount_minor.is_not(None),
+            or_(PayPeriod.status.in_(LOCKED_STATUSES), PayPeriod.id == period_id),
+        )
+    )
+    for line, period, frequency in rows:
+        covered[line.user_id].update(salary_line_days(line, period, frequency))
+    return covered
+
+
+def _would_pay_salary_again() -> ColumnElement[bool]:
+    """A reversal without an amount whose replacement has one.
+
+    The salary already paid those hours and the person is hourly now, so the
+    replacement would pay them again.
+    """
+    other = aliased(PayLine)
+    return and_(
+        PayLine.line_kind == PayLineKind.REVERSAL.value,
+        exists().where(
+            other.period_id == PayLine.period_id,
+            other.user_id == PayLine.user_id,
+            other.pay_item_id == PayLine.pay_item_id,
+            other.source_id == PayLine.source_id,
+            other.line_kind == PayLineKind.REPLACEMENT.value,
+            other.amount_minor.is_not(None),
+        ),
+    )
+
+
+async def unpriced_lines(session: AsyncSession, period: PayPeriod) -> set[uuid.UUID]:
+    rows = (
+        await session.execute(
+            select(
+                PayLine.id,
+                PayLine.user_id,
+                PayLine.work_date,
+                PayItem.method,
+                _would_pay_salary_again(),
+            )
+            .join(PayItem, PayItem.id == PayLine.pay_item_id)
+            .where(PayLine.period_id == period.id, PayLine.amount_minor.is_(None))
+        )
+    ).all()
+    covered = await salary_coverage(
+        session,
+        period.organisation_id,
+        {
+            user_id
+            for _, user_id, _, method, _ in rows
+            if method == PayItemMethod.ATTENDANCE_BASE
+        },
+        period.id,
+    )
+    return {
+        line_id
+        for line_id, user_id, day, method, again in rows
+        if again
+        or method != PayItemMethod.ATTENDANCE_BASE
+        or day not in covered[user_id]
+    }
 
 
 async def basic_salary_rows(
@@ -134,12 +232,20 @@ async def basic_salary_rows(
             )
         )
     ).all()
+    covered = await salary_coverage(
+        session, period.organisation_id, {basic.user_id for basic, _ in rows}
+    )
     result = []
     for basic, department_id in rows:
-        fraction = pricing.period_fraction(
-            _basic(basic), period.start_date, period.end_date, calendar.frequency
-        )
-        if fraction <= 0:
+        days = [
+            day
+            for day in days_between(
+                max(period.start_date, basic.effective_from),
+                min(period.end_date, basic.effective_to or period.end_date),
+            )
+            if day not in covered[basic.user_id]
+        ]
+        if not days:
             continue
         result.append(
             BasicRow(
@@ -147,8 +253,11 @@ async def basic_salary_rows(
                 user_id=basic.user_id,
                 department_id=department_id,
                 pay_item_id=item_id,
-                quantity=fraction.quantize(QUANTITY_PLACES),
-                work_date=max(period.start_date, basic.effective_from),
+                quantity=pricing.salary_fraction(
+                    len(days), period.start_date, calendar.frequency
+                ).quantize(QUANTITY_PLACES),
+                work_date=days[0],
+                salary_days=days,
             )
         )
     return result
@@ -225,10 +334,9 @@ async def price_period(session: AsyncSession, period: PayPeriod) -> int:
                 pricing.Price(
                     pricing.basic_salary_minor(
                         _basic(own_basic),
-                        pricing.period_fraction(
-                            _basic(own_basic),
+                        pricing.salary_fraction(
+                            len(salary_line_days(line, period, frequency)),
                             period.start_date,
-                            period.end_date,
                             frequency,
                         ),
                     )
@@ -285,7 +393,10 @@ async def _recorded_amounts(
                 func.sum(PayLine.amount_minor),
                 func.count(PayLine.id) - func.count(PayLine.amount_minor),
             )
+            .join(PayPeriod, PayPeriod.id == PayLine.period_id)
             .where(
+                PayPeriod.organisation_id == period.organisation_id,
+                PayPeriod.status.in_(LOCKED_STATUSES),
                 PayLine.period_id != period.id,
                 PayLine.source_id.in_({key[0] for key in keys}),
             )
@@ -333,6 +444,7 @@ async def list_amounts(
             )
         ).all()
     ]
+    missing = await unpriced_lines(session, period)
     employees: dict[uuid.UUID, dict[str, Any]] = {}
     for row in rows:
         entry = employees.setdefault(
@@ -345,9 +457,9 @@ async def list_amounts(
                 "unpriced_line_count": 0,
             },
         )
-        if row["amount_minor"] is None:
+        if row["id"] in missing:
             entry["unpriced_line_count"] = int(entry["unpriced_line_count"]) + 1
-        else:
+        if row["amount_minor"] is not None:
             entry["gross_minor"] = int(entry["gross_minor"]) + row["amount_minor"]
     logger.info(
         "Payroll amounts read",
@@ -409,6 +521,7 @@ async def create_rate(
     )
     await access.require_mfa(session, actor, token)
     await access.require_step_up(session, actor, token)
+    await access.lock_organisation(session, item.organisation_id)
     if payload.rate_kind == RateKind.HOURLY_MULTIPLIER and payload.multiplier is None:
         raise AppException("A multiplier rate needs a multiplier", 400)
     if payload.rate_kind == RateKind.FIXED_AMOUNT and payload.amount_minor is None:
@@ -506,6 +619,7 @@ async def create_basic_pay(
     )
     await access.require_mfa(session, actor, token)
     await access.require_step_up(session, actor, token)
+    await access.lock_organisation(session, payload.organisation_id)
     if actor.id == payload.user_id:
         raise AppException("You cannot set your own basic pay", 403)
     employment = await session.scalar(

@@ -45,20 +45,20 @@ tone with a coloured rule; errors are never colour-only.
 and 800. Headings are 800 with tight tracking (`--barrels-tracking-heading`).
 Sizes and line heights are the shared UI scale.
 
-**Logo.** Mark A, "Bands": three stacked rounded bars in a 48 by 48 box, the
-outer two ink and the wider middle one blue. On dark the outer bars are white
-and the middle `#4d94ff`; on a blue tile all three are white. The lockup is the
-mark, then the word "Barrels" in Manrope 800 at about -0.045em tracking. Files
-are in `apps/web/barrels/brand/` (`mark`, `mark-dark`, `mark-white`, `lockup`,
-`lockup-dark`, `app-icon`), with `favicon.svg`, `favicon.ico` and
-`apple-touch-icon.png` at the site root. The site header draws the mark inline
-so it follows the theme. The app icon is a full-bleed blue square with the
-white mark inside the maskable safe zone. **Open:** the mark still needs a
-careful final redraw and a check that no similar mark is in use in Grenada or
-the region; treat the current files as working drafts until then.
+**Logo.** The upright cask (owner decision, 1 January 2027) has three shapes
+in a 48 by 48 box: coral `#ff8577`, yellow `#ffd02e` and green `#5fd68a` in both
+themes. The shared paths and colours live in `packages/ui/src/lib/shared-header.ts`.
+The header and footer draw the mark inline beside the name, using one colour
+in forced colours and print. The outlined Manrope lockup has a 179 by 48 viewBox,
+with the word height 0.83 of the mark and a gap of 0.25 of its height.
+Published files are in `apps/web/barrels/brand/` (`mark`, `mark-dark`,
+`mark-white`, `lockup`, `lockup-dark`, `app-icon`). The SVG and ICO favicons
+use the bare cask. The touch icon uses the app icon, a full-bleed near-black
+square with the cask inside the maskable safe zone. **Open:** nobody has yet
+checked for a similar mark in Grenada or the region.
 
-**Home page (owner decisions, 27 and 30 Dec 2026).** The bars of the mark open as
-four bands, and the apps that are not open yet are circles you can push. It
+**Home page (owner decisions, 27 and 30 Dec 2026).** Apps are grouped into four
+bands, and the apps that are not open yet are circles you can push. This
 replaces the store layout of #2701 (featured strip, shelves, listing by category
 and store nav), and with it the rule that an empty category still shows. In
 order:
@@ -89,7 +89,7 @@ order:
   wrap as the row grows. Filled controls have an inset outline in their own
   text colour. Controls on neutral surfaces have an offset blue ring.
   Closed bands are narrower
-  than the open one, as in the mark. Each size has its own layout: on a phone the
+  than the open one. Each size has its own layout: on a phone the
   picture tile is on top with two tiles a row below it; on an upright tablet it
   stands beside two columns of tiles, as tall as all of them; from 64 rem
   (a tablet on its side, and desktop) beside two wider ones. A last

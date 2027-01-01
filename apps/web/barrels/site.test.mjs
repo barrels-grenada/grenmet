@@ -861,7 +861,7 @@ const TOGGLE_LINK =
 const NOTIFY_FAILURES = [
   [0, "We could not reach the server. Check your connection and try again."],
   [400, "Verification failed. Please try again."],
-  [404, "This app is not taking sign-ups right now."],
+  [404, "This app is not taking sign-ups right now. Check back later."],
   [422, "Enter a valid email address and try again."],
   [429, "Too many attempts from this connection. Wait a minute and try again."],
   [500, "We could not send this right now. Please try again later."],
@@ -907,7 +907,9 @@ test("each coming-soon app has a Notify me form with a labelled email field and 
       `${id} error line`
     );
     assert.ok(
-      form.includes(`aria-describedby="notify-${id}-note"`),
+      field.includes(
+        `aria-describedby="notify-${id}-note notify-${id}-email-error notify-${id}-status"`
+      ),
       `${id} described`
     );
     assert.ok(form.includes(`id="notify-${id}-note"`), `${id} described note`);
@@ -1706,7 +1708,11 @@ test("the shared source defines every legacy name as an alias to a role", () => 
   ].map(([, name]) => name);
 
   assert.equal(aliases.length, 34);
-  assert.deepEqual(aliases.map(([, , role]) => role).sort(), roles.sort());
+  const signupRoles = ["barrels-color-signup", "barrels-color-on-signup"];
+  assert.deepEqual(
+    [...aliases.map(([, , role]) => role), ...signupRoles].sort(),
+    roles.sort()
+  );
   for (const [, alias] of aliases) {
     assert.equal(source.split(`--${alias}:`).length, 2, alias);
   }
@@ -3131,13 +3137,16 @@ test("the Weather tile shows the GMS forecast, attributed and linked", () => {
 // `back` holds the answers after the visitor comes back with the Back button,
 // and `late` what the slow first read answers after that.
 let forecastRuns = 0;
-const forecastPage = async ({ back, late, steps, ...first }) => {
+const forecastPage = async ({ back, late, retry, steps, ...first }) => {
   let answers = first;
   const waiting = [];
+  const feedReads = [];
   const listeners = {};
   const intervals = new Map();
   let visible = true;
   let reads = 0;
+  let activeElement;
+  let timerStarts = 0;
   const part = () => ({
     hidden: true,
     dataset: {},
@@ -3161,11 +3170,15 @@ const forecastPage = async ({ back, late, steps, ...first }) => {
       this.children.push(...children);
     },
     replaceChildren(...children) {
+      this.text = undefined;
       this.writes += 1;
       this.children = children;
     },
     setAttribute(name, value) {
       this[name] = value;
+    },
+    removeAttribute(name) {
+      delete this[name];
     },
   });
   const tileParts = {
@@ -3184,11 +3197,21 @@ const forecastPage = async ({ back, late, steps, ...first }) => {
   };
   const tile = {
     dataset: { forecast: "" },
+    focus() {
+      activeElement = tile;
+      listeners.blur?.();
+    },
     querySelector: (name) => tileParts[name],
   };
   const page = {
     get "[data-forecast]"() {
       return "forecast" in tile.dataset ? tile : null;
+    },
+    "[data-forecast-retry]": {
+      ...part(),
+      addEventListener: (name, callback) => {
+        listeners[name] = callback;
+      },
     },
     "[data-forecast-alerts-card]": card,
     "[data-forecast-alerts-announcement]": part(),
@@ -3196,6 +3219,9 @@ const forecastPage = async ({ back, late, steps, ...first }) => {
   const stand = {
     document: {
       querySelector: (name) => page[name],
+      get activeElement() {
+        return activeElement;
+      },
       get visibilityState() {
         return visible ? "visible" : "hidden";
       },
@@ -3210,6 +3236,7 @@ const forecastPage = async ({ back, late, steps, ...first }) => {
       listeners[name] = listener;
     },
     setInterval: (callback, delay) => {
+      timerStarts += 1;
       intervals.set(callback, delay);
       return callback;
     },
@@ -3224,6 +3251,7 @@ const forecastPage = async ({ back, late, steps, ...first }) => {
       const feed = String(url).includes("latest-active")
         ? "alerts"
         : "forecast";
+      feedReads.push(feed);
       if (feed === "alerts") reads += 1;
       const answer = (body) =>
         body
@@ -3266,6 +3294,12 @@ const forecastPage = async ({ back, late, steps, ...first }) => {
     };
     await settled();
     listeners.pageshow?.({ persisted: false });
+    if (retry) {
+      answers = retry;
+      listeners.click?.();
+      listeners.click?.();
+      await settled();
+    }
     if (back) {
       answers = back;
       listeners.pagehide?.({ persisted: true });
@@ -3278,6 +3312,11 @@ const forecastPage = async ({ back, late, steps, ...first }) => {
       if (step.event === "visible") visibility(true);
       if (step.event === "pagehide") listeners.pagehide?.({ persisted: true });
       if (step.event === "pageshow") listeners.pageshow?.({ persisted: true });
+      if (step.event === "focus") activeElement = page["[data-forecast-retry]"];
+      if (step.event === "blur") tile.focus();
+      if (step.event === "click") listeners.click();
+      if (step.event === "arrive")
+        for (const arrive of waiting.splice(0)) arrive();
       if (step.event === "tick") for (const tick of intervals.keys()) tick();
       await settled();
       snapshots.push(snapshot());
@@ -3306,6 +3345,12 @@ const forecastPage = async ({ back, late, steps, ...first }) => {
       note: cardParts["[data-forecast-alerts-note]"].textContent,
       announcement: page["[data-forecast-alerts-announcement]"].textContent,
       reads,
+      feedReads: [...feedReads],
+      retryHidden: page["[data-forecast-retry]"].hidden,
+      retryBusy: page["[data-forecast-retry]"]["aria-disabled"] === "true",
+      retryFocused: activeElement === page["[data-forecast-retry]"],
+      tileFocused: activeElement === tile,
+      timerStarts,
       interval: [...intervals.values()],
       announcementWrites: page["[data-forecast-alerts-announcement]"].writes,
       renderedList: cardParts["[data-forecast-alerts]"].children
@@ -3561,4 +3606,197 @@ test("partial and failed rereads keep prior alerts and the last good check time"
   assert.match(calm.status, NO_WARNINGS);
   assert.match(lostCalm.title, NOT_CHECKED);
   assert.equal(lostCalm.status, "Weather warnings could not be checked.");
+});
+
+test("collapsed homepage rows wrap app names and preserve generous native summaries", () => {
+  const css = read("home.css");
+  const summary = declarationsFor(css, ".band > summary");
+  const names = declarationsFor(css, ".band h2 small");
+  assert.ok(
+    summary.some(
+      ({ prop, value }) => prop === "min-height" && value === "5.5rem"
+    )
+  );
+  assert.ok(
+    declarationsFor(css, ".band h2").some(
+      ({ prop, value }) => prop === "overflow-wrap" && value === "anywhere"
+    )
+  );
+  assert.ok(
+    !names.some(
+      ({ prop }) => prop === "white-space" || prop === "text-overflow"
+    )
+  );
+});
+
+test("empty search uses literal terms, a reset control, and a single live message", () => {
+  const html = read("index.html");
+  const store = read("store.mjs");
+  assert.ok(!html.includes('aria-describedby="store-search-status"'));
+  assert.ok(store.includes(`No apps match "\${query}".`));
+  assert.ok(store.includes("See all apps"));
+  assert.ok(store.includes('input.value = ""'));
+  assert.ok(store.includes("input.focus()"));
+});
+
+test("weather retry sits outside the official source link and reads both failed feeds once", async () => {
+  const html = read("index.html");
+  const [weather] = tilesIn(html);
+  assert.ok(!weather.tile.split("</a>")[0].includes("data-forecast-retry"));
+  assert.ok(html.includes("data-forecast-retry"));
+  const page = await forecastPage({
+    forecast: null,
+    alerts: null,
+    retry: {
+      forecast: FORECAST_BODY,
+      alerts: {
+        data: [
+          {
+            status: "Actual",
+            msg_type: "Alert",
+            info: [{ headline: "Storm after retry" }],
+          },
+        ],
+      },
+    },
+  });
+  assert.deepEqual(page.feedReads, [
+    "forecast",
+    "alerts",
+    "forecast",
+    "alerts",
+  ]);
+  assert.deepEqual(page.headlines, ["Storm after retry"]);
+  assert.ok(!page.unavailable);
+  assert.ok(page.retryHidden);
+});
+
+test("sign-up email fields describe their inline error and delivery result", () => {
+  const html = read("index.html");
+  assert.ok(
+    html.includes('aria-describedby="newsletter-email-error newsletter-status"')
+  );
+  for (const id of SOON_APPS.map(({ id }) => id)) {
+    assert.ok(html.includes(`notify-${id}-email-error notify-${id}-status`));
+  }
+  assert.ok(read("forms.mjs").includes("Your sign-up was not sent."));
+});
+
+test("homepage fills have inset focus and the send buttons use green roles", () => {
+  const css = read("home.css");
+  const foot = declarationsFor(css, ".band-foot a:focus-visible");
+  assert.ok(
+    foot.some(
+      ({ prop, value }) =>
+        prop === "outline" && value.includes("var(--barrels-print)")
+    )
+  );
+  assert.ok(
+    foot.some(
+      ({ prop, value }) => prop === "outline-offset" && value.startsWith("-")
+    )
+  );
+  const cssTokens = read("tokens.css");
+  const light = hexTokens(cssTokens.match(LANE_BLOCK)?.[1] ?? "");
+  const dark = {
+    ...light,
+    ...hexTokens(cssTokens.match(DARK_BLOCK)?.[1] ?? ""),
+  };
+  for (const tokens of [light, dark]) {
+    assert.equal(tokens["barrels-color-signup"], "#5fd68a");
+    assert.equal(tokens["barrels-color-on-signup"], "#06230f");
+    assert.ok(
+      contrast(
+        tokens["barrels-color-signup"],
+        tokens["barrels-color-on-signup"]
+      ) >= 4.5
+    );
+  }
+});
+
+test("manual warning retries keep the last warning and announce each result once", async () => {
+  const first = warningAnswer(liveAlert("Surf", "Moderate"));
+  const failure = { ...first, alerts: null };
+  const {
+    snapshots: [failed, , busy, repeatPress, failedRetry, recovered],
+  } = await forecastPage({
+    ...first,
+    late: failure,
+    steps: [
+      { event: "tick", answers: failure },
+      { event: "focus" },
+      { event: "click", answers: { ...first, alerts: "slow" } },
+      { event: "click" },
+      { event: "arrive" },
+      { event: "click", answers: first },
+    ],
+  });
+  assert.ok(busy.retryBusy);
+  assert.ok(busy.retryFocused);
+  assert.equal(busy.timerStarts, failed.timerStarts + 1);
+  assert.deepEqual(busy.interval, [300_000]);
+  assert.deepEqual(busy.feedReads, [...failed.feedReads, "alerts"]);
+  assert.deepEqual(repeatPress.feedReads, busy.feedReads);
+  assert.deepEqual(busy.headlines, ["Surf"]);
+  assert.equal(busy.announcementWrites, failed.announcementWrites);
+  assert.deepEqual(failedRetry.headlines, busy.headlines);
+  assert.equal(failedRetry.listWrites, failed.listWrites);
+  assert.equal(failedRetry.status, "Weather warnings could not be checked.");
+  assert.match(failedRetry.note, NEWEST_FAILED);
+  assert.ok(!failedRetry.title.includes("in force"));
+  assert.ok(!failedRetry.retryHidden);
+  assert.ok(!failedRetry.retryBusy);
+  assert.equal(failedRetry.announcementWrites, failed.announcementWrites + 1);
+  assert.ok(recovered.retryHidden);
+  assert.ok(recovered.tileFocused);
+  assert.equal(
+    recovered.announcementWrites,
+    failedRetry.announcementWrites + 1
+  );
+});
+
+test("automatic warning checks leave the retry unbusy and preserve its focus", async () => {
+  const quiet = warningAnswer();
+  const failure = { ...quiet, alerts: null };
+  const {
+    snapshots: [manual, , running, pressed, unchanged, recovered, blurred],
+  } = await forecastPage({
+    ...failure,
+    late: failure,
+    steps: [
+      { event: "click" },
+      { event: "focus" },
+      { event: "tick", answers: { ...quiet, alerts: "slow" } },
+      { event: "click" },
+      { event: "arrive" },
+      { event: "tick", answers: quiet },
+      { event: "blur" },
+    ],
+  });
+  assert.ok(!running.retryBusy);
+  assert.ok(running.retryFocused);
+  assert.deepEqual(pressed.feedReads, running.feedReads);
+  assert.equal(pressed.timerStarts, running.timerStarts + 1);
+  assert.equal(unchanged.announcementWrites, manual.announcementWrites);
+  assert.ok(unchanged.retryFocused);
+  assert.ok(!unchanged.retryBusy);
+  assert.equal(recovered.announcementWrites, unchanged.announcementWrites + 1);
+  assert.ok(recovered.retryFocused);
+  assert.ok(!recovered.retryHidden);
+  assert.ok(blurred.retryHidden);
+});
+
+test("a retry of the forecast alone announces recovery without rereading alerts", async () => {
+  const first = warningAnswer(liveAlert("Surf", "Moderate"));
+  const {
+    snapshots: [recovered, unchanged],
+  } = await forecastPage({
+    ...first,
+    forecast: null,
+    steps: [{ event: "click", answers: first }, { event: "tick" }],
+  });
+  assert.deepEqual(recovered.feedReads, ["forecast", "alerts", "forecast"]);
+  assert.equal(recovered.announcement, "Forecast updated.");
+  assert.deepEqual(recovered.headlines, ["Surf"]);
+  assert.equal(unchanged.announcementWrites, recovered.announcementWrites);
 });

@@ -17,6 +17,8 @@
   --barrels-color-focus: #0a66ff;
   --barrels-color-positive: #00843d;
   --barrels-color-negative: #cc0033;
+  --barrels-color-signup: #5fd68a;
+  --barrels-color-on-signup: #06230f;
   /* Homepage body colours (Shop-style family, ADR-0087; chosen by the owner
      27 Dec 2026). The same in both themes: each fill has its own text colour. */
   --barrels-color-sun: #ffd02e;

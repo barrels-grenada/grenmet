@@ -148,6 +148,7 @@ function setHidden(element, hidden) {
 
 let shownAlerts = [];
 let lastChecked = "";
+let alertAnnouncement = "";
 
 function renderAlerts(card, status, result, now) {
   const previous = shownAlerts;
@@ -175,9 +176,6 @@ function renderAlerts(card, status, result, now) {
   const title = card.querySelector("[data-forecast-alerts-title]");
   const note = card.querySelector("[data-forecast-alerts-note]");
   const list = card.querySelector("[data-forecast-alerts]");
-  const announcement = document.querySelector(
-    "[data-forecast-alerts-announcement]"
-  );
   let heading = alertsHeading(shownAlerts.flatMap(({ parts }) => parts));
   if (!complete) {
     heading = hasAlerts
@@ -205,21 +203,18 @@ function renderAlerts(card, status, result, now) {
   if (hasAlerts) tileLine = "See the warnings above.";
   if (!complete) tileLine = ALERTS_UNKNOWN_TEXT;
   setText(status, tileLine);
-  setText(
-    announcement,
-    quiet
-      ? NO_ALERTS_TEXT
-      : [
-          `${heading}.`,
-          message,
-          ...shownAlerts.flatMap(({ parts, hasOtherParts }) => [
-            ...parts.map(spokenPart),
-            hasOtherParts && OTHER_PARTS_TEXT,
-          ]),
-        ]
-          .filter(Boolean)
-          .join(" ")
-  );
+  return quiet
+    ? NO_ALERTS_TEXT
+    : [
+        `${heading}.`,
+        message,
+        ...shownAlerts.flatMap(({ parts, hasOtherParts }) => [
+          ...parts.map(spokenPart),
+          hasOtherParts && OTHER_PARTS_TEXT,
+        ]),
+      ]
+        .filter(Boolean)
+        .join(" ");
 }
 
 async function readSiteTime() {
@@ -237,22 +232,66 @@ async function readSiteTime() {
   }
 }
 
-async function load(canRender) {
+const retry = document.querySelector("[data-forecast-retry]");
+let forecastFailed = false;
+let alertsFailed = false;
+
+const hasFailure = () => forecastFailed || alertsFailed;
+
+async function load(canRender, retrying) {
   const tile = document.querySelector("[data-forecast]");
   const card = document.querySelector("[data-forecast-alerts-card]");
   if (!(tile && card)) return;
   const status = tile.querySelector("[data-forecast-alerts-status]");
+  const announcement = document.querySelector(
+    "[data-forecast-alerts-announcement]"
+  );
+  const readForecast = !retrying || forecastFailed;
+  const readAlerts = !retrying || alertsFailed;
+  let alertsMessage = "";
   // Each shows as soon as it is read: a warning never waits for the forecast.
   await Promise.all([
-    getJson(forecastRoute(API_ORIGIN)).then((body) => {
-      if (canRender()) renderForecast(tile, parseForecast(body));
-    }),
-    getJson(alertsRoute(API_ORIGIN)).then(async (body) => {
-      if (!canRender()) return;
-      const now = Array.isArray(body?.data) ? await readSiteTime() : Number.NaN;
-      if (canRender()) renderAlerts(card, status, parseAlerts(body, now), now);
-    }),
+    readForecast &&
+      getJson(forecastRoute(API_ORIGIN)).then((body) => {
+        if (!canRender()) return;
+        const forecast = parseForecast(body);
+        forecastFailed = !forecast;
+        renderForecast(tile, forecast);
+      }),
+    readAlerts &&
+      getJson(alertsRoute(API_ORIGIN)).then(async (body) => {
+        if (!canRender()) return;
+        const now = Array.isArray(body?.data)
+          ? await readSiteTime()
+          : Number.NaN;
+        if (!canRender()) return;
+        const result = parseAlerts(body, now);
+        alertsFailed = !result || result.incomplete;
+        alertsMessage = renderAlerts(card, status, result, now);
+        if (!retrying && alertsMessage !== alertAnnouncement) {
+          setText(announcement, alertsMessage);
+          alertAnnouncement = alertsMessage;
+        }
+      }),
   ]);
+  if (!canRender()) return;
+  if (retry) {
+    if (retrying && !hasFailure() && document.activeElement === retry)
+      tile.focus();
+    // Let keyboard focus leave naturally if the background check recovered.
+    setHidden(retry, !hasFailure() && document.activeElement !== retry);
+  }
+  if (retrying) {
+    const forecastResult = forecastFailed
+      ? UNAVAILABLE_TEXT
+      : "Forecast updated.";
+    const result = [readForecast && forecastResult, readAlerts && alertsMessage]
+      .filter(Boolean)
+      .join(" ");
+    // Replace even an identical result so an explicit retry gets one response.
+    announcement.replaceChildren(result);
+    if (readAlerts) alertAnnouncement = alertsMessage;
+  }
 }
 
 // Use the CAP hub's five-minute staleness threshold for this feed.
@@ -264,19 +303,36 @@ let readOnReturn = false;
 
 const canCheck = () => !suspended && document.visibilityState === "visible";
 
-async function check() {
+async function check(retrying = false) {
   if (reading || !canCheck()) return;
   reading = true;
   readOnReturn = false;
+  if (retrying) retry.setAttribute("aria-disabled", "true");
   try {
     // If the page returns mid-read, discard that answer and check once more
     // after it settles. Leaving the page never aborts the running read.
-    await load(() => canCheck() && !readOnReturn);
+    await load(() => canCheck() && !readOnReturn, retrying);
   } finally {
+    if (retrying) retry.removeAttribute("aria-disabled");
     reading = false;
     if (readOnReturn) void check();
   }
 }
+
+function restartTimer() {
+  clearInterval(timer);
+  timer = setInterval(check, CHECK_EVERY_MS);
+}
+
+retry?.addEventListener("click", () => {
+  if (!(hasFailure() && canCheck())) return;
+  restartTimer();
+  void check(true);
+});
+
+retry?.addEventListener("blur", () => {
+  if (!hasFailure()) setHidden(retry, true);
+});
 
 function suspendChecks() {
   suspended = true;
@@ -290,7 +346,7 @@ function resumeChecks() {
   suspended = false;
   if (reading) readOnReturn = true;
   else void check();
-  timer = setInterval(check, CHECK_EVERY_MS);
+  restartTimer();
 }
 
 document.addEventListener("visibilitychange", () => {

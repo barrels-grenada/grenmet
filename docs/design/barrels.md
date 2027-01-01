@@ -16,7 +16,7 @@ colors:
 # Barrels Grenada
 
 Brand "Plain with a mark" (owner decision, 3 Dec 2026, issue #2475). A white
-ground, ink text and one blue for the main action. The homepage body is the
+ground, ink text and blue links and actions. The homepage body is the
 exception: it is colourful (see "Home page" below). Light is the default; dark follows
 the device (`prefers-color-scheme`), with no switch. Every Barrels app supports light and dark following the device, with light
 as the default look (ADR-0087).
@@ -35,7 +35,10 @@ yellow `#ffd02e`, coral `#ff8577`, sky `#a9dcff`, deep blue `#0a5cf0`, near-blac
 and circles of the home page only; every other page keeps the one blue. Mist and line have
 derived dark values. Form field borders use the stronger `--barrels-field-line`
 so the field edge meets 3:1. Use the blue for one main action per view; a
-second action is an outline button. Status messages keep ink text and carry
+second action is an outline button. The homepage's Subscribe and Notify me
+send buttons use `--barrels-color-signup` (`#5fd68a`) and
+`--barrels-color-on-signup` (`#06230f`) across both themes and interaction
+states. GMS warning levels use their own colours. Status messages keep ink text and carry
 tone with a coloured rule; errors are never colour-only.
 
 **Type.** Manrope, self-hosted as one variable file, at weights 400, 500, 600
@@ -66,6 +69,8 @@ order:
   (frosted, 84% of the ground colour), never in front of them, so the text keeps
   at least 4.5:1. Results show
   under the field while typing, from every tile and every coming-soon app.
+  When there are no matches, the message includes the search terms and
+  See all apps clears the field and returns focus to it.
 - **Weather warning status:** above the apps in a rounded, neutral ink frame
   with a link to the Alert hub. Use the site's HTTP clock to show the GMS
   `partInEffect` block first and the strongest upcoming block next in the
@@ -80,7 +85,10 @@ order:
 - **Bands:** grouped by what a visitor wants to do: "Weather and news" (yellow),
   "Everyday life" (coral), "Travel" (blue) and "For your business" (light blue).
   Staff and internal apps are never tiles. One is open at a time and the first starts open. A band is
-  a native `<details>`, so it works without scripts. Closed bands are narrower
+  a native `<details>`, so it works without scripts. Long names and titles
+  wrap as the row grows. Filled controls have an inset outline in their own
+  text colour. Controls on neutral surfaces have an offset blue ring.
+  Closed bands are narrower
   than the open one, as in the mark. Each size has its own layout: on a phone the
   picture tile is on top with two tiles a row below it; on an upright tablet it
   stands beside two columns of tiles, as tall as all of them; from 64 rem
@@ -119,12 +127,15 @@ its day named, and says when there are no active warnings
 Service is in the page without scripts, and the tile opens the GMS site, which
 has all the days. If the forecast is unavailable the tile says so. The tile
 points to the Alert hub while the check is pending or scripts are off.
-The card opens for alerts or a failed check. It checks again when the page
-returns and every five minutes while visible, matching the CAP hub's
-staleness threshold for the feed. A failed reread labels the last alerts with
-the failure and the time of the last good check when available. Only a
-complete check with no active alerts confirms the absence of active warnings
-in the Weather tile.
+The card opens for alerts or a failed check. It checks again on return and
+every five minutes while visible, with one read at a time. Try again sits
+beside the Weather link, repeats only failed feeds and restarts the five-minute
+timer. The button shows a busy state during a manual retry and announces the
+result once. If it recovers while focused, focus returns to the Weather link.
+Automatic checks announce changes to warnings and leave focus where it is.
+Incomplete or failed checks retain earlier warnings with the time of the last
+good check when available. Only a complete check with no active alerts confirms
+the absence of active warnings in the Weather tile.
 
 **Motion ([ADR-0087](../adr/0087-app-design-families-and-brand-architecture.md)).**
 Motion only answers the visitor: a band opens, a tile gives under the finger, a
@@ -163,7 +174,9 @@ Close or Escape closes it and returns focus to the link. The result line takes
 focus, is announced politely and shows the focus ring in both themes. Every 202 shows the
 same line, "Check your email to confirm. Follow the link in the email to
 finish."; 404, 422, 429 and a dropped connection each have their own sentence,
-and no message repeats the address. The form and its messages use the same
+and no message repeats the address. A failed sign-up keeps the typed address
+and ties the result to the email field. One submission can run at a time.
+The form and its messages use the same
 `--barrels-*` tokens in both themes, and the form fits a 360 px phone. Without
 JavaScript the link goes to the newsletter sign-up on the same page, and nothing
 is sent. A build with no Turnstile site key leaves the forms out entirely (the
@@ -175,7 +188,7 @@ prints a warning.
 Source: `packages/ui/src/styles/barrels.css` for tokens and `apps/web/barrels/`
 (`home.css` for the home page, `style.css` for the rest). The level chips use the
 public GMS warning colours. Mobile hides the secondary geographic label; keyboard
-focus stays visible in the focus blue. Copy is draft until the owner edits it.
+focus stays visible in either theme. Copy is draft until the owner edits it.
 
 **Phone header (#2695).** Below 36rem (576 px) the header is one row of 44 px
 targets: the lockup, the app grid and Sign in. Below 640 px the page starts 16 px

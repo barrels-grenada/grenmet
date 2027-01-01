@@ -20,7 +20,11 @@ import {
   workflowFields,
 } from "../fields/workflow";
 import { isPreviewCollection, previewHref } from "../lib/preview-link";
-import { recordPublication } from "../lib/publication-log";
+import {
+  recordPublication,
+  recordRemoval,
+  refuseDraftRestore,
+} from "../lib/publication-log";
 import type { EditorialSlug } from "../lib/reader-fields";
 import { limitReaderFields } from "../lib/reader-fields";
 import { limitReaderSort } from "../lib/reader-sort";
@@ -108,7 +112,7 @@ export function editorialCollection({
     },
     versions: { maxPerDoc: 20 },
     hooks: {
-      beforeOperation: [limitReaderSort],
+      beforeOperation: [limitReaderSort, refuseDraftRestore],
       beforeValidate: [
         stampPublication,
         buildSlug(slug, prefix, { dated, titleField }),
@@ -123,6 +127,7 @@ export function editorialCollection({
         recordPublication(slug, titleField),
         distributeForSocial(slug),
       ],
+      beforeDelete: [recordRemoval(slug, titleField)],
     },
     // Links belong with the content, before the sharing and search settings.
     fields: limitReaderFields(slug, [

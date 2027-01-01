@@ -20,9 +20,10 @@ const codeTokens =
 const namedWords = /[a-z][\w-]*/giu;
 const styleValues =
   /(?:color|bgcolor|fills?|stroke|background(?:-image)?|border(?:-(?:left|right|top|bottom))?|(?:box|text)-shadow)\s*[:=]\s*["']?([^;"'<>}\n]+)/giu;
-// An issue number such as "(#1234)", unless it stands where a style value does.
-const issueNumber = /(?<![:=]\s*["']?|\bsolid\s+)#\d{3,5}(?![\w-])/gu;
+const issueReference =
+  /\((?:ADR-\d{4}(?: decision \d+)?, )?#\d{3,5}\)|\b(?:issue|PR|Fixes|Closes)[ \t]+#\d{3,5}(?![\w-])/giu;
 const pythonComment = /^\s*#.*$/gmu;
+const templateComment = /<!--[\s\S]*?-->/gu;
 const pythonAccent = /^NAVY(?::\s*\w+)?\s*=\s*"([^"]+)"/mu;
 const testFile = /\.(?:test|spec)\.[^.]+$/u;
 const lightRoot = /:root\s*\{([^}]+)\}/u;
@@ -89,6 +90,16 @@ function sourceColours(content) {
   );
 }
 
+function fallbackColours(path, content) {
+  return colourValues(
+    path.endsWith(".py")
+      ? content.replace(pythonComment, "").replace(issueReference, "")
+      : content.replace(templateComment, (comment) =>
+          comment.replace(issueReference, "")
+        )
+  );
+}
+
 function normalize(value) {
   const lower = value.toLowerCase();
   return lower.length === 4 && lower.startsWith("#")
@@ -133,11 +144,7 @@ test("fallbacks and inline Python styles use palette values or reviewed exceptio
     const content = read(path);
     // Read Python as plain text: an apostrophe in a docstring would hide the rest
     // of the file from a search for quoted strings.
-    const colours = colourValues(
-      path.endsWith(".py")
-        ? content.replace(pythonComment, "").replace(issueNumber, "")
-        : content
-    );
+    const colours = fallbackColours(path, content);
     found.set(path, new Set(colours.map(normalize)));
     return [...new Set(colours)]
       .filter((colour) => {
@@ -203,10 +210,36 @@ test("the colour search sees every way to write a colour", () => {
   assert.deepEqual(colourValues("The reader is well read."), []);
 });
 
-test("email design names the current palette values", () => {
-  const section = read("docs/email-design.md")
-    .split("## Colour\n")[1]
-    ?.split("\n## ")[0];
+const referenceExamples =
+  "(#1234), Issue #1235, pr #1236, FIXES #1237, closes #1238, (ADR-0072 decision 2, #2541)";
+
+test("Python fallback scanning preserves numeric hex colours", () => {
+  assert.deepEqual(
+    fallbackColours(
+      "example.py",
+      `"""See ${referenceExamples}."""
+INK = "#000"
+style = "box-shadow: 1px 2px #333; background: linear-gradient(#999, #fff)"`
+    ),
+    ["#000", "#333", "#999", "#fff"]
+  );
+});
+
+test("HTML and MJML comments ignore references and still expose colours", () => {
+  for (const extension of ["html", "mjml"]) {
+    assert.deepEqual(
+      fallbackColours(
+        `example.${extension}`,
+        `<!-- See ${referenceExamples}. Old swatch: #999. -->
+<a href="#1234" style="color: #000">Example</a>`
+      ),
+      ["#999", "#1234", "#000"]
+    );
+  }
+});
+
+function checkDesignColours(doc) {
+  const section = doc.split("## Colour\n")[1]?.split("\n## ")[0];
   assert.ok(section);
   const { page, card, ink, body, muted, accentDefault, onAction } =
     emailPalette;
@@ -225,6 +258,30 @@ test("email design names the current palette values", () => {
       `docs/email-design.md does not name ${colour}`
     );
   }
+  const palette = new Set(Object.values(emailPalette).map(normalize));
+  for (const colour of named) {
+    assert.ok(
+      palette.has(normalize(colour)),
+      `docs/email-design.md lists colour outside the palette: ${colour}`
+    );
+  }
+}
+
+test("email design names the current palette values", () => {
+  checkDesignColours(read("docs/email-design.md"));
+});
+
+test("email design rejects a retired colour even when all current values are present", () => {
+  const doc = read("docs/email-design.md");
+  assert.throws(
+    () =>
+      checkDesignColours(
+        doc.replace("## Colour\n", "## Colour\n\nOld: `#123456`\n")
+      ),
+    {
+      message: "docs/email-design.md lists colour outside the palette: #123456",
+    }
+  );
 });
 
 test("email action text matches the Barrels light action text", () => {

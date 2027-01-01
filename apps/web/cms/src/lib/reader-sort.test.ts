@@ -68,7 +68,7 @@ describe("the order a signed-out request may ask for", () => {
     ReportNotes,
     Stories,
   ])("covers $slug", ({ hooks }) => {
-    expect(hooks?.beforeOperation).toEqual([limitReaderSort]);
+    expect(hooks?.beforeOperation).toContain(limitReaderSort);
   });
 });
 

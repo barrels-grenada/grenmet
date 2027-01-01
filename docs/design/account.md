@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: Barrels account
-description: A person's Barrels account in the Barrels "Plain" skin (owner decision 3 Dec 2026): white ground, near-black ink, Barrels blue for the one primary action, Manrope, the Bands logo. Shared Barrels colours mapped through account-scoped tokens.
+description: A person's Barrels account in the Barrels "Plain" skin (owner decision 3 Dec 2026): white ground, near-black ink, Barrels blue for the one primary action, Manrope, the upright Barrels cask logo. Shared Barrels colours mapped through account-scoped tokens.
 colors:
   ink: "#111111"
   muted: "#5c5c5c"
@@ -130,7 +130,7 @@ Grenada Meteorological Service brand.
   of its own. "Appearance" is a row beside "Notification preferences" in Data &
   privacy. Search and Get help are outlined buttons; then the privacy note
   and footer links. Avatar, chips and cards have reserved sizes (no layout shift).
-- **Header:** the shared header (`SharedHeader` in `@barrelsgd/ui`, ADR-0087, #3970): the Bands lockup (`BarrelsLockup`, inline SVG named "Barrels"; ink bands and wordmark in `currentColor`, the middle band in `primary`, so one drawing serves light and dark) followed by a muted "account", the shared app launcher, and the avatar
+- **Header:** the shared header (`SharedHeader` in `@barrelsgd/ui`, ADR-0087, #3970): the Barrels lockup (`BarrelsLockup`, an upright coral, yellow and green cask beside the Barrels wordmark) followed by a muted "account", the shared app launcher, and the avatar
   menu (name, email, Theme, Sign out).
 - **Sign out** ends the account session and every browser app opened here.
   "Sign out everywhere" on "Your devices" also ends sessions on other devices.

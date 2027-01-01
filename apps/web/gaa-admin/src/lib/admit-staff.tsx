@@ -81,7 +81,9 @@ export async function admitStaff(
     // Once Janitor has moved, it is in the menu of Operations. Asked only for the
     // people who have it, so nobody else waits for the answer.
     menuRights =
-      rights.janitor && (await servicesMoved()) ? NO_MENU_RIGHTS : rights;
+      rights.janitor && (await servicesMoved())
+        ? { ...rights, janitor: false, janitorProblems: false }
+        : rights;
     on = switches;
   } catch (error) {
     // An expired session (401) is normal; an unreachable auth API is not.

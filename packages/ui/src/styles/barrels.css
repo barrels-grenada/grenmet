@@ -1,7 +1,8 @@
 /* Barrels lane tokens ("Plain with a mark", owner decision 3 Dec 2026, #2475).
    The static site build appends this file to dist/tokens.css after the shared UI tokens.
-   Light is the default; dark follows the device. Spacing and the type scale
-   still come from the shared UI tokens. */
+   Light is the default. Dark follows the device without barrels-theme,
+   or applies when <html> has both barrels-theme and dark.
+   Spacing and the type scale still come from the shared UI tokens. */
 :root {
   --barrels-color-background: #ffffff;
   --barrels-color-foreground: #111111;
@@ -9,7 +10,6 @@
   --barrels-color-surface: #f5f5f5;
   --barrels-color-border: #e3e3e3;
   --barrels-color-field-border: #767676;
-  --barrels-color-mark-bar: #111111;
   --barrels-color-action: #0a66ff;
   --barrels-color-action-hover: #0a57d6;
   --barrels-color-on-action: #ffffff;
@@ -38,7 +38,6 @@
   --barrels-dark-surface: #1a1a1d;
   --barrels-dark-border: #2e2e33;
   --barrels-dark-field-border: #8a8a8a;
-  --barrels-dark-mark-bar: #ffffff;
   --barrels-dark-action: #4d94ff;
   --barrels-dark-action-hover: #77aeff;
   --barrels-dark-on-action: #0d0d0f;
@@ -67,7 +66,6 @@
   --barrels-mist: var(--barrels-color-surface);
   --barrels-line: var(--barrels-color-border);
   --barrels-field-line: var(--barrels-color-field-border);
-  --barrels-mark-bar: var(--barrels-color-mark-bar);
   --barrels-blue: var(--barrels-color-action);
   --barrels-blue-hover: var(--barrels-color-action-hover);
   --barrels-on-blue: var(--barrels-color-on-action);
@@ -104,7 +102,6 @@
     --barrels-color-surface: var(--barrels-dark-surface);
     --barrels-color-border: var(--barrels-dark-border);
     --barrels-color-field-border: var(--barrels-dark-field-border);
-    --barrels-color-mark-bar: var(--barrels-dark-mark-bar);
     --barrels-color-action: var(--barrels-dark-action);
     --barrels-color-action-hover: var(--barrels-dark-action-hover);
     --barrels-color-on-action: var(--barrels-dark-on-action);
@@ -123,7 +120,6 @@
   --barrels-color-surface: var(--barrels-dark-surface);
   --barrels-color-border: var(--barrels-dark-border);
   --barrels-color-field-border: var(--barrels-dark-field-border);
-  --barrels-color-mark-bar: var(--barrels-dark-mark-bar);
   --barrels-color-action: var(--barrels-dark-action);
   --barrels-color-action-hover: var(--barrels-dark-action-hover);
   --barrels-color-on-action: var(--barrels-dark-on-action);

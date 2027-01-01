@@ -81,7 +81,8 @@ order:
   than a minute ago. Leave out translations and point to the Alert hub for
   additional parts. An omitted future part is more serious only if it
   outranks both the warning in force and the coming warning shown. Each block
-  credits its issuer and shows readable issue, start and expiry times in
+  credits its issuer, lists its areas in the feed's own words (or says none
+  are named) and shows readable issue, start and expiry times in
   Grenada time. The start is the
   later of CAP onset and effective. Sort items by the strongest level they
   show. Upcoming All Clear shows only by itself, with its start and no
@@ -139,12 +140,13 @@ has all the days. If the forecast is unavailable the tile says so. The tile
 points to the Alert hub while the check is pending or scripts are off.
 The card opens for alerts or a failed check. One scheduler checks on return,
 after sleep, every five minutes while visible and shortly after a part starts
-or ends. Each feed gets one quick check 30 seconds after its first failure.
+or ends. Each feed gets one quick check 30 to 35 seconds after its first failure.
 A good forecast is reused for up to 30 minutes. Try again beside the Weather
 link immediately marks the warnings as pending and checks them. It also reads
-the forecast if that feed failed. The press restarts the five-minute timer,
-announces the results of the reads once and returns focus to the Weather link
-on recovery.
+the forecast if that feed failed or its last good read is at least 30 minutes
+old. A press during a read queues one check. The press restarts the five-minute
+timer, announces the warning result before any forecast result and returns focus
+to the Weather link on recovery.
 A pending, incomplete or failed warning check keeps earlier alerts with their
 last check time and hides clearance guidance. A pending check withdraws calm
 text and any clearance guidance in the live region. Only a current, complete

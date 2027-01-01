@@ -8,7 +8,7 @@ colors:
   blue: "#0a66ff"
   stop: "#b42318"
   dark-background: "#0e0e0f"
-  dark-blue: "#4d8dff"
+  dark-blue: "#4d94ff"
 ---
 
 # Janitor

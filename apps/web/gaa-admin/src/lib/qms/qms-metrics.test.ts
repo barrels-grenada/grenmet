@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ cookie: vi.fn(), fetch: vi.fn() }));
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/server-session", () => ({ readSessionCookie: mocks.cookie }));
 vi.mock("@/lib/auth-config", () => ({
   getAuthApiBaseUrl: () => "http://api.test",
@@ -55,7 +56,7 @@ it("asks the org route with the session cookie and the chosen range", async () =
     cache: "no-store",
     redirect: "manual",
   });
-  expect(result.metrics[0]?.status).toBe("met");
+  expect(result.ok && result.data.metrics[0]?.status).toBe("met");
 });
 
 it("sends no range when none is given", async () => {
@@ -68,18 +69,19 @@ it.each([
   [401, "Sign in again to view quality metrics."],
   [403, "Your account cannot view quality metrics."],
   [422, "Choose a valid range: up to 366 days, start before end."],
-  [307, "Quality metrics are unavailable. Try again later."],
-  [503, "Quality metrics are unavailable. Try again later."],
+  [307, "These figures are unavailable right now. Try again later."],
+  [503, "These figures are unavailable right now. Try again later."],
 ])("turns a %i into a plain message", async (status, message) => {
   mocks.fetch.mockResolvedValue(new Response("{}", { status }));
-  await expect(loadQmsMetrics()).rejects.toThrow(message);
+  expect(await loadQmsMetrics()).toEqual({ message, ok: false });
 });
 
 it("refuses without a session before any request", async () => {
   mocks.cookie.mockResolvedValue(null);
-  await expect(loadQmsMetrics()).rejects.toThrow(
-    "Sign in to view quality metrics."
-  );
+  expect(await loadQmsMetrics()).toEqual({
+    message: "Sign in to view quality metrics.",
+    ok: false,
+  });
   expect(mocks.fetch).not.toHaveBeenCalled();
 });
 

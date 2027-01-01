@@ -16,7 +16,14 @@ import {
   isSignalStaff,
   SIGNAL_PUBLISH_KEY,
 } from "../lib/permissions";
+import {
+  recordPublication,
+  recordRemoval,
+  refuseDraftRestore,
+} from "../lib/publication-log";
 import { PUBLISHED } from "../lib/publication-status";
+import { publishedWhere } from "../lib/publication-window";
+import { isFeedRead } from "../lib/reader-fields";
 import { limitCmsReaderSort } from "../lib/reader-sort";
 import { signalTenant, tenantIds } from "../lib/tenants";
 
@@ -34,6 +41,11 @@ export const SIGNAL_SECTIONS = [
 const WEB_ADDRESS = /^https?:\/\/\S+$/u;
 
 const signalStaff: Access = ({ req }) => isSignalStaff(req.user);
+/** Staff read everything; the public feed reads only what is on the site. */
+const readSignal: Access = ({ req }): boolean | Where => {
+  if (isSignalStaff(req.user)) return true;
+  return isFeedRead(req) ? { and: publishedWhere(new Date()) } : false;
+};
 const publisher: Access = ({ req }) =>
   hasPermission(req.user, SIGNAL_PUBLISH_KEY);
 
@@ -69,8 +81,8 @@ interface SignalOptions {
 }
 
 /**
- * One kind of Signal content. Nothing here is public: the site's public feed is
- * separate work, so a signed-out request reads none of it.
+ * One kind of Signal content. A signed-out request reads none of it; the public
+ * gets published items through `app/api/public/signal` only.
  */
 function signalCollection({
   fields,
@@ -89,16 +101,18 @@ function signalCollection({
     },
     access: {
       create: signalStaff,
-      read: signalStaff,
+      read: readSignal,
       update: editSignal,
       delete: publisher,
       readVersions: signalStaff,
     },
     versions: { maxPerDoc: 20 },
     hooks: {
-      beforeOperation: [limitCmsReaderSort],
+      beforeOperation: [limitCmsReaderSort, refuseDraftRestore],
       beforeValidate: [signalTenant, stampPublication, slugHook],
       beforeChange: [enforceReview(SIGNAL_PUBLISH_KEY)],
+      afterChange: [recordPublication(slug, "title")],
+      beforeDelete: [recordRemoval(slug, "title")],
     },
     fields: [...fields, slugField, ...signalWorkflow],
   };

@@ -219,13 +219,44 @@ test("manual themes use the same palette as device themes", () => {
   }
 });
 
+const caskMark = /\bcask\b/u;
+const oldMark = /\bBands (?:logo|lockup)\b/u;
+const whitespace = /\s+/u;
+
+test("the account and auth docs name the cask", () => {
+  for (const file of [
+    "apps/web/auth/AGENTS.md",
+    "docs/design/account.md",
+    "docs/web/auth-reference.md",
+    "docs/web/account-reference.md",
+  ]) {
+    const document = read(file);
+    assert.match(document, caskMark, file);
+    assert.doesNotMatch(document, oldMark, file);
+  }
+});
+
+test("both repository overviews describe the shared Plain phone palette", () => {
+  for (const file of [
+    "docs/technical-overview.md",
+    "docs/portfolio/repository-delivery-map.md",
+  ]) {
+    assert.ok(
+      read(file).includes(
+        "`--color-pwa-*` colours or imports the shared Plain palette"
+      ),
+      file
+    );
+  }
+});
+
 const kit = JSON.parse(read("packages/pwa-kit/package.json"));
 const plainPath = `packages/pwa-kit/${kit.exports["./styles/*"].replaceAll("*", "plain")}`;
 const plain = read(plainPath).replace(cssComment, "");
+const baseImport = /@import\s+["']@barrelsgd\/pwa-kit\/styles\/base["']\s*;/u;
 const plainImport = /@import\s+["']@barrelsgd\/pwa-kit\/styles\/plain["']\s*;/u;
-const baseLightClass = /\bpwa-base-light\b/u;
+const htmlClassName = /<html\b[^>]*?\sclassName="([^"]*)"/u;
 const themeMeta = /content="([^"]+)" name="theme-color"/u;
-const hexDeclarationValue = /: #[a-f0-9]{6}$/iu;
 const plainTheme = ruleBody(plain, ["@theme"]);
 const plainLight = ruleBody(plain, [":root:where(:not(.pwa-base-light))"]);
 const plainDark = ruleBody(plain, [
@@ -262,10 +293,13 @@ exceptions["apps/pwa/carpark/src/styles/app.css"] = {
 function checkPhoneAliases(dir, { baseLight }) {
   const css = read(`${dir}/src/styles/app.css`).replace(cssComment, "");
   assert.match(css, imports);
+  assert.match(css, baseImport);
   assert.match(css, plainImport);
+  assert.ok(css.search(baseImport) < css.search(plainImport));
   assert.ok(css.search(imports) < css.search(plainImport));
+  const classes = read(`${dir}/src/app/layout.tsx`).match(htmlClassName)?.[1];
   assert.equal(
-    baseLightClass.test(read(`${dir}/src/app/layout.tsx`)),
+    classes?.split(whitespace).includes("pwa-base-light") ?? false,
     Boolean(baseLight)
   );
   const overrides = properties(css).filter(([name]) =>
@@ -514,6 +548,45 @@ function* sources(dir) {
   }
 }
 
+const htmlOpeningTag = /^[ \t]*<html\s[^>]*>/mu;
+const jsxClassName = /\sclassName\s*=\s*(?:\{\s*)?(["'`])([\s\S]*?)\1/u;
+const interpolation = /\$\{[^}]*\}/gu;
+const classSeparator = /\s+/u;
+
+function hasBarrelsThemeOnHtml(input) {
+  const html = input.match(htmlOpeningTag)?.[0];
+  const className = html?.match(jsxClassName)?.[2];
+  return (
+    className
+      ?.replace(interpolation, "\0")
+      .split(classSeparator)
+      .includes("barrels-theme") ?? false
+  );
+}
+
+test("Barrels theme opt-in belongs to the HTML class list", () => {
+  assert.ok(hasBarrelsThemeOnHtml('<html className="barrels-theme">'));
+  const font = "$" + "{font}";
+  assert.ok(
+    hasBarrelsThemeOnHtml(`<html className={\`barrels-theme ${font}\`}>`)
+  );
+  for (const input of [
+    '<html lang="en"><body className="barrels-theme">',
+    '<html className="other" data-theme="barrels-theme">',
+    '<html className="other-barrels-theme">',
+  ]) {
+    assert.equal(hasBarrelsThemeOnHtml(input), false, input);
+  }
+});
+
+test("the Barrels stylesheet header describes both dark selectors", () => {
+  const header = source.split("*/", 1)[0];
+  assert.ok(header.includes("Dark follows the device without barrels-theme"));
+  assert.ok(header.includes("<html> has both barrels-theme and dark"));
+  assert.ok(ruleBody(sourceCss, deviceModes.dark));
+  assert.ok(ruleBody(sourceCss, classModes.dark));
+});
+
 for (const consumer of consumers) {
   const dir = `${consumer.base ?? "apps/web"}/${consumer.app}`;
   test(`${consumer.app} follows Barrels source edits in its theme modes`, () => {
@@ -522,7 +595,8 @@ for (const consumer of consumers) {
       return;
     }
     if (consumer.modes === classModes) {
-      assert.ok(read(`${dir}/src/app/layout.tsx`).includes("barrels-theme"));
+      const layout = `${dir}/src/app/layout.tsx`;
+      assert.ok(hasBarrelsThemeOnHtml(read(layout)), layout);
     }
     const file = `${dir}/${consumer.stylesheet}`;
     checkAliases(
@@ -530,6 +604,13 @@ for (const consumer of consumers) {
       consumer
     );
   });
+
+  if (consumer.modes === classModes) {
+    test(`${consumer.app} opts out of device dark tokens in the global error document`, () => {
+      const boundary = `${dir}/src/app/global-error.tsx`;
+      assert.ok(hasBarrelsThemeOnHtml(read(boundary)), boundary);
+    });
+  }
 
   test(`${consumer.app} has only reviewed literal colours`, () => {
     const reviewed = Object.entries(exceptions).filter(([path]) =>
@@ -555,34 +636,42 @@ for (const consumer of consumers) {
 test("the Plain phone stylesheet has only reviewed literal colours", () => {
   const approved = {
     // Plain's existing light panel, divider, secondary text and refusal tones.
-    light: ["surface", "rule", "muted", "bad"],
-    // The existing dark phone ramp, including the two button/text pairs.
+    light: [
+      "surface: #f4f4f4",
+      "rule: #d6d6d6",
+      "muted: #55595f",
+      "bad: #b42318",
+    ],
+    // The existing dark phone ramp and refusal pair.
     dark: [
-      "background",
-      "surface",
-      "rule",
-      "text",
-      "muted",
-      "accent",
-      "on-accent",
-      "bad",
-      "on-bad",
+      "background: #0e0e0f",
+      "surface: #1a1a1c",
+      "rule: #3a3a3e",
+      "text: #f2f2f2",
+      "muted: #b4b7bd",
+      "bad: #ff8a80",
+      "on-bad: #1a0000",
     ],
   };
-  for (const [css, roles] of [
+  for (const [css, pairs] of [
     [plainLight, approved.light],
     [plainDark, approved.dark],
   ]) {
     assert.deepEqual(
-      cssLiterals(`{${css}}`)
-        .map((literal) => literal.replace(hexDeclarationValue, ""))
-        .sort(),
-      roles.map((role) => `--color-pwa-${role}`).sort()
+      cssLiterals(`{${css}}`).sort(),
+      pairs.map((pair) => `--color-pwa-${pair}`).sort()
     );
   }
   assert.equal(
     cssLiterals(plain).length,
     approved.light.length + approved.dark.length
+  );
+  // The action follows the shared Barrels blue at night too.
+  const dark = new Map(properties(plainDark));
+  assert.equal(dark.get("--color-pwa-accent"), "var(--barrels-color-action)");
+  assert.equal(
+    dark.get("--color-pwa-on-accent"),
+    "var(--barrels-color-on-action)"
   );
 });
 

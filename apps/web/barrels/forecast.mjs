@@ -82,11 +82,10 @@ function partDetails({
   starts,
   startLabel,
   areas,
-  guidance,
 }) {
   return [
     issuer,
-    areas && !guidance && `Areas: ${areas}`,
+    `Areas: ${areas}`,
     issued && `Issued ${issued}`,
     starts && `${startLabel} ${starts}`,
     validUntil && `Valid until ${validUntil}`,
@@ -101,7 +100,7 @@ function spokenPart(part, current) {
 }
 
 function alertPart(part) {
-  const { colour, level, headline, guidance } = part;
+  const { colour, level, headline, guidance, language } = part;
   const block = document.createElement("div");
   block.className = "warning-part";
   const chip = document.createElement("span");
@@ -110,6 +109,7 @@ function alertPart(part) {
   chip.append(warningIcon(), level);
   const title = document.createElement("strong");
   title.textContent = headline;
+  if (language) title.setAttribute("lang", language);
   const details = document.createElement("small");
   details.textContent = partDetails(part).join(" · ");
   block.append(chip, title, details);
@@ -277,6 +277,9 @@ const retry = document.querySelector("[data-forecast-retry]");
 const announcement = document.querySelector(
   "[data-forecast-alerts-announcement]"
 );
+const forecastAnnouncement = document.querySelector(
+  "[data-forecast-announcement]"
+);
 let forecastFailed = false;
 let alertsFailed = false;
 let forecastQuickRetryUsed = false;
@@ -284,12 +287,12 @@ let alertsQuickRetryUsed = false;
 
 const hasFailure = () => forecastFailed || alertsFailed;
 
-async function readWarnings(tile, card, canRender, retrying) {
+async function readWarnings(tile, card, canRender, press) {
   const status = tile.querySelector("[data-forecast-alerts-status]");
   const body = await getJson(alertsRoute(API_ORIGIN));
-  if (!canRender()) return "";
+  if (!canRender()) return;
   const now = Array.isArray(body?.data) ? await readSiteTime() : Number.NaN;
-  if (!canRender()) return "";
+  if (!canRender()) return;
   const result = parseAlerts(body, now);
   const siteTime = result?.clockUnknown ? Number.NaN : now;
   alertsFailed = !result || result.incomplete;
@@ -301,22 +304,23 @@ async function readWarnings(tile, card, canRender, retrying) {
     alertsFailed = true;
     message = renderAlerts(tile, card, status, null, Number.NaN);
   }
-  if (!retrying && message !== alertAnnouncement) {
+  if (press?.warnings) {
+    announcement.replaceChildren(message);
+    press.warnings = false;
+  } else if (message !== alertAnnouncement) {
     setText(announcement, message);
-    alertAnnouncement = message;
   }
-  return message;
+  alertAnnouncement = message;
 }
 
-async function load(canRender, retrying, announceForecast) {
+async function load(canRender, press) {
   const tile = document.querySelector("[data-forecast]");
   const card = document.querySelector("[data-forecast-alerts-card]");
   if (!(tile && card)) return;
-  const readForecast = retrying
-    ? forecastFailed
-    : performance.now() - goodForecastAt >= 30 * 60_000;
+  const readForecast = performance.now() - goodForecastAt >= 30 * 60_000;
+  if (press && readForecast) press.forecast = true;
   // A warning never waits for the forecast.
-  const [, alertsMessage] = await Promise.all([
+  await Promise.all([
     readForecast &&
       getJson(forecastRoute(API_ORIGIN)).then((body) => {
         if (!canRender()) return;
@@ -327,33 +331,30 @@ async function load(canRender, retrying, announceForecast) {
           : Number.NEGATIVE_INFINITY;
         renderForecast(tile, forecast);
       }),
-    readWarnings(tile, card, canRender, retrying),
+    readWarnings(tile, card, canRender, press),
   ]);
   if (!canRender()) return;
   if (
     (forecastFailed && !forecastQuickRetryUsed) ||
     (alertsFailed && !alertsQuickRetryUsed)
   )
-    normalDue = Math.min(normalDue, performance.now() + WAKE_PROBE_MS);
+    normalDue = Math.min(
+      normalDue,
+      performance.now() + WAKE_PROBE_MS + Math.random() * 5000
+    );
   forecastQuickRetryUsed = forecastFailed;
   alertsQuickRetryUsed = alertsFailed;
   if (retry) {
-    if (retrying && !hasFailure() && document.activeElement === retry)
+    if (press && !hasFailure() && document.activeElement === retry)
       tile.focus();
     // A background recovery lets keyboard focus leave the button naturally.
     setHidden(retry, !hasFailure() && document.activeElement !== retry);
   }
-  if (retrying) {
-    const forecastResult = forecastFailed
-      ? UNAVAILABLE_TEXT
-      : "Forecast updated.";
-    // An explicit press gets a response even when the result has not changed.
-    announcement.replaceChildren(
-      [announceForecast && forecastResult, alertsMessage]
-        .filter(Boolean)
-        .join(" ")
+  if (press?.forecast) {
+    forecastAnnouncement?.replaceChildren(
+      forecastFailed ? UNAVAILABLE_TEXT : "Forecast updated."
     );
-    alertAnnouncement = alertsMessage;
+    press.forecast = false;
   }
 }
 
@@ -367,6 +368,9 @@ let suspended = true;
 let timer;
 let reading = false;
 let queued = false;
+let superseded = false;
+let answeringPress = false;
+let queuedPress;
 let normalDue = Number.POSITIVE_INFINITY;
 let calmUntil = Number.POSITIVE_INFINITY;
 let lastTick;
@@ -406,6 +410,7 @@ function showPending() {
   const spoken = announcement?.textContent ?? "";
   if (spoken.includes(NO_ALERTS_TEXT) || spoken.includes(DANGER_PASSED_TEXT))
     announcement.replaceChildren();
+  if (forecastAnnouncement?.textContent) forecastAnnouncement.replaceChildren();
   if (shownAlerts.length === 0) return;
   const card = document.querySelector("[data-forecast-alerts-card]");
   card.toggleAttribute("data-warning-stale", true);
@@ -420,28 +425,27 @@ function showPending() {
   }
 }
 
-async function check(
-  retrying = false,
-  announceForecast = retrying && forecastFailed
-) {
+async function check() {
+  const press = queuedPress;
   queued = false;
+  superseded = false;
+  queuedPress = undefined;
+  answeringPress = Boolean(press);
   reading = true;
-  if (retrying) retry.setAttribute("aria-disabled", "true");
+  retry?.setAttribute("aria-disabled", "true");
   try {
     // Finish an in-flight request without publishing its answer after another
-    // check becomes due. One queued check is enough, even on a double resume.
-    await load(
-      () => {
-        pulse();
-        return canCheck() && !queued;
-      },
-      retrying,
-      announceForecast
-    );
+    // check becomes due. A press never discards an answer on its way. One queued check is enough, even on a double resume.
+    await load(() => {
+      pulse();
+      return canCheck() && !superseded;
+    }, press);
   } finally {
-    if (retrying) retry.removeAttribute("aria-disabled");
     reading = false;
-    if (queued && canCheck()) void check(retrying, announceForecast);
+    answeringPress = false;
+    if (queued && (press?.warnings || press?.forecast)) queuedPress ??= press;
+    if (queued && canCheck()) void check();
+    else retry?.removeAttribute("aria-disabled");
     schedule();
   }
 }
@@ -451,7 +455,9 @@ function requestCheck(now, retrying = false) {
   calmUntil = Number.POSITIVE_INFINITY;
   showPending();
   queued = true;
-  if (!reading) void check(retrying);
+  if (!retrying) superseded = true;
+  if (retrying) queuedPress ??= { warnings: true, forecast: false };
+  if (!reading) void check();
 }
 
 function schedule() {
@@ -495,7 +501,7 @@ function resumeChecks() {
 }
 
 retry?.addEventListener("click", () => {
-  if (reading || !hasFailure() || !canCheck()) return;
+  if (retry.hidden || answeringPress || queuedPress || !canCheck()) return;
   requestCheck(performance.now(), true);
   schedule();
 });

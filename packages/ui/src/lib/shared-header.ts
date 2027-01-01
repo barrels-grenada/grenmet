@@ -45,11 +45,20 @@ export function headerBrandText(brand: SharedHeaderBrand): HeaderBrandText {
   }
 }
 
-/** The Bands mark in a 48 by 48 box: outer bars ink, the middle band blue. */
-export const BRAND_MARK_BARS = [
-  { height: 10, role: "bar", rx: 5, width: 28, x: 10, y: 6 },
-  { height: 10, role: "band", rx: 5, width: 38, x: 5, y: 19 },
-  { height: 10, role: "bar", rx: 5, width: 28, x: 10, y: 32 },
+/** The approved upright cask, in a 48 by 48 box. */
+export const BARRELS_CASK_PATHS = [
+  {
+    d: "M12 0H36C38.46 5.36 40.18 10.17 41.13 15H6.87C7.82 10.17 9.54 5.36 12 0Z",
+    fill: "#ff8577",
+  },
+  {
+    d: "M41.62 18C41.87 19.96 42 21.95 42 24C42 26.05 41.87 28.04 41.62 30H6.38C6.13 28.04 6 26.05 6 24C6 21.95 6.13 19.96 6.38 18Z",
+    fill: "#ffd02e",
+  },
+  {
+    d: "M36 48H12C9.54 42.64 7.82 37.83 6.87 33H41.13C40.18 37.83 38.46 42.64 36 48Z",
+    fill: "#5fd68a",
+  },
 ] as const;
 
 export const SIGN_IN_LABEL = "Sign in";
@@ -75,12 +84,11 @@ const escapeHtml = (text: string) =>
 const GRID_ICON =
   '<svg aria-hidden="true" class="shared-header-grid-icon" focusable="false" viewBox="0 0 24 24"><path d="M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z"/></svg>';
 
-function markSvg(): string {
-  const bars = BRAND_MARK_BARS.map(
-    ({ height, role, rx, width, x, y }) =>
-      `<rect class="brand-mark-${role === "band" ? "band" : "bar"}" height="${height}" rx="${rx}" width="${width}" x="${x}" y="${y}"/>`
+export function renderBarrelsMarkHtml(): string {
+  const paths = BARRELS_CASK_PATHS.map(
+    ({ d, fill }) => `<path fill="${fill}" d="${d}"/>`
   ).join("");
-  return `<svg aria-hidden="true" class="brand-mark" focusable="false" viewBox="0 0 48 48">${bars}</svg>`;
+  return `<svg aria-hidden="true" class="brand-mark" focusable="false" viewBox="0 0 48 48">${paths}</svg>`;
 }
 
 export interface SharedHeaderHtmlOptions {
@@ -119,7 +127,7 @@ export function renderSharedHeaderHtml(
     )
     .join("");
   return `<header class="site-header shared-header">
-<a aria-label="${escapeHtml(text.label)}" class="brand shared-header-brand" href="${escapeHtml(options.homeHref)}">${markSvg()}${word}${name}${caption}</a>
+<a aria-label="${escapeHtml(text.label)}" class="brand shared-header-brand" href="${escapeHtml(options.homeHref)}">${renderBarrelsMarkHtml()}${word}${name}${caption}</a>
 ${options.navHtml ?? ""}
 <div class="shared-header-actions">
 <details class="shared-header-grid">

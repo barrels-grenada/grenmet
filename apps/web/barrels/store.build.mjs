@@ -340,7 +340,7 @@ export const iconHtml = ({ icon, tone }) => {
   return `<span aria-hidden="true" class="icon ${tone}">${ICONS[icon]}</span>`;
 };
 // The pictures behind the page name, at home in home.css by their order. Each
-// is one of the app pictures; the pills are the bars of the mark.
+// is one of the app pictures or a decorative pill.
 const BACKDROP = [
   ["weather", "sky"],
   ["ticket", "coral"],

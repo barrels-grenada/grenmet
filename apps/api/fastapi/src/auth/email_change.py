@@ -40,6 +40,7 @@ from src.auth.lockout import (
 from src.auth.models import User
 from src.auth.modern_models import AuthChallenge
 from src.auth.user_queries import get_user_by_email
+from src.email_colour import DEFAULT_ACCENT
 from src.email_config import email_settings
 from src.exceptions import AppException
 from src.notifications import service as notification_service
@@ -183,6 +184,7 @@ def notify_old_address(session: AsyncSession, *, old_email: str) -> None:
         template=NOTICE_TEMPLATE,
         props={
             "projectName": email_settings.PROJECT_NAME,
+            "accent": DEFAULT_ACCENT,
             "project_name": email_settings.PROJECT_NAME,
             "title": NOTICE_SUBJECT,
             "body": NOTICE_BODY,

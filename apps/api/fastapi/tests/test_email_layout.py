@@ -10,9 +10,8 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from src import email_layout as layout
+from src.email_colour import DEFAULT_ACCENT
 from tests.naive_time import naive_utc
-
-NAVY = "#0b132b"
 
 
 def _card(**overrides: object) -> layout.Card:
@@ -104,18 +103,18 @@ def test_http_and_https_links_are_kept() -> None:
         assert layout.safe_url(good) == good
 
 
-def test_a_low_contrast_accent_falls_back_to_navy() -> None:
+def test_a_low_contrast_accent_falls_back_to_blue() -> None:
     # Yellow is far below 4.5:1 against white text.
     html = layout.render_html(_card(accent="#ffff00"))
     assert "#ffff00" not in html
-    assert NAVY in html
+    assert f'bgcolor="{DEFAULT_ACCENT}"' in html
 
 
-def test_an_invalid_accent_falls_back_to_navy_and_cannot_inject_css() -> None:
+def test_an_invalid_accent_falls_back_to_blue_and_cannot_inject_css() -> None:
     for bad in ("red", "#fff", "#0b132b;background:url(x)", "javascript:1", ""):
         html = layout.render_html(_card(accent=bad))
         assert "url(x)" not in html
-        assert NAVY in html
+        assert f'bgcolor="{DEFAULT_ACCENT}"' in html
 
 
 def test_a_passing_accent_is_used_for_the_button_and_chip() -> None:
@@ -127,8 +126,8 @@ def test_a_passing_accent_is_used_for_the_button_and_chip() -> None:
 def test_primary_button_is_a_table_button_with_dark_mode_safe_cell() -> None:
     html = layout.render_html(_card())
     # The background sits on the table cell (survives clients that ignore links).
-    assert f'bgcolor="{NAVY}"' in html
-    assert f"background-color:{NAVY}" in html
+    assert f'bgcolor="{DEFAULT_ACCENT}"' in html
+    assert f"background-color:{DEFAULT_ACCENT}" in html
     assert 'role="presentation"' in html
     # 44px tall: 12px padding, 20px line height, 12px padding.
     assert "padding:12px 24px" in html

@@ -10,7 +10,7 @@ import { emailPalette } from "./palette";
  *
  * Brand-neutral: every name and link comes from the caller. Text is escaped by
  * React; links must be absolute http(s) (anything else is dropped); the accent
- * falls back to the Barrels navy unless it clears 4.5:1 against white.
+ * falls back to the Barrels blue unless it clears 4.5:1 against white.
  */
 
 const FONT = "Arial, Helvetica, sans-serif";

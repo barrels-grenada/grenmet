@@ -31,9 +31,16 @@ export function contrastWithWhite(hex: string): number {
 }
 
 /** The accent to print: lower-case hex that clears 4.5:1 against white, else the default accent. */
-export function safeAccent(value: string | null | undefined): string {
-  if (value && HEX.test(value) && contrastWithWhite(value) >= MIN_CONTRAST) {
+export function safeAccent(
+  value: string | null | undefined,
+  fallback: string = emailPalette.accentDefault
+): string {
+  if (
+    typeof value === "string" &&
+    HEX.test(value) &&
+    contrastWithWhite(value) >= MIN_CONTRAST
+  ) {
     return value.toLowerCase();
   }
-  return emailPalette.accentDefault;
+  return fallback;
 }

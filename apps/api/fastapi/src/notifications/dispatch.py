@@ -24,6 +24,7 @@ from src import email as email_module
 from src import email_layout, operational_metrics, recipients
 from src.auth import apps, placeholders
 from src.auth.models import User
+from src.email_colour import CLIENT_ACCENT
 from src.email_config import email_settings
 from src.outbox import Outbox, OutboxStatus
 from src.subscriptions.constants import NEWSLETTER_KEY_PREFIX, NEWSLETTER_TEMPLATE
@@ -325,6 +326,7 @@ async def render_email(notification: Notification) -> tuple[str, str]:
                 "notification",
                 {
                     "projectName": project_name,
+                    "accent": CLIENT_ACCENT,
                     "title": notification.title,
                     "body": notification.body,
                     "linkUrl": url,

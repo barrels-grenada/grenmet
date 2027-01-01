@@ -3,7 +3,7 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "env": ["LEARN_SITE_URL"],
+      "env": ["CF_PAGES_BRANCH", "LEARN_SHOW_ISLAND", "LEARN_SITE_URL"],
       "outputs": [".next/**", "!.next/cache/**", "out/**"]
     },
     "test": {

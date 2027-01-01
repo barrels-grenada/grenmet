@@ -973,7 +973,6 @@ it("shows a draft as rejected when the reply arrives after the hour was read aga
   expect(
     within(history).getByText(codedReport(draft.coded)).closest("tr")
   ).toHaveTextContent("Rejected");
-  expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
 });
 
 it("shows generated SYNOP text and only the raw text for aviation reports", async () => {

@@ -17,7 +17,10 @@
     "bookings": "docs/web/bookings-reference.md",
     "printix": "docs/products/events-scanner-app.md",
     "janitor": "docs/api/janitorial-reference.md",
-    "elections": "docs/operations/elections-runbook.md"
+    "elections": "docs/operations/elections-runbook.md",
+    "hr": "docs/operations/hr-on-workers.md",
+    "ops": "docs/operations/ops-on-workers.md",
+    "park": "docs/api/carpark-reference.md"
   },
   "serviceExceptions": {
     "barrels": {
@@ -43,6 +46,18 @@
     "games": {
       "reason": "Deployment steps are in docs/deployment.md. The service has no separate runbook yet.",
       "until": "2027-01-31"
+    },
+    "learn": {
+      "reason": "Deployment steps are in docs/deployment.md. The service has no separate runbook yet.",
+      "until": "2027-01-31"
+    },
+    "gaa": {
+      "reason": "Deployment steps are in docs/deployment.md. The service has no separate runbook yet.",
+      "until": "2027-01-31"
+    },
+    "bishop": {
+      "reason": "Deployment steps are in docs/deployment.md. The service has no separate runbook yet.",
+      "until": "2027-01-31"
     }
   },
   "hostExceptions": {
@@ -58,18 +73,6 @@
       "reason": "Redirects to the catalogue address for Babydoll.",
       "until": null
     },
-    "bishop.staging.barrels.gd": {
-      "reason": "Hosted from a separate repository. This repository records the edge address only.",
-      "until": null
-    },
-    "gaa.barrels.gd": {
-      "reason": "The address is recorded in docs/deployment.md. The service does not have a catalogue entry yet.",
-      "until": "2027-01-31"
-    },
-    "gaa.staging.barrels.gd": {
-      "reason": "The address is recorded in docs/deployment.md. The service does not have a catalogue entry yet.",
-      "until": "2027-01-31"
-    },
     "gmsdash.barrels.gd": {
       "reason": "Redirects to the GMS Pro catalogue address.",
       "until": null
@@ -78,22 +81,6 @@
       "reason": "Redirects to the GMS Pro catalogue address.",
       "until": null
     },
-    "hr.barrels.gd": {
-      "reason": "The address is recorded in docs/operations/hr-on-workers.md. The service does not have a catalogue entry yet.",
-      "until": "2027-01-31"
-    },
-    "hr.staging.barrels.gd": {
-      "reason": "The address is recorded in docs/operations/hr-on-workers.md. The service does not have a catalogue entry yet.",
-      "until": "2027-01-31"
-    },
-    "learn.barrels.gd": {
-      "reason": "The address is recorded in docs/deployment.md. The service does not have a catalogue entry yet.",
-      "until": "2027-01-31"
-    },
-    "learn.staging.barrels.gd": {
-      "reason": "The address is recorded in docs/deployment.md. The service does not have a catalogue entry yet.",
-      "until": "2027-01-31"
-    },
     "mail.barrels.gd": {
       "reason": "Reserved hostname that redirects to the Barrels homepage.",
       "until": null
@@ -101,22 +88,6 @@
     "mail.staging.barrels.gd": {
       "reason": "Reserved hostname that redirects to the Barrels homepage.",
       "until": null
-    },
-    "ops.barrels.gd": {
-      "reason": "The address is recorded in docs/operations/ops-on-workers.md. The service does not have a catalogue entry yet.",
-      "until": "2027-01-31"
-    },
-    "ops.staging.barrels.gd": {
-      "reason": "The address is recorded in docs/operations/ops-on-workers.md. The service does not have a catalogue entry yet.",
-      "until": "2027-01-31"
-    },
-    "park.barrels.gd": {
-      "reason": "The address is recorded in docs/api/carpark-reference.md. The service does not have a catalogue entry yet.",
-      "until": "2027-01-31"
-    },
-    "park.staging.barrels.gd": {
-      "reason": "The address is recorded in docs/api/carpark-reference.md. The service does not have a catalogue entry yet.",
-      "until": "2027-01-31"
     },
     "shop.barrels.gd": {
       "reason": "Reserved hostname that redirects to the Barrels homepage.",

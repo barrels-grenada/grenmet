@@ -34,7 +34,7 @@ today; treat that as a document error until it is settled.
 | Host answers 302 to `https://barrels.gd/` | Host missing from the Cloudflare "Unbuilt and unknown hosts" allowlist | See [deployment](../deployment.md), "Unbuilt and unknown hosts" |
 | Domain not found or certificate error | The Pages custom domain or DNS record for `elections` is wrong | Check the Pages project domain and the zone record |
 | Share previews point at `localhost:3007` | `NEXT_PUBLIC_SITE_URL` not set in the Pages build variables | The owner sets it to `https://elections.barrels.gd` and rebuilds, with the owner's go |
-| No errors reach Sentry | No DSN in the Pages build variables | The owner sets `NEXT_PUBLIC_SENTRY_DSN`, with the owner's go |
+| No errors reach Sentry | No DSN in the Pages build variables | Not switched on yet. The owner sets `NEXT_PUBLIC_SENTRY_DSN` and rebuilds ([steps](../web/elections-deployment.md#error-reporting)) |
 
 ## Roll back
 

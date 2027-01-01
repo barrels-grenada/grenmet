@@ -419,7 +419,18 @@ addresses and `deployment: pending`, so the probe runner skips them until each h
 is live ([launch steps](../deployment.md#launch-steps-owner)); their staging hosts are
 on Cloudflare Pages and are never sent the staging edge credential.
 
-**Adding a monitor (nothing is waiting to be created; done 1 Dec 2026):** all
+HR, Operations, Learn, the Airports Authority website, Parking and the Bishop wiki are in
+the catalogue too. The probe runner checks the staging addresses that are open; every
+address that is not open is `deployment: pending`. When one opens, set its `deployment` to
+`unverified` in the same change. Their Better Stack monitors are declared `deferred` and
+paused in `betterstack.json`, because no slot is free.
+
+`node scripts/integrations/host-coverage.mjs`, and its test, fail when a Cloudflare
+address or an app folder has no service in the catalogue and no exception, when a service
+has no operational owner or runbook, or when it reports no errors and gives no reason.
+Runbooks and dated exceptions are in `scripts/integrations/host-coverage.json`.
+
+**Adding a monitor (six are deferred, 27 Dec 2026):** all
 ten free-plan slots are in use, and paused monitors count too. First free a
 slot by deleting a monitor in Better Stack and removing it from
 `betterstack.json` (the plan refuses a create that would exceed the limit).
@@ -689,6 +700,19 @@ provider free-account limits, credential validation, workflow publication on the
 branch, runner installation privileges, storage lifecycle/capacity,
 controlled incident recovery delivery,
 live per-target incident/maintenance validation and 24-hour staging observation.
+
+### The installed probes keep their own service list
+
+The probe runner reads the catalogue copied onto the server when it was installed,
+not the one on `dev` or `main`. While the deploy does not install monitoring, an
+address that is renamed or moved (`gmsdash` to `gmspro`, December 2026) is still
+probed at its old name, answers with a redirect, counts as down, and stops the
+runner's heartbeat. Reinstall the probes, or replace the installed catalogue, in
+the same change window as any such move.
+
+The production maintenance workflow runs only by hand, so a daily heartbeat on it
+raises an incident about a day after each manual run. Pause that heartbeat until
+production maintenance is scheduled.
 
 ### Known gap: staging probes and the monitoring install (2026-11-14)
 

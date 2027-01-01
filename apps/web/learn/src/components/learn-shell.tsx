@@ -3,6 +3,7 @@ import { SharedHeader } from "@barrelsgd/ui/components/shared-header";
 import { MAIN_CONTENT_ID } from "@barrelsgd/ui/components/ui/skip-link";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import type { ReactNode } from "react";
+import { EXAM_NOTE } from "@/content/exam-note";
 import { env, signInUrl } from "@/env";
 
 /**
@@ -65,11 +66,5 @@ export function LearnShell({
 
 /** Said on every page of the two exam-subject courses. */
 export function ExamNote() {
-  return (
-    <p>
-      The lessons and questions here are our own. They are not past-paper
-      questions. CSEC is an examination of the Caribbean Examinations Council
-      (CXC), which has not reviewed or endorsed this site.
-    </p>
-  );
+  return <p>{EXAM_NOTE}</p>;
 }

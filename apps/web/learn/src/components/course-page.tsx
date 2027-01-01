@@ -1,11 +1,19 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { CourseStart } from "@/components/course-start";
 import { ExamNote, LearnShell } from "@/components/learn-shell";
 import { LessonStatus } from "@/components/lesson-status";
 import { coursePath, lessonPath } from "@/content/courses";
 import type { Course } from "@/content/types";
 
-export function CoursePage({ course }: { course: Course }) {
+export function CoursePage({
+  course,
+  extra,
+}: {
+  course: Course;
+  /** Something the course has besides its lessons, such as a game. */
+  extra?: ReactNode;
+}) {
   return (
     <LearnShell note={<ExamNote />} returnPath={coursePath(course)}>
       <div className="max-w-2xl">
@@ -33,6 +41,7 @@ export function CoursePage({ course }: { course: Course }) {
           />
         </div>
       </div>
+      {extra}
       <section aria-labelledby="lessons-heading" className="mt-12">
         <h2
           className="text-2xl font-extrabold tracking-tight"

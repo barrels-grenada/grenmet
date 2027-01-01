@@ -114584,7 +114584,7 @@
           "incidents"
         ],
         "summary": "List incidents",
-        "description": "Newest first. `q` searches the title and reference. `exercise` filters training exercises in or out. `kind` and `severity` filter by the report's classification. `report_overdue=true` lists drafts past their 48-hour due time at the safety office (never an exercise).",
+        "description": "Newest first. `q` searches the title and reference. `exercise` filters training exercises in or out. `kind` and `severity` filter by the report's classification. `report_overdue=true` lists drafts past their 48-hour due time at the safety office (never an exercise). `airport_or_unspecified` lists incidents at that airport or with no airport recorded.",
         "operationId": "incidentsListIncidents",
         "security": [
           {
@@ -114704,6 +114704,23 @@
                 }
               ],
               "title": "Report Overdue"
+            }
+          },
+          {
+            "name": "airport_or_unspecified",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Z]{4}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Airport Or Unspecified"
             }
           },
           {
@@ -130146,7 +130163,7 @@
           "guarding"
         ],
         "summary": "Link a report to an airport incident",
-        "description": "A new link needs an open incident the caller can read. Closing the incident leaves the link in place. Readers of incidents do not see the security report.",
+        "description": "A new link needs an open incident the caller can read, at the same airport or with no airport recorded. Closing the incident leaves the link in place. Readers of incidents do not see the security report.",
         "operationId": "guardingLinkReport",
         "security": [
           {
@@ -191720,6 +191737,10 @@
             "type": "string",
             "title": "Name"
           },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived"
+          },
           "officers": {
             "items": {
               "$ref": "#/components/schemas/GuardBoardOfficer"
@@ -191743,6 +191764,7 @@
         "required": [
           "id",
           "name",
+          "archived",
           "officers",
           "note"
         ],
@@ -193462,7 +193484,7 @@
             },
             "type": "array",
             "title": "Airports",
-            "description": "The caller's airports that have a post or a patrol, or where a shift, a duty or a round still runs."
+            "description": "The caller's airports with an active post or patrol, work still running, a recent duty note, or an unaccepted handover."
           },
           "airport": {
             "anyOf": [

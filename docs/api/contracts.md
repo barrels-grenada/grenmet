@@ -4657,6 +4657,8 @@ Another organisation's records are 404.
 - Incidents: `GET|POST /incidents` (page and size; filters `status`, `category_id`,
   `exercise`, `q` on title and reference), `GET|PATCH /incidents/{incident_id}`.
   References are `INC-<year>-<nnnn>` per organisation. New incidents are drafts.
+  The optional `airport_or_unspecified` filter matches a four-letter airport code
+  or incidents with no airport recorded.
 - Lifecycle: `POST /incidents/{incident_id}/open` (copies the category's checklist; the
   category is fixed afterwards), `/close` (`.manage`; 409 while a required check is not
   done; closing locks every write with 409), `/reopen` (`.manage`, body `reason`).

@@ -383,8 +383,13 @@ async def list_incidents(
     kind: IncidentKind | None = None,
     severity: IncidentSeverity | None = None,
     report_overdue: bool | None = None,
+    airport_or_unspecified: str | None = None,
 ) -> tuple[Sequence[Incident], int]:
     query = select(Incident).where(Incident.organisation_id == organisation_id)
+    if airport_or_unspecified is not None:
+        query = query.where(
+            (Incident.airport == airport_or_unspecified) | Incident.airport.is_(None)
+        )
     if kind is not None:
         query = query.where(Incident.kind == kind.value)
     if severity is not None:

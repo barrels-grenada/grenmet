@@ -138,7 +138,9 @@ async def start(
     session: AsyncSession, org: OrgContext, patrol_id: uuid.UUID
 ) -> uuid.UUID:
     await people.hold(session, org)
-    patrol = await setup.find(session, Patrol, org.organisation_id, patrol_id)
+    patrol = await setup.find(
+        session, Patrol, org.organisation_id, patrol_id, lock=True
+    )
     (await places.mine(session, org)).need(patrol.airport, "Patrol")
     running = await _running(session, org)
     if running is not None and running.patrol_id == patrol.id:

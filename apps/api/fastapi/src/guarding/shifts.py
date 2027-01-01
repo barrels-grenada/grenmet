@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from datetime import datetime, timedelta
 from typing import NamedTuple
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -122,6 +122,7 @@ async def page(
 
 
 async def start(session: AsyncSession, org: OrgContext, airport: str) -> uuid.UUID:
+    await people.hold(session, org)
     (await places.mine(session, org)).need(airport)
     row = Shift(
         organisation_id=org.organisation_id, airport=airport, started_by=org.user.id
@@ -168,15 +169,25 @@ async def _standing(
     on_duty = (Duty.started_at <= now) & (
         Duty.ended_at.is_(None) | (Duty.ended_at > now)
     )
+    here = (Post.organisation_id == organisation_id, Post.airport == airport)
+    notes = {
+        duty.post_id: duty
+        for duty in await session.scalars(
+            select(Duty)
+            .join(Post, Post.id == Duty.post_id)
+            .distinct(Duty.post_id)
+            .where(*here, _recent_note(now))
+            .order_by(Duty.post_id, Duty.ended_at.desc(), Duty.id)
+        )
+    }
     posts = (
         await session.scalars(
             select(Post)
             .where(
-                Post.organisation_id == organisation_id,
-                Post.airport == airport,
+                *here,
                 Post.archived_at.is_(None)
-                # A post taken out of use while somebody stands there stays in sight.
-                | select(Duty.id).where(Duty.post_id == Post.id, on_duty).exists(),
+                | select(Duty.id).where(Duty.post_id == Post.id, on_duty).exists()
+                | Post.id.in_(notes),
             )
             .order_by(Post.name, Post.id)
         )
@@ -189,19 +200,6 @@ async def _standing(
         .order_by(Duty.started_at, Duty.id)
     ):
         duties[duty.post_id].append(duty)
-    notes = {
-        duty.post_id: duty
-        for duty in await session.scalars(
-            select(Duty)
-            .distinct(Duty.post_id)
-            .where(
-                Duty.post_id.in_(post_ids),
-                Duty.ended_at.between(now - NOTE_STANDS, now),
-                Duty.note.is_not(None),
-            )
-            .order_by(Duty.post_id, Duty.ended_at.desc(), Duty.id)
-        )
-    }
     done = Round.finished_at.is_not(None) & (Round.finished_at <= now)
     whole = Round.stopped_reason.is_(None)
     counted = await session.execute(
@@ -237,6 +235,14 @@ async def _standing(
     return _Standing(posts, patrols, duties, notes, rounds)
 
 
+def _recent_note(now: datetime) -> ColumnElement[bool]:
+    return Duty.ended_at.between(now - NOTE_STANDS, now) & Duty.note.is_not(None)
+
+
+def _open_at(now: datetime) -> ColumnElement[bool]:
+    return Report.closed_at.is_(None) | (Report.closed_at > now)
+
+
 async def _open_reports(
     session: AsyncSession, organisation_id: str, airport: str, now: datetime
 ) -> int:
@@ -246,7 +252,7 @@ async def _open_reports(
                 Report.organisation_id == organisation_id,
                 Report.airport == airport,
                 Report.created_at <= now,
-                Report.closed_at.is_(None) | (Report.closed_at > now),
+                _open_at(now),
             )
         )
         or 0
@@ -262,13 +268,18 @@ async def _summary(session: AsyncSession, row: Shift, now: datetime) -> s.Stored
         since=row.started_at,
         now=now,
     )
-    written = await session.scalar(
-        select(func.count(Report.id)).where(
-            Report.organisation_id == row.organisation_id,
-            Report.airport == row.airport,
-            Report.created_at.between(row.started_at, now),
+    written, open_count = (
+        await session.execute(
+            select(
+                func.count().filter(Report.created_at >= row.started_at),
+                func.count().filter(_open_at(now)),
+            ).where(
+                Report.organisation_id == row.organisation_id,
+                Report.airport == row.airport,
+                Report.created_at <= now,
+            )
         )
-    )
+    ).one()
     return s.StoredSummary(
         posts=[
             s.StoredPost(
@@ -293,10 +304,8 @@ async def _summary(session: AsyncSession, row: Shift, now: datetime) -> s.Stored
             for patrol in standing.patrols
             for count in [standing.rounds.get(patrol.id, _PatrolCount())]
         ],
-        reports_written=written or 0,
-        reports_open=await _open_reports(
-            session, row.organisation_id, row.airport, now
-        ),
+        reports_written=written,
+        reports_open=open_count,
     )
 
 
@@ -362,16 +371,16 @@ async def board(
                     Patrol.organisation_id == organisation_id,
                     Patrol.archived_at.is_(None),
                 ),
-                # What still runs stays in sight after its last post or patrol is
-                # taken out of use, so somebody can end it.
+                # A running shift or pending handover keeps the airport in sight.
                 select(Shift.airport).where(
                     Shift.organisation_id == organisation_id,
-                    Shift.handed_over_at.is_(None),
+                    Shift.accepted_at.is_(None),
                 ),
                 select(Post.airport)
                 .join(Duty, Duty.post_id == Post.id)
                 .where(
-                    Duty.organisation_id == organisation_id, Duty.ended_at.is_(None)
+                    Duty.organisation_id == organisation_id,
+                    Duty.ended_at.is_(None) | _recent_note(now),
                 ),
                 select(Round.airport).where(
                     Round.organisation_id == organisation_id,
@@ -444,6 +453,7 @@ async def board(
             s.GuardBoardPost(
                 id=post.id,
                 name=post.name,
+                archived=post.archived_at is not None,
                 officers=[
                     s.GuardBoardOfficer(
                         **named.of(duty.officer_id).model_dump(),

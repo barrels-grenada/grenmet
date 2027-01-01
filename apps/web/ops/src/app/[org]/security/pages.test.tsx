@@ -74,6 +74,7 @@ const duty = (person: object, id: string) => ({
   since: AT,
 });
 const post = (officers: object[]) => ({
+  archived: false,
   id: "p-1",
   name: "Post A",
   note: null,
@@ -223,6 +224,31 @@ describe("the board", () => {
     expect(sent.get("relieves")).toBe("d-1");
     expect(sent.get("shown")).toBe("TGPY");
     expect(screen.queryByText("Take Ben Example off this post")).toBeNull();
+  });
+
+  it("shows a retired post with its note and no take or place controls", async () => {
+    loads.loadBoard.mockResolvedValue(
+      ok({
+        ...can("duties.write", "duties.assign"),
+        board: board({
+          posts: [
+            {
+              ...post([]),
+              archived: true,
+              note: { text: "For the next shift", written_at: AT },
+            },
+          ],
+        }),
+        people: [OTHER],
+      })
+    );
+    await open();
+    expect(screen.getByText("Out of use.")).toBeDefined();
+    expect(
+      screen.getByText("For the next shift", { exact: false })
+    ).toBeDefined();
+    expect(button("Take this post: Post A")).toBeNull();
+    expect(screen.queryByText("Place somebody here")).toBeNull();
   });
 
   it("puts the own post and round first", async () => {

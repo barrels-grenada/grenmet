@@ -221,6 +221,15 @@ class Round(Base):
     #: Why the round ended with points not checked; NULL for a complete round.
     stopped_reason: Mapped[str | None] = mapped_column(sa.String(500))
 
+    @classmethod
+    def has_unchecked_points(cls) -> sa.Exists:
+        return (
+            sa.select(RoundPoint.id)
+            .where(RoundPoint.round_id == cls.id, RoundPoint.result.is_(None))
+            .correlate(cls)
+            .exists()
+        )
+
 
 class RoundPoint(Base):
     __tablename__ = "round_point"

@@ -31,6 +31,7 @@ type IncidentsListIncidentsOptions = {
     kind?: IncidentKind | null;
     severity?: IncidentSeverity | null;
     report_overdue?: boolean | null;
+    airport_or_unspecified?: string | null;
     page?: number;
     size?: number;
   };
@@ -87,7 +88,7 @@ export function incidentsListIncidentsQueryOptions(
 
 /**
  * `GET /api/v1/incidents/org/incidents`
- * @description Newest first. `q` searches the title and reference. `exercise` filters training exercises in or out. `kind` and `severity` filter by the report's classification. `report_overdue=true` lists drafts past their 48-hour due time at the safety office (never an exercise).
+ * @description Newest first. `q` searches the title and reference. `exercise` filters training exercises in or out. `kind` and `severity` filter by the report's classification. `report_overdue=true` lists drafts past their 48-hour due time at the safety office (never an exercise). `airport_or_unspecified` lists incidents at that airport or with no airport recorded.
  * @summary List incidents
  */
 export function useIncidentsListIncidents<

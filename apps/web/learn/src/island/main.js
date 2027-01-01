@@ -153,7 +153,7 @@ function check(cells, task) {
   for (const [n, c] of [cells, other].entries()) {
     const want = task.want(c);
     for (const id of task.cells) { let got; try { got = v(c, id); } catch (e) { return `${id}: ${e.message}.`; }
-      if (typeof got !== "number" || Math.abs(got - want[id]) > 1e-9) return n ? `${id} shows the right number now, but it would be wrong if the boxes or prices changed. Use cell names, not typed numbers.` : `${id} should not be ${got === "" ? "blank" : got}. ${task.hint}`; }
+      if (!Number.isFinite(got) || Math.abs(got - want[id]) > 1e-9) return n ? `${id} shows the right number now, but it would be wrong if the boxes or prices changed. Use cell names, not typed numbers.` : `${id} should not be ${got === "" ? "blank" : got}. ${task.hint}`; }
   }
   return "";
 }

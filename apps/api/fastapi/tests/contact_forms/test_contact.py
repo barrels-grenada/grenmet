@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.contact_forms.config import contact_settings, recipient_for
 from src.contact_forms.models import ContactMessage
+from src.email_colour import CLIENT_ACCENT
 from src.notifications.models import OutboundEmail
 from tests.email_payload import payload_html
 
@@ -64,6 +65,7 @@ async def test_message_is_stored_and_one_email_queued(
     assert mails[0].transactional is True
     assert mails[0].template == "card"
     assert mails[0].html is None
+    assert mails[0].props["accent"] == CLIENT_ACCENT
     html = payload_html({"props": mails[0].props})
     assert "<script>" not in html  # visitor text is escaped
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html

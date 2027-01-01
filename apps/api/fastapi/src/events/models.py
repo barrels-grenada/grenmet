@@ -67,7 +67,7 @@ class Organiser(EventsModel):
     organisation_id: Mapped[str | None] = mapped_column(Text, unique=True)
     #: Completed organisation upload (purpose organiser-logo); no cross-DB FK.
     logo_file_id: Mapped[uuid.UUID | None] = mapped_column(index=True, default=None)
-    #: Accent for the organiser's mail: ``#rrggbb``, lower case, or NULL for navy.
+    #: Accent for the organiser's mail: ``#rrggbb``, lower case, or NULL for Barrels blue.
     brand_color: Mapped[str | None] = mapped_column(Text, default=None)
     # Public contact and social links (#1623), all optional, stored normalised by
     # ``schemas.OrganiserProfileUpdate``: an https address, an email, E.164, WhatsApp

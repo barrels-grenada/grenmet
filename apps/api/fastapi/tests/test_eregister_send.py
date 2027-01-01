@@ -3517,10 +3517,13 @@ async def test_send_whose_mail_record_expired_settles_as_unknown(db_async) -> No
             detail={"email_ids": [str(value) for value in ids]},
         )
 
-    for row in (log(_uuid.uuid4()), log(sent.id, _uuid.uuid4())):
+    for row, reason in (
+        (log(_uuid.uuid4()), _sends.EXPIRED_RECORD),
+        (log(sent.id, _uuid.uuid4()), "Email reached 1 of 2 recipients (1 unknown)"),
+    ):
         assert await _sends.settle_email(db_async, row) is True
         assert row.status == _sends.STATUS_FAILED
-        assert row.last_error == _sends.EXPIRED_RECORD
+        assert row.last_error == reason
 
     whole = log(sent.id)
     assert await _sends.settle_email(db_async, whole) is True

@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import outbox as platform_outbox
 from src import recipients as mail_recipients
 from src.audit import service as audit_service
+from src.audit.listener import ACTOR_KEY
 from src.auth.models import User
 from src.config import settings
 from src.eregister.exceptions import (
@@ -850,7 +851,13 @@ async def _return_replaced_emails(
             ):
                 platform_outbox.release_for_old_workers(delivery)
         # As it was before the stop, then read from the mails again.
-        dropped = ("replaced_email_ids", "refused", "policy", "not_sent")
+        dropped = (
+            "replaced_email_ids",
+            "refused",
+            "policy",
+            "not_sent",
+            "partial_delivery",
+        )
         row.detail = {k: v for k, v in detail.items() if k not in dropped}
         row.status = STATUS_QUEUED
         row.last_error = None
@@ -1379,19 +1386,24 @@ async def _audit_record_only(
 
 async def _audit_stopped_mail(session: AsyncSession, log: ERegisterSend) -> None:
     """Audit an email that the last check before a try stopped as record only."""
-    await audit_service.record_change(
-        session,
-        entity_type="eregister_send_refused",
-        entity_id=str(log.observation_id),
-        record_type="eregister_send_refused",
-        record_id=str(log.observation_id),
-        action="refused",
-        changes={
-            "station_id": (None, log.station_id),
-            "target": (None, log.target),
-            "reason": (None, RECORD_ONLY_MAIL),
-        },
-    )
+    before = session.info.get(ACTOR_KEY)
+    audit_service.set_actor(session, None)
+    try:
+        await audit_service.record_change(
+            session,
+            entity_type="eregister_send_refused",
+            entity_id=str(log.observation_id),
+            record_type="eregister_send_refused",
+            record_id=str(log.observation_id),
+            action="refused",
+            changes={
+                "station_id": (None, log.station_id),
+                "target": (None, log.target),
+                "reason": (None, RECORD_ONLY_MAIL),
+            },
+        )
+    finally:
+        audit_service.set_actor(session, before)
 
 
 def _sends_key(station_id: str) -> Any:
@@ -1473,10 +1485,12 @@ def retire_row(
     _stage_retired_audit(session, row, actor_id, reason)
 
 
-async def _skip_undelivered_mail(session: AsyncSession, row: ERegisterSend) -> None:
+async def _skip_undelivered_mail(
+    session: AsyncSession, row: ERegisterSend
+) -> Sequence[OutboundEmail]:
     ids = [UUID(value) for value in (row.detail or {}).get("email_ids", [])]
     if not ids:
-        return
+        return []
     # Read fresh: the session can hold these rows from before, and a mail that left
     # meanwhile must stay sent.
     mails = await session.scalars(
@@ -1485,9 +1499,11 @@ async def _skip_undelivered_mail(session: AsyncSession, row: ERegisterSend) -> N
         .with_for_update()
         .execution_options(populate_existing=True)
     )
-    for mail in mails:
+    deliveries = mails.all()
+    for mail in deliveries:
         if mail_transitions.is_waiting(mail):
             mail_transitions.mark_skipped(mail, SWITCHED_OFF_ERROR)
+    return deliveries
 
 
 async def retire_for_switch_off(
@@ -1511,13 +1527,20 @@ async def retire_for_switch_off(
     )
     retired = 0
     for row in rows:
+        mails: Sequence[OutboundEmail] = []
         if row.target == TARGET_EMAIL:
             # Mail that already left is sent, not refused: settle first.
             await settle_email(session, row)
             if row.status != STATUS_QUEUED:
                 continue
-            await _skip_undelivered_mail(session, row)
+            mails = await _skip_undelivered_mail(session, row)
         retire_row(session, row, actor_id)
+        if mails:
+            delivered, undelivered = _mail_outcomes(mails)
+            failed = _unplanned_mail(row, undelivered)
+            failed_count = sum(mail.last_error != SWITCHED_OFF_ERROR for mail in failed)
+            stopped = len(undelivered) - failed_count
+            _describe_partial_email(row, delivered, stopped, failed_count)
         retired += 1
     await session.commit()
     return retired
@@ -1700,6 +1723,47 @@ async def is_trying(session: AsyncSession, log: ERegisterSend) -> bool:
     return found is not None
 
 
+def _mail_outcomes(mails: Sequence[OutboundEmail]) -> tuple[int, list[OutboundEmail]]:
+    undelivered = [
+        mail for mail in mails if mail.status != OutboundEmailStatus.SENT.value
+    ]
+    return len(mails) - len(undelivered), undelivered
+
+
+def _unplanned_mail(
+    log: ERegisterSend, undelivered: list[OutboundEmail]
+) -> list[OutboundEmail]:
+    if log.detail.get("rejected"):
+        return []
+    replaced = set(log.detail.get("replaced_email_ids", []))
+    return [
+        mail
+        for mail in undelivered
+        if str(mail.id) not in replaced
+        and mail.last_error
+        not in {mail_recipients.HELD, REJECTED_MAIL, RECORD_ONLY_MAIL}
+    ]
+
+
+def _describe_partial_email(
+    log: ERegisterSend, delivered: int, stopped: int, failed: int, unknown: int = 0
+) -> None:
+    if not delivered or not (stopped or failed or unknown):
+        return
+    total = delivered + stopped + failed + unknown
+    outcomes = ", ".join(
+        f"{count} {label}"
+        for count, label in (
+            (stopped, "stopped"),
+            (failed, "failed"),
+            (unknown, "unknown"),
+        )
+        if count
+    )
+    log.last_error = f"Email reached {delivered} of {total} recipients ({outcomes})"
+    log.detail = {**log.detail, "partial_delivery": True}
+
+
 async def settle_email(session: AsyncSession, log: ERegisterSend) -> bool:
     """Mirror the outbox: sent when every mail left, failed when one gave up.
 
@@ -1726,45 +1790,39 @@ async def settle_email(session: AsyncSession, log: ERegisterSend) -> bool:
     ]
     until = useful_until(log)
     out_of_time = utc_now() > until + _LAST_TRY
-    rejected = log.detail.get("rejected", False)
     if waiting and not out_of_time:
         return False
-    if len(mails) < len(set(ids)):
-        # The retention purge deletes final delivery-log rows after 90 days (#1629),
-        # so a send nobody checked until then has lost part of its record. Its
-        # outcome is unknown; say so rather than staying queued forever.
+    delivered, gave_up = _mail_outcomes(mails)
+    missing = _unplanned_mail(log, gave_up)
+    stopped = len(gave_up) - len(missing)
+    if any(mail.last_error == RECORD_ONLY_MAIL for mail in gave_up):
+        await _audit_stopped_mail(session, log)
+    unknown = len(set(ids)) - len(mails)
+    if unknown:
+        # The retention purge removes final delivery records after 90 days (#1629).
         log.status = STATUS_FAILED
         log.last_error = EXPIRED_RECORD
+        _describe_partial_email(log, delivered, stopped, len(missing), unknown)
         return True
-    gave_up = [mail for mail in mails if mail.status != OutboundEmailStatus.SENT.value]
     if gave_up:
         log.status = STATUS_FAILED
-        replaced = (log.detail or {}).get("replaced_email_ids", [])
-        missing = [
-            mail
-            for mail in gave_up
-            if not rejected
-            and str(mail.id) not in replaced
-            and mail.last_error
-            not in {mail_recipients.HELD, REJECTED_MAIL, RECORD_ONLY_MAIL}
-        ]
         if missing:
             reason = OUT_OF_TIME if missing[0] in waiting else missing[0].last_error
             log.last_error = (reason or "Email delivery failed")[:1000]
             log.detail = {**log.detail, "not_sent": len(missing)}
         else:
             first = gave_up[0]
-            if rejected or first.last_error == REJECTED_MAIL:
+            if log.detail.get("rejected") or first.last_error == REJECTED_MAIL:
                 log.last_error = REJECTED_MAIL
-            elif str(first.id) in replaced:
+            elif str(first.id) in log.detail.get("replaced_email_ids", []):
                 log.last_error = REPLACED_MAIL
             elif first.last_error == RECORD_ONLY_MAIL:
                 log.last_error = RECORD_ONLY_MAIL
-                await _audit_stopped_mail(session, log)
             else:
                 log.last_error = mail_recipients.HELD
             log.refused_by_policy = True
             log.detail = {**log.detail, "refused": True, "policy": True}
+        _describe_partial_email(log, delivered, stopped, len(missing))
         return True
     log.status = STATUS_SENT
     log.sent_at = max(mail.sent_at or utc_now() for mail in mails)

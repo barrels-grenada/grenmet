@@ -427,6 +427,24 @@ test("an All Clear follows grey and uses the package's All clear words and the g
   assert.equal(alerts[1].parts[0].guidance, "");
 });
 
+test("every warning lists its areas in the feed's own words", () => {
+  const areasOf = (areas) =>
+    parseAlerts(feed(alert({}, { severity: "Severe", areas })), feedTime)
+      .alerts[0].parts[0].areas;
+  const named = (...names) => names.map((area_desc) => ({ area_desc }));
+  assert.equal(areasOf(named("Saint George")), "Saint George");
+  assert.equal(
+    areasOf(named("Saint George", " Carriacou ", "Saint George")),
+    "Saint George, Carriacou"
+  );
+  for (const none of [undefined, null, "Saint George", [], [{}], named(" ")])
+    assert.equal(areasOf(none), "none named");
+  assert.equal(
+    areasOf([...named("Saint George"), {}]),
+    "Saint George, and an area without a name"
+  );
+});
+
 test("unreadable part fields keep the warning and a readable onset or effective time", () => {
   const info = [
     null,

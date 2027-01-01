@@ -3592,6 +3592,35 @@ test("a successful site clock separates current and coming parts and reads their
   assert.ok(!withoutClock.title.includes("in force"));
 });
 
+test("each warning shows and speaks its own areas, or says that none are named", async () => {
+  const one = liveAlert("Surge", "Extreme");
+  one.info[0].areas = [{ area_desc: "Saint George" }];
+  const several = liveAlert("Surf", "Severe");
+  several.info[0].areas = [
+    { area_desc: "Carriacou" },
+    { area_desc: "Petite Martinique" },
+  ];
+  const none = liveAlert("Haze", "Moderate");
+  none.info[0].areas = [];
+  const page = await forecastPage(warningAnswer(one, several, none));
+  assert.deepEqual(page.headlines, ["Surge", "Surf", "Haze"]);
+  for (const output of [page.renderedList, page.announcement]) {
+    const order = [
+      "Surge",
+      "Areas: Saint George",
+      "Surf",
+      "Areas: Carriacou, Petite Martinique",
+      "Haze",
+      "Areas: none named",
+    ].map((words) => output.indexOf(words));
+    assert.ok(!order.includes(-1), output);
+    assert.deepEqual(
+      order,
+      [...order].sort((a, b) => a - b)
+    );
+  }
+});
+
 test("an All Clear for one area keeps warnings in the heading while one is in force", async () => {
   const ended = liveAlert("Advisory ends for the south", "Severe");
   ended.info[0].response_types = ["AllClear"];

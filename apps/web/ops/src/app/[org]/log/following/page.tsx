@@ -58,8 +58,8 @@ function Categories({
                 <WriterField />
                 <input name="following" type="hidden" value={String(!direct)} />
                 <button className={LINK} type="submit">
-                  {direct ? "Stop following" : "Follow"}
-                  <span className="sr-only"> {name}</span>
+                  {direct ? "Stop following" : "Follow"}{" "}
+                  <span className="sr-only">{name}</span>
                 </button>
               </form>
               {branch(id, direct ? name : coveredBy)}

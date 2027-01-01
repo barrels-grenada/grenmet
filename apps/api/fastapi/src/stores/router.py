@@ -18,7 +18,7 @@ from src.openapi_responses import (
 from src.pagination import PaginationDep
 
 from . import access, budget, service
-from .dependencies import BudgetPageOrganisation, StoresContext
+from .dependencies import BudgetContext, BudgetPageOrganisation, StoresContext
 from .models import BudgetRequestStatus, RequisitionStatus, StoreItem, StoreLocation
 from .schemas import (
     BudgetApprove,
@@ -120,9 +120,8 @@ async def _public(
     description="Organisation, department and which stores actions the caller may take. UI hint only; every endpoint still enforces its permission.",
     responses=AUTHENTICATED,
 )
-async def get_access(*, session: SessionDep, current_user: CurrentUser) -> Any:
-    base = await service.get_access(session, current_user)
-    ctx = await access.context_for(session, current_user)
+async def get_access(*, session: SessionDep, ctx: BudgetContext) -> Any:
+    base = await service.get_access(session, ctx)
     return budget.with_budget_access(base, await budget.read_access_flags(session, ctx))
 
 
@@ -649,7 +648,7 @@ async def _budget_public(
 async def list_budget_requests(
     *,
     session: SessionDep,
-    ctx: StoresContext,
+    ctx: BudgetContext,
     pagination: PaginationDep,
     status_filter: Annotated[
         list[BudgetRequestStatus] | None, Query(alias="status")
@@ -715,7 +714,7 @@ async def create_budget_request(
     responses={**AUTHENTICATED, **NOT_FOUND},
 )
 async def get_budget_request(
-    *, session: SessionDep, ctx: StoresContext, request_id: uuid.UUID
+    *, session: SessionDep, ctx: BudgetContext, request_id: uuid.UUID
 ) -> Any:
     return await _budget_public(
         session, ctx, await budget.get_request(session, ctx, request_id)
@@ -733,7 +732,7 @@ async def get_budget_request(
 async def update_budget_request(
     *,
     session: SessionDep,
-    ctx: StoresContext,
+    ctx: BudgetContext,
     request_id: uuid.UUID,
     payload: BudgetRequestUpdate,
 ) -> Any:
@@ -755,7 +754,7 @@ async def update_budget_request(
 async def submit_budget_request(
     *,
     session: SessionDep,
-    ctx: StoresContext,
+    ctx: BudgetContext,
     request_id: uuid.UUID,
     payload: BudgetSubmit,
 ) -> Any:
@@ -775,7 +774,7 @@ async def submit_budget_request(
 async def cancel_budget_request(
     *,
     session: SessionDep,
-    ctx: StoresContext,
+    ctx: BudgetContext,
     request_id: uuid.UUID,
     payload: BudgetCancel,
 ) -> Any:
@@ -795,7 +794,7 @@ async def cancel_budget_request(
 async def approve_budget_request(
     *,
     session: SessionDep,
-    ctx: StoresContext,
+    ctx: BudgetContext,
     request_id: uuid.UUID,
     payload: BudgetApprove,
 ) -> Any:
@@ -819,7 +818,7 @@ async def approve_budget_request(
 async def reject_budget_request(
     *,
     session: SessionDep,
-    ctx: StoresContext,
+    ctx: BudgetContext,
     request_id: uuid.UUID,
     payload: BudgetNote,
 ) -> Any:
@@ -843,7 +842,7 @@ async def reject_budget_request(
 async def return_budget_request(
     *,
     session: SessionDep,
-    ctx: StoresContext,
+    ctx: BudgetContext,
     request_id: uuid.UUID,
     payload: BudgetNote,
 ) -> Any:
@@ -867,7 +866,7 @@ async def return_budget_request(
 async def receive_budget_request(
     *,
     session: SessionDep,
-    ctx: StoresContext,
+    ctx: BudgetContext,
     request_id: uuid.UUID,
     payload: BudgetReceive,
 ) -> Any:
@@ -886,7 +885,7 @@ async def receive_budget_request(
     description="Who signs the last budget step when its holder is the one asking, whether that person can still sign, and how many requests wait for them or for a person to be named. Requires stores.budget_deputy.manage for the whole organisation.",
     responses=AUTHENTICATED,
 )
-async def get_budget_deputy(*, session: SessionDep, ctx: StoresContext) -> Any:
+async def get_budget_deputy(*, session: SessionDep, ctx: BudgetContext) -> Any:
     return await budget.get_deputy(session, ctx)
 
 
@@ -899,7 +898,7 @@ async def get_budget_deputy(*, session: SessionDep, ctx: StoresContext) -> Any:
     responses=AUTHENTICATED,
 )
 async def list_possible_budget_deputies(
-    *, session: SessionDep, ctx: StoresContext
+    *, session: SessionDep, ctx: BudgetContext
 ) -> Any:
     return await budget.list_possible_deputies(session, ctx)
 
@@ -913,7 +912,7 @@ async def list_possible_budget_deputies(
     responses={**ERRORS, **DEPUTY_REFUSED},
 )
 async def set_budget_deputy(
-    *, session: SessionDep, ctx: StoresContext, payload: BudgetDeputySet
+    *, session: SessionDep, ctx: BudgetContext, payload: BudgetDeputySet
 ) -> Any:
     deputy = await budget.set_deputy(session, ctx, payload)
     await session.commit()

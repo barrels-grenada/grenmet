@@ -378,6 +378,8 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     RegisterObservationRead[]
   >([]);
   const liveObservationsRef = useRef(liveObservations);
+  // A decision or restore read applies to the hour as it was when requested.
+  const hourRevisions = useRef(new Map<number, number>());
   const [observationsMayBeStale, setObservationsMayBeStale] = useState(false);
   // A QC decision can complete after the list has rendered again.
   useLayoutEffect(() => {
@@ -834,6 +836,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   // rejected that one. The next save makes a new entry, so the observer hears it first.
   function rejectedSince(): SaveOutcome {
     forgetKept();
+    advanceHourRevision(iso);
     setLiveObservations((current) =>
       current.map((item) =>
         holdsHour(item) &&
@@ -971,10 +974,21 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
       : { kind: "stop", outcome: { kind: "confirm", holder } };
   }
 
+  function hourRevision(observedAt: string): number {
+    return hourRevisions.current.get(Date.parse(observedAt)) ?? 0;
+  }
+
+  function advanceHourRevision(observedAt: string): number {
+    const revision = hourRevision(observedAt) + 1;
+    hourRevisions.current.set(Date.parse(observedAt), revision);
+    return revision;
+  }
+
   // The list gives way to what the register holds now, also when it did not show that
   // entry yet: another entry of the hour is no longer the approved one.
   function showHolder(holder: RegisterObservationRead) {
     const hour = Date.parse(holder.observed_at);
+    advanceHourRevision(holder.observed_at);
     setLiveObservations((current) =>
       withEntry(current, holder).map((item) =>
         item.id !== holder.id &&
@@ -986,7 +1000,8 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     );
   }
 
-  function showQcDecision(updated: RegisterObservationRead) {
+  /** Puts the API's reply over the row of the same entry. */
+  function showReply(updated: RegisterObservationRead) {
     setLiveObservations((current) =>
       current.map((item) =>
         item.id === updated.id
@@ -1003,6 +1018,31 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
           : item
       )
     );
+  }
+
+  function showQcDecision(
+    updated: RegisterObservationRead,
+    submittedRevision?: number
+  ) {
+    const observedAt = updated.observed_at;
+    const currentRevision = hourRevision(observedAt);
+    if (
+      submittedRevision !== undefined &&
+      submittedRevision !== currentRevision
+    ) {
+      void hourHolder(observedAt).then(
+        (holder) => {
+          if (hourRevision(observedAt) !== currentRevision) return;
+          // A rejected entry stays rejected, also when nothing holds the hour now.
+          if (updated.state === "rejected") showReply(updated);
+          if (holder) showHolder(holder);
+        },
+        () => setObservationsMayBeStale(true)
+      );
+      return;
+    }
+    const revision = advanceHourRevision(updated.observed_at);
+    showReply(updated);
     if (updated.state !== "rejected" || !updated.supersedes_id) return;
     // The reject reply contains only the correction. Read the restored row.
     const superseded = liveObservationsRef.current.find(
@@ -1012,16 +1052,18 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
       (restored) => {
         // The API gives versions as fixed-width UTC strings with microseconds.
         if (
-          !(restored && superseded) ||
-          restored.id !== superseded.id ||
-          restored.updated_at < superseded.updated_at
+          !restored ||
+          restored.id !== updated.supersedes_id ||
+          hourRevision(updated.observed_at) !== revision ||
+          (superseded && restored.updated_at < superseded.updated_at)
         ) {
           return;
         }
+        advanceHourRevision(updated.observed_at);
         setLiveObservations((current) =>
-          current.includes(superseded)
-            ? current.map((item) => (item === superseded ? restored : item))
-            : current
+          superseded && !current.includes(superseded)
+            ? current
+            : withEntry(current, restored)
         );
       },
       () => setObservationsMayBeStale(true)
@@ -1064,6 +1106,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
       return null;
     }
     const saved = result.data;
+    advanceHourRevision(saved.observed_at);
     setSaveState("saved");
     markKept();
     savedRef.current = { key: formKey, record: saved };
@@ -1160,6 +1203,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     storedRef.current.set(key, approved.body);
     unconfirmedRef.current = null;
     // An hour outside the newest 24 comes in too, or it could never be emailed.
+    advanceHourRevision(approved.observed_at);
     setLiveObservations((current) => withEntry(current, approved));
   }
 
@@ -1828,7 +1872,11 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
       </div>
 
       {live ? (
-        <QcQueue onDecided={showQcDecision} userId={sessionUser.id} />
+        <QcQueue
+          hourRevision={hourRevision}
+          onDecided={showQcDecision}
+          userId={sessionUser.id}
+        />
       ) : null}
 
       {/* Daily summaries beside the latest reports */}

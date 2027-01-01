@@ -32,6 +32,7 @@ class CrawlPolicy:
     max_age: timedelta | None = None
     timeout_seconds: int = 15 * 60
     expected_images_stat: str | None = None
+    gone_images_stat: str | None = None
     freshness_fields: tuple[str, ...] = ("observation_time", "source_modified")
 
 
@@ -78,6 +79,7 @@ class CrawlOutcome:
         self._policies = dict(CRAWL_POLICIES if policies is None else policies)
         self._stored_images: dict[str, dict[str, datetime | None]] = {}
         self._now = now or (lambda: datetime.now(UTC))
+        self._stored_despite_gone: dict[str, set[str]] = {}
 
     def record_error(self, *args, **kwargs):
         """An errback and Scrapy's error signals: each hands over the failure."""
@@ -114,6 +116,9 @@ class CrawlOutcome:
         stored_images = self._stored_images.setdefault(spider.name, {})
         for path in paths:
             stored_images[path] = timestamp
+        # A HEAD request can say a picture is gone when its download still works.
+        if (item.get("raw_metadata") or {}).get("http_status") in (404, 410):
+            self._stored_despite_gone.setdefault(spider.name, set()).update(paths)
 
     def record_closed(self, spider, reason):
         if reason != "finished":
@@ -140,7 +145,19 @@ class CrawlOutcome:
                 if stats is not None
                 else 0
             )
-            required_images = max(required_images, int(expected_images or 0))
+            expected_images = int(expected_images or 0)
+            if policy.gone_images_stat is not None and stats is not None:
+                # Pictures the source has removed are not a failed run, unless
+                # they are more than half of the page: then the source is broken.
+                gone = int(stats.get_value(policy.gone_images_stat, 0) or 0)
+                gone -= len(self._stored_despite_gone.get(spider.name, ()))
+                excused = max(0, min(gone, expected_images // 2))
+                if excused:
+                    spider.logger.warning(
+                        "Excused %d pictures the source has removed", excused
+                    )
+                expected_images -= excused
+            required_images = max(required_images, expected_images)
         if policy is not None and usable_images < required_images:
             spider.logger.error(
                 "Crawl produced %d usable images; expected at least %d",
@@ -171,6 +188,7 @@ CRAWL_POLICIES = {
         max_age=timedelta(hours=1),
         timeout_seconds=30 * 60,
         expected_images_stat="wxwatch/expected_images",
+        gone_images_stat="wxwatch/gone_images",
         freshness_fields=("fetched_at",),
     ),
     "uwyo": CrawlPolicy(required_images=4, max_age=timedelta(hours=36)),

@@ -6,7 +6,7 @@ import importlib.util
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -22,8 +22,13 @@ from src.auth.config import auth_settings
 from src.auth.models import Role, User
 from src.config import settings
 from src.feature_flags import service as flags
+from src.notifications import service as notification_service
 from src.notifications.dispatch import link_url
-from src.notifications.models import NotificationDelivery, NotificationSetting
+from src.notifications.models import (
+    NotificationDelivery,
+    NotificationSetting,
+    NotificationSnooze,
+)
 from src.organisations.models import PlatformOrganisation
 from src.staff.models import EmploymentRecord, EmploymentStatus
 from src.stores import budget_signers, router
@@ -41,6 +46,7 @@ from tests.stores.budget_support import (
     MANAGER,
     READ,
     RECEIVE,
+    SELF,
     SUBMIT,
     WRITE,
     act,
@@ -150,6 +156,65 @@ async def test_many_requests_for_one_missing_role_are_one_notice(
         await asked(async_client, user, submit=True)
     assert len(await told(db_async, giver, n.BUDGET_NEEDS_ROLE)) == 1
     assert len(await told(db_async, user, n.BUDGET_NOBODY_ASKER)) == 3
+
+
+async def test_a_snoozed_missing_role_notice_is_sent_once_after_expiry(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    giver = await _role_giver(db_async)
+    user = await requester(db_async)
+    now = datetime(2026, 12, 30, 3, tzinfo=UTC).replace(tzinfo=None)
+    until = now + timedelta(hours=2)
+    monkeypatch.setattr(notification_service, "utc_now", lambda: now)
+    monkeypatch.setattr(budget_signers, "utc_now", lambda: now)
+    db_async.add(
+        NotificationSnooze(
+            organisation_id="gaa",
+            event_key=n.BUDGET_NEEDS_ROLE,
+            created_at=now,
+            until=until,
+        )
+    )
+    await db_async.commit()
+
+    sent = await asked(async_client, user, submit=True)
+    req = await db_async.get_one(BudgetRequest, uuid.UUID(sent["id"]))
+    since = req.nobody_since
+    assert since == now
+    assert await told(db_async, giver, n.BUDGET_NEEDS_ROLE) == []
+    (notice,) = await told(db_async, user, n.BUDGET_NOBODY_ASKER)
+    assert notice.body == "Your request is still open. You do not have to ask again."
+
+    now = until
+    assert await budget_signers.sweep(db_async) == 0
+    assert req.nobody_since == since
+    (escalation,) = await told(db_async, giver, n.BUDGET_NEEDS_ROLE)
+    assert escalation.dedupe_key == (
+        f"{n.BUDGET_NEEDS_ROLE}:gaa:dept_a:stores-budget-manager:2026-12-29:{giver.id}"
+    )
+
+    assert await budget_signers.sweep(db_async) == 0
+    assert len(await told(db_async, giver, n.BUDGET_NEEDS_ROLE)) == 1
+    assert len(await told(db_async, user, n.BUDGET_NOBODY_ASKER)) == 1
+
+
+async def test_missing_role_notice_supports_maximum_length_ids(
+    db_async: AsyncSession, async_client: httpx.AsyncClient
+) -> None:
+    giver = await _role_giver(db_async)
+    user = await person(
+        db_async, "d" * 100, READ, WRITE, scope=SELF, organisation="o" * 100
+    )
+
+    sent = await asked(async_client, user, submit=True)
+
+    assert sent["nobody_can_sign"] is True
+    (notice,) = await told(db_async, giver, n.BUDGET_NEEDS_ROLE)
+    assert "stores-budget-manager" in notice.body
+    assert await budget_signers.sweep(db_async) == 0
+    assert len(await told(db_async, giver, n.BUDGET_NEEDS_ROLE)) == 1
 
 
 async def test_missing_role_notices_follow_grenada_midnight(

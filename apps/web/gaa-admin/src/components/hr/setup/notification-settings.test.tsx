@@ -137,6 +137,42 @@ describe("NotificationSettings", () => {
     });
   });
 
+  it("keeps fixed wording read-only while saving other settings", async () => {
+    const fixed = { ...overdue, fixed_text: true };
+    const saved: Record<string, unknown>[] = [];
+    server.use(
+      http.get(`${BASE}/api/v1/notifications/settings`, () =>
+        HttpResponse.json({ ...SETTINGS, events: [fixed] })
+      ),
+      http.put(
+        `${BASE}/api/v1/notifications/settings/:key`,
+        async ({ request }) => {
+          saved.push((await request.json()) as Record<string, unknown>);
+          return HttpResponse.json(fixed);
+        }
+      )
+    );
+    renderSettings();
+
+    fireEvent.click(await screen.findByRole("button", { name: EDIT_REMINDER }));
+    expect(await screen.findByLabelText("Title")).toHaveAttribute("readonly");
+    expect(screen.getByLabelText("Message")).toHaveAttribute("readonly");
+    fireEvent.change(
+      screen.getByLabelText("Remind the approver after (days)"),
+      {
+        target: { value: "3" },
+      }
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]).toMatchObject({
+      title_template: fixed.title_template,
+      body_template: fixed.body_template,
+      params: { remind_after_days: 3 },
+    });
+  });
+
   it("keeps an urgent notification switched on", async () => {
     server.use(
       http.get(`${BASE}/api/v1/notifications/settings`, () =>

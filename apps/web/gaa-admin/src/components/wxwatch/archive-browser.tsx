@@ -9,11 +9,11 @@ import { archiveBulletinSchema } from "@barrelsgd/api-client";
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import type { Route } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { getImageUrl } from "@/lib/wxwatch/utils";
+import { RetryingImage } from "./retrying-image";
 
 const SOURCE_LABELS: Record<string, string> = {
   gnca: "GeoNetCast receiver (GOES-19)",
@@ -316,14 +316,12 @@ function EditionEvidence({ item }: { item: ArchiveEdition }) {
   );
 }
 function ArchiveImage({ item }: { item: ArchiveEdition }) {
-  const [failed, setFailed] = useState(false);
   let imageUrl = item.storage_path ? getImageUrl(item.storage_path) : null;
   if (item.image_asset_id) {
     imageUrl = `/_backend/wxwatch/assets/${encodeURIComponent(item.image_asset_id)}`;
   }
   if (
     !imageUrl ||
-    failed ||
     item.replica_state === "missing" ||
     item.replica_state === "failed"
   )
@@ -339,11 +337,19 @@ function ArchiveImage({ item }: { item: ArchiveEdition }) {
         Open full-size image
       </a>
       <div className="bg-muted relative h-96">
-        <Image
+        <RetryingImage
           alt={item.title}
           className="object-contain"
+          fallback={(retry) => (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center">
+              <p>Image unavailable. Its archive record is retained.</p>
+              <Button onClick={retry} variant="outline">
+                Try again
+              </Button>
+            </div>
+          )}
           fill
-          onError={() => setFailed(true)}
+          key={imageUrl}
           sizes="(min-width: 1024px) 50vw, 100vw"
           src={imageUrl}
           unoptimized

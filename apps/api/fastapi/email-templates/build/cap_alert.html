@@ -14,7 +14,8 @@
 <p style="margin:0 0 8px;font-size:13px;color:#6b7280;text-transform:uppercase;letter-spacing:0.04em;">{{ projectName }} &middot; {{ label }}</p>
 <p style="margin:0 0 12px;font-size:22px;font-weight:600;color:#0b132b;line-height:1.4;">{{ headline }}</p>
 <p style="margin:12px 0;font-size:16px;color:#4b5563;line-height:1.6;"><strong>{{ event }}</strong>{% if areas %} for {{ areas }}{% endif %}.</p>
-<p style="margin:12px 0;font-size:14px;color:#4b5563;line-height:1.5;">Severity: {{ severity }}. Urgency: {{ urgency }}. Certainty: {{ certainty }}.{% if effective %}<br>Effective: {{ effective }}{% endif %}{% if expires %}<br>Expires: {{ expires }}{% endif %}</p>
+{% if expectedFrom %}<p style="margin:12px 0;font-size:16px;color:#4b5563;line-height:1.6;"><strong>Expected from: {{ expectedFrom }}</strong></p>
+{% endif %}<p style="margin:12px 0;font-size:14px;color:#4b5563;line-height:1.5;">Severity: {{ severity }}. Urgency: {{ urgency }}. Certainty: {{ certainty }}.{% if effective %}<br>{{ 'Warning valid from' if expectedFrom else 'Effective' }}: {{ effective }}{% endif %}{% if expires %}<br>Expires: {{ expires }}{% endif %}</p>
 {% if otherParts %}<p style="margin:12px 0;font-size:16px;color:#4b5563;line-height:1.6;">{{ otherParts }}</p>{% endif %}
 {% if reason %}<p style="margin:12px 0;font-size:16px;color:#4b5563;line-height:1.6;"><strong>Reason:</strong> {{ reason }}</p>{% endif %}
 {% if instruction %}<p style="margin:12px 0;font-size:16px;color:#4b5563;line-height:1.6;"><strong>{{ advice or 'What to do' }}:</strong> {{ instruction }}</p>{% endif %}

@@ -343,6 +343,23 @@ def test_hazard_and_grenada_times_are_on_the_picture(
     assert "Issued 21 Dec 2026, 3:00 pm. Expiry not stated (Grenada time)" in open_ended
 
 
+def test_map_distinguishes_the_warning_start_from_the_hazard(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    info = CapInfo(
+        event="Flood",
+        severity=CapSeverity.SEVERE,
+        effective=_SENT + timedelta(hours=2),
+        onset=_SENT + timedelta(hours=3),
+        expires=_ENDS,
+    )
+    area = CapArea(info_id=info.id, area_desc="Grenada", polygons=[_SEA_BOX])
+    drawn = _drawn_text(monkeypatch, *map_blocks([info], [area], sent=_SENT))
+    text = " ".join(drawn)
+    assert "Starts 21 Dec 2026, 5:00 pm" in text
+    assert "Expected from 21 Dec 2026, 6:00 pm" in text
+
+
 def test_area_outside_the_map_is_mentioned(monkeypatch: pytest.MonkeyPatch) -> None:
     near = _area(polygons=[_SEA_BOX])
     far = _area(polygons=[_box(-58.0, 12.0, -57.0, 13.0)])
@@ -818,6 +835,22 @@ def _card(
     img = Image.open(io.BytesIO(png))
     assert img.size == (1200, 630)
     return " ".join(words), img.convert("RGB").getpixel((5, 5))
+
+
+def test_social_card_names_the_expected_hazard_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    part = picture.Part(
+        severity="Severe",
+        headline="Flood warning",
+        areas=("Grenada",),
+        expires=_ENDS,
+        expected_from=_SENT + timedelta(hours=3),
+    )
+    text, colour = _card(monkeypatch, part)
+    assert "Expected from 21 Dec 2026, 6:00 pm (Grenada time)" in text
+    assert "Until 21 Dec 2026, 9:00 pm" in text
+    assert colour == picture.SEVERITY_COLORS["Severe"]
 
 
 @pytest.mark.parametrize(

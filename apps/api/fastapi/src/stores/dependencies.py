@@ -20,3 +20,13 @@ BudgetPageOrganisation = Annotated[
         description="When supplied, must match the caller's current employer.",
     ),
 ]
+
+
+async def get_budget_context(
+    ctx: StoresContext, organisation: BudgetPageOrganisation = None
+) -> access.Context:
+    access.require_budget_page(ctx, organisation)
+    return ctx
+
+
+BudgetContext = Annotated[access.Context, Depends(get_budget_context)]

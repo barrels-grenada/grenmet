@@ -31,7 +31,7 @@ Editor-facing guide for desk posts (plain language): `docs/operations/cms-editor
 
 ## Rules
 
-- **CMS admission:** only system administrators grant `none`/`writer`/`publisher` in GMS Admin Users. Department and legacy Payload roles never grant access; CMS tokens must remain isolated from staff APIs.
+- **CMS admission:** only system administrators grant `none`/`writer`/`publisher` in GMS Admin Users, once for the weather content and once for Grenada Signal. Department and legacy Payload roles never grant access; CMS tokens must remain isolated from staff APIs.
 - Env through `src/env.ts` only. New: `GMS_SITE_URL` (the weather site's public origin, for newsletter and social links) and `CMS_DISTRIBUTION_SECRET` (at least 32 characters, shared with FastAPI as `X-CMS-Secret`). Neither is written to any `.env` file by agents.
 - `src/lib/zod-jitless.ts` stops Zod's eval probe under the CSP (#2163). Payload's migration loader loads this config without Sentry. Lib modules that the config imports must load `./report-error` lazily (as `lib/social-attachments.ts` and `lib/social-distribution.ts` do).
 - After changing collections, run `generate:types` and `generate:importmap` and commit the generated `payload-types.ts` / import map. Commit them exactly as Payload writes them: Biome ignores both (`biome.jsonc`), so the dev server's rewrites never fail `check:ci`.
@@ -56,6 +56,11 @@ The editorial Postgres suite compares an already-read story with the stored-stor
 published, with `cms.signal.write` and `cms.signal.publish`. A signed-out request
 reads none of it, and signal.barrels.gd still builds from its own files.
 
+A Signal item is always Signal's. A file added from a weather post or page is the
+weather service's, and one added from a Signal item is Signal's; in the media
+library the publication is the one picked. Weather posts and pages take only the
+weather service's files.
+
 Import those files as drafts (sourced stories and briefs only, safe to repeat), in
 `apps/web/cms`, after the person named has signed in to the CMS once:
 
@@ -64,7 +69,8 @@ SIGNAL_IMPORT_AS=<their email> node --env-file-if-exists=.env.local \
   node_modules/payload/bin.js run scripts/import-signal.ts
 ```
 
-Pictures are not imported.
+Pictures are not imported. An item is skipped only while its address exists, so
+running the import again brings back a draft that was deleted.
 
 ## Related
 

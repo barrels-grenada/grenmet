@@ -221,7 +221,12 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "payload_locked_documents_rels_tenants_id_idx" ON "payload_locked_documents_rels" USING btree ("tenants_id");
   INSERT INTO "tenants" ("name", "slug") VALUES ('Grenada Meteorological Service', 'gms'), ('Grenada Signal', 'signal');
   -- Every file so far is the weather service's.
-  UPDATE "media" SET "tenant_id" = (SELECT "id" FROM "tenants" WHERE "slug" = 'gms');`);
+  UPDATE "media" SET "tenant_id" = (SELECT "id" FROM "tenants" WHERE "slug" = 'gms');
+  -- Every account so far too, so that their names still show to each other
+  -- before they next sign in. A sign-in sets an account's publications again.
+  INSERT INTO "users_tenants" ("_order", "_parent_id", "id", "tenant_id")
+  SELECT 1, "users"."id", gen_random_uuid()::text, "tenants"."id"
+  FROM "users", "tenants" WHERE "tenants"."slug" = 'gms';`);
 }
 
 export async function down({ db }: MigrateDownArgs): Promise<void> {

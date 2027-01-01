@@ -10,7 +10,7 @@ import type { StaffUser } from "./permissions";
 import { hasPermission, isCmsStaff, SIGNAL_PUBLISH_KEY } from "./permissions";
 import { PUBLISHED } from "./publication-status";
 import type { TenantSlug } from "./tenants";
-import { TENANTS, tenantIds } from "./tenants";
+import { TENANTS, tenantIds, weatherFiles } from "./tenants";
 
 /** The paths of every field that holds a media item, in one collection or global. */
 export function mediaPaths(fields: FlattenedField[], prefix = ""): string[] {
@@ -126,14 +126,19 @@ export const editMedia: Access = async (args) => {
 };
 
 /**
- * Who may read media. Single files stay public, and so does the site's own
- * server-side reading; the signed-out REST list and count do not.
+ * Who may read media. Files and the site's own server-side reading stay public.
+ * A signed-out REST request opens one weather file's details at a time.
  */
-export const readMedia: Access = ({ req, id, isReadingStaticFile }) =>
-  isCmsStaff(req.user) ||
-  Boolean(isReadingStaticFile) ||
-  (!req.user && req.payloadAPI !== "REST") ||
-  id !== undefined;
+export const readMedia: Access = ({ req, id, isReadingStaticFile }) => {
+  if (
+    isCmsStaff(req.user) ||
+    isReadingStaticFile ||
+    (!req.user && req.payloadAPI !== "REST")
+  )
+    return true;
+  if (id === undefined) return false;
+  return req.user ? true : weatherFiles;
+};
 
 /** Recorded by the server when a file is added; nobody can set or change it. */
 export const stampUploader: CollectionBeforeChangeHook = ({

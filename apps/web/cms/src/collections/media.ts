@@ -8,7 +8,8 @@ import {
   stampUploader,
   uploadedByField,
 } from "../lib/media-access";
-import { limitReaderSort } from "../lib/reader-sort";
+import { limitCmsReaderSort } from "../lib/reader-sort";
+import { fileTenantFromPage } from "../lib/tenants";
 
 /**
  * Media files are public and rarely change, so browsers and any cache in front
@@ -37,7 +38,8 @@ export const Media: CollectionConfig = {
     delete: deleteMedia,
   },
   hooks: {
-    beforeOperation: [limitReaderSort],
+    beforeOperation: [limitCmsReaderSort],
+    beforeValidate: [fileTenantFromPage],
     beforeChange: [stampUploader],
   },
   upload: {

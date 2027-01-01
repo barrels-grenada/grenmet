@@ -5,7 +5,7 @@ import { isFromAnotherSite } from "./another-site";
 import { getAuthConfig } from "./auth-config";
 import { lookForDeletedAccounts } from "./deleted-accounts";
 import { readFastApiIdentity } from "./fastapi-identity";
-import { tenantSlugsOf } from "./tenants";
+import { fillFilePublicationsOnce, tenantSlugsOf } from "./tenants";
 
 export const fastApiStrategy: AuthStrategy = {
   name: "fastapi-session",
@@ -22,6 +22,7 @@ export const fastApiStrategy: AuthStrategy = {
     const identity = await readFastApiIdentity(headers, getAuthConfig());
     if (!identity) return { user: null };
     lookForDeletedAccounts(payload);
+    fillFilePublicationsOnce(payload);
     // The mirrored account holds everything but the name, which is read each time.
     const { shownName = null, ...account } = identity;
     const role =

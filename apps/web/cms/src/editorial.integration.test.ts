@@ -39,7 +39,7 @@ import type { EditorialSlug } from "./lib/reader-fields";
 import { feedRead, READER_FIELDS } from "./lib/reader-fields";
 import { importSignal } from "./lib/signal-import";
 import { limitSignedOut } from "./lib/signed-out";
-import { tenantsPlugin } from "./lib/tenants";
+import { fillFilePublications, tenantIds, tenantsPlugin } from "./lib/tenants";
 import type { DeskUpdate, User } from "./payload-types";
 
 vi.mock("./lib/fastapi-identity", () => ({ readFastApiIdentity: vi.fn() }));
@@ -1872,21 +1872,165 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
       expect(JSON.stringify(docs[0]?.body)).toContain("/sport/other");
     });
 
-    it("shows Signal's staff only their own locks", async () => {
+    const signedOut = (path: string) => {
+      vi.mocked(readFastApiIdentity).mockResolvedValue(null);
+      return handleEndpoints({
+        config,
+        request: new Request(`http://localhost:3006/api${path}`),
+      });
+    };
+    const from = (page: string) => ({
+      req: {
+        headers: new Headers({
+          referer: `http://localhost:3006/admin/${page}`,
+          cookie: "payload-tenant=1",
+        }),
+      },
+    });
+
+    it("opens only weather files to a signed-out request", async () => {
+      const ours = await upload(writer, "unpublished-signal");
+      const theirs = await upload(editor, "public-weather");
+      expect((await signedOut(`/media/${ours.id}`)).status).toBe(404);
+      expect((await signedOut(`/media/${theirs.id}`)).status).toBe(200);
+    });
+
+    it("files an upload under the publication of the page it came from", async () => {
+      const both = await person("both-offices", [
+        "cms.article.create",
+        "cms.signal.write",
+      ]);
+      const add = async (page: string, tenant: "gms" | "signal") =>
+        payload.create({
+          collection: "media",
+          data: { alt: page, tenant: (await tenantIds(payload))[tenant] },
+          file: {
+            data: gif,
+            mimetype: "image/gif",
+            name: "page.gif",
+            size: gif.length,
+          },
+          ...as(both),
+          ...from(page),
+        });
+      await expect(
+        add("collections/desk-updates/create", "signal")
+      ).resolves.toMatchObject({ tenant: { slug: "gms" } });
+      await expect(
+        add("collections/signal-stories/create", "gms")
+      ).resolves.toMatchObject({ tenant: { slug: "signal" } });
+      await expect(
+        add("collections/media/create", "signal")
+      ).resolves.toMatchObject({ tenant: { slug: "signal" } });
+      await expect(story(both, "No publication picked")).resolves.toMatchObject(
+        { tenant: { slug: "signal" } }
+      );
+    });
+
+    it("keeps Signal's pictures off weather posts and pages", async () => {
+      const superuser = await payload.create({
+        draft: true,
+        collection: "users",
+        data: {
+          email: "root@example.test",
+          username: "root",
+          fastapiUserId: "fastapi-root",
+          role: "editor",
+          isSuperuser: true,
+        },
+      });
+      const signal = await upload(writer, "signal-only-picture");
+      const post = (image: number) =>
+        payload.create({
+          collection: "desk-updates",
+          data: {
+            title: `Picture ${image}`,
+            summary: "A summary.",
+            body: body("Text."),
+            image,
+          } as never,
+          draft: false,
+          ...as(superuser),
+        });
+      await expect(post(signal.id)).rejects.toThrow();
+      await expect(
+        payload.updateGlobal({
+          slug: "card-pictures",
+          data: {
+            marine: { image: signal.id, credit: "Photo: A. Example" },
+          } as never,
+          ...as(superuser),
+        })
+      ).rejects.toThrow();
+    });
+
+    it("gives a file added without a publication to the weather service", async () => {
+      const file = await upload(editor, "before-publications");
+      await payload.db.updateOne({
+        collection: "media",
+        id: file.id,
+        data: { tenant: null },
+      });
+      await fillFilePublications(payload);
+      await expect(
+        payload.findByID({ collection: "media", id: file.id, depth: 1 })
+      ).resolves.toMatchObject({ tenant: { slug: "gms" } });
+    });
+
+    it("keeps each publication's locks to its own records", async () => {
       const draft = await story(writer, "Being edited");
-      for (const user of [writer, editor])
-        await payload.create({
+      const post = await payload.create({
+        collection: "desk-updates",
+        data: {
+          title: "Being edited by the desk",
+          summary: "A summary.",
+          body: body("Text."),
+        } as never,
+        draft: false,
+        ...as(editor),
+      });
+      const photo = await upload(editor, "locked-photo");
+      const lock = (user: User, relationTo: string, value: number) =>
+        payload.create({
           collection: "payload-locked-documents",
           data: {
-            document: { relationTo: "signal-stories", value: draft.id },
+            document: { relationTo, value },
             user: { relationTo: "users", value: user.id },
-          },
+          } as never,
+          ...as(user),
         });
-      const mine = await payload.find({
-        collection: "payload-locked-documents",
-        ...as(writer),
-      });
-      expect(mine.totalDocs).toBe(1);
+      const signalLock = await lock(writer, "signal-stories", draft.id);
+      const weatherLock = await lock(editor, "desk-updates", post.id);
+      const fileLock = await lock(editor, "media", photo.id);
+      await expect(lock(editor, "signal-stories", draft.id)).rejects.toThrow();
+      await expect(lock(writer, "desk-updates", post.id)).rejects.toThrow();
+      await expect(lock(writer, "media", photo.id)).rejects.toThrow();
+      const seenBy = async (user: User) =>
+        (
+          await payload.find({
+            collection: "payload-locked-documents",
+            limit: 100,
+            ...as(user),
+          })
+        ).docs.map((doc) => doc.id);
+      expect(await seenBy(writer)).toEqual([signalLock.id]);
+      expect((await seenBy(publisher)).includes(signalLock.id)).toBe(true);
+      expect(await seenBy(editor)).toEqual(
+        expect.arrayContaining([weatherLock.id, fileLock.id])
+      );
+      expect(await seenBy(editor)).not.toContain(signalLock.id);
+      for (const [user, id] of [
+        [editor, signalLock.id],
+        [writer, weatherLock.id],
+        [publisher, fileLock.id],
+      ] as const)
+        await expect(
+          payload.delete({
+            collection: "payload-locked-documents",
+            id,
+            ...as(user),
+          })
+        ).rejects.toThrow();
     });
   });
 });

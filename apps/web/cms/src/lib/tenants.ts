@@ -5,8 +5,10 @@ import {
 } from "@payloadcms/plugin-multi-tenant/utilities";
 import type {
   CollectionBeforeChangeHook,
+  CollectionBeforeValidateHook,
   Payload,
   PayloadRequest,
+  Where,
 } from "payload";
 import type { StaffUser } from "./permissions";
 import { isSignalStaff, isWeatherStaff } from "./permissions";
@@ -21,6 +23,14 @@ export const TENANTS = [
   { slug: "signal", name: "Grenada Signal" },
 ] as const;
 export type TenantSlug = (typeof TENANTS)[number]["slug"];
+
+/**
+ * The weather service's files. A file with no publication was added before
+ * publications existed, so it is one of them.
+ */
+export const weatherFiles: Where = {
+  or: [{ "tenant.slug": { equals: "gms" } }, { tenant: { exists: false } }],
+};
 
 /** Which publications a person belongs to, from the keys FastAPI gave them. */
 export const tenantSlugsOf = (user: StaffUser): TenantSlug[] => [
@@ -71,6 +81,66 @@ async function defaultTenant({ req }: { req: PayloadRequest }) {
   return (await tenantIds(req.payload, req)).gms;
 }
 
+const NOT_CONTENT = new Set(["media", "users", "tenants", "publication-log"]);
+const EDITOR_PAGE = /\/admin\/(collections|globals)\/([^/?#]+)/u;
+
+/** The publication whose editor page a request came from, where there is one. */
+function editedPublication(referer: string | null): TenantSlug | undefined {
+  const [, kind, slug] = EDITOR_PAGE.exec(referer ?? "") ?? [];
+  if (!slug || (kind === "collections" && NOT_CONTENT.has(slug))) return;
+  return slug.startsWith("signal-") ? "signal" : "gms";
+}
+
+/**
+ * A file added from a post or a page belongs to that publication, whatever the
+ * publication selector last showed. It only chooses among the person's own.
+ */
+export const fileTenantFromPage: CollectionBeforeValidateHook = async ({
+  data,
+  operation,
+  req,
+}) => {
+  if (operation !== "create" || !req.user) return data;
+  const page = editedPublication(req.headers.get("referer"));
+  if (!(page && tenantSlugsOf(req.user as StaffUser).includes(page)))
+    return data;
+  return { ...data, tenant: (await tenantIds(req.payload, req))[page] };
+};
+
+/** Signal's content is Signal's, whoever writes it. */
+export const signalTenant: CollectionBeforeValidateHook = async ({
+  data,
+  req,
+}) => data && { ...data, tenant: (await tenantIds(req.payload, req)).signal };
+
+/** Gives a file added without a publication to the weather service. */
+export async function fillFilePublications(payload: Payload): Promise<void> {
+  const ids = await tenantIds(payload);
+  await payload.update({
+    collection: "media",
+    data: { tenant: ids.gms },
+    overrideAccess: true,
+    where: { tenant: { exists: false } },
+  });
+}
+
+const filling = new WeakMap<Payload, Promise<void>>();
+
+/** Once for each server process, and again later if it failed. */
+export function fillFilePublicationsOnce(payload: Payload): void {
+  if (filling.has(payload)) return;
+  filling.set(
+    payload,
+    fillFilePublications(payload).catch((error: unknown) => {
+      filling.delete(payload);
+      payload.logger?.error({
+        err: error,
+        msg: "Could not fill file publications",
+      });
+    })
+  );
+}
+
 /**
  * Keeps a mirrored account's publications in step with its keys, on every save.
  */
@@ -86,6 +156,12 @@ export const tenantsFromKeys: CollectionBeforeChangeHook = async ({
       tenant: ids[slug],
     })),
   };
+};
+
+const signalTenantField = {
+  defaultValue: async ({ req }: { req: PayloadRequest }) =>
+    (await tenantIds(req.payload, req)).signal,
+  filterOptions: () => ({ slug: { equals: "signal" } }),
 };
 
 /** The official multi-tenant plugin, over the collections both publications use. */
@@ -105,12 +181,8 @@ export const tenantsPlugin = () =>
           accessKey === "read" && isReadingStaticFile ? true : accessResult,
         tenantFieldOverrides: { defaultValue: defaultTenant },
       },
-      "signal-briefs": {
-        tenantFieldOverrides: { defaultValue: defaultTenant },
-      },
-      "signal-stories": {
-        tenantFieldOverrides: { defaultValue: defaultTenant },
-      },
+      "signal-briefs": { tenantFieldOverrides: signalTenantField },
+      "signal-stories": { tenantFieldOverrides: signalTenantField },
     },
     // Filled in from the keys at sign-in (lib/fastapi-strategy.ts), never by hand.
     tenantsArrayField: {

@@ -17,8 +17,8 @@ import {
   SIGNAL_PUBLISH_KEY,
 } from "../lib/permissions";
 import { PUBLISHED } from "../lib/publication-status";
-import { limitReaderSort } from "../lib/reader-sort";
-import { tenantIds } from "../lib/tenants";
+import { limitCmsReaderSort } from "../lib/reader-sort";
+import { signalTenant, tenantIds } from "../lib/tenants";
 
 /** The sections of signal.barrels.gd, as its addresses name them. */
 export const SIGNAL_SECTIONS = [
@@ -96,8 +96,8 @@ function signalCollection({
     },
     versions: { maxPerDoc: 20 },
     hooks: {
-      beforeOperation: [limitReaderSort],
-      beforeValidate: [stampPublication, slugHook],
+      beforeOperation: [limitCmsReaderSort],
+      beforeValidate: [signalTenant, stampPublication, slugHook],
       beforeChange: [enforceReview(SIGNAL_PUBLISH_KEY)],
     },
     fields: [...fields, slugField, ...signalWorkflow],

@@ -644,6 +644,83 @@ async def test_a_message_sent_once_tells_the_strongest_part_also_before_its_star
 
 
 @pytest.mark.usefixtures("push_on")
+@pytest.mark.parametrize(
+    ("has_effective", "delay", "separate"),
+    [
+        pytest.param(True, timedelta(), False, id="same-instant"),
+        pytest.param(True, timedelta(seconds=30), False, id="same-minute"),
+        pytest.param(True, timedelta(hours=4), True, id="later-than-effective"),
+        pytest.param(False, timedelta(hours=4), True, id="later-than-issue"),
+    ],
+)
+async def test_email_and_push_show_the_expected_hazard_time_when_it_is_later(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    has_effective: bool,
+    delay: timedelta,
+    separate: bool,
+) -> None:
+    warning = await message(db_async)
+    effective = await add_part(db_async, warning, "North", CapSeverity.MODERATE, -1, 9)
+    start = effective if has_effective else warning.sent
+    onset = start + delay
+    await db_async.execute(
+        update(CapInfo)
+        .where(CapInfo.alert_id == warning.id)
+        .values(effective=effective if has_effective else None, onset=onset)
+    )
+    await db_async.commit()
+    await _browser(db_async, "ok")
+    await _subscriber(db_async)
+    sent = _fake_webpush(monkeypatch, {})
+
+    await _run(db_async, warning, "publish.push")
+    await _run(db_async, warning, "publish.email")
+
+    (mail,) = await _mails(db_async, warning.identifier)
+    monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", None)
+    _subject, html, _text = await _render_outbound(mail)
+    body = json.loads(sent[0]["data"])["body"]
+    assert mail.props["effective"] == format_time(start)
+    if separate:
+        told = format_time(onset)
+        assert mail.props["expectedFrom"] == told
+        assert f"Expected from: {told}" in html
+        assert f"Warning valid from: {format_time(start)}" in html
+        assert body == f"Moderate, expected from {told}: North"
+    else:
+        assert mail.props["expectedFrom"] is None
+        assert f"Effective: {format_time(start)}" in html
+        assert "Expected from" not in html
+        assert body == "Moderate: North"
+
+
+@pytest.mark.usefixtures("push_on")
+async def test_push_keeps_both_times_and_the_note_about_other_parts(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    warning, start = await now_and_later(db_async)
+    onset = start + timedelta(hours=1)
+    await db_async.execute(
+        update(CapInfo)
+        .where(CapInfo.alert_id == warning.id, CapInfo.effective == start)
+        .values(onset=onset)
+    )
+    await db_async.commit()
+    await _browser(db_async, "ok")
+    sent = _fake_webpush(monkeypatch, {})
+
+    await _run(db_async, warning, "publish.push")
+
+    body = json.loads(sent[0]["data"])["body"]
+    assert body.startswith(
+        f"Extreme from {format_time(start)}, expected from {format_time(onset)}"
+    )
+    assert body.endswith("Read the full warning.")
+    assert len(body) <= 140
+
+
+@pytest.mark.usefixtures("push_on")
 async def test_a_long_list_of_areas_never_hides_that_there_are_other_parts(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:

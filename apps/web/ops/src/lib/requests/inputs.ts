@@ -33,10 +33,12 @@ const seen = z
   .string(STALE_FORM)
   .regex(/^\d{1,6}$/u, STALE_FORM)
   .transform(Number);
+// Two lists of 200 IDs of up to 40 characters, with commas and a slash.
+const MAX_ITEMS_PRINT = 2 * (200 * 40 + 199) + 1;
 /** The found items the page showed (`itemsPrint`). */
 const items = z
   .string(STALE_FORM)
-  .max(4000, STALE_FORM)
+  .max(MAX_ITEMS_PRINT, STALE_FORM)
   .regex(/^[\w,]*\/[\w,]*$/u, STALE_FORM);
 const shown = { writer, seen, items };
 

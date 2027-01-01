@@ -28,7 +28,7 @@ export type WmoDeliveryDay = {
    */
   missing: number;
   /**
-   * @description Unsent hours while the station's sending switch was off: record only by design, so not counted as expected, late or missing.
+   * @description Unsent hours while the station's sending switch was off, or before its `send_from`: record only by design, so not counted as expected, late or missing.
    * @default 0
    */
   sending_off?: number;

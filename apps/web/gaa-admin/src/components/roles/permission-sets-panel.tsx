@@ -8,6 +8,7 @@ import {
 import { Button } from "@barrelsgd/ui/components/ui/button";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useRef, useState } from "react";
+import { useKeepFocus } from "@/hooks/use-keep-focus";
 import { readAllPages } from "@/lib/read-pages";
 import { isStepUpRequired } from "../users/superuser-action-error";
 import { useStepUpRetry } from "../users/use-step-up-retry";
@@ -52,6 +53,7 @@ function PermissionEditor({
       return client.invalidateQueries({ queryKey: ["permission-bundles"] });
     },
   });
+  const rememberFocus = useKeepFocus(save.isPending || stepUp.waiting, saving);
   return (
     <details className="rounded-lg border p-4">
       <summary className="cursor-pointer font-medium">
@@ -111,6 +113,7 @@ function PermissionEditor({
         <Button
           disabled={save.isPending}
           onClick={() => {
+            rememberFocus();
             // A prompt left by an earlier refusal must not send this save again.
             stepUp.cancel();
             save.mutate();

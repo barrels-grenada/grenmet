@@ -60,15 +60,16 @@ def reference(number: int) -> str:
 # --- Access --------------------------------------------------------------------
 
 
-async def get_access(session: AsyncSession, user: User) -> StoresAccessPublic:
-    ctx = await access.context_for(session, user)
+async def get_access(session: AsyncSession, ctx: Context) -> StoresAccessPublic:
     department = await session.get(Department, ctx.department_id)
     return StoresAccessPublic(
         department_name=department.name if department else ctx.department_id,
         organisation_id=ctx.organisation_id,
         department_id=ctx.department_id,
-        can_view=has_permission(current_user=user, permission_key=access.VIEW),
-        can_request=has_permission(current_user=user, permission_key=access.REQUEST),
+        can_view=has_permission(current_user=ctx.user, permission_key=access.VIEW),
+        can_request=has_permission(
+            current_user=ctx.user, permission_key=access.REQUEST
+        ),
         can_approve=bool(await access.scoped_departments(session, ctx, access.APPROVE)),
         can_manage=await access.has_organisation_wide_manage(session, ctx),
     )

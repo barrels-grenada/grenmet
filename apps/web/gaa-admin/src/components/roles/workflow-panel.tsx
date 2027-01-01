@@ -15,6 +15,7 @@ import { Input } from "@barrelsgd/ui/components/ui/input";
 import { NativeSelect } from "@barrelsgd/ui/components/ui/native-select";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
+import { useKeepFocus } from "@/hooks/use-keep-focus";
 import { readAllPages } from "@/lib/read-pages";
 import {
   isStepUpRequired,
@@ -100,6 +101,7 @@ function WorkflowEditor({
       return client.invalidateQueries({ queryKey: ["workflow-configuration"] });
     },
   });
+  const rememberFocus = useKeepFocus(save.isPending || stepUp.waiting, saving);
   return (
     <details className="rounded-lg border p-4">
       <summary className="cursor-pointer font-medium">
@@ -270,6 +272,7 @@ function WorkflowEditor({
           <Button
             disabled={save.isPending || !steps.length}
             onClick={() => {
+              rememberFocus();
               // A prompt left by an earlier refusal must not send this save again.
               stepUp.cancel();
               save.mutate();

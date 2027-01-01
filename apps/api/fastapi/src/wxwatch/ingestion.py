@@ -73,7 +73,14 @@ receiver_router = APIRouter(
     prefix="/wxwatch", tags=["wxwatch"], dependencies=[Depends(authenticate_receiver)]
 )
 Source = Literal[
-    "goes19", "sfcana", "cimss", "trackthetropics", "uwyo", "gnca", "ecmwf_charts"
+    "goes19",
+    "sfcana",
+    "cimss",
+    "trackthetropics",
+    "uwyo",
+    "gnca",
+    "ecmwf_charts",
+    "model_monitoring",
 ]
 
 
@@ -112,6 +119,7 @@ class ImageInput(BaseModel):
         "source_modified",
         "unknown",
         "legacy_unknown",
+        "sheet_date",
     ] = "legacy_unknown"
     raw_metadata: dict[str, JsonValue] = Field(default_factory=dict)
     run_id: UUID
@@ -233,6 +241,14 @@ async def ingest(body: ImageInput, session: ImageSession) -> ImageResult:
         raise AppException("Collection lease expired or closed", 409)
     if not body.storage_path.startswith(source + "/"):
         raise AppValidationError("Archive path does not match collection source")
+    # Model Monitoring pictures were pasted into dated sheets. That date is when
+    # someone looked, never an observation or model time, and no other source has one.
+    dated = body.observation_time is not None
+    if source == "model_monitoring":
+        if dated and body.time_basis != "sheet_date":
+            raise AppValidationError("Model Monitoring pictures take a sheet date only")
+    elif body.time_basis == "sheet_date":
+        raise AppValidationError("Sheet dates belong to Model Monitoring pictures")
     values = body.model_dump()
     values.update(
         spider_name=source,

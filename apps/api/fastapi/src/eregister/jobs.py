@@ -73,8 +73,9 @@ async def crosscheck_awc_metars(ctx: dict[str, Any]) -> int:
 async def check_network_seen(ctx: dict[str, Any]) -> int:
     """Alert when an hour is not seen on WMO's network (#4756). Reads only.
 
-    While sending is on: our own report. While it is off: a report from anybody. Each has
-    its flag, and only one of them looks for a station.
+    For hours eRegister sends: our own report. While sending is off, and for hours before
+    ``send_from``: a report from anybody. Each has its flag, and only one of them looks
+    for an hour.
     """
     from src.database import async_session_factory
     from src.eregister import database as register_database

@@ -10,7 +10,7 @@ from sqlalchemy import Connection, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.notifications.config import notification_settings
-from tests.aviationmet.test_handover import _body, _staffed, _write
+from tests.aviationmet.test_handover import CORRECTION, _body, _signed, _staffed, _write
 from tests.aviationmet.test_sent_reports import SENT
 from tests.aviationmet.test_sent_reports import _body as report_body
 
@@ -58,3 +58,16 @@ async def test_downgrade_keeps_a_sent_report(
     saved = await async_client.post(SENT, headers=staff.h(observer), json=report_body())
     assert saved.status_code == 201, saved.text
     await _refused(db_async, "aviationmetsent20270116", "sent_report")
+
+
+@pytest.mark.asyncio
+async def test_downgrade_keeps_corrections(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    staff, writer, _ = await _staffed(db_async)
+    url = await _signed(async_client, staff, _body())
+    added = await async_client.post(
+        f"{url}/corrections", headers=staff.h(writer), json=CORRECTION
+    )
+    assert added.status_code == 201, added.text
+    await _refused(db_async, "metcorrection20270116", "shift_handover_correction")

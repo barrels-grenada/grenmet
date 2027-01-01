@@ -75,6 +75,25 @@ it("leads each register form back to its page and keeps the words", async () => 
   expect(writes).toEqual([]);
 });
 
+it("takes a refused contact edit back to the company", async () => {
+  const form = {
+    "name.0": "Test Contact",
+    "role.0": "Director",
+    revision: "2",
+  };
+  const response = await register("contacts", { ...form, record: ID });
+  expect(response.status).toBe(409);
+  await keeps(response, `/gaa/tenancies/companies/${ID}`, "Test Contact");
+  expect(writes).toHaveLength(1);
+  const invalid = await register("contacts", {
+    ...form,
+    record: "../../units",
+  });
+  expect(invalid.status).toBe(422);
+  await keeps(invalid, "/gaa/tenancies/companies");
+  expect(writes).toHaveLength(1);
+});
+
 it("knows no other step, and asks a signed-out person to sign in", async () => {
   expect((await step("delete", {})).status).toBe(404);
   expect((await register("delete", {})).status).toBe(404);

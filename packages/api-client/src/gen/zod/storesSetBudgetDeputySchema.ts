@@ -10,6 +10,14 @@ import { budgetDeputySetSchema } from "./budgetDeputySetSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
+ * X-Barrels-Organisation
+ * When supplied, must match the caller's current employer.
+ */
+export const storesSetBudgetDeputyHeaderXBarrelsOrganisationSchema = z
+  .union([z.string(), z.null().nullable()])
+  .optional();
+
+/**
  * BudgetDeputyPublic
  */
 export const storesSetBudgetDeputyStatus200Schema = budgetDeputyPublicSchema;
@@ -68,3 +76,8 @@ export const storesSetBudgetDeputyErrorSchema = z.union([
  * BudgetDeputySet
  */
 export const storesSetBudgetDeputyBodySchema = budgetDeputySetSchema;
+
+export const storesSetBudgetDeputyHeadersSchema = z.object({
+  "X-Barrels-Organisation":
+    storesSetBudgetDeputyHeaderXBarrelsOrganisationSchema,
+});

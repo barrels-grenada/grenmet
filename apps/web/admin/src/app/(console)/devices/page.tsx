@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { DevicesSection } from "@/components/devices/devices-section";
 import { PairingCodeForm } from "@/components/devices/pairing-code-form";
+import { UnusedCodesSection } from "@/components/devices/unused-codes-section";
 import { PageHeader } from "@/components/page-header";
 import { StaffOnly } from "@/components/staff-only";
 import { canOpen } from "@/lib/console-access";
@@ -84,6 +85,7 @@ export default async function DevicesPage({
   const params = await searchParams;
   const chosen = parseOrganisationId(one(params.organisation) ?? "");
   const page = pageNumber(one(params.page));
+  const codesPage = pageNumber(one(params.codes_page));
   const picker = await readOrganisations(gate.accessToken);
   const organisations = typeof picker === "string" ? null : picker.rows;
   const hidden =
@@ -166,6 +168,27 @@ export default async function DevicesPage({
               )}
             </section>
           ) : null}
+          <section aria-labelledby="codes-heading" className="space-y-3">
+            <h2 className="text-lg font-semibold" id="codes-heading">
+              Unused pairing codes
+            </h2>
+            <Suspense
+              fallback={
+                <p className="text-muted-foreground text-sm" role="status">
+                  Loading unused codes…
+                </p>
+              }
+              key={`${organisation.id}-codes-${codesPage}`}
+            >
+              <UnusedCodesSection
+                accessToken={gate.accessToken}
+                canCancel={canOpen(gate, DEVICES_REVOKE_KEY)}
+                devicePage={page}
+                organisationId={organisation.id}
+                page={codesPage}
+              />
+            </Suspense>
+          </section>
           <section aria-labelledby="list-heading" className="space-y-3">
             <h2
               className="focus-visible:ring-ring rounded-sm text-lg font-semibold wrap-anywhere outline-none focus-visible:ring-2"

@@ -10,13 +10,17 @@ import {
   DEVICES_PAIR_KEY,
   DEVICES_REVOKE_KEY,
   grenadaTime,
-  parseDeviceId,
   parsePairingFields,
+  parsePushAgentId,
   STATION_USE,
   TWO_STEP_DETAIL,
   TWO_STEP_TEXT,
 } from "@/lib/push-agents";
-import { createPairingCode, revokeDevice } from "@/lib/push-agents-api";
+import {
+  cancelPairingCode,
+  createPairingCode,
+  revokeDevice,
+} from "@/lib/push-agents-api";
 import { reportError } from "@/lib/report-error";
 import { requireGate } from "@/lib/staff-gate";
 import { STEP_UP_NOTICE, stepUpRequired } from "@/lib/step-up";
@@ -27,6 +31,7 @@ import { STEP_UP_NOTICE, stepUpRequired } from "@/lib/step-up";
 const UNAUTHORIZED = 401;
 const FORBIDDEN = 403;
 const NOT_FOUND = 404;
+const CONFLICT = 409;
 const SERVER_ERROR = 500;
 
 function refused(message: string): PairingResult {
@@ -66,9 +71,11 @@ export async function createPairingCodeAction(
         ? { purpose: STATION_USE, binding_id: fields.station }
         : {}),
     });
+    revalidatePath("/devices");
     return {
       status: "created",
       code: made.code,
+      id: made.id,
       lifetimeMs: Date.parse(made.expires_at) - Date.parse(made.created_at),
       expiresText: grenadaTime(made.expires_at, new Date()),
       label: made.label,
@@ -123,7 +130,7 @@ export async function revokeDeviceAction(
   if (gate.status !== "staff" || !canOpen(gate, DEVICES_REVOKE_KEY)) {
     return { notice: "device-forbidden" };
   }
-  const deviceId = parseDeviceId(String(formData.get("device_id") ?? ""));
+  const deviceId = parsePushAgentId(String(formData.get("device_id") ?? ""));
   if (!deviceId) return { notice: "device-missing" };
   const notice = await revokeNotice(gate.accessToken, deviceId);
   // Read the list again when it has, or may have, changed.
@@ -131,4 +138,49 @@ export async function revokeDeviceAction(
     revalidatePath("/devices");
   }
   return { notice };
+}
+
+type Cancellation =
+  | { status: "cancelled" | "step-up" }
+  | { status: "failed"; message: string };
+
+const CODE_MISSING =
+  "This code is unavailable. Reload the page to check the list.";
+const CODE_FORBIDDEN = "You cannot cancel pairing codes.";
+
+/** What to say when the API refused the cancellation; null when it gave no clear answer. */
+function cancelRefusal(error: unknown): string | null {
+  if (!isAuthApiError(error)) return null;
+  if (error.status === NOT_FOUND) return CODE_MISSING;
+  if (error.status === CONFLICT) return "This code has already been used.";
+  if (error.status !== FORBIDDEN) return null;
+  return TWO_STEP_DETAIL.test(error.detail) ? TWO_STEP_TEXT : CODE_FORBIDDEN;
+}
+
+export async function cancelPairingCodeAction(
+  formData: FormData
+): Promise<Cancellation> {
+  const gate = await requireGate("/devices");
+  if (gate.status !== "staff" || !canOpen(gate, DEVICES_REVOKE_KEY)) {
+    return { status: "failed", message: CODE_FORBIDDEN };
+  }
+  const id = parsePushAgentId(String(formData.get("code_id") ?? ""));
+  if (!id) return { status: "failed", message: CODE_MISSING };
+  try {
+    await cancelPairingCode(gate.accessToken, id);
+    return { status: "cancelled" };
+  } catch (error) {
+    if (stepUpRequired(error)) return { status: "step-up" };
+    if (isAuthApiError(error) && error.status === UNAUTHORIZED) {
+      redirect("/signin?sign_in=expired");
+    }
+    const refusal = cancelRefusal(error);
+    if (refusal) return { status: "failed", message: refusal };
+    reportError(error, "admin-devices");
+    return {
+      status: "failed",
+      message:
+        "We couldn't confirm the cancellation. Reload the page to check the list.",
+    };
+  }
 }

@@ -71,6 +71,7 @@ def _several(content: AlertContent) -> dict[str, str]:
 def build_payload(content: AlertContent) -> dict[str, str]:
     if content.ended_warnings:
         return _several(content)
+    other_parts = content.other_parts
     if content.withdrawal_action:
         detail = f"{content.withdrawal_action}. {content.areas}".strip()
     elif content.msg_type == "Cancel":
@@ -81,12 +82,16 @@ def build_payload(content: AlertContent) -> dict[str, str]:
         detail = content.severity
         if content.starts_later:
             detail += f" from {content.starts_later}"
+        if content.expected_from:
+            detail += f", expected from {content.expected_from}"
+            if other_parts and len(detail) + len(other_parts) + 2 > _BODY_LIMIT:
+                other_parts = "Other parts differ. Read the full warning."
         if content.areas:
             detail += f": {content.areas}"
-    if content.other_parts:
+    if other_parts:
         # The list of areas is cut, never the sentence that says there is more.
-        room = _BODY_LIMIT - len(content.other_parts) - 2
-        detail = f"{detail[:room].rstrip(' .;,')}. {content.other_parts}"
+        room = _BODY_LIMIT - len(other_parts) - 2
+        detail = f"{detail[:room].rstrip(' .;,')}. {other_parts}"
     return {
         "title": content.headline[:120],
         "body": detail[:_BODY_LIMIT],

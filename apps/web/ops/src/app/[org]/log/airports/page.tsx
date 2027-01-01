@@ -45,7 +45,10 @@ export default async function LogAirportsPage({
           </header>
           {logs.length === 0 ? (
             <p className="text-muted-foreground">
-              There is no ops log yet. Contact Barrels support to start one.
+              There is no ops log yet.{" "}
+              {mayChange
+                ? "Start one on the ops log page."
+                : "Ask an administrator."}
             </p>
           ) : (
             <ul className="divide-y border-y">

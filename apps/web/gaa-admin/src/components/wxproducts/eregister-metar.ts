@@ -107,6 +107,17 @@ function amountWord(oktas: number): string | null {
   return oktas <= BKN_MAX ? "BKN" : "OVC";
 }
 
+export function hasVerticalVisibilityHeight(values: Values): boolean {
+  if (digits(values.total_cloud, 1) === 0) return false;
+  // The check uses the last layer with amount 9.
+  const layer = [1, 2, 3, 4].findLast(
+    (n) => digits(values[`s3_layer${n}_amount`], 1) === OBSCURED
+  );
+  if (layer === undefined) return false;
+  const height = digits(values[`s3_layer${layer}_height`], 2);
+  return height !== null && layerFeet(height) !== null;
+}
+
 export function cloudGroups(v: Values): string {
   const total = digits(v.total_cloud, 1);
   if (total === null) return "//////";

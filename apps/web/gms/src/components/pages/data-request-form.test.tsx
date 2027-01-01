@@ -242,6 +242,11 @@ describe("DataRequestForm", () => {
         Response.json({ signInRequired: true }, { status: 401 })
       )
       .mockResolvedValueOnce(Response.json({ ok: true }, { status: 202 }));
+    // A browser may draw before the message is on the page: focus must not depend on it.
+    vi.stubGlobal("requestAnimationFrame", (draw: FrameRequestCallback) => {
+      draw(0);
+      return 0;
+    });
     await renderSignedIn(other);
     const user = userEvent.setup();
     await fillValidForm(user);

@@ -14,4 +14,9 @@ export const stationSendingUpdateSchema = z.object({
    * Enabled
    */
   enabled: z.boolean(),
+  /**
+   * Send From
+   * First whole UTC hour eRegister may send. Omitted keeps the stored one.
+   */
+  send_from: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
 });

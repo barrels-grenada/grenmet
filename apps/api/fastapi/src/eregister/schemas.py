@@ -511,6 +511,13 @@ class StationSettings(BaseModel):
             "While false, hand WIS2 and email sends are refused too."
         ),
     )
+    send_from: UtcDateTime | None = Field(
+        default=None,
+        description=(
+            "First UTC hour eRegister may send; earlier hours are record only. "
+            "Null until a person sets it."
+        ),
+    )
     updated_at: UtcDateTime | None = None
     updated_by: str | None = None
 
@@ -528,6 +535,25 @@ class StationSendingUpdate(BaseModel):
     """Turn the sends queued on approval on or off for one station."""
 
     enabled: bool
+    send_from: AwareDatetime | None = Field(
+        default=None,
+        description=(
+            "First whole UTC hour eRegister may send. Omitted keeps the stored one."
+        ),
+    )
+
+    @field_validator("send_from")
+    @classmethod
+    def whole_hour(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return None
+        try:
+            value = value.astimezone(UTC)
+        except OverflowError as error:
+            raise ValueError("send_from is outside the calendar") from error
+        if value.minute or value.second or value.microsecond:
+            raise ValueError("send_from must be a whole hour")
+        return value
 
 
 StationSourceKind = Literal["manual", "automatic"]
@@ -842,8 +868,9 @@ class WmoDeliveryDay(BaseModel):
     sending_off: int = Field(
         default=0,
         description=(
-            "Unsent hours while the station's sending switch was off: record only "
-            "by design, so not counted as expected, late or missing."
+            "Unsent hours while the station's sending switch was off, or before its "
+            "`send_from`: record only by design, so not counted as expected, late or "
+            "missing."
         ),
     )
 

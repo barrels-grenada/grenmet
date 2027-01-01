@@ -489,15 +489,20 @@ async def test_month_summary_endpoint(register_db):
             bad = await client.get(SUMMARY_URL, params={"month": "2026-13"})
             assert bad.status_code == 422
 
+            observed = datetime.now(UTC) - timedelta(minutes=5)
             await put(
                 register_db,
-                datetime.now(UTC) - timedelta(minutes=5),
+                observed,
                 state="accepted",
                 s3_rainfall_24h="995",
                 air_temp="29.5",
                 notes="PRIVATE NOTE",
             )
-            result = await client.get(SUMMARY_URL)
+            # Name the reading's month: just after midnight on the 1st it is
+            # not the current one.
+            result = await client.get(
+                SUMMARY_URL, params={"month": observed.strftime("%Y-%m")}
+            )
             assert "max-age=300" in result.headers["cache-control"]
             body = result.json()["summary"]
             assert body["rainfall_mm"] == 0.5

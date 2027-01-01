@@ -14,7 +14,9 @@ interface Props {
 }
 
 export function generateStaticParams() {
-  return getBriefs().map((brief) => ({ date: brief.date }));
+  const params = getBriefs().map((brief) => ({ date: brief.date }));
+  // A static export needs one address; with no briefs it is a "not found" one.
+  return params.length ? params : [{ date: "_none" }];
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

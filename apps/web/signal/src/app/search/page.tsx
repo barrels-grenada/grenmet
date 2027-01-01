@@ -36,7 +36,7 @@ export default function SearchPage() {
             : "Search the stories and daily editions."}
         </p>
       </PageIntro>
-      <SearchReader entries={entries} />
+      <SearchReader entries={entries} preview={IS_PREVIEW} />
     </div>
   );
 }

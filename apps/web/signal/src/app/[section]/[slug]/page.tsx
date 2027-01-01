@@ -23,10 +23,12 @@ interface Props {
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return getPublishedArticles().map((article) => ({
+  const params = getPublishedArticles().map((article) => ({
     section: article.section,
     slug: article.slug,
   }));
+  // A static export needs one address; with no stories it is a "not found" one.
+  return params.length ? params : [{ section: "sport", slug: "_none" }];
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

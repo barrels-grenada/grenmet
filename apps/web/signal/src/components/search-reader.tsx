@@ -3,7 +3,13 @@ import Link from "next/link";
 import { useState } from "react";
 import type { SearchEntry } from "@/lib/discovery";
 import { searchEntries } from "@/lib/discovery";
-export function SearchReader({ entries }: { entries: SearchEntry[] }) {
+export function SearchReader({
+  entries,
+  preview,
+}: {
+  entries: SearchEntry[];
+  preview: boolean;
+}) {
   const [query, setQuery] = useState("");
   const results = searchEntries(entries, query);
   return (
@@ -44,7 +50,10 @@ export function SearchReader({ entries }: { entries: SearchEntry[] }) {
       <ul className="divide-signal-rule divide-y">
         {results.map((entry) => (
           <li className="py-6" key={entry.href}>
-            <p className="text-signal-green text-sm">{entry.label} · Demo</p>
+            <p className="text-signal-green text-sm">
+              {entry.label}
+              {preview ? " · Demo" : null}
+            </p>
             <h2 className="mt-2 font-serif text-2xl font-semibold">
               <Link
                 className="hover:text-signal-green hover:underline"

@@ -26,7 +26,8 @@ export interface Article extends StoryText {
   author: string;
   dek: string;
   draft: boolean;
-  picture?: Picture;
+  /** Set by the CMS, `null` for a story with none. Absent on a file story. */
+  picture?: Picture | null;
   publishedAt: string;
   reviewStatus: ReviewStatus;
   section: string;

@@ -88,10 +88,42 @@ describe("Signal content from the CMS", () => {
     );
   });
 
+  it("keeps the feed's order within a day, and the first of an address", async () => {
+    const content = await write(
+      cms([
+        story({ slug: "sport/newest" }),
+        story({ slug: "sport/middle" }),
+        story({ slug: "sport/oldest" }),
+        story({ slug: "sport/newest", title: "Older copy" }),
+      ])
+    );
+    const stories = content.stories as { slug: string; title: string }[];
+    expect(stories.map((item) => [item.slug, item.title])).toEqual([
+      ["newest", "Swim weekend"],
+      ["middle", "Swim weekend"],
+      ["oldest", "Swim weekend"],
+    ]);
+  });
+
+  it("says a story has no picture, so that no file photo stands in", async () => {
+    const content = await write(cms([story({ picture: null })]));
+    expect(content.stories).toMatchObject([{ picture: null }]);
+  });
+
+  it("lets the last story, or the last brief, be taken down", async () => {
+    await expect(write(cms([]))).resolves.toMatchObject({ stories: [] });
+    await expect(write(cms([story()], []))).resolves.toMatchObject({
+      briefs: [],
+    });
+  });
+
   it("fails the build rather than publish less than everything", async () => {
-    await expect(write(cms([]))).rejects.toThrow("stories feed is empty");
-    await expect(write(cms([story()], []))).rejects.toThrow(
-      "briefs feed is empty"
+    await expect(write(cms([], []))).rejects.toThrow("both feeds are empty");
+    await expect(
+      write(cms([story()]), "http://cms.example.test")
+    ).rejects.toThrow("not an https address");
+    await expect(write(cms([story({ bodyMarkdown: " " })]))).rejects.toThrow(
+      "bodyMarkdown"
     );
     await expect(write(cms([story()], [brief], 503))).rejects.toThrow("503");
     await expect(write(cms([story({ title: "" })]))).rejects.toThrow("title");

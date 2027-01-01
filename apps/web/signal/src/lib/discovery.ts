@@ -7,6 +7,7 @@ export const COLLECTIONS = [
     description:
       "Cinema, music and time outdoors. Explore the people and events shaping this month’s island life.",
     kicker: "Your month ahead · Editorial preview",
+    published: { kicker: "Your month ahead" },
     paths: [
       "culture-life/soundleap-sound-fest-2026",
       "weather-ready/dive-conservation-festival-2026",
@@ -19,6 +20,11 @@ export const COLLECTIONS = [
     description:
       "From hazy skies to conditions at sea: a sample reading collection about the weather around us.",
     kicker: "Seasonal reading · Demo collection",
+    published: {
+      kicker: "Seasonal reading",
+      description:
+        "From hazy skies to conditions at sea: a reading collection about the weather around us.",
+    },
     paths: ["weather-ready/saharan-dust", "weather-ready/small-craft-advisory"],
   },
 ];

@@ -11,6 +11,7 @@ import { COLLECTIONS, leadStories, selectStories } from "@/lib/discovery";
 import { env } from "@/lib/env";
 import { daysSince, formatLongDate } from "@/lib/format";
 import { SECTIONS } from "@/lib/nav";
+import { collectionText } from "@/lib/preview";
 
 /** A briefing older than this is no longer called "Daily Signal" on the front page. */
 const DAILY_MAX_AGE_DAYS = 2;
@@ -31,7 +32,7 @@ export default function HomePage() {
   const briefIsDaily =
     brief !== undefined && daysSince(brief.date) <= DAILY_MAX_AGE_DAYS;
   const articles = getCurrentArticles();
-  const collection = COLLECTIONS[0];
+  const collection = COLLECTIONS[0] && collectionText(COLLECTIONS[0]);
   const collectionStories = collection
     ? selectStories(articles, collection.paths)
     : [];

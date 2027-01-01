@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PageIntro, StoryCard } from "@/components/editorial";
 import { getBriefs, getPublishedArticles } from "@/lib/content";
 import { formatLongDate } from "@/lib/format";
+import { IS_PREVIEW } from "@/lib/preview";
 export const metadata = {
   title: "Archive",
   description: "Every Grenada Signal story in one place, newest first.",
@@ -14,7 +15,10 @@ export default function ArchivePage() {
       <PageIntro eyebrow="The Signal archive" title="Worth another read.">
         <p>
           Browse previous editions and stories, with their original publication
-          dates. This preview contains sample material from June 2026.
+          dates.
+          {IS_PREVIEW
+            ? " This preview contains sample material from June 2026."
+            : null}
         </p>
       </PageIntro>
       <section className="border-signal-rule border-t py-8">

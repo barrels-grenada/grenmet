@@ -8,6 +8,7 @@ import {
 } from "@/components/editorial";
 import { getArticlesBySection } from "@/lib/content";
 import { getSection, SECTIONS } from "@/lib/nav";
+import { IS_PREVIEW } from "@/lib/preview";
 
 interface Props {
   params: Promise<{ section: string }>;
@@ -44,8 +45,10 @@ export default async function SectionPage({ params }: Props) {
           </div>
         ) : (
           <EmptyState title="No stories in this topic yet.">
-            This topic is part of Signal’s planned coverage. Explore the
-            available sample stories while we develop the publication.
+            This topic is part of Signal’s planned coverage.
+            {IS_PREVIEW
+              ? " Explore the available sample stories while we develop the publication."
+              : " Explore the other topics in the meantime."}
           </EmptyState>
         )}
       </div>

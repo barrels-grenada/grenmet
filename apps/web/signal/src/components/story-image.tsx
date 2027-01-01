@@ -19,16 +19,20 @@ export function StoryImage({
   priority = false,
   className,
 }: {
-  article: { section: string; slug: string; picture?: Picture };
+  article: { section: string; slug: string; picture?: Picture | null };
   compact?: boolean;
   wide?: boolean;
   priority?: boolean;
   className?: string;
 }) {
-  // The editor's picture, else the archive one chosen for this address.
-  const image: StoryPicture | undefined = article.picture
-    ? { ...article.picture, caption: null }
-    : STORY_IMAGES[`${article.section}/${article.slug}`];
+  // A CMS story shows its editor's picture or none; a file story the archive one
+  // chosen for its address.
+  let image: StoryPicture | undefined;
+  if (article.picture === undefined) {
+    image = STORY_IMAGES[`${article.section}/${article.slug}`];
+  } else if (article.picture) {
+    image = { ...article.picture, caption: null };
+  }
   if (!image) return null;
   return (
     <figure className={cn("mb-5", compact && "max-w-56", className)}>

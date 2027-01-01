@@ -51,8 +51,6 @@ async function list(fetchImpl, base, kind) {
     items.push(...body.items);
     page = body.nextPage;
   }
-  // An empty answer is far likelier a fault than every item having been taken down.
-  if (items.length === 0) fail(`the ${kind} feed is empty`);
   return items;
 }
 
@@ -96,7 +94,7 @@ function toStory(item, sections) {
       .filter((source) => WEB_ADDRESS.test(source?.url ?? ""))
       .map(({ label, url }) => ({ label: String(label), url })),
     body: "",
-    markdown: String(item.bodyMarkdown ?? ""),
+    markdown: text(item, "bodyMarkdown"),
   };
 }
 
@@ -110,14 +108,28 @@ function toBrief(item) {
     presenter: text(item, "presenter"),
     reviewStatus: "published",
     body: "",
-    markdown: String(item.bodyMarkdown ?? ""),
+    markdown: text(item, "bodyMarkdown"),
   };
 }
 
-/** Newest first, as the feed sends them: the first of an address or day wins. */
-const unique = (items, key) => [
-  ...new Map(items.toReversed().map((item) => [key(item), item])).values(),
-];
+/** https only, so nothing on the way can change the news; http for this machine. */
+function checkAddress(base) {
+  const { protocol, hostname } = new URL(base);
+  const local = ["localhost", "127.0.0.1"].includes(hostname);
+  if (!(protocol === "https:" || (protocol === "http:" && local)))
+    fail(`${base} is not an https address`);
+}
+
+/** The feed is newest first: keeps its order and the first of an address or day. */
+const unique = (items, key) => {
+  const seen = new Set();
+  return items.filter((item) => {
+    const name = key(item);
+    const first = !seen.has(name);
+    seen.add(name);
+    return first;
+  });
+};
 
 /**
  * Writes src/generated/cms.json, and the pictures to public/cms, for src/lib/content.ts.
@@ -134,6 +146,7 @@ export async function writeCmsContent({
   await mkdir(path.dirname(file), { recursive: true });
   const content = { source: "files", stories: [], briefs: [] };
   if (base) {
+    checkAddress(base);
     await mkdir(pictures, { recursive: true });
     const stories = [];
     for (const item of await list(fetchImpl, base, "stories")) {
@@ -143,9 +156,13 @@ export async function writeCmsContent({
         pictures,
         item.picture
       );
-      stories.push({ ...toStory(item, sections), picture });
+      // null, not left out: no file picture may stand in for one taken down.
+      stories.push({ ...toStory(item, sections), picture: picture ?? null });
     }
     const briefs = (await list(fetchImpl, base, "briefs")).map(toBrief);
+    // One list may be emptied by taking its last item down. Both empty is far
+    // likelier the wrong CMS, or one nothing has been published to yet.
+    if (stories.length + briefs.length === 0) fail("both feeds are empty");
     content.source = "cms";
     content.stories = unique(stories, (s) => `${s.section}/${s.slug}`);
     content.briefs = unique(briefs, (brief) => brief.date);

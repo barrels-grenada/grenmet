@@ -45,7 +45,7 @@
           }
         },
         "staging": {
-          "origin": null,
+          "origin": "https://barrels.staging.barrels.gd",
           "deployment": "pending",
           "release": null,
           "analytics": {
@@ -131,7 +131,7 @@
           }
         },
         "staging": {
-          "origin": null,
+          "origin": "https://elections.staging.barrels.gd",
           "deployment": "pending",
           "release": null,
           "analytics": {
@@ -1389,7 +1389,7 @@
           }
         },
         "staging": {
-          "origin": null,
+          "origin": "https://babydoll.staging.barrels.gd",
           "deployment": "pending",
           "release": null,
           "analytics": {
@@ -1833,7 +1833,7 @@
           }
         },
         "staging": {
-          "origin": null,
+          "origin": "https://commit.staging.barrels.gd",
           "deployment": "pending",
           "release": null,
           "analytics": {
@@ -1923,7 +1923,7 @@
           }
         },
         "staging": {
-          "origin": null,
+          "origin": "https://scan.staging.barrels.gd",
           "deployment": "pending",
           "release": null,
           "analytics": {

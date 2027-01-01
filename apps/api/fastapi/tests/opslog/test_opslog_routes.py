@@ -8,7 +8,6 @@ from types import MappingProxyType
 import httpx
 import pytest
 from sqlalchemy import select
-from sqlalchemy import text as sql_text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import outbox
@@ -27,6 +26,7 @@ from src.organisations.models import (
 from src.utils.datetime import utc_now
 from tests.factories import drop_name, make_user
 from tests.organisations.support import headers_for, make_org
+from tests.utils.lock_waits import wait_until_blocked
 
 API = "/api/v1/opslog/org"
 
@@ -142,24 +142,11 @@ async def test_first_log_waits_for_an_unguarded_create(
             json={"name": "First watch", "only_if_no_open_log": True},
         )
     )
-    waiting = False
     try:
-        for _ in range(200):
-            waiting = bool(
-                await db_async.scalar(
-                    sql_text(
-                        "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' "
-                        "AND NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid)))"
-                    )
-                )
-            )
-            if waiting or response.done():
-                break
-            await asyncio.sleep(0.01)
+        await wait_until_blocked()
     finally:
         await db_async.commit()
         refused = await response
-    assert waiting
     assert refused.status_code == 409, refused.text
 
 

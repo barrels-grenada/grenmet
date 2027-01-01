@@ -11,23 +11,33 @@ export function grenadaToday(now: Date = new Date()): string {
     .slice(0, 10);
 }
 
-/**
- * The instants bounding a Grenada calendar day (`from` inclusive, `to`
- * exclusive), or null for anything that is not a real YYYY-MM-DD date, or that
- * the API cannot read.
- */
-export function dayWindow(date: string): { from: string; to: string } | null {
+/** Where a real YYYY-MM-DD day the API can read starts in Grenada, or null. */
+function dayStart(date: string): number | null {
   // The API reads the years 1 to 9999.
   if (!DATE_SHAPE.test(date) || date.startsWith("0000")) return null;
   const start = Date.parse(`${date}T0${OFFSET_HOURS}:00:00.000Z`);
   if (!Number.isFinite(start)) return null;
-  const from = new Date(start);
   // Reject rolled-over dates such as 2026-02-31.
-  if (from.toISOString().slice(0, 10) !== date) return null;
+  return new Date(start).toISOString().slice(0, 10) === date ? start : null;
+}
+
+/** Whether the text is a real date, as YYYY-MM-DD, that the API can read. */
+export function isDay(date: string): boolean {
+  return dayStart(date) !== null;
+}
+
+/**
+ * The instants bounding a Grenada calendar day (`from` inclusive, `to`
+ * exclusive), or null for anything that is not a day, or whose end the API
+ * cannot read.
+ */
+export function dayWindow(date: string): { from: string; to: string } | null {
+  const start = dayStart(date);
+  if (start === null) return null;
   const to = new Date(start + DAY_MS).toISOString();
   // The day after 9999-12-31 is written "+010000-…", which the API refuses.
   if (to.startsWith("+")) return null;
-  return { from: from.toISOString(), to };
+  return { from: new Date(start).toISOString(), to };
 }
 
 /**

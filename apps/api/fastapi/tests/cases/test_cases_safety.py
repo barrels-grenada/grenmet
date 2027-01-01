@@ -1,7 +1,7 @@
 """Case engine, safety programme (ADR-0069): lifecycle, risk rules, actions, access."""
 
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import httpx
 import pytest
@@ -626,4 +626,6 @@ async def test_when_it_happened_cannot_be_in_the_future(
         json={"title": "Renamed", "occurred_at": stored[:16] + ":00Z"},
     )
     assert kept.status_code == 200, kept.text
+    await db_async.refresh(case)
+    assert case.occurred_at == naive_utc(datetime.fromisoformat(stored))
     assert kept.json()["title"] == "Renamed"

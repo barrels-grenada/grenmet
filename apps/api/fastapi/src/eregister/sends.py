@@ -1833,6 +1833,10 @@ HAND_OFF_STOPPED_MESSAGE = (
     "The database did not answer in time. When nothing else is listed for this report, "
     "send it by hand."
 )
+HAND_OFF_FAILED_MESSAGE = (
+    "An unexpected error stopped this send. When nothing else is listed for this "
+    "report, send it by hand."
+)
 
 
 async def dispatch_after_acceptance(
@@ -1848,8 +1852,9 @@ async def dispatch_after_acceptance(
     WIS2 or recipients not configured) never undoes the acceptance. It is recorded
     as a failed send with the reason, so the send history explains why nothing went.
     So is one that a database error stopped, such as a wait for the lock of the hour
-    past the limit of a query. An hour older than the 31-day window is never sent to
-    WIS2 (refused by policy).
+    past the limit of a query, or any other unexpected error: the other target is
+    still tried. An hour older than the 31-day window is never sent to WIS2 (refused
+    by policy).
     """
     # A refused hand-off rolls the session back, which expires the user object; keep
     # the id so the failed-send record and the next hand-off do not touch it.
@@ -1879,14 +1884,24 @@ async def dispatch_after_acceptance(
                     user=user,
                     resend=False,
                 )
-        except (HTTPException, AppException, DBAPIError) as exc:
+        except Exception as exc:
             await session.rollback()
             detail = str(getattr(exc, "detail", None) or getattr(exc, "message", ""))
-            if isinstance(exc, DBAPIError):
-                # Its own text holds the query. The transaction in the register can be
-                # broken too, and it holds the shared lock on the station.
+            if not isinstance(exc, (HTTPException, AppException)):
+                # Its own text can hold the query or the report. The transaction in
+                # the register can be broken too, and it holds the shared lock on
+                # the station.
                 await register.rollback()
-                detail = HAND_OFF_STOPPED_MESSAGE
+                if isinstance(exc, DBAPIError):
+                    detail = HAND_OFF_STOPPED_MESSAGE
+                else:
+                    detail = HAND_OFF_FAILED_MESSAGE
+                    # The class only: the message can quote the report.
+                    logger.error(
+                        "eRegister %s hand-off failed",
+                        target,
+                        extra={"error_type": type(exc).__name__},
+                    )
             logger.info(
                 "eRegister %s hand-off skipped after acceptance: %s", target, detail
             )

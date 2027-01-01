@@ -94,6 +94,8 @@ describe("PostHog web analytics events", () => {
     async (event) => {
       const runtime = await freshRuntime();
       await runtime.startAnalytics(events);
+      // The SDK raises `$pageleave` itself: it takes the last page's section.
+      runtime.capturePage("/events/a", "events");
       const out = runtime.filterAnalyticsEvent({
         ...captured({
           $current_url: `https://events.barrels.gd/events/a?token=${TOKEN}`,
@@ -101,7 +103,7 @@ describe("PostHog web analytics events", () => {
           $referrer: `https://events.barrels.gd/?token=${TOKEN}`,
           $session_id: "session-1",
           $window_id: "window-1",
-          reviewed: { section: "events" },
+          ...(event === "$pageview" && { reviewed: { section: "events" } }),
           token: "phc_public_project_key",
           distinct_id: "anonymous-1",
         }),

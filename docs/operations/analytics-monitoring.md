@@ -221,8 +221,9 @@ origin is a production origin the catalogue approves for analytics (configured,
 retention and access verified); the app is Events or Signal; the app's service
 receives a public project key (`phc_...`); and the host is unset (US cloud, the default) or one of the two PostHog cloud
 hosts. Anything else leaves PostHog off and Google Analytics unaffected. The SDK
-settings are unchanged: no autocapture, no session replay, no person profiles,
-and only the reviewed events of `analytics-policy.ts`.
+settings keep autocapture, session replay and anonymous person profiles off.
+It sends the reviewed events of `analytics-policy.ts`, plus `$pageview` and
+`$pageleave` with a section address (see "Where visitor numbers come from").
 
 | Site | Consent-gated PostHog |
 | --- | --- |

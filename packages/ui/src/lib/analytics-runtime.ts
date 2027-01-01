@@ -267,17 +267,20 @@ export function stopAnalytics(): void {
   lastSection = null;
   identifiedId = null;
   try {
-    client?.opt_out_capturing();
+    // Order matters: the SDK's reset() also forgets an opt-out.
     client?.reset();
+    client?.opt_out_capturing();
   } catch {
     /* Best effort SDK cleanup. */
   }
-  try {
-    for (const key of Object.keys(localStorage))
-      if (key.startsWith("ph_") || key.startsWith("_ga"))
-        localStorage.removeItem(key);
-  } catch {
-    /* Storage can be unavailable. */
+  for (const store of ["localStorage", "sessionStorage"] as const) {
+    try {
+      for (const key of Object.keys(window[store]))
+        if (key.startsWith("ph_") || key.startsWith("_ga"))
+          window[store].removeItem(key);
+    } catch {
+      /* Storage can be unavailable. */
+    }
   }
   for (const cookie of document.cookie.split(";")) {
     const name = cookie.trim().split("=")[0] ?? "";

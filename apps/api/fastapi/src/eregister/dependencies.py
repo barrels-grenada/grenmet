@@ -125,7 +125,7 @@ async def require_climate_bulletin_author(
     author: AuthorDep,
     organisation: Annotated[str | None, Header(alias=ORGANISATION_HEADER)] = None,
 ) -> User:
-    author.require_action("draft")
+    author.require_key("wxproducts.products.draft")
     author.require_kind("climate-bulletin")
     if organisation is not None and organisation.strip() != GAA_ORGANISATION_ID:
         raise NotFoundError("Not found")

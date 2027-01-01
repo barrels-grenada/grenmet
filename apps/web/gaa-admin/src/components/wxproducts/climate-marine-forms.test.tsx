@@ -1179,12 +1179,16 @@ it("reports when the observed fields cannot be compared", async () => {
   expect(sent).toHaveLength(0);
 });
 
-it("compares without filling when the forecaster has read-only access", async () => {
+it("skips the register comparison without draft permission", async () => {
   draftAccess.allowed = false;
-  seasonSummary.mockReturnValue({ unwrap: async () => climateAnswer() });
+  seasonSummary.mockReturnValue({
+    unwrap: () => Promise.reject(new Error("403")),
+  });
   await open("climate-bulletin");
   type(REVIEW_MONTH, "2026-09");
-  await screen.findByText("Available from the register: 30.2 (92 of 92 days).");
+  expect(seasonSummary).not.toHaveBeenCalled();
+  expect(screen.queryByText("The register could not be compared.")).toBeNull();
+  expect(field(RAIN_OBS)).not.toHaveAttribute("aria-describedby");
   expect(field(RAIN_OBS).value).toBe("");
   expect(screen.queryByRole("button", { name: OBSERVED_BUTTON })).toBeNull();
   expect(button("Save draft")).toBeDisabled();

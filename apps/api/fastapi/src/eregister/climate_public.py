@@ -38,8 +38,7 @@ from .schemas import (
     ClimateSeasonSummary,
 )
 
-_ROWS_SQL = public.public_query(
-    """
+_ROWS_TEMPLATE = """
     SELECT DISTINCT
            date_trunc('hour', o.observed_at, 'UTC') AS observed_at,
            %PUBLIC_STATE% NOT IN ('accepted', 'historical') AS pending,
@@ -59,7 +58,7 @@ _ROWS_SQL = public.public_query(
     ) v
     WHERE o.kind = 'SYNOP'
       AND o.station_id = :station
-      AND (%PUBLIC_ROW% OR (:staff AND o.state IN ('draft', 'qc_pending')))
+      AND %PUBLIC_ROW%
       AND o.observed_at >= :start AND o.observed_at < :stop
       AND COALESCE(
         NULLIF(btrim(v.s3_max_temp), ''),
@@ -68,6 +67,11 @@ _ROWS_SQL = public.public_query(
       ) IS NOT NULL
     ORDER BY observed_at
     """
+_ROWS_SQL = public.public_query(_ROWS_TEMPLATE)
+_STAFF_ROWS_SQL = public.public_query(
+    _ROWS_TEMPLATE.replace(
+        "%PUBLIC_ROW%", "(%PUBLIC_ROW% OR o.state IN ('draft', 'qc_pending'))"
+    )
 )
 
 
@@ -168,10 +172,9 @@ async def _rows(
 ) -> list[Any]:
     # The lower limit keeps a misdated reading (year 1, say) out of the date maths.
     result = await session.execute(
-        _ROWS_SQL,
+        _STAFF_ROWS_SQL if staff else _ROWS_SQL,
         {
             "station": public.MBIA_STATION,
-            "staff": staff,
             "import_mark": IMPORT_NOTE_PREFIX,
             "start": start
             if staff

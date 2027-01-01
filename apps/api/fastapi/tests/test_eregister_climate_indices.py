@@ -1050,3 +1050,9 @@ async def test_bulletin_staff_route_returns_observed_coverage(
     assert body["rainfall"]["value"] is None
     assert body["rainfall"]["days_counted"] == 0
     assert body["rainfall"]["days_expected"] == 91
+
+
+def test_public_climate_rows_have_no_staff_condition():
+    sql = str(climate_public._ROWS_SQL)
+    assert ":staff" not in sql
+    assert f"AND {public.PUBLIC_ROW}\n" in sql

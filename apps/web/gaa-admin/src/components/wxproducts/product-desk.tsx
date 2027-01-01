@@ -472,8 +472,9 @@ function ProductEditor({
   const automatic = !initial && revision === 0;
   const climateFillEdits = useRef(new Map<string, number>());
   const [climateRead, setClimateRead] = useState<ClimateComparison>();
+  const canReadClimate = can("wxproducts.products.draft");
   const climateWritable =
-    !disabled && publishedRevision === null && can("wxproducts.products.draft");
+    !disabled && publishedRevision === null && canReadClimate;
   // A pending read is dropped when one of its own fields was edited, or when a
   // save or preview is under way. Writing elsewhere does not stop a fill.
   const edits = useRef(new Map<string, number>());
@@ -1048,7 +1049,9 @@ function ProductEditor({
         }
         const comparisonKey = `${copies}-${revision}-${values.month}`;
         const comparison =
-          climateRead?.key === comparisonKey ? climateRead : undefined;
+          canReadClimate && climateRead?.key === comparisonKey
+            ? climateRead
+            : undefined;
         const isOtherPeriod = (section: string) =>
           kind === "evening" && sectionParts(section).prefix !== period;
         const renderField = (f: ProductField) => {
@@ -1518,6 +1521,7 @@ function ProductEditor({
                                   )}
                                 </div>
                                 {kind === "climate-bulletin" &&
+                                canReadClimate &&
                                 sectionFields.some(
                                   (f) => f.key in OBSERVED_METRICS
                                 ) ? (

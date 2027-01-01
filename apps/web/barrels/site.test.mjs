@@ -3117,11 +3117,18 @@ const forecastPage = async ({ back, late, retry, steps, ...first }) => {
   const waiting = [];
   const feedReads = [];
   const listeners = {};
-  const intervals = new Map();
+  const timers = new Map();
   let visible = true;
   let reads = 0;
   let activeElement;
-  let timerStarts = 0;
+  let forecastReads = 0;
+  let elapsed = 0;
+  let wall = 0;
+  const wallClock = class extends Date {
+    static now() {
+      return wall;
+    }
+  };
   const part = () => ({
     hidden: true,
     dataset: {},
@@ -3166,8 +3173,18 @@ const forecastPage = async ({ back, late, retry, steps, ...first }) => {
     "[data-forecast-alerts-title]": part(),
     "[data-forecast-alerts-note]": part(),
   };
+  const list = cardParts["[data-forecast-alerts]"];
+  const replaceList = list.replaceChildren;
+  const staleHidesGuidance = declarationsFor(
+    read("home.css"),
+    ".gms-alerts[data-warning-stale] .warning-guidance"
+  ).some(({ prop, value }) => prop === "display" && value === "none");
   const card = {
     hidden: true,
+    contains: (element) => Object.values(cardParts).includes(element),
+    toggleAttribute(name, enabled) {
+      this[name] = enabled;
+    },
     querySelector: (name) => cardParts[name],
   };
   const tile = {
@@ -3207,15 +3224,16 @@ const forecastPage = async ({ back, late, retry, steps, ...first }) => {
       createElementNS: part,
     },
     location: { hostname: "barrels.gd" },
+    Date: wallClock,
+    performance: { now: () => elapsed },
+    setTimeout: (callback, delay) => {
+      timers.set(callback, delay);
+      return callback;
+    },
+    clearTimeout: (callback) => timers.delete(callback),
     addEventListener: (name, listener) => {
       listeners[name] = listener;
     },
-    setInterval: (callback, delay) => {
-      timerStarts += 1;
-      intervals.set(callback, delay);
-      return callback;
-    },
-    clearInterval: (callback) => intervals.delete(callback),
     fetch: (url, options) => {
       if (options?.method === "HEAD") {
         return Promise.resolve({
@@ -3228,6 +3246,7 @@ const forecastPage = async ({ back, late, retry, steps, ...first }) => {
         : "forecast";
       feedReads.push(feed);
       if (feed === "alerts") reads += 1;
+      else forecastReads += 1;
       const answer = (body) =>
         body
           ? Promise.resolve({
@@ -3282,17 +3301,33 @@ const forecastPage = async ({ back, late, retry, steps, ...first }) => {
       await settled();
     }
     for (const step of steps ?? []) {
+      elapsed += step.elapsed ?? (step.event === "tick" ? 300_000 : 0);
+      wall +=
+        step.wall ?? step.elapsed ?? (step.event === "tick" ? 300_000 : 0);
       if (step.answers) answers = step.answers;
       if (step.event === "hidden") visibility(false);
       if (step.event === "visible") visibility(true);
       if (step.event === "pagehide") listeners.pagehide?.({ persisted: true });
       if (step.event === "pageshow") listeners.pageshow?.({ persisted: true });
-      if (step.event === "focus") activeElement = page["[data-forecast-retry]"];
+      if (step.event === "focusRetry")
+        activeElement = page["[data-forecast-retry]"];
       if (step.event === "blur") tile.focus();
       if (step.event === "click") listeners.click();
-      if (step.event === "arrive")
+      if (step.event === "focus") listeners.focus?.();
+      if (step.failDraw) {
+        list.replaceChildren = function () {
+          this.replaceChildren = replaceList;
+          throw new Error("Invented list drawing failure");
+        };
+      }
+      if (step.event === "release")
         for (const arrive of waiting.splice(0)) arrive();
-      if (step.event === "tick") for (const tick of intervals.keys()) tick();
+      if (step.event === "tick") {
+        for (const tick of [...timers.keys()]) {
+          timers.delete(tick);
+          tick();
+        }
+      }
       await settled();
       snapshots.push(snapshot());
     }
@@ -3325,17 +3360,28 @@ const forecastPage = async ({ back, late, retry, steps, ...first }) => {
       retryBusy: page["[data-forecast-retry]"]["aria-disabled"] === "true",
       retryFocused: activeElement === page["[data-forecast-retry]"],
       tileFocused: activeElement === tile,
-      timerStarts,
-      interval: [...intervals.values()],
+      forecastReads,
+      interval: [...timers.values()],
       announcementWrites: page["[data-forecast-alerts-announcement]"].writes,
       renderedList: cardParts["[data-forecast-alerts]"].children
-        .map((item) => item.textContent)
+        .map(visibleText)
         .join(" "),
       listWrites: cardParts["[data-forecast-alerts]"].writes,
       line: tileParts["[data-forecast-line]"].textContent,
       status: tileParts["[data-forecast-alerts-status]"].textContent,
       unavailable: tile.dataset.forecast === "unavailable",
     };
+  }
+
+  function visibleText(node) {
+    if (typeof node === "string") return node;
+    if (
+      staleHidesGuidance &&
+      card["data-warning-stale"] &&
+      node.className === "warning-guidance"
+    )
+      return "";
+    return node.text ?? node.children.map(visibleText).join(" ");
   }
 };
 const FORECAST_BODY = {
@@ -3411,9 +3457,10 @@ test("a warning waits for no forecast, and is read again after Back", async () =
   const worse = await forecastPage({ ...quiet, back: storm });
   assert.deepEqual(worse.headlines, ["Storm warning"]);
   assert.ok(!worse.card.hidden);
-  assert.equal(worse.status, "See the warnings above.");
-  assert.ok(worse.unavailable);
-  assert.match(worse.line, NO_FORECAST);
+  assert.equal(worse.status, "See the alerts above.");
+  assert.ok(!worse.unavailable);
+  assert.equal(worse.line, "High for Sunday. Mostly sunny");
+  assert.equal(worse.forecastReads, 1);
   const over = await forecastPage({ ...storm, back: quiet });
   assert.deepEqual(over.headlines, []);
   assert.ok(over.card.hidden, "an ended warning goes away");
@@ -3452,7 +3499,7 @@ test("an older answer that arrives last never replaces a newer one", async () =>
     });
     assert.deepEqual(page.headlines, ["Storm warning"]);
     assert.ok(!page.card.hidden, "the warning stays");
-    assert.equal(page.status, "See the warnings above.");
+    assert.equal(page.status, "See the alerts above.");
     assert.equal(page.line, "High for Sunday. Mostly sunny");
     assert.ok(!page.unavailable);
   }
@@ -3502,7 +3549,7 @@ test("visible ticks and returns read once, moving from quiet to new, raised, upd
       { event: "tick", answers: initial },
     ],
   });
-  assert.deepEqual(one.interval, [300_000]);
+  assert.deepEqual(one.interval, [30_000]);
   assert.equal(one.announcement, same.announcement);
   assert.equal(one.listWrites, same.listWrites);
   assert.equal(one.announcementWrites, same.announcementWrites);
@@ -3543,13 +3590,95 @@ test("a successful site clock separates current and coming parts and reads their
 test("an All Clear for one area keeps warnings in the heading while one is in force", async () => {
   const ended = liveAlert("Advisory ends for the south", "Severe");
   ended.info[0].response_types = ["AllClear"];
+  ended.info[0].areas = [{ area_desc: "South" }];
   const both = await forecastPage(
     warningAnswer(ended, liveAlert("Surge", "Extreme"))
   );
   assert.equal(both.title, "Weather warnings and updates");
   assert.deepEqual(both.headlines, ["Surge", "Advisory ends for the south"]);
+  assert.ok(both.renderedList.includes("Areas: South"));
+  assert.ok(!both.renderedList.includes("The danger has passed"));
+  assert.ok(!both.announcement.includes("The danger has passed"));
   const only = await forecastPage(warningAnswer(ended));
   assert.equal(only.title, "Weather alerts and updates");
+});
+
+test("a listed alert contradicting the site clock keeps neutral times and cannot confirm calm", async () => {
+  const ended = liveAlert("Still listed", "Severe");
+  ended.info[0].expires = "2027-01-01T13:13:59Z";
+  const ahead = liveAlert("Sent ahead", "Extreme");
+  ahead.sent = "2027-01-01T13:16:01Z";
+  for (const alert of [ended, ahead]) {
+    const page = await forecastPage(warningAnswer(alert));
+    assert.deepEqual(page.headlines, [alert.identifier]);
+    assert.equal(page.status, "See the warnings above.");
+    assert.equal(page.title, "Weather warnings");
+    assert.ok(page.renderedList.includes("Start 1 Jan"));
+    assert.ok(!page.announcement.includes("Started"));
+    assert.doesNotMatch(page.announcement, NO_WARNINGS);
+  }
+});
+
+test("a failed list draw is retried with the same answer", async () => {
+  const warning = warningAnswer(liveAlert("Surf", "Moderate"));
+  const {
+    snapshots: [failed, redrawn],
+  } = await forecastPage({
+    ...warningAnswer(),
+    steps: [
+      { event: "tick", answers: warning, failDraw: true },
+      { event: "tick", elapsed: 30_000 },
+    ],
+  });
+  assert.match(failed.title, NOT_CHECKED);
+  assert.equal(failed.listWrites, 0);
+  assert.deepEqual(redrawn.headlines, ["Surf"]);
+  assert.equal(redrawn.listWrites, 1);
+});
+
+test("a first failed check retries after 30 seconds, then waits five minutes", async () => {
+  const first = warningAnswer(liveAlert("Surf", "Moderate"));
+  const { snapshots } = await forecastPage({
+    ...first,
+    steps: [
+      { event: "tick", answers: { ...first, alerts: null } },
+      { event: "tick", elapsed: 29_999 },
+      { event: "tick", elapsed: 1 },
+      ...Array.from({ length: 9 }, () => ({ event: "tick", elapsed: 30_000 })),
+      { event: "tick", elapsed: 29_999 },
+      { event: "tick", elapsed: 1, answers: first },
+      { event: "tick", answers: { ...first, alerts: null } },
+      { event: "tick", elapsed: 30_000, answers: first },
+    ],
+  });
+  assert.deepEqual(
+    snapshots.map(({ reads }) => reads),
+    [2, 2, 3, ...new Array(10).fill(3), 4, 5, 6]
+  );
+});
+
+test("the stale mark hides All Clear guidance while waiting and after failure", async () => {
+  const clear = liveAlert("All Clear for South", "Severe");
+  clear.info[0].response_types = ["AllClear"];
+  const first = warningAnswer(clear);
+  const {
+    snapshots: [fresh, pending, failed, recovered],
+  } = await forecastPage({
+    ...first,
+    late: { alerts: null },
+    steps: [
+      {},
+      { event: "tick", answers: { ...first, alerts: "slow" } },
+      { event: "release" },
+      { event: "tick", elapsed: 30_000, answers: first },
+    ],
+  });
+  assert.ok(fresh.renderedList.includes("The danger has passed"));
+  for (const page of [pending, failed]) {
+    assert.ok(page.renderedList.includes("All Clear for South"));
+    assert.ok(!page.renderedList.includes("The danger has passed"));
+  }
+  assert.ok(recovered.renderedList.includes("The danger has passed"));
 });
 
 test("partial and failed rereads keep prior alerts and the last good check time", async () => {
@@ -3709,17 +3838,16 @@ test("manual warning retries keep the last warning and announce each result once
     late: failure,
     steps: [
       { event: "tick", answers: failure },
-      { event: "focus" },
+      { event: "focusRetry" },
       { event: "click", answers: { ...first, alerts: "slow" } },
       { event: "click" },
-      { event: "arrive" },
+      { event: "release" },
       { event: "click", answers: first },
     ],
   });
   assert.ok(busy.retryBusy);
   assert.ok(busy.retryFocused);
-  assert.equal(busy.timerStarts, failed.timerStarts + 1);
-  assert.deepEqual(busy.interval, [300_000]);
+  assert.deepEqual(busy.interval, [30_000]);
   assert.deepEqual(busy.feedReads, [...failed.feedReads, "alerts"]);
   assert.deepEqual(repeatPress.feedReads, busy.feedReads);
   assert.deepEqual(busy.headlines, ["Surf"]);
@@ -3750,10 +3878,10 @@ test("automatic warning checks leave the retry unbusy and preserve its focus", a
     late: failure,
     steps: [
       { event: "click" },
-      { event: "focus" },
+      { event: "focusRetry" },
       { event: "tick", answers: { ...quiet, alerts: "slow" } },
       { event: "click" },
-      { event: "arrive" },
+      { event: "release" },
       { event: "tick", answers: quiet },
       { event: "blur" },
     ],
@@ -3761,7 +3889,6 @@ test("automatic warning checks leave the retry unbusy and preserve its focus", a
   assert.ok(!running.retryBusy);
   assert.ok(running.retryFocused);
   assert.deepEqual(pressed.feedReads, running.feedReads);
-  assert.equal(pressed.timerStarts, running.timerStarts + 1);
   assert.equal(unchanged.announcementWrites, manual.announcementWrites);
   assert.ok(unchanged.retryFocused);
   assert.ok(!unchanged.retryBusy);
@@ -3784,4 +3911,78 @@ test("a retry of the forecast alone announces recovery without rereading alerts"
   assert.equal(recovered.announcement, "Forecast updated.");
   assert.deepEqual(recovered.headlines, ["Surf"]);
   assert.equal(unchanged.announcementWrites, recovered.announcementWrites);
+});
+
+test("a next moment gets one extra check even when the feed and site time repeat", async () => {
+  const coming = liveAlert("Later", "Severe");
+  coming.info[0].effective = "2027-01-01T13:16:00Z";
+  const first = warningAnswer(coming);
+  const {
+    snapshots: [probe, early, due, again],
+  } = await forecastPage({
+    ...first,
+    steps: [
+      { event: "tick", elapsed: 30_000 },
+      { event: "tick", elapsed: 30_000 },
+      { event: "tick", elapsed: 5000 },
+      { event: "tick", elapsed: 30_000 },
+    ],
+  });
+  assert.deepEqual(
+    [probe.reads, early.reads, due.reads, again.reads],
+    [1, 1, 2, 2]
+  );
+  assert.equal(due.forecastReads, 1);
+  assert.equal(again.announcementWrites, early.announcementWrites);
+});
+
+test("after sleep or a wall-clock jump, a pending check withdraws calm without announcing", async () => {
+  const first = warningAnswer();
+  const {
+    snapshots: [waking, refreshed, back],
+  } = await forecastPage({
+    ...first,
+    late: { alerts: first.alerts },
+    steps: [
+      {
+        event: "focus",
+        elapsed: 100,
+        wall: 700_000,
+        answers: { ...first, alerts: "slow" },
+      },
+      { event: "release", answers: first },
+      { event: "focus", elapsed: 100, wall: -500_000 },
+    ],
+  });
+  assert.equal(waking.reads, 2);
+  assert.equal(waking.status, "See the Alert hub for current warnings.");
+  assert.doesNotMatch(waking.announcement, NO_WARNINGS);
+  assert.equal(refreshed.status, "No active warnings from GMS.");
+  assert.equal(refreshed.announcementWrites, waking.announcementWrites);
+  assert.equal(back.reads, 3);
+  assert.equal(back.forecastReads, 1);
+});
+
+test("automatic checks reuse a good forecast for 30 minutes and retry a failure", async () => {
+  const first = warningAnswer();
+  const {
+    snapshots: [fresh, due, retried],
+  } = await forecastPage({
+    ...first,
+    steps: [
+      {
+        event: "tick",
+        elapsed: 25 * 60_000,
+        answers: { ...first, forecast: null },
+      },
+      { event: "tick", elapsed: 5 * 60_000 },
+      { event: "tick", answers: first },
+    ],
+  });
+  assert.deepEqual(
+    [fresh.forecastReads, due.forecastReads, retried.forecastReads],
+    [1, 2, 3]
+  );
+  assert.match(due.line, NO_FORECAST);
+  assert.ok(!retried.unavailable);
 });

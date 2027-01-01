@@ -15,7 +15,7 @@ import { Label } from "@barrelsgd/ui/components/ui/label";
 import { useRef, useState } from "react";
 import { SectionCard } from "./eregister-ui";
 
-export type SendingResult = "saved" | "forbidden" | "error";
+export type SendingResult = "saved" | "forbidden" | "changed" | "error";
 export type SendingState = "loading" | "on" | "off" | "unknown";
 
 /** The stored first hour as the register has it now; null when it was not read. */
@@ -24,7 +24,12 @@ export type FirstHourReading = { sendFrom: string | null } | null;
 interface Props {
   /** Reads the setting again: the page may be older than a colleague's change. */
   onRead: () => Promise<FirstHourReading>;
-  onSet: (enabled: boolean, sendFrom?: string) => Promise<SendingResult>;
+  /** `readHour` is the stored first hour the dialog showed; null for none. */
+  onSet: (
+    enabled: boolean,
+    sendFrom?: string,
+    readHour?: string | null
+  ) => Promise<SendingResult>;
   /** The first UTC hour eRegister may send; null or absent when none is set. */
   sendFrom?: string | null;
   sending: SendingState;
@@ -87,12 +92,9 @@ function FirstHourText({
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Typed hours are kept only when they differ: unchanged, the register keeps its own. */
-function toRequest(field: string, stored: string): string | undefined {
-  return field === stored ? undefined : `${field}:00Z`;
-}
-
 const FAILURES: Record<Exclude<SendingResult, "saved">, string> = {
+  changed:
+    "Nothing was changed: the setting was saved by someone else in the meantime. Check it above and try again.",
   error:
     "The change could not be confirmed. Check the state above before you try again.",
   forbidden: "You are not allowed to change the sending switch.",
@@ -118,7 +120,8 @@ export function SendingSwitchCard({
   // Fixed when the dialog opens, so that a later reading cannot turn "off" into "on".
   const [turningOn, setTurningOn] = useState(offersOn);
   const [firstHour, setFirstHour] = useState("");
-  const [stored, setStored] = useState("");
+  // As the register gave it, and sent back so that a newer one is not replaced.
+  const [stored, setStored] = useState<string | null>(null);
   const [reading, setReading] = useState<"busy" | "done" | "failed">("done");
   const [openedAt, setOpenedAt] = useState(0);
   // Only the answer for the dialog that is open now counts.
@@ -137,9 +140,8 @@ export function SendingSwitchCard({
       read = null;
     }
     if (question !== asked.current) return;
-    const field = toField(read?.sendFrom);
-    setStored(field);
-    setFirstHour(field);
+    setStored(read?.sendFrom ?? null);
+    setFirstHour(toField(read?.sendFrom));
     setReading(read ? "done" : "failed");
   }
 
@@ -160,7 +162,7 @@ export function SendingSwitchCard({
     let result: SendingResult;
     try {
       result = await (turningOn
-        ? onSet(true, toRequest(firstHour, stored))
+        ? onSet(true, `${firstHour}:00Z`, stored)
         : onSet(false));
     } catch {
       // A rejected call must not leave the switch stuck on saving.

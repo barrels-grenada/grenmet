@@ -613,12 +613,17 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
 
   async function setSending(
     enabled: boolean,
-    firstHour?: string
+    firstHour?: string,
+    readHour?: string | null
   ): Promise<SendingResult> {
     try {
       const result = await eregisterPutStationSending({
         client,
-        body: { enabled, send_from: firstHour },
+        body: {
+          enabled,
+          expected_send_from: readHour,
+          send_from: firstHour,
+        },
         path: { station_id: STATION.number },
         throwOnError: false,
       });
@@ -628,6 +633,10 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
         return "saved";
       }
       if (result.response?.status === 403) return "forbidden";
+      if (result.response?.status === 409) {
+        await readSendingAgain();
+        return "changed";
+      }
     } catch {
       // Offline or cut off: handled like any other failure below.
     }

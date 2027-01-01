@@ -98,7 +98,7 @@ it("turns sending back on, also after confirming", async () => {
   fireEvent.click(confirm);
 
   await waitFor(() =>
-    expect(onSet).toHaveBeenCalledWith(true, "2027-01-18T12:00:00Z")
+    expect(onSet).toHaveBeenCalledWith(true, "2027-01-18T12:00:00Z", null)
   );
 });
 
@@ -121,8 +121,13 @@ it("shows the stored first hour and offers it again after a pause", async () => 
   await dialogReady();
   fireEvent.click(screen.getByRole("button", { name: "Turn on sending" }));
 
-  // Unchanged, so the register keeps what it has stored.
-  await waitFor(() => expect(onSet).toHaveBeenCalledWith(true, undefined));
+  await waitFor(() =>
+    expect(onSet).toHaveBeenCalledWith(
+      true,
+      "2027-01-18T12:00:00Z",
+      "2027-01-18T12:00:00Z"
+    )
+  );
 });
 
 it("shows the hour saved since the page was loaded, and does not put the old one back", async () => {
@@ -145,7 +150,35 @@ it("shows the hour saved since the page was loaded, and does not put the old one
   );
   fireEvent.click(screen.getByRole("button", { name: "Turn on sending" }));
 
-  await waitFor(() => expect(onSet).toHaveBeenCalledWith(true, undefined));
+  await waitFor(() =>
+    expect(onSet).toHaveBeenCalledWith(
+      true,
+      "2027-01-20T06:00:00Z",
+      "2027-01-20T06:00:00Z"
+    )
+  );
+});
+
+it("says that nothing changed when someone else saved meanwhile", async () => {
+  const onSet = vi.fn().mockResolvedValue("changed");
+  render(
+    <SendingSwitchCard
+      onRead={noHour}
+      onSet={onSet}
+      sending="off"
+      station="78958"
+    />
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Turn sending on" }));
+  await dialogReady();
+  fireEvent.change(screen.getByLabelText(FIRST_HOUR), {
+    target: { value: "2027-01-18T12:00" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Turn on sending" }));
+
+  const alert = await screen.findByTestId("sending-result");
+  expect(alert.textContent).toContain("Nothing was changed");
 });
 
 it("cannot turn sending on when the stored hour cannot be read", async () => {

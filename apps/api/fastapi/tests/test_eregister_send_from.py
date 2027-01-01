@@ -199,6 +199,29 @@ def test_unsent_hours_before_the_first_one_are_not_counted_as_missing() -> None:
     assert (day.sending_off, day.missing) == (12, 3)
 
 
+@pytest.mark.parametrize("enabled", [True, False])
+async def test_a_save_based_on_an_older_first_hour_is_refused(
+    send_client: Client, enabled: bool
+) -> None:
+    client, _ = send_client
+    assert (await _switch(client, False, HOUR)).status_code == 200
+    assert (await _switch(client, False, LATER)).status_code == 200
+    body = {"enabled": enabled, "send_from": HOUR.isoformat()}
+
+    for read in (HOUR.isoformat(), None):
+        stale = await client.put(URL, json={**body, "expected_send_from": read})
+        assert stale.status_code == 409, stale.text
+        assert stations.FIRST_HOUR_MOVED_MESSAGE in stale.text
+
+    stored = (await client.get(SETTINGS)).json()
+    assert datetime.fromisoformat(stored["send_from"]) == LATER
+    assert stored["sends_enabled"] is False
+    current = await client.put(
+        URL, json={**body, "expected_send_from": LATER.isoformat()}
+    )
+    assert current.status_code == 200, current.text
+
+
 async def _later_first_hour(register: AsyncSession) -> None:
     """A later first hour with nothing cancelled: the switch-off step did not run."""
     await register.execute(

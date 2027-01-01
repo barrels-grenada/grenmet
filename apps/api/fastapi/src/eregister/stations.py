@@ -171,6 +171,9 @@ NO_FIRST_HOUR_MESSAGE = (
     "Set the first hour eRegister may send before you turn sending on"
 )
 CHANGE_WHILE_ON_MESSAGE = "Turn sending off before you change the first hour"
+FIRST_HOUR_MOVED_MESSAGE = (
+    "The first hour was changed after you read it. Check it and try again"
+)
 
 
 class RecordOnly(StrEnum):
@@ -238,17 +241,24 @@ async def set_sending(
     enabled: bool,
     actor: str,
     first_hour: datetime | None = None,
+    check_read: bool = False,
+    read_hour: datetime | None = None,
 ) -> tuple[StationSettings | None, StationSettings | None]:
     """Switch the sends on approval. Returns (before, after); None for no station.
 
     ``first_hour`` replaces ``send_from``; None keeps it, so a pause changes nothing.
     It is refused while sending stays on: moving it back would open hours that the
     other system reported, and moving it forward would leave queued ones behind.
+    With ``check_read``, nothing changes unless ``read_hour`` is still the stored one.
     """
     await register.execute(_LOCK, {"station": station_id})
     before = await get(register, station_id)
     if before is None:
         return None, None
+    # Under the station's row lock, so no other change can land before the write.
+    if check_read and read_hour != before.send_from:
+        await register.rollback()
+        raise AppException(FIRST_HOUR_MOVED_MESSAGE, 409)
     new_first_hour = first_hour or before.send_from
     if enabled and before.sends_enabled and new_first_hour != before.send_from:
         await register.rollback()

@@ -43,6 +43,11 @@ vi.mock("@/components/devices/devices-section", () => ({
     <p>{canRevoke ? "list with revoke" : "list only"}</p>
   ),
 }));
+vi.mock("@/components/devices/unused-codes-section", () => ({
+  UnusedCodesSection: ({ canCancel }: { canCancel: boolean }) => (
+    <p>{canCancel ? "codes with cancellation" : "codes only"}</p>
+  ),
+}));
 
 const { default: DevicesPage } = await import("./page");
 const { DeviceList, DevicesSection } = await vi.importActual<
@@ -160,6 +165,7 @@ describe("devices page", () => {
       screen.getByRole("button", { name: "Make pairing code" })
     ).toBeEnabled();
     expect(screen.getByText("list with revoke")).toBeInTheDocument();
+    expect(screen.getByText("codes with cancellation")).toBeInTheDocument();
   });
 
   it("offers no pairing for a suspended organisation", async () => {

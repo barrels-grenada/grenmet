@@ -6,9 +6,11 @@ vi.mock("@barrelsgd/auth/server", () => mocks);
 vi.mock("@/lib/auth-config", () => ({ getAuthConfig: () => ({}) }));
 
 import {
+  cancelPairingCode,
   createPairingCode,
   listDeviceOrganisations,
   listDevices,
+  listUnusedCodes,
   revokeDevice,
 } from "@/lib/push-agents-api";
 
@@ -31,6 +33,21 @@ describe("push agents API calls", () => {
   it("reads the picker in the API's largest page", async () => {
     await listDeviceOrganisations("staff-token");
     called("/organisations?page=1&size=1000");
+  });
+
+  it("lists only the selected organisation's unused pairing codes by page", async () => {
+    await listUnusedCodes("staff-token", "org_a&b", 2);
+    called(
+      "/organisations/admin/push-agents/pairing-codes?organisation_id=org_a%26b&page=2&size=100"
+    );
+  });
+
+  it("posts to the cancellation endpoint for the selected code", async () => {
+    await cancelPairingCode("staff-token", "pair_1");
+    called("/organisations/admin/push-agents/pairing-codes/pair_1/cancel", {
+      ...TOKEN,
+      method: "POST",
+    });
   });
 
   it("lists one organisation's devices by page", async () => {

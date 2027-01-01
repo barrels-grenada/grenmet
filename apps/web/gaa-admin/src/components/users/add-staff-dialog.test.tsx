@@ -494,11 +494,19 @@ it("adds nobody when the code is accepted while the closed dialog still fades ou
 
 it("locks the form while its code is asked for, and unlocks it on cancel", async () => {
   const sent = serveRoleNeedingCode(1);
-  await addPersonWithRole();
+  await fillStaffForm();
+  fireEvent.click(await screen.findByLabelText("reader"));
+  const add = screen
+    .getAllByRole("button", { name: "Add staff" })
+    .at(-1) as HTMLElement;
+  add.focus();
+  fireEvent.click(add);
+  await screen.findByLabelText("Authenticator code");
   const fields = ["Email address", "Department and grade", "reader"];
   for (const name of fields) expect(screen.getByLabelText(name)).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));
   for (const name of fields) expect(screen.getByLabelText(name)).toBeEnabled();
+  expect(add).toHaveFocus();
   expect(sent).toHaveLength(1);
 });
 

@@ -15,6 +15,7 @@ import {
   EXPIRY_CHOICES,
   LABEL_MAX,
   OTHER_USE,
+  PAIRING_CODE_CANCELLED,
   STATION_USE,
 } from "@/lib/push-agents";
 
@@ -174,11 +175,20 @@ export function PairingCodeForm({
     function restored(event: PageTransitionEvent) {
       if (event.persisted) drop();
     }
+    function cancelled(event: Event) {
+      if (!(event instanceof CustomEvent)) return;
+      const id: unknown = event.detail;
+      setResult((current) =>
+        current?.status === "created" && current.id === id ? null : current
+      );
+    }
     window.addEventListener("pagehide", drop);
     window.addEventListener("pageshow", restored);
+    window.addEventListener(PAIRING_CODE_CANCELLED, cancelled);
     return () => {
       window.removeEventListener("pagehide", drop);
       window.removeEventListener("pageshow", restored);
+      window.removeEventListener(PAIRING_CODE_CANCELLED, cancelled);
     };
   }, []);
 

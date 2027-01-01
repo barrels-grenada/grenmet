@@ -96,6 +96,14 @@ describe("auth proxy content security policy (nonce, #2348)", () => {
     ).toBeNull();
   });
 
+  it.each([true, false])(
+    "sends no-store for the Google callback (production: %s)",
+    (isProduction) => {
+      const response = call("/google/callback?code=example", isProduction);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+    }
+  );
+
   it("skips static assets and the runtime settings script", () => {
     const pattern = new RegExp(`^${config.matcher[1]}$`, "u");
     expect(pattern.test("/_next/static/chunks/app.js")).toBe(false);

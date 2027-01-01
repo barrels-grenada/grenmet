@@ -49,6 +49,13 @@ async def test_sheet_dates_are_browsable_but_never_observations(
     for name, values in (("dated.png", sheet), ("undated.png", {})):
         response = await send(payload(ours, "model_monitoring", name, **values))
         assert response.status_code == 200, response.text
+    month = payload(
+        ours,
+        "model_monitoring",
+        "month.png",
+        raw_metadata={"sheet_month": "2018-03"},
+    )
+    assert (await send(month)).status_code == 200
     claimed = sheet | {"time_basis": "source_observation"}
     response = await send(payload(ours, "model_monitoring", "claimed.png", **claimed))
     assert response.status_code == 422
@@ -76,7 +83,11 @@ async def test_sheet_dates_are_browsable_but_never_observations(
             2019, 1, 15, tzinfo=UTC
         )
         unknown = await browse(unknown_time="true")
-        assert [i["title"] for i in unknown] == ["Model Monitoring date unknown"]
+        assert sorted(i["title"] for i in unknown) == [
+            "Model Monitoring 2018-03",
+            "Model Monitoring date unknown",
+        ]
+        assert {i["nominal_time"] for i in unknown} == {None}
         gallery = await async_client.get(
             BASE + "/metadata", params={"day": date(2019, 1, 15).isoformat()}
         )

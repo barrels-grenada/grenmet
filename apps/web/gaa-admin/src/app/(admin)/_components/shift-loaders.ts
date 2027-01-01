@@ -55,8 +55,9 @@ interface Answer<T> {
 async function read<T, R>(
   what: string,
   ask: () => Promise<Answer<T>>,
-  pick: (data: T) => R
-): Promise<Reading<R>> {
+  pick: (data: T) => R,
+  { retryOnFailure = false } = {}
+): Promise<Reading<R> & { retryable?: boolean }> {
   try {
     const result = await ask();
     if (isDenied(result.response)) {
@@ -66,7 +67,11 @@ async function read<T, R>(
     return { data: pick(result.data), ok: true };
   } catch (error) {
     reportError(error, "dashboard");
-    return { message: `We could not read ${what}.`, ok: false };
+    const failed = {
+      message: `We could not read ${what}.`,
+      ok: false,
+    } as const;
+    return retryOnFailure ? { ...failed, retryable: true } : failed;
   }
 }
 
@@ -127,7 +132,7 @@ function loadProducts(day: string): Promise<Reading<ProductRecord[]>> {
 
 /** The organisation whose Met records the page reads; null without one. */
 export const loadOrganisation = cache(
-  (): Promise<Reading<string | null>> =>
+  (): Promise<Reading<string | null> & { retryable?: boolean }> =>
     read(
       "your organisations",
       async () =>
@@ -136,7 +141,8 @@ export const loadOrganisation = cache(
           throwOnError: false,
         }),
       (memberships) =>
-        startOrganisation(memberships.filter((m) => m.status === "active"))
+        startOrganisation(memberships.filter((m) => m.status === "active")),
+      { retryOnFailure: true }
     )
 );
 
@@ -297,13 +303,47 @@ async function listHandovers(
   });
 }
 
-export function loadHandovers(page = 1): Promise<Reading<HandoverPage>> {
-  return readMet(
-    "the shift handovers",
-    (organisationId) =>
-      listHandovers(organisationId, page, HANDOVERS_ON_A_PAGE),
-    (found) => found
-  );
+export async function loadHandovers(page = 1): Promise<
+  Reading<HandoverPage> & {
+    organisationId?: string | null;
+    retryable?: boolean;
+  }
+> {
+  const mine = await loadOrganisation();
+  if (!mine.ok)
+    return mine.retryable ? mine : { ...mine, organisationId: null };
+  const organisationId = mine.data;
+  const denied = {
+    message: "Your account cannot read the shift handovers.",
+    ok: false,
+    organisationId,
+  } as const;
+  if (!organisationId) return denied;
+  try {
+    const { data, response } = await listHandovers(
+      organisationId,
+      page,
+      HANDOVERS_ON_A_PAGE
+    );
+    if (isDenied(response) || response?.status === 404) return denied;
+    if (data) return { data, ok: true, organisationId };
+    if (response && response.status < 500) {
+      return {
+        message: "We could not read the shift handovers.",
+        ok: false,
+        organisationId,
+      };
+    }
+    throw new Error("Could not read the shift handovers");
+  } catch (error) {
+    reportError(error, "dashboard");
+    return {
+      message: "We could not read the shift handovers.",
+      ok: false,
+      organisationId,
+      retryable: true,
+    };
+  }
 }
 
 export function loadLatestHandover(): Promise<Reading<HandoverPublic | null>> {

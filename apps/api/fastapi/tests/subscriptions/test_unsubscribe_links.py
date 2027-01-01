@@ -2,13 +2,12 @@
 
 import uuid
 from collections.abc import Generator
-from datetime import UTC, datetime
 from urllib.parse import parse_qs, urlparse
 
 import httpx
 import jwt
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email as email_module
@@ -101,15 +100,6 @@ async def _join(
     return props
 
 
-async def _first_signed_up_before_links_were_dated(
-    db: AsyncSession, address: str
-) -> uuid.UUID:
-    row = await _row(db, address, _ALERTS)
-    row.requested_at = datetime(2026, 12, 1, tzinfo=UTC).replace(tzinfo=None)
-    await db.commit()
-    return row.id
-
-
 async def _stop(client: httpx.AsyncClient, token: str) -> int:
     resp = await client.post(f"{_URL}/unsubscribe", params={"token": token})
     return resp.status_code
@@ -120,7 +110,7 @@ async def test_link_from_an_earlier_sign_up_no_longer_unsubscribes(
 ) -> None:
     address = _address()
     await _join(async_client, db_async, address, _ALERTS)
-    row_id = await _first_signed_up_before_links_were_dated(db_async, address)
+    row_id = (await _row(db_async, address, _ALERTS)).id
     old = _token(service.unsubscribe_link(row_id))  # as carried by a warning email
     assert await _stop(async_client, old) == 200
     await _join(async_client, db_async, address, _ALERTS)
@@ -156,22 +146,27 @@ async def test_link_mailed_before_this_change_still_works_for_a_first_sign_up(
 ) -> None:
     address = _address()
     await _join(async_client, db_async, address, _ALERTS)
-    row_id = await _first_signed_up_before_links_were_dated(db_async, address)
+    row_id = (await _row(db_async, address, _ALERTS)).id
 
     assert await _stop(async_client, _earlier_format(row_id)) == 200
     assert await _stop(async_client, _earlier_format(row_id)) == 200  # repeat
 
 
-async def test_undated_link_is_refused_for_a_sign_up_too_late_to_have_one(
+async def test_undated_link_of_one_list_cannot_reach_another(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
     address = _address()
+    await _join(async_client, db_async, address, "gms-newsletter")
     await _join(async_client, db_async, address, _ALERTS)
-    row = await _row(db_async, address, _ALERTS)
-    row.requested_at = datetime(2027, 3, 1, tzinfo=UTC).replace(tzinfo=None)
-    await db_async.commit()
+    old = _earlier_format((await _row(db_async, address, "gms-newsletter")).id)
 
-    assert await _stop(async_client, _earlier_format(row.id)) == 400
+    resp = await async_client.post(
+        f"{_URL}/preferences/unsubscribe", json={"token": old, "list_key": _ALERTS}
+    )
+
+    assert [item["list_key"] for item in resp.json()["lists"]] == ["gms-newsletter"]
+    row = await _row(db_async, address, _ALERTS)
+    assert row.status == SubscriptionStatus.CONFIRMED.value
 
 
 async def test_stopping_warnings_by_link_sends_one_note_with_a_sign_up_link(
@@ -266,8 +261,9 @@ async def test_warnings_stop_even_when_the_note_cannot_be_queued(
     address = _address()
     props = await _join(async_client, db_async, address, _ALERTS)
 
-    async def broken(**_: object) -> bool:
-        raise RuntimeError("queue down")
+    async def broken(*, session: AsyncSession, **_: object) -> bool:
+        await session.execute(text("SELECT 1 / 0"))  # the database refuses the write
+        return True
 
     monkeypatch.setattr(notification_service, "enqueue_email_once", broken)
 

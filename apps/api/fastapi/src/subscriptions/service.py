@@ -366,9 +366,8 @@ async def _mark_unsubscribed(
     await list_hooks.unsubscribed(session, row)
 
 
-#: Links mailed without ``sent`` cannot be dated. A sign-up that began after this,
-#: well past the release that added it, was never sent one.
-UNDATED_LINKS_END = datetime(2027, 2, 1, tzinfo=UTC).replace(tzinfo=None)
+#: How far apart a row's two dates may be while it is still on its first sign-up.
+FIRST_SIGN_UP_MARGIN = timedelta(minutes=1)
 
 ALERTS_STOPPED_KEY_PREFIX = "alerts-stopped:"
 
@@ -388,11 +387,17 @@ def _link_acts_on(token: str, row: ListSubscription) -> bool:
     A row is reused when the address signs up again, and a link in an older mail
     belongs to the earlier subscription. This holds for the row the link names and
     for every other list it reaches through the preferences."""
-    if "sent" in _verify_token(token):
+    claims = _verify_token(token)
+    if "sent" in claims:
         return _sent_after(token, row.requested_at)
-    # Mailed before links said when they were made: good until a second sign-up.
-    return row.requested_at < UNDATED_LINKS_END and (
-        row.unsubscribed_at is None or row.status == SubscriptionStatus.UNSUBSCRIBED
+    # Mailed before links said when they were made, so it cannot be dated against
+    # another sign-up: good for its own row, while that is on its first one.
+    return (
+        claims.get("sub") == str(row.id)
+        and row.requested_at <= row.created_at + FIRST_SIGN_UP_MARGIN
+        and (
+            row.unsubscribed_at is None or row.status == SubscriptionStatus.UNSUBSCRIBED
+        )
     )
 
 
@@ -467,8 +472,12 @@ async def _queue_stopped_note(
 async def stopped_note_wanted(session: AsyncSession, dedupe_key: str) -> bool:
     """Asked at send time: a reader who is confirmed again needs no note. A sign-up
     still waiting does not count, since anybody can type an address."""
-    row_id = dedupe_key.removeprefix(ALERTS_STOPPED_KEY_PREFIX).partition(":")[0]
-    row = await session.get(ListSubscription, uuid.UUID(row_id), populate_existing=True)
+    name = dedupe_key.removeprefix(ALERTS_STOPPED_KEY_PREFIX).partition(":")[0]
+    try:
+        row_id = uuid.UUID(name)
+    except ValueError:
+        return True
+    row = await session.get(ListSubscription, row_id, populate_existing=True)
     return row is None or row.status != SubscriptionStatus.CONFIRMED.value
 
 

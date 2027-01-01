@@ -19,6 +19,7 @@ from src.subscriptions.constants import (
     CAP_ALERTS_LIST_KEY,
     CONFIRM_PURPOSE,
     CONFIRMATION_TEMPLATE,
+    UNSUBSCRIBE_PURPOSE,
 )
 from src.subscriptions.models import ListSubscription, SubscriptionStatus
 from src.utils.datetime import utc_now
@@ -41,6 +42,7 @@ async def _closed_reader(
         email=user.email,
         email_hash=hash_email(user.email),
         status=status,
+        created_at=asked,
         requested_at=asked,
         last_confirmation_sent_at=asked,
         confirmed_at=asked if status == CONFIRMED else None,
@@ -302,3 +304,21 @@ async def test_the_unsubscribe_link_of_the_confirmation_mail_still_works_afterwa
     stored = await _stored(db_async, row_id)
     assert stored is not None
     assert stored.status == UNSUBSCRIBED
+
+
+async def test_an_undated_link_is_dead_after_a_closing_and_a_new_sign_up(
+    db_async: AsyncSession,
+) -> None:
+    user, row = await _closed_reader(db_async, CONFIRMED)
+    email, row_id = user.email, row.id
+    undated = signed_jwt.sign(
+        {"sub": str(row_id), "purpose": UNSUBSCRIBE_PURPOSE, "typ": "subscription"}
+    )
+    assert await subscriptions.unsubscribe_context(session=db_async, token=undated)
+
+    await _sign_up(db_async, email)
+    stored = await _stored(db_async, row_id)
+    assert stored is not None
+    await _confirm(db_async, stored)
+
+    assert not await subscriptions.unsubscribe(session=db_async, token=undated)

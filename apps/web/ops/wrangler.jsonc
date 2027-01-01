@@ -28,7 +28,8 @@
       "bucket_name": "ops-web-opennext-cache"
     }
   ],
-  // Public settings only; nothing secret. There is no Sentry in ops yet.
+  // Public settings only; nothing secret. NEXT_PUBLIC_SENTRY_DSN is a secret of each
+  // Worker, set by the owner, so a deploy keeps it (docs/operations/ops-on-workers.md).
   "vars": {
     "AUTH_API_URL": "https://api.barrels.gd",
     "AUTH_API_V1_STR": "/api/v1",
@@ -37,6 +38,7 @@
     // The address in the QR labels of the cleaning areas (/janitor).
     "JANITOR_APP_URL": "https://janitor.barrels.gd",
     // Cloudflare is the only proxy in front of a Worker and appends the visitor.
+    "NEXT_PUBLIC_SENTRY_ENVIRONMENT": "production",
     "BARRELS_RUNTIME": "workers",
     "VISITOR_IP_PROXY_HOPS": "1"
   },
@@ -65,6 +67,7 @@
         "AUTH_APP_URL": "https://auth.staging.barrels.gd",
         "GMS_SITE_URL": "https://weather.staging.barrels.gd",
         "JANITOR_APP_URL": "https://janitor.staging.barrels.gd",
+        "NEXT_PUBLIC_SENTRY_ENVIRONMENT": "staging",
         "BARRELS_RUNTIME": "workers",
         "VISITOR_IP_PROXY_HOPS": "1"
       }

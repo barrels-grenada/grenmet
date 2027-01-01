@@ -29,7 +29,7 @@ from src.cap.service import (
     submit_alert,
 )
 from src.hazard_library.cap_codes import CapSeverity
-from src.notifications import gms
+from src.notifications import events, gms
 from src.notifications.models import Notification, NotificationSetting
 from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA
@@ -209,6 +209,34 @@ async def test_a_test_warning_does_not_notify(db_async: AsyncSession) -> None:
     await _publish(db_async, author, alert.id)
 
     assert await _inbox(db_async, staff, gms.WARNING_CHANGED) == []
+
+
+def test_review_requested_audience_describes_eligibility_for_added_roles() -> None:
+    event = events.get(gms.REVIEW_REQUESTED)
+
+    assert (
+        "people in added roles are told about a warning only if they can "
+        "read and approve that warning" in event.audience
+    )
+
+
+async def test_a_review_request_without_eligible_reviewers_logs_one_warning(
+    db_async: AsyncSession, caplog: pytest.LogCaptureFixture
+) -> None:
+    author = await make_user(db_async, superuser=True)
+    alert = await _alert(db_async, author)
+    stored = await db_async.get_one(CapAlert, alert.id)
+
+    sent = await notify_review_requested(
+        session=db_async, alert=stored, actor=author, ineligible_authors=(author.id,)
+    )
+
+    assert sent == 0
+    assert [
+        (record.levelname, record.getMessage())
+        for record in caplog.records
+        if record.name == "src.cap.notifications"
+    ] == [("WARNING", "No eligible reviewers for a warning review request")]
 
 
 async def test_submitting_asks_approvers_who_can_open_the_warning(

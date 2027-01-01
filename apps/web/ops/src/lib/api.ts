@@ -216,12 +216,18 @@ export async function listIncidents(
   accessToken: string,
   organisationId: string,
   status?: "draft" | "open" | "closed",
-  page?: number
+  page?: number,
+  airportOrUnspecified?: string
 ) {
   const answer = await send(accessToken, organisationId, (client) =>
     incidentsListIncidents({
       client,
-      query: { page, size: 50, status },
+      query: {
+        airport_or_unspecified: airportOrUnspecified,
+        page,
+        size: 50,
+        status,
+      },
     }).unwrap()
   );
   return incidentPageSchema.parse(answer);

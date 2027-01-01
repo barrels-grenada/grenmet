@@ -104,22 +104,33 @@ function endedAtOf(
   return null;
 }
 
-function toPartView(info: Info, alert: CapAlertPublicView): PartView {
+const minuteOf = (time: string) => Math.floor(Date.parse(time) / 60_000);
+
+function toPartView(
+  info: Info,
+  alert: CapAlertPublicView,
+  withdrawn: boolean
+): PartView {
   const areas = (info.areas ?? []).map((area) => area.area_desc.trim());
   const level = partLevel(info);
   const start = info.effective ?? alert.sent;
-  const expectedFrom =
+  const separateOnset =
     info.onset &&
     alert.msg_type !== "Cancel" &&
     level !== "all-clear" &&
-    Math.floor(Date.parse(info.onset) / 60_000) >
-      Math.floor(Date.parse(start) / 60_000)
+    minuteOf(info.onset) > minuteOf(start)
       ? info.onset
+      : null;
+  const expectedFrom =
+    !withdrawn &&
+    separateOnset &&
+    minuteOf(separateOnset) > minuteOf(alert.sent)
+      ? separateOnset
       : null;
   return {
     areas: [...new Set(areas)].filter(Boolean),
     description: info.description,
-    effective: expectedFrom ? start : (info.effective ?? info.onset ?? null),
+    effective: separateOnset ? start : (info.effective ?? info.onset ?? null),
     expectedFrom,
     expires: info.expires ?? null,
     headline: info.headline,
@@ -147,7 +158,18 @@ function viewOf(
   others: Info[],
   now: Date
 ): AlertView {
-  const { id: _id, ...part } = toPartView(info, alert);
+  const endedAt = alert.expired_at;
+  const endedEarly =
+    alert.lifecycle_state === "EXPIRED" &&
+    endedAt &&
+    alert.info?.some(
+      (block) =>
+        !block.expires || Date.parse(block.expires) > Date.parse(endedAt)
+    );
+  const withdrawn =
+    alert.lifecycle_state === "CANCELLED" ||
+    Boolean(alert.replaced_by_identifier || endedEarly);
+  const { id: _id, ...part } = toPartView(info, alert, withdrawn);
   return {
     ...part,
     certainty: info.certainty ?? "Unknown",
@@ -157,7 +179,7 @@ function viewOf(
     lifecycle: alert.lifecycle_state,
     msgType: alert.msg_type,
     replacedBy: alert.replaced_by_identifier ?? null,
-    others: others.map((other) => toPartView(other, alert)),
+    others: others.map((other) => toPartView(other, alert, withdrawn)),
     sent: alert.sent,
     severity: info.severity ?? "Unknown",
     startsLater: !hasStarted(info, now),

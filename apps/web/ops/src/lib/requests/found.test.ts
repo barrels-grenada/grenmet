@@ -63,6 +63,7 @@ describe("a found item", () => {
       category: "bag",
       description: "Blue backpack",
       found_on: "2026-12-22",
+      opened_at: new Date().toISOString(),
       place_found: "Gate 2",
       storage_place: "Shelf 4",
     };
@@ -83,6 +84,22 @@ describe("a found item", () => {
         key: ONCE,
       },
     ]);
+  });
+
+  it("refuses an expired form for recording an item", () => {
+    const parsed = newItemSchema.safeParse({
+      category: "bag",
+      description: "Blue backpack",
+      found_on: "2026-12-22",
+      opened_at: "2025-01-01T00:00:00.000Z",
+      place_found: "Gate 2",
+      request: ONCE,
+      storage_place: "Shelf 4",
+      writer: OFFICER,
+    });
+    expect(parsed.error?.issues[0]?.message).toBe(
+      "Check the found items list before recording it from a fresh form."
+    );
   });
 
   it("sends only the fields that were changed, with what was shown", async () => {
@@ -207,6 +224,7 @@ describe("the forms", () => {
       problem(
         newItemSchema.safeParse({
           category: "",
+          opened_at: new Date().toISOString(),
           request: ONCE,
           writer: OFFICER,
         })

@@ -401,14 +401,26 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_table("report_note", schema="guarding")
-    op.drop_table("report", schema="guarding")
-    op.drop_table("round_point", schema="guarding")
-    op.drop_table("round", schema="guarding")
-    op.drop_table("duty", schema="guarding")
-    op.drop_table("shift", schema="guarding")
-    op.drop_table("report_counter", schema="guarding")
-    op.drop_table("post", schema="guarding")
-    op.drop_table("patrol", schema="guarding")
-    op.drop_table("workplace", schema="guarding")
+    tables = (
+        "report_note",
+        "report",
+        "round_point",
+        "round",
+        "duty",
+        "shift",
+        "report_counter",
+        "post",
+        "patrol",
+        "workplace",
+    )
+    bind = op.get_bind()
+    qualified = ", ".join(f'guarding."{name}"' for name in tables)
+    bind.execute(sa.text(f"LOCK TABLE {qualified} IN ACCESS EXCLUSIVE MODE"))
+    for name in tables:
+        rows = sa.select(1).select_from(sa.table(name, schema="guarding"))
+        if bind.scalar(sa.select(rows.exists())):
+            raise RuntimeError(f"Downgrade refused. Guarding records exist in {name}.")
+
+    for name in tables:
+        op.drop_table(name, schema="guarding")
     op.execute("DROP SCHEMA guarding")

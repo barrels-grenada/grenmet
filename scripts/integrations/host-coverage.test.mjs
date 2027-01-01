@@ -47,3 +47,14 @@ test("exceptions need a reason, a current date or permanence, and a listed host"
     assert.ok(problems.includes(problem), problem);
   }
 });
+
+test("an app without a service, or silent without a reason, is reported", () => {
+  const inputs = readInputs();
+  inputs.folders.push("taxi");
+  inputs.catalogue.services.find(
+    ({ id }) => id === "learn"
+  ).environments.production.sentry.reason = "";
+  const problems = coverageProblems(inputs, TODAY);
+  assert.ok(problems.includes("taxi: app folder without a catalogue service"));
+  assert.ok(problems.includes("learn: no error reporting and no reason"));
+});

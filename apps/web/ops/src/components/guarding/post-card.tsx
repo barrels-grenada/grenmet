@@ -140,11 +140,12 @@ export function PostCard({
   const base = `${api}/posts/${encodeURIComponent(post.id)}`;
   const mine = post.officers.some((officer) => officer.is_me);
   const others = post.officers.filter((officer) => !officer.is_me);
-  const mayTake = can.has("guarding.duties.write") && !mine;
+  const mayTake = !post.archived && can.has("guarding.duties.write") && !mine;
   const mayPlace = can.has("guarding.duties.assign");
   return (
     <li className="space-y-3 py-4">
       <h3 className="text-base font-semibold break-words">{post.name}</h3>
+      {post.archived ? <p>Out of use.</p> : null}
       {post.officers.length === 0 ? <p>Nobody is here.</p> : null}
       <ul>
         {post.officers.map((officer) => (
@@ -179,7 +180,7 @@ export function PostCard({
             officers={others}
           />
         ) : null}
-        {mayPlace && people.length > 0 ? (
+        {!post.archived && mayPlace && people.length > 0 ? (
           <Place action={`${base}/place`} airport={airport} people={people} />
         ) : null}
         {mayPlace

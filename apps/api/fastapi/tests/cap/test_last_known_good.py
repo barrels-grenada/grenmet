@@ -121,7 +121,7 @@ async def test_the_saved_copy_holds_the_strongest_part_with_its_start(
     assert (entry["severity"], entry["areas"]) == ("Extreme", ["South"])
     assert entry["effective"].startswith(start.isoformat())
     page = last_known_good.render_html(snapshot)
-    assert f"starts {start.isoformat()}" in page
+    assert f"starts {start:%Y-%m-%d %H:%M:%S} UTC" in page
     assert (
         "Other parts have their own area, level or time. Read the full warning." in page
     )
@@ -146,5 +146,10 @@ async def test_the_saved_copy_distinguishes_the_hazard_time_from_the_start(
     (entry,) = snapshot["alerts"]
     assert entry["expected_from"] == expected
     page = last_known_good.render_html(snapshot)
-    assert f"warning valid from {start.isoformat()}" in page
-    assert f"expected from {expected}" in page
+    expires = start + timedelta(hours=5)
+    assert (
+        f"Sent {warning.sent:%Y-%m-%d %H:%M:%S} UTC"
+        f" &middot; warning valid from {start:%Y-%m-%d %H:%M:%S} UTC"
+        f" &middot; expected from {onset:%Y-%m-%d %H:%M:%S} UTC"
+        f" &middot; expires {expires:%Y-%m-%d %H:%M:%S} UTC" in page
+    )

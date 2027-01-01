@@ -88,7 +88,12 @@ def register() -> None:
             key=REVIEW_REQUESTED,
             label="Review requested",
             description="A warning was submitted for review, or a register record awaits an optional review.",
-            audience=_AUDIENCE.format("Reviewers (warning approvers, register staff)"),
+            audience=(
+                "Reviewers (warning approvers and register staff) are told by default, "
+                "and people in added roles are told about a warning only if they can "
+                "read and approve that warning (each person chooses the bell and "
+                "email in their profile)"
+            ),
             title="Review requested: {{ subject }}",
             body="{{ detail }}",
             variables=("subject", "detail"),

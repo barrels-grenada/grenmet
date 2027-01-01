@@ -452,7 +452,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   // The METAR of the last check, and whether it was asked for with COR.
   const [checkedMetar, setCheckedMetar] = useState<{
     correction: boolean;
-    text: string;
+    text: string | null;
   } | null>(null);
   const [validationState, setValidationState] = useState<
     "idle" | "checking" | "valid" | "invalid" | "error"
@@ -600,14 +600,30 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     }
   }
 
+  async function readFirstHour() {
+    const result = await eregisterGetStationSettings({
+      path: { station_id: STATION.number },
+      throwOnError: false,
+    });
+    if (!result.data) return null;
+    setSendingState(toSendingState(result.data.sends_enabled));
+    setSendFrom(result.data.send_from);
+    return { sendFrom: result.data.send_from ?? null };
+  }
+
   async function setSending(
     enabled: boolean,
-    firstHour?: string
+    firstHour?: string,
+    readHour?: string | null
   ): Promise<SendingResult> {
     try {
       const result = await eregisterPutStationSending({
         client,
-        body: { enabled, send_from: firstHour },
+        body: {
+          enabled,
+          expected_send_from: readHour,
+          send_from: firstHour,
+        },
         path: { station_id: STATION.number },
         throwOnError: false,
       });
@@ -617,6 +633,10 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
         return "saved";
       }
       if (result.response?.status === 403) return "forbidden";
+      if (result.response?.status === 409) {
+        await readSendingAgain();
+        return "changed";
+      }
     } catch {
       // Offline or cut off: handled like any other failure below.
     }
@@ -665,8 +685,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     // The checks run again: that they could not is over.
     setSaveState((current) => (current === "unchecked" ? "idle" : current));
     if (!edited) {
-      const text = result.data.expected_metar;
-      setCheckedMetar(text ? { correction, text } : null);
+      setCheckedMetar({ correction, text: result.data.expected_metar || null });
     }
     // After an edit only the errors that stop the save are still shown.
     if (!(edited && valid)) {
@@ -1040,8 +1059,8 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
       void hourHolder(observedAt).then(
         (holder) => {
           if (hourRevision(observedAt) !== currentRevision) return;
-          // A rejected entry stays rejected, also when nothing holds the hour now.
-          if (updated.state === "rejected") showReply(updated);
+          // Keep the decision on its own entry before applying the current holder.
+          if (holder || updated.state === "rejected") showReply(updated);
           if (holder) showHolder(holder);
         },
         () => setObservationsMayBeStale(true)
@@ -1615,7 +1634,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     );
     // A check made before the answer on COR changed no longer counts.
     const expectedMetar =
-      checkedMetar?.correction === correction ? checkedMetar.text : null;
+      checkedMetar?.correction === correction ? checkedMetar.text : undefined;
     // The register sends only accepted observations by email (the default).
     const emailBlocked = approvedAsKeyed() ? null : EMAIL_NEEDS_APPROVAL;
 
@@ -1827,6 +1846,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
 
       {can("eregister.stations.sending") ? (
         <SendingSwitchCard
+          onRead={readFirstHour}
           onSet={setSending}
           sendFrom={sendFrom}
           sending={sending}

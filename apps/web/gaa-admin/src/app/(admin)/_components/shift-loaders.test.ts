@@ -43,6 +43,7 @@ vi.mock("react", async (importOriginal) => ({
 
 import {
   loadAerodromeWarnings,
+  loadHandovers,
   loadLatestHandover,
   loadShiftCatalogue,
   loadShiftMetar,
@@ -264,3 +265,38 @@ it("asks for one handover and keeps a failed read distinct from a refusal", asyn
     ok: false,
   });
 });
+
+const unavailable = (status: number) => ({ response: { status } });
+
+it.each(["thrown", 500, 401, 403] as const)(
+  "classifies an organisation read failure (%s) before asking for handovers",
+  async (status) => {
+    if (status === "thrown") {
+      mocks.mine.mockRejectedValueOnce(new Error("offline"));
+    } else {
+      mocks.mine.mockResolvedValueOnce(unavailable(status));
+    }
+    const found = await loadHandovers();
+    expect(found.ok).toBe(false);
+    expect(found.retryable === true).toBe(
+      status === "thrown" || status === 500
+    );
+    expect(mocks.handovers).not.toHaveBeenCalled();
+  }
+);
+
+it.each(["thrown", 500, 401, 403, 404, 422] as const)(
+  "classifies a handover list failure (%s) and keeps its organisation",
+  async (status) => {
+    if (status === "thrown") {
+      mocks.handovers.mockRejectedValueOnce(new Error("offline"));
+    } else {
+      mocks.handovers.mockResolvedValueOnce(unavailable(status));
+    }
+    const found = await loadHandovers();
+    expect(found).toMatchObject({ ok: false, organisationId: "org" });
+    expect(found.retryable === true).toBe(
+      status === "thrown" || status === 500
+    );
+  }
+);

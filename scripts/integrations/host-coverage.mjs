@@ -1,10 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { readCatalogue } from "./catalogue.mjs";
 
 const root = new URL("../../", import.meta.url);
 const DATE = /^\d{4}-\d{2}-\d{2}$/u;
+// App folders whose service has another id.
+const SERVICE_OF_FOLDER = { carpark: "park" };
 const DOC_PATH = /^docs\/(?:[\w-]+\/)*[\w-]+\.md$/u;
 
 export function readInputs() {
@@ -20,7 +22,15 @@ export function readInputs() {
       encoding: "utf8",
     })
   );
+  const folders = ["apps/web/", "apps/pwa/"].flatMap((parent) =>
+    readdirSync(new URL(parent, root))
+      .filter((name) =>
+        existsSync(new URL(`${parent}${name}/package.json`, root))
+      )
+      .map((name) => SERVICE_OF_FOLDER[name] ?? name)
+  );
   return {
+    folders,
     catalogue: readCatalogue(),
     coverage: JSON.parse(
       readFileSync(new URL("./host-coverage.json", import.meta.url), "utf8")
@@ -84,6 +94,20 @@ function serviceProblems({ coverage, documentExists }, services) {
   return problems;
 }
 
+function inventoryProblems({ catalogue, folders }) {
+  const ids = new Set(catalogue.services.map(({ id }) => id));
+  const silent = catalogue.services.filter(({ environments }) => {
+    const { sentry } = environments.production;
+    return sentry.status === "unconfigured" && !sentry.reason?.trim();
+  });
+  return [
+    ...folders
+      .filter((id) => !ids.has(id))
+      .map((id) => `${id}: app folder without a catalogue service`),
+    ...silent.map(({ id }) => `${id}: no error reporting and no reason`),
+  ];
+}
+
 function exceptionProblems(exceptions, subjects, today) {
   const problems = [];
   for (const [subject, entry] of Object.entries(exceptions)) {
@@ -100,6 +124,7 @@ export function coverageProblems(inputs, today) {
   const serviceIds = new Set([...foundServices].map(({ id }) => id));
   return [
     ...problems,
+    ...inventoryProblems(inputs),
     ...serviceProblems(inputs, foundServices),
     ...exceptionProblems(inputs.coverage.hostExceptions, foundHosts, today),
     ...exceptionProblems(inputs.coverage.serviceExceptions, serviceIds, today),

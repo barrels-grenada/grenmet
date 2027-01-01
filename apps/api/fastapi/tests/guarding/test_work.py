@@ -1,11 +1,13 @@
 import asyncio
 import uuid
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, event, select, update
 
-from src.guarding import shifts
+from src.auth.models import User
+from src.database import async_engine
+from src.guarding import reports, shifts
 from src.guarding.models import Duty, Shift
 from src.organisations import record_links
 from src.organisations.models import Membership, MembershipGrant, MembershipStatus
@@ -236,7 +238,11 @@ async def test_an_officer_reads_only_their_own_reports(w: World) -> None:
     assert (await w.board(w.supervisor))["reports_open"] == 1
 
 
-async def test_a_repeated_send_makes_one_report(w: World) -> None:
+async def test_a_repeated_send_makes_one_report(
+    w: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = datetime(2025, 6, 1, 12, tzinfo=UTC).replace(tzinfo=None)
+    monkeypatch.setattr(reports, "utc_now", lambda: now)
     key = uuid.uuid4().hex
     first = await w.call("/reports", REPORT, by=w.officer, code=201, key=key)
     again = await w.call("/reports", REPORT, by=w.officer, code=201, key=key)
@@ -252,7 +258,27 @@ async def test_a_repeated_send_makes_one_report(w: World) -> None:
     assert numbers == [1, 2]
 
 
-async def test_a_report_is_not_about_the_future(w: World) -> None:
+async def test_report_references_roll_over_at_midnight_in_grenada(
+    w: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = datetime(2026, 1, 1, 3, 59, 59, tzinfo=UTC).replace(tzinfo=None)
+    monkeypatch.setattr(reports, "utc_now", lambda: now)
+    first = await w.call("/reports", REPORT, by=w.officer, code=201)
+    again = await w.call("/reports", REPORT, by=w.officer, code=201)
+    now += timedelta(seconds=1)
+    next_year = await w.call("/reports", REPORT, by=w.officer, code=201)
+    assert [r["reference"] for r in (first, again, next_year)] == [
+        "SEC-2025-0001",
+        "SEC-2025-0002",
+        "SEC-2026-0001",
+    ]
+
+
+async def test_a_report_is_not_about_the_future(
+    w: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    now = datetime(2025, 6, 1, 12, tzinfo=UTC).replace(tzinfo=None)
+    monkeypatch.setattr(reports, "utc_now", lambda: now)
     for when in (
         "2099-01-01T00:00:00Z",
         "0001-01-01T00:00:00+04:00",
@@ -313,12 +339,52 @@ async def test_another_person_closes_without_a_reason_on_the_record(w: World) ->
     assert closed["closed_alone"] is None
 
 
+async def _open_incident(w: World, by: User, *, airport: str | None) -> str:
+    headers = headers_for(by, w.org)
+    url = f"{incidents.API}/incidents"
+    response = await w.client.post(
+        url, headers=headers, json={"title": "Example incident", "airport": airport}
+    )
+    assert response.status_code == 201, response.text
+    incident_id = str(response.json()["id"])
+    opened = await w.client.post(f"{url}/{incident_id}/open", headers=headers)
+    assert opened.status_code == 200, opened.text
+    return incident_id
+
+
 async def test_an_incident_is_linked_only_by_who_may_read_it(w: World) -> None:
+    incident_id = await _open_incident(w, w.owner, airport=HERE)
     made = await w.call("/reports", REPORT, by=w.officer, code=201)
-    body = {"incident_id": "inc_0123456789abcdef"}
+    body = {"incident_id": incident_id}
     path = f"/reports/{made['id']}/incident"
     await w.call(path, body, by=w.officer, method="PUT", code=403)
     await w.call(path, body, by=w.supervisor, method="PUT", code=422)
+
+
+async def test_report_links_and_choices_match_the_report_airport(w: World) -> None:
+    await incidents.grant(w.db, w.org, w.supervisor, "incidents-manager")
+    unspecified = await _open_incident(w, w.supervisor, airport=None)
+    here = await _open_incident(w, w.supervisor, airport=HERE)
+    there = await _open_incident(w, w.supervisor, airport=THERE)
+    for page, incident_id in enumerate((here, unspecified), start=1):
+        listed = await w.client.get(
+            f"{incidents.API}/incidents",
+            headers=headers_for(w.supervisor, w.org),
+            params={
+                "airport_or_unspecified": HERE,
+                "status": "open",
+                "page": page,
+                "size": 1,
+            },
+        )
+        assert listed.status_code == 200, listed.text
+        assert listed.json()["count"] == 2
+        assert [row["id"] for row in listed.json()["data"]] == [incident_id]
+    made = await w.call("/reports", REPORT, by=w.officer, code=201)
+    path = f"/reports/{made['id']}/incident"
+    await w.call(path, {"incident_id": there}, by=w.supervisor, method="PUT", code=422)
+    linked = await w.call(path, {"incident_id": here}, by=w.supervisor, method="PUT")
+    assert linked["incident_id"] == here
 
 
 # --- shifts -------------------------------------------------------------------------
@@ -574,15 +640,72 @@ async def test_running_round_survives_retiring_the_only_patrol(w: World) -> None
     assert (board["my_round_id"], board["airport"]) == (None, None)
 
 
-async def test_a_running_shift_stays_in_sight_without_its_last_post(w: World) -> None:
+async def test_an_unaccepted_handover_stays_in_sight_without_a_post(w: World) -> None:
     post = await w.post()
     shift = await w.call("/shifts/start", {"airport": HERE}, by=w.supervisor, code=201)
     change = {"revision": 1, "name": "Post A", "archived": True}
     await w.call(f"/posts/{post}", change, by=w.manager, method="PATCH")
     board = await w.call("/board", by=w.supervisor)
     assert (board["airports"], board["shift"]["id"]) == ([HERE], shift["id"])
-    await w.call(f"/shifts/{shift['id']}/handover", {}, by=w.supervisor)
+    path = f"/shifts/{shift['id']}"
+    await w.call(f"{path}/handover", {}, by=w.supervisor)
+    board = await w.call("/board", by=w.second)
+    assert board["airports"] == [HERE]
+    assert board["airport"] == HERE
+    assert board["handover"]["id"] == shift["id"]
+    await w.call(f"{path}/accept", {}, by=w.second)
     assert (await w.call("/board", by=w.supervisor))["airports"] == []
+
+
+async def test_a_retired_post_with_a_recent_note_stays_in_sight(
+    w: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    post = await w.post()
+    duty = await w.take(post, w.officer)
+    change = {"revision": 1, "name": "Post A", "archived": True}
+    await w.call(f"/posts/{post}", change, by=w.manager, method="PATCH")
+    await w.call(
+        f"/duties/{duty['id']}/leave", {"note": "For next shift"}, by=w.officer
+    )
+    board = await w.call("/board", by=w.supervisor)
+    assert board["airport"] == HERE
+    [shown] = board["posts"]
+    assert shown["id"] == post
+    assert shown["archived"] is True
+    assert shown["officers"] == []
+    assert shown["note"]["text"] == "For next shift"
+
+    shift = await w.call("/shifts/start", {"airport": HERE}, by=w.supervisor, code=201)
+    path = f"/shifts/{shift['id']}"
+    preview = await w.call(path, by=w.supervisor)
+    saved = await w.call(f"{path}/handover", {}, by=w.supervisor)
+    [summary_post] = saved["summary"]["posts"]
+    assert summary_post["post_id"] == post
+    assert summary_post["note"] == "For next shift"
+    assert preview["summary"]["posts"] == [summary_post]
+
+    later = utc_now() + timedelta(hours=24)
+    monkeypatch.setattr(shifts, "utc_now", lambda: later)
+    assert (await w.board(by=w.supervisor))["posts"] == []
+    assert (await w.call(path, by=w.supervisor))["summary"]["posts"] == [summary_post]
+
+
+async def test_starting_a_round_locks_the_patrol(w: World) -> None:
+    patrol = await w.patrol()
+    locks = []
+
+    def capture(*args: object) -> None:
+        statement = str(args[2])
+        if "FROM guarding.patrol" in statement and "FOR UPDATE" in statement:
+            locks.append(statement)
+
+    engine = async_engine.sync_engine
+    event.listen(engine, "before_cursor_execute", capture)
+    try:
+        await w.call("/rounds", {"patrol_id": patrol}, by=w.officer, code=201)
+    finally:
+        event.remove(engine, "before_cursor_execute", capture)
+    assert len(locks) == 1
 
 
 async def test_a_handover_shows_the_moment_it_names(w: World) -> None:
@@ -602,7 +725,20 @@ async def test_a_handover_shows_the_moment_it_names(w: World) -> None:
     assert then.posts[0].note is None
     assert (then.patrols[0].walking, then.patrols[0].stopped) == (1, 0)
     assert (then.reports_written, then.reports_open) == (0, 0)
-    now = await shifts._summary(w.db, shift, utc_now())
+    report_queries = []
+
+    def capture(*args: object) -> None:
+        statement = str(args[2])
+        if "FROM guarding.report" in statement:
+            report_queries.append(statement)
+
+    engine = async_engine.sync_engine
+    event.listen(engine, "before_cursor_execute", capture)
+    try:
+        now = await shifts._summary(w.db, shift, utc_now())
+    finally:
+        event.remove(engine, "before_cursor_execute", capture)
+    assert len(report_queries) == 1
     assert now.posts[0].officer_ids == [w.other.id]
     assert (now.patrols[0].walking, now.patrols[0].stopped) == (0, 1)
     assert (now.reports_written, now.reports_open) == (1, 1)

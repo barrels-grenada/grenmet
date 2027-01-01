@@ -25545,6 +25545,7 @@ export {
   incidentsListIncidentsErrorSchema,
   incidentsListIncidentsHeadersSchema,
   incidentsListIncidentsHeaderXBarrelsOrganisationSchema,
+  incidentsListIncidentsQueryAirportOrUnspecifiedSchema,
   incidentsListIncidentsQueryCategoryIdSchema,
   incidentsListIncidentsQueryExerciseSchema,
   incidentsListIncidentsQueryKindSchema,
@@ -29861,6 +29862,7 @@ export {
 export {
   requestsCreateRequestNoteBodySchema,
   requestsCreateRequestNoteErrorSchema,
+  requestsCreateRequestNoteHeaderIdempotencyKeySchema,
   requestsCreateRequestNoteHeadersSchema,
   requestsCreateRequestNoteHeaderXBarrelsOrganisationSchema,
   requestsCreateRequestNotePathRequestIdSchema,

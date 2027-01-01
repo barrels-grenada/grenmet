@@ -32,9 +32,9 @@ async def _resolve(
         session, membership=membership, permission_key=READ_KEY
     ):
         return {}
-    query = select(Incident.id, Incident.reference, Incident.title).where(
-        Incident.organisation_id == organisation_id, Incident.id.in_(ids)
-    )
+    query = select(
+        Incident.id, Incident.reference, Incident.title, Incident.airport
+    ).where(Incident.organisation_id == organisation_id, Incident.id.in_(ids))
     if for_link:
         # Keep a concurrent close from changing eligibility until the link commits.
         query = query.where(
@@ -42,7 +42,10 @@ async def _resolve(
         ).with_for_update(read=True)
     rows = await session.execute(query)
     return {
-        row.id: record_links.RecordLink(title=f"{row.reference} {row.title}")
+        row.id: record_links.RecordLink(
+            title=f"{row.reference} {row.title}",
+            airport=row.airport if for_link else None,
+        )
         for row in rows
     }
 

@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { contentSecurityPolicyHeaders } from "@barrelsgd/ui/lib/content-security-policy";
 import { baselineSecurityHeaders } from "@barrelsgd/ui/lib/security-headers";
+import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 import { PROXY_BODY_LIMIT_BYTES } from "./src/lib/proxy-body-limit";
 
@@ -32,6 +33,8 @@ const nextConfig: NextConfig = {
   headers() {
     const headers = contentSecurityPolicyHeaders({
       app: "ops",
+      dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
+      environment: process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT,
       isProduction: process.env.NODE_ENV === "production",
     });
     return Promise.resolve([
@@ -41,4 +44,18 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default withSentryConfig(nextConfig, {
+  org: "grenmet",
+  // Comma-separated: one build uploads source maps to every environment's project.
+  project: process.env.SENTRY_PROJECT
+    ? process.env.SENTRY_PROJECT.split(",")
+    : undefined,
+  release: { name: process.env.NEXT_PUBLIC_RELEASE },
+  silent: false,
+  widenClientFileUpload: true,
+
+  webpack: {
+    treeshake: { removeDebugLogging: true },
+    automaticVercelMonitors: false,
+  },
+});

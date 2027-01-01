@@ -165,6 +165,74 @@ async def test_only_somebody_else_can_release_after_work_on_an_open_minor_fault(
     await w.call(path + "/release", await w.release(path), by=w.driver)
 
 
+@pytest.mark.parametrize("assignment_delivered", [False, True])
+async def test_release_uses_current_order_assignee_while_switched_off(
+    w: World, shop: Workshop, assignment_delivered: bool
+) -> None:
+    path = await w.vehicle()
+    row = await w.call(path + "/defects", phone(safety=True, note="Brakes"), code=201)
+    await shop.deliver()
+    await shop.step("assign", w.manager, assigned_to=str(w.manager.id))
+    if assignment_delivered:
+        await shop.deliver()
+    await shop.step("assign", w.manager, assigned_to=str(w.driver.id))
+    await shop.step("start", w.driver)
+    await w.call(f"/defects/{row['id']}/repair", {"note": "Fixed"})
+    await service.set_app_enabled(
+        w.db, organisation_id=w.org, app_key="workorders", enabled=False
+    )
+    await w.db.commit()
+
+    body = await w.release(path)
+    assert (await w.call(path, by=w.driver))["release_stop"] == "own_repair"
+    await w.call(path + "/release", body, by=w.driver, code=409)
+    assert (await w.call(path, by=w.manager))["release_stop"] is None
+    released = await w.call(path + "/release", body, by=w.manager)
+    assert "did not wait" in released["reason"]
+
+
+@pytest.mark.parametrize("repaired_here", [False, True])
+async def test_release_counts_a_completion_that_was_not_delivered_while_switched_off(
+    w: World, shop: Workshop, repaired_here: bool
+) -> None:
+    path = await w.vehicle()
+    await w.call(path + "/block", phone(reason="Hold"))
+    row = await w.call(path + "/defects", phone(safety=False, note="Dent"), code=201)
+    await w.call(f"/defects/{row['id']}/work-order", {})
+    await shop.deliver()
+    await shop.repair(w.driver)
+    if repaired_here:
+        await w.call(f"/defects/{row['id']}/repair", {"note": "Fixed"})
+    await service.set_app_enabled(
+        w.db, organisation_id=w.org, app_key="workorders", enabled=False
+    )
+    await w.db.commit()
+
+    body = await w.release(path)
+    assert (await w.call(path, by=w.driver))["release_stop"] == "own_repair"
+    await w.call(path + "/release", body, by=w.driver, code=409)
+    await w.call(path + "/release", body, by=w.manager)
+
+
+async def test_release_counts_each_repair_since_the_last_release(
+    w: World, shop: Workshop
+) -> None:
+    path = await w.vehicle()
+    await w.call(path + "/block", phone(reason="Hold"))
+    row = await w.call(path + "/defects", phone(safety=False, note="Dent"), code=201)
+    await w.call(f"/defects/{row['id']}/work-order", {})
+    await shop.deliver()
+    await shop.repair(w.driver)
+    await shop.deliver()
+    await w.call(path + "/release", await w.release(path), by=w.manager)
+
+    await w.call(path + "/block", phone(reason="Hold again"))
+    await w.call(f"/defects/{row['id']}/repair", {"note": "Fixed"}, by=w.manager)
+    body = await w.release(path)
+    await w.call(path + "/release", body, by=w.manager, code=409)
+    await w.call(path + "/release", body, by=w.driver)
+
+
 async def test_release_waits_for_a_completion_in_progress(
     w: World, shop: Workshop
 ) -> None:

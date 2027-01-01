@@ -10,13 +10,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import seen
 from src.exceptions import NotFoundError
-from src.organisations import grants
+from src.organisations import grants, product_hooks
 from src.organisations.dependencies import OrgContext
 from src.pagination import PaginatedResponse, PaginationParams
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
 
-from . import notifications, people, service, transitions, work_orders
+from . import messages, notifications, people, service, transitions, work_orders
 from . import schemas as s
 from .models import Defect, Vehicle, VehicleCheck, VehicleEvent
 from .transitions import Conflict
@@ -238,27 +238,55 @@ RELEASE_STOPS: dict[s.ReleaseStop, str] = {
 
 
 async def _unsettled(
-    session: AsyncSession, org: OrgContext, vehicle: Vehicle, *, running: bool
+    session: AsyncSession,
+    org: OrgContext,
+    vehicle: Vehicle,
+    *,
+    running: bool,
+    lock: bool = False,
 ) -> list[tuple[UUID | None, str | None]]:
     """Who has the order of a repaired fault that is not finished, and its number.
 
     While Work orders is on (``running``) every such order counts, also one from before
     the last release: work on it can go on. While it is off, only those of this release."""
-    orders = select(Defect.work_order_assigned_to, Defect.work_order_number).where(
+    defects = select(
+        Defect.id,
+        Defect.work_order_status,
+        Defect.work_order_assigned_to,
+        Defect.work_order_number,
+    ).where(
         Defect.organisation_id == org.organisation_id,
         Defect.vehicle_id == vehicle.id,
         Defect.repaired_at.is_not(None),
-        Defect.work_order_status.not_in(work_orders.SETTLED),
     )
-    if not running and vehicle.released_at is not None:
-        orders = orders.where(Defect.repaired_at > vehicle.released_at)
-    return [(who, number) for who, number in await session.execute(orders)]
+    if running:
+        defects = defects.where(Defect.work_order_status.not_in(work_orders.SETTLED))
+    else:
+        defects = defects.where(
+            or_(Defect.request_id.is_not(None), Defect.work_order_id.is_not(None))
+        )
+        if vehicle.released_at is not None:
+            defects = defects.where(Defect.repaired_at > vehicle.released_at)
+    orders = []
+    rows = await session.execute(defects.order_by(Defect.id))
+    for defect_id, status, who, number in rows:
+        if not running:
+            current = await product_hooks.current_order_assignment(
+                session, org.organisation_id, messages.SOURCE, str(defect_id), lock=lock
+            )
+            if current is not None:
+                status, who, number = current
+        if status not in work_orders.SETTLED:
+            orders.append((who, number))
+    return orders
 
 
 async def _left_open(
     session: AsyncSession, org: OrgContext, vehicle: Vehicle
 ) -> str | None:
     """What a release says when it did not wait for the news of a work order."""
+    if await work_orders.switched_on(session, org.organisation_id):
+        return None
     orders = await _unsettled(session, org, vehicle, running=False)
     if not orders:
         return None
@@ -293,7 +321,9 @@ async def release_stop(
     # While work on a repaired fault goes on elsewhere, or the news of it is
     # still on its way, nobody knows yet who has to stay away from release.
     running = await work_orders.switched_on(session, org.organisation_id)
-    if orders := await _unsettled(session, org, vehicle, running=running):
+    if orders := await _unsettled(
+        session, org, vehicle, running=running, lock=lock_orders
+    ):
         if running:
             return "unfinished_order"
         # No news can come, so nothing waits for it. Whoever has the order counts as
@@ -304,8 +334,10 @@ async def release_stop(
         stop = await work_orders.release_stop(session, vehicle, actor, lock=lock_orders)
         if stop:
             return stop
+    elif await work_orders.completed_by(session, vehicle, actor, lock=lock_orders):
+        return "own_repair"
     named = Defect.work_order_repairs.contains([{"by": str(actor)}])
-    repaired = or_(Defect.repaired_by == actor, named)
+    repaired = Defect.repaired_by == actor
     if since is not None:
         repaired = and_(Defect.repaired_at > since, repaired)
     repairs = await session.scalars(

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { requestId, STALE_FORM, writer } from "@/lib/once";
+import { retryOpenedAt } from "@/lib/requests/inputs";
 import { CATEGORIES } from "@/lib/requests/words";
 
 /** The forms of the found items (#1892). The lengths are those of FastAPI. */
@@ -31,6 +32,9 @@ export const newItemSchema = z.object({
     .max(80, "Choose an airport")
     .optional()
     .transform((v) => v || null),
+  opened_at: retryOpenedAt(
+    "Check the found items list before recording it from a fresh form."
+  ),
 });
 export type NewItem = z.output<typeof newItemSchema>;
 

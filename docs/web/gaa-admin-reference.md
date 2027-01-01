@@ -151,6 +151,11 @@ The duty roster prints the whole month. The week picker is hidden in print.
 
 ## Module notes
 
+When a save temporarily disables the focused control, focus returns to it when
+it is available again. The authenticator code prompt returns focus to the
+control that started the change when possible, or to the surrounding section.
+Both leave focus alone if the user has already moved it elsewhere.
+
 - **Notifications + change history (shared across modules):** the header bell (`components/notifications/notification-bell.tsx`, polls unread count every 60s) is passed to the shared `AdminShell` as its `notifications` slot (`components/layout/gms-admin-shell.tsx`); inbox at `/notifications`, email opt-outs under Profile → Notifications, organisation settings in HR Setup → Notifications. `components/audit/record-history.tsx` (`RecordHistory` / `RecordHistoryButton`) shows `/api/v1/audit/{entity_type}/{entity_id}`; the API applies record access and masks sensitive values — never re-derive either client-side.
 - In HR Setup → Notifications, events with fixed wording show their title and message as read-only. Recipient roles and any available timings can still be edited.
 - **Send a notice (#3454)** at `/notifications/send` needs scripts and the organisation-wide `notifications.notice.send` key. The inbox checks the key before showing the link and the API enforces it on `POST /api/v1/notifications/notices`. Choose one department or role. The count can include people with roles set in notification settings. The form and server action limit messages to 792 characters to leave room for the longest sender prefix in the default template. Back to notifications asks before discarding typed text and is disabled while a send is running. Sending cannot be undone and people may also get email. If delivery is uncertain, the draft and warning stay on screen and the warning repeats at confirmation; it is announced again after each further unconfirmed send. Check with a recipient before sending again because the API does not prevent duplicate sends. The server client refuses redirects when loading recipients or submitting a notice, with no automatic retry.

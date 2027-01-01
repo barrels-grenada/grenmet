@@ -12,7 +12,7 @@ export const LABEL_MAX = 120;
 
 /**
  * How long a code may work, in minutes. The API allows up to 48 hours; the screen
- * offers 24 at most, because an unused code can be cancelled in the API but not here.
+ * offers 24 at most.
  */
 export const EXPIRY_CHOICES = [
   { minutes: 60, label: "1 hour" },
@@ -93,10 +93,10 @@ export function pageNumber(value: string | undefined): number {
     : 1;
 }
 
-const DEVICE_ID = /^[\w-]{1,100}$/u;
+const PUSH_AGENT_ID = /^[\w-]{1,100}$/u;
 
-export function parseDeviceId(value: string): string | undefined {
-  return DEVICE_ID.test(value) ? value : undefined;
+export function parsePushAgentId(value: string): string | undefined {
+  return PUSH_AGENT_ID.test(value) ? value : undefined;
 }
 
 /** What a device is for. The code fixes it, so each choice needs its own code. */
@@ -145,6 +145,7 @@ export type PairingResult =
   | {
       status: "created";
       code: string;
+      id: string;
       /** The API's `expires_at` less its `created_at`, so no clock is compared. */
       lifetimeMs: number;
       expiresText: string;
@@ -153,6 +154,8 @@ export type PairingResult =
     }
   | { status: "refused"; message: string }
   | { status: "step-up" };
+
+export const PAIRING_CODE_CANCELLED = "pairing-code-cancelled";
 
 /** What to tell someone the API refuses for want of two-step sign-in. */
 export const TWO_STEP_TEXT =

@@ -16,6 +16,7 @@ import {
 } from "@/components/users/superuser-action-error";
 import { useAllRoles } from "@/components/users/use-all-pages";
 import { useStepUpRetry } from "@/components/users/use-step-up-retry";
+import { useKeepFocus } from "@/hooks/use-keep-focus";
 import { reportError } from "@/lib/report-error";
 import {
   JobRoleCheckbox,
@@ -172,6 +173,7 @@ export function AddStaffForm({
   const section = useRef<HTMLDivElement>(null);
   const emailField = useRef<HTMLInputElement>(null);
   const stepUp = useStepUpRetry(section);
+  const rememberFocus = useKeepFocus(busy || stepUp.waiting, section);
 
   function fail(text: string, whom: string) {
     if (stepUp.isGone()) {
@@ -206,6 +208,7 @@ export function AddStaffForm({
       fail(ROLE_NOT_LOADED, body.email);
       return;
     }
+    if (!afterCode) rememberFocus();
     setBusy(true);
     setMessage("");
     setFailed(false);

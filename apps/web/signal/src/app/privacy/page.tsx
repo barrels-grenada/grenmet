@@ -29,8 +29,10 @@ export default function PrivacyPage() {
           If you accept, two services count how the site is used: Google
           Analytics and PostHog. Each receives the section of the site you
           opened (for example &ldquo;news&rdquo;), a few named actions such as
-          opening a category or a download, and the version of the site. Neither
-          receives your name, your email address or anything you type.
+          opening a category or a download, and the version of the site. PostHog
+          also receives a random visit id and tab id, and the time you leave the
+          page. Neither receives your name, your email address or anything you
+          type.
         </p>
         <p>
           Both services receive your IP address, because your browser contacts

@@ -44,7 +44,8 @@ keeps points in the browser for visitors who are not signed in.
   session or `next/image` optimisation. The signed-in picture in the header
   comes from `HeaderAccount` only: display, never a check.
 - `src/env.ts` is the only place that reads `process.env` (`LEARN_SITE_URL`,
-  `NEXT_PUBLIC_AUTH_APP_URL`).
+  `NEXT_PUBLIC_AUTH_APP_URL`, `LEARN_SHOW_ISLAND`, `CF_PAGES_BRANCH`,
+  `NODE_ENV`).
 - Style with the tokens in `src/app/globals.css`. MYROTE's own colours stay in
   `src/app/myrote/myrote.module.css`.
 - `src/lib/site-pages.ts` lists every public page once, for the sitemap and

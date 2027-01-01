@@ -56,7 +56,7 @@ export function parseEnv(source: Record<string, string | undefined>): LearnEnv {
     SHOW_ISLAND:
       isOn(source.LEARN_SHOW_ISLAND) ||
       isTestBranch(source.CF_PAGES_BRANCH) ||
-      source.NODE_ENV === "development",
+      (source.NODE_ENV === "development" && !source.CF_PAGES_BRANCH),
   };
 }
 

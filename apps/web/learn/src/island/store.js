@@ -21,6 +21,11 @@ export function restore(saved) {
 }
 try { s = restore(JSON.parse(localStorage.getItem(KEY) || "{}")); } catch { /* private browsing or unreadable: start afresh */ }
 export const state = s;
+// Another tab saved: take its copy, or this tab's next save would overwrite it.
+if (typeof addEventListener === "function") addEventListener("storage", (e) => {
+  if (e.key !== KEY) return;
+  try { Object.assign(s, restore(JSON.parse(e.newValue || "{}"))); } catch { /* unreadable: keep what this tab has */ }
+});
 export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* not saved */ } };
 export const reset = () => { s.points = 0; s.m = {}; s.done = {}; s.q = {}; save(); };
 // Points reward effort. Mastery moves only on a first try, and rises only when a review is due.

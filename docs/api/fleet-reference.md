@@ -87,7 +87,7 @@ Answering or withdrawing an offer takes the
   `POST /keys/search` and an `opens` field in the body. The search also requires
   key read access. The list ignores an `opens` query parameter.
   `GET /keys/{key_id}/history` returns movements and changes without what the
-  key opens, names or remarks.
+  key opens. Names and remarks are always null.
 - Under `/keys/{key_id}`, post to `sign-out` or `hand-over` with a member's
   `holder_user_id` or both `holder_name` and `holder_company` for a contractor.
   A competing sign-out returns 409 with the current holder.

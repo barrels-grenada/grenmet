@@ -334,6 +334,8 @@ async def release_stop(
         stop = await work_orders.release_stop(session, vehicle, actor, lock=lock_orders)
         if stop:
             return stop
+    elif await work_orders.completed_by(session, vehicle, actor, lock=lock_orders):
+        return "own_repair"
     named = Defect.work_order_repairs.contains([{"by": str(actor)}])
     repaired = Defect.repaired_by == actor
     if since is not None:

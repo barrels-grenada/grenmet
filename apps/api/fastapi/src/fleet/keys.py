@@ -221,7 +221,10 @@ async def _check_custody(
         if body.custody_id != key.custody_id:
             raise Conflict(OTHER_HOLDER if isinstance(body, s.TakeBack) else MOVED_ON)
     elif isinstance(body, s.Loss) and key.status == "in" and key.custody_id is not None:
-        raise Conflict("Open the key again before reporting it lost.")
+        raise Conflict(
+            "This page shows an older state of the key. "
+            "Open the key again before reporting it lost."
+        )
     elif key.loan_id is not None and await session.scalar(
         select(
             select(KeyEvent.id)

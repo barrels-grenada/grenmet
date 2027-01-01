@@ -10,6 +10,7 @@ import {
   DRAFT_PATH_COOKIE,
 } from "@/lib/draft";
 import { HANDOVER_LIST_PATH } from "@/lib/notice";
+import { reportError } from "@/lib/report-error";
 import { isSameOrigin } from "@/lib/request-guards";
 
 const CLEARED = { maxAge: 0, secure: DRAFT_COOKIES_SECURE };
@@ -27,9 +28,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   const refused = await refuseSignOutOfOther(config, request);
   if (refused) return refused;
   const response = await browserSignOutResponse(config, {
-    // Ops has no Sentry client. Keep the session and response body out of the log.
-    reportError: (_error, area) =>
-      process.stderr.write(`${area} sign-out was not confirmed\n`),
+    reportError,
     signedOutUrl: getSignedOutUrl(),
   });
   try {

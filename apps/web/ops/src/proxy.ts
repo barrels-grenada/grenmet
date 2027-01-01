@@ -74,6 +74,8 @@ function isPublicPath(pathname: string): boolean {
 export function proxy(request: NextRequest) {
   const csp = contentSecurityPolicyNonceHeaders({
     app: "ops",
+    dsn: env.NEXT_PUBLIC_SENTRY_DSN,
+    environment: env.NEXT_PUBLIC_SENTRY_ENVIRONMENT,
     isProduction: env.NODE_ENV === "production",
     nonce: generateNonce(),
   });

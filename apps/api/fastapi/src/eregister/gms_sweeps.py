@@ -15,9 +15,10 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.eregister import deliveries, sends, stations
-from src.eregister.gate import SOURCE_MANUAL, official_source
+from src.eregister.gate import SOURCE_MANUAL, official_source, valid_hour
 from src.eregister.models import (
     STATUS_QUEUED,
+    STATUS_SENT,
     TARGET_EMAIL,
     TARGET_WIS2,
     ERegisterSend,
@@ -337,6 +338,33 @@ async def send_failed(session: AsyncSession, now: datetime | None = None) -> int
     return told
 
 
+async def _was_due(
+    session: AsyncSession,
+    register: AsyncSession,
+    station_id: str,
+    observed_at: datetime,
+    accepted_at: datetime,
+) -> bool:
+    """Whether the acceptance should have queued its sends, and still may.
+
+    Record only now is never reported. Otherwise the switch and the first hour as
+    they were at the acceptance decide, so a later pause or switch-on changes
+    nothing.
+    """
+    if await stations.record_only(register, station_id, observed_at):
+        return False
+    enabled, send_from, first_hour_moved = await deliveries.switch_at(
+        session, station_id=station_id, moment=accepted_at
+    )
+    if enabled is False:
+        return False
+    return not (
+        first_hour_moved
+        and send_from is not None
+        and valid_hour(observed_at) < send_from
+    )
+
+
 async def hand_off_missing(
     session: AsyncSession, register: AsyncSession, now: datetime | None = None
 ) -> int:
@@ -346,8 +374,10 @@ async def hand_off_missing(
     application database afterwards. A stop between the two leaves no send row,
     so ``send_failed`` has nothing to find. This only tells; a person sends.
 
-    An hour that is record only now, or was accepted before sending was last
-    switched on, was never handed over and is not reported.
+    A queued or sent row counts for any approval of the observation, because the
+    hand-off refuses to repeat it. Any other row counts only for the approval it
+    was made after. One run reports at most ``MAX_ROWS`` hours, newest first, so
+    older ones that were already told never hold back a new one.
     """
     moment = gms_sweeps.utc_moment(now)
     accepted = (
@@ -357,7 +387,7 @@ async def hand_off_missing(
                     "SELECT id, station_id, observed_at, qc_at"
                     " FROM register_observations"
                     " WHERE state::text = 'accepted' AND kind = 'SYNOP'"
-                    " AND qc_at >= :since AND qc_at <= :until ORDER BY qc_at"
+                    " AND qc_at >= :since AND qc_at <= :until ORDER BY qc_at DESC"
                 ),
                 {"since": moment - LOOKBACK, "until": moment - HAND_OFF_GRACE},
             )
@@ -367,41 +397,44 @@ async def hand_off_missing(
     )
     if not accepted:
         return 0
+    approved = {row["id"]: gms_sweeps.naive_utc(row["qc_at"]) for row in accepted}
+    sends_made = await session.execute(
+        select(
+            ERegisterSend.observation_id,
+            ERegisterSend.target,
+            ERegisterSend.status,
+            ERegisterSend.updated_at,
+        ).where(ERegisterSend.observation_id.in_(list(approved)))
+    )
     queued = {
         (observation_id, target)
-        for observation_id, target in await session.execute(
-            select(ERegisterSend.observation_id, ERegisterSend.target).where(
-                ERegisterSend.observation_id.in_([row["id"] for row in accepted])
-            )
-        )
+        for observation_id, target, status, updated_at in sends_made
+        if status in (STATUS_QUEUED, STATUS_SENT)
+        or updated_at >= approved[observation_id]
     }
-    switched_on: dict[str, datetime | None] = {}
-    told = 0
+    reported = told = 0
     recipients = None
     for row in accepted:
+        if reported >= gms_sweeps.MAX_ROWS:
+            break
         station = row["station_id"]
         missing = [
             name
             for target, name in _TARGET_NAMES.items()
             if (row["id"], target) not in queued
         ]
-        if not missing or await stations.record_only(
-            register, station, row["observed_at"]
+        if not missing or not await _was_due(
+            session, register, station, row["observed_at"], row["qc_at"]
         ):
             continue
-        if station not in switched_on:
-            periods = await deliveries.off_periods(
-                session, station_id=station, until=moment
-            )
-            switched_on[station] = max((on for _, on in periods if on), default=None)
-        since = switched_on[station]
-        if since is not None and row["qc_at"] < since:
-            continue
+        reported += 1
         if recipients is None:
             recipients = await gms.duty_or_holders(
                 session, gms.SENDER_PERMISSIONS, now=moment
             )
-        key = f"{gms.SEND_FAILED}:register_hand_off:{row['id']}"
+        # The approval is part of the key: a reopened hour that is lost again is
+        # told again, and not folded into the earlier notice.
+        key = f"{gms.SEND_FAILED}:register_hand_off:{row['id']}:{row['qc_at'].isoformat()}"
         told += await gms.tell(
             session,
             gms.SEND_FAILED,
@@ -412,7 +445,8 @@ async def hand_off_missing(
                     f"The observation for station {station} "
                     f"({gms_sweeps.hour_text(row['observed_at'])}) was accepted, but "
                     f"nothing was queued for its {' and '.join(missing)}. Open that "
-                    "hour in the register and send it by hand."
+                    "hour in the register and send it by hand, or read there why it "
+                    "cannot be sent."
                 ),
                 "can_retry": False,
             },

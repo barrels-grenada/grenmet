@@ -20,6 +20,7 @@ nor expected (#4288). The periods come from the audit entries of the switch.
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -195,6 +196,37 @@ async def off_periods(
     if send_from is not None:
         periods.append((datetime.min.replace(tzinfo=UTC), send_from))
     return periods
+
+
+async def switch_at(
+    session: AsyncSession, *, station_id: str, moment: datetime
+) -> tuple[bool | None, datetime | None, bool]:
+    """``(sends_enabled, send_from, send_from_changed)`` as it was at ``moment``.
+
+    Read from the switch's audit entries: the old value of the first change after
+    ``moment``. ``sends_enabled`` is None, and ``send_from_changed`` False, when
+    nothing changed it since, so the station's present value applies. A station
+    that started switched off has no earlier entry, and needs none.
+    """
+    rows = await session.scalars(
+        select(AuditEntry)
+        .where(
+            AuditEntry.entity_type == "eregister_station_settings",
+            AuditEntry.entity_id == station_id,
+            AuditEntry.created_at > moment.astimezone(UTC).replace(tzinfo=None),
+        )
+        .order_by(AuditEntry.created_at, AuditEntry.id)
+    )
+    found: dict[str, Any] = {}
+    for entry in rows:
+        for change in entry.changes:
+            found.setdefault(change["field"], change.get("old"))
+    first = found.get("send_from")
+    return (
+        found.get("sends_enabled"),
+        None if first is None else datetime.fromisoformat(first),
+        "send_from" in found,
+    )
 
 
 async def daily_figures(

@@ -811,6 +811,7 @@ Read through `src/env.ts` (hand-written, no schema library). The site is static 
 |---|---|
 | `LEARN_SITE_URL` | Public origin for metadata, the sitemap, `llms.txt` and the sign-in return address (default `https://learn.barrels.gd`; only the origin of the value is kept) |
 | `NEXT_PUBLIC_AUTH_APP_URL` | Shared sign-in origin the header's Sign in link goes to (default `https://auth.barrels.gd`; build time) |
+| `LEARN_SHOW_ISLAND` | `true` puts the Digital Grenada game (`/it-lab/island`) on a build that would leave it out, such as live (default off; build time). `next dev` and Pages builds of any branch but `main` always have it |
 
 ### Elections web (`apps/web/elections`, Cloudflare Pages)
 

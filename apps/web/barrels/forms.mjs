@@ -114,6 +114,7 @@ function loadTurnstile() {
 // A deferred form (Notify me, hidden until opened) renders it when start() runs.
 function setupTurnstile(form, { deferred = false } = {}) {
   const gate = createTokenGate();
+  const button = form.querySelector('button[type="submit"]');
   const state = {
     get token() {
       return gate.token;
@@ -126,7 +127,7 @@ function setupTurnstile(form, { deferred = false } = {}) {
       if (!state.enabled || state.started) return;
       state.started = true;
       const container = document.createElement("div");
-      form.querySelector('button[type="submit"]').before(container);
+      button.before(container);
       loadTurnstile()
         .then((turnstile) => {
           state.widget = turnstile.render(container, {
@@ -141,7 +142,8 @@ function setupTurnstile(form, { deferred = false } = {}) {
               gate.fail();
             },
             "expired-callback": () => {
-              gate.clear();
+              if (button.disabled) gate.fail();
+              else state.reset();
             },
           });
         })
@@ -193,20 +195,22 @@ function setupForm(
     resultText = apiResultText(success),
     deferred = false,
     focusStatus = false,
+    signup = false,
   }
 ) {
   const turnstile = setupTurnstile(form, { deferred });
   const status = form.querySelector(".form-status");
-  const report = (text, tone) => {
-    setStatus(status, text, tone);
-    if (focusStatus) status.focus();
+  const report = (text, tone, { moveFocus = focusStatus } = {}) => {
+    const message =
+      signup && tone === "error" ? `Your sign-up was not sent. ${text}` : text;
+    setStatus(status, message, tone);
+    if (moveFocus) status.focus();
   };
   const button = form.querySelector('button[type="submit"]');
   const fields = [...form.querySelectorAll("[data-validate]")];
 
   // One attempt: post the JSON, report the result, then fetch a fresh token.
   const send = async (payload) => {
-    button.disabled = true;
     setStatus(status, MESSAGES.sending, "");
     const { code, data } = await postJson(url, payload);
     if (code === 202) form.reset();
@@ -229,12 +233,13 @@ function setupForm(
   form.addEventListener("submit", async (event) => {
     // Never fall back to a native submit: the URL would carry the email address.
     event.preventDefault();
+    if (button.disabled) return;
     const problems = fields.map((field) => [field, problemWith(field)]);
     for (const [field, message] of problems) showProblem(field, message);
     const first = problems.find(([, message]) => message);
     if (first) {
       first[0].focus();
-      setStatus(status, MESSAGES.rejected, "error");
+      report(MESSAGES.rejected, "error", { moveFocus: false });
       return;
     }
 
@@ -248,16 +253,20 @@ function setupForm(
 
     // No token yet (#2644): show a busy state, wait for the widget's callback,
     // then send on its own. A timeout or a widget error gives a clear message.
+    button.disabled = true;
     let token = turnstile.token;
     if (awaitingToken(turnstile.enabled, token)) {
-      if (button.disabled) return;
-      button.disabled = true;
       setStatus(status, CHECKING_TEXT, "");
       const result = await turnstile.wait();
-      button.disabled = false;
       if (result.error) {
-        report(CHECK_FAILED_TEXT, "error");
+        report(
+          signup
+            ? "Complete the human check and try again."
+            : CHECK_FAILED_TEXT,
+          "error"
+        );
         turnstile.reset();
+        button.disabled = false;
         return;
       }
       token = result.token;
@@ -288,6 +297,11 @@ if (newsletterForm)
   setupForm(newsletterForm, {
     url: SUBSCRIBE_URL,
     success: SUBSCRIBE_SUCCESS,
+    signup: true,
+    resultText: (code, data) =>
+      code === 422
+        ? "Check the email address and try again."
+        : apiResultText(SUBSCRIBE_SUCCESS)(code, data),
     body: (form) => ({ list_key: "barrels", email: value(form, "email") }),
   });
 
@@ -323,6 +337,7 @@ for (const form of document.querySelectorAll("form[data-notify-form]")) {
     resultText: notifyResultText,
     deferred: true,
     focusStatus: true,
+    signup: true,
     body: (current) => ({ email: value(current, "email") }),
   });
   const show = (open) => {

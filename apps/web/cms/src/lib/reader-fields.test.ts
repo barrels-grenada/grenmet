@@ -54,9 +54,11 @@ describe.each(COLLECTIONS)("who reads the fields of $slug", (collection) => {
     ).toEqual([...listed].sort());
   });
   it("gives staff every field, and a feed all but the author's account", async () => {
-    expect(await readable(fields, { user: { id: 1 } })).toEqual(
-      [...all].sort()
-    );
+    expect(
+      await readable(fields, {
+        user: { id: 1, permissionKeys: ["cms.article.create"] },
+      })
+    ).toEqual([...all].sort());
     expect(await readable(fields, feedRead())).toEqual(
       all.filter((name) => name !== "author").sort()
     );

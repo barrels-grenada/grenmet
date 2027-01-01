@@ -84,7 +84,12 @@ export function loadCheckForm(token: string, slug: string, id: string) {
   return load(token, slug, (orgId) => readVehicle(token, orgId, id));
 }
 
-export function loadVehicle(token: string, slug: string, id: string) {
+export function loadVehicle(
+  token: string,
+  slug: string,
+  id: string,
+  page: number
+) {
   return load(token, slug, async (orgId) => {
     const path = { vehicle_id: safeId(id) };
     const [read, events] = await Promise.all([
@@ -110,7 +115,7 @@ export function loadVehicle(token: string, slug: string, id: string) {
           (client) =>
             fleetListDefects({
               client,
-              query: { open: true, size: FAULTS, vehicle_id: id },
+              query: { open: true, page, size: FAULTS, vehicle_id: id },
             }).unwrap()
         )
       : null;
@@ -129,7 +134,7 @@ export function loadVehicle(token: string, slug: string, id: string) {
     return {
       ...read,
       events: events.data,
-      faults: faults?.data ?? null,
+      faults,
       keys: keys?.data ?? null,
     };
   });

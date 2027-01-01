@@ -14,7 +14,7 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { withQueryKey } from "../.kubb/withQueryKey.js";
 import { fleetKeyHistory } from "../clients/fleetKeyHistory.js";
 import type { ApiError } from "../models/ApiError.js";
-import type { PaginatedResponseKeyEventPublic } from "../models/PaginatedResponseKeyEventPublic.js";
+import type { PaginatedResponseKeyHistoryEventPublic } from "../models/PaginatedResponseKeyHistoryEventPublic.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type FleetKeyHistoryOptions = {
@@ -58,11 +58,11 @@ export function fleetKeyHistoryQueryOptions(
 ) {
   const queryKey = fleetKeyHistoryQueryKey({ path, query, headers });
   return queryOptions<
-    PaginatedResponseKeyEventPublic,
+    PaginatedResponseKeyHistoryEventPublic,
     ResponseErrorConfig<
       ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
-    PaginatedResponseKeyEventPublic,
+    PaginatedResponseKeyHistoryEventPublic,
     typeof queryKey
   >({
     queryKey,
@@ -81,12 +81,12 @@ export function fleetKeyHistoryQueryOptions(
 
 /**
  * `GET /api/v1/fleet/org/keys/{key_id}/history`
- * @description Changes never repeat what a key opens.
+ * @description Key movements and changes, without names, remarks or what a key opens.
  * @summary Read key history
  */
 export function useFleetKeyHistory<
-  TData = PaginatedResponseKeyEventPublic,
-  TQueryData = PaginatedResponseKeyEventPublic,
+  TData = PaginatedResponseKeyHistoryEventPublic,
+  TQueryData = PaginatedResponseKeyHistoryEventPublic,
   TQueryKey extends QueryKey = FleetKeyHistoryQueryKey,
 >(
   {
@@ -107,7 +107,7 @@ export function useFleetKeyHistory<
   options: {
     query?: Partial<
       QueryObserverOptions<
-        PaginatedResponseKeyEventPublic,
+        PaginatedResponseKeyHistoryEventPublic,
         ResponseErrorConfig<
           ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,

@@ -57,6 +57,7 @@ const ok = (data: unknown) => ({
   data,
 });
 const params = Promise.resolve({ id: "v-1", org: "gaa" });
+const vehicleParams = { params, searchParams: Promise.resolve({}) };
 
 const vehicle = (extra: object = {}) => ({
   asset_code: null,
@@ -202,7 +203,7 @@ describe("the check", () => {
 describe("one vehicle", () => {
   it("gives a driver a check and a fault form, and claims nothing about faults", async () => {
     loads.loadVehicle.mockResolvedValue(one({}));
-    await show(VehiclePage({ params }));
+    await show(VehiclePage(vehicleParams));
     expect(screen.getByRole("link", { name: "Check it now" })).toBeVisible();
     expect(screen.queryByRole("region", { name: "Open faults" })).toBeNull();
     expect(screen.queryByText("Block the vehicle")).toBeNull();
@@ -211,9 +212,13 @@ describe("one vehicle", () => {
   it("releases only the block it shows", async () => {
     const can = new Set(["fleet.vehicles.release", "fleet.defects.read"]);
     loads.loadVehicle.mockResolvedValue(
-      one({ can, faults: [], vehicle: blocked })
+      one({
+        can,
+        faults: { count: 0, data: [], total_pages: 1 },
+        vehicle: blocked,
+      })
     );
-    await show(VehiclePage({ params }));
+    await show(VehiclePage(vehicleParams));
     const form = screen.getByRole("button", { name: RELEASE }).closest("form");
     expect(new FormData(form ?? undefined).get("block_id")).toBe("b-1");
   });
@@ -225,8 +230,10 @@ describe("one vehicle", () => {
   ])("says what stops the release: %s", async (release_stop, words) => {
     const can = new Set(["fleet.vehicles.release", "fleet.defects.read"]);
     const vehicle = { ...blocked, release_stop };
-    loads.loadVehicle.mockResolvedValue(one({ can, faults: [FAULT], vehicle }));
-    await show(VehiclePage({ params }));
+    loads.loadVehicle.mockResolvedValue(
+      one({ can, faults: { count: 1, data: [FAULT], total_pages: 1 }, vehicle })
+    );
+    await show(VehiclePage(vehicleParams));
     expect(screen.queryByRole("button", { name: RELEASE })).toBeNull();
     expect(screen.getByText(words, { exact: false })).toBeVisible();
     expect(screen.getByText("Brakes (stops the vehicle)")).toBeVisible();
@@ -243,10 +250,33 @@ describe("one vehicle", () => {
     };
     const before = { ...event, id: "e-0", text_field: null };
     loads.loadVehicle.mockResolvedValue(one({ events: [event, before] }));
-    await show(VehiclePage({ params }));
+    await show(VehiclePage(vehicleParams));
     expect(
       screen.getByText("Where it belongs: from Hangar 2 to Hangar 3")
     ).toBeVisible();
+  });
+
+  it("shows the total and links to the rest of this vehicle's faults", async () => {
+    loads.loadVehicle.mockResolvedValue(
+      one({ faults: { count: 101, data: [FAULT], total_pages: 2 } })
+    );
+    const first = await show(VehiclePage(vehicleParams));
+    expect(screen.getByText("101 open faults")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Older faults" })).toHaveAttribute(
+      "href",
+      "/gaa/vehicles/v-1?page=2"
+    );
+    first.unmount();
+
+    await show(
+      VehiclePage({ params, searchParams: Promise.resolve({ page: "2" }) })
+    );
+    expect(loads.loadVehicle).toHaveBeenLastCalledWith("tok", "gaa", "v-1", 2);
+    expect(screen.getByRole("link", { name: "Newer faults" })).toHaveAttribute(
+      "href",
+      "/gaa/vehicles/v-1?page=1"
+    );
+    expect(screen.queryByRole("link", { name: "Older faults" })).toBeNull();
   });
 });
 
@@ -255,8 +285,10 @@ describe("the workshop", () => {
 
   it("asks again only for an order that is not under way", async () => {
     const under = { ...FAULT, id: "d-2", work_order_status: "in_progress" };
-    loads.loadVehicle.mockResolvedValue(one({ can, faults: [FAULT, under] }));
-    await show(VehiclePage({ params }));
+    loads.loadVehicle.mockResolvedValue(
+      one({ can, faults: { count: 2, data: [FAULT, under], total_pages: 1 } })
+    );
+    await show(VehiclePage(vehicleParams));
     const asks = screen.getAllByRole("button", {
       name: "Ask for a work order",
     });

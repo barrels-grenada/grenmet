@@ -220,6 +220,8 @@ async def _check_custody(
     if "custody_id" in body.model_fields_set:
         if body.custody_id != key.custody_id:
             raise Conflict(OTHER_HOLDER if isinstance(body, s.TakeBack) else MOVED_ON)
+    elif isinstance(body, s.Loss) and key.status == "in" and key.custody_id is not None:
+        raise Conflict("Open the key again before reporting it lost.")
     elif key.loan_id is not None and await session.scalar(
         select(
             select(KeyEvent.id)
@@ -243,6 +245,16 @@ async def _member(session: AsyncSession, key: Key, user_id: UUID) -> Membership 
         .execution_options(populate_existing=True)
     )
     return member
+
+
+async def _with_tenant(session: AsyncSession, key: Key) -> bool:
+    return bool(
+        await session.scalar(
+            select(tenant_keys.outstanding())
+            .select_from(Key)
+            .where(Key.id == key.id, Key.organisation_id == key.organisation_id)
+        )
+    )
 
 
 async def _issue(
@@ -299,11 +311,7 @@ async def _issue(
 
     transitions.move_key(key, action)
     if action == "signed_out":
-        if await session.scalar(
-            select(tenant_keys.outstanding())
-            .select_from(Key)
-            .where(Key.id == key.id, Key.organisation_id == org.organisation_id)
-        ):
+        if await _with_tenant(session, key):
             raise Conflict(
                 "This key is with a tenant. Sign it out when the tenant has given it back."
             )
@@ -348,6 +356,10 @@ async def move(
                 session, KeyEvent, org.organisation_id, receipt.result_id
             )
     key = await _lock_key(session, org, key_id, action)
+    if action == "retired" and key.status == "in" and await _with_tenant(session, key):
+        raise Conflict(
+            "This key is with a tenant. Retire it when the tenant has given it back."
+        )
     actor = org.user.id
     if isinstance(body, (s.TakeBack, s.OfferReply)) and body.loan_id != key.loan_id:
         raise Conflict("This loan has ended meanwhile. Open the key again.")
@@ -446,7 +458,7 @@ async def move(
 
 async def history(
     session: AsyncSession, org: OrgContext, key_id: UUID, paging: PaginationParams
-) -> PaginatedResponse[s.KeyEventPublic]:
+) -> PaginatedResponse[s.KeyHistoryEventPublic]:
     await service.get(session, Key, org.organisation_id, key_id)
     return await service.page(
         session,
@@ -456,5 +468,5 @@ async def history(
         )
         .order_by(KeyEvent.recorded_at.desc(), KeyEvent.id),
         paging,
-        s.KeyEventPublic,
+        s.KeyHistoryEventPublic,
     )

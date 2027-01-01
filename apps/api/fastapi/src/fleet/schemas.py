@@ -245,10 +245,10 @@ class KeyPublic(Holder):
     overdue: bool
 
 
-class KeyEventPublic(Holder):
+class KeyHistoryEventPublic(Public):
+    holder_user_id: UUID | None
     loan_id: UUID | None
     offered_to: UUID | None
-    offered_to_name: Name = None
     id: UUID
     key_id: UUID
     action: Literal[
@@ -265,10 +265,14 @@ class KeyEventPublic(Holder):
     ]
     recorded_at: UtcDateTime
     recorded_by: UUID
-    recorded_by_name: Name = None
     client_time: UtcDateTime | None
     client_key: UUID | None
     holder_removed_at: UtcDateTime | None
+
+
+class KeyEventPublic(KeyHistoryEventPublic, Holder):
+    offered_to_name: Name = None
+    recorded_by_name: Name = None
     note: str | None
 
 

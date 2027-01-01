@@ -26,6 +26,7 @@ import { releaseVehicle, submitCheck } from "./steps";
 
 const ID = "1b0e6c1e-6a4e-4e58-9b06-0a3f0f8b9a01";
 const REQUEST = "7f0a3f5e-0d64-4f6c-9a51-2f1f0b6a3c11";
+const RELEASE_ID = "c10aad9e-1f3a-4c6e-b379-9afc2f0c847a";
 const release = { block_id: ID, request: REQUEST };
 
 beforeEach(() => {
@@ -55,22 +56,28 @@ describe("a step on a vehicle", () => {
     );
   });
 
-  it("names the release a check was made after", async () => {
-    await submitCheck("tok", "gaa", ID, {
-      answers: [{ answer: "ok", key: "tyres" }],
-      list_version: 1,
-      note: undefined,
-      odometer_corrected: false,
-      odometer_km: undefined,
-      release_id: null,
-      request: REQUEST,
-    });
-    expect(calls.fleetSubmitCheck).toHaveBeenCalledWith(
-      expect.objectContaining({
-        body: expect.objectContaining({ list_version: 1, release_id: null }),
-      })
-    );
-  });
+  it.each([null, RELEASE_ID])(
+    "sends the observed release ID %s",
+    async (releaseId) => {
+      await submitCheck("tok", "gaa", ID, {
+        answers: [{ answer: "ok", key: "tyres" }],
+        list_version: 1,
+        note: undefined,
+        odometer_corrected: false,
+        odometer_km: undefined,
+        release_id: releaseId,
+        request: REQUEST,
+      });
+      expect(calls.fleetSubmitCheck).toHaveBeenCalledWith(
+        expect.objectContaining({
+          body: expect.objectContaining({
+            list_version: 1,
+            release_id: releaseId,
+          }),
+        })
+      );
+    }
+  );
 
   it("passes on why FastAPI refused", async () => {
     const detail =

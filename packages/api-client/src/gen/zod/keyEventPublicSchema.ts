@@ -36,11 +36,6 @@ export const keyEventPublicSchema = z.object({
    */
   offered_to: z.union([z.uuid(), z.null().nullable()]),
   /**
-   * Offered To Name
-   * Filled when reading. Null when the account shows no name.
-   */
-  offered_to_name: z.union([z.string(), z.null().nullable()]).optional(),
-  /**
    * Id
    */
   id: z.uuid(),
@@ -58,11 +53,6 @@ export const keyEventPublicSchema = z.object({
    */
   recorded_by: z.uuid(),
   /**
-   * Recorded By Name
-   * Filled when reading. Null when the account shows no name.
-   */
-  recorded_by_name: z.union([z.string(), z.null().nullable()]).optional(),
-  /**
    * Client Time
    */
   client_time: z.union([z.iso.datetime(), z.null().nullable()]),
@@ -74,6 +64,16 @@ export const keyEventPublicSchema = z.object({
    * Holder Removed At
    */
   holder_removed_at: z.union([z.iso.datetime(), z.null().nullable()]),
+  /**
+   * Offered To Name
+   * Filled when reading. Null when the account shows no name.
+   */
+  offered_to_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Recorded By Name
+   * Filled when reading. Null when the account shows no name.
+   */
+  recorded_by_name: z.union([z.string(), z.null().nullable()]).optional(),
   /**
    * Note
    */

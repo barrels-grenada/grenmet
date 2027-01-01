@@ -64,7 +64,10 @@ A key shows a `custody_id`, which changes each time the key moves: sign-out,
 handover, return, loss and recovery. Send it back when returning the key (with the `loan_id`), handing
 it over at the desk, or reporting it lost or found. In storage it still shows the
 last move. Send null only if the key shows no custody ID. When the key moved meanwhile
-the answer is 409. Older clients can still send the `loan_id` for loss or handover.
+the answer is 409. Older clients can still send the `loan_id` for handover or a
+loss on a loan, subject to the custody checks. A loss in storage needs the
+observed `custody_id` once a custody movement has been recorded. A client that
+omits it gets a 409 asking the officer to reopen the key.
 A recovery without `custody_id` is refused if the key has more than one loss on record
 or the loan differs from the one recorded at the loss. A loan can span multiple
 custody changes. A holder can also include `custody_id` when making an offer.
@@ -83,7 +86,8 @@ Answering or withdrawing an offer takes the
   Only `fleet.key_places.read` holders can see `opens`. Search places with
   `POST /keys/search` and an `opens` field in the body. The search also requires
   key read access. The list ignores an `opens` query parameter.
-  `GET /keys/{key_id}/history` omits the `opens` field for everyone.
+  `GET /keys/{key_id}/history` returns movements and changes without what the
+  key opens, names or remarks.
 - Under `/keys/{key_id}`, post to `sign-out` or `hand-over` with a member's
   `holder_user_id` or both `holder_name` and `holder_company` for a contractor.
   A competing sign-out returns 409 with the current holder.
@@ -111,7 +115,8 @@ Answering or withdrawing an offer takes the
   in place.
 - Post to `take-back`, `lost`, `found` or `retire` to record the next step.
   Loss and retirement require a reason. Only a returned or lost key can retire.
-- An outstanding tenant number sets `with_tenant` and prevents sign-out.
+- An outstanding tenant number sets `with_tenant` and prevents sign-out and
+  retirement of a key marked as in storage.
   The tenant reader keeps the latest outgoing and return times per item even
   while fleet is disabled. It uses `key_number` and the event time `occurred_at`.
   A return wins a tie.
@@ -176,11 +181,13 @@ that it has heard the last news of each linked repair
 news, so they leave that confirmation valid. Release holds
 the source lock through commit, so an order that goes back to work first stops the
 release (409). While Work orders is
-switched off no news can come, so that wait falls away; whoever has the order then counts
-as a repairer, and the release says in the history that it did not wait. An order that a
+switched off, Fleet reads the current assignment under the source lock for each
+repaired fault since the last release. The assignee must leave release to someone
+else, and the release history records any unfinished order it passed. An order that a
 team has, or nobody, then stops nobody. Once Work orders is on again, such an order holds
-the next release until it is finished. A completion counts by the later of the time the phone gave and the time
-the server heard of it.
+the next release until it is finished. For a Fleet repair, the repair time counts.
+Each work order completion uses its own time, the later of the time the phone gave
+and the time the server recorded it.
 
 ## Defects and messages
 

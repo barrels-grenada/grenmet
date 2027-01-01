@@ -1,6 +1,6 @@
-import type { KeyEventPublic, KeyPublic } from "@barrelsgd/api-client";
+import type { KeyHistoryEventPublic, KeyPublic } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
-import { holderOf, KeyState, withTenant } from "@/components/fleet/key-state";
+import { KeyState, withTenant } from "@/components/fleet/key-state";
 import {
   BackIn,
   Give,
@@ -60,31 +60,15 @@ function Steps({
   );
 }
 
-function History({ events }: { events: KeyEventPublic[] }) {
+function History({ events }: { events: KeyHistoryEventPublic[] }) {
   if (events.length === 0) return <p>Nothing happened with this key yet.</p>;
   return (
     <ul className="divide-y">
-      {events.map((event) => {
-        const holder = holderOf(event);
-        return (
-          <li className="space-y-1 py-4" key={event.id}>
-            <p className="font-medium">
-              {KEY_EVENT_WORDS[event.action]}, {when(event.recorded_at)}
-              {event.recorded_by_name ? ` by ${event.recorded_by_name}` : ""}
-            </p>
-            {holder ? <p className="break-words">Holder: {holder}</p> : null}
-            {event.offered_to ? (
-              <p>
-                Offered to{" "}
-                {event.offered_to_name ?? "a colleague without a name"}
-              </p>
-            ) : null}
-            {event.note ? (
-              <p className="break-words whitespace-pre-wrap">{event.note}</p>
-            ) : null}
-          </li>
-        );
-      })}
+      {events.map((event) => (
+        <li className="py-4 font-medium" key={event.id}>
+          {KEY_EVENT_WORDS[event.action]}, {when(event.recorded_at)}
+        </li>
+      ))}
     </ul>
   );
 }

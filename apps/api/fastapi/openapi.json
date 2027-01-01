@@ -110616,7 +110616,7 @@
           "fleet"
         ],
         "summary": "Read key history",
-        "description": "Changes never repeat what a key opens.",
+        "description": "Key movements and changes, without names, remarks or what a key opens.",
         "operationId": "fleetKeyHistory",
         "security": [
           {
@@ -110687,7 +110687,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PaginatedResponse_KeyEventPublic_"
+                  "$ref": "#/components/schemas/PaginatedResponse_KeyHistoryEventPublic_"
                 }
               }
             }
@@ -203940,18 +203940,6 @@
             ],
             "title": "Offered To"
           },
-          "offered_to_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Offered To Name",
-            "description": "Filled when reading. Null when the account shows no name."
-          },
           "id": {
             "type": "string",
             "format": "uuid",
@@ -203974,18 +203962,6 @@
             "type": "string",
             "format": "uuid",
             "title": "Recorded By"
-          },
-          "recorded_by_name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Recorded By Name",
-            "description": "Filled when reading. Null when the account shows no name."
           },
           "client_time": {
             "anyOf": [
@@ -204023,6 +203999,30 @@
             ],
             "title": "Holder Removed At"
           },
+          "offered_to_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offered To Name",
+            "description": "Filled when reading. Null when the account shows no name."
+          },
+          "recorded_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded By Name",
+            "description": "Filled when reading. Null when the account shows no name."
+          },
           "note": {
             "anyOf": [
               {
@@ -204053,6 +204053,120 @@
           "note"
         ],
         "title": "KeyEventPublic"
+      },
+      "KeyHistoryEventPublic": {
+        "properties": {
+          "holder_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder User Id"
+          },
+          "loan_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loan Id"
+          },
+          "offered_to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offered To"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "key_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Key Id"
+          },
+          "action": {
+            "$ref": "#/components/schemas/KeyEventPublicPropertiesActionEnum"
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Recorded At"
+          },
+          "recorded_by": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Recorded By"
+          },
+          "client_time": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Time"
+          },
+          "client_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Key"
+          },
+          "holder_removed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder Removed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "holder_user_id",
+          "loan_id",
+          "offered_to",
+          "id",
+          "key_id",
+          "action",
+          "recorded_at",
+          "recorded_by",
+          "client_time",
+          "client_key",
+          "holder_removed_at"
+        ],
+        "title": "KeyHistoryEventPublic"
       },
       "KeyPublic": {
         "properties": {
@@ -217942,11 +218056,11 @@
         ],
         "title": "PaginatedResponse[DefectPublic]"
       },
-      "PaginatedResponse_KeyEventPublic_": {
+      "PaginatedResponse_KeyHistoryEventPublic_": {
         "properties": {
           "data": {
             "items": {
-              "$ref": "#/components/schemas/KeyEventPublic"
+              "$ref": "#/components/schemas/KeyHistoryEventPublic"
             },
             "type": "array",
             "title": "Data"
@@ -217976,7 +218090,7 @@
           "data",
           "count"
         ],
-        "title": "PaginatedResponse[KeyEventPublic]"
+        "title": "PaginatedResponse[KeyHistoryEventPublic]"
       },
       "PaginatedResponse_KeyPublic_": {
         "properties": {

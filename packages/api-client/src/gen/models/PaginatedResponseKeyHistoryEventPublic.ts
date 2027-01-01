@@ -3,10 +3,10 @@
  * Do not edit manually.
  */
 
-import type { KeyEventPublic } from "./KeyEventPublic.js";
+import type { KeyHistoryEventPublic } from "./KeyHistoryEventPublic.js";
 
-export type PaginatedResponseKeyEventPublic = {
-  data: KeyEventPublic[];
+export type PaginatedResponseKeyHistoryEventPublic = {
+  data: KeyHistoryEventPublic[];
   count: number;
   /**
    * @default 1

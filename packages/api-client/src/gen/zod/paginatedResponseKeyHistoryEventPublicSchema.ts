@@ -4,16 +4,16 @@
  */
 
 import * as z from "zod";
-import { keyEventPublicSchema } from "./keyEventPublicSchema.js";
+import { keyHistoryEventPublicSchema } from "./keyHistoryEventPublicSchema.js";
 
 /**
- * PaginatedResponse[KeyEventPublic]
+ * PaginatedResponse[KeyHistoryEventPublic]
  */
-export const paginatedResponseKeyEventPublicSchema = z.object({
+export const paginatedResponseKeyHistoryEventPublicSchema = z.object({
   /**
    * Data
    */
-  data: z.array(keyEventPublicSchema),
+  data: z.array(keyHistoryEventPublicSchema),
   /**
    * Count
    */

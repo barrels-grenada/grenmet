@@ -1,4 +1,4 @@
-import type { VehiclePublic } from "@barrelsgd/api-client";
+import type { DefectPublic, VehiclePublic } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import { Drive } from "@/components/fleet/drive";
 import { Checks, Events, Faults } from "@/components/fleet/history";
@@ -15,6 +15,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Vehicle" };
 
 const DATES = ["licence_until", "insurance_until", "service_due_on"] as const;
+const PAGE = /^(?:[1-9]\d{0,5}|1000000)$/u;
 
 function Details({ vehicle }: { vehicle: VehiclePublic }) {
   const rows: [string, string | null][] = [
@@ -91,19 +92,69 @@ function Steps({
   );
 }
 
+function OpenFaults({
+  can,
+  faults,
+  page,
+  path,
+}: {
+  can: ReadonlySet<string>;
+  faults: { count: number; data: DefectPublic[]; total_pages: number };
+  page: number;
+  path: string;
+}) {
+  return (
+    <Part title="Open faults">
+      {faults.count > 0 ? (
+        <p>
+          {faults.count === 1 ? "1 open fault" : `${faults.count} open faults`}
+        </p>
+      ) : null}
+      {faults.count > 0 && faults.data.length === 0 ? (
+        <p>There are no faults on this page.</p>
+      ) : (
+        <Faults api={`/api/org${path}`} can={can} faults={faults.data} />
+      )}
+      {page > 1 || page < faults.total_pages ? (
+        <nav aria-label="Fault pages" className="flex flex-wrap gap-2">
+          {page > 1 ? (
+            <a
+              className={LINK}
+              href={`${path}?page=${Math.min(page - 1, faults.total_pages)}`}
+            >
+              Newer faults
+            </a>
+          ) : null}
+          {page < faults.total_pages ? (
+            <a className={LINK} href={`${path}?page=${page + 1}`}>
+              Older faults
+            </a>
+          ) : null}
+        </nav>
+      ) : null}
+    </Part>
+  );
+}
+
 export default async function VehiclePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string; org: string }>;
+  searchParams: Promise<{ page?: string | string[] }>;
 }) {
   const { id, org } = await params;
+  const { page: asked } = await searchParams;
+  const page =
+    typeof asked === "string" && PAGE.test(asked) ? Number(asked) : 1;
   const base = `/${encodeURIComponent(org)}/vehicles`;
+  const path = `${base}/${encodeURIComponent(id)}`;
   return (
     <ReportFrame
-      load={(token) => loadVehicle(token, org, id)}
+      load={(token) => loadVehicle(token, org, id, page)}
       org={org}
       part="Keys and vehicles"
-      path={`/${org}/vehicles/${id}`}
+      path={page === 1 ? path : `${path}?page=${page}`}
       title="vehicle"
       what="The vehicle"
     >
@@ -123,13 +174,7 @@ export default async function VehiclePage({
           <Drive vehicle={vehicle} />
           <Steps can={can} org={org} vehicle={vehicle} />
           {faults ? (
-            <Part title="Open faults">
-              <Faults
-                api={`/api/org${base}/${encodeURIComponent(id)}`}
-                can={can}
-                faults={faults}
-              />
-            </Part>
+            <OpenFaults can={can} faults={faults} page={page} path={path} />
           ) : null}
           {keys && keys.length > 0 ? (
             <Part title="Keys">

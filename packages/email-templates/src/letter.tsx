@@ -3,6 +3,7 @@ import { Fragment } from "react";
 import { Body, Head, Html, Img, Link, Preview } from "react-email";
 import type { CardAction, CardLogo } from "./components/layout";
 import { bgcolorAttribute, safeLogo, safeUrl } from "./components/layout";
+import { emailPalette } from "./components/palette";
 
 /**
  * The personal letter: a short note from a named Barrels person to one
@@ -21,12 +22,6 @@ import { bgcolorAttribute, safeLogo, safeUrl } from "./components/layout";
  * inverts the frame still shows the card's edge and the text.
  */
 
-const FRAME = "#e8edf3";
-const CARD_BORDER = "#cbd5e1";
-const INK = "#0b132b";
-const BODY = "#374151";
-const FOOTER = "#4b5563";
-const BUTTON = "#0b132b";
 const FONT = "Arial, Helvetica, sans-serif";
 
 export interface LetterEmailProps {
@@ -152,9 +147,9 @@ function Button({ action }: { action: CardAction }) {
       <tbody>
         <tr>
           <td
-            {...bgcolorAttribute(BUTTON)}
+            {...bgcolorAttribute(emailPalette.letterAction)}
             style={{
-              backgroundColor: BUTTON,
+              backgroundColor: emailPalette.letterAction,
               borderRadius: 8,
               // Outlook Classic ignores padding on links; it reads this on the
               // cell instead, so the button keeps its 44 px height there.
@@ -170,7 +165,7 @@ function Button({ action }: { action: CardAction }) {
                 fontSize: 16,
                 lineHeight: "20px",
                 fontWeight: "bold",
-                color: "#ffffff",
+                color: emailPalette.onAction,
                 textDecoration: "none",
                 textAlign: "center",
               }}
@@ -207,7 +202,7 @@ function FooterRow({
     <tr>
       <td style={{ padding: "20px 8px 0", fontFamily: FONT }}>
         <p style={footerText}>
-          <strong style={{ color: INK }}>{companyName}</strong>
+          <strong style={{ color: emailPalette.ink }}>{companyName}</strong>
           <br />
           {postalAddress}
         </p>
@@ -218,7 +213,10 @@ function FooterRow({
                 {index > 0 ? " | " : null}
                 <Link
                   href={item.href}
-                  style={{ color: FOOTER, textDecoration: "underline" }}
+                  style={{
+                    color: emailPalette.secondaryText,
+                    textDecoration: "underline",
+                  }}
                 >
                   {item.label}
                 </Link>
@@ -245,14 +243,20 @@ export function LetterEmail(props: LetterEmailProps) {
         <meta content="light" name="supported-color-schemes" />
       </Head>
       <Preview>{props.preview || props.subject}</Preview>
-      <Body style={{ backgroundColor: FRAME, margin: 0, padding: 0 }}>
+      <Body
+        style={{
+          backgroundColor: emailPalette.letterFrame,
+          margin: 0,
+          padding: 0,
+        }}
+      >
         <table
-          {...bgcolorAttribute(FRAME)}
+          {...bgcolorAttribute(emailPalette.letterFrame)}
           border={0}
           cellPadding={0}
           cellSpacing={0}
           role="presentation"
-          style={{ backgroundColor: FRAME }}
+          style={{ backgroundColor: emailPalette.letterFrame }}
           width="100%"
         >
           <tbody>
@@ -285,7 +289,7 @@ export function LetterEmail(props: LetterEmailProps) {
                               fontSize: 18,
                               lineHeight: "24px",
                               fontWeight: "bold",
-                              color: INK,
+                              color: emailPalette.ink,
                             }}
                           >
                             {props.companyName}
@@ -296,14 +300,14 @@ export function LetterEmail(props: LetterEmailProps) {
                     {/* The card: white, bordered so its edge survives dark mode. */}
                     <tr>
                       <td
-                        {...bgcolorAttribute("#ffffff")}
+                        {...bgcolorAttribute(emailPalette.card)}
                         style={{
-                          backgroundColor: "#ffffff",
-                          border: `1px solid ${CARD_BORDER}`,
+                          backgroundColor: emailPalette.card,
+                          border: `1px solid ${emailPalette.letterBorder}`,
                           borderRadius: 8,
                           padding: "32px 32px 28px",
                           fontFamily: FONT,
-                          color: BODY,
+                          color: emailPalette.body,
                         }}
                       >
                         <p
@@ -319,7 +323,7 @@ export function LetterEmail(props: LetterEmailProps) {
                             style={{
                               ...bodyText,
                               fontWeight: "bold",
-                              color: INK,
+                              color: emailPalette.ink,
                             }}
                           >
                             {props.emphasis}
@@ -327,7 +331,13 @@ export function LetterEmail(props: LetterEmailProps) {
                         ) : null}
                         {primary ? <Button action={primary} /> : null}
                         <p style={{ ...bodyText, margin: "0 0 4px" }}>Best,</p>
-                        <p style={{ ...bodyText, margin: 0, color: INK }}>
+                        <p
+                          style={{
+                            ...bodyText,
+                            margin: 0,
+                            color: emailPalette.ink,
+                          }}
+                        >
                           {props.senderFirstName}
                         </p>
                       </td>
@@ -353,14 +363,14 @@ const bodyText = {
   margin: "0 0 16px",
   fontSize: 16,
   lineHeight: "24px",
-  color: BODY,
+  color: emailPalette.body,
 } as const;
 
 const footerText = {
   margin: "0 0 12px",
   fontSize: 13,
   lineHeight: "20px",
-  color: FOOTER,
+  color: emailPalette.secondaryText,
 } as const;
 
 export const PreviewProps = {

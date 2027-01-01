@@ -1,5 +1,6 @@
 import type { EmailLayoutProps } from "./components/layout";
 import { EmailLayout } from "./components/layout";
+import { emailPalette } from "./components/palette";
 
 /**
  * The generic card: any transactional mail whose content is one structured card
@@ -54,7 +55,7 @@ export const PreviewProps = {
   },
   footer:
     "You are getting this email because you booked with Sample Studio. Contact Sample Studio about this booking.",
-  accent: "#0b132b",
+  accent: emailPalette.accentDefault,
   preview: "Your booking is confirmed for Friday 20 November",
 } satisfies CardEmailProps;
 

@@ -81,7 +81,12 @@ writeFileSync(
 partials.store = renderStore(appCatalogue, { notify });
 // The shared Barrels header (ADR-0087), drawn by the same module the React
 // apps use. The grid lists the live apps that have an address.
-const { renderSharedHeaderHtml } = await loadSharedHeader();
+const { renderBarrelsMarkHtml, renderSharedHeaderHtml } =
+  await loadSharedHeader();
+partials["site-footer"] = partials["site-footer"].replace(
+  "<!-- @brand-mark -->",
+  renderBarrelsMarkHtml()
+);
 partials.backdrop = renderBackdrop();
 partials["title-backdrop"] = renderTitleBackdrop();
 partials["search-backdrop"] = renderSearchBackdrop();
@@ -247,7 +252,7 @@ writeFileSync(
   new URL("api-config.mjs", output),
   `export const API_ORIGIN = ${JSON.stringify(apiOrigin)};\n`
 );
-// Brand assets (#2475): the Bands mark and lockup, the icons and the
+// Brand assets (#2475): the cask mark and lockup, the icons and the
 // self-hosted Manrope file. The CSP allows fonts and images from 'self' only.
 const BRAND_ASSETS = [
   "favicon.svg",

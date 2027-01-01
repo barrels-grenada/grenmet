@@ -1,5 +1,4 @@
-/* The home page (owner's choice of 27 Dec 2026): the three bars of the mark
-   open as bands, and the coming-soon apps are circles you can push. Shop-style
+/* The home page (owner's choice of 27 Dec 2026): apps are grouped into bands, and the coming-soon apps are circles you can push. Shop-style
    consumer family (ADR-0087): motion only answers the visitor. Colours are the
    --barrels-* tokens in packages/ui/src/styles/barrels.css. */
 /* The backdrop is as wide as 100vw, which counts a classic scroll bar. Both are
@@ -467,7 +466,7 @@ main.home {
   }
 }
 
-/* The bands: the bars of the mark. The open one is the widest. */
+/* The open band is the widest. */
 .bands {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

@@ -667,6 +667,26 @@ async def test_only_shift_staff_correct_an_accepted_current_version(
     assert "new" in answer.text
 
 
+async def test_a_handover_with_additions_cannot_be_replaced(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world, writer, _ = await _staffed(db_async)
+    body = _body()
+    url = await _signed(async_client, world, body)
+    headers = world.h(writer)
+    added = await async_client.post(
+        f"{url}/corrections", headers=headers, json=CORRECTION
+    )
+    assert added.status_code == 201, added.text
+    replacement = await async_client.post(
+        HANDOVERS,
+        headers=headers,
+        json={**body, "previous_id": added.json()["id"], "correction": True},
+    )
+    assert replacement.status_code == 409, replacement.text
+    assert "already has corrections" in replacement.json()["detail"]
+
+
 async def test_simultaneous_corrections_and_retry_add_one(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
@@ -704,12 +724,22 @@ async def test_removal_covers_corrections_on_every_version_and_lists_other_shift
         )
         assert answer.status_code == 201, answer.text
 
-    await add(first)
     second = await _signed(
         async_client,
         world,
         {**body, "previous_id": first.split("/")[-1], "correction": True},
     )
+    now = utc_now()
+    db_async.add(
+        ShiftHandoverCorrection(
+            handover_id=first.split("/")[-1],
+            text="Ask Jo Example and tell Jo Example",
+            created_by=writer.id,
+            created_at=now,
+            names_until=now + service_handover.KEEP_NAMES,
+        )
+    )
+    await db_async.commit()
     await add(second)
     third = await _signed(async_client, world, _body(second.split("/")[-1]))
     await add(third)

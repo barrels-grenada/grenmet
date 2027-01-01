@@ -16,39 +16,58 @@ import { addHandoverCorrection } from "./actions";
 import { NO_ANSWER } from "./no-answer";
 
 export function CorrectionForm({
+  available,
   handoverId,
   seenCorrections,
   seenRemovals,
 }: {
+  available: boolean;
   handoverId: string;
   seenCorrections: number;
   seenRemovals: number;
 }) {
   const id = useId();
   // Keep the counts from when typing began, even if another form refreshes the page.
-  const [draft, setDraft] = useState<HandoverCorrection | null>(null);
+  const [text, setText] = useState("");
+  const [counts, setCounts] = useState<Omit<HandoverCorrection, "text"> | null>(
+    null
+  );
+  const displayed = {
+    seen_corrections: seenCorrections,
+    seen_removals: seenRemovals,
+  };
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const named = useNamedAction();
-  useLeaveQuestion(Boolean(draft));
+  useLeaveQuestion(Boolean(text));
+
+  if (!(available || text)) return null;
 
   return (
     <form
       className="space-y-3 border-t pt-4"
-      data-unsent={draft ? "" : undefined}
+      data-unsent={text ? "" : undefined}
       onSubmit={(event) => {
         event.preventDefault();
-        if (!draft?.text.trim()) {
+        if (!available || pending) return;
+        if (!text.trim()) {
           setError("Write the correction first.");
           return;
         }
+        const snapshot = counts ?? displayed;
+        setCounts(snapshot);
         setError(null);
         start(async () => {
           const outcome = await named((account) =>
-            addHandoverCorrection(account, handoverId, draft)
+            addHandoverCorrection(account, handoverId, { ...snapshot, text })
           ).catch(() => NO_ANSWER);
-          if ("error" in outcome) setError(outcome.error);
-          else setDraft(null);
+          if ("error" in outcome) {
+            setError(outcome.error);
+            if ("conflict" in outcome) setCounts(null);
+          } else {
+            setText("");
+            setCounts(null);
+          }
         });
       }}
     >
@@ -58,20 +77,13 @@ export function CorrectionForm({
           id={id}
           maxLength={2000}
           onChange={(event) => {
-            const text = event.target.value;
-            setDraft(
-              text
-                ? {
-                    seen_corrections:
-                      draft?.seen_corrections ?? seenCorrections,
-                    seen_removals: draft?.seen_removals ?? seenRemovals,
-                    text,
-                  }
-                : null
-            );
+            const next = event.target.value;
+            if (!next) setCounts(null);
+            else if (!text) setCounts(displayed);
+            setText(next);
           }}
           readOnly={pending}
-          value={draft?.text ?? ""}
+          value={text}
         />
         <FieldDescription>
           Your name and the time will appear below both signatures. You cannot
@@ -79,7 +91,11 @@ export function CorrectionForm({
         </FieldDescription>
         {error ? <FieldError>{error}</FieldError> : null}
       </Field>
-      <Button className="min-h-11" disabled={pending} type="submit">
+      <Button
+        className="min-h-11"
+        disabled={pending || !available}
+        type="submit"
+      >
         {pending ? "Saving…" : "Save correction"}
       </Button>
     </form>

@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { INSTRUMENT_CONTACT } from "@/lib/shift/duties";
 import {
   carriedItems,
+  correctionsOf,
   shiftCode,
   shiftsToHandOver,
 } from "@/lib/shift/handover";
@@ -105,18 +106,18 @@ function mayReplace(row: HandoverPublic, canWrite: boolean) {
 
 function SignedRecord({
   handover,
-  canSign,
+  canWrite,
   correctable = false,
 }: {
   handover: HandoverPublic;
-  canSign: boolean;
+  canWrite: boolean;
   correctable?: boolean;
 }) {
   const canAdd =
-    canSign &&
+    canWrite &&
     !!handover.accepted_at &&
     !handover.corrected_by_id &&
-    handover.corrections.length < 50;
+    correctionsOf(handover).length < 50;
   return (
     <>
       <HandoverView
@@ -124,10 +125,11 @@ function SignedRecord({
         correctable={correctable}
         handover={handover}
       />
-      {canAdd ? (
+      {canWrite && handover.accepted_at ? (
         <CorrectionForm
+          available={canAdd}
           handoverId={handover.id}
-          seenCorrections={handover.corrections.length}
+          seenCorrections={correctionsOf(handover).length}
           seenRemovals={handover.removals.length}
         />
       ) : null}
@@ -159,7 +161,7 @@ function NewestPanel({
     >
       <div className="space-y-4">
         <SignedRecord
-          canSign={canAccept || canWrite}
+          canWrite={canWrite}
           correctable={correctable}
           handover={newest}
           key={`record-${newest.id}`}
@@ -219,14 +221,14 @@ function Earlier({
             <details id={row.id} open={row.id === opened}>
               <summary className="min-h-11 cursor-pointer py-3 text-sm">
                 {heading(row.shift_title, row.period_from, row.period_to)}
-                {row.corrections.length ? " (correction added)" : ""}
+                {correctionsOf(row).length ? " (correction added)" : ""}
                 {row.corrected_by_id ? " (corrected later)" : ""}
                 {row.accepted_at || row.corrected_by_id
                   ? ""
                   : " (not taken over)"}
               </summary>
               <div className="space-y-4 pt-3">
-                <SignedRecord canSign={canWrite || canAccept} handover={row} />
+                <SignedRecord canWrite={canWrite} handover={row} />
                 {mayAccept(row, canAccept) ? (
                   <AcceptForm
                     handoverId={row.id}

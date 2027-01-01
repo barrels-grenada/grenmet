@@ -148,6 +148,22 @@ it("shows the newest signed handover even with no late duties", async () => {
   expect(screen.queryByText("Late")).toBeNull();
 });
 
+it("shows the last handover from an API without corrections", async () => {
+  mocks.handover.mockResolvedValue({
+    ok: true,
+    data: {
+      id: "avh_1",
+      accepted_at: "2026-12-24T18:00:00Z",
+      shift_title: "Morning shift",
+      items: [],
+    },
+  });
+  render(await ShiftPanel({}));
+  const handover = screen.getByRole("region", { name: "Last handover" });
+  expect(within(handover).getByText("Morning shift")).toBeTruthy();
+  expect(within(handover).queryByText("Correction added.")).toBeNull();
+});
+
 it("says when the last handover could not be read", async () => {
   mocks.handover.mockResolvedValue({
     message: "We could not read the last handover.",

@@ -111,13 +111,14 @@ Tests: `tests/aviationmet/test_taf_iwxxm.py`.
   it saw (`previous_id`, else 409) and answers for every item open there (else 422), so no
   fault gets lost. One shift has one handover, also after the roster moved its start: the same code with
   more than an hour in common is a 409. The original replacement operation creates a new row
-  (`corrects_id`) by the same writer and needs a fresh acceptance. The page offers it only
+  (`corrects_id`) by the same writer and needs a fresh acceptance. A handover with
+  additions cannot be replaced. The page offers replacement only
   while the newest handover waits for its second signature. Someone
   else than the writer accepts, once, and says how many removals the text had when it was read
   (`seen_removals`, required; another number is a 409). `lines` are what the web app filled in, as the signer
   saw them. The API does not check them against the records.
 - **Corrections after both signatures** (`POST …/handovers/{handover_id}/corrections`,
-  `aviationmetAddHandoverCorrection`). Either the write or accept key through a role grant
+  `aviationmetAddHandoverCorrection`). The write key through a role grant
   admits a shift worker, including someone who did not sign. The server adds a dated note
   to `shift_handover_correction` under the same lock. It leaves both signatures and the
   original untouched. Each `HandoverPublic` includes `corrections` oldest first, with

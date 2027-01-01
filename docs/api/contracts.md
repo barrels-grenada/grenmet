@@ -4932,9 +4932,9 @@ Code: `apps/api/fastapi/src/auth/passkeys/` (model, service, router; library `we
 `POST /api/v1/aviationmet/org/handovers/{handover_id}/corrections` returns the updated
 `HandoverPublic` (201). Send `text` and the lengths of the displayed `corrections`
 and `removals` arrays as `seen_corrections` and `seen_removals`. On 409, read the
-handover again before retrying. The server supplies the author and time. Either
-`aviationmet.handovers.write` or `aviationmet.handovers.accept` must come from a
-role grant. See [Met Office shift](aviationmet-reference.md#met-office-shift).
+handover again before retrying. The server supplies the author and time.
+`aviationmet.handovers.write` must come from a role grant. A handover with additions
+cannot be replaced by a new version. See [Met Office shift](aviationmet-reference.md#met-office-shift).
 
 ## Aviation met warnings (`/aviationmet/org/warnings`, ADR-0079, #2884)
 

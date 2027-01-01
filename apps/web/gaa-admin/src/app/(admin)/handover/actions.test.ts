@@ -231,3 +231,16 @@ it("checks the account and sends only the correction and counts read", async () 
   ).toHaveProperty("error");
   expect(mocks.add).toHaveBeenCalledOnce();
 });
+
+it("revalidates the record after a correction conflict without resending", async () => {
+  mocks.add.mockResolvedValue(refused(409, "The corrections have changed."));
+  expect(
+    await addHandoverCorrection(ANN, "avh_1", {
+      text: "Fixed",
+      seen_corrections: 0,
+      seen_removals: 0,
+    })
+  ).toEqual({ error: "The corrections have changed.", conflict: true });
+  expect(mocks.revalidate).toHaveBeenCalledWith("/handover");
+  expect(mocks.add).toHaveBeenCalledOnce();
+});

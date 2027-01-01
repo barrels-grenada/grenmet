@@ -746,7 +746,7 @@ it("offers additions after both signatures even on the old correction link", asy
   expect(screen.getByLabelText(ADD)).toBeTruthy();
 });
 
-it("shows earlier additions and allows either shift key", async () => {
+it("shows earlier additions and requires the write key", async () => {
   for (const write of [true, false]) {
     const found = pageOf(
       [NEWEST, { ...SIGNED, id: "avh_2", corrections: [LATER] }],
@@ -759,7 +759,11 @@ it("shows earlier additions and allows either shift key", async () => {
       "correction added"
     );
     expect(screen.getByText("Mast checked")).toBeTruthy();
-    expect(screen.getByLabelText(ADD).closest("details")?.id).toBe("avh_2");
+    if (write) {
+      expect(screen.getByLabelText(ADD).closest("details")?.id).toBe("avh_2");
+    } else {
+      expect(screen.queryByLabelText(ADD)).toBeNull();
+    }
     cleanup();
   }
 });
@@ -808,4 +812,52 @@ it("keeps a correction after a refusal and a lost answer", async () => {
       seen_removals: 0,
     });
   }
+});
+
+it("shows an older API response without a corrections list", async () => {
+  const { corrections: _missing, ...legacy } = SIGNED;
+  mocks.handovers.mockResolvedValue(pageOf([legacy as HandoverPublic]));
+  await open();
+  expect(screen.queryByText("Corrections added after signing")).toBeNull();
+  expect(screen.getByLabelText(ADD)).toBeTruthy();
+});
+
+it("keeps the draft and uses refreshed counts after a correction conflict", async () => {
+  mocks.handovers.mockResolvedValue(pageOf([SIGNED]));
+  mocks.add
+    .mockRejectedValueOnce(new Error("lost"))
+    .mockResolvedValueOnce({
+      error: "Read the new correction.",
+      conflict: true,
+    })
+    .mockResolvedValueOnce({ ok: true });
+  const { rerender } = await open();
+  const field = screen.getByLabelText<HTMLTextAreaElement>(ADD);
+  fireEvent.change(field, { target: { value: "New detail" } });
+  for (const message of [DROPPED, "Read the new correction."]) {
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Save correction" })
+    );
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(field.value).toBe("New detail");
+  }
+
+  mocks.handovers.mockResolvedValue(
+    pageOf([{ ...SIGNED, corrections: [LATER] }])
+  );
+  rerender(await Page({ searchParams: Promise.resolve({}) }));
+  expect(screen.getByText("Mast checked")).toBeTruthy();
+  expect(field.value).toBe("New detail");
+  expect(mocks.add.mock.calls.map((call) => call[2].seen_corrections)).toEqual([
+    0, 0,
+  ]);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Save correction" })
+  );
+  await waitFor(() => expect(field.value).toBe(""));
+  expect(mocks.add).toHaveBeenLastCalledWith(ANN, "avh_1", {
+    text: "New detail",
+    seen_corrections: 1,
+    seen_removals: 0,
+  });
 });

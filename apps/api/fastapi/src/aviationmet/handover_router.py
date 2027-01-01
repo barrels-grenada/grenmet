@@ -19,11 +19,7 @@ from src.feature_flags.dependencies import require_flag
 from src.feature_flags.releases import MET_SHIFT_PAGE
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.organisations import grants
-from src.organisations.dependencies import (
-    OrgContext,
-    require_org_any_permission,
-    require_org_permission,
-)
+from src.organisations.dependencies import OrgContext, require_org_permission
 from src.organisations.exceptions import OrganisationPermissionError
 from src.pagination import MAX_PAGE, PaginationParams
 
@@ -49,28 +45,22 @@ ACCEPT_KEY = "aviationmet.handovers.accept"
 REMOVE_KEY = "aviationmet.handovers.remove"
 
 
-def _signer(*keys: str) -> Callable[..., Awaitable[OrgContext]]:
+def _signer(permission_key: str) -> Callable[..., Awaitable[OrgContext]]:
     """The key through a role grant. An owner or administrator of the organisation holds
     every key without one, but a handover is signed by the people who work the shift."""
 
-    permission = (
-        require_org_permission(keys[0])
-        if len(keys) == 1
-        else require_org_any_permission(keys)
-    )
-
     async def dependency(
         session: SessionDep,
-        context: Annotated[OrgContext, Depends(permission)],
+        context: Annotated[OrgContext, Depends(require_org_permission(permission_key))],
     ) -> OrgContext:
         held = await grants.granted_keys(session, membership=context.membership)
-        if not any(key in held for key in keys):
+        if permission_key not in held:
             logger.warning(
                 "Handover signature refused: no shift role",
                 extra={
                     "user_id": str(context.user.id),
                     "organisation_id": context.organisation_id,
-                    "permission_key": " or ".join(keys),
+                    "permission_key": permission_key,
                 },
             )
             raise OrganisationPermissionError()
@@ -84,7 +74,6 @@ Reader = Annotated[
 ]
 Writer = Annotated[OrgContext, Depends(_signer(WRITE_KEY))]
 Accepter = Annotated[OrgContext, Depends(_signer(ACCEPT_KEY))]
-Corrector = Annotated[OrgContext, Depends(_signer(WRITE_KEY, ACCEPT_KEY))]
 Remover = Annotated[OrgContext, Depends(require_org_permission(REMOVE_KEY))]
 #: Off until the shift page is complete. Last in a route, so that the sign-in and the
 #: key answer first (docs/agents/landing-switched-off.md).
@@ -219,7 +208,7 @@ async def accept_handover(
 async def add_handover_correction(
     *,
     session: SessionDep,
-    org: Corrector,
+    org: Writer,
     handover_id: HandoverId,
     payload: HandoverCorrection,
     _on: ShiftPageOn,

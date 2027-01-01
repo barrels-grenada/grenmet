@@ -171,6 +171,14 @@ async def create_handover(
         )
     if payload.correction and previous and previous.created_by != author.id:
         raise HandoverAuthorError()
+    if payload.correction and await session.scalar(
+        select(ShiftHandoverCorrection.id)
+        .where(ShiftHandoverCorrection.handover_id == payload.previous_id)
+        .limit(1)
+    ):
+        raise WarningConflictError(
+            "This handover already has corrections. Add another correction instead."
+        )
     if payload.correction and payload.previous_removals != await session.scalar(
         select(func.count())
         .select_from(ShiftHandoverRemoval)
@@ -376,10 +384,10 @@ async def remove_words(
 ) -> HandoverRemovalResult:
     """Take words about a person out of a handover and of what was copied from it.
 
-    That is every version of it with its remark and corrections, and its faults and actions in other
-    handovers. Other texts stay as they are: words typed by mistake must not reach
-    texts that the administrator does not have in front of them. The answer says where
-    else they stand.
+    That is every version of it with its remark and corrections, and its faults and
+    actions in other handovers. Other texts stay as they are: words typed by mistake
+    must not reach texts that the administrator does not have in front of them. The
+    answer says where else they stand.
     """
     await _one_at_a_time(session, organisation_id)
     row = await _get(session, organisation_id=organisation_id, handover_id=handover_id)

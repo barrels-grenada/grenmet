@@ -28,7 +28,7 @@ import { fillIn } from "./fill-in";
 import { when } from "./handover-view";
 import { NO_ANSWER } from "./no-answer";
 
-export type Outcome = NotSent | { ok: true };
+export type Outcome = (NotSent & { conflict?: true }) | { ok: true };
 
 interface Answer {
   data?: unknown;
@@ -55,7 +55,8 @@ interface Request {
 /** `account` opened the page: nobody else signs what stands on it. */
 async function send(
   account: string,
-  ask: (request: Request) => Promise<Answer>
+  ask: (request: Request) => Promise<Answer>,
+  refreshOnConflict = false
 ): Promise<Outcome> {
   try {
     const signer = await clientForAccount(account);
@@ -88,6 +89,13 @@ async function send(
             sentence(error) ?? "Your account cannot write a shift handover.",
         };
       case 409:
+        if (refreshOnConflict) {
+          revalidatePath("/handover");
+          return {
+            error: sentence(error) ?? "Read the handover again before saving.",
+            conflict: true,
+          };
+        }
         return {
           error: `${sentence(error) ?? "The handover has changed."} Copy your notes before you reload the page.`,
         };
@@ -193,12 +201,15 @@ export async function addHandoverCorrection(
   if (typeof handoverId !== "string" || !parsed.success) {
     return { error: "Write a correction of up to 2,000 characters." };
   }
-  return await send(account, async (request) =>
-    aviationmetAddHandoverCorrection({
-      body: parsed.data,
-      ...request,
-      path: { handover_id: handoverId },
-    })
+  return await send(
+    account,
+    (request) =>
+      aviationmetAddHandoverCorrection({
+        body: parsed.data,
+        ...request,
+        path: { handover_id: handoverId },
+      }),
+    true
   );
 }
 

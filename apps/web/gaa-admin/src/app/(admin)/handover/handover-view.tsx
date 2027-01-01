@@ -6,7 +6,7 @@ import type {
 } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import { grenadaClock } from "@/lib/shift/clock";
-import { HEADINGS } from "@/lib/shift/handover";
+import { correctionsOf, HEADINGS } from "@/lib/shift/handover";
 import { grenadaDay } from "@/lib/shift/shift-status";
 
 /** Why words about a person were removed. */
@@ -139,6 +139,7 @@ export function HandoverView({
   correctable?: boolean;
   handover: HandoverPublic;
 }) {
+  const corrections = correctionsOf(handover);
   return (
     <div className="space-y-4">
       {handover.items.length > 0 ? (
@@ -184,11 +185,11 @@ export function HandoverView({
         </p>
       ) : null}
       <Signatures handover={handover} />
-      {handover.corrections.length ? (
+      {corrections.length ? (
         <section className="space-y-2 border-t pt-4 text-sm">
           <h3 className="font-medium">Corrections added after signing</h3>
           <ol className="space-y-3">
-            {handover.corrections.map((note) => (
+            {corrections.map((note) => (
               <li
                 className="border-primary border-l-2 pl-3"
                 key={note.created_at}

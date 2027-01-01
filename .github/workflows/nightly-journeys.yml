@@ -1,0 +1,68 @@
+# Every browser journey of every app, once a night on dev. A pull request runs
+# only the @smoke ones, so a journey can stay broken for days unseen.
+#
+# This only starts "Browser journeys" (e2e.yml) on dev, waits for it, and opens
+# an issue if it does not pass. GitHub runs schedules from main alone, so the
+# journeys and their workflow are both taken from dev and always match. It
+# blocks no pull request and no release.
+
+name: Nightly browser journeys
+
+on:
+  schedule:
+    - cron: "7 5 * * *" # 01:07 America/Grenada
+  workflow_dispatch:
+
+concurrency:
+  group: nightly-journeys
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  journeys:
+    name: Start and watch the journeys on dev
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    permissions:
+      actions: write # start e2e.yml on dev and read its result
+      checks: read # gh run watch reads the run's annotations
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: "test(e2e): the nightly browser journeys fail on dev"
+    steps:
+      - name: Start the journeys on dev and wait
+        id: run
+        # A step that times out fails, so the issue step still runs. A job that
+        # times out is cancelled, and it would not.
+        timeout-minutes: 45
+        run: |
+          since=$(date -u -d '1 minute ago' +%Y-%m-%dT%H:%M:%SZ)
+          gh workflow run e2e.yml --ref dev
+          id=
+          for _ in $(seq 1 12); do
+            sleep 10
+            id=$(gh run list --workflow e2e.yml --branch dev --event workflow_dispatch \
+              --created ">=$since" --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            [ -n "$id" ] && break
+          done
+          [ -n "$id" ] || { echo "The run did not start" >&2; exit 1; }
+          echo "url=$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$id" >> "$GITHUB_OUTPUT"
+          gh run watch "$id" --exit-status --interval 60
+
+      - name: Open or update the issue
+        if: failure()
+        env:
+          RUN_URL: ${{ steps.run.outputs.url || format('{0}/{1}/actions/runs/{2}', github.server_url, github.repository, github.run_id) }}
+        run: |
+          number=$(gh issue list --state open --label testing --limit 500 --json number,title \
+            --jq "map(select(.title == env.TITLE))[0].number // empty")
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "Failed again: $RUN_URL"
+          else
+            gh issue create --title "$TITLE" --label testing \
+              --body "The full browser journeys did not pass on dev: $RUN_URL. The reports and traces are attached to that run."
+          fi

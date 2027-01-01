@@ -50,7 +50,9 @@ export function NewsletterPreferences({ initialLists, token }: Props) {
   if (lists.length === 0) {
     return (
       <p className="text-body-base text-gm-heading" role="status">
-        You are not subscribed to any list at the moment.
+        There is no list left that this link can stop. It cannot change other
+        lists, including any you joined after its email was sent. To stop one of
+        those, use the link in a newer email.
       </p>
     );
   }

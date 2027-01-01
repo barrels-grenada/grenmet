@@ -1,5 +1,6 @@
 """Emailed unsubscribe links across sign-ups, and the note sent when warnings stop."""
 
+import asyncio
 import uuid
 from collections.abc import Generator
 from urllib.parse import parse_qs, urlparse
@@ -13,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import email as email_module
 from src import outbox
 from src.auth.config import auth_settings
+from src.database import async_session_factory
 from src.email_config import email_settings
 from src.notifications import service as notification_service
 from src.notifications.models import (
@@ -25,6 +27,7 @@ from src.rate_limit import limiter
 from src.subscriptions import service
 from src.subscriptions.constants import UNSUBSCRIBE_PURPOSE
 from src.subscriptions.models import ListSubscription, SubscriptionStatus
+from src.utils.datetime import utc_now
 from src.utils.email_hash import hash_email
 
 _URL = "/api/v1/subscriptions"
@@ -329,3 +332,98 @@ async def test_one_click_route_allows_sixty_a_minute_across_tokens(
     codes = [await _stop(async_client, f"not-a-link-{n}") for n in range(61)]
 
     assert codes == [400] * 60 + [429]
+
+
+@pytest.mark.parametrize("from_preferences", [False, True])
+async def test_stop_by_an_old_link_waits_for_a_sign_up_being_saved(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, from_preferences: bool
+) -> None:
+    address = _address()
+    await _join(async_client, db_async, address, _ALERTS)
+    row_id = (await _row(db_async, address, _ALERTS)).id
+    old = _token(service.unsubscribe_link(row_id))
+
+    async def stop() -> None:
+        async with async_session_factory() as session:
+            if from_preferences:
+                await service.unsubscribe_one_list(
+                    session=session, token=old, list_key=_ALERTS
+                )
+            else:
+                await service.unsubscribe(session=session, token=old)
+
+    async with async_session_factory() as signing_up:
+        held = await signing_up.get(ListSubscription, row_id, with_for_update=True)
+        assert held is not None
+        held.requested_at = utc_now()  # a new sign-up, not yet committed
+        await signing_up.flush()
+        stopping = asyncio.create_task(stop())
+        await asyncio.sleep(0.5)
+        assert not stopping.done()
+        await signing_up.commit()
+    await stopping
+
+    row = await _row(db_async, address, _ALERTS)
+    assert row.status == SubscriptionStatus.CONFIRMED.value
+
+
+async def test_queued_mail_gets_a_working_link_after_a_new_sign_up(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    address = _address()
+    await _join(async_client, db_async, address, _ALERTS)
+    row_id = (await _row(db_async, address, _ALERTS)).id
+    old = service.unsubscribe_link(row_id)
+    prefs = service.preferences_link("https://example.test", row_id)
+    assert await service.renewed_unsubscribe_link(db_async, old) is None
+    await _stop(async_client, _token(old))
+    await _join(async_client, db_async, address, _ALERTS)
+
+    fresh = await service.renewed_unsubscribe_link(db_async, old)
+    fresh_prefs = await service.renewed_unsubscribe_link(db_async, prefs)
+
+    assert fresh is not None
+    assert fresh_prefs is not None
+    assert fresh_prefs.startswith("https://example.test/")
+    assert await service.renewed_unsubscribe_link(db_async, "https://x.test/a") is None
+    assert await _stop(async_client, _token(fresh)) == 200
+
+
+async def test_note_is_dropped_when_the_reader_returns_while_it_waits_to_be_sent(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(email_settings, "NON_PRODUCTION_RECIPIENTS", "")
+    monkeypatch.setattr(email_settings, "EMAILS_FROM_EMAIL", "sender@example.test")
+    monkeypatch.setattr(email_settings, "RESEND_API_KEY", "re_test")
+    monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", None)
+    address = _address()
+    props = await _join(async_client, db_async, address, _ALERTS)
+    await _stop(async_client, _token(props["unsubscribeLink"]))
+    row_id = (await _row(db_async, address, _ALERTS)).id
+    sent: list[str] = []
+
+    async def rejoin() -> None:
+        # Its own session: the drain is using the test's.
+        async with async_session_factory() as session:
+            row = await session.get(ListSubscription, row_id)
+            assert row is not None
+            row.email, row.status = address, SubscriptionStatus.CONFIRMED.value
+            await session.commit()
+
+    async def slow_slot(_send: object, *, before_send: object, **kw: object) -> None:
+        if kw["email_to"] == address and kw["subject"] == _STOPPED:
+            await rejoin()
+        if await before_send():  # type: ignore[operator]
+            sent.append(str(kw["subject"]))
+
+    monkeypatch.setattr(email_module, "run_send", slow_slot)
+
+    await outbox.drain(
+        db_async, limit=10_000, only_topics=[notification_service.EMAIL_DELIVER]
+    )
+
+    assert _STOPPED not in sent
+    (note,) = await _mails(db_async, address, _STOPPED)
+    assert note.status == OutboundEmailStatus.SKIPPED.value

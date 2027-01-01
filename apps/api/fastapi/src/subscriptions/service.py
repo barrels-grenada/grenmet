@@ -10,7 +10,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 import jwt
 from jwt.exceptions import InvalidTokenError
@@ -401,13 +401,27 @@ def _link_acts_on(token: str, row: ListSubscription) -> bool:
     )
 
 
+async def _locked_row(
+    session: AsyncSession, row_id: uuid.UUID
+) -> ListSubscription | None:
+    """The row as it is now, held until the commit. A stop must decide on this: a
+    sign-up or confirmation of the same row may be committing."""
+    return await session.get(
+        ListSubscription, row_id, with_for_update=True, populate_existing=True
+    )
+
+
 async def _unsubscribe_row(
-    session: AsyncSession, token: str
+    session: AsyncSession, token: str, *, lock: bool = False
 ) -> ListSubscription | None:
     subscription_id = _read_token(token, purpose=UNSUBSCRIBE_PURPOSE)
     if subscription_id is None:
         return None
-    row = await session.get(ListSubscription, subscription_id)
+    row = (
+        await _locked_row(session, subscription_id)
+        if lock
+        else await session.get(ListSubscription, subscription_id)
+    )
     return row if row is not None and _link_acts_on(token, row) else None
 
 
@@ -469,6 +483,24 @@ async def _queue_stopped_note(
     )
 
 
+async def renewed_unsubscribe_link(session: AsyncSession, link: str) -> str | None:
+    """A current link in place of one in a queued mail that no longer acts, because
+    the reader signed up again while the mail waited. None to keep it as it is."""
+    token = parse_qs(urlsplit(link).query).get("token", [""])[0]
+    try:
+        subscription_id = _read_token(token, purpose=UNSUBSCRIBE_PURPOSE)
+    except jwt.ExpiredSignatureError:
+        return None
+    if subscription_id is None:
+        return None
+    row = await session.get(ListSubscription, subscription_id, populate_existing=True)
+    if row is None or _link_acts_on(token, row):
+        return None
+    if "/preferences" in urlsplit(link).path:
+        return preferences_link(link.split("/preferences")[0], row.id)
+    return unsubscribe_link(row.id)
+
+
 async def stopped_note_wanted(session: AsyncSession, dedupe_key: str) -> bool:
     """Asked at send time: a reader who is confirmed again needs no note. A sign-up
     still waiting does not count, since anybody can type an address."""
@@ -519,7 +551,7 @@ async def unsubscribe(*, session: AsyncSession, token: str) -> str | None:
     """Unsubscribe the address named by the token (POST only).
 
     Returns the list name, or None for an invalid token. Repeating it is harmless."""
-    row = await _unsubscribe_row(session, token)
+    row = await _unsubscribe_row(session, token, lock=True)
     if row is None:
         return None
     if row.status != SubscriptionStatus.UNSUBSCRIBED.value:
@@ -607,8 +639,15 @@ async def unsubscribe_one_list(
     for row in await _address_rows(
         session, email_hash=email_hash, email=email, confirmed_only=True
     ):
-        if row.list_key == list_key and _link_acts_on(token, row):
-            await _stop_by_link(session, row, now)
+        if row.list_key != list_key:
+            continue
+        held = await _locked_row(session, row.id)
+        if (
+            held is not None
+            and held.status == SubscriptionStatus.CONFIRMED.value
+            and _link_acts_on(token, held)
+        ):
+            await _stop_by_link(session, held, now)
     await session.commit()
     return await _preference_lists(
         session, token=token, email_hash=email_hash, email=email

@@ -135,6 +135,9 @@ tax, NIS or bank field exists in any request, response or export.
 - Lifecycle: `POST computation` (idempotent), `POST submission` (starts the
   `PAYROLL_RUN` workflow), `POST approval` and `POST return` (second person only),
   `POST export.csv` (`text/csv`), `POST closure`.
+  The body of `submission` may be left out; `warning_version` in it says which warnings
+  the preparer confirmed. `approval` and `return` take an optional `workflow_instance_id`,
+  the submission that the reviewer saw.
 - Access: keys `hr.payroll.read.department`, `.prepare`, `.approve`, `.export`,
   granted to no default role. Prepare, approve and export need organisation-wide
   scope; approve and export also need an MFA-verified session (403 otherwise). A
@@ -650,6 +653,11 @@ list above, the authoring routes of `src/wxproducts` and the same
 `kind=climate-bulletin` select them. Values are strings like every other product.
 `src/baseline/product_access.py` lists both kinds for the organisation product
 access check, and the generated client enums and Zod schemas include them.
+
+For the Climate Bulletin editor, `GET /eregister/org/season-summary?month=YYYY-MM`
+returns accepted register coverage and suggested values for MBIA. This is a
+staff-only read governed by Climate Bulletin grade access and
+`wxproducts.products.draft`. See [the eRegister climate reference](eregister-reference.md#climate-indices).
 
 **Marine Forecast** (`marine-forecast`, title "Marine Forecast"). Daily, issued at
 05:00 Grenada time. On save, FastAPI sets `area` to "Waters of Grenada, Carriacou
@@ -3561,6 +3569,7 @@ Public `PublicObservation.status` gains `historical`, and a month summary's
   /wmo-deliveries` counts unsent hours before it as `sending_off`.
   `PUT .../sending` also takes an optional `expected_send_from`, the first hour the caller read
   (`null` for none). When present and no longer stored, nothing changes (`409`).
+  Omit `expected_send_from` when turning sending off.
 - _Station registry._ `GET /api/v1/eregister/stations` (list; `include_inactive=false`
   hides retired ones), `POST` (add, `201`), `GET /stations/{station_id}` and
   `PATCH /stations/{station_id}` (edit the keys sent; `station_id` is fixed). A
@@ -3611,10 +3620,12 @@ Public `PublicObservation.status` gains `historical`, and a month summary's
 decoded summary to `EREGISTER_OBS_RECIPIENTS` through the notifications outbox,
 the second writes a csv2bufr CSV for wis2box through an ARQ job with retries.
 `GET /api/v1/eregister/observations/{id}/sends` lists the history (`target`
-`email` or `wis2`, `status` `queued`, `sent` or `failed`). Errors: `404` unknown
-observation, `409` no recipients or WIS2 not configured, rejected or superseded
-or non-SYNOP observation, or already sent without `resend`, `422` the stored
-workbook fails validation. Details: `docs/operations/eregister-wmo-conformance.md`.
+`email` or `wis2`, `status` `queued`, `sent` or `failed`). Partial email delivery
+uses `failed` with a count-only `last_error` beginning with "Email reached ".
+Errors: `404` unknown observation, `409` no recipients or WIS2 not configured,
+rejected or superseded or non-SYNOP observation, or already sent without
+`resend`, `422` the stored workbook fails validation.
+Details: `docs/operations/eregister-wmo-conformance.md`.
 
 #### eRegister QC, review and corrections
 

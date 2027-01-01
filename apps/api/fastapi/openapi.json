@@ -32178,7 +32178,7 @@
           "hr-payroll"
         ],
         "summary": "Submit a pay period for approval",
-        "description": "Recomputes, freezes the lines and starts the PAYROLL_RUN approval. The preparer can never approve it.",
+        "description": "Recomputes, checks statutory coverage for priced pay and any warning acknowledgement, freezes the lines and starts the PAYROLL_RUN approval.",
         "operationId": "hrSubmitPayPeriod",
         "security": [
           {
@@ -32197,6 +32197,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayPeriodSubmission",
+                "default": {}
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -32277,7 +32287,7 @@
           "hr-payroll"
         ],
         "summary": "Approve a pay period",
-        "description": "Needs organisation-wide hr.payroll.approve, a session verified with two-step verification, and the approval stage; never someone who submitted the period, added lines to it, has their own pay in it, or changed a pay profile or shift-worker default it relies on. The final approval locks the period.",
+        "description": "Approves the named submission. Needs organisation-wide hr.payroll.approve and two-step verification. Anyone who prepared or has a conflict with the period cannot approve it. The final approval locks the period.",
         "operationId": "hrApprovePayPeriod",
         "security": [
           {
@@ -32386,7 +32396,7 @@
           "hr-payroll"
         ],
         "summary": "Return a pay period to the preparer",
-        "description": "Needs organisation-wide hr.payroll.approve and a reason; never someone who submitted the period, added lines to it, has their own pay in it, or changed a pay profile or shift-worker default it relies on. The period reopens for changes.",
+        "description": "Returns the named submission with a reason. Needs organisation-wide hr.payroll.approve. Anyone who prepared or has a conflict with the period cannot return it. The period reopens for changes.",
         "operationId": "hrReturnPayPeriod",
         "security": [
           {
@@ -71428,6 +71438,124 @@
           },
           "503": {
             "description": "Register unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/eregister/org/season-summary": {
+      "get": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Observed values for a Climate Bulletin",
+        "description": "Staff authoring aid for station 78958 over the three UTC months ending in the review month. Withheld values give their reason and coverage. Requires Climate Bulletin author access and wxproducts.products.draft.",
+        "operationId": "eregisterSeasonSummary",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(19[0-9]{2}|20[0-9]{2}|2100)-(0[1-9]|1[0-2])$",
+              "title": "Month"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Barrels-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClimateSeasonSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Register unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The X-Barrels-Organisation header is missing or blank",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -181302,6 +181430,97 @@
         ],
         "title": "ClimateIndicesYear"
       },
+      "ClimateSeasonMetric": {
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "days_counted": {
+            "type": "integer",
+            "title": "Days Counted"
+          },
+          "days_expected": {
+            "type": "integer",
+            "title": "Days Expected"
+          },
+          "incomplete_months": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Incomplete Months"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "days_counted",
+          "days_expected",
+          "incomplete_months",
+          "reason"
+        ],
+        "title": "ClimateSeasonMetric"
+      },
+      "ClimateSeasonSummary": {
+        "properties": {
+          "period_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Period Start"
+          },
+          "period_end": {
+            "type": "string",
+            "format": "date",
+            "title": "Period End"
+          },
+          "rainfall": {
+            "$ref": "#/components/schemas/ClimateSeasonMetric"
+          },
+          "wet_days": {
+            "$ref": "#/components/schemas/ClimateSeasonMetric"
+          },
+          "tmax": {
+            "$ref": "#/components/schemas/ClimateSeasonMetric"
+          },
+          "tmin": {
+            "$ref": "#/components/schemas/ClimateSeasonMetric"
+          },
+          "provisional": {
+            "type": "boolean",
+            "title": "Provisional"
+          }
+        },
+        "type": "object",
+        "required": [
+          "period_start",
+          "period_end",
+          "rainfall",
+          "wet_days",
+          "tmax",
+          "tmin",
+          "provisional"
+        ],
+        "title": "ClimateSeasonSummary"
+      },
       "ClockConflictBody": {
         "properties": {
           "detail": {
@@ -222434,9 +222653,32 @@
             "type": "boolean",
             "title": "Prepared By Caller"
           },
+          "review_blocked_by_caller": {
+            "type": "boolean",
+            "title": "Review Blocked By Caller",
+            "default": false
+          },
           "overtime_bands_available": {
             "type": "boolean",
             "title": "Overtime Bands Available"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "warning_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning Version"
           }
         },
         "type": "object",
@@ -222593,6 +222835,18 @@
       },
       "PayPeriodReturn": {
         "properties": {
+          "workflow_instance_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workflow Instance Id"
+          },
           "comments": {
             "type": "string",
             "maxLength": 500,
@@ -222608,6 +222862,18 @@
       },
       "PayPeriodReview": {
         "properties": {
+          "workflow_instance_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workflow Instance Id"
+          },
           "comments": {
             "anyOf": [
               {
@@ -222634,6 +222900,24 @@
           "CLOSED"
         ],
         "title": "PayPeriodStatus"
+      },
+      "PayPeriodSubmission": {
+        "properties": {
+          "warning_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning Version"
+          }
+        },
+        "type": "object",
+        "title": "PayPeriodSubmission"
       },
       "PayPeriodsPublic": {
         "properties": {

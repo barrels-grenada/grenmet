@@ -6,6 +6,7 @@
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
 import { payPeriodDetailSchema } from "./payPeriodDetailSchema.js";
+import { payPeriodSubmissionSchema } from "./payPeriodSubmissionSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
@@ -64,6 +65,13 @@ export const hrSubmitPayPeriodErrorSchema = z.union([
   hrSubmitPayPeriodStatus409Schema,
   hrSubmitPayPeriodStatus422Schema,
 ]);
+
+/**
+ * PayPeriodSubmission
+ */
+export const hrSubmitPayPeriodBodySchema = payPeriodSubmissionSchema
+  .optional()
+  .default({});
 
 export const hrSubmitPayPeriodPathSchema = z.object({
   period_id: hrSubmitPayPeriodPathPeriodIdSchema,

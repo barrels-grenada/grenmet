@@ -24,7 +24,7 @@ const GAA = {
   scope: "ALL" as const,
 };
 const MONEY = /XCD/u;
-const SOMEBODY_ELSE = /somebody else must approve it/u;
+const SOMEBODY_ELSE = "Someone else must approve this period.";
 const REMOVE = /^Remove/u;
 const PERIOD_ID = "33333333-3333-4333-8333-333333333333";
 
@@ -156,11 +156,19 @@ describe("pay period (/<orgSlug>/payroll/<periodId>)", () => {
     expect(loadLineChoices).not.toHaveBeenCalled();
   });
 
-  it("tells the preparer that somebody else approves", async () => {
-    period("IN_REVIEW", [], { prepared_by_caller: true });
-    render(await PayPeriodPage(params("gaa")));
-    expect(screen.getByText(SOMEBODY_ELSE)).toBeInTheDocument();
-  });
+  it.each([true, false])(
+    "explains who approves when the caller worked on the period (submitted it: %s)",
+    async (submitted) => {
+      period("IN_REVIEW", [], {
+        prepared_by_caller: submitted,
+        review_blocked_by_caller: true,
+      });
+      render(await PayPeriodPage(params("gaa")));
+      expect(screen.getByText(SOMEBODY_ELSE)).toBeInTheDocument();
+      expect(screen.getByText("12.50 hours")).toBeInTheDocument();
+      expect(screen.queryByRole("form")).toBeNull();
+    }
+  );
 
   it("removes only lines entered by hand, and only while the period is open", async () => {
     vi.mocked(loadPayLines).mockResolvedValue({

@@ -107,10 +107,12 @@ export function ProductFieldControl({
   field: f,
   kind,
   onChange,
+  note,
   value,
 }: {
   /** The blocking message from the last failed attempt, shown inline. */
   error?: string;
+  note?: string;
   field: ProductField;
   kind: ProductKind;
   onChange: (value: string) => void;
@@ -119,7 +121,9 @@ export function ProductFieldControl({
   const inputId = `${kind}-${f.key}`;
   const errorId = `${inputId}-error`;
   const invalid = error ? true : undefined;
-  const describedBy = error ? errorId : undefined;
+  const noteId = `${inputId}-note`;
+  const describedBy =
+    [error && errorId, note && noteId].filter(Boolean).join(" ") || undefined;
   const errorText = error ? (
     <p className="text-destructive text-xs leading-4" id={errorId}>
       {error}
@@ -284,6 +288,15 @@ export function ProductFieldControl({
           ) : null}
         </InputGroup>
         {errorText}
+        {note ? (
+          <p
+            aria-live="polite"
+            className="text-muted-foreground text-xs leading-4"
+            id={noteId}
+          >
+            {note}
+          </p>
+        ) : null}
         {FIELD_HELP[f.key] ? (
           <p className="text-muted-foreground max-w-sm text-xs leading-4">
             {FIELD_HELP[f.key]}

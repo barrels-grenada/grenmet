@@ -10,6 +10,10 @@ import * as z from "zod";
  */
 export const payPeriodReturnSchema = z.object({
   /**
+   * Workflow Instance Id
+   */
+  workflow_instance_id: z.union([z.uuid(), z.null().nullable()]).optional(),
+  /**
    * Comments
    */
   comments: z.string().min(3).max(500),

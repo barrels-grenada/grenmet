@@ -3,6 +3,7 @@
 Synthetic people and amounts only (XCD cents).
 """
 
+import asyncio
 import uuid
 from datetime import date
 from decimal import Decimal
@@ -18,9 +19,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.config import auth_settings
 from src.auth.models import RoleAssignmentScope, User
 from src.database import async_session_factory
-from src.hr.models import Organisation
-from src.hr.payroll import statutory
-from src.hr.payroll.models import TaxBand, TaxTable
+from src.hr.models import EmploymentRecord, Organisation
+from src.hr.payroll import access, statutory
+from src.hr.payroll.models import (
+    EmployeeDeduction,
+    SocialInsuranceScheme,
+    TaxBand,
+    TaxTable,
+)
+from src.utils.datetime import utc_now
 from tests.factories import assign_role, make_role_with_permission, make_user
 from tests.hr.payroll_setup import (
     API,
@@ -110,6 +117,12 @@ async def _fortnight_with_pay(
     ops, _, accounts = await departments(db)
     await approval_setup(db, accounts.id)
     employee = await employee_in(db, ops)
+    employment = await db.scalar(
+        select(EmploymentRecord).where(EmploymentRecord.user_id == employee.id)
+    )
+    assert employment is not None
+    employment.start_date = FORTNIGHT
+    await db.commit()
     preparer = await make_user(db, superuser=True)
     headers = await headers_for(db, preparer, mfa=True)
     calendar = await client.post(
@@ -214,6 +227,14 @@ async def test_fortnightly_deductions_net_and_provisional_figures(
     assert summary["label"] == "Provisional figures"
     assert summary["blocking_tables"] == ["NIS", "PAYE"]  # PAYE is provisional too
 
+    # An imported enrolment may have dates but still lack a signed reference.
+    unsigned = await db_async.scalar(
+        select(EmployeeDeduction).where(EmployeeDeduction.user_id == employee.id)
+    )
+    assert unsigned is not None
+    unsigned.authorised_at = unsigned.employee_confirmed_at = utc_now()
+    await db_async.commit()
+
     # The signed form is recorded, but nothing is taken until the employee confirms.
     created = await async_client.post(
         f"{API}/employee-deductions",
@@ -240,7 +261,10 @@ async def test_fortnightly_deductions_net_and_provisional_figures(
         f"{API}/me/deductions/{created.json()['id']}/confirmation", headers=own
     )
     assert confirmed.status_code == 200, confirmed.text
-    await async_client.post(f"{API}/periods/{period_id}/computation", headers=headers)
+    computed = await async_client.post(
+        f"{API}/periods/{period_id}/computation", headers=headers
+    )
+    assert computed.status_code == 200, computed.text
     pension = next(
         d
         for d in (await _summary(async_client, headers, period_id))["employees"][0][
@@ -279,7 +303,11 @@ async def test_fortnightly_deductions_net_and_provisional_figures(
         db_async, await make_user(db_async, superuser=True), mfa=True
     )
     approved = await async_client.post(
-        f"{API}/periods/{period_id}/approval", headers=approver, json={}
+        f"{API}/periods/{period_id}/approval",
+        headers=approver,
+        json={
+            "workflow_instance_id": submitted.json()["period"]["workflow_instance_id"]
+        },
     )
     assert approved.status_code == 200, approved.text
     for who in (headers, approver, confirmer):  # preparer, approver, confirmer
@@ -596,7 +624,11 @@ async def _approved_period(
     assert submitted.status_code == 200, submitted.text
     approver = await headers_for(db, await make_user(db, superuser=True), mfa=True)
     approved = await client.post(
-        f"{API}/periods/{period_id}/approval", headers=approver, json={}
+        f"{API}/periods/{period_id}/approval",
+        headers=approver,
+        json={
+            "workflow_instance_id": submitted.json()["period"]["workflow_instance_id"]
+        },
     )
     assert approved.status_code == 200, approved.text
     tables = (
@@ -653,6 +685,21 @@ async def test_confirming_after_approval_needs_the_audited_refresh(
         f"{API}/periods/{period_id}/issue-approval", headers=confirmer
     )
     assert by_confirmer.status_code == 403
+    withdrawn = await async_client.put(
+        f"{API}/statutory-tables/social-insurance/{nis_id}/state",
+        headers=confirmer,
+        json={"rule_state": "PROVISIONAL", "note": "Review the insurance table again"},
+    )
+    assert withdrawn.status_code == 200, withdrawn.text
+    refused = await async_client.post(
+        f"{API}/periods/{period_id}/issue-approval", headers=issuer
+    )
+    assert refused.status_code == 409, refused.text
+    assert "provisional" in refused.text.lower()
+    assert (await _summary(async_client, headers, period_id))[
+        "provisional_figures"
+    ] is True
+    await _confirm(async_client, confirmer, "social-insurance", nis_id)
     done = await async_client.post(
         f"{API}/periods/{period_id}/issue-approval", headers=issuer
     )
@@ -661,6 +708,82 @@ async def test_confirming_after_approval_needs_the_audited_refresh(
         f"{API}/periods/{period_id}/table-state-refresh", headers=issuer
     )
     assert after.status_code == 409  # never once issued
+
+
+@pytest.mark.usefixtures("totp_keys")
+async def test_money_period_needs_both_tables_before_submission(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    headers, period, _, _, nis_id = await _fortnight_with_pay(async_client, db_async)
+    scheme = await db_async.get(SocialInsuranceScheme, uuid.UUID(nis_id))
+    assert scheme is not None
+    scheme.effective_to = date(2026, 9, 12)
+    await db_async.commit()
+    response = await async_client.post(
+        f"{API}/periods/{period}/submission", headers=headers
+    )
+    assert response.status_code == 409, response.text
+    assert "Income tax and social insurance" in response.text
+    detail = await async_client.get(f"{API}/periods/{period}", headers=headers)
+    assert detail.json()["period"]["status"] == "OPEN"
+
+
+@pytest.mark.usefixtures("totp_keys")
+async def test_tax_and_insurance_can_share_a_code(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    headers, period, _, _, nis_id = await _fortnight_with_pay(async_client, db_async)
+    scheme = await db_async.get(SocialInsuranceScheme, uuid.UUID(nis_id))
+    assert scheme is not None
+    tax = await db_async.scalar(
+        select(TaxTable).where(TaxTable.organisation_id == "gaa")
+    )
+    assert tax is not None
+    tax.code = scheme.code
+    await db_async.commit()
+    for _ in range(2):
+        computed = await async_client.post(
+            f"{API}/periods/{period}/computation", headers=headers
+        )
+        assert computed.status_code == 200, computed.text
+        employee = (await _summary(async_client, headers, period))["employees"][0]
+        assert {row["code"] for row in employee["deductions"]} == {scheme.code}
+        assert {
+            row["category"]: row["employee_minor"] for row in employee["deductions"]
+        } == {"INCOME_TAX": 11_815, "SOCIAL_INSURANCE": 15_000}
+
+
+@pytest.mark.usefixtures("totp_keys")
+async def test_enrolments_use_one_date_range_per_employee_and_deduction(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    headers, _, pension, employee, _ = await _fortnight_with_pay(async_client, db_async)
+    body = {
+        "organisation_id": "gaa",
+        "user_id": str(employee.id),
+        "deduction_type_id": pension,
+        "effective_from": "2026-10-01",
+    }
+    ignored = await async_client.post(
+        f"{API}/employee-deductions",
+        headers=headers,
+        json={**body, "employee_amount_minor": 50},
+    )
+    assert ignored.status_code == 400, ignored.text
+    assert "fixed deduction" in ignored.text
+    async with async_session_factory() as other:
+        await access.lock_organisation(other, "gaa")
+        waiting = asyncio.create_task(
+            async_client.post(f"{API}/employee-deductions", headers=headers, json=body)
+        )
+        try:
+            completed, _ = await asyncio.wait({waiting}, timeout=0.5)
+            assert not completed
+        finally:
+            await other.rollback()
+            overlapping = await waiting
+    assert overlapping.status_code == 409, overlapping.text
+    assert "already has this deduction" in overlapping.text
 
 
 @pytest.mark.usefixtures("totp_keys")

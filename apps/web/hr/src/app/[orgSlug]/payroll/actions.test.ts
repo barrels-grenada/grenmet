@@ -50,6 +50,8 @@ const PERIOD = "33333333-3333-4333-8333-333333333333";
 const LINE = "44444444-4444-4444-8444-444444444444";
 const PERSON = "55555555-5555-4555-8555-555555555555";
 const ITEM = "66666666-6666-4666-8666-666666666666";
+const REVIEW = "77777777-7777-4777-8777-777777777777";
+const WARNINGS = "a".repeat(64);
 const SENT = "2027-01-02T10:00:00Z";
 
 const asked = vi.fn();
@@ -115,6 +117,7 @@ function fields(values: Record<string, string>) {
     page_account: "me",
     period_id: PERIOD,
     sent_at: "",
+    workflow_instance_id: REVIEW,
     ...values,
   })) {
     data.set(key, value);
@@ -174,6 +177,40 @@ describe("a change of a pay period", () => {
     );
     expect(state.message).toContain("has changed since you opened the page");
     expect(asked).not.toHaveBeenCalled();
+  });
+
+  it("sends the version on the approval form", async () => {
+    await changePayPeriodAction(
+      SETUP_FORM_IDLE,
+      fields({ change: "approve", sure: "on" })
+    );
+    expect(asked).toHaveBeenCalledWith("POST", `/periods/${PERIOD}/approval`, {
+      workflow_instance_id: REVIEW,
+    });
+  });
+
+  it("sends the warning version only after the preparer ticks the form", async () => {
+    const submit = (values: Record<string, string>) =>
+      changePayPeriodAction(
+        SETUP_FORM_IDLE,
+        fields({ change: "submit", warning_version: WARNINGS, ...values })
+      );
+    await submit({});
+    expect(asked).toHaveBeenLastCalledWith(
+      "POST",
+      `/periods/${PERIOD}/submission`,
+      {
+        warning_version: null,
+      }
+    );
+    await submit({ warnings_checked: "on" });
+    expect(asked).toHaveBeenLastCalledWith(
+      "POST",
+      `/periods/${PERIOD}/submission`,
+      {
+        warning_version: WARNINGS,
+      }
+    );
   });
 
   it("refuses an unknown change, person, organisation and period", async () => {
@@ -245,6 +282,7 @@ it("returns a period only with a reason", async () => {
   );
   expect(asked).toHaveBeenCalledWith("POST", `/periods/${PERIOD}/return`, {
     comments: "Two days miss",
+    workflow_instance_id: REVIEW,
   });
 });
 

@@ -143,14 +143,17 @@ def period_fraction(
     calendars: 12/26 of a month for a full fortnight, prorated by the days of
     the fortnight the basic covers.
     """
-    if frequency != "FORTNIGHTLY":
-        return month_fraction(basic, start, end)
     lo = max(start, basic.effective_from)
     hi = min(end, basic.effective_to or end)
     if hi < lo:
         return Decimal(0)
-    days = Decimal((hi - lo + timedelta(days=1)).days)
-    return days / Decimal(14) * MONTHS_PER_YEAR / FORTNIGHTS_PER_YEAR
+    return salary_fraction((hi - lo).days + 1, start, frequency)
+
+
+def salary_fraction(days: int, start: date, frequency: str) -> Decimal:
+    if frequency == "FORTNIGHTLY":
+        return Decimal(days) / Decimal(14) * MONTHS_PER_YEAR / FORTNIGHTS_PER_YEAR
+    return Decimal(days) / Decimal(calendar.monthrange(start.year, start.month)[1])
 
 
 def basic_salary_minor(basic: BasicPayFacts, fraction: Decimal) -> int:

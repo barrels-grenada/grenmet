@@ -4,6 +4,7 @@
  */
 
 export type PayPeriodReturn = {
+  workflow_instance_id?: string | null;
   /**
    * @minLength 3
    * @maxLength 500

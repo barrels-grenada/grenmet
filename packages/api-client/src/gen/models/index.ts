@@ -645,6 +645,8 @@ export { climateIndicesPropertiesIncompleteItemsEnum } from "./ClimateIndicesPro
 export type { ClimateIndicesRecordYear } from "./ClimateIndicesRecordYear.js";
 export type { ClimateIndicesResponse } from "./ClimateIndicesResponse.js";
 export type { ClimateIndicesYear } from "./ClimateIndicesYear.js";
+export type { ClimateSeasonMetric } from "./ClimateSeasonMetric.js";
+export type { ClimateSeasonSummary } from "./ClimateSeasonSummary.js";
 export type { ClockConflictBody } from "./ClockConflictBody.js";
 export type { ClockConflictBodyPropertiesCodeEnum } from "./ClockConflictBodyPropertiesCodeEnum.js";
 export { clockConflictBodyPropertiesCodeEnum } from "./ClockConflictBodyPropertiesCodeEnum.js";
@@ -1716,6 +1718,7 @@ export type { PayPeriodReturn } from "./PayPeriodReturn.js";
 export type { PayPeriodReview } from "./PayPeriodReview.js";
 export type { PayPeriodStatus } from "./PayPeriodStatus.js";
 export { payPeriodStatus } from "./PayPeriodStatus.js";
+export type { PayPeriodSubmission } from "./PayPeriodSubmission.js";
 export type { PayPeriodsPublic } from "./PayPeriodsPublic.js";
 export type { PayRunKind } from "./PayRunKind.js";
 export { payRunKind } from "./PayRunKind.js";

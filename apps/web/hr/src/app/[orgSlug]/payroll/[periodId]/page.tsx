@@ -90,6 +90,7 @@ export default async function PayPeriodPage({
     orgSlug: organisation.slug,
     periodId,
     sentAt: detail.period.submitted_at ?? "",
+    workflowInstanceId: detail.period.workflow_instance_id ?? "",
   };
 
   return (

@@ -48,6 +48,7 @@ import { LatestReports, latestEntry } from "./eregister-reports";
 import {
   describeSends,
   failedReason,
+  partialEmail,
   useObservationSends,
 } from "./eregister-send";
 import type { SendingResult, SendingState } from "./eregister-sending-switch";
@@ -359,10 +360,10 @@ export function holdsReadings(values: Record<string, string>): boolean {
   );
 }
 
-/** A form of its own for each account: nothing typed by one passes to the next. */
+/** Each account and station gets its own form and sending state. */
 export function ERegister(props: { keepsTyped: boolean }) {
   const { id } = useSessionUser();
-  return <Register key={id} {...props} />;
+  return <Register key={JSON.stringify([id, STATION.number])} {...props} />;
 }
 
 function Register({ keepsTyped }: { keepsTyped: boolean }) {
@@ -476,6 +477,8 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   // The station's fixed pressure amounts (78958: owner confirmed, seeded).
   const [stationSettings, setStationSettings] =
     useState<StationSettings | null>(null);
+  const sendingStation = STATION.number;
+  const sendingRequest = useRef(0);
   const [sending, setSendingState] = useState<SendingState>("loading");
   const [sendFrom, setSendFrom] = useState<string | null>();
   const shownKey = JSON.stringify([formKey, stationSettings]);
@@ -522,23 +525,23 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   }, []);
 
   useEffect(() => {
-    let active = true;
+    const request = ++sendingRequest.current;
     eregisterGetStationSettings({
-      path: { station_id: STATION.number },
+      path: { station_id: sendingStation },
       throwOnError: false,
     })
       .then((result) => {
-        if (!active) return;
+        if (request !== sendingRequest.current) return;
         // A failed read is "unknown": the page must never say "on" for it.
         setSendingState(toSendingState(result.data?.sends_enabled));
         setSendFrom(result.data?.send_from);
         if (result.data) setStationSettings(toSettings(result.data));
       })
       .catch(() => {
-        if (active) setSendingState("unknown");
+        if (request === sendingRequest.current) setSendingState("unknown");
       });
     return () => {
-      active = false;
+      sendingRequest.current += 1;
     };
   }, []);
 
@@ -587,25 +590,30 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   }
 
   async function readSendingAgain() {
+    const request = ++sendingRequest.current;
     setSendingState("loading");
     try {
       const result = await eregisterGetStationSettings({
-        path: { station_id: STATION.number },
+        path: { station_id: sendingStation },
         throwOnError: false,
       });
+      if (request !== sendingRequest.current) return;
       setSendingState(toSendingState(result.data?.sends_enabled));
       setSendFrom(result.data?.send_from);
     } catch {
-      setSendingState("unknown");
+      if (request === sendingRequest.current) setSendingState("unknown");
     }
   }
 
-  async function readFirstHour() {
+  async function readFirstHour(isCurrent: () => boolean) {
+    const request = ++sendingRequest.current;
     const result = await eregisterGetStationSettings({
-      path: { station_id: STATION.number },
+      path: { station_id: sendingStation },
       throwOnError: false,
     });
-    if (!result.data) return null;
+    if (!result.data || request !== sendingRequest.current || !isCurrent()) {
+      return null;
+    }
     setSendingState(toSendingState(result.data.sends_enabled));
     setSendFrom(result.data.send_from);
     return { sendFrom: result.data.send_from ?? null };
@@ -616,17 +624,17 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     firstHour?: string,
     readHour?: string | null
   ): Promise<SendingResult> {
+    const request = ++sendingRequest.current;
     try {
       const result = await eregisterPutStationSending({
         client,
-        body: {
-          enabled,
-          expected_send_from: readHour,
-          send_from: firstHour,
-        },
-        path: { station_id: STATION.number },
+        body: enabled
+          ? { enabled, expected_send_from: readHour, send_from: firstHour }
+          : { enabled },
+        path: { station_id: sendingStation },
         throwOnError: false,
       });
+      if (request !== sendingRequest.current) return "error";
       if (result.data) {
         setSendingState(toSendingState(result.data.sends_enabled));
         setSendFrom(result.data.send_from);
@@ -641,7 +649,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
       // Offline or cut off: handled like any other failure below.
     }
     // The switch can have changed although the answer failed or never came.
-    await readSendingAgain();
+    if (request === sendingRequest.current) await readSendingAgain();
     return "error";
   }
 
@@ -1253,7 +1261,10 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     setApprovalStatus("approved");
     const failure = history ? failedReason(history) : null;
     if (failure) {
-      setApprovalMessage(`Approved, but a send was not queued: ${failure}`);
+      const partial = history && partialEmail(history);
+      setApprovalMessage(
+        `Approved, but a send was not queued: ${failure}${partial ? `. ${partial}.` : ""}`
+      );
     } else if (history && history.length > 0) {
       setApprovalMessage(`Approved. ${describeSends(history)}.`);
     } else {
@@ -1850,7 +1861,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
           onSet={setSending}
           sendFrom={sendFrom}
           sending={sending}
-          station={STATION.number}
+          station={sendingStation}
         />
       ) : null}
 

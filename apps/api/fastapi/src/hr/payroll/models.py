@@ -14,7 +14,7 @@ from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy import ForeignKey, Numeric, String
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from src.orm import Base
@@ -339,6 +339,7 @@ class PayLine(Base):
     source_revision: Mapped[int | None]
     source_key: Mapped[str] = mapped_column(String(200))
     work_date: Mapped[date | None]
+    salary_days: Mapped[list[date] | None] = mapped_column(ARRAY(sa.Date))
     reason: Mapped[str | None] = mapped_column(String(500))
     # The locked period a REVERSAL or REPLACEMENT corrects.
     adjusts_period_id: Mapped[uuid.UUID | None] = mapped_column(
@@ -666,6 +667,8 @@ class PayDeductionLine(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("user.id"), index=True)
     category: Mapped[str] = mapped_column(String(24))
     code: Mapped[str] = mapped_column(String(40))
+    # When categories share a table code, the stored key stays unique.
+    display_code: Mapped[str | None] = mapped_column(String(40))
     name: Mapped[str] = mapped_column(String(120))
     base_minor: Mapped[int] = mapped_column(sa.BigInteger)
     employee_minor: Mapped[int] = mapped_column(sa.BigInteger)
@@ -673,6 +676,10 @@ class PayDeductionLine(Base):
     source_id: Mapped[uuid.UUID]
     source_rule_state: Mapped[str] = mapped_column(String(16))
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+    @property
+    def deduction_code(self) -> str:
+        return self.display_code or self.code
 
 
 # ── Slice 4: payslips and export settings ──────────────────────────────────────

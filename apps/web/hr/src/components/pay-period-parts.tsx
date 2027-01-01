@@ -146,7 +146,9 @@ export function PeriodActions({
   period: PeriodRef;
 }) {
   const allowed = new Set(detail.allowed_actions);
-  const own = detail.prepared_by_caller && detail.period.status === "IN_REVIEW";
+  const needsReviewer =
+    (detail.review_blocked_by_caller || detail.prepared_by_caller) &&
+    detail.period.status === "IN_REVIEW";
   const any = [
     "compute",
     "submit",
@@ -155,16 +157,14 @@ export function PeriodActions({
     "export",
     "close",
   ].some((action) => allowed.has(action));
-  if (!(any || own)) {
+  if (!(any || needsReviewer)) {
     return null;
   }
   return (
     <PayrollSection id="next-heading" title="Next step">
       <div className="space-y-6">
-        {own ? (
-          <p className="text-sm">
-            You prepared this period, so somebody else must approve it.
-          </p>
+        {needsReviewer ? (
+          <p className="text-sm">Someone else must approve this period.</p>
         ) : null}
         {allowed.has("compute") ? (
           <PeriodChangeForm
@@ -178,14 +178,24 @@ export function PeriodActions({
           </PeriodChangeForm>
         ) : null}
         {allowed.has("submit") ? (
-          <PeriodChangeForm
-            change="submit"
-            label="Send for approval"
-            period={period}
-          >
-            The hours are worked out once more and then held. You cannot approve
-            a period that you sent.
-          </PeriodChangeForm>
+          <div className="space-y-2">
+            {detail.warnings?.length ? (
+              <ul aria-label="Pay warnings" className="list-disc pl-5 text-sm">
+                {detail.warnings.map((warning) => (
+                  <li key={warning}>{warning}</li>
+                ))}
+              </ul>
+            ) : null}
+            <PeriodChangeForm
+              change="submit"
+              label="Send for approval"
+              period={period}
+              warningVersion={detail.warning_version}
+            >
+              The hours are worked out once more and then held. You cannot
+              approve a period that you worked on.
+            </PeriodChangeForm>
+          </div>
         ) : null}
         {allowed.has("approve") ? (
           <PeriodChangeForm

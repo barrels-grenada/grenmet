@@ -97,6 +97,18 @@ async def test_hourly_worker_gross_from_rates(
     employee = await employee_in(db_async, ops)
     admin_user = await make_user(db_async, superuser=True)
     admin = await headers_for(db_async, admin_user, mfa=True)
+    calendar = await async_client.post(
+        f"{API}/calendars",
+        headers=admin,
+        json={
+            "organisation_id": "gaa",
+            "name": "Fortnightly",
+            "approval_department_id": accounts.id,
+            "anchor_date": SEPTEMBER.isoformat(),
+            "frequency": "FORTNIGHTLY",
+        },
+    )
+    assert calendar.status_code == 201, calendar.text
     # EC$20.25 an hour; a 12-hour weekday shift by a shift worker.
     created = await _basic(
         async_client, admin, employee.id, basis="HOURLY", amount_minor=2025
@@ -381,9 +393,18 @@ async def test_saved_calendar_override_reason_is_read_back_on_the_profile(
     admin = await headers_for(
         db_async, await make_user(db_async, superuser=True), mfa=True
     )
-    calendar_id, _ = await calendar_and_period(
-        async_client, admin, accounts.id, SEPTEMBER
-    )  # monthly
+    monthly = await async_client.post(
+        f"{API}/calendars",
+        headers=admin,
+        json={
+            "organisation_id": "gaa",
+            "name": "Monthly",
+            "approval_department_id": accounts.id,
+            "frequency": "MONTHLY",
+        },
+    )
+    assert monthly.status_code == 201, monthly.text
+    calendar_id = monthly.json()["id"]
     basic = await _basic(
         async_client, admin, employee.id, basis="HOURLY", amount_minor=2000
     )
@@ -422,6 +443,32 @@ async def test_saved_calendar_override_reason_is_read_back_on_the_profile(
     row = next(r for r in listed.json()["data"] if r["user_id"] == str(employee.id))
     assert row["calendar_override_reason"] == "Agreed in writing"
 
+    refused = await async_client.put(
+        f"{API}/profiles/{employee.id}",
+        headers=admin,
+        json={"organisation_id": "gaa", "calendar_id": None},
+    )
+    assert refused.status_code == 409, refused.text
+    assert "fortnightly" in refused.text
+    listed = await async_client.get(
+        f"{API}/profiles?organisation_id=gaa", headers=admin
+    )
+    row = next(r for r in listed.json()["data"] if r["user_id"] == str(employee.id))
+    assert row["calendar_override_reason"] == "Agreed in writing"
+
+    fortnightly = await async_client.post(
+        f"{API}/calendars",
+        headers=admin,
+        json={
+            "organisation_id": "gaa",
+            "name": "Fortnightly",
+            "approval_department_id": accounts.id,
+            "frequency": "FORTNIGHTLY",
+            "anchor_date": SEPTEMBER.isoformat(),
+            "is_default": True,
+        },
+    )
+    assert fortnightly.status_code == 201, fortnightly.text
     cleared = await async_client.put(
         f"{API}/profiles/{employee.id}",
         headers=admin,
@@ -509,8 +556,7 @@ async def test_override_reason_is_withheld_from_readers_without_amounts(
     assert limited_row["calendar_override_reason"] is None
     assert limited_row["calendar_id"] == calendar_id
 
-    # A preparer without amounts re-saves the profile without a reason: the
-    # stored reason is kept, and their response does not show it.
+    # A preparer without amounts switches to inheriting the same calendar.
     preparer = await payroll_user(db_async, "hr.payroll.prepare", department_id=ops.id)
     resaved = await async_client.put(
         f"{API}/profiles/{employee.id}",
@@ -518,6 +564,7 @@ async def test_override_reason_is_withheld_from_readers_without_amounts(
         json={"organisation_id": "gaa", "calendar_id": None},
     )
     assert resaved.status_code == 200, resaved.text
+    assert resaved.json()["calendar_id"] is None
     assert resaved.json()["calendar_override_reason"] is None
     after = await async_client.get(f"{API}/profiles?organisation_id=gaa", headers=admin)
     assert row_for(after.json())["calendar_override_reason"] == "Agreed in writing"

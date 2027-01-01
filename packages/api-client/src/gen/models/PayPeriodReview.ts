@@ -4,5 +4,6 @@
  */
 
 export type PayPeriodReview = {
+  workflow_instance_id?: string | null;
   comments?: string | null;
 };

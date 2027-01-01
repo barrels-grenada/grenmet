@@ -56,11 +56,8 @@ export const CONTINUE = /^continue$/iu;
 export const SIGN_IN_PREFIX = /^sign in/iu;
 export const SIGN_IN_OR_CREATE = /^sign in or create an account/iu;
 export const HR_SIGN_IN = /^sign in or create an account for barrels hr$/iu;
-export const SIGNED_OUT_OF_APP = /^you signed out of /iu;
-export const SIGN_OUT_THIS_DEVICE = /^sign out of barrels on this phone$/iu;
-export const SIGNED_OUT_THIS_PHONE =
-  /^you.re signed out of barrels on this phone$/iu;
-export const ACCOUNT_MENU = /your account menu$/iu;
+export const NOBODY_SIGNED_IN = /^you.re signed out$/iu;
+export const ACCOUNT_MENU = /^account menu for /iu;
 export const SIGN_OUT_ITEM = /^sign out$/iu;
 
 // The error page a failing page shows: the account, admin and gmsdash route
@@ -90,6 +87,10 @@ export const NOT_FOUND = /page not found/iu;
 
 // GMS Pro (apps/web/gmsdash).
 export const DASHBOARD_HEADING = /^gms pro$/iu;
+/** The home of a member whose organisation has GMS Pro. */
+export const PRO_HEADING = /^overview$/iu;
+export const PRO_WARNINGS_FAILED = /warnings could not be loaded/iu;
+export const PRO_ORGANISATIONS = /^your organisations$/iu;
 export const WARNINGS_HEADING = /^warnings$/iu;
 export const WARNINGS_UNAVAILABLE = /warnings unavailable/iu;
 export const RAW_GUIDANCE_NOTE = /raw model guidance/iu;
@@ -128,7 +129,7 @@ export const CANCELLED_MESSAGE = "Cancelled. A CAP Cancel message";
 // Headings of the other sites (tests/staging/sites.ts).
 export const DOCS_HOME = /barrels documentation/iu;
 export const DOCS_SEARCH = /search the documentation/iu;
-export const CMS_SIGN_IN = /sign in with your barrels account/iu;
+export const SIGN_IN_NOT_FINISHED = /^sign-in did not finish$/iu;
 export const MBIA_HOME = /flying out or flying in/iu;
 export const MBIA_CONTACT = /contact us/iu;
 export const SIGNAL_HOME = /daily signal|the latest from signal/iu;
@@ -151,12 +152,13 @@ const AUTH_SIGNED_OUT = "apps/web/auth/src/app/signed-out/page.tsx";
 const AUTH_SIGN_IN_FORM = "apps/web/auth/src/components/SignInForm.tsx";
 const AUTH_EMAIL_FORM = "apps/web/auth/src/components/EmailCodeForm.tsx";
 const AUTH_OPTIONS = "apps/web/auth/src/components/sign-in-options.tsx";
-const AVATAR_MENU = "apps/web/account/src/components/avatar-menu.tsx";
+const AVATAR_MENU = "packages/ui/src/components/account-menu.tsx";
 const ACCOUNT_PROFILE = "apps/web/account/src/app/profile/page.tsx";
 const ACCOUNT_SECURITY = "apps/web/account/src/app/security/page.tsx";
 const SKY_HERO = "apps/web/gms/src/components/home/sky-hero.tsx";
 const GMSDASH_HOME = "apps/web/gmsdash/src/app/(site)/page.tsx";
 const BASIC_HOME = "apps/web/gmsdash/src/components/basic-home.tsx";
+const PRO_WARNINGS = "apps/web/gmsdash/src/components/warnings-panel.tsx";
 const ADMIN_HOME = "apps/web/admin/src/app/(console)";
 const CAP_DESK = "apps/web/cap/src/app/desk/page.tsx";
 const CAP_ACTIONS = "apps/web/cap/src/components/desk/alert-actions.tsx";
@@ -253,31 +255,19 @@ export const APP_WORDS: AppWord[] = [
     shown: ["Sign in or create an account for Barrels HR"],
   },
   {
-    name: "SIGNED_OUT_OF_APP",
-    pattern: SIGNED_OUT_OF_APP,
-    sources: [at(AUTH_SIGNED_OUT, `\`You signed out of ${hole("label")}\``)],
-  },
-  {
-    name: "SIGN_OUT_THIS_DEVICE",
-    pattern: SIGN_OUT_THIS_DEVICE,
-    sources: [
-      at(AUTH_SIGNED_OUT, 'type="submit"> Sign out of Barrels on this phone <'),
-    ],
-  },
-  {
-    name: "SIGNED_OUT_THIS_PHONE",
-    pattern: SIGNED_OUT_THIS_PHONE,
+    name: "NOBODY_SIGNED_IN",
+    pattern: NOBODY_SIGNED_IN,
     sources: [
       at(
         AUTH_SIGNED_OUT,
-        'title="You\'re signed out of Barrels on this phone"'
+        `title={known ? \`You signed out of ${hole("left")}\` : "You're signed out"`
       ),
     ],
   },
   {
     name: "ACCOUNT_MENU",
     pattern: ACCOUNT_MENU,
-    sources: [at(AVATAR_MENU, `\`${hole("initials")}, your account menu\``)],
+    sources: [at(AVATAR_MENU, `\`Account menu for ${hole("spoken")}\``)],
   },
   {
     name: "SIGN_OUT_ITEM",
@@ -391,6 +381,21 @@ export const APP_WORDS: AppWord[] = [
     name: "DASHBOARD_HEADING",
     pattern: DASHBOARD_HEADING,
     sources: [at(GMSDASH_HOME, ">GMS Pro<"), at(BASIC_HOME, 'title="GMS Pro"')],
+  },
+  {
+    name: "PRO_HEADING",
+    pattern: PRO_HEADING,
+    sources: [at(GMSDASH_HOME, 'title="Overview"')],
+  },
+  {
+    name: "PRO_WARNINGS_FAILED",
+    pattern: PRO_WARNINGS_FAILED,
+    sources: [at(PRO_WARNINGS, "Warnings could not be loaded")],
+  },
+  {
+    name: "PRO_ORGANISATIONS",
+    pattern: PRO_ORGANISATIONS,
+    sources: [at(GMSDASH_HOME, ">Your organisations<")],
   },
   {
     name: "WARNINGS_HEADING",
@@ -559,12 +564,12 @@ export const APP_WORDS: AppWord[] = [
     ],
   },
   {
-    name: "CMS_SIGN_IN",
-    pattern: CMS_SIGN_IN,
+    name: "SIGN_IN_NOT_FINISHED",
+    pattern: SIGN_IN_NOT_FINISHED,
     sources: [
       at(
-        "apps/web/cms/src/app/(auth)/signin/page.tsx",
-        "<h1>Sign in with your Barrels account</h1>"
+        "packages/ui/src/components/sign-in-not-finished.tsx",
+        'text-balance"> Sign-in did not finish <'
       ),
     ],
   },

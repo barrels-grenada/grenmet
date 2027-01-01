@@ -37,6 +37,16 @@ class LastSuperuserError(AppException):
         )
 
 
+class SignalCmsOffError(AppException):
+    """409: nobody is given Signal's CMS grant before its content is open."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "cms_signal_off: Grenada Signal's content is not open yet.",
+            status.HTTP_409_CONFLICT,
+        )
+
+
 class AccountLockedError(AppException):
     def __init__(self) -> None:
         super().__init__(

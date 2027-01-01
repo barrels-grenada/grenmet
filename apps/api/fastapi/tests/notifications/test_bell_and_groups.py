@@ -247,6 +247,21 @@ async def test_grouped_dedupe_key_counts_each_item_once(db_async: AsyncSession) 
     assert occurrences == 2
 
 
+async def test_grouped_occurrences_with_long_keys_are_counted_once(
+    db_async: AsyncSession,
+) -> None:
+    user = await make_user(db_async)
+    item = "i" * 300
+    assert await _send(db_async, user, GROUPED, dedupe_key=item) == 1
+    assert await _send(db_async, user, GROUPED, dedupe_key=f"{item}:other") == 1
+    assert await _send(db_async, user, GROUPED, dedupe_key=item) == 0
+
+    key = f"{item}:{user.id}"
+    assert await notification_service.counted_keys(
+        db_async, [key, f"{item}:unseen:{user.id}"]
+    ) == {key}
+
+
 async def test_bell_off_recipient_gets_an_email_for_every_grouped_occurrence(
     db_async: AsyncSession,
 ) -> None:

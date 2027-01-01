@@ -177,6 +177,29 @@ describe("ItemRateForm saving", () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
+  it("asks for a new code beside the form, and keeps what was typed", async () => {
+    server.use(
+      http.post(RATES, () =>
+        HttpResponse.json(
+          { code: "step_up_required", detail: "Enter a current code" },
+          { status: 403 }
+        )
+      )
+    );
+    show();
+    chooseItemAndDate();
+    type("Multiple (for example 1.5)", "2");
+    save();
+    const code = await screen.findByLabelText("Authenticator code");
+    // Leaving for a passkey would drop what was typed.
+    expect(screen.queryByText("Use your passkey")).toBeNull();
+    expect(code.closest("form")?.parentElement?.closest("form")).toBeNull();
+    expect(screen.getByLabelText("Multiple (for example 1.5)")).toHaveProperty(
+      "value",
+      "2"
+    );
+  });
+
   it("reports only an unexpected failure, with a plain message", async () => {
     server.use(
       http.post(RATES, () =>

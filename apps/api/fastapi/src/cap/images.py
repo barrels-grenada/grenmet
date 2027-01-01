@@ -41,6 +41,7 @@ from src.cap.picture import (
     text_lines,
     when,
 )
+from src.warning_sheets import CHECK, MIXED, WarningMap
 
 logger = logging.getLogger(__name__)
 
@@ -53,10 +54,11 @@ def render_social_image(
     message_type: str,
     parts: Sequence[Part],
     standing: Standing = "current",
+    own_label: str | None = None,
     now: datetime,
 ) -> bytes:
     """1200x630 card in the warning's colour, for social sharing."""
-    said = summarise(parts, message_type, standing, now=now)
+    said = summarise(parts, message_type, standing, now=now, own_label=own_label)
     width = _CARD_WIDTH - 2 * _CARD_PAD
     img = Image.new("RGB", (_CARD_WIDTH, _CARD_HEIGHT), said.color)
     draw = ImageDraw.Draw(img)
@@ -70,8 +72,12 @@ def render_social_image(
     write(32, said.title, size)
     for row, line in enumerate(text_lines(said.headline, 40, width, 3)):
         write(136 + row * 52, line, 40)
+    if said.withdrawal:
+        write(300, CHECK, 30)
     if said.until:
         write(300, f"Until {when(said.until)} (Grenada time)", 30)
+    if said.expected_from:
+        write(330, f"Expected from {when(said.expected_from)} (Grenada time)", 22)
     for row, line in enumerate(area_lines(said.areas, 30, width, 3)):
         write(356 + row * 42, line, 30)
     for row, line in enumerate(other_lines(said.others, 26, width, 2)):
@@ -164,6 +170,7 @@ class InfoBlock:
     areas: tuple[AreaShapes, ...]
     starts: datetime | None = None  # onset, else effective
     all_clear: bool = False
+    warning_start: datetime | None = None  # when distinct from onset
 
 
 @dataclass(frozen=True)
@@ -208,6 +215,7 @@ def render_area_map(
     message_type: str,
     blocks: Sequence[InfoBlock],
     standing: Standing = "current",
+    own_label: str | None = None,
     now: datetime,
 ) -> bytes | None:
     """The warning areas over a map of Grenada, Carriacou and Petite Martinique.
@@ -229,13 +237,14 @@ def render_area_map(
         Part(
             severity=block.severity,
             headline=block.event,
+            event=block.event,
             areas=tuple(area.area_desc for area in block.areas),
             expires=block.expires,
             all_clear=block.all_clear,
         )
         for block in blocks
     ]
-    said = summarise(parts, message_type, standing, now=now)
+    said = summarise(parts, message_type, standing, now=now, own_label=own_label)
     withdrawn = message_type == "Cancel" or standing != "current"
     try:
         summary = _summary(identifier, sent, said, blocks, withdrawn=withdrawn)
@@ -294,9 +303,18 @@ def _times(
     # Say which part the times belong to when the warning has several severities.
     label = f"{SEVERITY_ORDER[highest]}: " if len(set(ranks)) > 1 else ""
     ending: list[str] = []
-    starts = [_utc(block.starts) for block in worst if block.starts]
-    if sent and len(starts) == len(worst) and min(starts) > _utc(sent):
-        ending.append(f"Starts {when(min(starts))}")
+    periods = [
+        (_utc(block.warning_start or block.starts), _utc(block.starts))
+        for block in worst
+        if block.starts
+    ]
+    if sent and len(periods) == len(worst):
+        effective = min(start for start, _ in periods)
+        first = min(onset for _, onset in periods)
+        if effective > _utc(sent):
+            ending.append(f"Starts {when(effective)}")
+        if first > effective:
+            ending.append(f"Expected from {when(first)}")
     expiries = [_utc(block.expires) for block in worst if block.expires]
     if len(expiries) < len(worst):
         ending.append("Expiry not stated")
@@ -336,7 +354,11 @@ def _summary(
         return f"{text} and more: {SEE_FULL}" if len(names) > _MAX_EVENTS else text
 
     hazards: tuple[tuple[Color | None, str], ...]
-    if withdrawn or len(events) == 1:
+    if said.withdrawal == MIXED and "All clear" in events and len(events) > 1:
+        hazards = tuple(
+            (None, line) for line in text_lines(said.headline, 40, _WIDTH - 40, 3)
+        )
+    elif withdrawn or len(events) == 1:
         joined = dict.fromkeys(name for names in events.values() for name in names)
         hazards = ((None, listed(list(joined))),)
     else:  # each colour is named, with its own severity word
@@ -344,6 +366,8 @@ def _summary(
             (SEVERITY_COLORS.get(level, GREY), f"{level}: {listed(list(names))}")
             for level, names in events.items()
         )
+    if said.withdrawal:
+        hazards += ((None, CHECK),)
     return _Summary(
         identifier=clean(identifier, 200)[0],
         title=said.title,
@@ -513,6 +537,28 @@ def _view(shapes: list[_Shape]) -> tuple[Bounds, bool] | None:
         north + _MARGIN_DEG,
     )
     return view, outside
+
+
+def warning_map(block: InfoBlock) -> WarningMap | None:
+    """The area of one part for its PDF; None when a map would not show all of it."""
+    try:
+        shapes = _shapes([block], withdrawn=False)
+    except _NotDrawable, KeyError, TypeError, ValueError, IndexError:
+        return None
+    found = _view(shapes) if shapes else None
+    if found is None:
+        return None
+    (west, south, east, north), beyond = found
+    return WarningMap(
+        land=[list(ring) for _, _, rings in _basemap() for ring in rings],
+        areas=[shape.points for shape in shapes],
+        west=west,
+        south=south,
+        east=east,
+        north=north,
+        credit=" ".join(MAP_CREDIT),
+        beyond=beyond,
+    )
 
 
 def _render_on_map(shapes: list[_Shape], summary: _Summary) -> bytes | None:
@@ -811,6 +857,8 @@ def _time_lines(times: Sequence[str]) -> list[str]:
     joined = f"{'. '.join(times)} (Grenada time)"
     if len(times) < 2 or font(26).getlength(joined) <= _WIDTH - 40:
         return [joined] if times else []
+    if any("Expected from " in line for line in times):
+        return [f"{times[0]} (Grenada time)", *times[1:]]
     return [f"{times[0]} (Grenada time)", ". ".join(times[1:])]
 
 

@@ -14,11 +14,14 @@ export const DISCLAIMER = `${CREDIT} Model guidance is not an official forecast.
  * reach it.
  */
 export function AppShell({
+  accountId,
   children,
   email,
   entitled,
   name,
 }: {
+  /** Whose page this is: sign-out from an old page ends nobody else's. */
+  readonly accountId: string;
   readonly children: ReactNode;
   readonly email: string;
   readonly entitled: boolean;
@@ -49,7 +52,7 @@ export function AppShell({
       themeSwitcher={false}
       user={{
         user: { email, name: name ?? email },
-        signOut: { action: "/auth/logout" },
+        signOut: { action: "/auth/logout", fields: { account: accountId } },
       }}
     >
       <div className="peer max-w-5xl space-y-6">{children}</div>

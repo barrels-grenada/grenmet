@@ -1,6 +1,6 @@
 """What the auth module adds to the app (ADR-0031 manifest).
 
-Routers and permission keys so far (#2873): its models and registrations
+Routers, permission keys and the account analytics source. Its models
 are still wired in ``src/database.py``.
 Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
@@ -10,6 +10,7 @@ from src.domain_manifest import Domain, EventDef, Mount, PermissionDef
 
 DOMAIN = Domain(
     name="auth",
+    registrations=("src.auth.analytics_source",),
     personal_data="src.auth.personal_account:about",
     mounts=(
         Mount("auth.login", "src.auth.routers.login:router"),
@@ -24,6 +25,7 @@ DOMAIN = Domain(
         Mount("auth.onboarding", "src.auth.onboarding_router:router"),
         Mount("auth.modern", "src.auth.modern:router"),
         Mount("auth.session_lock", "src.auth.routers.session_lock:router"),
+        Mount("auth.closed_accounts", "src.auth.routers.closed_accounts:router"),
         Mount("auth.passkeys", "src.auth.passkeys.router:router"),
         Mount("auth.app", "src.auth.app_router:router"),
         Mount("auth.account_apps", "src.auth.app_router:account_router"),
@@ -286,6 +288,10 @@ DOMAIN = Domain(
         PermissionDef("cms.article.unpublish", "Unpublish CMS articles"),
         PermissionDef("cms.article.social.manage", "Manage CMS social publishing"),
         PermissionDef("cms.article.manage", "Manage CMS editorial settings"),
+        PermissionDef("cms.signal.write", "Write Grenada Signal content in the CMS"),
+        PermissionDef(
+            "cms.signal.publish", "Publish and take down Grenada Signal content"
+        ),
         # Public sites with "Sign in" (ADR-0017); joined automatically on first visit
         PermissionDef(
             "app.weather.access",

@@ -1,6 +1,7 @@
 import type { CollectionConfig } from "payload";
 import { isEditor } from "../access";
 import { fastApiStrategy } from "../lib/fastapi-strategy";
+import { tenantsFromKeys } from "../lib/tenants";
 
 const identityAccess = { create: () => false, update: () => false };
 export const Users: CollectionConfig = {
@@ -12,6 +13,7 @@ export const Users: CollectionConfig = {
     description:
       "CMS access is managed by system administrators in GMS Admin → Users.",
   },
+  hooks: { beforeChange: [tenantsFromKeys] },
   access: {
     create: () => false,
     delete: () => false,

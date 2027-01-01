@@ -33,7 +33,7 @@ function shell(overrides: Partial<Parameters<typeof StudioShell>[0]> = {}) {
       orgSlug="sea-salt"
       pendingCount={0}
       publicHref="/sea-salt-spa"
-      user={{ email: "maya@example.com", name: "Maya" }}
+      user={{ email: "maya@example.com", id: "maya", name: "Maya" }}
       {...overrides}
     >
       <h1>Agenda</h1>
@@ -161,6 +161,7 @@ describe("studio shell", () => {
     const out = await screen.findByRole("menuitem", { name: "Sign out" });
     expect(out.closest("form")).toHaveAttribute("action", "/auth/logout");
     expect(out.closest("form")).toHaveAttribute("method", "post");
+    expect(out.closest("form")).toHaveFormValues({ account: "maya" });
   });
 
   it("shows the business name in the top bar for phones, linked to Today", () => {
@@ -197,14 +198,13 @@ describe("studio plain frame", () => {
 
   it("shows the name and Sign out for a signed-in person", () => {
     render(
-      <StudioPlainFrame userName="Maya">
+      <StudioPlainFrame user={{ name: "Maya", userId: "maya" }}>
         <p>Page</p>
       </StudioPlainFrame>
     );
     expect(screen.getByText("Maya")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Sign out" })
-    ).toBeInTheDocument();
+    const out = screen.getByRole("button", { name: "Sign out" });
+    expect(out.closest("form")).toHaveFormValues({ account: "maya" });
     expect(screen.getByText("Page")).toBeInTheDocument();
   });
 

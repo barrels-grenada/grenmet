@@ -236,7 +236,8 @@ async def _email_send_dead(
         (
             outbox.Outbox.payload["template"].astext.in_(_ACCOUNT_TEMPLATES)
             | outbox.Outbox.dedupe_key.startswith("booking-email-code:")
-            | outbox.Outbox.dedupe_key.startswith("account-deleted:"),
+            | outbox.Outbox.dedupe_key.startswith("account-deleted:")
+            | outbox.Outbox.dedupe_key.startswith("account-closure-"),
             outbox.ACCOUNT,
         ),
         else_=outbox.ORDINARY,

@@ -48,7 +48,8 @@ at the foot of the sidebar. Colours stay the GMS palette.
 ## Screens
 
 1. **Now (`/<org>`):** the two warning panels, then one card per other section (incidents, ops
-   log) with its open items, newest first.
+   log) with its open items, newest first. Incident cards show the place and checklist
+   progress when the API supplies them.
    A section the organisation has not switched on says "Not switched on"; it is
    never shown as empty.
 2. **Home (`/`):** sends a person with one organisation and no airport service straight to its Now view,
@@ -82,6 +83,10 @@ at the foot of the sidebar. Colours stay the GMS palette.
    one. Same tokens as the incident screens; no wall variant. From it, "Airports of
    the logs" (`/<org>/log/airports`) lists the open logs, each with an airport choice,
    a box to confirm it and its own Save; a refusal stands beside that button.
+   "What I hear about" (`/<org>/log/following`) opens for the selected log. Choose
+   whether to get its daily summary, and follow or stop following its categories.
+   Categories show which parent already covers them. Plain forms return to the
+   same log's preferences with a notice.
 
 6. **Shift handover (`/<org>/log/handovers`, `.../<id>`):** reached from the ops
    log. A form (shift start and end, note) and past handovers; one handover shows
@@ -104,6 +109,7 @@ at the foot of the sidebar. Colours stay the GMS palette.
 9. **Projects (`/<org>/projects`):** name, newest weekly note, and a form for this week.
 
 Controls on these three are 48 px high. Refused forms keep the text (`KeptForm`).
+A save that would refresh the page keeps it open while another save is running.
 
 **What a form carries.** Forms send back, in hidden fields, what the page put in them.
 Every form that writes carries `writer`, and every route refuses a form without it. The
@@ -277,6 +283,109 @@ gets one column. A tablet upright gets the short fields of a form in pairs. A ta
 sideways and a desktop also get each point beside its answer, and a work order beside
 its notes and photos.
 
+16. **Vehicles (`/<org>/vehicles`, `.../<id>`, `.../<id>/check`):** in the menu only for
+   a person who may read them. FastAPI gives the driving advice: "Check first", "May
+   drive" or "Do not drive", an icon with words and the reasons. Those to check stand first.
+   - *Check:* one point under the other, "OK" or "Fault" with nothing chosen
+     beforehand; the remark hides once a point is OK. The fault and the odometer
+     reading of the last check stand beside the field with their time, never in it. The
+     form carries the list version and the release it was opened with.
+   - *Steps:* only those the person may take. A release sends the block that was read;
+     while a safety fault is open the page says so instead of showing the button. The
+     sentences of a refusal are FastAPI's: they name the next step.
+   - *Faults (`.../faults`):* for the workshop, by vehicle, those that stop a vehicle
+     first. Repair and work order are on the vehicle's page; the request for an order
+     takes vehicle, point and remark along by itself.
+   - *Details (`.../new`, `.../<id>/edit`):* places in use are offered to pick from. A
+     change sends only the fields that differ from what the form showed.
+
+17. **Keys (`/<org>/keys`, `/new`, `/<id>`):** in the menu for every member while the product
+   is on, because anybody can hold a key. First "Offered to you" (two answers), then
+   "Keys you have" with "Pass it to a colleague", then the key desk for its officers.
+   - *Desk:* where the key is, in words with an icon; "Late" and "The holder is no longer
+     in this organisation" stand under it. Only the steps that fit the state are there. A
+     colleague is chosen from the list, a person of another company is written with it.
+     At a handover the date of the loan stands in the form and says where it is from.
+   - *Changing details:* a field that somebody else changed after the page was opened is
+     refused by name, and nothing is saved; changes of other fields go in beside it. The
+     same holds for vehicles, units, companies, pass levels and the budget deputy.
+   - *Places:* what a key opens shows only when FastAPI sends it. It is never in an
+     address, so the search is by number.
+
+18. **Passes (`/<org>/passes`, `/apply`, `/<id>`, `/<id>/correct`, `/visitors`,
+   `/settings`):** in the menu for who can apply or works with passes.
+   - *Applicant:* own applications with their state and reason. A renewal that could not
+     outlast the present pass is refused with the first day on which it is possible. A new one is filled in from
+     the last one, else from the account; a renewal, a new card or a change starts from the
+     pass it is about. The conditions stand in the form in full, and the tick starts empty.
+   - *Check:* the number goes by post and the answer stands below the field: valid or not,
+     why and the level, never who. It goes away as soon as the number changes.
+   - *Team:* opens with what waits for this person; cards to collect is another choice of the
+     same list. A decision names the
+     version that was read. The last day starts at the longest the level allows. Nobody
+     sees a decision on their own application.
+   - *Visitors:* passes that are out, late ones marked, and a new one with host and escort
+     chosen from the colleagues or written.
+   - *Settings:* levels, and the text of the conditions, each a new version.
+
+19. **Tenants (`/<org>/tenancies`, `/new`, `/<id>`, `/<id>/check`, `/units`, `/companies`,
+   `/companies/<id>`, `/lists`):** in the menu for everybody with a tenancy role. The roles
+   are small, so every page shows only the parts and steps of the person who looks.
+   - *List:* a choice of tenancies: end date near or passed, without valid insurance,
+     drafts and the others, with a search for company or unit. Each row also says when the
+     end is near, has passed or a valid insurance is missing.
+   - *One tenancy:* the one move that is possible now, keys and equipment, pictures of
+     documents, and a warning without insurance. "Draft the next tenancy" fills in company,
+     unit, start date and notice from this one and says so; the end date starts empty.
+   - *Checks:* one item under the other. The condition at the move-in stands beside the
+     field, never in it. Who recorded the conditions gets no button to confirm them.
+     Somebody who may record and confirm sees the fields first, and opens the saved
+     conditions from there to read and confirm them. So nobody confirms while a change
+     is not saved. The
+     officer's name comes from the account.
+   - *Not here:* the export of what is held about one person.
+
+20. **Budget (`/<org>/budget`, `/new`, `/<id>`, `/<id>/edit`, `/deputy`):** in the menu for who may read
+   budget requests, only in the organisation the person is employed in.
+   The `ops-budget` release switch gates the pages, forms and menu item.
+   - *List:* opens on the first list with something to do: requests that wait for this
+     person, then for the accounts office the approved ones, else their own. Only the
+     choices of the role are there, with how many wait.
+   - *Asking:* the department comes from the employment record, the year and the currency
+     are filled in, and budget lines used before can be picked. Amounts always start empty.
+     It is saved as a draft, read once more on its own page and then sent.
+   - *One request:* the facts, the step it waits at, and the decisions with name, time and
+     reason; those of before a change stand apart. A request that was sent back says so and
+     starts with the reason. Buttons follow the answer of FastAPI,
+     so nobody sees a decision on their own request. Sending back and refusing need a
+     reason. "Nobody can take the next step now" says what helps.
+   - *Deputy:* who takes the last step for the general manager's own requests: who it is, by
+     whom and when, whether they can sign and how many requests wait. A new one is chosen
+     from the people who hold the role; without any, the page names the role that is needed.
+   - *Not here:* attachments.
+
+21. **Security (`/<org>/security`, `/setup`, `/shifts`, `/shifts/<id>`, `/rounds/<id>`, `/reports`,
+   `/reports/new`, `/reports/<id>`):** in the menu for who may read the security board.
+   - *Airport:* a person sees only the airports the security manager chose for them. Without
+     one the page says so and offers a report. Security managers see every airport.
+   - *Board:* the airport first, when there is more than one. Then where this person is now,
+     the shift, the posts and the rounds. A post says who is there and since when, or "Nobody
+     is here". A note for the next person stands at the post for 24 hours. Work goes on
+     without a shift, and the page says so.
+   - *Relieving:* its own form, with what the other person said. Taking another post ends the
+     one before.
+   - *One round:* the points in walking order, "In order" and "Problem" with each. A problem
+     asks what is wrong and becomes a security report. Ending early asks for the reason. A
+     supervisor sees who is walking under “Under way now” and can end that round; the page then says who ended it.
+   - *Handover:* shows how things stand, asks what the next shift has to know and keeps both.
+     Another person accepts it. The person who wrote it can accept it only with a reason,
+     which stays on the record.
+   - *Reports:* an officer sees only their own, a supervisor all. The text never changes
+     after sending; people add notes. Closing asks how it ended and is final.
+   - *Setup:* who works where, then the posts and patrols. The names are the organisation's own. Nothing is filled in, and the page asks
+     not to write how a place is guarded or where it is weak.
+   - *Not here:* photos, equipment checks, officer certificates and work without a network.
+
 **How the request pages work (#1892).** For whoever changes them:
 
 - Reads are in `src/lib/requests/load.ts` and `found.ts`. Every step on a request is one
@@ -289,8 +398,9 @@ its notes and photos.
 - Every form carries `writer` and is refused without it. One that decides or mails also
   carries `seen` (the length of the history).
   When somebody else did something since, nothing is sent and the text stays. One's own
-  steps do not count. `items` does the same for its found items, and the forms of an item
-  carry the match that was shown. FastAPI compares them under its lock, so two people
+  steps do not count. `items` does the same for its found items, carrying up to 200
+  found and 200 collected IDs. The forms of an item carry the match that was shown.
+  FastAPI compares them under its lock, so two people
   who press in the same second cannot both go through. The settings
   and the edit of an item are compared there with what was shown as well.
 - FastAPI leaves passenger assistance out for a person who may not read it. Never say
@@ -322,6 +432,23 @@ from GMS Admin, which keeps Met Office work only.
   `src/services-copy.test.ts` compares them.
 - **Not here:** Resources (all Met Office material) and the IT tickets page (advice only,
   it files nothing) stay in GMS Admin.
+
+## Tickets
+
+What staff report as broken, missing or unclear (#5245), at `/tickets`, behind the release
+switch `ops-tickets`. Contract: [staff tickets](../api/staff-tickets-reference.md).
+
+- **One button.** "Report something" leads the home page and the Tickets page, and stands
+  under the picture on the Now view, which is the first page of somebody with one
+  organisation. The form asks three things: what it is about, where, and what is wrong.
+- **Words, not colours.** Received, Being handled, Done, No longer needed: each with a sign
+  of its own shape. What the team wrote when it finished stands above the ticket.
+- **A team's list** opens with what is new, the oldest first. "Take it" is one press. The
+  other steps (give, pass on, finish) fold open, and only those the API allows are shown.
+- **Not a safety report.** The form says so first, and links to the safety report of the
+  person's organisation when they have one.
+- **A kind that nobody looks after** stays in the form, greyed out, with the reason.
+- **Private.** The browser title is "Ticket", never what somebody typed.
 
 ## States
 

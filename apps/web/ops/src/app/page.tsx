@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ServiceLinks } from "@/components/services/service-links";
 import { Shell } from "@/components/shell";
+import { ReportLink } from "@/components/tickets/report-link";
 import { listMyMemberships } from "@/lib/api";
 import { hasServices, readServiceRights } from "@/lib/service-rights";
 import { requireSession } from "@/lib/session";
@@ -30,6 +31,7 @@ export default async function Home() {
       name={session.name}
       title="Your organisations"
     >
+      {services?.tickets ? <ReportLink /> : null}
       <ServiceLinks rights={services} />
       <Organisations
         hasServices={hasServices(services)}

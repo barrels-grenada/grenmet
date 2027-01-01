@@ -48,8 +48,8 @@ export function ForgotPasswordForm({
           <p className="text-foreground font-medium">Check your email</p>
           <p className="text-muted-foreground mt-1">
             If <strong>{state.email}</strong> has a Barrels account, we have
-            sent a link to reset its password. It can take a minute to arrive.
-            Check your spam folder if it does not come.
+            sent an email that says how to get back in. It can take a minute to
+            arrive. Check your spam folder if it does not come.
           </p>
         </div>
         <Link className={secondaryButtonClass} href={SIGN_IN_HREF}>
@@ -88,7 +88,7 @@ export function ForgotPasswordForm({
       ) : null}
 
       <button className={primaryButtonClass} disabled={pending} type="submit">
-        {pending ? "Sending…" : "Send reset link"}
+        {pending ? "Sending…" : "Send the email"}
       </button>
 
       <p className="text-body-sm text-muted-foreground text-center">

@@ -20,6 +20,7 @@ describe("organiser switcher", () => {
         currentOrganiser="beta"
         eventName="Beta"
         organisers={organisers}
+        viewerAccount="ada"
         viewerName="Ada Byron"
       >
         <p>content</p>
@@ -37,6 +38,7 @@ describe("organiser switcher", () => {
         currentOrganiser="alpha"
         eventName="Alpha"
         organisers={organisers.slice(0, 1)}
+        viewerAccount="ada"
         viewerName="Ada Byron"
       >
         <p>content</p>

@@ -34,6 +34,18 @@ import {
 } from "@/lib/janitorial/test-fixtures";
 import JanitorStaffPage from "./page";
 
+const HISTORY =
+  "This list shows people with shifts in your buildings, including past and cancelled shifts.";
+const scopedList = {
+  ...staffList,
+  staff: staffList.staff.map((member) => ({
+    ...member,
+    badgeNo: null,
+    email: null,
+    canRoster: false,
+  })),
+};
+
 async function renderPage(access = managerAccess) {
   queries.getJanitorialAccess.mockResolvedValue(access);
   queries.getJanitorialCatalogue.mockResolvedValue(catalogue);
@@ -60,6 +72,59 @@ describe("JanitorStaffPage", () => {
         name: "Remove Control Tower from Sam Supervisor",
       })
     ).toBeInTheDocument();
+  });
+
+  it("explains past and cancelled shifts only for a building viewer on the scoped directory", async () => {
+    queries.getJanitorialStaff.mockResolvedValueOnce(scopedList);
+    await renderPage(viewerAccess);
+    expect(screen.getByText(HISTORY)).toBeVisible();
+  });
+
+  it.each([
+    managerAccess,
+    { ...viewerAccess, canManageShifts: true },
+    { ...viewerAccess, canManageStaff: true },
+  ])("omits the history claim for a broader list", async (access) => {
+    queries.getJanitorialStaff.mockResolvedValueOnce(scopedList);
+    await renderPage(access);
+    expect(screen.queryByText(HISTORY)).toBeNull();
+  });
+
+  it("does not describe the old full directory as limited to shifts", async () => {
+    queries.getJanitorialStaff.mockResolvedValueOnce({
+      ...staffList,
+      staff: staffList.staff.map((member) => ({
+        ...member,
+        canRoster: undefined,
+      })),
+    });
+    await renderPage(viewerAccess);
+    expect(screen.queryByText(HISTORY)).toBeNull();
+  });
+
+  it("explains an empty directory when the viewer has no building", async () => {
+    queries.getJanitorialStaff.mockResolvedValueOnce({
+      contractors: [],
+      staff: [],
+    });
+    await renderPage({ ...viewerAccess, buildingIds: [] });
+    expect(
+      screen.getAllByText(
+        "No building is assigned to you. Ask a Janitorial manager to give you a building on the Staff page."
+      )
+    ).toHaveLength(2);
+    expect(screen.queryByText("No contractor registered yet.")).toBeNull();
+  });
+
+  it("uses neutral wording when the viewer has buildings but no results", async () => {
+    queries.getJanitorialStaff.mockResolvedValueOnce({
+      contractors: [],
+      staff: [],
+    });
+    await renderPage(viewerAccess);
+    expect(
+      screen.getAllByText("Nothing to show for your buildings.")
+    ).toHaveLength(2);
   });
 
   it("links to account security when two-step sign-in is not set up", async () => {

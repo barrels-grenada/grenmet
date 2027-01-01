@@ -11,8 +11,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { NeedsAccess } from "@/components/access/needs-access";
 import {
+  ASK_FOR_BUILDING,
   JanitorHeader,
   Kpi,
+  NO_BUILDING,
+  NOTHING_TO_SHOW,
   SiteSwitcher,
 } from "@/components/janitorial/portal";
 import { Panel, PanelEmpty } from "@/components/panel";
@@ -64,24 +67,40 @@ export default async function JanitorProgrammePage({
   const siteName =
     catalogue.sites.find((value) => value.code === site)?.name ?? site;
 
+  const header = (
+    <JanitorHeader
+      actions={
+        <SiteSwitcher
+          current={site}
+          href={(code) => `/janitor/programme?site=${code}`}
+        />
+      }
+      crumbs={[
+        { href: `/janitor?site=${site}`, label: "Janitorial" },
+        { href: `/janitor/areas?site=${site}`, label: "Areas" },
+      ]}
+      title="Programme"
+    >
+      {siteName} — cleaning programme from the published specification.
+    </JanitorHeader>
+  );
+
+  if (access.buildingIds !== null && buildings.length === 0) {
+    return (
+      <div className="space-y-6">
+        {header}
+        <PanelEmpty>
+          {access.buildingIds.length === 0
+            ? `${NO_BUILDING}. ${ASK_FOR_BUILDING}`
+            : NOTHING_TO_SHOW}
+        </PanelEmpty>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
-      <JanitorHeader
-        actions={
-          <SiteSwitcher
-            current={site}
-            href={(code) => `/janitor/programme?site=${code}`}
-          />
-        }
-        crumbs={[
-          { href: `/janitor?site=${site}`, label: "Janitorial" },
-          { href: `/janitor/areas?site=${site}`, label: "Areas" },
-        ]}
-        title="Programme"
-      >
-        {siteName} — cleaning programme from the published specification.
-      </JanitorHeader>
-
+      {header}
       <section
         aria-label="Programme figures"
         className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
@@ -135,7 +154,7 @@ export default async function JanitorProgrammePage({
               .
             </PanelEmpty>
           ) : (
-            <Table>
+            <Table className="[&_:is(td,th)]:whitespace-normal">
               <TableHeader>
                 <TableRow>
                   <TableHead>Building</TableHead>
@@ -149,7 +168,7 @@ export default async function JanitorProgrammePage({
                   <TableRow key={building.id}>
                     <TableCell>
                       <Link
-                        className="font-medium hover:underline"
+                        className="font-medium hover:underline any-pointer-coarse:inline-flex any-pointer-coarse:min-h-11 any-pointer-coarse:items-center"
                         href={`/janitor/areas?site=${site}&building=${building.id}`}
                       >
                         {building.name}

@@ -42,6 +42,21 @@ describe("the services in the menu", () => {
     ]);
   });
 
+  it("offers tickets with the lists of the person's teams", () => {
+    const staff = serviceRights(access(), new Set());
+    expect(ids(staff)).toEqual([["services", ["tickets"]]]);
+    expect(ids(staff, "tickets")).toEqual([
+      ["tickets", ["tickets-mine", "tickets-new"]],
+    ]);
+    expect(
+      ids(serviceRights(access(), new Set(["computers"])), "tickets")
+    ).toEqual([
+      ["tickets", ["tickets-mine", "tickets-new", "tickets-computers"]],
+    ]);
+    // No key opens them: a superuser without employment has no tickets.
+    expect(serviceRights({ is_superuser: true }).tickets).toBe(false);
+  });
+
   it("opens the pages of a service inside it, and the others beside it", () => {
     const rights = serviceRights(access("janitorial.view", "stores.view"));
     expect(ids(rights, "janitor")).toEqual([
@@ -79,6 +94,8 @@ describe("the services in the menu", () => {
     ["janitor", "/janitor/today/3", "janitor-overview"],
     ["janitor", "/janitor/areas/labels", "janitor-areas"],
     ["stores", "/stores/sales/cart", "stores-requisition"],
+    ["tickets", "/tickets/new", "tickets-new"],
+    ["tickets", "/tickets", "tickets-mine"],
   ] as const)("marks where one is: %s %s", (service, path, id) => {
     const groups = servicesNavigation(NO_SERVICES, service);
     expect([...getActiveIds(groups, path)]).toEqual([id]);
@@ -93,7 +110,7 @@ describe("the services on the first page", () => {
       "href",
       "/stores"
     );
-    expect(SERVICES).toHaveLength(3);
+    expect(SERVICES).toHaveLength(4);
   });
 
   it("says when it does not know them", () => {

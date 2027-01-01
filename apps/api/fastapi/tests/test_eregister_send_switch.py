@@ -36,6 +36,9 @@ recipients = send_tests.recipients
 KEY = "eregister.stations.sending"
 URL = "/api/v1/eregister/stations/78958/sending"
 SETTINGS = "/api/v1/eregister/stations/78958/settings"
+#: Before every hour the tests save, so switching on holds none of them back.
+FIRST_HOUR = "2026-01-01T00:00:00Z"
+ON = {"enabled": True, "send_from": FIRST_HOUR}
 
 
 async def _sends(client: httpx.AsyncClient, observation: str) -> list[dict[str, str]]:
@@ -88,7 +91,7 @@ async def test_switching_back_on_queues_the_next_approval(
 ) -> None:
     client, _ = send_client
     await client.put(URL, json={"enabled": False})
-    on = await client.put(URL, json={"enabled": True})
+    on = await client.put(URL, json=ON)
     assert on.json()["sends_enabled"] is True
     observation = await send_tests.save(client)
     await client.post(send_tests.qc_url(observation, "accept"))
@@ -143,7 +146,7 @@ async def test_a_hand_email_send_is_refused_with_the_switch_off(
         )
     ).all()
     assert len(rows) == 1
-    await client.put(URL, json={"enabled": True})
+    await client.put(URL, json=ON)
     again = await client.post(f"/api/v1/eregister/observations/{observation}/email")
     assert again.status_code in (200, 201, 202), again.text
 
@@ -156,7 +159,7 @@ async def test_a_hand_wis2_send_works_again_when_the_switch_is_back_on(
     await client.put(URL, json={"enabled": False})
     observation = await send_tests.save(client, accepted=True)
     assert (await client.post(send_tests.publish_url(observation))).status_code == 409
-    await client.put(URL, json={"enabled": True})
+    await client.put(URL, json=ON)
     queued = await client.post(send_tests.publish_url(observation))
     assert queued.status_code in (200, 201, 202), queued.text
 
@@ -380,10 +383,10 @@ async def test_the_publisher_fails_closed_when_the_switch_cannot_be_read(
     observation = await send_tests.save(client, accepted=True)
     assert (await client.post(send_tests.publish_url(observation))).status_code == 202
 
-    async def unreadable(*_args: object, **_kwargs: object) -> bool:
+    async def unreadable(*_args: object, **_kwargs: object) -> None:
         raise OperationalError("select", {}, OSError("register down"))
 
-    monkeypatch.setattr(stations, "sends_enabled", unreadable)
+    monkeypatch.setattr(stations, "record_only", unreadable)
     run = await publisher.run_due_publications(
         session=db_async, config=sends.wis2box_settings, register=register
     )
@@ -438,3 +441,25 @@ async def test_the_failed_send_sweep_does_not_alert_for_sends_switched_off(
     assert await gms_sweeps.send_failed(db_async) == 0
     assert (await db_async.scalars(select(Notification))).all() == []
     del actor
+
+
+@pytest.mark.usefixtures("recipients")
+async def test_switching_off_reports_mail_that_already_reached_some_recipients(
+    send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession
+) -> None:
+    client, _ = send_client
+    observation = await send_tests.save(client, accepted=True)
+    assert (
+        await client.post(send_tests.qc_url(observation, "email"))
+    ).status_code == 202
+    delivered, pending = list(await db_async.scalars(select(OutboundEmail)))
+    delivered.status, delivered.sent_at = "sent", utc_now()
+    await db_async.commit()
+
+    assert (await client.put(URL, json={"enabled": False})).status_code == 200
+
+    history = await client.get(send_tests.qc_url(observation, "sends"))
+    (listed,) = history.json()["sends"]
+    assert listed["last_error"] == "Email reached 1 of 2 recipients (1 stopped)"
+    await db_async.refresh(pending)
+    assert pending.status == "skipped"

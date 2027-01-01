@@ -160,6 +160,7 @@ interface TypedDecision {
 
 function DecisionDialog({
   action,
+  hourRevision,
   onClose,
   onDecided,
   onRefused,
@@ -167,9 +168,10 @@ function DecisionDialog({
   typed,
 }: {
   action: QcAction;
+  hourRevision?: (observedAt: string) => number;
   observation: RegisterObservationRead;
   onClose: () => void;
-  onDecided: (updated: RegisterObservationRead) => void;
+  onDecided: (updated: RegisterObservationRead, revision?: number) => void;
   onRefused: (message: string, typed: TypedDecision) => void;
   typed: TypedDecision | null;
 }) {
@@ -186,6 +188,7 @@ function DecisionDialog({
   const tooShort = needsReason && reason.trim().length < MIN_REASON;
 
   const submit = () => {
+    const revision = hourRevision?.(observation.observed_at);
     setPending(true);
     setError(null);
     decide(
@@ -206,7 +209,7 @@ function DecisionDialog({
           else setError(text);
           return;
         }
-        onDecided(result.data);
+        onDecided(result.data, revision);
         onClose();
       })
       .catch(() => setError("The decision could not be saved. Try again."))
@@ -590,10 +593,12 @@ function QueueSection({
  * buttons only mirror what it will accept.
  */
 export function QcQueue({
+  hourRevision,
   onDecided,
   userId,
 }: {
-  onDecided: (updated: RegisterObservationRead) => void;
+  hourRevision?: (observedAt: string) => number;
+  onDecided: (updated: RegisterObservationRead, revision?: number) => void;
   userId: string;
 }) {
   const [active, setActive] = useState<{
@@ -606,10 +611,11 @@ export function QcQueue({
     null
   );
   const decided = useCallback(
-    (updated: RegisterObservationRead) => {
+    (updated: RegisterObservationRead, revision?: number) => {
       setTyped(null);
       setRefresh((value) => value + 1);
-      onDecided(updated);
+      if (revision === undefined) onDecided(updated);
+      else onDecided(updated, revision);
     },
     [onDecided]
   );
@@ -679,6 +685,7 @@ export function QcQueue({
       {active ? (
         <DecisionDialog
           action={active.action}
+          hourRevision={hourRevision}
           observation={active.observation}
           onClose={() => setActive(null)}
           onDecided={decided}

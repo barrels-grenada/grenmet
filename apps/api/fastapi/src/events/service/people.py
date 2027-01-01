@@ -73,7 +73,7 @@ async def _profile_by_handle(db: AsyncSession, handle: str) -> MemberProfile:
         shown = (await member_names.shown_members(db, [owner])).get(owner)
         if shown is not None and shown.handle == handle:
             profile = await db.get(MemberProfile, owner)
-    if profile is None:
+    if profile is None or await member_names.hidden_among(db, [profile.user_id]):
         raise EventsNotFound("Member not found")
     return profile
 
@@ -150,7 +150,12 @@ async def can_message(
 async def _chips(
     db: AsyncSession, ids: Sequence[uuid.UUID]
 ) -> dict[uuid.UUID, schemas.PersonChip]:
+    """The people shown beside what they wrote. A closed account has no name there."""
     shown = await member_names.shown_members(db, ids)
+    for user_id in await member_names.hidden_among(db, shown):
+        shown[user_id] = member_names.ShownMember(
+            member_names.neutral_handle(user_id), None
+        )
     return {user_id: member.chip for user_id, member in shown.items()}
 
 

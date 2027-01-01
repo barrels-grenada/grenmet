@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { checkDailyStatusAnswers, checkStatusPick } from "./daily-status-state";
+import {
+  checkDailyStatusAnswers,
+  checkStatusPick,
+  statusPeople,
+} from "./daily-status-state";
 
 const RE_CALENDAR_DAY = /calendar day/u;
 const RE_M__E_OR_N = /M, E or N/u;
@@ -68,5 +72,47 @@ describe("checkDailyStatusAnswers", () => {
         equipmentRemedyAction: "Engineer called",
       })
     ).toBeNull();
+  });
+});
+
+describe("statusPeople", () => {
+  const rostered = (userId: string, more = {}) =>
+    ({
+      employee_name: `Name ${userId}`,
+      personnel_status: "UNCONFIRMED",
+      user_id: userId,
+      ...more,
+    }) as never;
+
+  it("starts from the roster and the recorded times", () => {
+    expect(
+      statusPeople([rostered("a", { arrived_at: "2026-12-15T10:05:00Z" })], [])
+    ).toEqual([
+      {
+        arrival: "06:05",
+        departure: "",
+        name: "Name a",
+        notes: "",
+        offRoster: false,
+        status: "UNCONFIRMED",
+        userId: "a",
+      },
+    ]);
+  });
+
+  it("keeps what was saved, also about somebody no longer rostered", () => {
+    const saved = [
+      { arrival_time: "07:00", personnel_status: "LATE", user_id: "a" },
+      { employee_name: "Bo", personnel_status: "PRESENT", user_id: "b" },
+    ] as never;
+    expect(
+      statusPeople(
+        [rostered("a", { arrived_at: "2026-12-15T10:05:00Z" })],
+        saved
+      )
+    ).toMatchObject([
+      { arrival: "07:00", offRoster: false, status: "LATE", userId: "a" },
+      { name: "Bo", offRoster: true, status: "PRESENT", userId: "b" },
+    ]);
   });
 });

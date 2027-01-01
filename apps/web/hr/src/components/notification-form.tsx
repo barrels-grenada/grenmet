@@ -77,6 +77,7 @@ export function NotificationForm({
           id={`${id}-title`}
           maxLength={200}
           name="title"
+          readOnly={setting.fixed_text}
         />
       </label>
       <label htmlFor={`${id}-body`}>
@@ -86,6 +87,7 @@ export function NotificationForm({
           id={`${id}-body`}
           maxLength={2000}
           name="body"
+          readOnly={setting.fixed_text}
           rows={4}
         />
       </label>

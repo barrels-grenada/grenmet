@@ -162,6 +162,10 @@ def _detail(age: timedelta | None) -> str:
     return f"The collector last finished a run {_age_text(age)} ago."
 
 
+# Imported once by hand, not collected, so there is no next run to wait for.
+ONE_OFF_SOURCES = frozenset({"model_monitoring"})
+
+
 async def stale_feeds(
     archive: AsyncSession, now: datetime
 ) -> list[tuple[str, timedelta | None]]:
@@ -174,7 +178,7 @@ async def stale_feeds(
         name.strip()
         for name in wxwatch_settings.FEED_IGNORED_SOURCES.split(",")
         if name.strip()
-    }
+    } | ONE_OFF_SOURCES
     # A limit shorter than two collector runs would report every source.
     limit = timedelta(minutes=max(30, wxwatch_settings.FEED_STALE_MINUTES))
     rows = (

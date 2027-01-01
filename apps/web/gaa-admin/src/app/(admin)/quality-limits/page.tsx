@@ -13,13 +13,25 @@ export const metadata: Metadata = {
 };
 
 export default async function QualityLimitsPage() {
-  const { flags, limits } = await loadQcLimits();
+  const read = await loadQcLimits();
+  const header = (
+    <PageHeader
+      description="Range, step, stuck and spike limits per element. Checks only warn; nothing is checked until limits are set. A station row overrides the all-stations row. Stuck and spike suit temperatures (not the maximum or minimum) and pressures only; step also suits wind direction, measured round the circle. Every element takes a range."
+      title="Value-check limits"
+    />
+  );
+  if (!read.ok) {
+    return (
+      <div className="space-y-6">
+        {header}
+        <p role="alert">{read.message}</p>
+      </div>
+    );
+  }
+  const { flags, limits } = read.data;
   return (
     <div className="space-y-6">
-      <PageHeader
-        description="Range, step, stuck and spike limits per element. Checks only warn; nothing is checked until limits are set. A station row overrides the all-stations row. Stuck and spike suit temperatures (not the maximum or minimum) and pressures only; step also suits wind direction, measured round the circle. Every element takes a range."
-        title="Value-check limits"
-      />
+      {header}
       <QcLimitsTable limits={limits} />
       <QcLimitsForm limits={limits} />
       <QcFlagsTable flags={flags} />

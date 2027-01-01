@@ -92,12 +92,84 @@ export async function sessionAccountId(
   }
 }
 
+/**
+ * For a press on "Sign out": ends the account session and every app the person
+ * opened in this browser. Their other devices stay signed in (ADR-0086).
+ */
 export async function logoutSession(
   config: AuthConfig,
   sessionToken: string
 ): Promise<void> {
   await authApiFetch(config, "/auth/sessions/logout", messageSchema, {
+    body: { session_token: sessionToken, this_device: true },
+    method: "POST",
+  });
+}
+
+/**
+ * The cookie holds nothing that can be a session secret. The API answers 200 for a session
+ * that has ended or that it does not know, so any other status, a 404 from the proxy during
+ * a deploy included, means that nobody confirmed the sign-out.
+ */
+const NO_SESSION_SECRET = 422;
+const QUICK_FAILURE_MS = 2000;
+
+export type SignOutOfBrowser =
+  | { readonly ended: true }
+  | { readonly ended: false; readonly error: unknown };
+
+/**
+ * `logoutSession` for a route that tells the person when it did not work: an unanswered
+ * sign-out leaves the other apps of this browser open for the next person. A quick
+ * failure is tried once more; after a slow one the person has waited long enough.
+ */
+export async function signOutOfBrowser(
+  config: AuthConfig,
+  sessionToken: string
+): Promise<SignOutOfBrowser> {
+  const startedAt = Date.now();
+  const end = () => logoutSession(config, sessionToken);
+  try {
+    await end().catch((error: unknown) => {
+      if (Date.now() - startedAt > QUICK_FAILURE_MS) throw error;
+      return end();
+    });
+    return { ended: true };
+  } catch (error) {
+    if (isAuthApiError(error) && error.status === NO_SESSION_SECRET) {
+      return { ended: true };
+    }
+    return { ended: false, error };
+  }
+}
+
+/**
+ * For a session that an app lets go itself (it no longer works, or the same person is
+ * about to sign in again). Nobody pressed "Sign out", so the person's other everyday
+ * apps in this browser stay open.
+ */
+export async function releaseSession(
+  config: AuthConfig,
+  sessionToken: string
+): Promise<void> {
+  await authApiFetch(config, "/auth/sessions/logout", messageSchema, {
     body: { session_token: sessionToken },
+    method: "POST",
+  });
+}
+
+/**
+ * For the account session that a new sign-in took the place of in this browser. The
+ * API keeps the same person's everyday apps with the new sign-in, and ends everything
+ * of another person.
+ */
+export async function endReplacedSession(
+  config: AuthConfig,
+  sessionToken: string,
+  nextSessionToken: string
+): Promise<void> {
+  await authApiFetch(config, "/auth/sessions/logout", messageSchema, {
+    body: { next_session_token: nextSessionToken, session_token: sessionToken },
     method: "POST",
   });
 }

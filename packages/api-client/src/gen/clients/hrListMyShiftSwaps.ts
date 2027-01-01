@@ -23,7 +23,7 @@ type HrListMyShiftSwapsResponses = {
 
 /**
  * `GET /api/v1/hr/shift-swaps/me`
- * @description Return shift swap requests the current user created and those sent to them as the colleague, newest first. A request still being written (draft or returned) is shown to its author only.
+ * @description Return shift swap requests the current user created and those sent to them as the colleague, newest first. A request still being written (draft or returned) is shown to its author only. organisation_id keeps only the requests filed in that organisation.
  * @summary List my shift swap requests
  */
 export function hrListMyShiftSwaps<ThrowOnError extends boolean = true>(
@@ -32,6 +32,7 @@ export function hrListMyShiftSwaps<ThrowOnError extends boolean = true>(
       body?: never;
       path?: never;
       query?: {
+        organisation_id?: string | null;
         page?: number;
         size?: number;
       };

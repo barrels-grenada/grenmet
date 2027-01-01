@@ -1,9 +1,10 @@
 import {
-  CMS_SIGN_IN,
   DOCS_HOME,
   DOCS_SEARCH,
   MBIA_CONTACT,
   MBIA_HOME,
+  SIGN_IN_NOT_FINISHED,
+  SIGN_IN_PREFIX,
   SIGNAL_ABOUT,
   SIGNAL_HOME,
 } from "./app-words.ts";
@@ -73,12 +74,15 @@ export const SITES: Site[] = [
     inner: { path: "/search", heading: DOCS_SEARCH },
   },
   {
-    // "/admin" sends a signed-out visitor to the Barrels sign-in; the CMS has
-    // no public page of its own.
+    // "/admin" sends a signed-out visitor on to the Barrels sign-in; the CMS's own
+    // page shows only when a sign-in did not finish.
     name: "CMS",
     host: { kind: "staging", app: "cms" },
-    home: { path: "/admin", heading: CMS_SIGN_IN },
-    inner: { path: "/signin", heading: CMS_SIGN_IN },
+    home: { path: "/admin", heading: SIGN_IN_PREFIX },
+    inner: {
+      path: "/signin?sign_in=expired",
+      heading: SIGN_IN_NOT_FINISHED,
+    },
   },
   {
     name: "Elections",

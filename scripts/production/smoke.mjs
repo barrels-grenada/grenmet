@@ -30,29 +30,35 @@ export function excerpt(body, limit = 120) {
 }
 
 export async function checkCmsSignIn(domain, fetcher = fetch) {
-  const response = await fetcher(`https://cms.${domain}/signin`, {
-    redirect: "follow",
+  const signIn = `https://cms.${domain}/signin`;
+  const response = await fetcher(signIn, {
+    redirect: "manual",
     signal: AbortSignal.timeout(20_000),
   });
   const body = await response.text();
   const expected = new URL(
     `https://cms.${domain}/auth/start?returnTo=%2Fadmin`
   );
-  const links = [...body.matchAll(anchorHref)];
-  const hasDestination = links.some((match) => {
-    try {
-      const url = new URL(match[1].replaceAll("&amp;", "&"), expected.origin);
-      return (
-        url.origin === expected.origin &&
-        url.pathname === expected.pathname &&
-        url.searchParams.get("returnTo") ===
-          expected.searchParams.get("returnTo")
-      );
-    } catch {
-      return false;
-    }
-  });
-  if (!(validPage(response, body, "<a") && hasDestination))
+  const isStart = (address) => {
+    if (!(address && URL.canParse(address, signIn))) return false;
+    const url = new URL(address, signIn);
+    return (
+      url.origin === expected.origin &&
+      url.pathname === expected.pathname &&
+      url.searchParams.get("returnTo") === expected.searchParams.get("returnTo")
+    );
+  };
+  // /signin sends people straight on to the start route. Releases up to v1.35.0
+  // show a page with a link to it: a step back must pass this check too.
+  const sentOn =
+    REDIRECT_CODES.has(response.status) &&
+    isStart(response.headers.get("location"));
+  const linked =
+    validPage(response, body, "<a") &&
+    [...body.matchAll(anchorHref)].some((match) =>
+      isStart(match[1].replaceAll("&amp;", "&"))
+    );
+  if (!(sentOn || linked))
     throw new Error(`CMS sign-in destination failed for cms.${domain}`);
 
   // ADR-0017: the CMS start route creates state before handing off to auth.

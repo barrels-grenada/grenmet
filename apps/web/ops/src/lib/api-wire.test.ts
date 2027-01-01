@@ -100,6 +100,29 @@ const WIRE: Wire[] = [
     [["size", "50"]],
   ],
   [
+    "older open incidents",
+    () => api.listIncidents(T, O, "open", 2),
+    "GET",
+    "/incidents/org/incidents",
+    [
+      ["page", "2"],
+      ["size", "50"],
+      ["status", "open"],
+    ],
+  ],
+  [
+    "open incidents at the report airport or with no airport recorded",
+    () => api.listIncidents(T, O, "open", 2, "TGPY"),
+    "GET",
+    "/incidents/org/incidents",
+    [
+      ["airport_or_unspecified", "TGPY"],
+      ["page", "2"],
+      ["size", "50"],
+      ["status", "open"],
+    ],
+  ],
+  [
     "incidents by status",
     () => api.listIncidents(T, O, "open"),
     "GET",

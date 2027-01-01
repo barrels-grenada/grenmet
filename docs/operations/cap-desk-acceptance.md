@@ -49,7 +49,7 @@ Check the expected reach of an `Actual`, `Public` test alert.
 | Webhooks and browser or app push | Expect “Held: test environment”. |
 | Newsletter | Only listed, confirmed and unsuppressed subscribers if the digest includes the warning. |
 | Duty staff and the author | A notification within an hour of the warning's expiry, if it is still published (`src/cap/gms_sweeps.py`). |
-| GMS staff | The bell in the portal rings for all GMS staff except the person who published. Check that the email reaches listed staff only. **Request review** also notifies approvers. |
+| GMS staff | The bell in the portal rings for all GMS staff except the person who published. Check that the email reaches listed staff only. **Request review** notifies other approvers on duty. If none are on duty, it notifies all other approvers. |
 | Anyone with the address | Keep the copy on the local machine, so that nobody outside can read its public CAP endpoints under `/api/cap/`. |
 
 Check the same limits for cancellations and updates.

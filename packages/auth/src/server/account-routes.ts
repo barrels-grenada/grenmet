@@ -11,9 +11,9 @@ import { isSameOrigin } from "./auth-redirect";
 import {
   exchangeSessionForAccessToken,
   logoutAllSessions,
-  logoutSession,
   readSessionState,
   sessionAccountId,
+  signOutOfBrowser,
 } from "./session";
 
 /** Set by completeAppSignIn({ notice: true }); read once by the status route. */
@@ -22,6 +22,8 @@ export function noticeCookieName(config: AuthConfig): string {
 }
 
 export interface AccountStatus {
+  /** The account's id: the page sends it with its sign-out. */
+  readonly accountId?: string;
   readonly accountUrl?: string;
   readonly email?: string;
   readonly name?: string;
@@ -52,6 +54,7 @@ export async function accountStatusResponse(
       signedIn: true,
       name: user.full_name || user.email,
       email: user.email,
+      accountId: user.id,
       accountUrl: config.authAppUrl,
       notice: request.cookies.has(noticeCookieName(config)),
     });
@@ -70,7 +73,51 @@ export async function accountStatusResponse(
   }
 }
 
-/** `POST /auth/logout`: end this site's session only. */
+/**
+ * A deliberate browser sign-out after the origin and page account checks.
+ * Clear this app's cookie even if the other sessions might still be open.
+ */
+export async function browserSignOutResponse(
+  config: AuthConfig,
+  options: {
+    signedOutUrl: string | URL;
+    reportError: (error: unknown, area: string) => void;
+    json?: boolean;
+  }
+): Promise<NextResponse> {
+  const token = await readSessionCookie(config);
+  const result = token
+    ? await signOutOfBrowser(config, token)
+    : { ended: true as const };
+  const landing = new URL(options.signedOutUrl);
+  if (!result.ended) {
+    options.reportError(result.error, `${config.appName}-logout`);
+    landing.searchParams.set("app", config.appName);
+    landing.searchParams.set("done", "not-ended");
+  }
+  const response = options.json
+    ? NextResponse.json(
+        { ok: result.ended },
+        { status: result.ended ? 200 : 502 }
+      )
+    : NextResponse.redirect(landing, 303);
+  clearSessionCookieOnResponse(config, response);
+  return response;
+}
+
+function signedOutPage(config: AuthConfig): string {
+  const page = new URL("/signed-out", config.authAppUrl);
+  page.searchParams.set("app", config.appName);
+  return page.toString();
+}
+
+/**
+ * `POST /auth/logout` for a page that calls it with fetch: signs out of this browser,
+ * every app included. 409 when the page was opened for another account than the one
+ * signed in now; 502, with the cookie kept for another try, when nobody confirmed it.
+ * `check` when this app had no session left to end: the caller opens that page, which
+ * says whether the browser is still signed in to Barrels.
+ */
 export async function signOutResponse(
   config: AuthConfig,
   request: NextRequest
@@ -78,14 +125,15 @@ export async function signOutResponse(
   if (!isSameOrigin(request.headers)) {
     return new NextResponse("Forbidden", { status: 403 });
   }
+  const refused = await refuseSignOutOfOther(config, request);
+  if (refused) return refused;
   const sessionToken = await readSessionCookie(config);
-  if (sessionToken) {
-    try {
-      await logoutSession(config, sessionToken);
-    } catch (error) {
-      // The cookie is cleared regardless; a revoked or expired session is fine.
-      if (!isAuthApiError(error)) throw error;
-    }
+  if (!sessionToken) {
+    return NextResponse.json({ check: signedOutPage(config), ok: true });
+  }
+  const signOut = await signOutOfBrowser(config, sessionToken);
+  if (!signOut.ended) {
+    return NextResponse.json({ error: "Not signed out" }, { status: 502 });
   }
   const response = NextResponse.json({ ok: true });
   clearSessionCookieOnResponse(config, response);
@@ -102,28 +150,45 @@ async function postedAccount(request: Request): Promise<string | null> {
   }
 }
 
-/** Whether a staff app's session, open or locked, is known to belong to another account. */
+/** Ended (401), refused (403), or a cookie that holds no session (422). */
+const NO_LIVE_SESSION = new Set([401, 403, 422]);
+
+/** The person waits for the sign-out, so an API that hangs is not asked for long. */
+const WHOSE_TIMEOUT_MS = 4000;
+
+/**
+ * Whether this app's session is known to belong to another account. A staff app's own
+ * state also answers while it is locked; any other app has no lock and no state.
+ */
 async function isOfOther(
   config: AuthConfig,
   account: string
 ): Promise<boolean> {
-  const state = await readSessionState(config).catch(() => null);
-  return state !== null && state.account !== account;
+  const asking = { ...config, authApiTimeoutMs: WHOSE_TIMEOUT_MS };
+  const state = await readSessionState(asking).catch(() => null);
+  if (state) return state.account !== account;
+  const sessionToken = await readSessionCookie(config);
+  const owner =
+    sessionToken &&
+    (await sessionAccountId(asking, sessionToken).catch(() => null));
+  return Boolean(owner) && owner !== account;
 }
 
 /**
- * What a "Sign out of all apps" press ended, by the account its page was drawn
+ * What a "Sign out everywhere" press ended, by the account its page was drawn
  * for: `everywhere` only when the API confirmed it; `kept` (nothing) when another
- * account is signed in now; `here` when no session was left, in an outage, or when
- * the form names no account (a page from before an update), so a sign-out is never
- * refused and nobody who asked for one stays signed in.
+ * account is signed in now; `here` when no session was left, or when the form names
+ * no account (a page from before an update). `not-ended` when the API confirmed
+ * nothing. In an outage that is so without a smaller sign-out, which the person could
+ * take for the one they asked for: they are offered the same again.
  */
 async function endAllSessions(
   config: AuthConfig,
   account: string | null
-): Promise<"everywhere" | "here" | "kept"> {
+): Promise<"everywhere" | "here" | "kept" | "not-ended"> {
   const sessionToken = await readSessionCookie(config);
   if (!sessionToken) return "here";
+  let outage = false;
   try {
     const signedIn = account && (await sessionAccountId(config, sessionToken));
     if (signedIn) {
@@ -131,14 +196,16 @@ async function endAllSessions(
       await logoutAllSessions(config, sessionToken);
       return "everywhere";
     }
-  } catch {
-    // Not known whose session it is, or not everything ended: see below.
+  } catch (error) {
+    // Not known whose session it is, or not everything ended.
+    outage = !(isAuthApiError(error) && NO_LIVE_SESSION.has(error.status));
   }
   // Locked, it still belongs to its person, and is not another one's to end.
   if (account && (await isOfOther(config, account))) return "kept";
-  // This app's session only: never reach another person's other devices.
-  await logoutSession(config, sessionToken).catch(() => undefined);
-  return "here";
+  if (outage) return "not-ended";
+  // This browser only: never reach another person's other devices.
+  const signOut = await signOutOfBrowser(config, sessionToken);
+  return signOut.ended ? "here" : "not-ended";
 }
 
 /**
@@ -175,7 +242,7 @@ function nobodySignedOut(): NextResponse {
 }
 
 /**
- * For a staff app's `POST /auth/logout`: the answer when the form names another account
+ * For an app's `POST /auth/logout`: the answer when the form names another account
  * than the one signed in now, open or locked, and null when the sign-out may go on. It
  * goes on too for a form that names nobody and when nobody can say whose session it is.
  */
@@ -191,7 +258,7 @@ export async function refuseSignOutOfOther(
 /**
  * `POST /auth/logout-all` (ADR-0017): ends every session of the account in the
  * form's hidden `account` field, clears this app's cookie and lands on auth's
- * signed-out page. When another account is signed in now, nothing ends, and the
+ * signed-out page. The cookie stays when nothing was confirmed. When another account is signed in now, nothing ends, and the
  * answer says so.
  */
 export async function signOutOfAllAppsResponse(
@@ -209,14 +276,22 @@ export async function signOutOfAllAppsResponse(
       status: 403,
     });
   }
-  const ended = await endAllSessions(config, await postedAccount(request));
+  const account = await postedAccount(request);
+  const ended = await endAllSessions(config, account);
   if (ended === "kept") {
     return nobodySignedOut();
   }
-  const response = NextResponse.redirect(
-    input.signedOutUrl({ all: ended === "everywhere" }),
-    303
-  );
-  clearSessionCookieOnResponse(config, response);
+  const landing = new URL(input.signedOutUrl({ all: ended === "everywhere" }));
+  if (ended === "not-ended") {
+    landing.searchParams.set("done", "not-ended");
+    // Auth's page then offers the same sign-out again, and not a smaller one.
+    if (account) {
+      landing.searchParams.set("account", account);
+      landing.searchParams.set("try", "all");
+    }
+  }
+  const response = NextResponse.redirect(landing, 303);
+  // Nothing ended: the app still shows who is signed in, and Sign out works there.
+  if (ended !== "not-ended") clearSessionCookieOnResponse(config, response);
   return response;
 }

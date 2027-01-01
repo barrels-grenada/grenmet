@@ -215,10 +215,20 @@ export async function openIncident(
 export async function listIncidents(
   accessToken: string,
   organisationId: string,
-  status?: "draft" | "open" | "closed"
+  status?: "draft" | "open" | "closed",
+  page?: number,
+  airportOrUnspecified?: string
 ) {
   const answer = await send(accessToken, organisationId, (client) =>
-    incidentsListIncidents({ client, query: { size: 50, status } }).unwrap()
+    incidentsListIncidents({
+      client,
+      query: {
+        airport_or_unspecified: airportOrUnspecified,
+        page,
+        size: 50,
+        status,
+      },
+    }).unwrap()
   );
   return incidentPageSchema.parse(answer);
 }

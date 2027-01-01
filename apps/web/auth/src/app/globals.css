@@ -1,13 +1,9 @@
 @import "tailwindcss";
 /* Native-app touch behaviour shared by every app (no PWA features). */
 @import "@barrelsgd/ui/styles/app-feel";
+@import "@barrelsgd/ui/styles/barrels";
 
-/* Barrels "Plain" look (docs/design-system.md), the same as barrels.gd and the
-   account app. The generated block below is kept in step by
-   `pnpm design-system:sync`; the "Plain" values after it win.
-
-   Tailwind v4 only auto-scans this app's own source; the shared primitives
-   live outside it, so scan the UI package or those classes are never generated. */
+/* Tailwind scans the shared UI package for the utilities its components use. */
 @source "../../node_modules/@barrelsgd/ui/src";
 
 /* BEGIN BARRELS DESIGN SYSTEM V1 */
@@ -206,7 +202,7 @@
   --accent: #16324a;
   --accent-foreground: #e6eaf2;
   --destructive: #ff5a5f;
-  --destructive-foreground: #ffffff;
+  --destructive-foreground: var(--background);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: #39a9f5;
@@ -352,26 +348,23 @@ button {
   cursor: pointer;
 }
 
-/* Barrels "Plain" skin (owner decision 3 Dec 2026), the values of
-   apps/web/barrels/brand.css. Unlayered and after the generated block, so they
-   win over its `:root` and `.dark`. Fields use the field line, not the faint
-   hairline: 3:1 against the page (WCAG 1.4.11). */
+/* Barrels Plain colours feed this app’s semantic tokens. */
 :root {
-  --auth-ground: #ffffff;
-  --auth-ink: #111111;
-  --auth-muted: #5c5c5c;
-  --auth-mist: #f5f5f5;
-  --auth-line: #e3e3e3;
-  --auth-field-line: #767676;
-  --auth-blue: #0a66ff;
-  --auth-on-blue: #ffffff;
-  --auth-link: #0a57d6;
-  --auth-positive: #00843d;
-  --auth-negative: #cc0033;
+  --auth-ground: var(--barrels-ground);
+  --auth-ink: var(--barrels-ink);
+  --auth-muted: var(--barrels-muted);
+  --auth-mist: var(--barrels-mist);
+  --auth-line: var(--barrels-line);
+  --auth-field-line: var(--barrels-field-line);
+  --auth-blue: var(--barrels-blue);
+  --auth-on-blue: var(--barrels-on-blue);
+  --auth-link: var(--barrels-link);
+  --auth-positive: var(--barrels-positive);
+  --auth-negative: var(--barrels-negative);
   /* Amber for the password meter and warning tiles: 3:1 non-text contrast on
      ground and mist (the shared --status-warning #ff9900 is 2.14:1 on white). */
   --auth-warning: #b36b00;
-  --auth-on-status: #ffffff;
+  --auth-on-status: var(--barrels-ground);
   --brand-font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
   --background: var(--auth-ground);
   --foreground: var(--auth-ink);
@@ -403,19 +396,7 @@ button {
 }
 
 .dark {
-  --auth-ground: #0d0d0f;
-  --auth-ink: #ffffff;
-  --auth-muted: #c9c9c9;
-  --auth-mist: #1a1a1d;
-  --auth-line: #2e2e33;
-  --auth-field-line: #8a8a8a;
-  --auth-blue: #4d94ff;
-  --auth-on-blue: #0d0d0f;
-  --auth-link: #4d94ff;
-  --auth-positive: #3ecf7a;
-  --auth-negative: #ff6b81;
   --auth-warning: #ffb020;
-  --auth-on-status: #0d0d0f;
 
   --popover: var(--auth-mist);
   color-scheme: dark;

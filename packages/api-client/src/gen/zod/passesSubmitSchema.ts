@@ -18,6 +18,14 @@ export const passesSubmitHeaderXBarrelsOrganisationSchema = z
   .optional();
 
 /**
+ * Idempotency-Key
+ * Client-chosen key that makes a retried request safe.
+ */
+export const passesSubmitHeaderIdempotencyKeySchema = z
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
+
+/**
  * AccessPassPublic
  * ``note``, ``reason`` and ``issued_by`` are empty for a reader they are not for.
  */
@@ -77,4 +85,5 @@ export const passesSubmitBodySchema = passApplicationSchema;
 
 export const passesSubmitHeadersSchema = z.object({
   "X-Barrels-Organisation": passesSubmitHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": passesSubmitHeaderIdempotencyKeySchema,
 });

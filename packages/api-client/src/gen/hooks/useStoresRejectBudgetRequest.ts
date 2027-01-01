@@ -22,7 +22,9 @@ type StoresRejectBudgetRequestOptions = {
     request_id: string;
   };
   query?: never;
-  headers?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
 };
 
 export const storesRejectBudgetRequestMutationKey = () =>
@@ -51,11 +53,12 @@ export function storesRejectBudgetRequestMutationOptions<TContext = unknown>(
     TContext
   >({
     mutationKey,
-    mutationFn: async ({ path, body }) => {
+    mutationFn: async ({ path, body, headers }) => {
       return storesRejectBudgetRequest({
         ...config,
         path,
         body,
+        headers,
         throwOnError: true,
       }).unwrap();
     },

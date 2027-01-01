@@ -23,12 +23,17 @@ type StoresGetBudgetRequestOptions = {
     request_id: string;
   };
   query?: never;
-  headers?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
 };
 
 export const storesGetBudgetRequestQueryKey = ({
   path,
-}: Omit<StoresGetBudgetRequestOptions, "headers">) =>
+  headers,
+}: Omit<StoresGetBudgetRequestOptions, "headers"> & {
+  headers?: StoresGetBudgetRequestOptions["headers"];
+}) =>
   [
     { url: "/api/v1/stores/budget-requests/:request_id", params: path },
   ] as const;
@@ -38,7 +43,7 @@ export type StoresGetBudgetRequestQueryKey = ReturnType<
 >;
 
 export function storesGetBudgetRequestQueryOptions(
-  { path }: StoresGetBudgetRequestOptions,
+  { path, headers }: StoresGetBudgetRequestOptions,
   config: Partial<
     Omit<
       RequestConfig,
@@ -46,11 +51,11 @@ export function storesGetBudgetRequestQueryOptions(
     >
   > = {}
 ) {
-  const queryKey = storesGetBudgetRequestQueryKey({ path });
+  const queryKey = storesGetBudgetRequestQueryKey({ path, headers });
   return queryOptions<
     BudgetRequestPublic,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >,
     BudgetRequestPublic,
     typeof queryKey
@@ -60,6 +65,7 @@ export function storesGetBudgetRequestQueryOptions(
       return storesGetBudgetRequest({
         ...config,
         path,
+        headers,
         signal: config.signal ?? signal,
         throwOnError: true,
       }).unwrap();
@@ -79,17 +85,21 @@ export function useStoresGetBudgetRequest<
 >(
   {
     path,
+    headers,
   }: {
     path:
       | StoresGetBudgetRequestOptions["path"]
       | (() => StoresGetBudgetRequestOptions["path"]);
+    headers?:
+      | StoresGetBudgetRequestOptions["headers"]
+      | (() => StoresGetBudgetRequestOptions["headers"]);
   },
   options: {
     query?: Partial<
       QueryObserverOptions<
         BudgetRequestPublic,
         ResponseErrorConfig<
-          ApiError | ApiError | ApiError | ValidationErrorResponse
+          ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
         >,
         TData,
         TQueryData,
@@ -112,7 +122,10 @@ export function useStoresGetBudgetRequest<
 ) {
   const { query: queryConfig = {}, client: config = {} } = options ?? {};
   const { client: queryClient, ...resolvedOptions } = queryConfig;
-  const resolvedParams = { path: typeof path === "function" ? path() : path };
+  const resolvedParams = {
+    path: typeof path === "function" ? path() : path,
+    headers: typeof headers === "function" ? headers() : headers,
+  };
   const queryKey =
     resolvedOptions?.queryKey ?? storesGetBudgetRequestQueryKey(resolvedParams);
 
@@ -126,7 +139,7 @@ export function useStoresGetBudgetRequest<
   ) as UseQueryResult<
     TData,
     ResponseErrorConfig<
-      ApiError | ApiError | ApiError | ValidationErrorResponse
+      ApiError | ApiError | ApiError | ApiError | ValidationErrorResponse
     >
   > & { queryKey: TQueryKey };
 

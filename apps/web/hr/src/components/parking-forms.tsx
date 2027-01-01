@@ -16,6 +16,7 @@ import {
   SignatureField,
 } from "@/components/leave-request-form";
 import {
+  FormFields,
   HiddenFields,
   SELECT_CLASS,
   SetupMessage,
@@ -35,7 +36,7 @@ import {
   RECIPIENT_MAX,
   REGISTRATION_MAX,
 } from "@/lib/parking-shared";
-import { useKeptForm } from "@/lib/use-kept-form";
+import { useKeptForm, useSavedDraft } from "@/lib/use-kept-form";
 
 const IDLE: ParkingFormState = { message: "", status: "idle" };
 const DECAL_IDLE: DecalFormState = { message: "", status: "idle" };
@@ -63,7 +64,14 @@ export function ParkingForm({
   signature: SignatureChoice;
 }) {
   const id = useId();
-  const { form, pending, state } = useKeptForm(saveParkingAction, IDLE);
+  const { form, pending, sending, state } = useKeptForm(
+    saveParkingAction,
+    IDLE,
+    {
+      keep: true,
+    }
+  );
+  const draft = useSavedDraft(state, permit);
   const values = state.values ?? initial;
   const [action, setAction] = useState(values.action);
   return (
@@ -76,112 +84,114 @@ export function ParkingForm({
       <HiddenFields
         values={{
           org_slug: orgSlug,
-          permit_id: permit?.id ?? "",
-          shown_at: permit?.updated_at ?? "",
+          permit_id: draft?.id ?? "",
+          shown_at: draft?.updated_at ?? "",
         }}
       />
-      <div>
-        <p>Department</p>
-        <p className="font-medium">{departmentName}</p>
-      </div>
-      <label className="space-y-1" htmlFor={`${id}-action`}>
-        <span>What are you asking for?</span>
-        <select
-          className={SELECT_CLASS}
-          id={`${id}-action`}
-          name="action"
-          onChange={(event) => setAction(event.target.value)}
-          required
-          value={action}
-        >
-          {PARKING_ACTIONS.map((item) => (
-            <option key={item.value} value={item.value}>
-              {item.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="space-y-1" htmlFor={`${id}-other`}>
-        <span>Details, only for Other</span>
-        <Input
-          className="min-h-11"
-          defaultValue={values.other}
-          id={`${id}-other`}
-          maxLength={OTHER_MAX}
-          name="other"
+      <FormFields sending={sending}>
+        <div>
+          <p>Department</p>
+          <p className="font-medium">{departmentName}</p>
+        </div>
+        <label className="space-y-1" htmlFor={`${id}-action`}>
+          <span>What are you asking for?</span>
+          <select
+            className={SELECT_CLASS}
+            id={`${id}-action`}
+            name="action"
+            onChange={(event) => setAction(event.target.value)}
+            required
+            value={action}
+          >
+            {PARKING_ACTIONS.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="space-y-1" htmlFor={`${id}-other`}>
+          <span>Details, only for Other</span>
+          <Input
+            className="min-h-11"
+            defaultValue={values.other}
+            id={`${id}-other`}
+            maxLength={OTHER_MAX}
+            name="other"
+          />
+        </label>
+        <label className="space-y-1" htmlFor={`${id}-registration`}>
+          <span>Vehicle registration number</span>
+          <Input
+            autoComplete="off"
+            className="min-h-11"
+            defaultValue={values.registration}
+            id={`${id}-registration`}
+            maxLength={REGISTRATION_MAX}
+            name="registration"
+            required
+          />
+        </label>
+        <label className="space-y-1" htmlFor={`${id}-insurance-issue`}>
+          <span>Vehicle insurance issued on (optional)</span>
+          <Input
+            className="min-h-11"
+            defaultValue={values.insuranceIssue}
+            id={`${id}-insurance-issue`}
+            name="insurance_issue"
+            type="date"
+          />
+        </label>
+        <label className="space-y-1" htmlFor={`${id}-insurance-expiry`}>
+          <span>Vehicle insurance expires on (optional)</span>
+          <Input
+            className="min-h-11"
+            defaultValue={values.insuranceExpiry}
+            id={`${id}-insurance-expiry`}
+            name="insurance_expiry"
+            type="date"
+          />
+        </label>
+        <label className="space-y-1" htmlFor={`${id}-company`}>
+          <span>Company (optional)</span>
+          <Input
+            className="min-h-11"
+            defaultValue={values.company}
+            id={`${id}-company`}
+            maxLength={COMPANY_MAX}
+            name="company"
+          />
+        </label>
+        <label className="space-y-1" htmlFor={`${id}-phone`}>
+          <span>Phone (optional)</span>
+          <Input
+            autoComplete="tel"
+            className="min-h-11"
+            defaultValue={values.phone}
+            id={`${id}-phone`}
+            maxLength={PHONE_MAX}
+            name="phone"
+            type="tel"
+          />
+        </label>
+        <section aria-labelledby={`${id}-conditions`} className="space-y-2">
+          <h2 className="font-medium" id={`${id}-conditions`}>
+            Conditions you sign
+          </h2>
+          <ul className="list-disc space-y-1 pl-5">
+            {PARKING_CONDITIONS.map((condition) => (
+              <li key={condition}>{condition}</li>
+            ))}
+          </ul>
+        </section>
+        <CoApproverField choices={coApprovers} id={id} />
+        <SignatureField
+          href={`/${orgSlug}/me/signature`}
+          id={id}
+          signature={signature}
+          subject="parking application"
         />
-      </label>
-      <label className="space-y-1" htmlFor={`${id}-registration`}>
-        <span>Vehicle registration number</span>
-        <Input
-          autoComplete="off"
-          className="min-h-11"
-          defaultValue={values.registration}
-          id={`${id}-registration`}
-          maxLength={REGISTRATION_MAX}
-          name="registration"
-          required
-        />
-      </label>
-      <label className="space-y-1" htmlFor={`${id}-insurance-issue`}>
-        <span>Vehicle insurance issued on (optional)</span>
-        <Input
-          className="min-h-11"
-          defaultValue={values.insuranceIssue}
-          id={`${id}-insurance-issue`}
-          name="insurance_issue"
-          type="date"
-        />
-      </label>
-      <label className="space-y-1" htmlFor={`${id}-insurance-expiry`}>
-        <span>Vehicle insurance expires on (optional)</span>
-        <Input
-          className="min-h-11"
-          defaultValue={values.insuranceExpiry}
-          id={`${id}-insurance-expiry`}
-          name="insurance_expiry"
-          type="date"
-        />
-      </label>
-      <label className="space-y-1" htmlFor={`${id}-company`}>
-        <span>Company (optional)</span>
-        <Input
-          className="min-h-11"
-          defaultValue={values.company}
-          id={`${id}-company`}
-          maxLength={COMPANY_MAX}
-          name="company"
-        />
-      </label>
-      <label className="space-y-1" htmlFor={`${id}-phone`}>
-        <span>Phone (optional)</span>
-        <Input
-          autoComplete="tel"
-          className="min-h-11"
-          defaultValue={values.phone}
-          id={`${id}-phone`}
-          maxLength={PHONE_MAX}
-          name="phone"
-          type="tel"
-        />
-      </label>
-      <section aria-labelledby={`${id}-conditions`} className="space-y-2">
-        <h2 className="font-medium" id={`${id}-conditions`}>
-          Conditions you sign
-        </h2>
-        <ul className="list-disc space-y-1 pl-5">
-          {PARKING_CONDITIONS.map((condition) => (
-            <li key={condition}>{condition}</li>
-          ))}
-        </ul>
-      </section>
-      <CoApproverField choices={coApprovers} id={id} />
-      <SignatureField
-        href={`/${orgSlug}/me/signature`}
-        id={id}
-        signature={signature}
-        subject="parking application"
-      />
+      </FormFields>
       <div className="flex flex-wrap gap-3">
         <Button
           className={BUTTON_CLASS}

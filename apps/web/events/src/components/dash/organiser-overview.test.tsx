@@ -227,6 +227,7 @@ describe("OrganiserOverview sales panel", () => {
             title: "Past Jam",
           }),
         ]}
+        viewerAccount="ada"
         viewerName="Ada Byron"
       />
     );
@@ -278,6 +279,7 @@ describe("OrganiserOverview sales panel", () => {
         listings={listings}
         now={NOW}
         organiser={makeOrganiser({ name: "Feel Free Promotions" })}
+        viewerAccount="ada"
         viewerName="Ada Byron"
       />
     );
@@ -313,6 +315,7 @@ describe("OrganiserOverview", () => {
         listings={listings}
         now={NOW}
         organiser={makeOrganiser({ name: "Feel Free Promotions" })}
+        viewerAccount="ada"
         viewerName="Ada Byron"
       />
     );
@@ -335,6 +338,7 @@ describe("OrganiserOverview", () => {
         listings={[]}
         now={NOW}
         organiser={makeOrganiser({ name: "Feel Free Promotions" })}
+        viewerAccount="ada"
         viewerName="Ada Byron"
       />
     );
@@ -382,6 +386,7 @@ describe("OrganiserOverview next event", () => {
         settlement={[
           summary({ listingId: "evt-n", claimed: 612, admitted: 4, issues: 0 }),
         ]}
+        viewerAccount="ada"
         viewerName="Ada Byron"
       />
     );
@@ -446,6 +451,7 @@ describe("OrganiserOverview notice", () => {
         notice={<p role="note">Awaiting verification</p>}
         now={NOW}
         organiser={makeOrganiser({ name: "Feel Free Promotions" })}
+        viewerAccount="ada"
         viewerName="Ada Byron"
       />
     );

@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-23
+**Last updated:** 2027-01-01
 
 How the CMS app works, moved unchanged out of `apps/web/cms/AGENTS.md` so agents load it only when they work on that area. The AGENTS.md file keeps the rules in short form and says which section to read. Paths without a folder are under `apps/web/cms/`. Keep this file current in the PR that changes the behaviour.
 
@@ -20,10 +20,10 @@ Port **3006** (`docs/ports.md`), served by the DigitalOcean stack at `cms.barrel
 - **Approve for social** (`socialField(publishKey)`: `social.approveForSocial`, publishers only) with publication fires `distributeForSocial` (`lib/social-distribution.ts`, in each editorial collection's `afterChange`). It sends only when the post is published, approved, a supported platform is chosen (Facebook, Instagram, WhatsApp Channel; X, YouTube and LinkedIn stay copy-and-paste), and `CMS_DISTRIBUTION_SECRET` and `GMS_SITE_URL` are set. The POST goes to `{AUTH_API_URL}/api/v1/content-distribution/internal/posts` with `X-CMS-Secret`. FastAPI keys each post `cms:<collection>:<slug>:<platform>`, so every save of an approved post sends the same body and a re-save cannot double-post. A failure is reported as `cms-social-distribution` and never blocks publishing. Each chosen platform gets its own request (one platform per body, so the key is per platform) with its own image: the desk post's per-platform picture (`facebookImage`, `instagramImage`, `whatsappImage`), else the general social image, else the cover (`imageSources` in `lib/social-distribution.ts`). The shared starting caption is not sent; each platform's own copy is. Desk posts also carry `basedOn` (the first product link, shown as "Based on the ..."); the page's sharing image is `socialImageUrl` (social image, then cover).
 - **Desk pins** (`collections/desk-updates.ts`, `lib/public-feed.ts`). Only `cms.homepage.manage` holders can set `pinned` and the optional `pinUntil`. The picker uses Grenada time and Postgres stores the instant in UTC for both posts and versions. The feed sends only the computed `pinned` flag. A checked pin lasts until the chosen instant, or indefinitely if blank. The homepage query excludes ended pins before limiting the results to six. The post stays in the ordinary feed by publication date, subject to its publication window. Its picture stops taking precedence on the official card.
 - Dedicated `gms_cms` database and role inside the shared Postgres (`pnpm cms:setup-db`, idempotent). Payload migrations live in `src/migrations/`; the runtime graph for CI migration checks is `packages/cms-migrations`.
-- Identity is **FastAPI's**: sign-in is the ADR-0017 single sign-on hand-off (`src/app/auth/{start,callback,logout,logout-all}`, styled page `src/app/(auth)/signin`, secret `CMS_SSO_CLIENT_SECRET`, cookie `cms_session`; `logout` (`src/lib/request-guards.ts`) and `logout-all` (`signOutOfAllAppsResponse`, `@barrelsgd/auth`) refuse a POST whose Origin is missing or not this host, #4365; the only caller is the same-origin form in `components/logout-button.tsx`, whose `logout-all` form names the signed-in person in `account`, so nobody else's sessions end); `src/proxy.ts` redirects a signed-out `/admin` visit to `/signin` before render (routing only, the page still checks the account). `src/lib/fastapi-strategy.ts` + `fastapi-identity.ts` authenticate explicitly granted accounts through a CMS-scoped session. Access rules in `src/access.ts` use FastAPI permission keys: `PUBLISH_KEYS` (`cms.publish.<collection>`) per section, plus `cms.article.create`, `cms.article.edit.all`, `cms.article.manage`. New keys are declared in `apps/api/fastapi/src/auth/register.py` (the CMS keys sit there; `permissions.py` only collects the module manifests).
+- Identity is **FastAPI's**: sign-in is the ADR-0017 single sign-on hand-off (`src/app/auth/{start,callback,logout,logout-all}`, styled page `src/app/(auth)/signin`, secret `CMS_SSO_CLIENT_SECRET`, cookie `cms_session`; `logout` (`src/lib/request-guards.ts`) and `logout-all` (`signOutOfAllAppsResponse`, `@barrelsgd/auth`) refuse a POST whose Origin is missing or not this host, #4365; the callers are the same-origin forms in `components/logout-button.tsx` and on `/signin`, whose `logout-all` form names the signed-in person in `account`, so nobody else's sessions end); `src/proxy.ts` sends a signed-out `/admin` visit straight on to `/auth/start`, back to the same page. With a cookie, the proxy passes the editor path and query to the page. If the session has ended, the page sends them through `/signin` and the local return check. Only editor addresses are kept; `/signin` stops only after a failed hand-off or for a signed-in account the editor does not admit; a request that another site makes with the editor's session is refused (`isFromAnotherSite`), except for a top-level visit to an editor page, including the return from Google's sign-in. This exception never admits an API request. An unconfirmed Sign out clears the editor cookie and opens the warning on the sign-in site. `src/lib/fastapi-strategy.ts` + `fastapi-identity.ts` authenticate explicitly granted accounts through a CMS-scoped session. Access rules in `src/access.ts` use FastAPI permission keys: `PUBLISH_KEYS` (`cms.publish.<collection>`) per section, plus `cms.article.create`, `cms.article.edit.all`, `cms.article.manage`. New keys are declared in `apps/api/fastapi/src/auth/register.py` (the CMS keys sit there; `permissions.py` only collects the module manifests). Staff rules ask for a weather key (`isWeatherStaff`, `src/lib/permissions.ts`, which lists the keys; add a new weather key there), never only for a sign-in (#2929).
 - Public feeds (anonymous, published only, no staff fields; shaped in `src/lib/public-feed.ts`): `GET /api/public/home` (every homepage part; each fails independently; `authorName` is the author's first and last name from the API's `shown_name`, or null when the saved value is not a first and last name (`src/lib/author-name.ts`); the saved field itself is staff-only and is never rewritten), `GET /api/public/articles?collection=&slug=`, `GET /api/public/questions?slug=&topic=` and `GET /api/public/quizzes?slug=` and `GET /api/public/newsletter` (ticked posts for the digest, above). Latest reports and imagery are FastAPI data (reports come from `/wxproducts/public/products`), never CMS fields. A signed-out request to a collection gets the posts that are public now, each with the fields listed in `READER_FIELDS` (`src/lib/reader-fields.ts`), and may filter only by those and sort only by the ones in `src/lib/reader-sort.ts`. A field that is not listed is for signed-in staff, so a new field stays with them until it is added to the list. Anything else a collection or global can do needs a signed-in user (`limitSignedOut`, `src/lib/signed-out.ts`, applied to the finished config in `src/payload.config.ts`). A feed reads with `feedRead()`, which adds the fields it shapes itself (body, author name, related posts, sharing picture, homepage and newsletter flags); send readers the shaped answer, never the post. Health: `/api/health`, `/api/ready`.
 - **One rule for when a post is public:** `publicWhere` (`src/lib/publication-window.ts`): published, inside the optional show-from and take-off times (`publishAt`, `unpublishAt`), and inside the dates some posts have of their own (a live post's `expiresAt`, a sky note's first and last day). The feeds ask with it, and the collections' read rule (`readPosts` in `src/access.ts`) holds every signed-out request and every linked post to it. Change the rule there, never in a feed. The times are checked when a reader asks; there is no job runner, and Payload's `schedulePublish` is not used (it needs `versions.drafts`, which these collections do not enable). `GET /api/public/preview?token=` serves one draft for a signed token (`lib/preview-link.ts`: two hours, key derived from `PAYLOAD_SECRET`, `noindex`, `no-store`). `GMS_PREVIEW_URL` turns on the admin Preview button. The weather site's page at that address (`apps/web/gms/src/app/(pages)/preview`, `noindex`, `no-store`) reads the token through this endpoint and renders articles (desk updates, stories, report write-ups) with the published article's own body. Forged or expired tokens get the endpoint's 404; questions and live posts are not previewed on the site yet.
-- Audit and checks: every editorial save writes `publication-log` records (`lib/publication-log.ts`; editors read them, nobody edits). Staff-only `GET /api/broken-links` (`lib/broken-links.ts`) lists related links whose product, warning or page is withdrawn or missing, using the same resolver the editor uses (`checkLink` in `lib/link-titles.ts`).
+- Audit and checks: editorial and Signal items write `publication-log` records when their status, show-from time, take-off time or deletion changes what is public (clearing a take-off time still to come is not recorded; `lib/publication-log.ts`; each publication's editors read their own, nobody edits). Staff-only `GET /api/broken-links` (`lib/broken-links.ts`) lists related links whose product, warning or page is withdrawn or missing, using the same resolver the editor uses (`checkLink` in `lib/link-titles.ts`).
 
 - **Card pictures** (global `card-pictures`, `globals/card-pictures.ts`; #1149): one picture, credit and optional show-from/show-until for each kind of homepage card (`CARD_PICTURE_KINDS` in `@barrelsgd/gms/card-pictures`: forecast, marine, outlook, climate bulletin, Plan your week). `cms.homepage.manage` sets them; a picture needs a credit and Alt text to be saved (`lib/card-pictures.ts`). The global is readable by signed-in staff only (that keeps the schedule private, not the files: media is public once uploaded); `/api/public/home` sends `cardPictures` with the ones showing now. Media edits follow the same rule as content edits (`lib/media-access.ts`), and the media list is for signed-in staff while files stay public. Saves of this global and of `homepage` write a `publication-log` record. The migration only adds its two tables, so until an editor adds a picture the feed sends `{}` and the site is unchanged.
 
@@ -31,7 +31,7 @@ Editor-facing guide for desk posts (plain language): `docs/operations/cms-editor
 
 ## Rules
 
-- **CMS admission:** only system administrators grant `none`/`writer`/`publisher` in GMS Admin Users. Department and legacy Payload roles never grant access; CMS tokens must remain isolated from staff APIs.
+- **CMS admission:** only system administrators grant `none`/`writer`/`publisher` in GMS Admin Users, once for the weather content and once for Grenada Signal. Department and legacy Payload roles never grant access; CMS tokens must remain isolated from staff APIs.
 - Env through `src/env.ts` only. New: `GMS_SITE_URL` (the weather site's public origin, for newsletter and social links) and `CMS_DISTRIBUTION_SECRET` (at least 32 characters, shared with FastAPI as `X-CMS-Secret`). Neither is written to any `.env` file by agents.
 - `src/lib/zod-jitless.ts` stops Zod's eval probe under the CSP (#2163). Payload's migration loader loads this config without Sentry. Lib modules that the config imports must load `./report-error` lazily (as `lib/social-attachments.ts` and `lib/social-distribution.ts` do).
 - After changing collections, run `generate:types` and `generate:importmap` and commit the generated `payload-types.ts` / import map. Commit them exactly as Payload writes them: Biome ignores both (`biome.jsonc`), so the dev server's rewrites never fail `check:ci`.
@@ -49,6 +49,46 @@ CMS_TEST_DATABASE_URL="$DATABASE_URL" pnpm --filter @barrelsgd/web-cms test   # 
 ```
 
 The editorial Postgres suite compares an already-read story with the stored-story query at the exact show-from and take-off times. It checks that the start is included and the end is excluded.
+
+## Grenada Signal
+
+`signal-stories` and `signal-briefs` hold Signal's content: draft, ready for review,
+published, with `cms.signal.write` and `cms.signal.publish`. A signed-out request
+reads none of the collections, and signal.barrels.gd still builds from its own files.
+
+`GET /api/public/signal?kind=stories|briefs&page=1` (`src/lib/signal-feed.ts`) gives
+published items inside their show-from and take-off times, 100 to a page, as
+`{ items, nextPage }` (`nextPage` is null on the last). Every item has `slug` (its
+address on the site), `title`, `dek`, `bodyMarkdown`, `publishedAt` and `updatedAt`.
+A story adds `section`, `byline`, `tags`, `sources` (`label`, `url`) and `picture`
+(`url` on the CMS, `alt`, `credit`; or null); a brief adds `date` (`YYYY-MM-DD`) and
+`presenter`.
+
+`bodyMarkdown` is for a plain Markdown renderer: `{` and `}` are not escaped, so it must
+never be compiled as MDX. Pictures placed inside the body are left out. The feed does not
+depend on the `cms-signal` switch: it gives whatever has been published.
+
+The publication log records changes to what is public made by status, the show-from
+time, the take-off time or deletion. Clearing a take-off time still to come leaves no
+record. Signal's
+publishers read Signal's records and weather editors the weather records.
+
+A Signal item is always Signal's. A file added from a weather post or page is the
+weather service's, and one added from a Signal item is Signal's; in the media
+library the publication is the one picked. The picture fields of weather posts
+and pages take only the weather service's files. Pictures placed inside body
+text are not limited this way.
+
+Import those files as drafts (sourced stories and briefs only, safe to repeat), in
+`apps/web/cms`, after the person named has signed in to the CMS once:
+
+```bash
+SIGNAL_IMPORT_AS=<their email> node --env-file-if-exists=.env.local \
+  node_modules/payload/bin.js run scripts/import-signal.ts
+```
+
+Pictures are not imported. An item is skipped only while its address exists, so
+running the import again brings back a draft that was deleted.
 
 ## Related
 

@@ -17,7 +17,7 @@ export default function GlobalError({
   }, [error]);
 
   return (
-    <html lang="en">
+    <html className="barrels-theme" lang="en">
       <body>
         <h2>Something went wrong</h2>
         <button onClick={() => retry()} type="button">

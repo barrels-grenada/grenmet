@@ -9,12 +9,15 @@ import {
   startHandoff,
   withoutPrompt,
 } from "@/lib/handoff";
+import { reportError } from "@/lib/report-error";
 import { returnForAccount } from "@/lib/return-for-account";
 import {
+  clearForNextPerson,
   clearSessionCookie,
-  logoutSession,
   readSessionCookie,
+  releaseSession,
 } from "@/lib/session";
+import { SIGN_OUT_NOT_ENDED_PATH } from "@/lib/sign-in-links";
 import {
   formIsForThisPerson,
   signedInPerson,
@@ -78,11 +81,12 @@ export async function continueAsAccount(formData: FormData): Promise<void> {
 }
 
 /**
- * "Sign in again" (`prompt=login`) and "Use another account": ends this browser's
- * account session when it is the one the screen was drawn for (for another one the
- * screen comes again), then signs in from scratch and returns to /continue without
- * the prompt, so the next code is issued only after a fresh credential. Other devices
- * keep theirs.
+ * "Sign in again" (`prompt=login`) and "Use another account", for the account the
+ * screen was drawn for (for another one the screen comes again). Then signs in from
+ * scratch and returns to /continue without the prompt, so the next code is issued only
+ * after a fresh credential. "Sign in again" is the same person: the everyday apps they
+ * have open here stay. "Use another account" signs this browser out first, every app
+ * included, and stops when that was not confirmed. Other devices keep theirs.
  */
 export async function signInAgain(formData: FormData): Promise<void> {
   const request = parseHandoffRequest(
@@ -97,15 +101,22 @@ export async function signInAgain(formData: FormData): Promise<void> {
   if (!(await formIsForThisPerson(formData.get("account")))) {
     redirect(continuePath(request));
   }
-  const sessionToken = await readSessionCookie();
-  if (sessionToken) {
-    try {
-      await logoutSession(sessionToken);
-    } catch {
-      // The cookie is cleared below either way.
+  if (request.promptLogin) {
+    const sessionToken = await readSessionCookie();
+    if (sessionToken) {
+      try {
+        // The cookie stays with its ended session: should somebody else sign in now,
+        // the API still knows whose apps to end (`writeSessionCookie`).
+        await releaseSession(sessionToken);
+      } catch (error) {
+        // Without the cookie the next page asks for a fresh credential all the same.
+        reportError(error, "auth-sign-in-again");
+        await clearSessionCookie();
+      }
     }
+  } else if (!(await clearForNextPerson())) {
+    redirect(SIGN_OUT_NOT_ENDED_PATH);
   }
-  await clearSessionCookie();
   redirect(
     `/?${new URLSearchParams({ app: request.app, returnTo: continuePath(withoutPrompt(request)) })}` as Route
   );

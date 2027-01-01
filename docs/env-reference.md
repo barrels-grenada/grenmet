@@ -24,12 +24,13 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-414 variables.
+416 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | api: auth | no | no | `60` |
 | `ACCOUNT_APP_URL` | api: auth; web: account, auth, bookings | no | no | api auth, web account, web bookings: `"http://localhost:3018"`; web auth: unset |
+| `ACCOUNT_RESTORE_DAYS` | api: auth | no | no | `30` |
 | `ACCOUNT_SESSION_COOKIE_NAME` | web: account | no | no | `"account_session"` |
 | `ACCOUNT_SSO_CLIENT_SECRET` | api: auth; web: account | yes | no | hidden (secret) |
 | `ACCOUNT_SSO_ENABLED` | web: auth | no | no | unset |
@@ -109,7 +110,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `CARPARK_APP_URL` | api: auth | no | no | `"https://park.barrels.gd"` |
 | `CDSAPI_KEY` | api: environmental | yes | no | hidden (secret) |
 | `CDSAPI_URL` | api: environmental | no | no | `"https://ads.atmosphere.copernicus.eu/api"` |
-| `CF_PAGES_BRANCH` | web: gaa | no | no | see `apps/web/gaa/src/env.ts` |
+| `CF_PAGES_BRANCH` | web: gaa, learn | no | no | web gaa: see `apps/web/gaa/src/env.ts`; web learn: see `apps/web/learn/src/env.ts` |
 | `CMS_API_URL` | web: gms | no | no | unset |
 | `CMS_APP_URL` | api: auth | no | no | `"http://localhost:3006"` |
 | `CMS_DEPARTMENT_ID` | web: cms | no | no | `"GMS"` |
@@ -205,6 +206,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `JANITORIAL_DATABASE_URL` | api: janitorial | yes | no | hidden (secret) |
 | `JANITORIAL_DB_NAME` | api: janitorial/migrations/env | no | no | computed |
 | `JANITOR_APP_URL` | api: auth; web: gaa-admin, ops | no | no | api auth: `"https://janitor.barrels.gd"`; web gaa-admin, web ops: unset |
+| `LEARN_SHOW_ISLAND` | web: learn | no | no | see `apps/web/learn/src/env.ts` |
 | `LEARN_SITE_URL` | web: learn | no | no | see `apps/web/learn/src/env.ts` |
 | `LOGIN_FAILURE_WINDOW_SECONDS` | api: auth | no | no | `900` |
 | `LOGIN_LOCKOUT_SECONDS` | api: auth | no | no | `900` |
@@ -257,12 +259,12 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `NEXT_PUBLIC_POSTHOG_HOST` | web: auth, docs, gaa-admin, gms | no | no | `"https://us.i.posthog.com"` |
 | `NEXT_PUBLIC_POSTHOG_KEY` | web: auth, docs, gaa-admin, gms | no | no | `""` |
 | `NEXT_PUBLIC_RELEASE` | web: account, admin, bookings, cap, gmsdash, hr | no | no | `""` |
-| `NEXT_PUBLIC_SENTRY_DSN` | web: account, admin, auth, bookings, cap, docs, gaa-admin, gms, gmsdash, hr, mbia, signal | no | no | unset |
-| `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | web: account, admin, auth, bookings, cap, docs, gaa-admin, gms, gmsdash, hr, mbia, signal | no | no | `"development"` |
+| `NEXT_PUBLIC_SENTRY_DSN` | web: account, admin, auth, bookings, cap, docs, gaa-admin, gms, gmsdash, hr, mbia, ops, signal | no | no | unset |
+| `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | web: account, admin, auth, bookings, cap, docs, gaa-admin, gms, gmsdash, hr, mbia, ops, signal | no | no | web account, web admin, web auth, web bookings, web cap, web docs, web gaa-admin, web gms, web gmsdash, web hr, web mbia, web signal: `"development"`; web ops: unset |
 | `NEXT_PUBLIC_SITE_URL` | web: bookings, cap, docs, elections, events, gms, mbia, signal | no | no | web bookings: unset; web cap: `"http://localhost:3010"`; web docs: `"http://localhost:3002"`; web elections: `"http://localhost:3007"`; web events: `"http://localhost:3009"`; web gms: `"http://localhost:3003"`; web mbia: `"http://localhost:3005"`; web signal: `"http://localhost:3004"` |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | web: bookings, docs, events, gms, mbia, signal | no | no | `""` |
 | `NEXT_PUBLIC_WXWATCH_OBJECT_STORAGE` | web: gaa-admin | no | no | `"false"` |
-| `NODE_ENV` | web: account, admin, auth, bookings, gaa-admin, gmsdash, hr, ops; pwa: bus, carpark, janitor, salesbus, shopkeeper | no | no | web account, web admin, web auth, web bookings, web gaa-admin, web gmsdash, web hr, web ops: `"development"`; pwa bus: see `apps/pwa/bus/src/env.ts`; pwa carpark: see `apps/pwa/carpark/src/env.ts`; pwa janitor: see `apps/pwa/janitor/src/env.ts`; pwa salesbus: see `apps/pwa/salesbus/src/env.ts`; pwa shopkeeper: see `apps/pwa/shopkeeper/src/env.ts` |
+| `NODE_ENV` | web: account, admin, auth, bookings, gaa-admin, gmsdash, hr, learn, ops; pwa: bus, carpark, janitor, salesbus, shopkeeper | no | no | web account, web admin, web auth, web bookings, web gaa-admin, web gmsdash, web hr, web ops: `"development"`; web learn: see `apps/web/learn/src/env.ts`; pwa bus: see `apps/pwa/bus/src/env.ts`; pwa carpark: see `apps/pwa/carpark/src/env.ts`; pwa janitor: see `apps/pwa/janitor/src/env.ts`; pwa salesbus: see `apps/pwa/salesbus/src/env.ts`; pwa shopkeeper: see `apps/pwa/shopkeeper/src/env.ts` |
 | `NON_PRODUCTION_RECIPIENTS` | api: email_config | no | no | `""` |
 | `NOTIFICATIONS_BATCH_SIZE` | api: notifications | no | no | `50` |
 | `NOTIFICATIONS_EMAIL_ALLOWED_DOMAINS` | api: notifications | no | no | `""` |

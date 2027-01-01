@@ -406,6 +406,11 @@ ROUTES = [
         "/api/v1/organisations/admin/push-agents/pairing-codes",
         {"organisation_id": "o", "label": "Terminal"},
     ),
+    (
+        "POST",
+        f"/api/v1/organisations/admin/push-agents/pairing-codes/{ID}/cancel",
+        None,
+    ),
     ("POST", f"/api/v1/organisations/admin/push-agents/{ID}/revoke", None),
     (
         "POST",
@@ -572,6 +577,7 @@ ROUTES = [
     ),
     ("PATCH", f"/api/v1/auth/users/{ID}", {"is_active": False}),
     ("PATCH", f"/api/v1/auth/users/{ID}", {"cms_access": "writer"}),
+    ("PATCH", f"/api/v1/auth/users/{ID}", {"cms_signal_access": "writer"}),
     # Account onboarding (#3424 slice 2): issue and vouch hold a global key and step-up.
     ("POST", f"/api/v1/auth/onboarding/{ID}/activation", {"identity_confirmed": True}),
     (
@@ -1288,6 +1294,7 @@ async def test_superuser_name_edit_of_a_user_needs_no_step_up(
     [
         {"is_active": False},
         {"cms_access": "writer"},
+        {"cms_signal_access": "writer"},
         {"email": "moved@example.com"},
         {"is_superuser": False},
         {"first_name": "Renamed", "is_active": False},
@@ -1374,6 +1381,7 @@ async def test_delegated_user_manager_is_never_asked_on_user_writes(
 _PORTAL_FIELD_BODIES = [
     {"is_active": False},
     {"cms_access": "writer"},
+    {"cms_signal_access": "writer"},
     {"first_name": "Renamed", "is_active": True},
 ]
 _CONSOLE_ONLY_BODIES = [

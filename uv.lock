@@ -6290,7 +6290,7 @@ wheels = [
 
 [[package]]
 name = "sutron-collector"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "scripts/sutron-collector" }
 dependencies = [
     { name = "pyserial" },

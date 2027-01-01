@@ -1,39 +1,41 @@
-import type { Metadata, Route } from "next";
-import Link from "next/link";
-import { AbsenteeReportForm } from "@/components/absentee-report-form";
+import type { Metadata } from "next";
+import { FiledForms, FiledFormsLinks } from "@/components/filed-forms";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
-import { loadMyEmployment } from "@/lib/hr-me-employment";
-import { loadMySignature } from "@/lib/hr-my-signature";
-import { signatureChoice } from "@/lib/signature-choice";
+import { loadColleagueNames } from "@/lib/colleague-names";
+import { absenceLine } from "@/lib/filed-form-lines";
+import { loadMyAbsences } from "@/lib/hr-filed-forms";
+import type { QueryValue } from "@/lib/page-query";
+import { pickPage } from "@/lib/page-query";
 
-export const metadata: Metadata = {
-  title: "Absentee report",
-};
+export const metadata: Metadata = { title: "My absentee reports" };
 
 export const dynamic = "force-dynamic";
 
 interface Props {
   params: Promise<{ orgSlug: string }>;
+  searchParams: Promise<{ done?: QueryValue; page?: QueryValue }>;
 }
 
 /**
- * The absentee report form at `/<orgSlug>/forms/absentee`. The slug is checked
- * first; the department shown is the person's own (`GET /hr/me/employment`) and
- * the report is filed for the signed-in person only. They sign with their saved
- * signature (`GET /hr/signature/me`). Reading and approving reports stay in the
- * portal.
+ * Absences of the signed-in person, and those they reported for a colleague, at
+ * `/<orgSlug>/forms/absentee`. The API gives nobody else's.
  */
-export default async function AbsenteeReportPage({ params }: Props) {
+export default async function AbsenteeListPage({
+  params,
+  searchParams,
+}: Props) {
   const { orgSlug } = await params;
+  const query = await searchParams;
   const gate = await openMyScreen(orgSlug, "forms/absentee");
   if (!gate.ready) {
     return gate.page;
   }
-  const { accessToken, organisation, organisations } = gate;
-  const [employment, signatureLoad] = await Promise.all([
-    loadMyEmployment(accessToken, organisation.id),
-    loadMySignature(accessToken),
+  const { accessToken, account, organisation, organisations } = gate;
+  const page = pickPage(query.page);
+  const [load, names] = await Promise.all([
+    loadMyAbsences(accessToken, organisation.id, page),
+    loadColleagueNames(accessToken, organisation.id, account),
   ]);
 
   return (
@@ -41,62 +43,29 @@ export default async function AbsenteeReportPage({ params }: Props) {
       <MyScreenHeader
         count={organisations.length}
         organisationName={organisation.name}
-        title="Absentee report"
+        title="My absentee reports"
       >
-        <Link
-          className="inline-flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline"
-          href={`/${organisation.slug}/forms` as Route}
-        >
-          Back to HR forms
-        </Link>
+        <FiledFormsLinks kind="absentee" orgSlug={organisation.slug} />
       </MyScreenHeader>
-      {renderBody(employment, signatureLoad, organisation.slug)}
+      <FiledForms
+        done={query.done}
+        kind="absentee"
+        load={
+          load.ok
+            ? {
+                ok: true,
+                value: {
+                  count: load.value.count,
+                  forms: load.value.data.map((report) =>
+                    absenceLine(report, account, names)
+                  ),
+                },
+              }
+            : load
+        }
+        orgSlug={organisation.slug}
+        page={page}
+      />
     </OrganisationPage>
-  );
-}
-
-function renderBody(
-  employment: Awaited<ReturnType<typeof loadMyEmployment>>,
-  signatureLoad: Awaited<ReturnType<typeof loadMySignature>>,
-  orgSlug: string
-) {
-  if (!employment.ok) {
-    if (employment.reason === "not-granted") {
-      return (
-        <p className="text-muted-foreground">
-          You cannot file an absentee report in this organisation.
-        </p>
-      );
-    }
-    if (employment.reason === "not-employed") {
-      return (
-        <p className="text-muted-foreground">
-          You have no current employment record in this organisation, so you
-          cannot file an absentee report here.
-        </p>
-      );
-    }
-    return (
-      <p className="text-muted-foreground" role="alert">
-        We could not load your employment record just now. Refresh the page to
-        try again.
-      </p>
-    );
-  }
-  if (!employment.employment.department_id) {
-    return (
-      <p className="text-muted-foreground">
-        Your employment record has no department yet, so you cannot file an
-        absentee report. Ask HR to add one.
-      </p>
-    );
-  }
-  return (
-    <AbsenteeReportForm
-      departmentName={employment.employment.department_name}
-      orgSlug={orgSlug}
-      signature={signatureChoice(signatureLoad)}
-      signatureHref={`/${orgSlug}/me/signature`}
-    />
   );
 }

@@ -7,12 +7,18 @@ const auth = vi.hoisted(() => ({
   exchangeSessionForAccessToken: vi.fn(),
   isLockedAnswer: () => Promise.resolve(false),
   isSessionLocked: () => false,
-  logoutSession: vi.fn(),
   readSessionCookie: vi.fn(),
   refuseSignOutOfOther: vi.fn(),
   getRequestOrigin: (headers: Headers) => `https://${headers.get("host")}`,
 }));
-vi.mock("@barrelsgd/auth/server", () => auth);
+vi.mock("@barrelsgd/auth/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@barrelsgd/auth/server")>()),
+  ...auth,
+}));
+vi.mock("next/headers", () => ({
+  cookies: () => ({ get: () => ({ value: "session" }) }),
+  headers: () => new Headers(),
+}));
 vi.mock("@barrelsgd/auth", () => ({
   isAuthApiError: (error: unknown) =>
     error instanceof Error && "status" in error,
@@ -66,10 +72,32 @@ describe("POST /auth/logout", () => {
       })
     );
     expect(response.status).toBe(403);
-    expect(auth.logoutSession).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("warns the person and clears the desk cookies after an unconfirmed sign-out", async () => {
+    const error = new Error("offline");
+    vi.mocked(fetch).mockRejectedValue(error);
+    const response = await logout(
+      new Request("https://cap.barrels.gd/auth/logout", {
+        headers: HOST,
+        method: "POST",
+      })
+    );
+    expect(response.headers.get("location")).toBe(
+      "http://localhost:3000/signed-out?app=cap&done=not-ended"
+    );
+    expect(response.headers.get("set-cookie")).toContain("cap_desk_session=;");
+    expect(response.headers.get("set-cookie")).toContain(
+      "__Host-cap_desk_not_done=;"
+    );
+    expect(reportError).toHaveBeenCalledWith(error, "cap-logout");
   });
 
   it("signs out a same-origin request", async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(
+      Response.json({ message: "Signed out" })
+    );
     const response = await logout(
       new Request("https://cap.barrels.gd/auth/logout", {
         headers: HOST,
@@ -77,7 +105,7 @@ describe("POST /auth/logout", () => {
       })
     );
     expect(response.status).toBe(303);
-    expect(auth.logoutSession).toHaveBeenCalled();
+    expect(fetch).toHaveBeenCalled();
     const cleared = response.headers.get("set-cookie");
     expect(cleared).toContain("__Host-cap_desk_not_done=; ");
     expect(cleared).toContain("Secure");
@@ -94,7 +122,7 @@ describe("POST /auth/logout", () => {
       })
     );
     expect(response.status).toBe(409);
-    expect(auth.logoutSession).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
 

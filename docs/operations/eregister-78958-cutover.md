@@ -2,7 +2,7 @@
 
 **Status:** Plan, not yet run. What it says about the cutover is an earlier draft (runbook, section 5)
 **Owner:** GMS (operational content); maintained by Barrels Grenada
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-31
 **Issue:** #3041 (context #3027)
 
 The hourly observations of station 78958 (MBIA, manual, 24 hours a day) have two records
@@ -93,6 +93,12 @@ could go out as a real report.
       freshness report.
 - [ ] Daily send monitoring is configured: `docs/operations/launch-monitoring-inputs.md`
       covers `eregister-sends` and `wis2-sends` (#645). It is in place before sending goes on.
+- [ ] The look within the hour is on (#4756): the worker job `check_network_seen` reads WMO's public
+      network every ten minutes, nights and weekends included, and tells the observer on duty which
+      hour or correction of eRegister was not seen there. Its flag `eregister-network-seen-alerts` is
+      created disabled, and goes on together with sending. Before that: the wis2box that publishes uses
+      our own mapping (with the official one every correction is told as not seen), and one real file has been
+      seen by the check.
 - [ ] The `grenmet_monitor` read of `eregister_send.refused_by_policy` works (#3030);
       the daily audit says so on stderr if it does not.
 
@@ -158,8 +164,8 @@ today, and also in eRegister, by the observer on duty. The first is 00 UTC on Fr
    `eregister.stations.sending` (`eregister-qc`) sets `PUT /stations/78958/sending`
    with `{"enabled": false}`, so approving records the hour without queuing WIS2 or
    email (no duplicate reports to WMO while the present routes still send). The same call
-   with `{"enabled": true}` turns sending on: nobody makes it before the plan for the change
-   says so. With it off, hand sends (`.../publish`, `.../email`) are refused too (409, audited as
+   with `{"enabled": true, "send_from": "<first hour, UTC>"}` turns sending on: nobody makes it
+   before the plan for the change says so. Earlier hours stay recorded only. With it off, hand sends (`.../publish`, `.../email`) are refused too (409, audited as
    `eregister_send_refused`): 78958 is record only until it is turned on. With it
    on, `.../accept` queues WIS2 (once per hour, by the publish gate) and email for
    every role, observers included.
@@ -235,6 +241,16 @@ Keep it disabled through the 00:10 UTC sweep on 1 January (20:10 Grenada on
 before the run. The 00:00 UTC trial observation first becomes eligible at 00:15 UTC
 (20:15 Grenada). If the owner chooses alerts during the run, enable the flag at or
 after 00:15 UTC and verify the next sweep. Enable or disable it with `PATCH .../{flag_id}`.
+
+### 4.4 The look at WMO's network
+
+While sending is off, `eregister-station-watch-alerts` gates another look of the same job
+(`src/eregister/station_watch.py`): was a report of 78958 from **any** sender seen on WMO's network
+45 minutes after each hour? It watches the present routes, says nothing about who sent a report, and
+does not count for the go decision. It is optional during the run and stays off until the owner
+creates it, in the same way as the flag of section 4.3. When sending goes on it watches only the
+hours before the station's first hour to send (`send_from`), and
+`eregister-network-seen-alerts` (section 1.2) has to be on for the hours from then.
 
 ## 5. Routes and jobs this plan uses (all on `dev`)
 

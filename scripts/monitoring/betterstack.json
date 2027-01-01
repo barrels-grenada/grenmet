@@ -307,6 +307,116 @@
         "push": false,
         "paused": false
       }
+    },
+    {
+      "environment": "production",
+      "kind": "monitors",
+      "deferred": true,
+      "note": "Waits for the address to open and for a free monitor slot (all ten are in use). The probe runner covers it until then.",
+      "settings": {
+        "pronounceable_name": "Production · HR health",
+        "url": "https://hr.barrels.gd/api/health",
+        "monitor_type": "status",
+        "check_frequency": 180,
+        "confirmation_period": 180,
+        "recovery_period": 180,
+        "verify_ssl": true,
+        "ssl_expiration": 14,
+        "follow_redirects": false,
+        "email": true,
+        "sms": false,
+        "call": false,
+        "push": false,
+        "paused": true
+      }
+    },
+    {
+      "environment": "production",
+      "kind": "monitors",
+      "deferred": true,
+      "note": "Waits for the address to open and for a free monitor slot (all ten are in use). The probe runner covers it until then.",
+      "settings": {
+        "pronounceable_name": "Production · Operations health",
+        "url": "https://ops.barrels.gd/api/health",
+        "monitor_type": "status",
+        "check_frequency": 180,
+        "confirmation_period": 180,
+        "recovery_period": 180,
+        "verify_ssl": true,
+        "ssl_expiration": 14,
+        "follow_redirects": false,
+        "email": true,
+        "sms": false,
+        "call": false,
+        "push": false,
+        "paused": true
+      }
+    },
+    {
+      "environment": "production",
+      "kind": "monitors",
+      "deferred": true,
+      "note": "Waits for the address to open and for a free monitor slot (all ten are in use). The probe runner covers it until then.",
+      "settings": {
+        "pronounceable_name": "Production · Learn",
+        "url": "https://learn.barrels.gd/",
+        "monitor_type": "status",
+        "check_frequency": 180,
+        "confirmation_period": 180,
+        "recovery_period": 180,
+        "verify_ssl": true,
+        "ssl_expiration": 14,
+        "follow_redirects": false,
+        "email": true,
+        "sms": false,
+        "call": false,
+        "push": false,
+        "paused": true
+      }
+    },
+    {
+      "environment": "production",
+      "kind": "monitors",
+      "deferred": true,
+      "note": "Waits for the address to open and for a free monitor slot (all ten are in use). The probe runner covers it until then.",
+      "settings": {
+        "pronounceable_name": "Production · Airports Authority website",
+        "url": "https://gaa.barrels.gd/",
+        "monitor_type": "status",
+        "check_frequency": 180,
+        "confirmation_period": 180,
+        "recovery_period": 180,
+        "verify_ssl": true,
+        "ssl_expiration": 14,
+        "follow_redirects": false,
+        "email": true,
+        "sms": false,
+        "call": false,
+        "push": false,
+        "paused": true
+      }
+    },
+    {
+      "environment": "production",
+      "kind": "monitors",
+      "deferred": true,
+      "note": "Waits for the address to open and for a free monitor slot (all ten are in use). The probe runner covers it until then.",
+      "settings": {
+        "pronounceable_name": "Production · Parking",
+        "url": "https://park.barrels.gd/",
+        "monitor_type": "status",
+        "check_frequency": 180,
+        "confirmation_period": 180,
+        "recovery_period": 180,
+        "verify_ssl": true,
+        "ssl_expiration": 14,
+        "follow_redirects": false,
+        "email": true,
+        "sms": false,
+        "call": false,
+        "push": false,
+        "paused": true
+      }
     }
   ]
 }

@@ -82,6 +82,19 @@ it("offers the supervisor and the end of access to somebody on the staff", async
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
+it.each([
+  ["TERMINATED", 0],
+  ["ACTIVE", 1],
+])(
+  "when access has ended and the employment is %s, offers to end it %i times",
+  async (employment_status, times) => {
+    person({ employment_status, status: "inactive" });
+    await open();
+    expect(screen.queryAllByRole("button", END)).toHaveLength(times);
+    expect(screen.queryByRole("combobox")).toBeNull();
+  }
+);
+
 it("does not offer to end access that somebody never had", async () => {
   person({ number: "", registration_pending: true, status: "draft" });
   await open();

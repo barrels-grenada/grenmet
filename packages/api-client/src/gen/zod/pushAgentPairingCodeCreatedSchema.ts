@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { pushAgentPurposeSchema } from "./pushAgentPurposeSchema.js";
 
 /**
  * PushAgentPairingCodeCreated
@@ -21,11 +22,15 @@ export const pushAgentPairingCodeCreatedSchema = z.object({
    * Label
    */
   label: z.string(),
+  purpose: z.union([pushAgentPurposeSchema, z.null().nullable()]).optional(),
   /**
-   * Code
-   * The one-time pairing code. Shown once; only its hash is stored.
+   * Binding Id
    */
-  code: z.string(),
+  binding_id: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Created By User Id
+   */
+  created_by_user_id: z.union([z.uuid(), z.null().nullable()]).optional(),
   /**
    * Expires At
    */
@@ -34,4 +39,9 @@ export const pushAgentPairingCodeCreatedSchema = z.object({
    * Created At
    */
   created_at: z.iso.datetime(),
+  /**
+   * Code
+   * The one-time pairing code. Shown once; only its hash is stored.
+   */
+  code: z.string(),
 });

@@ -8,13 +8,16 @@ import {
   ResponseError,
 } from "@barrelsgd/api-client";
 import { clearSessionCookie } from "@barrelsgd/auth/server";
+import type { Route } from "next";
 import { redirect } from "next/navigation";
 import { accountApiClient, confirmProofNeeds } from "@/lib/account-api-client";
 import { getAuthConfig } from "@/lib/auth-config";
 import type { ConfirmResult, DeleteAccountState } from "@/lib/delete-account";
 import {
   CONFIRM_FIELD,
+  DAYS_FIELD,
   DELETE_CONFIRMATION,
+  DELETE_UNKNOWN,
   ERASE_FIELD,
   isDeleteConfirmed,
   RECENT_SIGN_IN_REQUIRED_CODE,
@@ -31,8 +34,18 @@ const TOO_MANY = "Too many attempts. Wait a few minutes and try again.";
 const FAILED = "Your account could not be deleted. Try again in a moment.";
 const BUSY =
   "Your account is not deleted yet: something is being saved right now. Try again in a minute.";
-/** Where a deleted account lands: public, since no session is left. */
-const DELETED_PATH = "/account-deleted";
+
+/**
+ * Where a deleted account lands: public, since no session is left. The final date goes
+ * along when the account can still be restored: a date alone says nothing of whose.
+ */
+function deletedPath(restorableUntil: string | null | undefined): Route {
+  return (
+    restorableUntil
+      ? `/account-deleted?${new URLSearchParams({ until: restorableUntil })}`
+      : "/account-deleted"
+  ) as Route;
+}
 
 function error(message: string): DeleteAccountState {
   return { status: "error", message };
@@ -69,6 +82,8 @@ async function refusal(
   // Written for the person: still employed (contact HR first), a superuser, or
   // staff who must sign in with their authenticator.
   if (caught.status === 403 && detail) return error(detail);
+  // Deleting does something else by now than the page said: nothing was deleted.
+  if (caught.status === 409 && detail) return error(detail);
   if (caught.status === 429) {
     return error("Too many attempts. Wait a few minutes and try again.");
   }
@@ -106,14 +121,19 @@ export async function deleteMyAccountAction(
   );
   if (wrongAccount) return error(wrongAccount);
 
+  // What the page said, 0 included: the API refuses when it is another number by now.
+  const days = Number(formData.get(DAYS_FIELD) ?? Number.NaN);
   const body: UserDeleteMe = {
     erase_business_contacts: formData.get(ERASE_FIELD) === "on",
+    ...(Number.isInteger(days) ? { restore_days: days } : {}),
   };
+  let restorableUntil: string | null | undefined;
   try {
-    await authDeleteUserMe({
+    const deleted = await authDeleteUserMe({
       body,
       client: accountApiClient(session.accessToken),
     }).unwrap();
+    restorableUntil = deleted.restorable_until;
   } catch (caught) {
     const state =
       caught instanceof ResponseError
@@ -121,7 +141,9 @@ export async function deleteMyAccountAction(
         : null;
     if (state) return state;
     reportError(caught, "account-delete");
-    return error(FAILED);
+    // An outage or a lost answer: it may have been deleted all the same.
+    const known = caught instanceof ResponseError && caught.status < 500;
+    return error(known ? FAILED : DELETE_UNKNOWN);
   }
   try {
     await clearSessionCookie(getAuthConfig());
@@ -130,7 +152,7 @@ export async function deleteMyAccountAction(
     // left behind only names a dead session.
     reportError(caught, "account-delete-cookie");
   }
-  redirect(DELETED_PATH);
+  redirect(deletedPath(restorableUntil));
 }
 
 /** The sentence for a refused confirmation: the API's own wording for a wrong or missing proof. */

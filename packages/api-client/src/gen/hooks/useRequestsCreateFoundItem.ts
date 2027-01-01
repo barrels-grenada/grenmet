@@ -65,7 +65,7 @@ export function requestsCreateFoundItemMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/requests/org/found-items`
- * @description Answers the reference to write on the item's label. With an `Idempotency-Key` the same form sent twice records one item.
+ * @description Answers the reference to write on the item's label. With an `Idempotency-Key` the same form sent twice within 24 hours records one item. A keyed form can send opened_at, up to two minutes ahead, and expires after 24 hours.
  * @summary Record a found item
  */
 export function useRequestsCreateFoundItem<TContext>(

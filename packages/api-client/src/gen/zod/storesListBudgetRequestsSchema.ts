@@ -63,10 +63,24 @@ export const storesListBudgetRequestsQuerySizeSchema = z
   .default(100);
 
 /**
+ * X-Barrels-Organisation
+ * When supplied, must match the caller's current employer.
+ */
+export const storesListBudgetRequestsHeaderXBarrelsOrganisationSchema = z
+  .union([z.string(), z.null().nullable()])
+  .optional();
+
+/**
  * BudgetRequestListPublic
  */
 export const storesListBudgetRequestsStatus200Schema =
   budgetRequestListPublicSchema;
+
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesListBudgetRequestsStatus400Schema = apiErrorSchema;
 
 /**
  * ApiError
@@ -91,6 +105,7 @@ export const storesListBudgetRequestsResponseSchema =
   storesListBudgetRequestsStatus200Schema;
 
 export const storesListBudgetRequestsErrorSchema = z.union([
+  storesListBudgetRequestsStatus400Schema,
   storesListBudgetRequestsStatus401Schema,
   storesListBudgetRequestsStatus403Schema,
   storesListBudgetRequestsStatus422Schema,
@@ -103,4 +118,9 @@ export const storesListBudgetRequestsQuerySchema = z.object({
   waiting_for_me: storesListBudgetRequestsQueryWaitingForMeSchema,
   page: storesListBudgetRequestsQueryPageSchema,
   size: storesListBudgetRequestsQuerySizeSchema,
+});
+
+export const storesListBudgetRequestsHeadersSchema = z.object({
+  "X-Barrels-Organisation":
+    storesListBudgetRequestsHeaderXBarrelsOrganisationSchema,
 });

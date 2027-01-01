@@ -22,6 +22,7 @@ import {
 } from "@/components/users/superuser-action-error";
 import { TwoStepNotice } from "@/components/users/two-step-notice";
 import { useStepUpRetry } from "@/components/users/use-step-up-retry";
+import { useKeepFocus } from "@/hooks/use-keep-focus";
 import { saveFailure } from "./save-failure";
 
 const LockedContext = createContext(false);
@@ -67,6 +68,7 @@ export function SaveDialog({
   const dialog = useRef<HTMLDivElement>(null);
   const stepUp = useStepUpRetry(dialog, { offerPasskey: false });
   const locked = mutation.isPending || stepUp.waiting;
+  const rememberFocus = useKeepFocus(locked, dialog);
 
   /** Closed while it was sent: the dialog is not there to say it, so a toast does. */
   function say(message: string) {
@@ -110,13 +112,14 @@ export function SaveDialog({
       open
     >
       <DialogContent
-        className="max-h-[90vh] overflow-y-auto sm:max-w-lg"
+        className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto wrap-anywhere sm:max-w-lg any-pointer-coarse:[&_:is(button,input:not([type=checkbox],[type=radio]),select)]:min-h-11 [&_[data-slot=dialog-header]]:pr-10 any-pointer-coarse:[&_button]:min-w-11"
         ref={dialog}
       >
         <form
           className="space-y-4"
           onSubmit={(event) => {
             event.preventDefault();
+            rememberFocus();
             void submit();
           }}
         >

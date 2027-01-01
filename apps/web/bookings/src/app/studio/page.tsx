@@ -36,7 +36,7 @@ export default async function StudioPage() {
 
   if (!result.ok) {
     return (
-      <StudioPlainFrame userName={session.name}>
+      <StudioPlainFrame user={session}>
         <StudioAlert failure={result.failure} />
       </StudioPlainFrame>
     );
@@ -50,7 +50,7 @@ export default async function StudioPage() {
   if (organisations.length === 0) {
     const signup = await getSignupStatus();
     return (
-      <StudioPlainFrame userName={session.name}>
+      <StudioPlainFrame user={session}>
         <div className="space-y-6">
           {signup.enabled ? (
             <section className={`${CARD} space-y-4`}>
@@ -99,7 +99,7 @@ export default async function StudioPage() {
   }
 
   return (
-    <StudioPlainFrame userName={session.name}>
+    <StudioPlainFrame user={session}>
       <div className="space-y-6">
         <PageHeader title="Choose a business" />
         <ul className="grid gap-3 sm:grid-cols-2">

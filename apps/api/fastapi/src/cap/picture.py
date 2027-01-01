@@ -10,6 +10,7 @@ from typing import Literal
 
 from PIL import ImageFont
 
+from src import warning_sheets as words
 from src.utils.timezones import GRENADA
 
 # Noto Sans, already shipped for the PDFs: it has accented letters and dashes.
@@ -49,6 +50,8 @@ class Part:
     areas: tuple[str, ...]
     expires: datetime | None = None
     all_clear: bool = False
+    event: str = ""
+    expected_from: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -66,6 +69,8 @@ class Summary:
     others: tuple[tuple[str, tuple[str, ...]], ...]
     #: Characters were left out, so the picture must send the reader on.
     incomplete: bool
+    withdrawal: str = ""
+    expected_from: datetime | None = None
 
 
 def severity_rank(severity: str) -> int:
@@ -160,6 +165,7 @@ def summarise(
     standing: Standing = "current",
     *,
     now: datetime,
+    own_label: str | None = None,
 ) -> Summary:
     """What a picture of this warning must say.
 
@@ -180,8 +186,15 @@ def summarise(
     top = ordered
     until = None
     levels = False
+    withdrawal = ""
     if message_type == "Cancel" or standing == "cancelled":
-        title, color = "CANCELLED", GREY
+        # An authored Cancel describes its references, not its own response types.
+        withdrawal = (
+            own_label
+            if own_label is not None
+            else words.withdrawal_label(p.all_clear for p in ordered)
+        )
+        title, color = withdrawal.upper() or "CANCELLED", GREY
     elif standing == "replaced":
         title, color = "REPLACED. See the latest warning.", GREY
     elif standing == "ended":
@@ -206,7 +219,18 @@ def summarise(
         cleared = [part for part in ordered if part.all_clear]
         others, cut = _lower_levels(live, cleared, taken)
         lost = lost or cut
-    headline, cut = clean(top[0].headline if top else "")
+    text = top[0].headline if top else ""
+    if withdrawal and own_label is None:
+        text = "; ".join(
+            dict.fromkeys(
+                f"{words.WITHDRAWN if p.all_clear else 'Cancelled'}: {p.event}"
+                + (f" for {', '.join(p.areas)}" if p.areas else "")
+                if withdrawal == words.MIXED
+                else p.event
+                for p in ordered
+            )
+        )
+    headline, cut = clean(text)
     if levels and len({part.headline for part in top}) > 1:
         headline = f"{headline} ({SEE_FULL})"  # another hazard at the same level
     return Summary(
@@ -217,6 +241,10 @@ def summarise(
         areas=areas,
         others=tuple(others),
         incomplete=lost or cut,
+        withdrawal=withdrawal,
+        expected_from=top[0].expected_from
+        if levels and len({part.expected_from for part in top}) == 1
+        else None,
     )
 
 

@@ -86,6 +86,10 @@ class User(Base):
         CheckConstraint(
             "cms_access IN ('none', 'writer', 'publisher')", name="ck_user_cms_access"
         ),
+        CheckConstraint(
+            "cms_signal_access IN ('none', 'writer', 'publisher')",
+            name="ck_user_cms_signal_access",
+        ),
         # Usernames are unique ignoring case (#2680).
         Index("uq_user_username_lower", text("lower(username)"), unique=True),
         # Emails are unique ignoring case (#4008) and stored lower-case.
@@ -120,7 +124,11 @@ class User(Base):
     last_name: Mapped[str] = mapped_column(String(100), nullable=False)
     is_active: Mapped[bool] = mapped_column(default=True)
     is_superuser: Mapped[bool] = mapped_column(default=False)
+    # The weather content of the CMS; Grenada Signal has its own grant.
     cms_access: Mapped[str] = mapped_column(
+        String(16), default="none", server_default="none"
+    )
+    cms_signal_access: Mapped[str] = mapped_column(
         String(16), default="none", server_default="none"
     )
     hashed_password: Mapped[str]
@@ -337,6 +345,10 @@ class Session(Base):
     # The original sign-in, carried through every refresh (ADR-0061). Naive UTC. NULL
     # on rows from before the column; code falls back to created_at for those.
     signed_in_at: Mapped[datetime | None] = mapped_column(nullable=True)
+    # The browser this session is in (ADR-0086, sign-out): made up at a sign-in, carried
+    # to every app opened from it, through every refresh, and to the same person's next
+    # sign-in there. Says nothing about the device. NULL on rows from before the column.
+    browser_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     # The person holds privileged access (``privileged_mfa.is_privileged``), so the
     # privileged lifetimes apply to this session whatever its app (#2915). Stamped at
     # creation; ``sessions.sync_privilege`` raises it when a role is gained.

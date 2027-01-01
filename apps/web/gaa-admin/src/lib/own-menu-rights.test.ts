@@ -25,7 +25,7 @@ describe("ownMenuRights", () => {
   ])(
     "gives %s the right menu",
     async (_who, keys, janitor, janitorProblems) => {
-      expect(await rights(keys)).toEqual({ janitor, janitorProblems });
+      expect(await rights(keys)).toMatchObject({ janitor, janitorProblems });
     }
   );
 
@@ -33,8 +33,24 @@ describe("ownMenuRights", () => {
     expect(await rights([], true)).toEqual({
       janitor: true,
       janitorProblems: true,
+      qualityLimits: true,
+      qualityMetrics: true,
     });
   });
+
+  it.each([
+    ["no quality right", ["eregister.view"], false, false],
+    ["the metrics right", ["eregister.qms.read"], true, false],
+    ["the limits right", ["eregister.qc_limits.read"], false, true],
+  ])(
+    "shows the quality pages by right: %s",
+    async (_who, keys, qualityMetrics, qualityLimits) => {
+      expect(await rights(keys)).toMatchObject({
+        qualityLimits,
+        qualityMetrics,
+      });
+    }
+  );
 
   it("does not let a slow answer hold up the page", async () => {
     vi.useFakeTimers();

@@ -33,12 +33,18 @@ from src.utils.datetime import utc_now
 
 
 async def record_security(
-    session: AsyncSession, user: User, action: str, *, app: str | None = None
+    session: AsyncSession,
+    user: User,
+    action: str,
+    *,
+    app: str | None = None,
+    actor_id: uuid.UUID | None = None,
 ) -> None:
-    """``app`` names the app of the session, where that decides what the action opens."""
+    """``app`` names the app of the session, where that decides what the action opens.
+    ``actor_id`` names an administrator who did it; without it the holder did."""
     from src.audit import service as audit
 
-    audit.set_actor(session, user.id)
+    audit.set_actor(session, actor_id or user.id)
     await audit.record_change(
         session,
         entity_type="account",

@@ -6,8 +6,12 @@ import {
   Bus,
   CalendarClock,
   CircleAlert,
+  CirclePlus,
+  Inbox,
   LayoutList,
+  LifeBuoy,
   MapPin,
+  MonitorCog,
   Package,
   PackageCheck,
   PackageSearch,
@@ -19,7 +23,7 @@ import {
 } from "lucide-react";
 import type { ServiceRights } from "@/lib/service-rights";
 
-export type ServiceId = "bus" | "janitor" | "stores";
+export type ServiceId = "bus" | "janitor" | "stores" | "tickets";
 
 interface Service {
   readonly about: string;
@@ -34,6 +38,50 @@ interface Service {
 
 /** The airport services, each with its own pages (docs/design/ops.md, "Airport services"). */
 export const SERVICES: readonly Service[] = [
+  {
+    id: "tickets",
+    title: "Tickets",
+    about: "Report what is broken, and see when it is done",
+    link: {
+      id: "tickets",
+      title: "Tickets",
+      url: "/tickets",
+      icon: <LifeBuoy />,
+    },
+    items: [
+      {
+        id: "tickets-mine",
+        title: "My tickets",
+        url: "/tickets",
+        activeMatch: "exact",
+        icon: <LayoutList />,
+        tab: true,
+      },
+      {
+        id: "tickets-new",
+        title: "Report",
+        url: "/tickets/new",
+        icon: <CirclePlus />,
+        tab: true,
+      },
+      {
+        id: "tickets-computers",
+        title: "IT Services",
+        url: "/tickets/team/computers",
+        icon: <MonitorCog />,
+        right: "ticketsComputers",
+        tab: true,
+      },
+      {
+        id: "tickets-other",
+        title: "Duty manager",
+        url: "/tickets/team/other",
+        icon: <Inbox />,
+        right: "ticketsOther",
+        tab: true,
+      },
+    ],
+  },
   {
     id: "bus",
     title: "Bus",

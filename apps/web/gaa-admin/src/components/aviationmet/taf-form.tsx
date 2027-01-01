@@ -9,6 +9,7 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import { Input } from "@barrelsgd/ui/components/ui/input";
 import { Label } from "@barrelsgd/ui/components/ui/label";
 import { useState } from "react";
+import { useKeepFocus } from "@/hooks/use-keep-focus";
 import type {
   ChangeValues,
   GroupErrors,
@@ -323,6 +324,7 @@ export function TafForm(props: TafFormProps) {
     client: { client: useAccountClient() },
   });
   const pending = create.isPending || update.isPending;
+  const rememberFocus = useKeepFocus(pending);
   const headers = { "X-Barrels-Organisation": organisationId };
   const amending = mode.kind === "amend";
 
@@ -344,6 +346,7 @@ export function TafForm(props: TafFormProps) {
     const result = validateTafForm(values, mode, now(), codeRules);
     setErrors(result.errors);
     if (!result.payload) return;
+    rememberFocus();
     const options = {
       onError: (error: unknown) => setFormError(tafActionError(error)),
       onSuccess: (saved: TafPublic) => onSaved(saved.id),

@@ -6,6 +6,7 @@ import type {
 import { APIError } from "payload";
 import { canPublish, staffField } from "../access";
 import { isLive, PUBLISHED } from "../lib/publication-status";
+import { time } from "../lib/publication-window";
 
 /**
  * Review before publication: authors submit ("Ready for review") and only a
@@ -42,14 +43,28 @@ export function firstPublishedAt(
     : now.toISOString();
 }
 
+/**
+ * A show-from or take-off time: empty, or a time in a year that the database and
+ * the server both read the same way.
+ */
+export function checkSiteTime(value: unknown): true | string {
+  if (value === null || value === undefined || value === "") return true;
+  const at = time(value);
+  if (at === null) return "Give a date and time.";
+  const year = new Date(at).getUTCFullYear();
+  return year >= 2000 && year <= 9999 ? true : "Give a year from 2000 to 9999.";
+}
+
 /** The take-off time must come after the show-from time when both are set. */
 export function checkTakeOff(
   unpublishAt: unknown,
   publishAt: unknown
 ): true | string {
-  if (typeof unpublishAt !== "string" || !unpublishAt) return true;
-  if (typeof publishAt !== "string" || !publishAt) return true;
-  return new Date(unpublishAt).getTime() > new Date(publishAt).getTime()
+  const checked = checkSiteTime(unpublishAt);
+  if (checked !== true) return checked;
+  const until = time(unpublishAt);
+  const from = time(publishAt);
+  return until === null || from === null || until > from
     ? true
     : "Take it off after the time it shows from.";
 }
@@ -70,6 +85,11 @@ export const stampPublication: CollectionBeforeValidateHook = ({
   req,
 }) => {
   if (!data) return data;
+  // What is checked is what is stored.
+  for (const name of ["publishAt", "unpublishAt"] as const) {
+    const at = time(data[name]);
+    if (at !== null) data[name] = new Date(at).toISOString();
+  }
   if (!data.publishedAt && data.status === PUBLISHED)
     data.publishedAt = firstPublishedAt(data.publishAt);
   data.author = operation === "create" ? req.user?.id : originalDoc?.author;
@@ -110,6 +130,7 @@ export const workflowFields: Field[] = [
     name: "publishAt",
     type: "date",
     label: "Show on the site from",
+    validate: (value: unknown) => checkSiteTime(value),
     admin: {
       position: "sidebar",
       date: { pickerAppearance: "dayAndTime" },

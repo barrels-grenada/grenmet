@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: Barrels account
-description: A person's Barrels account in the Barrels "Plain" skin (owner decision 3 Dec 2026): white ground, near-black ink, Barrels blue for the one primary action, Manrope, the Bands logo. Account-scoped tokens in the app's globals.css.
+description: A person's Barrels account in the Barrels "Plain" skin (owner decision 3 Dec 2026): white ground, near-black ink, Barrels blue for the one primary action, Manrope, the upright Barrels cask logo. Shared Barrels colours mapped through account-scoped tokens.
 colors:
   ink: "#111111"
   muted: "#5c5c5c"
@@ -70,17 +70,14 @@ components:
 The person's own account at `apps/web/account` (`account.barrels.gd`, ADR-0057).
 **The Plain skin is applied** (owner decision 3 Dec 2026, #2487): the Google
 Account style layout stays, and colour, type and logo come from the Barrels
-"Plain" brand (`apps/web/barrels/brand.css`, `docs/design/barrels.md`). It is a
+"Plain" brand (`packages/ui/src/styles/barrels.css`, `docs/design/barrels.md`). It is a
 skin only: same pages, layout and components.
 
-Source of truth: `apps/web/account/src/app/globals.css`. It defines
-account-scoped `--account-*` tokens (ground, ink, muted, mist, line, field-line,
-blue, on-blue, link, positive, negative, warning, on-status, font-sans) and
-remaps this app's shadcn semantic layer (`--background`, `--primary`, `--ring`,
-`--warning`, …) onto them in `:root` and `.dark`. The shared `@barrelsgd/ui`
-globals are unchanged (`--status-warning` stays `#ff9900`), so no other app
-moves. `src/app/plain-skin.test.ts` checks the cascade order (the skin `:root`
-after every shared `@import`, `.dark` after `:root`), the values and WCAG AA.
+The app imports `@barrelsgd/ui/styles/barrels` and maps its colours through
+`--account-*` aliases to the shadcn semantic layer. The `barrels-theme` class
+on the root lets next-themes pick the palette, including when a saved Light
+or Dark choice overrides System. `src/app/plain-skin.test.ts` checks the
+semantic mappings and WCAG contrast in both palettes.
 
 **Warning (#2489).** `--account-warning` is `#b36b00` in light (4.18:1 on
 `#FFFFFF`, 3.84:1 on mist `#f5f5f5`) and `#ffb020` in dark (10.62:1 on
@@ -133,13 +130,15 @@ Grenada Meteorological Service brand.
   of its own. "Appearance" is a row beside "Notification preferences" in Data &
   privacy. Search and Get help are outlined buttons; then the privacy note
   and footer links. Avatar, chips and cards have reserved sizes (no layout shift).
-- **Header:** the shared header (`SharedHeader` in `@barrelsgd/ui`, ADR-0087, #3970): the Bands lockup (`BarrelsLockup`, inline SVG named "Barrels"; ink bands and wordmark in `currentColor`, the middle band in `primary`, so one drawing serves light and dark) followed by a muted "account", the shared app launcher, and the avatar
-  menu (name, email, Theme, Sign out of this app).
+- **Header:** the shared header (`SharedHeader` in `@barrelsgd/ui`, ADR-0087, #3970): the Barrels lockup (`BarrelsLockup`, an upright coral, yellow and green cask beside the Barrels wordmark) followed by a muted "account", the shared app launcher, and the avatar
+  menu (name, email, Theme, Sign out).
+- **Sign out** ends the account session and every browser app opened here.
+  "Sign out everywhere" on "Your devices" also ends sessions on other devices.
 
 ## Layout (profile blocks)
 
 - One column up to `max-w-3xl`. Header: label, name, email, and a secondary
-  "Sign out of this app" button on the right (wraps under the name on phones).
+  "Sign out" button on the right (wraps under the name on phones).
 - The profile photo block (on "Personal info"): the avatar on the left at 96 px (stacks above the
   controls on phones), then the file field, Remove, and the status line.
 - Spacing follows the shared scale (`spacing.unit` 4 px); blocks are separated

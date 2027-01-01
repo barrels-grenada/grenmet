@@ -7,6 +7,7 @@ import type {
   PayRunKind,
 } from "@barrelsgd/api-client";
 import {
+  hrListPayLinesQueryKey,
   useHrApprovePayPeriod,
   useHrClosePayPeriod,
   useHrComputePayPeriod,
@@ -27,6 +28,7 @@ import {
 } from "@barrelsgd/ui/components/ui/alert-dialog";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import { Button } from "@barrelsgd/ui/components/ui/button";
+import { Checkbox } from "@barrelsgd/ui/components/ui/checkbox";
 import { Field, FieldLabel } from "@barrelsgd/ui/components/ui/field";
 import { Spinner } from "@barrelsgd/ui/components/ui/spinner";
 import {
@@ -43,6 +45,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { hrApiErrorMessage } from "@/components/hr/api-error";
+import { useAccountClient } from "@/lib/page-account-client";
 import { reportError } from "@/lib/report-error";
 import { ManualLineForm } from "./manual-line-form";
 import {
@@ -227,11 +230,15 @@ function ActionBar({
   detail,
   onAction,
   onReturn,
+  warningsChecked,
+  reviewReady,
 }: {
   busy: string | null;
   detail: PayPeriodDetailData;
   onAction: (action: string) => void;
   onReturn: () => void;
+  warningsChecked: boolean;
+  reviewReady: boolean;
 }) {
   const allowed = new Set(detail.allowed_actions);
   const buttons: [string, string, "default" | "outline"][] = [
@@ -247,7 +254,11 @@ function ActionBar({
         .filter(([action]) => allowed.has(action))
         .map(([action, label, variant]) => (
           <Button
-            disabled={busy !== null}
+            disabled={
+              busy !== null ||
+              (action === "submit" && !warningsChecked) ||
+              (action === "approve" && !reviewReady)
+            }
             key={action}
             onClick={() => onAction(action)}
             type="button"
@@ -261,7 +272,7 @@ function ActionBar({
         ))}
       {allowed.has("return") && (
         <Button
-          disabled={busy !== null}
+          disabled={busy !== null || !reviewReady}
           onClick={onReturn}
           type="button"
           variant="outline"
@@ -269,30 +280,40 @@ function ActionBar({
           Return to preparer
         </Button>
       )}
-      {detail.prepared_by_caller && detail.period.status === "IN_REVIEW" && (
-        <p className="text-muted-foreground text-sm">
-          You prepared this period, so someone else must approve it.
-        </p>
-      )}
+      {(detail.review_blocked_by_caller || detail.prepared_by_caller) &&
+        detail.period.status === "IN_REVIEW" && (
+          <p className="text-muted-foreground text-sm">
+            Someone else must approve this period.
+          </p>
+        )}
     </div>
   );
 }
 
 export function PayPeriodDetail({ periodId }: { periodId: string }) {
   const queryClient = useQueryClient();
+  const client = useAccountClient();
   const path = { period_id: periodId };
   const detailQuery = useHrGetPayPeriod({ path });
-  const linesQuery = useHrListPayLines({ path, query: { limit: 500 } });
-  const compute = useHrComputePayPeriod();
-  const submit = useHrSubmitPayPeriod();
-  const approve = useHrApprovePayPeriod();
-  const returnPeriod = useHrReturnPayPeriod();
+  const lineParams = { path, query: { limit: 500 } };
+  const reviewVersion = detailQuery.data?.period.workflow_instance_id;
+  const linesQuery = useHrListPayLines(lineParams, {
+    query: {
+      enabled: detailQuery.isSuccess,
+      queryKey: [...hrListPayLinesQueryKey(lineParams), reviewVersion],
+    },
+  });
+  const compute = useHrComputePayPeriod({ client: { client } });
+  const submit = useHrSubmitPayPeriod({ client: { client } });
+  const approve = useHrApprovePayPeriod({ client: { client } });
+  const returnPeriod = useHrReturnPayPeriod({ client: { client } });
   const exportCsv = useHrExportPayPeriodCsv();
   const close = useHrClosePayPeriod();
   const removeLine = useHrDeletePayLine();
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
-  const [returning, setReturning] = useState(false);
+  const [returnVersion, setReturnVersion] = useState<string | null>(null);
+  const [checkedVersion, setCheckedVersion] = useState<string | null>(null);
   const [reason, setReason] = useState("");
 
   useEffect(() => {
@@ -322,6 +343,9 @@ export function PayPeriodDetail({ periodId }: { periodId: string }) {
   }
 
   const detail = detailQuery.data;
+  const warningVersion = detail?.warning_version ?? null;
+  const warningsChecked =
+    warningVersion === null || checkedVersion === warningVersion;
 
   async function onAction(action: string) {
     const messages: Record<string, string> = {
@@ -333,8 +357,16 @@ export function PayPeriodDetail({ periodId }: { periodId: string }) {
     };
     const ok = await run(action, async () => {
       if (action === "compute") await compute.mutateAsync({ path });
-      if (action === "submit") await submit.mutateAsync({ path });
-      if (action === "approve") await approve.mutateAsync({ path, body: {} });
+      if (action === "submit" && warningsChecked)
+        await submit.mutateAsync({
+          path,
+          body: { warning_version: warningVersion },
+        });
+      if (action === "approve" && detail?.period.workflow_instance_id)
+        await approve.mutateAsync({
+          path,
+          body: { workflow_instance_id: detail.period.workflow_instance_id },
+        });
       if (action === "close") await close.mutateAsync({ path });
       if (action === "export" && detail) {
         const content = await exportCsv.mutateAsync({ path });
@@ -350,16 +382,22 @@ export function PayPeriodDetail({ periodId }: { periodId: string }) {
   }
 
   async function confirmReturn() {
+    if (!returnVersion) {
+      return;
+    }
     const comments = reason.trim();
     if (comments.length < 3) {
       setProblem("Give the preparer a reason for returning this period.");
       return;
     }
     const ok = await run("return", () =>
-      returnPeriod.mutateAsync({ path, body: { comments } })
+      returnPeriod.mutateAsync({
+        path,
+        body: { comments, workflow_instance_id: returnVersion },
+      })
     );
     if (ok) {
-      setReturning(false);
+      setReturnVersion(null);
       setReason("");
       toast.success("Returned to the preparer");
     }
@@ -408,9 +446,33 @@ export function PayPeriodDetail({ periodId }: { periodId: string }) {
           busy={busy}
           detail={detail}
           onAction={onAction}
-          onReturn={() => setReturning(true)}
+          onReturn={() => setReturnVersion(period.workflow_instance_id)}
+          reviewReady={linesQuery.isSuccess}
+          warningsChecked={warningsChecked}
         />
       </div>
+
+      {warningVersion && (
+        <section
+          aria-label="Pay warnings"
+          className="space-y-2 rounded-lg border p-3 text-sm"
+        >
+          <ul className="list-disc pl-5">
+            {detail.warnings?.map((warning) => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
+          <label className="flex items-center gap-2">
+            <Checkbox
+              checked={warningsChecked}
+              onCheckedChange={(checked) =>
+                setCheckedVersion(checked ? warningVersion : null)
+              }
+            />
+            I reviewed the pay warnings
+          </label>
+        </section>
+      )}
 
       {problem && (
         <p
@@ -466,10 +528,10 @@ export function PayPeriodDetail({ periodId }: { periodId: string }) {
       <AlertDialog
         onOpenChange={(open) => {
           if (!open) {
-            setReturning(false);
+            setReturnVersion(null);
           }
         }}
-        open={returning}
+        open={returnVersion !== null}
       >
         <AlertDialogContent>
           <AlertDialogTitle>Return this pay period?</AlertDialogTitle>

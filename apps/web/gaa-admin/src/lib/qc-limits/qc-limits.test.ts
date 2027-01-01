@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ cookie: vi.fn(), fetch: vi.fn() }));
 vi.mock("server-only", () => ({}));
+vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
 vi.mock("@/lib/server-session", () => ({ readSessionCookie: mocks.cookie }));
 vi.mock("@/lib/auth-config", () => ({
   getAuthApiBaseUrl: () => "http://api.test",
@@ -46,8 +47,8 @@ it("reads limits and flags with the session cookie", async () => {
     )
   );
   const result = await loadQcLimits();
-  expect(result.limits).toHaveLength(1);
-  expect(result.flags).toEqual([]);
+  expect(result).toMatchObject({ data: { flags: [] }, ok: true });
+  expect(result.ok && result.data.limits).toHaveLength(1);
   const init = mocks.fetch.mock.calls[0]?.[1] as RequestInit;
   expect(init.headers).toEqual({ Cookie: "session=secret" });
   expect(init.cache).toBe("no-store");
@@ -56,7 +57,10 @@ it("reads limits and flags with the session cookie", async () => {
 
 it("needs a session", async () => {
   mocks.cookie.mockResolvedValue(null);
-  await expect(loadQcLimits()).rejects.toThrow("Sign in");
+  expect(await loadQcLimits()).toEqual({
+    message: "Sign in to view the value-check limits.",
+    ok: false,
+  });
   expect(mocks.fetch).not.toHaveBeenCalled();
 });
 
@@ -65,7 +69,10 @@ it.each([
   [403, "cannot view"],
   [307, "unavailable"],
   [500, "unavailable"],
-])("turns a %s into a readable error", async (status, message) => {
-  mocks.fetch.mockResolvedValue(reply(status));
-  await expect(loadQcLimits()).rejects.toThrow(message);
+])("turns a %s into a sentence for the page", async (status, message) => {
+  mocks.fetch.mockImplementation(() => Promise.resolve(reply(status)));
+  expect(await loadQcLimits()).toEqual({
+    message: expect.stringContaining(message),
+    ok: false,
+  });
 });

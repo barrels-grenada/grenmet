@@ -16,11 +16,13 @@ Existing bookings stay manageable by their customers. Nothing is deleted.
 import uuid
 from datetime import datetime
 
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, exists, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
 from src.auth.account_deletion import AccountDeletion
+from src.auth.closure_models import AccountClosure
+from src.auth.models import User
 from src.organisations.models import (
     Membership,
     MembershipRole,
@@ -39,12 +41,20 @@ AUDIT_ENTITY = "booking_profile"
 
 _CONFIRMERS = (MembershipRole.OWNER.value, MembershipRole.ADMIN.value)
 
+CAN_SIGN_IN = User.is_active.is_(True)
+NOT_CLOSED = ~exists().where(
+    AccountClosure.user_id == User.id, AccountClosure.ended_at.is_(None)
+)
 
-async def on_owner_leaves(
-    session: AsyncSession, *, user_id: uuid.UUID, now: datetime
-) -> list[str]:
-    """Handle every self-created business this account was the last owner of. Returns
-    the organisation ids handled. Flushes; the caller owns the transaction."""
+
+async def profiles_of_last_owner(
+    session: AsyncSession,
+    *,
+    user_id: uuid.UUID,
+    counts: ColumnElement[bool],
+) -> list[BookingProfile]:
+    """The self-created businesses this account is the last active owner of, locked in
+    organisation-id order. ``counts`` says which other owners keep one going."""
     owned = select(Membership.organisation_id).where(
         Membership.user_id == user_id,
         Membership.role == MembershipRole.OWNER.value,
@@ -63,27 +73,50 @@ async def on_owner_leaves(
         .order_by(BookingProfile.organisation_id)
         .with_for_update(of=BookingProfile)
     )
+    return [
+        profile
+        for profile in profiles.all()
+        if not await _has_other(
+            session,
+            profile.organisation_id,
+            user_id,
+            (MembershipRole.OWNER.value,),
+            who=counts,
+        )
+    ]
+
+
+async def on_owner_leaves(
+    session: AsyncSession, *, user_id: uuid.UUID, now: datetime
+) -> list[str]:
+    """Handle every self-created business this account was the last owner of. Returns
+    the organisation ids handled. Flushes; the caller owns the transaction."""
     handled: list[str] = []
-    for profile in profiles.all():
-        if await _has_other_active(
-            session, profile.organisation_id, user_id, (MembershipRole.OWNER.value,)
-        ):
-            continue
+    # Every other owner counts. One who closed the account and can still restore it
+    # (#5140) has not left: the business stays paused, and ends at that wipe.
+    for profile in await profiles_of_last_owner(
+        session, user_id=user_id, counts=true()
+    ):
         await _leave(session, profile, user_id=user_id, now=now)
         handled.append(profile.organisation_id)
     await session.flush()
     return handled
 
 
-async def _has_other_active(
+async def _has_other(
     session: AsyncSession,
     organisation_id: str,
     user_id: uuid.UUID,
     roles: tuple[str, ...],
+    *,
+    who: ColumnElement[bool],
 ) -> bool:
+    """Another member with one of the roles, of those ``who`` lets count."""
     found = await session.scalar(
         select(Membership.id)
+        .join(User, User.id == Membership.user_id)
         .where(
+            who,
             Membership.organisation_id == organisation_id,
             Membership.user_id != user_id,
             Membership.role.in_(roles),
@@ -115,7 +148,10 @@ async def _leave(
         if provider is not None:
             changes["owner_provider_name"] = (provider.name, STAFF_PROVIDER_NAME)
             provider.name = STAFF_PROVIDER_NAME
-    if not await _has_other_active(session, organisation_id, user_id, _CONFIRMERS):
+    # Somebody whose account is closed confirms nothing.
+    if not await _has_other(
+        session, organisation_id, user_id, _CONFIRMERS, who=NOT_CLOSED
+    ):
         await _decline_pending(session, organisation_id, now=now)
     await audit_service.record_change(
         session,

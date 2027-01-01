@@ -32,6 +32,10 @@ export type StaffMePublic = {
    */
   cms_access?: StaffMePublicPropertiesCmsAccessEnum;
   /**
+   * @default 'none'
+   */
+  cms_signal_access?: StaffMePublicPropertiesCmsAccessEnum;
+  /**
    * @default false
    */
   registration_pending?: boolean;
@@ -50,5 +54,13 @@ export type StaffMePublic = {
   updated_at: string;
   last_login_at?: string | null;
   full_name: string;
+  /**
+   * @description The owner closed this account and can restore it until then (#5140). Null for an open account and for one that an administrator switched off.
+   */
+  closed_until?: string | null;
+  /**
+   * @description The closing that `closed_until` is about. Send it back to restore.
+   */
+  closure_id?: string | null;
   console_keys: string[];
 };

@@ -64,3 +64,13 @@ it("still opens the one organisation at once", async () => {
   mocks.mine.mockResolvedValue([member("gaa")]);
   await expect(Home()).rejects.toThrow("redirect /gaa");
 });
+
+it("leads with the button to report something, once tickets are on", async () => {
+  mocks.rights.mockResolvedValue({ ...NO_SERVICES, tickets: true });
+  render(await Home());
+  expect(screen.getAllByRole("link")[0]).toHaveAttribute(
+    "href",
+    "/tickets/new"
+  );
+  expect(screen.queryByText(NO_ORGANISATION)).toBeNull();
+});

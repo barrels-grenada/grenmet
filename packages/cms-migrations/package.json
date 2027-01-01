@@ -8,6 +8,7 @@
     "payload": "catalog:",
     "@payloadcms/richtext-lexical": "catalog:",
     "@payloadcms/db-postgres": "catalog:",
+    "@payloadcms/plugin-multi-tenant": "catalog:",
     "@payloadcms/email-resend": "catalog:",
     "graphql": "catalog:",
     "@t3-oss/env-nextjs": "catalog:",

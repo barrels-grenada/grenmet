@@ -50,6 +50,11 @@ export const stationSettingsSchema = z.object({
    */
   sends_enabled: z.boolean().optional().default(true),
   /**
+   * Send From
+   * First UTC hour eRegister may send; earlier hours are record only. Null until a person sets it.
+   */
+  send_from: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
    * Updated At
    */
   updated_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),

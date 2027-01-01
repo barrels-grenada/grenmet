@@ -65,6 +65,30 @@ it("saves a PNG picture, and nothing else", async () => {
   expect(saveMySignature).toHaveBeenCalledWith("tok-1", PNG);
 });
 
+it("reads the chosen file of a page without scripts", async () => {
+  const save = (file: File) => {
+    const data = form({ image: "" });
+    data.set("file", file);
+    return saveSignatureAction("gaa", SETUP_FORM_IDLE, data);
+  };
+  const bytes = Buffer.from("iVBORw0KGgo=", "base64");
+  expect(
+    (await save(new File([bytes], "a.jpg", { type: "image/jpeg" }))).status
+  ).toBe("error");
+  expect(
+    (
+      await save(
+        new File([new Uint8Array(256_001)], "a.png", { type: "image/png" })
+      )
+    ).status
+  ).toBe("error");
+  expect(saveMySignature).not.toHaveBeenCalled();
+  expect(
+    (await save(new File([bytes], "a.png", { type: "image/png" }))).status
+  ).toBe("done");
+  expect(saveMySignature).toHaveBeenCalledWith("tok-1", PNG);
+});
+
 it("refuses a page that was opened by somebody else", async () => {
   const state = await saveSignatureAction(
     "gaa",

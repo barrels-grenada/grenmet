@@ -12,6 +12,7 @@ This router handles:
 
 import logging
 import uuid
+from collections.abc import Sequence
 from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, Request, Response, status
@@ -20,6 +21,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth import (
     app_service,
     breached_passwords,
+    closures,
+    cms_access,
     confirm_identity,
     dob,
     email_change,
@@ -34,6 +37,8 @@ from src.auth import (
 from src.auth import superuser_invitation as invitations
 from src.auth.account_security import require_recent_sign_in
 from src.auth.app_schemas import AccountEmailCodeStart
+from src.auth.closed_account_schemas import DeletedAccount, DeletionTerms
+from src.auth.config import auth_settings
 from src.auth.confirm_identity_schemas import ConfirmIdentity, IdentityConfirmed
 from src.auth.constants import (
     ERROR_INSUFFICIENT_PRIVILEGES,
@@ -43,7 +48,7 @@ from src.auth.constants import (
     SUCCESS_PASSWORD_UPDATED,
     SUCCESS_USER_DELETED,
 )
-from src.auth.exceptions import SuperuserByInvitationError
+from src.auth.exceptions import SignalCmsOffError, SuperuserByInvitationError
 from src.auth.models import AddressParish, User
 from src.auth.modern_schemas import TermsAccept, TermsStatus
 from src.auth.policy import require_permission
@@ -82,6 +87,8 @@ from src.dependencies import (
 from src.email import generate_new_account_email, run_send, send_email
 from src.email_config import email_settings
 from src.exceptions import AppException, AuthorizationError, NotFoundError
+from src.feature_flags import service as feature_flags
+from src.feature_flags.releases import ACCOUNT_RESTORE
 from src.models import ApiError, Message
 from src.openapi_responses import AUTHENTICATED, RateLimitedBody
 from src.pagination import PaginatedResponse, PaginationParams, get_pagination_params
@@ -91,6 +98,19 @@ from src.turnstile import auth_turnstile_policy, require_turnstile
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth/users", tags=["users"])
+
+
+async def _with_closures(
+    session: AsyncSession, users: Sequence[User]
+) -> list[UserPublic]:
+    """Accounts for the people screens, with the closing when the owner closed one."""
+    closed = await closures.open_closures(session, [user.id for user in users])
+    answers = [UserPublic.model_validate(user, from_attributes=True) for user in users]
+    for answer in answers:
+        if closure := closed.get(answer.id):
+            answer.closed_until = closure.wipe_at
+            answer.closure_id = closure.id
+    return answers
 
 
 @router.get(
@@ -116,7 +136,7 @@ async def read_users(
         current_user=current_user,
     )
     return PaginatedResponse(
-        data=[UserPublic.model_validate(user, from_attributes=True) for user in users],
+        data=await _with_closures(session, users),
         count=count,
         page=pagination.page,
         size=pagination.size,
@@ -789,10 +809,13 @@ async def request_staff_access(
 
 @router.delete(
     "/me",
-    response_model=Message,
     summary="Delete current user",
     description=(
-        "Delete currently authenticated user account. The account is anonymised, not "
+        "Delete currently authenticated user account. While `GET "
+        "/auth/users/me/deletion-terms` says `restore_days` above 0 the account is "
+        "closed and signed out everywhere, and wiped after that many days unless its "
+        "owner restores it (`/auth/closed-account`); `restorable_until` says until "
+        "when. With 0 it is wiped at once. A wiped account is anonymised, not "
         "removed. Refused with 403 while the person is still employed: contact HR first. "
         "Needs a recent sign-in: the session must have been signed in to in the last "
         "10 minutes, otherwise 403 with `code: recent_sign_in_required` in the body. "
@@ -809,6 +832,10 @@ async def request_staff_access(
                 "(`code: recent_sign_in_required`: sign in again)"
             ),
         },
+        status.HTTP_409_CONFLICT: {
+            "model": ApiError,
+            "description": "Other days to restore it than the person was shown",
+        },
         status.HTTP_503_SERVICE_UNAVAILABLE: {
             "model": ApiError,
             "description": (
@@ -823,17 +850,55 @@ async def delete_user_me(
     current_user: OwnAccountUser,
     token: TokenDep,
     payload: Annotated[UserDeleteMe, Body()] = UserDeleteMe(),
-) -> Any:
+) -> DeletedAccount:
     if current_user.is_superuser:
         raise AuthorizationError(ERROR_SUPERUSER_DELETE_SELF)
     await service.require_no_live_employment(session, current_user)
     await require_recent_sign_in(session, current_user, token)
+    days = await _restore_days(session)
+    if payload.restore_days is not None and payload.restore_days != days:
+        # The page promised something else, either way: ask again.
+        raise AppException(
+            "What deleting does has changed, and nothing was deleted. Reload the page "
+            "and read it again.",
+            409,
+        )
+    if days:
+        closure = await closures.close(
+            session,
+            user_id=current_user.id,
+            erase_business_contacts=payload.erase_business_contacts,
+        )
+        until = closure.wipe_at
+        await session.commit()
+        return DeletedAccount(message="Your account is closed", restorable_until=until)
     await service.delete_user(
         session=session,
         user=current_user,
         erase_business_contacts=payload.erase_business_contacts,
     )
-    return Message(message=SUCCESS_USER_DELETED)
+    return DeletedAccount(message=SUCCESS_USER_DELETED)
+
+
+@router.get(
+    "/me/deletion-terms",
+    summary="What deleting your account does",
+    description=(
+        "How many days a deleted account can be restored. 0: it is wiped at once and "
+        "nothing brings it back."
+    ),
+    responses=AUTHENTICATED,
+)
+async def read_deletion_terms(
+    session: SessionDep, _current_user: OwnAccountUser
+) -> DeletionTerms:
+    return DeletionTerms(restore_days=await _restore_days(session))
+
+
+async def _restore_days(session: AsyncSession) -> int:
+    """Days to restore an account its owner deletes now; 0 when it is wiped at once."""
+    on = await feature_flags.is_enabled(session, ACCOUNT_RESTORE.key)
+    return auth_settings.ACCOUNT_RESTORE_DAYS if on else 0
 
 
 @router.post(
@@ -976,13 +1041,21 @@ async def read_user_by_id(
     if not is_user_manager(current_user):
         raise AuthorizationError(ERROR_INSUFFICIENT_PRIVILEGES)
     await service.require_user_management(session, current_user, user)
-    return user
+    return (await _with_closures(session, [user]))[0]
 
 
 #: Fields a GMS portal session may change with its own step-up (``gaa-admin``,
 #: #4203); any other field needs the admin console's step-up.
 _GMS_PORTAL_USER_FIELDS = frozenset(
-    {"is_active", "cms_access", "title", "first_name", "middle_name", "last_name"}
+    {
+        "is_active",
+        "restore_closure_id",
+        "title",
+        "first_name",
+        "middle_name",
+        "last_name",
+    }
+    | cms_access.GRANT_FIELDS
 )
 _NAME_FIELDS = frozenset({"title", "first_name", "middle_name", "last_name"})
 
@@ -991,14 +1064,14 @@ def _beyond_delegated_fields(user_in: UserUpdate) -> bool:
     """True when the edit goes past what a delegated manager may do: names and titles
     and CMS access (``cms.access.assign``). Deactivation, reactivation, email, password,
     username and ``is_superuser`` stay superuser-only."""
-    return bool(user_in.model_fields_set - _NAME_FIELDS - {"cms_access"})
+    return bool(user_in.model_fields_set - _NAME_FIELDS - cms_access.GRANT_FIELDS)
 
 
 @router.patch(
     "/{user_id}",
     response_model=UserPublic,
     summary="Update user by ID",
-    description="Update a user within active management scope. Scoped managers may correct names and titles; a holder of `cms.access.assign` (needs two-step sign-in and a fresh step-up) may set cms_access within scope; deactivation, reactivation, email, password, username and is_superuser are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. A GMS portal session steps up with its own authenticator code for is_active, cms_access and names; any other field needs the admin console. Reactivating an account that holds a console role or is a superuser needs the console's step-up. Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
+    description="Update a user within active management scope. Scoped managers may correct names and titles; a holder of `cms.access.assign` (needs two-step sign-in and a fresh step-up) may set cms_access and cms_signal_access within scope (cms_signal_access only to `none` while Signal's CMS section is switched off, 409 `cms_signal_off`); deactivation, reactivation, email, password, username and is_superuser are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. A GMS portal session steps up with its own authenticator code for is_active, cms_access, cms_signal_access and names; any other field needs the admin console. Reactivating an account that holds a console role or is a superuser needs the console's step-up. On an account that its owner closed (`closed_until`), `is_active: true` restores it: the old password, passkeys and Google link stop working, the authenticator stays unless `remove_authenticator` is true (admin console only), and `is_active: false` is refused (409). `restore_closure_id` is needed for it and names the closing that the administrator was shown (409 otherwise). Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
     responses={
         status.HTTP_200_OK: {"description": "User updated"},
         status.HTTP_403_FORBIDDEN: {
@@ -1027,14 +1100,14 @@ async def update_user(
     if current_user.is_superuser and (
         user_in.model_fields_set - {"title", "first_name", "middle_name", "last_name"}
     ):
-        # ADR-0070 access rule: activation, email, cms_access, privilege fields and
+        # ADR-0070 access rule: activation, email, CMS grants, privilege fields and
         # demotion change who can sign in or what they hold. Name and title edits and
         # delegated user.manage holders are not asked (a non-superuser returns early).
         await step_up.require_step_up_on_console(
             session,
             current_user,
             token,
-            # The GMS portal only sends is_active or cms_access (and names); any
+            # The GMS portal only sends is_active or a CMS grant (and names); any
             # other field (password, email, username, is_superuser) needs the console.
             console_only=not (user_in.model_fields_set <= _GMS_PORTAL_USER_FIELDS),
         )
@@ -1047,7 +1120,7 @@ async def update_user(
         require_permission(
             current_user=current_user, permission_key="user.accounts.deactivate"
         )
-    if "cms_access" in user_in.model_fields_set:
+    if user_in.model_fields_set & cms_access.GRANT_FIELDS:
         # cms.access.assign (#3424): elevated. A superuser's step-up was asked above; a
         # holder who is not a superuser needs an MFA session and a fresh step-up here.
         require_permission(
@@ -1055,6 +1128,11 @@ async def update_user(
         )
         if not current_user.is_superuser:
             await step_up.require_step_up_on_portal(session, current_user, token)
+        # Taking the grant away works at any time.
+        if user_in.cms_signal_access in cms_access.GRANTED and not (
+            await cms_access.is_signal_open(session)
+        ):
+            raise SignalCmsOffError()
     if user_in.is_active is True:
         # Reactivation revives the console roles a deactivation left in place (#3453).
         # Read-only, before any lock or write, so a refusal changes nothing.
@@ -1077,6 +1155,16 @@ async def update_user(
     if "password" in user_in.model_fields_set and user_in.password:
         # Before any change in this request, so a refused password changes nothing.
         await breached_passwords.refuse_if_breached(user_in.password, session=session)
+    # A closed account (#5140): on restores it, off is refused.
+    await closures.before_admin_change(
+        session,
+        user=db_user,
+        active=user_in.is_active,
+        actor=current_user,
+        new_email=user_in.email,
+        remove_authenticator=user_in.remove_authenticator,
+        closure_id=user_in.restore_closure_id,
+    )
     if "is_superuser" in user_in.model_fields_set:
         if user_in.is_superuser is None:
             raise AppException("is_superuser must be true or false", 422)
@@ -1086,7 +1174,8 @@ async def update_user(
         await invitations.require_superuser_session(session, current_user, token=token)
         await invitations.demote_superuser(session, actor=current_user, target=db_user)
     # Commits the demotion together with the other fields, so it is one transaction.
-    return await service.update_user(session=session, db_user=db_user, user_in=user_in)
+    saved = await service.update_user(session=session, db_user=db_user, user_in=user_in)
+    return (await _with_closures(session, [saved]))[0]
 
 
 @router.delete(

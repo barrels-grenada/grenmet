@@ -159,6 +159,8 @@ export function SaveSignatureForm({
           accept="image/png"
           className="min-h-11"
           id={`${id}-file`}
+          // Read by the action when scripts are off and nothing filled in `image`.
+          name="file"
           onChange={choose}
           type="file"
         />

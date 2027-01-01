@@ -18,6 +18,14 @@ export type AccessPassPublic = {
   applicant_name: string;
   account_name: string | null;
   mine: boolean;
+  /**
+   * @default false
+   */
+  holder_deleted?: boolean;
+  /**
+   * @default false
+   */
+  has_issued_successors?: boolean;
   company: string;
   phone: string;
   action: PassAction;
@@ -42,4 +50,8 @@ export type AccessPassPublic = {
   second_allowed: boolean;
   issued_by: string | null;
   issued_at: string | null;
+  cancelled_before_use_at?: string | null;
+  left: boolean;
+  to_collect: boolean;
+  revoked_before: boolean | null;
 };

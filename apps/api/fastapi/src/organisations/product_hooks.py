@@ -18,6 +18,7 @@ here from its manifest's ``registrations``:
 import uuid
 from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass
+from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -51,6 +52,16 @@ OrderSettlement = Callable[
     Awaitable[bool],
 ]
 
+OrderCompletion = Callable[
+    [AsyncSession, str, str, str, uuid.UUID, datetime | None, bool], Awaitable[bool]
+]
+
+#: Status, assignee and number of the current order for a source.
+OrderAssignment = tuple[str, uuid.UUID | None, str]
+OrderAssignmentCheck = Callable[
+    [AsyncSession, str, str, str, bool], Awaitable[OrderAssignment | None]
+]
+
 #: Session, organisation, source kind, source ids and account: those sources this person
 #: worked for last, on an order that names no repairer or not the newest one.
 UnnamedWork = Callable[
@@ -61,12 +72,58 @@ _access_watchers: dict[str, AccessWatcher] = {}
 _invitation_guards: dict[str, InvitationGuard] = {}
 _verification_listeners: list[VerificationListener] = []
 _order_settlement: OrderSettlement | None = None
+_order_completion: OrderCompletion | None = None
+_order_assignment: OrderAssignmentCheck | None = None
 _unnamed_work: UnnamedWork | None = None
 
 
 def register_order_settlement(check: OrderSettlement) -> None:
     global _order_settlement
     _order_settlement = check
+
+
+def register_order_completion(check: OrderCompletion) -> None:
+    global _order_completion
+    _order_completion = check
+
+
+def register_order_assignment(check: OrderAssignmentCheck) -> None:
+    global _order_assignment
+    _order_assignment = check
+
+
+async def current_order_assignment(
+    session: AsyncSession,
+    organisation_id: str,
+    source_kind: str,
+    source_id: str,
+    *,
+    lock: bool,
+) -> OrderAssignment | None:
+    """Read the source's order even when its product is switched off."""
+    if _order_assignment is None:
+        return None
+    return await _order_assignment(
+        session, organisation_id, source_kind, source_id, lock
+    )
+
+
+async def completed_order_since(
+    session: AsyncSession,
+    organisation_id: str,
+    source_kind: str,
+    source_id: str,
+    user_id: uuid.UUID,
+    since: datetime | None,
+    *,
+    lock: bool,
+) -> bool | None:
+    """Did this person complete work for this source? None means unavailable."""
+    if _order_completion is None:
+        return None
+    return await _order_completion(
+        session, organisation_id, source_kind, source_id, user_id, since, lock
+    )
 
 
 def register_unnamed_work(find: UnnamedWork) -> None:

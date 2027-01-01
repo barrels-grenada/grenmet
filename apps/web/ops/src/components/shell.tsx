@@ -8,10 +8,15 @@ import {
 } from "@barrelsgd/ui/components/ui/skip-link";
 import {
   Building2,
+  CarFront,
   ClipboardCheck,
   ClipboardList,
   Gauge,
+  HandCoins,
+  IdCard,
   Inbox,
+  KeyRound,
+  Shield,
   ShieldCheck,
   Siren,
   Wrench,
@@ -19,8 +24,9 @@ import {
 import { reportNavigation } from "@/components/report-navigation";
 import type { ServiceId } from "@/components/services/navigation";
 import { ServicesShell } from "@/components/services/services-shell";
+import { KeptWordsFor } from "@/components/writer";
 import type { FieldMenu } from "@/lib/field-menu";
-import { fieldMenuSoon, NO_FIELD_WORK } from "@/lib/field-menu";
+import { fieldMenu, NO_FIELD_WORK } from "@/lib/field-menu";
 import type { OpsMenu } from "@/lib/menu";
 
 const NO_MENU: OpsMenu = { requests: false, safety: false };
@@ -105,6 +111,78 @@ function orgNavigation(
                 title: "Inspections",
                 url: `${base}/inspections`,
                 icon: <ClipboardCheck />,
+                requires: "org",
+                tab: true,
+              },
+            ]
+          : []),
+        ...(field.vehicles
+          ? [
+              {
+                id: "vehicles",
+                title: "Vehicles",
+                url: `${base}/vehicles`,
+                icon: <CarFront />,
+                requires: "org",
+                tab: true,
+              },
+            ]
+          : []),
+        ...(field.keys
+          ? [
+              {
+                id: "keys",
+                title: "Keys",
+                url: `${base}/keys`,
+                icon: <KeyRound />,
+                requires: "org",
+                tab: true,
+              },
+            ]
+          : []),
+        ...(field.passes
+          ? [
+              {
+                id: "passes",
+                title: "Passes",
+                url: `${base}/passes`,
+                icon: <IdCard />,
+                requires: "org",
+                tab: true,
+              },
+            ]
+          : []),
+        ...(field.security
+          ? [
+              {
+                id: "security",
+                title: "Security",
+                url: `${base}/security`,
+                icon: <Shield />,
+                requires: "org",
+                tab: true,
+              },
+            ]
+          : []),
+        ...(field.tenancies
+          ? [
+              {
+                id: "tenancies",
+                title: "Tenants",
+                url: `${base}/tenancies`,
+                icon: <Building2 />,
+                requires: "org",
+                tab: true,
+              },
+            ]
+          : []),
+        ...(field.budget
+          ? [
+              {
+                id: "budget",
+                title: "Budget",
+                url: `${base}/budget`,
+                icon: <HandCoins />,
                 requires: "org",
                 tab: true,
               },
@@ -222,7 +300,7 @@ export async function Shell({
       </>
     );
   }
-  const field = org ? await fieldMenuSoon(org) : NO_FIELD_WORK;
+  const field = org ? await fieldMenu(org) : NO_FIELD_WORK;
   return (
     <ServicesShell
       brand={{
@@ -247,6 +325,7 @@ export async function Shell({
         signOut: { action: "/auth/logout" },
       }}
     >
+      <KeptWordsFor account={account} />
       <div className="space-y-6">{children}</div>
     </ServicesShell>
   );

@@ -39,6 +39,8 @@ MAX_MESSAGES: Final = 1000
 MAX_REPORT_BYTES: Final = 20_000
 #: The caches announce thousands of messages in this time. None: the source stands still.
 FRESH_WITHIN: Final = timedelta(minutes=15)
+#: How the topic of an hourly report ends, for every centre.
+_SYNOP: Final = ["surface-based-observations", "synop"]
 
 
 class ReplayError(Exception):
@@ -147,18 +149,26 @@ def _is_fresh_cache_message(feature: object, now: datetime) -> bool:
     )
 
 
+def _is_cached_synop(topic: object) -> bool:
+    """A hourly report that a Global Cache holds, whichever centre published it."""
+    parts = topic.split("/") if isinstance(topic, str) else []
+    return parts[:1] == ["cache"] and parts[-2:] == _SYNOP
+
+
 async def cached_reports(
     client: httpx.AsyncClient,
     *,
     wigos_id: str,
-    topic: str,
+    topic: str | None,
     since: datetime,
     now: datetime,
 ) -> list[CachedReport]:
     """The distinct reports of the station that Global Caches announced since ``since``.
 
-    ``topic`` is the ``cache/`` topic. Several caches announce one report, so equal
-    reports count once. Raises ``ReplayError`` when the answer proves nothing.
+    ``topic`` is the ``cache/`` topic of one centre; None asks for the hourly reports of
+    the station from every centre. The answer to that holds its other messages too (the
+    METAR, the announcements of the nodes), and they are left out here. Several caches
+    announce one report, so equal reports count once. Raises ``ReplayError`` when the answer proves nothing.
 
     Both periods end at a time that moves with ``now``. So each address is a new one, and
     no cache on the way can hand over an older answer. The question about our reports ends
@@ -188,13 +198,14 @@ async def cached_reports(
                     "f": "json",
                     "limit": str(MAX_MESSAGES),
                     "wigos_station_identifier": wigos_id,
-                    "topic": topic,
+                    **({} if topic is None else {"topic": topic}),
                     "datetime": f"{_stamp(since)}/{_stamp(now + timedelta(hours=1))}",
                 },
             )
     except TimeoutError as exc:
         raise ReplayError("timeout") from exc
-    if payload["numberMatched"] > len(payload["features"]):
+    # A negative count is "unknown": the answer may be only a part, or nothing at all.
+    if not 0 <= payload["numberMatched"] <= len(payload["features"]):
         raise ReplayError("incomplete")
     found: dict[CachedReport, None] = {}
     for feature in payload["features"]:
@@ -202,11 +213,14 @@ async def cached_reports(
         if not isinstance(properties, dict):
             raise ReplayError("malformed")
         # A source that ignores a filter, or names things in another way, proves nothing.
+        named = properties.get("topic")
         if (
-            properties.get("topic") != topic
+            topic not in (None, named)
             or properties.get("wigos_station_identifier") != wigos_id
         ):
             raise ReplayError("not_as_asked")
+        if topic is None and not _is_cached_synop(named):
+            continue
         found[
             CachedReport(
                 _time(properties.get("datetime")), _bufr(properties.get("content"))

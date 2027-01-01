@@ -19,6 +19,9 @@ ADR-0061 (tokens), ADR-0086 (one front door, 30 days on the phone).
   revokes it on the server.
 - A sign-out names the person the screen shows. If somebody else signed in since,
   nobody is signed out and nothing is deleted.
+- Sign out sends only `session_token` and ends only that phone app's session.
+  Online, `/signed-out?app=<key>&device=1` offers "Sign out of Barrels on this phone"
+  to end the account session and the other apps opened in this browser.
 - After a sign-out or an ended session, the next sign-in asks for a fresh credential.
 
 ## Where the copies differ

@@ -15,6 +15,14 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 export const storesReceiveBudgetRequestPathRequestIdSchema = z.uuid();
 
 /**
+ * X-Barrels-Organisation
+ * When supplied, must match the caller's current employer.
+ */
+export const storesReceiveBudgetRequestHeaderXBarrelsOrganisationSchema = z
+  .union([z.string(), z.null().nullable()])
+  .optional();
+
+/**
  * BudgetRequestPublic
  */
 export const storesReceiveBudgetRequestStatus200Schema =
@@ -76,4 +84,9 @@ export const storesReceiveBudgetRequestBodySchema = budgetReceiveSchema;
 
 export const storesReceiveBudgetRequestPathSchema = z.object({
   request_id: storesReceiveBudgetRequestPathRequestIdSchema,
+});
+
+export const storesReceiveBudgetRequestHeadersSchema = z.object({
+  "X-Barrels-Organisation":
+    storesReceiveBudgetRequestHeaderXBarrelsOrganisationSchema,
 });

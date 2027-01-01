@@ -8,14 +8,21 @@ approver notes and line detail stay behind the login. Every event uses a
 """
 
 import uuid
+from collections.abc import Collection
+from datetime import datetime
+from urllib.parse import urlsplit
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth import shown_names
+from src.auth.config import auth_settings
 from src.notifications import events
 from src.notifications import service as notification_service
 from src.notifications.events import EventDef
+from src.organisations.models import PlatformOrganisation
 from src.staff.models import Department
+from src.utils.timezones import GRENADA, utc_to_local
 
 from .models import BudgetRequest, BudgetStep, Requisition
 
@@ -50,6 +57,9 @@ BUDGET_RETURNED = "stores.budget_request_returned"
 BUDGET_RECEIVED = "stores.budget_request_received"
 BUDGET_DEPUTY_NAMED = "stores.budget_deputy_named"
 BUDGET_NEEDS_DEPUTY = "stores.budget_request_needs_deputy"
+BUDGET_NEEDS_ROLE = "stores.budget_request_needs_role"
+BUDGET_NOBODY_ASKER = "stores.budget_request_nobody_can_sign"
+BUDGET_DEPUTY_CHANGED = "stores.budget_deputy_changed"
 
 # Each can name who asked, in our words or in an organisation's own (``VARIABLES``).
 BUDGET_NAME_THE_REQUESTER = (
@@ -61,7 +71,9 @@ BUDGET_NAME_THE_REQUESTER = (
     BUDGET_REJECTED,
     BUDGET_RETURNED,
     BUDGET_RECEIVED,
-    BUDGET_NEEDS_DEPUTY,
+    BUDGET_NEEDS_DEPUTY,  # Keep stored notices in account-deletion cleanup.
+    BUDGET_NEEDS_ROLE,
+    BUDGET_NOBODY_ASKER,
 )
 # What a budget notice points to, with the request's id.
 BUDGET_ENTITY = "stores_budget_request"
@@ -84,7 +96,13 @@ BUDGET_RECEIVERS = events.Audience(
         "stores.budget_request.read_as_deputy",
     ),
 )
-BUDGET_LINK = "/salesbus/budget-requests"
+BUDGET_DEPUTY_KEEPERS = events.Audience(
+    employees=True, permissions=("stores.budget_deputy.manage",)
+)
+
+
+#: ``actor_id`` of a notice that nobody caused.
+NOBODY = uuid.UUID(int=0)
 
 
 def _budget_waiting(
@@ -152,7 +170,7 @@ def _register_budget() -> None:
             description="An approver rejected your budget request.",
             audience="The person who asked",
             title="{{ reference }} was not approved",
-            body="Open the portal to see the decision.",
+            body="The request holds the reason.",
             variables=VARIABLES,
             receivers=BUDGET_RECEIVERS,
         ),
@@ -162,7 +180,7 @@ def _register_budget() -> None:
             description="An approver sent your budget request back for changes.",
             audience="The person who asked",
             title="{{ reference }} was returned to you",
-            body="Open the portal to see what to change, then submit it again.",
+            body="The request says what to change. Change it, then submit it again.",
             variables=VARIABLES,
             receivers=BUDGET_RECEIVERS,
         ),
@@ -174,12 +192,46 @@ def _register_budget() -> None:
             audience="Holders of the key to name the budget deputy",
             title="{{ reference }} waits for a deputy",
             body="A budget request waits for a deputy: name one so it can go on.",
-            variables=VARIABLES,
-            receivers=events.Audience(
-                employees=True, permissions=("stores.budget_deputy.manage",)
-            ),
+            variables=("reference",),
+            receivers=BUDGET_DEPUTY_KEEPERS,
             email_mutable=False,
-            default_roles=("stores-budget-deputy-admin",),
+        ),
+        EventDef(
+            key=BUDGET_NEEDS_ROLE,
+            label="A budget request waits and nobody holds the role",
+            description="A budget request waits for a step that nobody may take: the "
+            "role is given to nobody, or only to people who may not sign this request.",
+            audience="Whoever gives the budget roles",
+            title="{{ reference }} waits and nobody can take the next step",
+            body="Give the role {{ role }} to one more person, {{ reach }}. Other "
+            "requests may wait for the same role.",
+            variables=(*VARIABLES, "role", "reach"),
+            fixed_text=True,
+            # Only superusers give these roles today, and they can receive every event.
+            receivers=events.Audience(permissions=("user.roles.assign",)),
+            email_mutable=False,
+        ),
+        EventDef(
+            key=BUDGET_NOBODY_ASKER,
+            label="Nobody can take the next step of your budget request",
+            description="Your budget request waits for a step that nobody can take now.",
+            audience="The person who asked",
+            title="{{ reference }} waits: nobody can take the next step now",
+            body="Your request is still open. You do not have to ask again.",
+            variables=VARIABLES,
+            receivers=BUDGET_RECEIVERS,
+        ),
+        EventDef(
+            key=BUDGET_DEPUTY_CHANGED,
+            label="The budget deputy can no longer sign, or can sign again",
+            description="The person named budget deputy left or lost the role, or can "
+            "sign again.",
+            audience="Holders of the key to name the budget deputy",
+            title="The budget deputy {{ state }}",
+            body="{{ waiting_count }} budget request(s) wait for this deputy. {{ advice }}",
+            variables=("state", "waiting_count", "advice"),
+            receivers=BUDGET_DEPUTY_KEEPERS,
+            email_mutable=False,
         ),
         EventDef(
             key=BUDGET_DEPUTY_NAMED,
@@ -355,6 +407,32 @@ async def delivered(
     )
 
 
+_LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1", "0.0.0.0"})
+
+#: Where the deputy is named, below the budget pages of Ops.
+DEPUTY_PAGE = "/deputy"
+
+
+async def _budget_link(
+    session: AsyncSession, organisation_id: str, page: str = ""
+) -> str | None:
+    """The page of the Ops app (``apps/web/ops``, ``/<slug>/budget``), or None when that
+    app has no address a person can open: without ``OPS_APP_URL`` a process has the
+    local default, which stays out of notices elsewhere (as in ``cases/case_links.py``)."""
+    base = auth_settings.OPS_APP_URL.rstrip("/")
+    host = urlsplit(base).hostname or ""
+    if not host or (auth_settings.ENVIRONMENT != "local" and host in _LOCAL_HOSTS):
+        return None
+    slug = await session.scalar(
+        select(PlatformOrganisation.slug).where(
+            PlatformOrganisation.id == organisation_id
+        )
+    )
+    if slug is None:
+        return None
+    return f"{base}/{slug}/budget{page}"
+
+
 async def _notify_budget(
     session: AsyncSession,
     req: BudgetRequest,
@@ -366,30 +444,45 @@ async def _notify_budget(
     recipients_only: bool,
     actor_id: uuid.UUID,
     tell_requester: bool = False,
+    since: datetime | None = None,
+    dedupe: str | None = None,
+    extra: dict[str, str] | None = None,
+    page: str | None = "",
+    among: Collection[uuid.UUID] | None = None,
 ) -> int:
-    """Number, department and who asked: never an amount or a note."""
-    # Read now, as in ``_notify``: ``budget._read_request`` has waited for a deletion.
-    names = await shown_names.names_of(session, [req.requester_user_id])
-    department = await session.get(Department, req.department_id)
+    """Reference only for a missing deputy. Other notices may name the department and
+    requester. ``since`` makes the notice one for each time something happened. The
+    link opens the request in the Ops app, or the budget ``page`` given for people who
+    may not read it (``None``: no page helps them)."""
+    context = {"reference": reference}
+    if event_key != BUDGET_NEEDS_DEPUTY:
+        # Read now, as in ``_notify``: ``budget._read_request`` has waited for a deletion.
+        names = await shown_names.names_of(session, [req.requester_user_id])
+        department = await session.get(Department, req.department_id)
+        context.update(
+            requester_name=names.get(req.requester_user_id) or "A staff member",
+            department=department.name if department else req.department_id,
+        )
+    context.update(extra or {})
     return await notification_service.notify(
         session,
         event_key=event_key,
         organisation_id=req.organisation_id,
         recipients=recipients,
-        context={
-            "reference": reference,
-            "requester_name": names.get(req.requester_user_id) or "A staff member",
-            "department": department.name if department else req.department_id,
-        },
-        link_path=BUDGET_LINK,
+        context=context,
+        link_path=None
+        if page is None
+        else await _budget_link(session, req.organisation_id, page or f"/{req.id}"),
         entity_type=BUDGET_ENTITY,
         entity_id=str(req.id),
         department_id=req.department_id,
         # One notice per request, round and event; the step is in the event key.
-        dedupe_key=f"{event_key}:{req.id}:r{round_}",
+        dedupe_key=f"{event_key}:{dedupe or f'{req.id}:r{round_}'}"
+        + (f":{since.isoformat()}" if since else ""),
         # Whoever caused the event is not told; nor is the asker of a step's notice.
         exclude=(actor_id,) if tell_requester else (actor_id, req.requester_user_id),
         recipients_only=recipients_only,
+        among=among,
     )
 
 
@@ -401,6 +494,7 @@ async def budget_waiting(
     step: BudgetStep | None,
     deputy_id: uuid.UUID | None,
     actor_id: uuid.UUID,
+    among: Collection[uuid.UUID] | None,
 ) -> int:
     """Tell whoever decides next that the request waits. ``step`` is the step it now
     waits at, or ``None`` when all three said yes and the accounts office is next.
@@ -420,6 +514,7 @@ async def budget_waiting(
         recipients=(deputy_id,) if by_deputy and deputy_id else (),
         recipients_only=by_deputy,
         actor_id=actor_id,
+        among=among,
     )
 
 
@@ -463,7 +558,7 @@ async def budget_deputy_named(
         organisation_id=organisation_id,
         recipients=(deputy_id,),
         context={"waiting_count": waiting_count},
-        link_path=BUDGET_LINK,
+        link_path=await _budget_link(session, organisation_id),
         entity_type="stores_budget_deputy",
         entity_id=organisation_id,
         dedupe_key=f"{BUDGET_DEPUTY_NAMED}:{organisation_id}:{deputy_id}:{named_at}",
@@ -477,17 +572,105 @@ async def budget_needs_deputy(
     req: BudgetRequest,
     reference: str,
     *,
-    actor_id: uuid.UUID,
+    recipients: Collection[uuid.UUID],
+    since: datetime,
 ) -> int:
     """Tell whoever names the deputy that a request waits for one: the number only
-    (the body names no amount, item or person). Once for each request and round."""
+    (the body names no amount, item or person)."""
     return await _notify_budget(
         session,
         req,
         event_key=BUDGET_NEEDS_DEPUTY,
         reference=reference,
         round_=req.round,
-        recipients=(),
-        recipients_only=False,
-        actor_id=actor_id,
+        recipients=tuple(recipients),
+        recipients_only=True,
+        actor_id=req.requester_user_id,
+        since=since,
+        page=DEPUTY_PAGE,
+    )
+
+
+async def budget_needs_role(
+    session: AsyncSession,
+    req: BudgetRequest,
+    reference: str,
+    *,
+    role: str,
+    whole_organisation: bool,
+    recipients: Collection[uuid.UUID],
+    since: datetime,
+) -> int:
+    """Tell whoever gives roles which one is missing and how wide it must reach. Once a
+    day for each role and department: many requests can wait for the same person. They
+    are told of their own request too: only they can arrange that another person acts."""
+    day = utc_to_local(since, GRENADA).date()
+    return await _notify_budget(
+        session,
+        req,
+        event_key=BUDGET_NEEDS_ROLE,
+        reference=reference,
+        round_=req.round,
+        recipients=tuple(recipients),
+        recipients_only=True,
+        # Nobody caused it, so nobody is left out.
+        actor_id=NOBODY,
+        tell_requester=True,
+        dedupe=f"{req.organisation_id}:{req.department_id}:{role}:{day}",
+        page=None,
+        extra={
+            "role": role,
+            "reach": "for the whole organisation"
+            if whole_organisation
+            else "for the department of the request",
+        },
+    )
+
+
+async def budget_nobody_asker(
+    session: AsyncSession, req: BudgetRequest, reference: str, *, since: datetime
+) -> int:
+    """Tell the person who asked, also when their own action brought it there."""
+    return await _notify_budget(
+        session,
+        req,
+        event_key=BUDGET_NOBODY_ASKER,
+        reference=reference,
+        round_=req.round,
+        recipients=(req.requester_user_id,),
+        recipients_only=True,
+        actor_id=NOBODY,
+        tell_requester=True,
+        since=since,
+    )
+
+
+async def budget_deputy_changed(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    can_sign: bool,
+    waiting_count: int,
+    recipients: Collection[uuid.UUID],
+    changed_at: datetime,
+) -> int:
+    """Tell whoever names the deputy: numbers only, no name and no request."""
+    return await notification_service.notify(
+        session,
+        event_key=BUDGET_DEPUTY_CHANGED,
+        organisation_id=organisation_id,
+        recipients=recipients,
+        context={
+            "state": "can sign again" if can_sign else "can no longer sign",
+            "waiting_count": waiting_count,
+            "advice": ""
+            if can_sign
+            else "Name another deputy. If this person still works here, giving them the role "
+            "again helps too.",
+        },
+        link_path=await _budget_link(session, organisation_id, DEPUTY_PAGE),
+        entity_type="stores_budget_deputy",
+        entity_id=organisation_id,
+        dedupe_key=f"{BUDGET_DEPUTY_CHANGED}:{organisation_id}:{changed_at.isoformat()}",
+        recipients_only=True,
     )

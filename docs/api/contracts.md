@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-26
+**Last updated:** 2027-01-01
 
 This guide documents the current FastAPI contract conventions. It complements the generated OpenAPI schema at `apps/api/fastapi/openapi.json` and the generated TypeScript client in `packages/api-client`.
 
@@ -23,7 +23,29 @@ enforces these and names the reason):
 
 This document must stay in sync with the code. Do not mark a gap as resolved until the implementation exists.
 
-[Keys and vehicles](fleet-reference.md) uses member permissions under `/api/v1/fleet/org` and one phone request ID per organisation. Taking a key back names the loan it ends (`loan_id`) and the movement that gave the key to the person the page showed (`custody_id` of the key), a release names the block it lifts (`block_id`); a stale one is 409.
+[Keys and vehicles](fleet-reference.md) uses member permissions under
+`/api/v1/fleet/org` and one phone request ID per organisation. A return requires
+both `loan_id` and `custody_id`. Send the last `custody_id` for desk handovers,
+losses and recoveries. The reference covers when older clients can omit it.
+A release requires the current `block_id`. Stale key moves and releases return 409.
+Key history (`fleetKeyHistory`) returns `KeyEventPublic` entries in which names,
+company names and free-text remarks are always null.
+
+Vehicle checks may include the last `release_id`. Omission means null, which
+matches only a vehicle that has never been released. Checks for another release
+stay in history and safety faults still block the vehicle. Key and vehicle
+patches may include `seen` with the previous value of every field being changed.
+Conflicting edits return 409. Without `seen`, the API applies the fields sent
+without comparing them with the page.
+
+[Airport tenancies](tenancies-reference.md) accepts an optional `revision` when
+saving handover conditions (0 before the first save). A stale revision returns
+409. Omitting it saves the full list without checking for intervening edits.
+Confirmation and contact updates require a revision. Unit and company updates
+may include the original record in `seen` to merge edits and reject conflicts
+with 409. Without it, the update replaces the record. The `insured` field says
+whether a tenancy is insured today. `GET /api/v1/tenancies/org/me` lists the
+signed-in person's permissions.
 
 ## MBIA forecast verification
 
@@ -55,6 +77,8 @@ A weather model (`reference`, `ecmwf_reference`) is compared on the maximum only
 **Terms agreement (#3419).** `GET /api/v1/auth/terms/current` is public (60 a minute, `no-store`) and answers the two versions in force, `{terms_version, privacy_version}`; the API is the only source of versions. Sign-up and sign-in start (`POST /auth/email-code/start`, `POST /auth/google/start`) take them back as optional `terms_version` and `privacy_version`. A new account needs a version this API has published (current or past): anything else, or nothing, is a 400 and no account is made. A returning account signs in with or without them. A version is recorded only after the second factor passed. `GET` and `POST /auth/users/me/terms` report and record the signed-in account's agreement (409 when the versions posted are not the current ones); an account with no row or an older version is sent to the Agree screen.
 
 **Continue link and newsletter (#3976).** `POST /api/v1/auth/email-code/start` also takes `browser_nonce` and `newsletter_opt_in`; with a nonce the mail carries a Continue link. `POST /api/v1/auth/email-code/link` `{token, browser_nonce?, totp_code?}` finishes the sign-in like `/email-code/verify` (400 for a wrong, used or expired link; 403 `other_device` from another device, nothing spent; 10 a minute). `POST /api/v1/auth/newsletter/subscribe` (public, 5 a minute, Turnstile while configured) takes `{email, turnstile_token?}` and always answers 200 "Check your email"; the mail is a newsletter confirmation. `POST /api/v1/auth/newsletter/confirm/preview` `{token}` (20 a minute) returns `{email}` and changes nothing (a mail scanner opening the link subscribes nobody); `POST /api/v1/auth/newsletter/confirm` `{token}` (10 a minute, one use, 24 hours) subscribes the address to `barrels` and returns `{email}`; it opens no session and makes no account. `GET`/`PUT /api/v1/auth/users/me/newsletter` read and switch the account's own `barrels` newsletter (verified email only). See `docs/api/auth-decisions.md`.
+
+**Restore a deleted account (#5140, switch `account-restore`).** While the switch is on, `DELETE /api/v1/auth/users/me` closes the account and its answer gains `restorable_until` (null when it was wiped at once, as with the switch off). `GET /auth/users/me/deletion-terms` answers `{restore_days}`; sent back as `restore_days` with the deletion it is a promise: 409, and nothing is deleted, when it is another number by now (0 included; leave it out to compare nothing). Four public routes work for an account that is closed: `POST /auth/closed-account/code` `{email}` (5 a minute, the same 200 for every address), `/check` `{email, code, totp_code?}` (400 `second_step_required` when the authenticator is needed, the code stays usable; 200 `{proof, restorable_until}`), then `/restore` `{proof, closed_by_someone_else?}` or `/wipe` `{proof}`. A proof works once, for ten minutes, and signs nobody in; 409 when the account can no longer be restored. A sign-in that proves who asks (password, Google) for a closed account is a 403 with `code: account_closed` and `restorable_until`. Administrators read `closed_until` and `closure_id` on `UserPublic` (null unless the owner closed the account), and `PATCH /auth/users/{id}` takes `remove_authenticator` together with `is_active: true` on such an account (admin console step-up; 409 on any other). `is_active: true` on such an account needs `restore_closure_id`: 409 without it, or when that closing has ended.
 
 **Two-step setup in one step (#3084).** `POST /api/v1/auth/users/me/security/2fa/activate` answers `{enabled, recovery_codes}`: a correct code enables two-step and returns eight recovery codes, shown once and stored only as hashes (a wrong code returns none, and counts on the factor lockout as before). A session under ten minutes old on an ordinary account is also marked two-step verified. A privileged account keeps the emailed code unless its session was opened by an emailed code under ten minutes ago (ADR-0059 rules 2 and 4).
 
@@ -111,6 +135,9 @@ tax, NIS or bank field exists in any request, response or export.
 - Lifecycle: `POST computation` (idempotent), `POST submission` (starts the
   `PAYROLL_RUN` workflow), `POST approval` and `POST return` (second person only),
   `POST export.csv` (`text/csv`), `POST closure`.
+  The body of `submission` may be left out; `warning_version` in it says which warnings
+  the preparer confirmed. `approval` and `return` take an optional `workflow_instance_id`,
+  the submission that the reviewer saw.
 - Access: keys `hr.payroll.read.department`, `.prepare`, `.approve`, `.export`,
   granted to no default role. Prepare, approve and export need organisation-wide
   scope; approve and export also need an MFA-verified session (403 otherwise). A
@@ -202,6 +229,9 @@ tax, NIS or bank field exists in any request, response or export.
 `periods/{id}/payslips` and another person's `payslips/{id}/pdf` answer 403 `code="step_up_required"`
 to a holder of the key without a fresh step-up (checked after the permission, so a person without
 the key is refused as before). Own payslips and `me/deductions` need two-step sign-in only.
+Changing pay asks for the same (`view_pay`) step-up: `POST rates`, `basic-pay`, `tax-tables`,
+`social-insurance-schemes`, `deduction-types`, `employee-deductions`, `periods/{id}/issue-approval` and
+`periods/{id}/table-state-refresh`, and `PUT statutory-tables/{kind}/{id}/state` and `export-settings`.
 
 ### Payroll payslips and files (slice 4)
 
@@ -306,6 +336,10 @@ member writes under `/{organisation_id}/admin/members` stay superuser-only; orga
   (`subscriptionsSubscribeToSite`) are the site-keyed forms. Both return 404 for an
   unknown site, a suspended owner, or a form the site does not accept.
 
+- Staff tickets (additive, #5245): twelve routes under `/api/v1/staff-tickets`, for employed
+  staff only and 404 while the release switch `ops-tickets` is off. See the
+  [staff tickets reference](./staff-tickets-reference.md). A message carries the `kind`
+  its page showed, and answers 409 when the ticket went to another team since.
 - Public requests (additive, #1892): `GET /api/v1/requests/public/{site_key}/forms`,
   `POST /api/v1/requests/public/{site_key}/requests` and `POST /api/v1/requests/public/{site_key}/status`,
   with the staff inbox under `/api/v1/requests/org/`. Sending answers 503 with `Retry-After`
@@ -619,6 +653,11 @@ list above, the authoring routes of `src/wxproducts` and the same
 `kind=climate-bulletin` select them. Values are strings like every other product.
 `src/baseline/product_access.py` lists both kinds for the organisation product
 access check, and the generated client enums and Zod schemas include them.
+
+For the Climate Bulletin editor, `GET /eregister/org/season-summary?month=YYYY-MM`
+returns accepted register coverage and suggested values for MBIA. This is a
+staff-only read governed by Climate Bulletin grade access and
+`wxproducts.products.draft`. See [the eRegister climate reference](eregister-reference.md#climate-indices).
 
 **Marine Forecast** (`marine-forecast`, title "Marine Forecast"). Daily, issued at
 05:00 Grenada time. On save, FastAPI sets `area` to "Waters of Grenada, Carriacou
@@ -1447,19 +1486,44 @@ Shared APIs for every Barrels app. Zones follow ADR-0025.
   `POST /rewards/redemptions/confirm` (`rewards.write`). A key acts on its own
   organisation only (the organisation header is ignored), needs the scope and the
   organisation's entitlement (403), and a revoked or expired key is 401.
-- **On-site push agents** (#1314, slice 1; off until `ORG_PUSH_AGENTS_ENABLED`):
-  admin `POST /organisations/admin/push-agents/pairing-codes` (one-time `bpc_…`
-  code for one organisation, default one hour, at most 48 hours; step-up),
-  `GET /organisations/admin/push-agents` (devices with `last_heartbeat_at`, never
-  the token) and `POST /organisations/admin/push-agents/{device_id}/revoke`
-  (step-up; idempotent). Public `POST /organisations/public/push-agents/pairings`
-  exchanges the code for a device token `bdt_<prefix>_<random>` shown once (only
-  SHA-256 stored; 401 unknown, 409 used, 410 expired, 403 suspended organisation;
-  10 a minute per address) and `POST /organisations/public/push-agents/heartbeats`
-  takes `Authorization: Bearer bdt_…` (one 401 for missing, unknown, expired or
-  revoked, after which the agent stops; 120 a minute per address counted before
-  the token check, 6 a minute per device). While off, everything but list and
-  revoke answers 404.
+- **On-site push agents** (#1314, #4652). With `ORG_PUSH_AGENTS_ENABLED` off,
+  only device listing and revocation remain available. Other push agent routes
+  return 404. Unknown request body fields are ignored, so a device cannot set its
+  own binding.
+  - `POST /organisations/admin/push-agents/pairing-codes` needs
+    `organisations.push_agents.pair` and fresh step-up. It shows a single-use
+    `bpc_…` code once (one hour by default, at most 48 hours). Include both
+    `purpose` (`station_readings`) and `binding_id` (station id) or neither. A code
+    with a purpose starts with `bpcs_`: a release from before purposes refuses it.
+    A station id is a letter or digit followed by up to 63 letters, digits, `.`,
+    `_` or `-`; anything else gives 422.
+  - `GET /organisations/admin/push-agents/pairing-codes` needs `.read`. It lists
+    unused, unexpired, uncancelled codes by id, organisation, label, purpose,
+    binding, `created_by_user_id`, creation and expiry. It never returns a code
+    or hash. Both lists take `organisation_id`, `page` and `size`.
+  - `POST /organisations/admin/push-agents/pairing-codes/{code_id}/cancel` needs
+    `.revoke` and fresh step-up. It returns `id` and the original `cancelled_at`
+    even on retry (409 used, 404 unknown). The code's `expires_at` moves to that
+    moment, unless it was earlier.
+  - `POST /organisations/public/push-agents/pairings` accepts only `code` and
+    optional `agent_version`. It returns the fixed purpose and binding and shows
+    the `bdt_<prefix>_<random>` device token once. Only SHA-256 hashes are stored.
+    Pairing allows 10 attempts a minute per address (401 unknown, 409 used,
+    410 expired or cancelled, 403 suspended organisation).
+  - `POST /organisations/public/push-agents/heartbeats` takes
+    `Authorization: Bearer bdt_…`. An agent may report `pending_count` (0 to
+    1,000,000) and `oldest_pending_at` (at most ten minutes ahead, written like the time
+    of a [station reading](#raw-station-readings)).
+    Omission preserves each value and explicit null clears it. A heartbeat
+    that arrived before the stored one and finishes later is accepted and changes
+    nothing. Missing, unknown,
+    expired or revoked tokens give 401 and the agent stops. Limits are 120 a
+    minute per address before checking the token and 6 a minute per device.
+  - `GET /organisations/admin/push-agents` (`.read`) shows the device's purpose,
+    binding, `last_heartbeat_at`, both backlog fields and `last_upload_at`
+    (updated after a [station upload](#raw-station-readings)). Only the token prefix is visible.
+    `POST /organisations/admin/push-agents/{device_id}/revoke` is idempotent and
+    needs `.revoke` and fresh step-up.
 - **Membership grants** (ADR-0044 S3, `organisations/team.py`): org-zone routes under
   `/organisations/org`: `GET /role-bundles` (entitled products; `grantable` for the
   caller), `GET`/`POST /members/{membership_id}/grants` (live grants; grant with
@@ -1986,7 +2050,9 @@ authority), `leave_request`, `absentee_report`, `shift_swap`, `status_report`,
 **Notifications.** `notify()` writes in-app rows plus an email outbox inside the
 caller's transaction; the worker sends email every 30 s (React Email `notification`
 template via web-auth, Jinja fallback, delivered through Resend/SMTP) and runs the daily
-reminder sweep at 10:00 UTC. Emails carry only a summary and a portal link.
+reminder sweep at 10:00 UTC. Emails carry only a summary and a portal link. Concurrent
+ungrouped notices with the same recipient and dedupe key create one inbox record and
+at most one email delivery.
 
 **GMS staff notifications** (`src/notifications/gms.py`, no endpoints of their own; people
 choose the bell and email per event through `/notifications/preferences`). Eight events:
@@ -2013,6 +2079,13 @@ worker job `run_gms_notification_sweeps`, each item once (`dedupe_key`).
 | `GET/POST /api/v1/notifications/snoozes?organisation_id=`         | `notifications.manage`: list active snoozes / silence an event, or one entity of it (`entity_type` + `entity_id` together), until a future `until` (shortened to 7 days from now); unknown event → 404; urgent event → 409 Conflict with `SnoozeRefusalBody` (`detail`, `code` `urgent_event_not_snoozable`) (settings list marks it `snoozable: false`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `DELETE /api/v1/notifications/snoozes/{id}?organisation_id=`      | `notifications.manage`: end a snooze (204); another organisation's → 404                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
+Notification settings include `fixed_text` on each event. A value of `true` means
+the title and message are fixed. Other settings can still be saved.
+
+Notification dedupe keys include the recipient ID. Keys of up to 300 characters
+are stored as supplied after adding the ID. Longer keys are stored as a SHA-256
+digest of the complete key, for both individual notices and grouped occurrences.
+
 ## HR Contract
 
 All HR routes are under `/api/v1/hr`, require an authenticated session, and are gated
@@ -2020,6 +2093,12 @@ by permission keys from `src/auth/permissions.py` (`tests/auth/test_permission_r
 fails if a key used in code is missing from the catalog). Routers:
 `profile`, `rosters`, `calendar`, `timesheets`, `attendance`, `leave-requests`, `shift-swaps`,
 `absentee-reports`, `status-reports`, `parking-permits`, `documents`, `workflows`.
+
+`GET /absentee-reports`, `GET /shift-swaps/me` and `GET /status-reports` take
+`organisation_id` and then hold only the forms filed in that organisation's departments;
+it never adds rows. `GET /status-reports` and `GET /status-reports/{id}` need
+`status.report.read`; somebody with only `status.report.create` gets the reports they
+wrote themselves, in organisations they work for.
 
 ### Roster periods and their actions
 
@@ -2513,7 +2592,7 @@ Leave balances come only from the append-only `hr.leave_balance_event` ledger, w
 
 ### Employee membership and account security
 
-Employment records may represent confirmed department/grade membership with a null employee number or employment type. `EmploymentPublic` includes `grade`, `supervisor_name` and `details_complete`; clients must display unknown fields explicitly rather than infer values. `EmploymentPublic`, `EmploymentRecordPublic` (the admin read) and `EmploymentUpdate` carry `end_date` (last day of employment, #797; null clears it, and it cannot precede `start_date`). That date is the last day of employment: roles work through it and stop at midnight Grenada time after it, and a daily job then sets the status to `TERMINATED`. Changing an end date (setting, moving or clearing it) on someone who holds live organisation-wide roles needs organisation-wide `hr.employment.manage` (403 otherwise). A change of `department_id` to another department ends the person's live roles in that organisation (#797); see `docs/api/hr-reference.md` (Ending employment). `GET /api/v1/auth/users/me/security` returns current-account security status and active-session metadata (app, client type, recorded `user_agent` and `ip_address`, last-used and expiry times), never bearer tokens, session secrets or TOTP secrets. The IP and user agent are shown only to the account owner so they can recognise their own devices. Each session carries `current_sign_in` (default false): true for every app of the sign-in that asks, so a page can end the other devices and keep this browser signed in. The response also carries `password_changed_at` (null until the password is next changed, reset or set up after the column shipped). It also carries `password_proof_fresh` (#3078): true when this session may add a first password with no emailed code. Password and Google sign-in remember the browser/OS family of each device (`user.known_device_keys`, capped at 20); a sign-in from an unfamiliar family after the first ever device emails the account owner a "New sign-in" alert in the background, linking to `/sessions`. Alert failures are logged and never block sign-in. Existing `/auth/users/me/security/2fa/setup` and `/auth/users/me/security/2fa/activate` endpoints provide enrollment; setup rejects an already-enabled authenticator. For a privileged account (`privileged_mfa.is_privileged`) setup also emails a one-time code to the account (issue #625): setup returns `email_code_required: true`, and activate needs that code as the optional `email_code` field alongside the TOTP `code`. Wrong or missing codes are 400; five wrong codes lock the enrolment for 30 minutes and setup then starts again. Setup is limited to three codes per account in 15 minutes and ten per 24 hours (429); a code counts only once its email is sent. The code expires after ten minutes. Changing the email of a privileged account with no authenticator is refused (403, `email_change_blocked`).
+Employment records may represent confirmed department/grade membership with a null employee number or employment type. `EmploymentPublic` includes `grade`, `supervisor_name` and `details_complete`; clients must display unknown fields explicitly rather than infer values. `EmploymentPublic`, `EmploymentRecordPublic` (the admin read) and `EmploymentUpdate` carry `end_date` (last day of employment, #797; null clears it, and it cannot precede `start_date`). That date is the last day of employment: roles work through it and stop at midnight Grenada time after it, and a daily job then sets the status to `TERMINATED`. Changing an end date (setting, moving or clearing it) on someone who holds live organisation-wide roles needs organisation-wide `hr.employment.manage` (403 otherwise). A change of `department_id` to another department ends the person's live roles in that organisation (#797); see `docs/api/hr-reference.md` (Ending employment). `GET /api/v1/auth/users/me/security` returns current-account security status and active-session metadata (app, client type, recorded `user_agent` and `ip_address`, last-used and expiry times), never bearer tokens, session secrets or TOTP secrets. The IP and user agent are shown only to the account owner so they can recognise their own devices. Each session carries `current_sign_in` (default false): true for every app opened in the browser that asks, with this sign-in or an earlier one there, so a page can end the other devices and keep this browser signed in. The response also carries `password_changed_at` (null until the password is next changed, reset or set up after the column shipped). It also carries `password_proof_fresh` (#3078): true when this session may add a first password with no emailed code. Password and Google sign-in remember the browser/OS family of each device (`user.known_device_keys`, capped at 20); a sign-in from an unfamiliar family after the first ever device emails the account owner a "New sign-in" alert in the background, linking to `/sessions`. Alert failures are logged and never block sign-in. Existing `/auth/users/me/security/2fa/setup` and `/auth/users/me/security/2fa/activate` endpoints provide enrollment; setup rejects an already-enabled authenticator. For a privileged account (`privileged_mfa.is_privileged`) setup also emails a one-time code to the account (issue #625): setup returns `email_code_required: true`, and activate needs that code as the optional `email_code` field alongside the TOTP `code`. Wrong or missing codes are 400; five wrong codes lock the enrolment for 30 minutes and setup then starts again. Setup is limited to three codes per account in 15 minutes and ten per 24 hours (429); a code counts only once its email is sent. The code expires after ten minutes. Changing the email of a privileged account with no authenticator is refused (403, `email_change_blocked`).
 
 Managed HR workflows must be created through their form submission endpoints. Public generic workflow creation cannot attach a new workflow to a managed HR record. Finalization validates the record's authoritative workflow and department before status or balance changes. The dashboard honours `roster.view` for department data and preserves personal roster access when that permission is absent.
 
@@ -2815,13 +2894,20 @@ approval state at submission, while later decisions live in the workflow.
 
 `GET /api/v1/wxwatch/metadata?day=YYYY-MM-DD` accepts the existing bearer token or session cookie and returns `{groups: [{productKey, name, synopticImages}]}`. Each group contains all eight UTC three-hour slots, with null for missing images. Selection floors observations into their three-hour bucket; GOES-19 uses the closest observation to the bucket start, other sources use the latest fetch. Date bounds are inclusive midnight to exclusive next midnight. Responses are private/no-store; missing database configuration returns 503. Raw collector metadata is not exposed.
 
-`GET /api/v1/wxwatch/public/latest?product=` (added 18 Oct 2026) is anonymous and returns `{images: [...]}`: the newest ingested picture per product (optional `product` filter), each with `id`, `product`, `title`, `observed_at`, `image_url`, `media_type`, size, `source` and `attribution`. Only `goes19` (NOAA/NESDIS, public domain) and `ecmwf_charts` (ECMWF model maps, CC BY 4.0, added 23 Dec 2026) rows are exposed; no storage paths. For a model map `observed_at` is the time it is valid for. An empty list means nothing has been ingested. `Cache-Control: public, max-age=60, stale-while-revalidate=60, stale-if-error=86400` (images: `public, max-age=60, stale-if-error=86400`; Cloudflare keeps either for a minute, owner decision 2026-11-15); a missing database is 503. `GET /api/v1/wxwatch/public/images/{image_id}` serves that image from the local archive or as a 60-second signed redirect (404 for unknown ids and other sources). The GMS site proxies images at `/api/satellite/{id}`.
+`GET /api/v1/wxwatch/public/latest?product=` (added 18 Oct 2026) is anonymous and returns `{images: [...]}`: the newest ingested picture per product (optional `product` filter), at most 20, of which each source keeps up to two places, each with `id`, `product`, `title`, `observed_at`, `image_url`, `media_type`, size, `source` and `attribution`. Only `goes19` (NOAA/NESDIS, public domain) and `ecmwf_charts` (ECMWF model maps, CC BY 4.0, added 23 Dec 2026) rows are exposed; no storage paths. For a model map `observed_at` is the time it is valid for. An empty list means nothing has been ingested. `Cache-Control: public, max-age=60, stale-while-revalidate=60, stale-if-error=86400` (images: `public, max-age=60, stale-if-error=86400`; Cloudflare keeps either for a minute, owner decision 2026-11-15); a missing database is 503. `GET /api/v1/wxwatch/public/images/{image_id}` serves that image from the local archive or as a 60-second signed redirect (404 for unknown ids and other sources). The GMS site proxies images at `/api/satellite/{id}`.
+
+For maps of the same product and valid time, the latest model start time wins. A map with no start time sorts after maps with one. The highest image ID breaks any remaining tie.
 
 `GET /api/v1/wxwatch/ready` is an anonymous availability check returning 204 or 503 without image data. FastAPI uses its own `WXWATCH_DATABASE_URL`. Gaa-admin no longer connects directly to this database. FastAPI owns archive writes and migrations through `src/wxwatch/alembic.ini`. Legacy Drizzle history is verified before adoption. The collector has no SQL writer. Existing three-hour selection is retained for compatibility; product identities are source-qualified and each image reports timestamp provenance. Legacy records are explicitly `legacy_unknown`.
 
 ### WxWatch collector API
 
 `POST /api/v1/wxwatch/runs`, `POST /api/v1/wxwatch/ingest`, and `POST /api/v1/wxwatch/runs/{id}/finish` require a worker bearer secret matching `WXWATCH_INGEST_TOKEN` (minimum 32 characters). Browser sessions do not authorize ingestion. Run creation returns an expiring source lease; overlap returns 409. Ingestion requires an active lease, validates paths/source and metadata, serializes duplicate URL/checksum checks transactionally, and returns `{id, created}`. Run completion records finished/failed. No automatic deletion policy is enabled.
+
+The source `model_monitoring` is a one-off import of pictures from old monitoring
+sheets, not a collector. Its only time basis is `sheet_date` (the date of the sheet,
+never an observation time), which no other source may use. The authenticated
+archive filters by it; the daily gallery metadata leaves those pictures out.
 
 ### WxWatch image viewer evidence
 
@@ -3023,6 +3109,53 @@ its source issue timestamp must not be represented as a measured observation tim
 `today_issues` lists every current issue for the base date (newest revision per
 kind, oldest issue first); its last entry is `periods[0]`. weather.gd offers the
 earlier issues as Morning / Midday / Evening tabs beside the newest.
+
+### Raw station readings
+
+`POST /api/v1/eregister/public/station-readings/{binding_id}` requires
+`Authorization: Bearer bdt_…` from a device paired for `station_readings`.
+Use the exact binding from pairing. Two organisations may use the same one: their
+readings are kept apart. Send 1 to 500 readings in at most 256 KiB of JSON.
+
+```json
+{"readings":[{"observed_at":"2026-12-23T09:00:00Z","tag":"TEMP_1","value":"007.50","status":["OK"],"raw":"TEMP_1 007.50"}]}
+```
+
+All fields are required. Extra fields are refused. Use a timestamp from 90 days
+before receipt through 10 minutes ahead, written as `YYYY-MM-DDTHH:MM:SS`, optionally
+a dot and one to six decimals, then `Z` or an offset such as `-04:00` (hours to 23,
+minutes to 59). Any other form gives 422. The generated client's own check accepts only
+`Z`. Tags contain 1 to 16
+uppercase ASCII letters, digits or underscores. Send value and raw line as
+text (up to 256 and 2048 characters respectively) and status as an ordered
+list of at most 32 strings of up to 64 characters, possibly empty. Text cannot
+contain a null character.
+
+The 422 body lists validation errors with `type`, `loc` and `msg`. Timestamp
+window errors have a stable `type` and a `loc` of
+`["body", "readings", index, "observed_at"]`, with a zero-based index.
+`reading_too_early` means more than 10 minutes ahead of the server clock.
+`reading_too_old` means more than 90 days old.
+
+| Response | Sender action |
+| --- | --- |
+| 200 | Accept the receipt only when the three counts add up to the batch size. |
+| 422 with `reading_too_early` | Keep the indicated reading queued for a later retry. Retry any remaining readings separately. |
+| 422 with `reading_too_old` | The API never takes it. Keep it out of later batches and in the archive, and retry any remaining readings separately. |
+| 413, other 422 | Content error. Halve the batch and retry each half. Set aside a single failing reading. Size or count over the limit gives 413. Invalid JSON, an empty list or an invalid reading gives 422. |
+| 401 | Stop and keep the queue until paired again. The token is missing, invalid, unknown, expired or revoked. User sessions, API keys and other schemes also fail. |
+| 403 | Keep the queue. Check device purpose, organisation suspension and whether the station is out of use in the station register. |
+| 404 | Keep the queue. Check the binding and `ORG_PUSH_AGENTS_ENABLED`. A wrong binding reveals nothing about the station. |
+| 429 | Wait for `Retry-After` seconds. Uploads allow 30 per minute per device and share the 120 per minute address limit with heartbeats. A device may also store 32 MiB in a UTC day, about 150,000 usual readings; the batch that reaches it is stored whole, and `Retry-After` then points to the next UTC day. Duplicates and conflicts store nothing and use none of it. |
+| 400, 408, 503, other server errors or lost reply | Back off and retry the unchanged batch. 400 and 408 come from the way there, not from the content. Database outages give 503. |
+
+The receipt gives UTC `received_at` and integer counts `stored`, `duplicates`
+and `conflicts`. The first reading for an organisation, binding, instant and tag stays
+stored, whichever of its devices sent it.
+An exact match of value, ordered status words and raw line counts as a duplicate.
+Any difference counts as a conflict. This also applies within a batch, in input
+order. The API logs one line per batch with the number of conflicts, the device id and
+the tag and time of the first, without the value.
 
 ### Public current conditions
 
@@ -3258,6 +3391,8 @@ All but the Climate Bulletin have the look approved by the owner on 30 December 
 
 An alert is marked on the impact matrix only when its square has the colour the alert was issued with. An alert of another colour, or without a level such as an Outlook, keeps its own colour and name everywhere, no square is marked for it, and the page says why.
 
+A published CAP warning has the same look: `warning_pdf.py` with `warning.html.j2`, one page for each part, the strongest first, with a map of its area. `cap` hands over plain data through `src/warning_sheets.py`, because products never import each other. The impact matrix is marked with the likelihood and impact rated on the source alert, otherwise with those read from certainty and severity, and only when that square has the colour of the warning. A Cancel is grey and gives its reason; without a text of its own it says what every warning it ended said, never their advice. An imported warning carries the name and contacts of its sender, and says that we republished it. If the sheet cannot be drawn, the PDF job logs it and writes the plain page of `src/cap/pdf.py`.
+
 **Forecasts (morning, midday, evening, marine):**
 
 - **Page 1:** navy band with logo, title, area and any status (draft, withdrawal, archive copy); issued and valid times with the days in full; the sentence with the alerts named under it in their colour; Conditions beside the four by four matrix, which carries the percentages; on the evening the next four days, each with its own alerts; then the alert cards. The foot has the reference, forecaster, next update, contacts, revision and page.
@@ -3420,12 +3555,21 @@ Public `PublicObservation.status` gains `historical`, and a month summary's
   `422`, so `{}` can no longer clear everything). Each change writes a change-history
   entry (`eregister_station_settings`, readable by `eregister.qc` or
   `eregister.send`) with the amounts before and after and the actor.
-- _Send switch (#4228)._ `GET .../settings` also returns `sends_enabled` (default `true`).
+- _Send switch (#4228)._ `GET .../settings` also returns `sends_enabled` (`false` for a new station).
   `PUT /api/v1/eregister/stations/{station_id}/sending` with `{"enabled": bool}` (key
   `eregister.stations.sending`, audited as `eregister_station_settings`; `404` unknown
   station) turns the WIS2 and email sends queued by `.../accept` off or on. Off, accepting
   only records the hour, and a hand send (`.../publish`, `.../email`) is refused with `409` and
   an audit entry (`eregister_send_refused`).
+- _First hour to send (#3041)._ `GET` and `PUT .../settings` and `PUT .../sending` also return
+  `send_from` (UTC, `null` until set), and the `sending` body takes an optional `send_from`, a whole
+  hour with a time zone (`422` otherwise). Every earlier hour is record only, as with the switch
+  off. **Behaviour change:** `{"enabled": true}` is now `409` while no `send_from` is stored;
+  omitting it keeps the stored one. Changing it while sending stays on is `409`. `GET
+  /wmo-deliveries` counts unsent hours before it as `sending_off`.
+  `PUT .../sending` also takes an optional `expected_send_from`, the first hour the caller read
+  (`null` for none). When present and no longer stored, nothing changes (`409`).
+  Omit `expected_send_from` when turning sending off.
 - _Station registry._ `GET /api/v1/eregister/stations` (list; `include_inactive=false`
   hides retired ones), `POST` (add, `201`), `GET /stations/{station_id}` and
   `PATCH /stations/{station_id}` (edit the keys sent; `station_id` is fixed). A
@@ -3476,10 +3620,12 @@ Public `PublicObservation.status` gains `historical`, and a month summary's
 decoded summary to `EREGISTER_OBS_RECIPIENTS` through the notifications outbox,
 the second writes a csv2bufr CSV for wis2box through an ARQ job with retries.
 `GET /api/v1/eregister/observations/{id}/sends` lists the history (`target`
-`email` or `wis2`, `status` `queued`, `sent` or `failed`). Errors: `404` unknown
-observation, `409` no recipients or WIS2 not configured, rejected or superseded
-or non-SYNOP observation, or already sent without `resend`, `422` the stored
-workbook fails validation. Details: `docs/operations/eregister-wmo-conformance.md`.
+`email` or `wis2`, `status` `queued`, `sent` or `failed`). Partial email delivery
+uses `failed` with a count-only `last_error` beginning with "Email reached ".
+Errors: `404` unknown observation, `409` no recipients or WIS2 not configured,
+rejected or superseded or non-SYNOP observation, or already sent without
+`resend`, `422` the stored workbook fails validation.
+Details: `docs/operations/eregister-wmo-conformance.md`.
 
 #### eRegister QC, review and corrections
 
@@ -3680,7 +3826,7 @@ the key for a different request in the same organisation and route scope returns
 
 ### Stores budget requests
 
-A department asks to spend from its budget on one item (#1894, API only). Same
+A department asks to spend from its budget on one item (#1894; pages in Ops at `/<org>/budget`). Same
 tenancy as requisitions: organisation and department come from the asker's
 employment record, never from the client. A request is decided in three steps
 in a fixed order (department manager, director, general manager), then the
@@ -3695,7 +3841,13 @@ accounts office receives it. All under `/stores`.
 - `POST /stores/budget-requests`, `PATCH …/{id}` (`stores.budget_request.write`,
   asker only, draft only): amounts are minor units with a three-letter currency;
   balance and `over_budget` are worked out in the answer. A `substitute` needs
-  `replaces_item` and `substitute_reason` (422).
+  `replaces_item` and `substitute_reason` (422). A new request needs the header
+  `Idempotency-Key` (400 without it). The same request sent
+  again with the same key answers the first one as it is now, for as long as it exists;
+  the same key with other content is 409.
+- Every request answers `nobody_can_sign`: it waits for a step, or for the accounts
+  office, that nobody who holds the role may take. The asker and whoever can repair it
+  are told, once each time it happens.
 - `POST …/{id}/submit` (`stores.budget_request.submit`), `POST …/{id}/cancel` (asker
   only, until the first yes of the round). A change, a submit and a cancel name the
   `revision` and `round` the asker was looking at (required; every change of the draft moves
@@ -3728,10 +3880,22 @@ accounts office receives it. All under `/stores`.
   `waiting_for_deputy`, the holders of `stores.budget_deputy.manage` are told (number
   only), and it goes to the next person named, who is told how many wait (additive field). Decisions in `decisions` also
   carry `requested_amount_minor`, `currency` and `by_deputy`; the requested amount is
-  above zero and the currency is XCD, USD, EUR or GBP.
+  above zero and the currency is XCD, USD, EUR or GBP. The deputy answer also says
+  `can_sign`, `waiting_count` (requests that wait for this deputy),
+  `waiting_for_other_count` (those that stay with an earlier deputy who can still sign) and
+  `waiting_for_nobody_count` (those that nobody can sign until a deputy is named), numbers only;
+  the same people are told when the deputy can no longer sign, or can again.
+- `PUT /stores/budget-deputy` accepts two independent checks. The optional
+  `replaces` compares the deputy's user ID. The optional `state_key` compares
+  the appointment and detects a new appointment of the same person. Omit either
+  to skip that check. Null expects no appointment. A mismatch returns 409.
+  `GET /stores/budget-deputy/people` (same
+  key) lists who can be named: name and department of the active employees with the right
+  to read as deputy, without the caller. A second approval of the same step by the same
+  person is 409 with "This was saved already".
 - `GET /stores/access` also answers `can_read_budget_requests`,
   `can_write_budget_requests`, `budget_steps_held`, `is_budget_deputy`,
-  `can_receive_budget_requests` and `can_manage_budget_deputy` (additive).
+  `can_receive_budget_requests`, `can_manage_budget_deputy` and `department_name` (additive).
 
 ## OpenAPI and generated-client rules
 
@@ -3864,7 +4028,7 @@ its own addresses from `ref`) and a derived
 `linkedProduct: {productId, kind, title} | null` from the main product link,
 resolved by GMS through `/wxproducts/public/products/{id}`),
 `/api/public/articles`,
-`/api/public/questions` and `/api/public/quizzes`. Reports and imagery are
+`/api/public/questions`, `/api/public/quizzes` and `/api/public/signal`. Reports and imagery are
 FastAPI data; the homepage reads reports from `/wxproducts/public/products`.
 No FastAPI contract changes; the permission catalogue replaces
 `cms.article.publish.*` with `cms.publish.*`, `cms.weather-now.note` and
@@ -4006,7 +4170,13 @@ Signed document history also uses the original filing department after an employ
 
 `PATCH /api/v1/auth/users/{user_id}` accepts `cms_access` (`none`, `writer`,
 `publisher`); only superusers may set it, including when the caller otherwise
-has `user.manage`. User responses expose the stored level. Public registration
+has `user.manage`. User responses expose the stored level. The same route takes
+`cms_signal_access`, the grant for Grenada Signal, with the same values and the
+same rules. A CMS account needs one of the two, and each gives only the editorial
+keys of its own office. While Signal's content is switched off (release switch
+`cms-signal`), its grant gives no key and no sign-in, and setting it to `writer`
+or `publisher` is refused with 409 `cms_signal_off`; `none` is always accepted.
+Public registration
 and self-service profile updates cannot grant CMS access.
 
 `GET /api/v1/auth/apps/{app}/me` returns live app-scoped identity and, for CMS,
@@ -4017,7 +4187,8 @@ administrator). Email verification is not required. CMS tokens cannot access
 staff APIs.
 Access changes revoke CMS sessions; already-issued tokens read current grants.
 The additive `cmsaccess20261007` migration defaults existing users to `none`;
-system administrators retain full CMS access.
+system administrators retain full CMS access. `signalcmsaccess20270122` does the
+same for `cms_signal_access`.
 
 ### Administrator-mediated account activation
 
@@ -4393,6 +4564,8 @@ explicit membership grants (given by an owner with a two-step session) and priva
 `tenancies.documents.attach` to start and complete one and `tenancies.documents.read`
 to fetch its link. Contacts have their own routes and keys, and a hand-over is confirmed by an account that did not record it last. `POST /leases/{tenancy_id}/end` always takes a JSON
 body: `reason` is needed while items are out, otherwise send `{}`.
+The unit and company lists accept an optional exact `unit_id` and `tenant_id`,
+respectively, scoped to the header organisation.
 
 ## Barrels Parking
 
@@ -4408,6 +4581,24 @@ never the last level.
 manager requires an explicit role grant.
 `GET /visitors` lists every visitor pass that is out; `overdue=true` keeps those
 past their time.
+Application creation and visitor issue accept an optional `Idempotency-Key` header.
+Corrections accept the optional application `version` that was shown.
+When saving an [access level](passes-reference.md), omit `replaces` to save
+without comparing the previous level. Send the level that was read, or null
+if the code was unused, to reject a conflicting change with 409.
+
+## Security shifts (ADR-0067)
+
+[Posts, patrol rounds, handovers and security reports](guarding-reference.md) use
+`/api/v1/guarding/org/`, an account session, the organisation header and the `guarding`
+entitlement. Every key of the work needs an explicit role grant. An officer reads only
+their own reports (404 for another person's). A shift shows the handover preview
+while it runs and the saved summary afterwards. A new report link requires an open
+incident the caller can read. Closing the incident preserves the link.
+
+A role says what a person may do; the security manager sets at which airports, with
+`PUT /setup/staff/{user_id}`. Records of another airport answer 404, and `GET /people` needs
+`airport`. This product has not been released before, so no client breaks.
 
 ## Operations log (ADR-0067, issue #1874)
 
@@ -4506,6 +4697,8 @@ Another organisation's records are 404.
 - Incidents: `GET|POST /incidents` (page and size; filters `status`, `category_id`,
   `exercise`, `q` on title and reference), `GET|PATCH /incidents/{incident_id}`.
   References are `INC-<year>-<nnnn>` per organisation. New incidents are drafts.
+  The optional `airport_or_unspecified` filter matches a four-letter airport code
+  or incidents with no airport recorded.
 - Lifecycle: `POST /incidents/{incident_id}/open` (copies the category's checklist; the
   category is fixed afterwards), `/close` (`.manage`; 409 while a required check is not
   done; closing locks every write with 409), `/reopen` (`.manage`, body `reason`).
@@ -4570,6 +4763,11 @@ close it. Nothing of this product was released before these rules.
   the incident's time from Met Service observations (90 minutes before to 30 after; 404
   when none); with `report` it stores the typed text as `manual`. Incidents return
   `weather` (`station`, `observed_at`, `report`, `source`). Closed incidents refuse (409).
+- Starting the first Operations log with `POST /opslog/org/logs` requires
+  `opslog.settings.manage`. Optional `only_if_no_open_log: true` returns 409
+  when an open log already exists in the organisation. All creates for that
+  organisation share a transaction lock. Omit the field to allow additional
+  logs. Archived logs still reserve their names.
 - Operations log daily summary (#1875): `GET|PUT /opslog/org/logs/{log_id}/summary-subscription`
   (`subscribed`; needs `opslog.entries.read`). Once a day (10:05 UTC) each subscriber who
   is still an active member with the read key is told, by bell and email
@@ -4768,6 +4966,15 @@ Code: `apps/api/fastapi/src/auth/passkeys/` (model, service, router; library `we
 ## Joining a self-service app (#3081)
 
 `POST /auth/apps/{app}/handoff` never answers 409 "Join" for a self-service app: it issues the code and marks it. `handoff_redeem`, after the app proves the `state`, grants the default role (audited `role_auto_grant`); the one exception is `account`, whose role is granted at handoff start. A `/continue` link someone else wrote joins nobody. Opening any self-service app's own sign-in link (for example `/auth/start`) while signed in does join you, with that app's default role only, never more, audited as `role_auto_grant`. Leaving a self-service app lasts only until the next sign-in to it. Explicit `join=true` still grants at once; staff apps still answer 409 "Request access".
+
+## Met Office handover corrections
+
+`POST /api/v1/aviationmet/org/handovers/{handover_id}/corrections` returns the updated
+`HandoverPublic` (201). Send `text` and the lengths of the displayed `corrections`
+and `removals` arrays as `seen_corrections` and `seen_removals`. On 409, read the
+handover again before retrying. The server supplies the author and time.
+`aviationmet.handovers.write` must come from a role grant. A handover with additions
+cannot be replaced by a new version. See [Met Office shift](aviationmet-reference.md#met-office-shift).
 
 ## Aviation met warnings (`/aviationmet/org/warnings`, ADR-0079, #2884)
 

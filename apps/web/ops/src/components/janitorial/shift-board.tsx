@@ -16,7 +16,6 @@ import {
   NativeSelectOption,
 } from "@barrelsgd/ui/components/ui/native-select";
 import {
-  Table,
   TableBody,
   TableCell,
   TableHead,
@@ -36,7 +35,13 @@ import {
   saveShiftPattern,
   saveZone,
 } from "./api";
-import { ASK_FOR_BUILDING, InactiveBadge, NO_BUILDING } from "./portal";
+import {
+  ASK_FOR_BUILDING,
+  InactiveBadge,
+  NO_BUILDING,
+  NOTHING_TO_SHOW,
+} from "./portal";
+import { RecordTable } from "./record-table";
 import { ActiveCheckbox, DialogCheckbox, SaveDialog } from "./save-dialog";
 
 /** Scheduled assignments for one zone and day, earliest shift first. */
@@ -144,8 +149,8 @@ export function ShiftBoard({
               : "No zones yet, so there is no roster."}
           </PanelEmpty>
         ) : (
-          <div className="overflow-x-auto">
-            <Table className="min-w-[56rem] table-fixed">
+          <div className="@container">
+            <RecordTable className="table-fixed [&_th]:whitespace-normal">
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-40">Zone</TableHead>
@@ -165,9 +170,15 @@ export function ShiftBoard({
                     </TableCell>
                     {days.map((day) => (
                       <TableCell
-                        className="align-top whitespace-normal"
+                        className="align-top @max-4xl:grid @max-4xl:grid-cols-[5rem_minmax(0,1fr)_auto] @max-4xl:items-center @max-4xl:gap-2 @max-4xl:border-t @max-4xl:py-1"
                         key={day}
                       >
+                        <time
+                          className="text-xs font-medium @4xl:hidden"
+                          dateTime={day}
+                        >
+                          {dayLabel(day)}
+                        </time>
                         <ul className="space-y-1">
                           {cellAssignments(
                             assignments,
@@ -177,22 +188,22 @@ export function ShiftBoard({
                           ).map((row) => (
                             <li key={row.id}>
                               <Badge
-                                className="h-auto max-w-full justify-between gap-1 py-0.5 pr-0.5 text-left whitespace-normal"
+                                className="h-auto max-w-full justify-between gap-1 rounded-lg py-0.5 pr-0.5 text-left whitespace-normal"
                                 title={row.note ?? undefined}
                                 variant="light-light"
                               >
                                 <span className="min-w-0">
-                                  <span className="block truncate">
+                                  <span className="block wrap-anywhere">
                                     {staffName(row.staffId)}
                                   </span>
-                                  <span className="text-muted-foreground block">
+                                  <span className="block font-normal">
                                     {patternName(row.shiftPatternId)}
                                   </span>
                                 </span>
                                 {canManage ? (
                                   <button
                                     aria-label={`Cancel ${staffName(row.staffId)}, ${patternName(row.shiftPatternId)}, ${dayLabel(day)}`}
-                                    className="hover:bg-background focus-visible:ring-ring grid size-6 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2 pointer-coarse:size-11"
+                                    className="hover:bg-background focus-visible:ring-ring grid size-6 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2 @max-4xl:size-11 any-pointer-coarse:size-11"
                                     disabled={cancel.isPending}
                                     onClick={() => onCancel(row)}
                                     type="button"
@@ -207,7 +218,7 @@ export function ShiftBoard({
                         {canAssign ? (
                           <Button
                             aria-label={`Assign to ${zone.name} on ${dayLabel(day)}`}
-                            className="mt-1"
+                            className="@max-4xl:size-11 @4xl:mt-1 any-pointer-coarse:size-11"
                             onClick={() =>
                               setEditing({ type: "assign", zone, day })
                             }
@@ -222,7 +233,7 @@ export function ShiftBoard({
                   </TableRow>
                 ))}
               </TableBody>
-            </Table>
+            </RecordTable>
           </div>
         )}
       </Panel>
@@ -230,7 +241,9 @@ export function ShiftBoard({
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel description="Named shifts at this airport." title="Shifts">
           {patterns.length === 0 ? (
-            <PanelEmpty>No shifts yet.</PanelEmpty>
+            <PanelEmpty>
+              {canManage ? "No shifts yet." : NOTHING_TO_SHOW}
+            </PanelEmpty>
           ) : (
             <ul className="divide-border divide-y">
               {patterns.map((pattern) => (
@@ -238,7 +251,7 @@ export function ShiftBoard({
                   className="flex items-center justify-between gap-2 py-2 text-sm"
                   key={pattern.id}
                 >
-                  <span className="flex items-center gap-2">
+                  <span className="flex flex-wrap items-center gap-2 wrap-anywhere">
                     <span className="font-medium">{pattern.name}</span>
                     <span className="text-muted-foreground font-mono text-xs">
                       {pattern.startsAt}–{pattern.endsAt}
@@ -249,6 +262,7 @@ export function ShiftBoard({
                   {canManage ? (
                     <Button
                       aria-label={`Edit ${pattern.name}`}
+                      className="max-xl:size-11 any-pointer-coarse:size-11"
                       onClick={() => setEditing({ type: "pattern", pattern })}
                       size="icon-sm"
                       variant="ghost"
@@ -262,7 +276,7 @@ export function ShiftBoard({
           )}
           {canManage ? (
             <Button
-              className="mt-3"
+              className="mt-3 any-pointer-coarse:h-11"
               onClick={() => setEditing({ type: "pattern", pattern: null })}
               size="sm"
               variant="outline"
@@ -278,7 +292,9 @@ export function ShiftBoard({
           title="Zones"
         >
           {zones.length === 0 ? (
-            <PanelEmpty>No zones yet.</PanelEmpty>
+            <PanelEmpty>
+              {canManage ? "No zones yet." : NOTHING_TO_SHOW}
+            </PanelEmpty>
           ) : (
             <ul className="divide-border divide-y">
               {zones.map((zone) => (
@@ -286,7 +302,7 @@ export function ShiftBoard({
                   className="flex items-center justify-between gap-2 py-2 text-sm"
                   key={zone.id}
                 >
-                  <span className="flex items-center gap-2">
+                  <span className="flex flex-wrap items-center gap-2 wrap-anywhere">
                     <span className="font-medium">{zone.name}</span>
                     <span className="text-muted-foreground text-xs">
                       {zone.areaIds.length} areas
@@ -296,6 +312,7 @@ export function ShiftBoard({
                   {canManage ? (
                     <Button
                       aria-label={`Edit ${zone.name}`}
+                      className="max-xl:size-11 any-pointer-coarse:size-11"
                       onClick={() => setEditing({ type: "zone", zone })}
                       size="icon-sm"
                       variant="ghost"
@@ -309,7 +326,7 @@ export function ShiftBoard({
           )}
           {canManage ? (
             <Button
-              className="mt-3"
+              className="mt-3 any-pointer-coarse:h-11"
               onClick={() => setEditing({ type: "zone", zone: null })}
               size="sm"
               variant="outline"

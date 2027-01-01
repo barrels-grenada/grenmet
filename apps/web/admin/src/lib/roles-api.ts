@@ -3,13 +3,19 @@ import type { RoleCreate, RoleUpdate } from "@barrelsgd/api-client";
 import {
   adminRoleHolderGrantSchema,
   adminRolePublicSchema,
+  authUpdateUser,
   paginatedResponseAdminPersonPublicSchema,
   paginatedResponseAdminRolePublicSchema,
   userPublicSchema,
   userRoleAssignmentsPublicSchema,
 } from "@barrelsgd/api-client";
-import { authApiFetch, authApiFetchResponse } from "@barrelsgd/auth/server";
+import {
+  authApiFetch,
+  authApiFetchResponse,
+  requestApiClient,
+} from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
+import type { RestoreChoices } from "@/lib/restore-account-form";
 
 // Routes under /api/v1/auth/admin (ADR-0070). Reads and role definition writes take one key
 // each (#3424); grants are superuser-only. Writes need a fresh step-up. The API owns every rule; this only
@@ -109,6 +115,24 @@ export function getUser(accessToken: string, userId: string) {
     userPublicSchema,
     { accessToken }
   );
+}
+
+/**
+ * Restore an account that its owner closed (#5140). A new address and the removal of
+ * the authenticator are only taken here: they need this console's step-up.
+ */
+export async function restoreClosedAccount(
+  accessToken: string,
+  userId: string,
+  choices: RestoreChoices
+) {
+  const { data } = await authUpdateUser({
+    body: { is_active: true, ...choices },
+    client: await requestApiClient(getAuthConfig(), { accessToken }),
+    path: { user_id: userId },
+    validator: { response: userPublicSchema },
+  });
+  return data;
 }
 
 /** Plain role link: idempotent grant (ADR-0070 section 1). */

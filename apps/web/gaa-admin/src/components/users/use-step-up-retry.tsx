@@ -34,8 +34,8 @@ interface CancelOptions {
  * A screen can close while its change waits, or before the refusal arrives. Nobody can
  * answer there: a toast then says that the change was not made. Give `notMade` to say it
  * for whom, and look at `isGone()` to say it for a second refusal too.
- * The code field takes the keyboard focus. `focusAfter` gets it when the prompt goes:
- * something that stays on the screen, near the change, with `tabIndex={-1}` if needed.
+ * The code field takes keyboard focus and gives it back to the initiating control.
+ * Give a stable `focusAfter` nearby in case the control cannot take focus.
  * Give `offerPasskey: false` where only superusers are asked: the API takes no passkey
  * from them, so the button would only take them off the page.
  */
@@ -55,7 +55,7 @@ export function useStepUpRetry(
   waiting: boolean;
 } {
   const [pending, setPending] = useState<
-    (CancelOptions & { id: number; retry: Retry }) | null
+    (CancelOptions & { id: number; retry: Retry; opener?: HTMLElement }) | null
   >(null);
   // In a dialog that makes one change at a time, a waiting change is still under way.
   const hold = useHoldOneChange();
@@ -63,6 +63,7 @@ export function useStepUpRetry(
   // Each question gets a blank form, even if a retry asks again immediately.
   const current = useRef(0);
   const gone = useRef(false);
+  const promptSection = useRef<HTMLElement | null>(null);
   // What to say and do when the screen goes away now. Null while nothing waits.
   const farewell = useRef<{ onCancel?: () => void; words: string } | null>(
     null
@@ -78,7 +79,20 @@ export function useStepUpRetry(
       release.current?.();
       release.current = hold?.();
       farewell.current = { onCancel: options?.onCancel, words };
-      setPending({ ...options, id: current.current, retry });
+      const active = document.activeElement;
+      const opener =
+        active instanceof HTMLElement &&
+        active !== document.body &&
+        !promptSection.current?.contains(active)
+          ? active
+          : undefined;
+      const id = current.current;
+      setPending((previous) => ({
+        ...options,
+        id,
+        retry,
+        opener: opener ?? previous?.opener,
+      }));
     },
     [hold]
   );
@@ -96,18 +110,22 @@ export function useStepUpRetry(
     toast.info(waiting.words);
     waiting.onCancel?.();
   }, [cancel]);
+  const opener = pending?.opener;
   const focusPrompt = useCallback(
     (section: HTMLElement | null) => {
       if (!section) return;
+      promptSection.current = section;
       section.querySelector<HTMLInputElement>('input[name="code"]')?.focus();
       return () => {
+        promptSection.current = null;
         const active = document.activeElement;
         if (active === document.body || section.contains(active)) {
-          focusAfter.current?.focus();
+          opener?.focus();
+          if (document.activeElement !== opener) focusAfter.current?.focus();
         }
       };
     },
-    [focusAfter]
+    [focusAfter, opener]
   );
   const isGone = useCallback(() => gone.current, []);
   // The change ends with the screen that asked for it.

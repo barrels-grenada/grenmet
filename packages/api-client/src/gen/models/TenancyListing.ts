@@ -38,4 +38,8 @@ export type TenancyListing = {
   unit_code: string;
   unit_name: string;
   company_name: string;
+  /**
+   * @description An insurance document that is not withdrawn covers today
+   */
+  insured: boolean;
 };

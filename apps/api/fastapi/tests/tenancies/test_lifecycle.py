@@ -38,8 +38,13 @@ def test_every_move(source: TenancyStatus, target: TenancyStatus) -> None:
 
 @pytest.mark.asyncio
 async def test_two_managers_one_unit_and_adjacent_dates(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(
+        timezones, "utc_now", lambda: datetime(2026, 12, 24, 12, tzinfo=UTC)
+    )
     a = await world(db_async)
     org_id = a["X-Barrels-Organisation"]
     other = await make_user(db_async)
@@ -178,16 +183,16 @@ async def test_a_refused_start_says_what_to_do(
     assert over.status_code == 409
     assert "Draft a new tenancy" in over.text
     unit, tenant = f"/units/{body['unit_id']}", f"/tenants/{body['tenant_id']}"
-    await put(async_client, h, unit, {**UNIT, "in_use": False})
+    await put(async_client, h, unit, {**UNIT, "in_use": False, "seen": UNIT})
     refused = await start()
     assert refused.status_code == 409
     assert "unit register" in refused.text
-    await put(async_client, h, unit, UNIT)
-    await put(async_client, h, tenant, {**TENANT, "active": False})
+    await put(async_client, h, unit, {**UNIT, "seen": {**UNIT, "in_use": False}})
+    await put(async_client, h, tenant, {**TENANT, "active": False, "seen": TENANT})
     refused = await start()
     assert refused.status_code == 409
     assert "company register" in refused.text
-    await put(async_client, h, tenant, TENANT)
+    await put(async_client, h, tenant, {**TENANT, "seen": {**TENANT, "active": False}})
     last_day = await start(end_date=str(today + timedelta(days=1)))
     assert last_day.status_code == 200
 

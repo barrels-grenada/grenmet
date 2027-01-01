@@ -1,42 +1,53 @@
 import {
-  clearSessionCookie,
   clearSessionCookieOnResponse,
   getRequestOrigin,
   isSameOrigin,
-  logoutSession,
   readSessionCookie,
+  refuseSignOutOfOther,
+  signOutOfBrowser,
 } from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
-import { authConfig } from "@/lib/auth-config";
+import {
+  authConfig,
+  getSignedOutUrl,
+  getSignOutFailedUrl,
+} from "@/lib/auth-config";
 import { reportError } from "@/lib/report-error";
 
-const FORM_TYPES = ["application/x-www-form-urlencoded", "multipart/form-data"];
-
+/**
+ * Signs out of this device, every Barrels app included; other devices stay signed in.
+ * A form post is sent on to a page; the community button calls this with fetch and
+ * gets JSON.
+ */
 export async function POST(request: Request) {
   // A page on another *.barrels.gd host must not be able to sign a user out.
   if (!isSameOrigin(request.headers)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  const refused = await refuseSignOutOfOther(authConfig, request);
+  if (refused) return refused;
+
+  const isPage = request.headers.get("accept")?.includes("text/html") ?? false;
+  let landing: string | URL = new URL("/", getRequestOrigin(request.headers));
   const sessionToken = await readSessionCookie(authConfig);
   if (sessionToken) {
-    try {
-      await logoutSession(authConfig, sessionToken);
-    } catch (error) {
-      // The cookie is cleared regardless; a stale server session expires itself.
-      reportError(error, "events-logout");
+    const signOut = await signOutOfBrowser(authConfig, sessionToken);
+    if (!signOut.ended) {
+      reportError(signOut.error, "events-logout");
+      // The cookie stays, so that the button can try again.
+      if (!isPage) {
+        return NextResponse.json({ error: "Not signed out" }, { status: 502 });
+      }
+      landing = getSignOutFailedUrl();
     }
+  } else {
+    // Nothing was ended: Barrels itself can still be signed in, and auth's page says so.
+    landing = getSignedOutUrl();
+    if (!isPage) return NextResponse.json({ check: landing, ok: true });
   }
-  // The shell's Sign out is a plain form post: send that browser home. The
-  // community button calls this with fetch and no form body, and gets JSON.
-  const contentType = request.headers.get("content-type") ?? "";
-  if (FORM_TYPES.some((type) => contentType.startsWith(type))) {
-    const response = NextResponse.redirect(
-      new URL("/", getRequestOrigin(request.headers)),
-      303
-    );
-    clearSessionCookieOnResponse(authConfig, response);
-    return response;
-  }
-  await clearSessionCookie(authConfig);
-  return NextResponse.json({ ok: true });
+  const response = isPage
+    ? NextResponse.redirect(landing, 303)
+    : NextResponse.json({ ok: true });
+  clearSessionCookieOnResponse(authConfig, response);
+  return response;
 }

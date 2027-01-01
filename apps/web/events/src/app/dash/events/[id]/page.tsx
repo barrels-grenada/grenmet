@@ -56,6 +56,7 @@ export default async function EditEventPage({
       event={shellEventOf(event)}
       eventName={event.title}
       organisers={managed.organisers}
+      viewerAccount={viewer.accountId}
       viewerName={viewer.name}
     >
       <div className="mx-auto max-w-7xl space-y-6">

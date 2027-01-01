@@ -129,6 +129,8 @@ export interface AccountInvite {
 
 /** A signed-in visitor's own details, prefilled and still editable. */
 export interface SignedInVisitor {
+  /** Sent with "Sign out", so that an old page never signs out somebody else. */
+  accountId?: string;
   email: string;
   /** The account's name; may be empty, in which case the email is shown. */
   name: string;
@@ -401,6 +403,9 @@ function SignedInLine({ signedIn }: { signedIn: SignedInVisitor }) {
         Booking as <strong>{signedIn.name || signedIn.email}</strong>. Not you?
       </span>
       <form action={signedIn.signOutAction} method="post">
+        {signedIn.accountId ? (
+          <input name="account" type="hidden" value={signedIn.accountId} />
+        ) : null}
         <button className="link-button" type="submit">
           Sign out
         </button>

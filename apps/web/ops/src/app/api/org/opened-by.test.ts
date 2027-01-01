@@ -50,12 +50,23 @@ const shared = {
   id: "x_1",
   logId: "olg_1",
   org: "gaa",
+  part: "duties",
   programme: "safety",
 };
 /** A step has to exist, or the address answers "not found". */
 const STEPS = [
   ["/checklists/", "move"],
   ["/findings/", "solve"],
+  ["/tickets/", "assign"],
+  ["/vehicles/", "release"],
+  ["/keys/", "take-back"],
+  ["/passes/", "revoke"],
+  ["/tenancies/register/", "list"],
+  ["/tenancies/", "start"],
+  ["/security/register/", "post"],
+  ["/security/", "leave"],
+  ["/budget/register/", "ask"],
+  ["/budget/", "send"],
 ] as const;
 const paramsOf = (path: string) =>
   Promise.resolve({
@@ -140,13 +151,17 @@ describe.each(routes)("$path", ({ path, POST }) => {
     const page = await response.text();
     // Most forms go back with a code; a safety form is answered in place.
     if (response.status === 303) {
-      expect(cookies).toContain(`ops_flash=${refusal.kind}.`);
+      const flash = path.endsWith("/[org]/log/route.ts")
+        ? "ops_log_flash"
+        : "ops_flash";
+      expect(cookies).toContain(`${flash}=${refusal.kind}.`);
     } else {
       expect(response.status).toBe(refusal.status);
       expect(page).toContain(refusal.words);
       expect(page).toContain("What was typed is not shown here.");
     }
     expect(cookies).not.toContain("ops_draft");
+    expect(cookies).not.toContain("ops_log_draft");
     expect(page).not.toContain(TYPED);
   });
 });

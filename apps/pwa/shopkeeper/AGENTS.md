@@ -116,7 +116,7 @@ is kept in `docs/deployment.md`, "Shop Keeper and Salesbus (Cloudflare Pages)". 
   connected": the app calls nothing.
 - Calls use `@barrelsgd/api-client` only. Responses must pass the generated Zod
   schema, or the answer is a failure, never data.
-- Colours: `--color-pwa-*` names in `src/styles/app.css` only. Never `--gm-*`.
+- Colours: `--color-pwa-*` names from `@barrelsgd/pwa-kit/styles/plain`. Never `--gm-*`.
 - `public/_headers` allows the production API origin in `connect-src` and nothing
   else. The build ends with `pwa-kit-pages-headers` (pwa-kit), which rewrites that
   one origin in `out/_headers` from `NEXT_PUBLIC_API_URL`, so a staging build calls

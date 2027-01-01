@@ -46,14 +46,15 @@ export function WmoDeliveriesPanel({ deliveries }: Props) {
         {deliveries.source_note} Each day expects one report every hour (00 to
         23 UTC). On time means sent within {deliveries.on_time_minutes} minutes
         of the observation hour. Hours left unsent while the station's sending
-        switch was off are shown as sending off: record only by design, not late
-        and not missing. Days run midnight to midnight UTC, newest first.
+        switch was off, or before the first hour to send, are shown as sending
+        off: record only by design, not late and not missing. Days run midnight
+        to midnight UTC, newest first.
       </p>
       <p className="text-sm" data-testid="wmo-totals">
         Last {days.length} days: {totals.onTime} on time, {totals.late} late,{" "}
         {totals.missing} missing, of {totals.expected} expected.
         {totals.sendingOff > 0
-          ? ` ${totals.sendingOff} more hours were not sent because sending was switched off.`
+          ? ` ${totals.sendingOff} more hours were not sent because sending was switched off or had not started.`
           : null}
       </p>
       <div className="overflow-x-auto rounded-md border">

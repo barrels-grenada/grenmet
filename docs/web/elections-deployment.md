@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-27
 
 Elections Grenada is a static export (`output: "export"`) served by Cloudflare
 Pages at `elections.barrels.gd` since the cutover of 15 to 16 November 2026. The
@@ -81,15 +81,26 @@ workspace manifests. Shared packages and lockfiles retain the existing checks.
 
 ## Error reporting
 
-Use an Elections-specific Sentry project and DSN. There is no fallback to the
-other apps' staging project. Configure these in the Cloudflare Pages project's build variables:
+**Not switched on yet:** the Pages project has no DSN (read 27 Dec 2026), so no error
+reaches Sentry. To switch it on, the owner:
+
+1. adds `NEXT_PUBLIC_SENTRY_DSN` to the production build variables of the Pages project
+   `elections-site`, with the value that `SENTRY_DSN_PRODUCTION` holds (the shared
+   `grenmet-production` project, accepted by the owner; `elections-site-staging` takes
+   `SENTRY_DSN_STAGING`);
+2. rebuilds the site and confirms that one test error arrives;
+3. sets the Elections Sentry `status` to `configured` in
+   `packages/ui/src/lib/service-catalogue.json`.
+
+The build works out the environment and release from the branch and commit that Pages
+builds (`scripts/sentry-build-env.mjs`), so nothing else is required. Build variables:
 
 | Variable | Purpose |
 | --- | --- |
-| `SENTRY_PROJECT` | Elections Sentry project slug |
+| `SENTRY_PROJECT` | Sentry project slug, only for source maps |
 | `SENTRY_AUTH_TOKEN` | Build-time source-map upload credential, if enabled |
-| `NEXT_PUBLIC_SENTRY_DSN` | Elections project's public ingestion DSN |
-| `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | `production` or `preview`, matching the target |
+| `NEXT_PUBLIC_SENTRY_DSN` | Public ingestion DSN; the one variable that switches error reporting on |
+| `NEXT_PUBLIC_SENTRY_ENVIRONMENT` | Optional; otherwise `production` for `main`, `staging` for `staging` and `preview` for any other branch |
 | `NEXT_PUBLIC_SITE_URL` | `https://elections.barrels.gd` in production; the absolute base for share-preview links (`metadataBase`). Without it previews point at `http://localhost:3007`. |
 
 The Sentry organization is `grenmet`, matching the repository configuration.

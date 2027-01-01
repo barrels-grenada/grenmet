@@ -400,7 +400,8 @@ async def update_checklist_item(
         "Newest first. `q` searches the title and reference. `exercise` filters "
         "training exercises in or out. `kind` and `severity` filter by the report's "
         "classification. `report_overdue=true` lists drafts past their 48-hour due "
-        "time at the safety office (never an exercise)."
+        "time at the safety office (never an exercise). `airport_or_unspecified` "
+        "lists incidents at that airport or with no airport recorded."
     ),
     operation_id="incidentsListIncidents",
     responses=READ_ERRORS,
@@ -417,6 +418,7 @@ async def list_incidents(
     kind: IncidentKind | None = None,
     severity: IncidentSeverity | None = None,
     report_overdue: bool | None = None,
+    airport_or_unspecified: Annotated[str | None, Query(pattern=r"^[A-Z]{4}$")] = None,
 ) -> Any:
     rows, count = await service.list_incidents(
         session,
@@ -429,6 +431,7 @@ async def list_incidents(
         kind=kind,
         severity=severity,
         report_overdue=report_overdue,
+        airport_or_unspecified=airport_or_unspecified,
     )
     reporters = await service.names(session, {r.reported_by for r in rows})
     size = pagination.size

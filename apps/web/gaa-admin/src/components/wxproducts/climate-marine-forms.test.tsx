@@ -20,10 +20,13 @@ import { ProductDesk } from "./product-desk";
 // field to the request: the real product actions run against a stubbed fetch.
 
 const USER_ID = "7d517fe0-a25b-4f12-a2b4-eaaed8116010";
+const seasonSummary = vi.hoisted(() => vi.fn());
 const monthSummary = vi.hoisted(() => vi.fn());
 const tides = vi.hoisted(() => vi.fn());
+const draftAccess = vi.hoisted(() => ({ allowed: true }));
 vi.mock("./eregister-access", () => ({
-  useEregisterCan: () => () => true,
+  useEregisterCan: () => (key: string) =>
+    key !== "wxproducts.products.draft" || draftAccess.allowed,
 }));
 vi.mock("./cap-forecast-picker", () => ({ CapForecastPicker: () => null }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
@@ -36,6 +39,7 @@ vi.mock("@barrelsgd/api-client", async (importOriginal) => ({
   eregisterPublicCurrentConditions: () => ({
     unwrap: async () => ({ observation: null }),
   }),
+  eregisterSeasonSummary: seasonSummary,
   eregisterPublicMonthSummary: monthSummary,
   useAuthGetEffectiveAccess: () => ({
     data: {
@@ -147,10 +151,12 @@ function render(ui: ReactElement) {
 
 beforeEach(() => {
   sent = [];
+  draftAccess.allowed = true;
   stored = [];
   nhcGuidance = null;
   save = accept;
   tides.mockReset().mockReturnValue({ unwrap: async () => ({ events: [] }) });
+  seasonSummary.mockReset().mockReturnValue({ unwrap: async () => ({}) });
   monthSummary.mockReset();
   monthSummary.mockResolvedValue({ data: { summary: null } });
   vi.stubGlobal("fetch", vi.fn(server));
@@ -1031,4 +1037,171 @@ it("dates a copy by the day of the click on a desk left open past midnight", asy
     day1Weather: "Wording for 30 December.",
     day4Date: "2027-01-02",
   });
+});
+
+const PROVISIONAL = /Register values are provisional/u;
+const UNCONFIRMED_RULE = /GMS has not confirmed the rule/u;
+const MISSING_RAIN = /Rain is missing on 2 days.*August/u;
+const SAVED_CLIMATE = /Climate Bulletin.*2026/u;
+const OBSERVED_BUTTON = /Fill again: observed climate/u;
+const RAIN_OBS = "Rainfall (mm), observed *";
+const WET_OBS = "Wet days, observed *";
+const MAX_OBS = "Tmax (°C), observed *";
+const MIN_OBS = "Tmin (°C), observed *";
+const REVIEW_MONTH = "Month reviewed (YYYY-MM) *";
+
+function climateAnswer(rain: number | null = 30.2, tmax = 31) {
+  const metric = (value: number | null) => ({
+    value,
+    days_counted: value === null ? 90 : 92,
+    days_expected: 92,
+    incomplete_months: value === null ? ["2026-08"] : [],
+    reason: value === null ? "Rain is missing on 2 days." : null,
+  });
+  return {
+    rainfall: metric(rain),
+    wet_days: metric(rain === null ? null : 22),
+    tmax: metric(tmax),
+    tmin: metric(23),
+    provisional: true,
+  };
+}
+
+it("fills observed fields, preserves typed and cleared values, and refreshes untouched fields", async () => {
+  seasonSummary.mockImplementation(
+    ({ query: { month } }: { query: { month: string } }) => ({
+      unwrap: async () =>
+        month === "2026-09" ? climateAnswer() : climateAnswer(null, 29),
+    })
+  );
+  await open("climate-bulletin");
+  type(MIN_OBS, "0");
+  type(REVIEW_MONTH, "2026-09");
+  await waitFor(() => expect(field(RAIN_OBS).value).toBe("30.2"));
+  expect(field(WET_OBS).value).toBe("22");
+  expect(field(MAX_OBS).value).toBe("31");
+  expect(field(MIN_OBS).value).toBe("0");
+  expect(screen.getByText(PROVISIONAL)).toBeVisible();
+  type(WET_OBS, "");
+  type(REVIEW_MONTH, "2026-10");
+  await waitFor(() => expect(field(MAX_OBS).value).toBe("29"));
+  expect(field(RAIN_OBS).value).toBe("");
+  expect(field(WET_OBS).value).toBe("");
+  expect(screen.getAllByText(MISSING_RAIN)).toHaveLength(2);
+  type(REVIEW_MONTH, "2026-09");
+  await waitFor(() => expect(field(RAIN_OBS).value).toBe("30.2"));
+  expect(field(WET_OBS).value).toBe("");
+  fireEvent.click(button(OBSERVED_BUTTON));
+  await waitFor(() => expect(field(WET_OBS).value).toBe("22"));
+  expect(sent).toHaveLength(0);
+});
+
+it("says that the rule is not confirmed, also when every reading is accepted", async () => {
+  seasonSummary.mockReturnValue({
+    unwrap: async () => ({ ...climateAnswer(), provisional: false }),
+  });
+  await open("climate-bulletin");
+  type(REVIEW_MONTH, "2026-09");
+  await waitFor(() => expect(field(RAIN_OBS).value).toBe("30.2"));
+  expect(screen.queryByText(PROVISIONAL)).toBeNull();
+  expect(screen.getByText(UNCONFIRMED_RULE)).toBeVisible();
+});
+
+it("preserves edits made while reading and drops an answer for the previous month", async () => {
+  let finishOld: (value: unknown) => void = () => undefined;
+  let finishNew: (value: unknown) => void = () => undefined;
+  const old = new Promise((resolve) => {
+    finishOld = resolve;
+  });
+  const current = new Promise((resolve) => {
+    finishNew = resolve;
+  });
+  seasonSummary.mockImplementation(
+    ({ query: { month } }: { query: { month: string } }) => ({
+      unwrap: () => (month === "2026-09" ? old : current),
+    })
+  );
+  await open("climate-bulletin");
+  type(REVIEW_MONTH, "2026-09");
+  type(REVIEW_MONTH, "2026-10");
+  type(RAIN_OBS, "0");
+  type(WET_OBS, "10");
+  type(WET_OBS, "");
+  await act(() => {
+    finishNew(climateAnswer(50, 29));
+  });
+  expect(field(MAX_OBS).value).toBe("29");
+  expect(field(RAIN_OBS).value).toBe("0");
+  expect(field(WET_OBS).value).toBe("");
+  await act(() => {
+    finishOld(climateAnswer());
+  });
+  expect(field(MAX_OBS).value).toBe("29");
+});
+
+it.each([null, 1])(
+  "compares a saved climate bulletin without changing it (published revision %s)",
+  async (publishedRevision) => {
+    seasonSummary.mockReturnValue({ unwrap: async () => climateAnswer() });
+    stored = [
+      {
+        id: USER_ID,
+        kind: "climate-bulletin",
+        values: {
+          ...emptyProduct("climate-bulletin", "2026-11-09"),
+          month: "2026-09",
+          verifyRainfallObserved: "30.20",
+          verifyWetDaysObserved: "0",
+        },
+        revision: 1,
+        publishedRevision,
+        updatedAt: "2026-11-09T12:00:00Z",
+      },
+    ];
+    await open("climate-bulletin");
+    fireEvent.click(await screen.findByRole("button", { name: SAVED_CLIMATE }));
+    await screen.findByText("Filled from the register: 92 of 92 days.");
+    expect(
+      screen.getByText(
+        "Differs from the register: it gives 22 (92 of 92 days)."
+      )
+    ).toBeVisible();
+    expect(field(RAIN_OBS).value).toBe("30.20");
+    expect(field(MAX_OBS).value).toBe("");
+    expect(sent).toHaveLength(0);
+    if (publishedRevision)
+      expect(
+        screen.queryByRole("button", { name: OBSERVED_BUTTON })
+      ).toBeNull();
+  }
+);
+
+it("reports when the observed fields cannot be compared", async () => {
+  seasonSummary.mockReturnValue({
+    unwrap: () => Promise.reject(new Error("503")),
+  });
+  await open("climate-bulletin");
+  type(REVIEW_MONTH, "2026-09");
+  await waitFor(() =>
+    expect(
+      screen.getAllByText("The register could not be compared.")
+    ).toHaveLength(4)
+  );
+  expect(field(RAIN_OBS).value).toBe("");
+  expect(sent).toHaveLength(0);
+});
+
+it("skips the register comparison without draft permission", async () => {
+  draftAccess.allowed = false;
+  seasonSummary.mockReturnValue({
+    unwrap: () => Promise.reject(new Error("403")),
+  });
+  await open("climate-bulletin");
+  type(REVIEW_MONTH, "2026-09");
+  expect(seasonSummary).not.toHaveBeenCalled();
+  expect(screen.queryByText("The register could not be compared.")).toBeNull();
+  expect(field(RAIN_OBS)).not.toHaveAttribute("aria-describedby");
+  expect(field(RAIN_OBS).value).toBe("");
+  expect(screen.queryByRole("button", { name: OBSERVED_BUTTON })).toBeNull();
+  expect(button("Save draft")).toBeDisabled();
 });

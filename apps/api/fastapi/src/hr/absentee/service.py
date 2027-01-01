@@ -404,6 +404,7 @@ async def list_absentee_reports(
     session: AsyncSession,
     current_user: User,
     department_id: str | None = None,
+    organisation_id: str | None = None,
     skip: int = 0,
     limit: int = 100,
 ) -> tuple[list[AbsenteeReport], int]:
@@ -432,6 +433,12 @@ async def list_absentee_reports(
                         current_user, AbsenteeReport.department_id
                     ),
                 ),
+            )
+        )
+    if organisation_id is not None:
+        statement = statement.where(
+            organisations.filed_in_organisation(
+                AbsenteeReport.department_id, organisation_id
             )
         )
     total = await session.scalar(select(func.count()).select_from(statement.subquery()))

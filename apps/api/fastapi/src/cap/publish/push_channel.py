@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import recipients
 from src.cap.models import CapJobEvent
 from src.cap.publish.content import (
+    EVERY_AREA_CANCELLED,
     AlertContent,
     load_content,
     nothing_to_tell,
@@ -45,8 +46,35 @@ logger = logging.getLogger(__name__)
 _BODY_LIMIT = 140
 
 
+def _several(content: AlertContent) -> dict[str, str]:
+    """A Cancel that ended several warnings: every hazard, with its areas if they fit."""
+    suffix = ""
+    if content.withdrawal_action:
+        suffix = f". {content.withdrawal_action}."
+    elif content.other_parts and content.other_parts.endswith(EVERY_AREA_CANCELLED):
+        suffix = f". {EVERY_AREA_CANCELLED}"
+    room = _BODY_LIMIT - len(suffix)
+    body = "; ".join(content.ended_warnings)
+    if len(body) > room:
+        body = "; ".join(dict.fromkeys(content.ended_events))
+    if len(body) > room:
+        body = f"{body[: room - 1]}…"
+        suffix = suffix.removeprefix(".")
+    return {
+        "title": content.label,
+        "body": body + suffix,
+        "url": content.alert_link,
+        "tag": content.identifier[:100],
+    }
+
+
 def build_payload(content: AlertContent) -> dict[str, str]:
-    if content.msg_type == "Cancel":
+    if content.ended_warnings:
+        return _several(content)
+    other_parts = content.other_parts
+    if content.withdrawal_action:
+        detail = f"{content.withdrawal_action}. {content.areas}".strip()
+    elif content.msg_type == "Cancel":
         detail = f"Cancelled. {content.areas}".strip()
     elif content.ended:
         detail = f"Ended. {content.areas}".strip()
@@ -54,12 +82,16 @@ def build_payload(content: AlertContent) -> dict[str, str]:
         detail = content.severity
         if content.starts_later:
             detail += f" from {content.starts_later}"
+        if content.expected_from:
+            detail += f", expected from {content.expected_from}"
+            if other_parts and len(detail) + len(other_parts) + 2 > _BODY_LIMIT:
+                other_parts = "Other parts differ. Read the full warning."
         if content.areas:
             detail += f": {content.areas}"
-    if content.other_parts:
+    if other_parts:
         # The list of areas is cut, never the sentence that says there is more.
-        room = _BODY_LIMIT - len(content.other_parts) - 2
-        detail = f"{detail[:room].rstrip(' .;,')}. {content.other_parts}"
+        room = _BODY_LIMIT - len(other_parts) - 2
+        detail = f"{detail[:room].rstrip(' .;,')}. {other_parts}"
     return {
         "title": content.headline[:120],
         "body": detail[:_BODY_LIMIT],

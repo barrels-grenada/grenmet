@@ -16,12 +16,6 @@ export const ADVANCED_LINKS: readonly AdvancedLink[] = [
     path: "/hr-setup",
   },
   {
-    description:
-      "Changes to pay rates, tables, deductions and export settings.",
-    label: "Payroll",
-    path: "/hr/payroll",
-  },
-  {
     description: "HR forms and their submissions.",
     label: "Forms",
     path: "/hr/forms",

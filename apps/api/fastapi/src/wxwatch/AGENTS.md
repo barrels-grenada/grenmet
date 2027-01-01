@@ -25,6 +25,8 @@ The NHC feed lives in `src/nhc/` (#2997); its tables stay in this archive databa
 - `POST /wxwatch/receiver-alerts` (its own `RECEIVER_TOKEN`, constant-time compare, scoped to this route; falls back to `INGEST_TOKEN` only while unset, #4142) is the GNC-A receiver check's hook (#4105): `alerts.notify_receiver_stalled` raises `wxwatch.receiver_stalled` (urgent) to the same default roles, at most once per 6 hours per source. Only `gnca` is accepted; the collector cannot see a stall itself.
 - Audit: the archive is machine-ingested and has no human edits; image changes are not audited (#2906 non-goal).
 
+- Source `model_monitoring` holds pictures imported once from old monitoring sheets. It is staff only (not in `public_router.SOURCES`) and not a collector (never reported stale). Its only time is `time_basis=sheet_date`, the date of the sheet, which is not an observation time: the archive filters by it, and the synoptic gallery (`service.load_images`) leaves those rows out. Without one the time is unknown. Products are one per sheet year until someone says what each picture shows. An undated picture whose month is known (`raw_metadata.sheet_month`, `YYYY-MM`) is grouped under that month; its time stays unknown, so no date is made up.
+
 ## Tests
 `tests/wxwatch/` (public satellite, archive, assets, catalogue, gallery, ingestion, migration, NHC alerts). NHC tests are in `tests/nhc/`.
 

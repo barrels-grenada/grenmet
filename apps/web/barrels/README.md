@@ -22,6 +22,6 @@ script loads until the visitor accepts, and collection stops on withdrawal.
 
 The build writes `tokens.css` from the shared UI root tokens (spacing and the
 type scale) followed by the Barrels lane's own colour and type tokens in
-`brand.css` (light, and dark by device setting). The logo files are in `brand/`,
-Manrope is self-hosted from `fonts/`. Edit the pages, `brand.css` and
+`packages/ui/src/styles/barrels.css` (light, and dark by device setting). The logo files are in `brand/`,
+Manrope is self-hosted from `fonts/`. Edit the pages, that token file and
 `style.css`, not the generated output.

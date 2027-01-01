@@ -51,7 +51,7 @@ vi.mock("@/components/services/services-shell", async () => {
 
 const fieldMenu = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/field-menu", () => ({
-  fieldMenuSoon: fieldMenu,
+  fieldMenu,
   NO_FIELD_WORK: { inspections: false, work: false },
 }));
 
@@ -89,6 +89,11 @@ describe("ops shell", () => {
 
   it.each([
     ["Inspections", "inspections"],
+    ["Vehicles", "vehicles"],
+    ["Keys", "keys"],
+    ["Passes", "passes"],
+    ["Tenants", "tenancies"],
+    ["Budget", "budget"],
     ["Work orders", "work"],
   ])("shows %s only to a person who may read them", async (name, part) => {
     for (const may of [true, false]) {

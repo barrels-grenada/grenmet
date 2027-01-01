@@ -370,7 +370,9 @@ async def test_one_hour_from_the_form_to_the_public_page_and_its_correction(
     assert read_back(kept["bufr"], BUFR)["update_sequence"] == 0
 
     # 7. Switching sending on later sends nothing of this hour by itself.
-    on = await client.put(SENDING, json={"enabled": True})
+    on = await client.put(
+        SENDING, json={"enabled": True, "send_from": "2026-01-01T00:00:00Z"}
+    )
     assert on.json()["sends_enabled"] is True
     assert (await db_async.scalars(select(ERegisterSend))).all() == []
 

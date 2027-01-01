@@ -10,10 +10,9 @@ import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { reportError } from "@/lib/report-error";
-import { describePayrollFailure } from "../payroll-failure";
+import type { FormProblem } from "../form-problem";
+import { FormNotice, FormStepUp, problemFrom } from "../form-problem";
 import { parseMoneyToMinor } from "../payroll-money";
-import { PayrollProblem } from "../payroll-states";
 
 export interface PayItemOption {
   id: string;
@@ -40,9 +39,7 @@ export function ItemRateForm({
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [source, setSource] = useState("");
-  const [problem, setProblem] = useState<{ text: string; mfa: boolean } | null>(
-    null
-  );
+  const [problem, setProblem] = useState<FormProblem>(null);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -93,130 +90,127 @@ export function ItemRateForm({
       toast.success("Rate recorded as PROVISIONAL");
       router.refresh();
     } catch (error) {
-      const failure = describePayrollFailure(error);
-      if (failure.kind === "unexpected") {
-        reportError(error, "hr-payroll-item-rate");
-      }
-      setProblem({ text: failure.message, mfa: failure.kind === "mfa" });
+      setProblem(problemFrom(error, "hr-payroll-item-rate"));
     }
   }
 
   return (
-    <form className="space-y-4" onSubmit={onSubmit}>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field>
-          <FieldLabel htmlFor="rate-item">Pay item</FieldLabel>
-          <NativeSelect
-            id="rate-item"
-            onChange={(e) => setItemId(e.target.value)}
-            value={itemId}
-          >
-            <option value="">Choose a pay item</option>
-            {items.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.name}
-                {item.rule_state === "PROVISIONAL" ? " (provisional)" : ""}
-              </option>
-            ))}
-          </NativeSelect>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="rate-kind">How it is paid</FieldLabel>
-          <NativeSelect
-            id="rate-kind"
-            onChange={(e) => setKind(e.target.value as RateKind)}
-            value={kind}
-          >
-            <option value="HOURLY_MULTIPLIER">
-              Multiple of the hourly rate
-            </option>
-            <option value="FIXED_AMOUNT">Fixed amount</option>
-          </NativeSelect>
-        </Field>
-        {kind === "HOURLY_MULTIPLIER" ? (
+    <div className="w-full space-y-3">
+      <form className="space-y-4" onSubmit={onSubmit}>
+        <div className="grid gap-4 sm:grid-cols-2">
           <Field>
-            <FieldLabel htmlFor="rate-multiplier">
-              Multiple (for example 1.5)
-            </FieldLabel>
+            <FieldLabel htmlFor="rate-item">Pay item</FieldLabel>
+            <NativeSelect
+              id="rate-item"
+              onChange={(e) => setItemId(e.target.value)}
+              value={itemId}
+            >
+              <option value="">Choose a pay item</option>
+              {items.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                  {item.rule_state === "PROVISIONAL" ? " (provisional)" : ""}
+                </option>
+              ))}
+            </NativeSelect>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="rate-kind">How it is paid</FieldLabel>
+            <NativeSelect
+              id="rate-kind"
+              onChange={(e) => setKind(e.target.value as RateKind)}
+              value={kind}
+            >
+              <option value="HOURLY_MULTIPLIER">
+                Multiple of the hourly rate
+              </option>
+              <option value="FIXED_AMOUNT">Fixed amount</option>
+            </NativeSelect>
+          </Field>
+          {kind === "HOURLY_MULTIPLIER" ? (
+            <Field>
+              <FieldLabel htmlFor="rate-multiplier">
+                Multiple (for example 1.5)
+              </FieldLabel>
+              <Input
+                id="rate-multiplier"
+                inputMode="decimal"
+                onChange={(e) => setMultiplier(e.target.value)}
+                value={multiplier}
+              />
+            </Field>
+          ) : (
+            <>
+              <Field>
+                <FieldLabel htmlFor="rate-amount">
+                  Fixed amount (XCD)
+                </FieldLabel>
+                <Input
+                  id="rate-amount"
+                  inputMode="decimal"
+                  onChange={(e) => setAmount(e.target.value)}
+                  value={amount}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="rate-guaranteed-hours">
+                  Guaranteed hours (optional)
+                </FieldLabel>
+                <Input
+                  id="rate-guaranteed-hours"
+                  inputMode="decimal"
+                  onChange={(e) => setGuaranteedHours(e.target.value)}
+                  value={guaranteedHours}
+                />
+              </Field>
+              <Field>
+                <FieldLabel htmlFor="rate-guaranteed-multiplier">
+                  Multiple for those hours (optional)
+                </FieldLabel>
+                <Input
+                  id="rate-guaranteed-multiplier"
+                  inputMode="decimal"
+                  onChange={(e) => setGuaranteedMultiplier(e.target.value)}
+                  value={guaranteedMultiplier}
+                />
+              </Field>
+            </>
+          )}
+          <Field>
+            <FieldLabel htmlFor="rate-from">Starts on</FieldLabel>
             <Input
-              id="rate-multiplier"
-              inputMode="decimal"
-              onChange={(e) => setMultiplier(e.target.value)}
-              value={multiplier}
+              id="rate-from"
+              onChange={(e) => setFrom(e.target.value)}
+              type="date"
+              value={from}
             />
           </Field>
-        ) : (
-          <>
-            <Field>
-              <FieldLabel htmlFor="rate-amount">Fixed amount (XCD)</FieldLabel>
-              <Input
-                id="rate-amount"
-                inputMode="decimal"
-                onChange={(e) => setAmount(e.target.value)}
-                value={amount}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="rate-guaranteed-hours">
-                Guaranteed hours (optional)
-              </FieldLabel>
-              <Input
-                id="rate-guaranteed-hours"
-                inputMode="decimal"
-                onChange={(e) => setGuaranteedHours(e.target.value)}
-                value={guaranteedHours}
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="rate-guaranteed-multiplier">
-                Multiple for those hours (optional)
-              </FieldLabel>
-              <Input
-                id="rate-guaranteed-multiplier"
-                inputMode="decimal"
-                onChange={(e) => setGuaranteedMultiplier(e.target.value)}
-                value={guaranteedMultiplier}
-              />
-            </Field>
-          </>
-        )}
-        <Field>
-          <FieldLabel htmlFor="rate-from">Starts on</FieldLabel>
-          <Input
-            id="rate-from"
-            onChange={(e) => setFrom(e.target.value)}
-            type="date"
-            value={from}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="rate-to">Ends on (optional)</FieldLabel>
-          <Input
-            id="rate-to"
-            onChange={(e) => setTo(e.target.value)}
-            type="date"
-            value={to}
-          />
-        </Field>
-        <Field className="sm:col-span-2">
-          <FieldLabel htmlFor="rate-source">
-            Source reference (optional)
-          </FieldLabel>
-          <Input
-            id="rate-source"
-            onChange={(e) => setSource(e.target.value)}
-            value={source}
-          />
-        </Field>
-      </div>
-      {problem ? (
-        <PayrollProblem securityUrl={problem.mfa ? securityUrl : undefined}>
-          {problem.text}
-        </PayrollProblem>
-      ) : null}
-      <Button disabled={create.isPending} type="submit">
-        Save rate
-      </Button>
-    </form>
+          <Field>
+            <FieldLabel htmlFor="rate-to">Ends on (optional)</FieldLabel>
+            <Input
+              id="rate-to"
+              onChange={(e) => setTo(e.target.value)}
+              type="date"
+              value={to}
+            />
+          </Field>
+          <Field className="sm:col-span-2">
+            <FieldLabel htmlFor="rate-source">
+              Source reference (optional)
+            </FieldLabel>
+            <Input
+              id="rate-source"
+              onChange={(e) => setSource(e.target.value)}
+              value={source}
+            />
+          </Field>
+        </div>
+        <FormNotice problem={problem} securityUrl={securityUrl} />
+        <Button disabled={create.isPending} type="submit">
+          Save rate
+        </Button>
+      </form>
+      <FormStepUp problem={problem} />
+    </div>
   );
 }

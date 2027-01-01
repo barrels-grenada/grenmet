@@ -49,3 +49,22 @@ export function CheckboxField({
     </label>
   );
 }
+
+/**
+ * The fields of a form, locked while it is signed and sent: the page moves on afterwards,
+ * and what was typed meanwhile would be gone without a word. The buttons stay outside, so
+ * that the one that was pressed keeps the focus.
+ */
+export function FormFields({
+  children,
+  sending,
+}: {
+  children: ReactNode;
+  sending: boolean;
+}) {
+  return (
+    <fieldset className="contents" disabled={sending}>
+      {children}
+    </fieldset>
+  );
+}

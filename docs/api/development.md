@@ -117,7 +117,7 @@ rebuild rules. Host only, like `pnpm start`.
 
 - The service set: `prestart` (migrations), `api`, `worker`, `nhc-worker`, `redis`, and Postgres as `db` (`postgres` locally).
 - Postgres: the PostGIS 18 image, digest-pinned.
-- Redis: a digest-pinned Redis 7 image with `--appendonly yes --appendfsync everysec --save 60 1 --maxmemory 96mb --maxmemory-policy noeviction`.
+- Redis: a digest-pinned Redis 7 image with `--appendonly yes --appendfsync everysec --save "" --maxmemory 96mb --maxmemory-policy noeviction`.
 - `mem_limit` of `db` 768m, `prestart` 768m, `api` 1g, `redis` 128m, `worker` 768m, `nhc-worker` 640m.
 - The migration step (`scripts/prestart.sh`) and the worker commands (`arq`).
 
@@ -140,7 +140,7 @@ docker compose -p grenmet-api --env-file .env.local -f docker-compose.yml exec a
 docker compose -p grenmet-api --env-file .env.local -f docker-compose.yml exec api uv run --frozen --package fast-back alembic revision --autogenerate -m "message"
 
 # Tests
-docker compose -p grenmet-api --env-file .env.local -f docker-compose.yml exec api uv run --frozen --package fast-back pytest
+docker compose -p grenmet-api --env-file .env.local -f docker-compose.yml exec api uv run --frozen --package fast-back pytest tests/<domain>
 ```
 
 ## Helper Scripts
@@ -149,7 +149,7 @@ docker compose -p grenmet-api --env-file .env.local -f docker-compose.yml exec a
 ./scripts/dev.sh start
 ./scripts/dev.sh logs-api
 ./scripts/dev.sh migrate
-./scripts/dev.sh test-cov
+./scripts/dev.sh test-cov <domain>
 ./scripts/format.sh
 ./scripts/lint.sh
 ```
@@ -281,7 +281,7 @@ With the host stack running, override the hosts (full list in
 cd apps/api/fastapi
 uv sync --frozen --package fast-back
 POSTGRES_SERVER=host.docker.internal REDIS_URL=redis://host.docker.internal:6379/0 \
-  uv run --frozen --package fast-back pytest -n 2 --dist load
+  uv run --frozen --package fast-back pytest tests/<domain> -n 2 --dist load
 ```
 
 ## Writing code

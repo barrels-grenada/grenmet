@@ -12,7 +12,7 @@ export const LABEL_MAX = 120;
 
 /**
  * How long a code may work, in minutes. The API allows up to 48 hours; the screen
- * offers 24 at most while an unused code cannot be cancelled.
+ * offers 24 at most.
  */
 export const EXPIRY_CHOICES = [
   { minutes: 60, label: "1 hour" },
@@ -93,14 +93,20 @@ export function pageNumber(value: string | undefined): number {
     : 1;
 }
 
-const DEVICE_ID = /^[\w-]{1,100}$/u;
+const PUSH_AGENT_ID = /^[\w-]{1,100}$/u;
 
-export function parseDeviceId(value: string): string | undefined {
-  return DEVICE_ID.test(value) ? value : undefined;
+export function parsePushAgentId(value: string): string | undefined {
+  return PUSH_AGENT_ID.test(value) ? value : undefined;
 }
 
+/** What a device is for. The code fixes it, so each choice needs its own code. */
+export const STATION_USE = "station_readings";
+export const OTHER_USE = "other";
+/** `PushAgentBindingId` in the API: it goes into the upload address. */
+export const STATION_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u;
+
 export type PairingFields =
-  | { ok: true; label: string; minutes: number }
+  | { ok: true; label: string; minutes: number; station?: string }
   | { ok: false; message: string };
 
 export function parsePairingFields(data: FormData): PairingFields {
@@ -111,11 +117,24 @@ export function parsePairingFields(data: FormData): PairingFields {
       message: `Say what the device is, in 1 to ${LABEL_MAX} characters.`,
     };
   }
+  const use = data.get("use");
+  if (use !== STATION_USE && use !== OTHER_USE) {
+    return { ok: false, message: "Choose what the device sends." };
+  }
+  const station =
+    use === STATION_USE ? String(data.get("station") ?? "").trim() : undefined;
+  if (station !== undefined && !STATION_ID.test(station)) {
+    return {
+      ok: false,
+      message:
+        "Give the station's number or short name: letters, digits, dots, hyphens and underscores, at most 64.",
+    };
+  }
   const minutes = Number(data.get("minutes"));
   if (!EXPIRY_CHOICES.some((choice) => choice.minutes === minutes)) {
     return { ok: false, message: "Choose how long the code should work." };
   }
-  return { ok: true, label, minutes };
+  return { ok: true, label, minutes, station };
 }
 
 /**
@@ -126,13 +145,17 @@ export type PairingResult =
   | {
       status: "created";
       code: string;
+      id: string;
       /** The API's `expires_at` less its `created_at`, so no clock is compared. */
       lifetimeMs: number;
       expiresText: string;
       label: string;
+      station?: string;
     }
   | { status: "refused"; message: string }
   | { status: "step-up" };
+
+export const PAIRING_CODE_CANCELLED = "pairing-code-cancelled";
 
 /** What to tell someone the API refuses for want of two-step sign-in. */
 export const TWO_STEP_TEXT =

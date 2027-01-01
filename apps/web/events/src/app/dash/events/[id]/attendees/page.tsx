@@ -67,6 +67,7 @@ export default async function AttendeesPage({
       event={shellEventOf(event)}
       eventName={event.title}
       organisers={managed.organisers}
+      viewerAccount={viewer.accountId}
       viewerName={viewer.name}
     >
       <div className="mx-auto max-w-5xl space-y-6">

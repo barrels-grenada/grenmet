@@ -71,10 +71,15 @@ async def crosscheck_awc_metars(ctx: dict[str, Any]) -> int:
 
 @monitored(schedule="3-59/10 * * * *", checkin_margin=5, max_runtime=5)
 async def check_network_seen(ctx: dict[str, Any]) -> int:
-    """Alert when an approved hour is not seen on WMO's network (#4756). Reads only."""
+    """Alert when an hour is not seen on WMO's network (#4756). Reads only.
+
+    For hours eRegister sends: our own report. While sending is off, and for hours before
+    ``send_from``: a report from anybody. Each has its flag, and only one of them looks
+    for an hour.
+    """
     from src.database import async_session_factory
     from src.eregister import database as register_database
-    from src.eregister import network_seen
+    from src.eregister import network_seen, station_watch
 
     register = register_database.create_session()
     if register is None:
@@ -85,4 +90,6 @@ async def check_network_seen(ctx: dict[str, Any]) -> int:
         )
         await session.commit()
         await network_seen.remember(ctx.get("redis"), look)
-        return look.told
+        watched = await station_watch.run(session=session, register=register)
+        await session.commit()
+        return look.told + watched

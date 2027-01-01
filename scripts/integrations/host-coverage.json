@@ -1,0 +1,113 @@
+{
+  "runbooks": {
+    "api": "docs/api/development.md",
+    "auth": "docs/operations/auth-runbook.md",
+    "gaa-admin": "docs/web/gaa-admin-reference.md",
+    "gms": "docs/web/gms-reference.md",
+    "cap": "docs/operations/cap-desk-acceptance.md",
+    "gmsdash": "docs/operations/gmsdash-runbook.md",
+    "docs": "docs/operations/pages-cutover.md",
+    "mbia": "docs/operations/mbia-runbook.md",
+    "signal": "docs/operations/signal-runbook.md",
+    "events": "docs/web/events-reference.md",
+    "cms": "docs/web/cms-reference.md",
+    "admin": "docs/operations/admin-runbook.md",
+    "babydoll": "docs/operations/babydoll-cutover.md",
+    "account": "docs/operations/account-runbook.md",
+    "bookings": "docs/web/bookings-reference.md",
+    "printix": "docs/products/events-scanner-app.md",
+    "janitor": "docs/api/janitorial-reference.md",
+    "elections": "docs/operations/elections-runbook.md",
+    "hr": "docs/operations/hr-on-workers.md",
+    "ops": "docs/operations/ops-on-workers.md",
+    "park": "docs/api/carpark-reference.md"
+  },
+  "serviceExceptions": {
+    "barrels": {
+      "reason": "Deployment steps are in docs/deployment.md. The service has no separate runbook yet.",
+      "until": "2027-01-31"
+    },
+    "commit": {
+      "reason": "Deployment steps are in docs/deployment.md. The service has no separate runbook yet.",
+      "until": "2027-01-31"
+    },
+    "shopkeeper": {
+      "reason": "Deployment steps are in docs/deployment.md. The service has no separate runbook yet.",
+      "until": "2027-01-31"
+    },
+    "salesbus": {
+      "reason": "Deployment steps are in docs/deployment.md. The service has no separate runbook yet.",
+      "until": "2027-01-31"
+    },
+    "bus": {
+      "reason": "Deployment steps are in docs/deployment.md. The service has no separate runbook yet.",
+      "until": "2027-01-31"
+    },
+    "games": {
+      "reason": "Deployment steps are in docs/deployment.md. The service has no separate runbook yet.",
+      "until": "2027-01-31"
+    },
+    "learn": {
+      "reason": "Deployment steps are in docs/deployment.md. The service has no separate runbook yet.",
+      "until": "2027-01-31"
+    },
+    "gaa": {
+      "reason": "Deployment steps are in docs/deployment.md. The service has no separate runbook yet.",
+      "until": "2027-01-31"
+    },
+    "bishop": {
+      "reason": "Deployment steps are in docs/deployment.md. The service has no separate runbook yet.",
+      "until": "2027-01-31"
+    }
+  },
+  "hostExceptions": {
+    "adminer.barrels.gd": {
+      "reason": "Redirects to the homepage. The database browser runs only on staging.",
+      "until": null
+    },
+    "adminer.staging.barrels.gd": {
+      "reason": "Staging database browser on the Adminer profile, documented in docs/deployment.md.",
+      "until": null
+    },
+    "babydoll.barrels.gd": {
+      "reason": "Redirects to the catalogue address for Babydoll.",
+      "until": null
+    },
+    "gmsdash.barrels.gd": {
+      "reason": "Redirects to the GMS Pro catalogue address.",
+      "until": null
+    },
+    "gmsdash.staging.barrels.gd": {
+      "reason": "Redirects to the GMS Pro catalogue address.",
+      "until": null
+    },
+    "mail.barrels.gd": {
+      "reason": "Reserved hostname that redirects to the Barrels homepage.",
+      "until": null
+    },
+    "mail.staging.barrels.gd": {
+      "reason": "Reserved hostname that redirects to the Barrels homepage.",
+      "until": null
+    },
+    "shop.barrels.gd": {
+      "reason": "Reserved hostname that redirects to the Barrels homepage.",
+      "until": null
+    },
+    "shop.staging.barrels.gd": {
+      "reason": "Reserved hostname that redirects to the Barrels homepage.",
+      "until": null
+    },
+    "surface.staging.barrels.gd": {
+      "reason": "Weather system operated separately and checked by scripts/monitoring/weather_health.py.",
+      "until": null
+    },
+    "wis2box.staging.barrels.gd": {
+      "reason": "Weather system operated separately and checked by scripts/monitoring/weather_health.py.",
+      "until": null
+    },
+    "www.barrels.gd": {
+      "reason": "Redirects to the Barrels homepage.",
+      "until": null
+    }
+  }
+}

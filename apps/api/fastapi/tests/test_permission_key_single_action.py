@@ -144,6 +144,7 @@ POST_VERBS: dict[str, str] = {
     "sign-out": "write",
     "owner-corrections": "write",  # corrects who an action was given to
     "take": "write",  # an open work order, by the person who will do it; like start
+    "handover": "close",  # hand a security shift over: a lifecycle step
     "checks": "write",
     "defects": "write",
     "work-order": "write",
@@ -296,6 +297,7 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "favourite",
             "follow-up",
             "hours",
+            "incident",
             "investigation",
             "membership",
             "offer",
@@ -308,7 +310,9 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "settings",
             "summary-subscription",
             "text",
+            "assign",
             "assignment",
+            "pass-on",
             "username",
             "weather",
         ),
@@ -1300,6 +1304,11 @@ UNCLASSIFIED: dict[Call, str] = {
     ("src/eregister/dependencies.py", "_register_staff", "eregister.observe"): GUARD,
     (
         "src/eregister/dependencies.py",
+        "require_climate_bulletin_author",
+        "wxproducts.products.draft",
+    ): GUARD,
+    (
+        "src/eregister/dependencies.py",
         "require_register_access",
         "eregister.observe",
     ): GUARD,
@@ -1702,6 +1711,7 @@ UNCLASSIFIED: dict[Call, str] = {
     ("src/opslog/record_links.py", "_read_handovers", "opslog.entries.read"): READ_ONLY,
     ("src/opslog/record_links.py", "_read_reports", "opslog.reports.read"): READ_ONLY,
     ("src/organisations/team.py", "my_capabilities", "events.door.scan"): READ_ONLY,
+    ("src/guarding/audit.py", "_may_read", "guarding.history.read"): GUARD,
     ("src/passes/audit.py", "_may_read", "passes.history.read"): GUARD,
     ("src/rewards/audit.py", "_program_manager", "rewards.manage"): GUARD,
     ("src/rewards/audit.py", "_rewards_manager", "rewards.manage"): GUARD,

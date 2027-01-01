@@ -1,0 +1,33 @@
+/* Plain phone colours. Apps import the Barrels web tokens before this file. */
+@theme {
+  --color-pwa-background: var(--barrels-color-background);
+  --color-pwa-accent: var(--barrels-color-action);
+  --color-pwa-on-accent: var(--barrels-color-on-action);
+}
+
+/* Preserve the existing phone panel, divider and secondary text tones,
+   and the warm refusal red. Parking uses the kit defaults for these roles. */
+:root:where(:not(.pwa-base-light)) {
+  --color-pwa-surface: #f4f4f4;
+  --color-pwa-rule: #d6d6d6;
+  --color-pwa-text: var(--barrels-color-foreground);
+  --color-pwa-muted: #55595f;
+  --color-pwa-bad: #b42318;
+  --color-pwa-on-bad: var(--barrels-color-paper);
+}
+
+/* Keep the phone lane's device-dark ramp and refusal pair. The action is shared.
+   These are the existing phone values for controls used at night. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-pwa-background: #0e0e0f;
+    --color-pwa-surface: #1a1a1c;
+    --color-pwa-rule: #3a3a3e;
+    --color-pwa-text: #f2f2f2;
+    --color-pwa-muted: #b4b7bd;
+    --color-pwa-accent: var(--barrels-color-action);
+    --color-pwa-on-accent: var(--barrels-color-on-action);
+    --color-pwa-bad: #ff8a80;
+    --color-pwa-on-bad: #1a0000;
+  }
+}

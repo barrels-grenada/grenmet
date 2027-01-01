@@ -173,41 +173,58 @@ describe("PayrollWorkspace pay profiles", () => {
     expect(screen.queryByRole("textbox", { name: PROFILE_REASON })).toBeNull();
   });
 
-  it("saves the chosen calendar and the override reason", async () => {
-    search = "tab=profiles";
-    let sent: Record<string, unknown> | null = null;
-    server.use(
-      http.get(`${API}/profiles`, () =>
-        HttpResponse.json({
-          data: [PROFILE],
-          count: 1,
-          calendar_override_reason_visible: true,
+  it.each([true, false])(
+    "saves the override reason for a monthly calendar (default: %s)",
+    async (useDefault) => {
+      search = "tab=profiles";
+      let sent: Record<string, unknown> | null = null;
+      server.use(
+        http.get(`${API}/profiles`, () =>
+          HttpResponse.json({
+            data: [PROFILE],
+            count: 1,
+            calendar_override_reason_visible: true,
+          })
+        ),
+        http.get(`${API}/calendars`, () =>
+          HttpResponse.json({
+            data: CALENDARS.map((calendar) => ({
+              ...calendar,
+              is_default: calendar.id === (useDefault ? "c-month" : "c-fort"),
+            })),
+          })
+        ),
+        http.put(`${API}/profiles/u1`, async ({ request }) => {
+          sent = (await request.json()) as Record<string, unknown>;
+          return HttpResponse.json({ ...PROFILE, calendar_id: "c-month" });
         })
-      ),
-      http.get(`${API}/calendars`, () =>
-        HttpResponse.json({ data: CALENDARS })
-      ),
-      http.put(`${API}/profiles/u1`, async ({ request }) => {
-        sent = (await request.json()) as Record<string, unknown>;
-        return HttpResponse.json({ ...PROFILE, calendar_id: "c-month" });
-      })
-    );
-    renderWorkspace();
-    fireEvent.change(
-      await screen.findByRole("combobox", { name: PROFILE_CALENDAR }),
-      { target: { value: "c-month" } }
-    );
-    fireEvent.change(screen.getByRole("textbox", { name: PROFILE_REASON }), {
-      target: { value: "Agreed in writing" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(sent).not.toBeNull());
-    expect(sent).toMatchObject({
-      organisation_id: "new_org",
-      calendar_id: "c-month",
-      calendar_override_reason: "Agreed in writing",
-    });
-  });
+      );
+      renderWorkspace();
+      const calendar = await screen.findByRole("combobox", {
+        name: PROFILE_CALENDAR,
+      });
+      if (!useDefault) {
+        fireEvent.change(calendar, { target: { value: "c-month" } });
+      }
+      const reasons = await screen.findAllByRole("textbox", {
+        name: PROFILE_REASON,
+      });
+      expect(reasons).toHaveLength(1);
+      fireEvent.change(
+        await screen.findByRole("textbox", { name: PROFILE_REASON }),
+        {
+          target: { value: "Agreed in writing" },
+        }
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(sent).not.toBeNull());
+      expect(sent).toMatchObject({
+        organisation_id: "new_org",
+        calendar_id: useDefault ? null : "c-month",
+        calendar_override_reason: "Agreed in writing",
+      });
+    }
+  );
 
   it("shows the saved override reason read-only and prefills the field", async () => {
     search = "tab=profiles";

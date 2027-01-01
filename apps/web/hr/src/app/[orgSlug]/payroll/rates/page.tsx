@@ -6,21 +6,24 @@ import type {
 import type { Metadata } from "next";
 import { MyScreenHeader, openMyScreen } from "@/components/my-screen";
 import { OrganisationPage } from "@/components/organisation-page";
+import { BasicPayForm, ItemRateForm } from "@/components/pay-rate-forms";
 import { PayStepUpForm } from "@/components/pay-step-up-form";
 import {
   PayrollList,
   PayrollNav,
   PayrollReadProblem,
   PayrollSection,
-  PortalNote,
   ROW_CLASS,
   RuleStateBadge,
 } from "@/components/payroll-config";
-import { env } from "@/env";
-import { portalHref } from "@/lib/advanced-links";
+import { loadMyPermissionKeys, mayDoForOthers } from "@/lib/hr-access";
 import { loadPayRates } from "@/lib/hr-payroll-config";
+import { loadPayProfiles } from "@/lib/hr-payroll-setup";
 import { stepUpNotice } from "@/lib/hr-step-up";
-import { formatMinorAmount, formatRecordDate } from "@/lib/my-record-format";
+import { formatMinorAmount } from "@/lib/my-record-format";
+import { plainNumber } from "@/lib/pay-money";
+import { personChoice } from "@/lib/pay-people";
+import { datesWords, takesItemRate } from "@/lib/pay-table-words";
 
 export const metadata: Metadata = {
   title: "Pay rates",
@@ -33,29 +36,23 @@ interface RatesProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-function dates(from: string, to: string | null): string {
-  return to
-    ? `${formatRecordDate(from)} to ${formatRecordDate(to)}`
-    : `From ${formatRecordDate(from)}`;
-}
-
 function rateText(rate: PayItemRatePublic): string {
   if (rate.rate_kind === "HOURLY_MULTIPLIER") {
-    return `${rate.multiplier ?? "?"} times the hourly rate`;
+    return `${plainNumber(rate.multiplier)} times the hourly rate`;
   }
   if (rate.amount_minor === null || rate.amount_minor === undefined) {
     return "Not priced";
   }
   const base = formatMinorAmount(rate.amount_minor, rate.currency);
   return rate.guaranteed_hours
-    ? `${base}, guaranteed ${rate.guaranteed_hours} hours at ${rate.guaranteed_multiplier ?? "?"} times`
+    ? `${base}, guaranteed ${plainNumber(rate.guaranteed_hours)} hours at ${plainNumber(rate.guaranteed_multiplier)} times`
     : base;
 }
 
 /**
- * Pay rates at `/<orgSlug>/payroll/rates`, read only: dated basic pay and item
- * rates. FastAPI decides who may read amounts; a refusal is explained and no
- * amount is logged. Changing a rate stays in the staff portal.
+ * Pay rates at `/<orgSlug>/payroll/rates`: dated basic pay and item rates, and the forms
+ * that add one. FastAPI decides who may read and set amounts; a refusal is explained and
+ * no amount is logged.
  */
 export default async function PayRatesPage({
   params,
@@ -68,10 +65,11 @@ export default async function PayRatesPage({
     return gate.page;
   }
   const { accessToken, organisation, organisations } = gate;
-  const { basicPay, rates, items } = await loadPayRates(
-    accessToken,
-    organisation.id
-  );
+  const [{ basicPay, rates, items }, access] = await Promise.all([
+    loadPayRates(accessToken, organisation.id),
+    loadMyPermissionKeys(accessToken),
+  ]);
+  const canManage = mayDoForOthers(access, "hr.payroll.rates.manage");
   const itemName = new Map<string, PayItemPublic["name"]>(
     items.ok ? items.data.data.map((item) => [item.id, item.name]) : []
   );
@@ -100,6 +98,13 @@ export default async function PayRatesPage({
         ) : (
           <PayrollReadProblem reason={basicPay.reason} what="Basic pay" />
         )}
+        {canManage && basicPay.ok ? (
+          <NewBasicPay
+            organisationId={organisation.id}
+            orgSlug={organisation.slug}
+            token={accessToken}
+          />
+        ) : null}
       </PayrollSection>
       <PayrollSection id="item-rates-heading" title="Item rates">
         <p className="text-muted-foreground text-sm">
@@ -111,11 +116,36 @@ export default async function PayRatesPage({
         ) : (
           <PayrollReadProblem reason={rates.reason} what="Item rates" />
         )}
+        {canManage && rates.ok && items.ok ? (
+          <ItemRateForm
+            items={items.data.data
+              .filter((item) => item.is_active && takesItemRate(item))
+              .map((item) => ({ label: item.name, value: item.id }))}
+            orgSlug={organisation.slug}
+          />
+        ) : null}
       </PayrollSection>
-      <PortalNote
-        href={portalHref(env.GAA_ADMIN_APP_URL, "/hr/payroll/pay-rates")}
-      />
     </OrganisationPage>
+  );
+}
+
+async function NewBasicPay({
+  organisationId,
+  orgSlug,
+  token,
+}: {
+  organisationId: string;
+  orgSlug: string;
+  token: string;
+}) {
+  const profiles = await loadPayProfiles(token, organisationId);
+  return profiles.ok ? (
+    <BasicPayForm
+      orgSlug={orgSlug}
+      people={profiles.data.people.map(personChoice)}
+    />
+  ) : (
+    <PayrollReadProblem reason={profiles.reason} what="The list of people" />
   );
 }
 
@@ -133,8 +163,8 @@ function BasicPay({ rows }: { rows: EmployeeBasicPayPublic[] }) {
             {row.pay_basis === "SALARIED" ? "a month, salaried" : "an hour"}
           </p>
           <p className="text-muted-foreground">
-            {row.standard_monthly_hours} standard hours a month,{" "}
-            {dates(row.effective_from, row.effective_to).toLowerCase()}
+            {plainNumber(row.standard_monthly_hours)} standard hours a month.{" "}
+            {datesWords(row.effective_from, row.effective_to)}.
           </p>
         </li>
       ))}
@@ -164,7 +194,7 @@ function Rates({
           </div>
           <p>{rateText(rate)}</p>
           <p className="text-muted-foreground">
-            {dates(rate.effective_from, rate.effective_to)}
+            {datesWords(rate.effective_from, rate.effective_to)}
           </p>
         </li>
       ))}

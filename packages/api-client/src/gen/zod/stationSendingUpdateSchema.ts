@@ -14,4 +14,16 @@ export const stationSendingUpdateSchema = z.object({
    * Enabled
    */
   enabled: z.boolean(),
+  /**
+   * Send From
+   * First whole UTC hour eRegister may send. Omitted keeps the stored one.
+   */
+  send_from: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Expected Send From
+   * The first hour the caller read, null for none. When present and no longer the stored one, nothing changes (409). Omitted is not checked.
+   */
+  expected_send_from: z
+    .union([z.iso.datetime(), z.null().nullable()])
+    .optional(),
 });

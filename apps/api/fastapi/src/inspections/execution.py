@@ -351,11 +351,16 @@ def _evaluate(criterion: Criterion, body: AnswerSend) -> AnswerResult:
     return AnswerResult.FAIL if failed else AnswerResult.PASS
 
 
-#: What an inspector writes or takes a picture of, not what the checklist asks.
+#: Shown as the writer of an answer whose words the caller may not read.
+NOT_SHOWN = uuid.UUID(int=0)
+
+#: The inspector's report and attribution, subject to the inspection's visibility.
 _WORDS: dict[str, object] = {
+    "answered_by": NOT_SHOWN,
     "text": None,
     "note": None,
     "photo_ids": [],
+    "severity": None,
     "severity_reason": None,
     "immediate_action": None,
     "location": None,

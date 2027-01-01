@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const rootDir = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
-// Not scanned: cms (Payload's own admin UI), barrels (static HTML) and
+// Not scanned: cms (Payload's own admin UI) and
 // babydoll (a client brand in plain CSS, outside the token contract).
 const webApps = [
   {
@@ -22,6 +22,11 @@ const webApps = [
   { name: "admin", root: "apps/web/admin" },
   { name: "auth", root: "apps/web/auth" },
   { name: "cap", root: "apps/web/cap" },
+  {
+    name: "barrels",
+    note: "Manrope and device-based dark mode are documented lane choices. SVG artwork uses its own fills.",
+    root: "apps/web/barrels",
+  },
   {
     name: "docs",
     note: "Docs-template styling is expected to be noisy; review global shell colors first.",
@@ -61,6 +66,8 @@ const sourceExtensions = new Set([
   ".tsx",
 ]);
 
+const barrelsExtensions = new Set([".html", ".mjs", ".svg"]);
+
 const ignoredDirectories = new Set([
   ".git",
   ".next",
@@ -89,6 +96,13 @@ const semanticTokenPattern =
 
 const colorValuePattern =
   /#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch)\([^)]*\)|\bcolor-mix\([^)]*\)/gu;
+// Four decimal digits in prose are issue references. CSS declarations,
+// arbitrary utilities and quoted literals can still use numeric #RGBA.
+const numericShortHexPattern = /^#\d{4}$/u;
+const shortHexValuePrefix =
+  /(?:^|[;{])\s*[\w-]+\s*:[^;{}]*$|(?:\b(?:fill|stroke|content|color)=|\s=\s*)["'`]$|-\[$/u;
+const stylesheetCommentPattern = /\/\*[\s\S]*?\*\//gu;
+const markupCommentPattern = /<!--[\s\S]*?-->/gu;
 const arbitraryColorPattern =
   /\b(?:bg|text|border|from|via|to|fill|stroke|ring|outline|decoration|accent|caret)-\[[^\]\n]+\]/gu;
 const nextFontImportPattern =
@@ -150,6 +164,12 @@ function maskGeneratedBlocks(source) {
   return source.replace(generatedBlockPattern, (match) =>
     match.replace(/[^\r\n]/gu, " ")
   );
+}
+
+function maskColorComments(source, extension) {
+  const pattern =
+    extension === ".css" ? stylesheetCommentPattern : markupCommentPattern;
+  return source.replace(pattern, (match) => match.replace(/[^\r\n]/gu, " "));
 }
 
 function compact(value) {
@@ -232,7 +252,7 @@ function isAllowedColorValue(value) {
   return isTokenMappedToDesignSystem(value);
 }
 
-async function collectFiles(dir) {
+async function collectFiles(dir, scanStaticSite) {
   const entries = await readdir(dir, { withFileTypes: true });
   const files = [];
 
@@ -244,11 +264,17 @@ async function collectFiles(dir) {
     const fullPath = join(dir, entry.name);
 
     if (entry.isDirectory()) {
-      files.push(...(await collectFiles(fullPath)));
+      files.push(...(await collectFiles(fullPath, scanStaticSite)));
       continue;
     }
 
-    if (sourceExtensions.has(extname(entry.name))) {
+    const extension = extname(entry.name);
+    if (
+      sourceExtensions.has(extension) ||
+      (scanStaticSite &&
+        barrelsExtensions.has(extension) &&
+        !entry.name.endsWith(".test.mjs"))
+    ) {
       files.push(fullPath);
     }
   }
@@ -285,7 +311,11 @@ function addFinding(report, category, filePath, lineNumber, value, message) {
 
 function scanColorFindings(report, filePath, lineNumber, line) {
   for (const match of line.matchAll(colorValuePattern)) {
-    if (isAllowedColorValue(match[0])) {
+    if (
+      isAllowedColorValue(match[0]) ||
+      (numericShortHexPattern.test(match[0]) &&
+        !shortHexValuePrefix.test(line.slice(0, match.index)))
+    ) {
       continue;
     }
 
@@ -523,7 +553,6 @@ function scanLocalTokenFindings(report, filePath, lineNumber, line) {
 }
 
 function scanLine(report, filePath, lineNumber, line) {
-  scanColorFindings(report, filePath, lineNumber, line);
   scanTypographyFindings(report, filePath, lineNumber, line);
   scanSpacingFindings(report, filePath, lineNumber, line);
   scanRadiusFindings(report, filePath, lineNumber, line);
@@ -535,8 +564,12 @@ function scanLine(report, filePath, lineNumber, line) {
 async function scanFile(report, filePath) {
   const source = maskGeneratedBlocks(await readFile(filePath, "utf8"));
   const lines = source.split(lineSplitPattern);
+  const colorLines = maskColorComments(source, extname(filePath)).split(
+    lineSplitPattern
+  );
 
   for (let index = 0; index < lines.length; index += 1) {
+    scanColorFindings(report, filePath, index + 1, colorLines[index]);
     scanLine(report, filePath, index + 1, lines[index]);
   }
 }
@@ -633,7 +666,7 @@ async function run() {
   for (const app of webApps) {
     const report = createAppReport(app);
     const appRoot = join(rootDir, app.root);
-    const files = await collectFiles(appRoot);
+    const files = await collectFiles(appRoot, app.name === "barrels");
 
     for (const filePath of files) {
       await scanFile(report, filePath);

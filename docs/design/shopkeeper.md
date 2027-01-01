@@ -8,7 +8,7 @@ colors:
   blue: "#0a66ff"
   stop: "#b42318"
   dark-background: "#0e0e0f"
-  dark-blue: "#4d8dff"
+  dark-blue: "#4d94ff"
 ---
 
 # Shop Keeper
@@ -28,11 +28,11 @@ License). It does not use a client's marks or `--gm-*` tokens.
 - `stop` (#b42318) is used only for a problem the person must read (a refused
   sign-in, a failed load). Never for decoration.
 - Dark: the app follows the device (`prefers-color-scheme`). The page is
-  `dark-background` (#0e0e0f), and the accent is lightened to `dark-blue` (#4d8dff)
+  `dark-background` (#0e0e0f), and the accent is lightened to `dark-blue` (#4d94ff)
   so text on it stays readable. Everything else inverts through the same names.
 
-The colours are set once, in `apps/pwa/shopkeeper/src/styles/app.css`, as the
-`--color-pwa-*` names that `packages/pwa-kit` reads. Light and dark both live there.
+Both modes use `--color-pwa-*` names from `packages/pwa-kit/src/styles/plain.css`.
+Matching light roles follow the shared Barrels web palette.
 
 ## Type and touch
 

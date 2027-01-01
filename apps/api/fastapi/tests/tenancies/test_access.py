@@ -122,6 +122,29 @@ async def test_isolation_even_by_code_count_search_and_foreign_reference(
     assert refused.status_code == 404
 
 
+async def test_register_id_filters_find_only_the_selected_local_record(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    a, b = await world(db_async), await world(db_async)
+    lease_id = await active(async_client, a)
+    lease = (await async_client.get(f"{API}/leases/{lease_id}", headers=a)).json()
+    for path, field, extra in (
+        ("/units", "unit_id", UNIT | {"code": "A"}),
+        ("/tenants", "tenant_id", {"company_name": "A", "activity": "Food"}),
+    ):
+        for headers in (a, b):
+            await post(async_client, headers, path, extra)
+        query = {field: lease[field], "size": 1}
+        found = await async_client.get(API + path, headers=a, params=query)
+        assert found.status_code == 200, found.text
+        assert found.json()["count"] == 1
+        assert [row["id"] for row in found.json()["data"]] == [lease[field]]
+        foreign = await async_client.get(API + path, headers=b, params=query)
+        assert foreign.status_code == 200, foreign.text
+        assert foreign.json()["count"] == 0
+        assert foreign.json()["data"] == []
+
+
 async def test_another_organisations_list_starts_no_check(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:

@@ -165,6 +165,46 @@ function LogStart({
   );
 }
 
+function LogLinks({
+  base,
+  logId,
+  mayChange,
+}: {
+  base: string;
+  logId: string | null;
+  mayChange: boolean;
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      <a className={`hover:bg-muted ${COMPACT_LINK}`} href={base}>
+        Back to Now
+      </a>
+      <a
+        className={`hover:bg-muted ${COMPACT_LINK}`}
+        href={`${base}/log/handovers`}
+      >
+        Shift handover
+      </a>
+      {logId ? (
+        <a
+          className={`hover:bg-muted ${COMPACT_LINK}`}
+          href={`${base}/log/following?log=${encodeURIComponent(logId)}`}
+        >
+          What I hear about
+        </a>
+      ) : null}
+      {mayChange ? (
+        <a
+          className={`hover:bg-muted ${COMPACT_LINK}`}
+          href={`${base}/log/airports`}
+        >
+          Airports of the logs
+        </a>
+      ) : null}
+    </div>
+  );
+}
+
 export default async function LogPage({
   params,
   searchParams,
@@ -209,33 +249,11 @@ export default async function LogPage({
       }
     >
       <h1 className="text-2xl font-semibold">Ops log</h1>
-      <div className="flex flex-wrap gap-2">
-        <a className={`hover:bg-muted ${COMPACT_LINK}`} href={base}>
-          Back to Now
-        </a>
-        <a
-          className={`hover:bg-muted ${COMPACT_LINK}`}
-          href={`${base}/log/handovers`}
-        >
-          Shift handover
-        </a>
-        {result.kind === "ok" && result.logId ? (
-          <a
-            className={`hover:bg-muted ${COMPACT_LINK}`}
-            href={`${base}/log/following?log=${encodeURIComponent(result.logId)}`}
-          >
-            What I hear about
-          </a>
-        ) : null}
-        {mayChange ? (
-          <a
-            className={`hover:bg-muted ${COMPACT_LINK}`}
-            href={`${base}/log/airports`}
-          >
-            Airports of the logs
-          </a>
-        ) : null}
-      </div>
+      <LogLinks
+        base={base}
+        logId={result.kind === "ok" ? result.logId : null}
+        mayChange={mayChange}
+      />
       <LogStart
         account={session.userId}
         base={base}

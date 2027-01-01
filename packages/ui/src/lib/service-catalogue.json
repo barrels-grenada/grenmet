@@ -2560,7 +2560,7 @@
             "project": null,
             "dsn": null,
             "deliveryEvidence": [],
-            "reason": "No error reporting yet: the app has no Sentry code."
+            "reason": "The app reports errors once its Worker has the NEXT_PUBLIC_SENTRY_DSN secret (docs/operations/ops-on-workers.md); whether it is set was not checked."
           },
           "availability": {
             "status": "unconfigured",
@@ -2586,7 +2586,7 @@
             "project": null,
             "dsn": null,
             "deliveryEvidence": [],
-            "reason": "No error reporting yet: the app has no Sentry code."
+            "reason": "The app reports errors once its Worker has the NEXT_PUBLIC_SENTRY_DSN secret (docs/operations/ops-on-workers.md); whether it is set was not checked."
           },
           "availability": {
             "status": "unconfigured",
@@ -2613,7 +2613,7 @@
             "project": null,
             "dsn": null,
             "deliveryEvidence": [],
-            "reason": "No error reporting yet: the app has no Sentry code."
+            "reason": "The app reports errors once its Worker has the NEXT_PUBLIC_SENTRY_DSN secret (docs/operations/ops-on-workers.md); whether it is set was not checked."
           },
           "availability": {
             "status": "unconfigured",

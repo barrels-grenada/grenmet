@@ -29,12 +29,17 @@ type StoresListBudgetRequestsOptions = {
     page?: number;
     size?: number;
   };
-  headers?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
 };
 
 export const storesListBudgetRequestsQueryKey = ({
   query,
-}: Omit<StoresListBudgetRequestsOptions, "headers"> = {}) =>
+  headers,
+}: Omit<StoresListBudgetRequestsOptions, "headers"> & {
+  headers?: StoresListBudgetRequestsOptions["headers"];
+} = {}) =>
   [
     { url: "/api/v1/stores/budget-requests" },
     ...(query ? [query] : []),
@@ -45,7 +50,7 @@ export type StoresListBudgetRequestsQueryKey = ReturnType<
 >;
 
 export function storesListBudgetRequestsQueryOptions(
-  { query }: StoresListBudgetRequestsOptions = {},
+  { query, headers }: StoresListBudgetRequestsOptions = {},
   config: Partial<
     Omit<
       RequestConfig,
@@ -53,10 +58,12 @@ export function storesListBudgetRequestsQueryOptions(
     >
   > = {}
 ) {
-  const queryKey = storesListBudgetRequestsQueryKey({ query });
+  const queryKey = storesListBudgetRequestsQueryKey({ query, headers });
   return queryOptions<
     BudgetRequestListPublic,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+    ResponseErrorConfig<
+      ApiError | ApiError | ApiError | ValidationErrorResponse
+    >,
     BudgetRequestListPublic,
     typeof queryKey
   >({
@@ -65,6 +72,7 @@ export function storesListBudgetRequestsQueryOptions(
       return storesListBudgetRequests({
         ...config,
         query,
+        headers,
         signal: config.signal ?? signal,
         throwOnError: true,
       }).unwrap();
@@ -84,16 +92,22 @@ export function useStoresListBudgetRequests<
 >(
   {
     query,
+    headers,
   }: {
     query?:
       | StoresListBudgetRequestsOptions["query"]
       | (() => StoresListBudgetRequestsOptions["query"]);
+    headers?:
+      | StoresListBudgetRequestsOptions["headers"]
+      | (() => StoresListBudgetRequestsOptions["headers"]);
   } = {},
   options: {
     query?: Partial<
       QueryObserverOptions<
         BudgetRequestListPublic,
-        ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>,
+        ResponseErrorConfig<
+          ApiError | ApiError | ApiError | ValidationErrorResponse
+        >,
         TData,
         TQueryData,
         TQueryKey
@@ -117,6 +131,7 @@ export function useStoresListBudgetRequests<
   const { client: queryClient, ...resolvedOptions } = queryConfig;
   const resolvedParams = {
     query: typeof query === "function" ? query() : query,
+    headers: typeof headers === "function" ? headers() : headers,
   };
   const queryKey =
     resolvedOptions?.queryKey ??
@@ -131,7 +146,9 @@ export function useStoresListBudgetRequests<
     queryClient
   ) as UseQueryResult<
     TData,
-    ResponseErrorConfig<ApiError | ApiError | ValidationErrorResponse>
+    ResponseErrorConfig<
+      ApiError | ApiError | ApiError | ValidationErrorResponse
+    >
   > & { queryKey: TQueryKey };
 
   return withQueryKey(queryResult, queryKey as TQueryKey);

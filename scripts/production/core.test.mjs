@@ -30,6 +30,8 @@ const DOCKER_25_REQUIRED = /Docker Engine 25 or later is required/u;
 
 const ENOUGH_FREE_KB = 40 * 1024 * 1024;
 const RECLAIMED_LINE = /Total reclaimed space: 1\.2GB/u;
+// The stub reports a different size for the unfiltered prune.
+const FULL_RECLAIMED_LINE = /Total reclaimed space: 9\.8GB/u;
 const FREE_DISK_LINE =
   /Free disk space on \/var\/lib\/docker: 40 GB \(need 6 GB\)/u;
 const LOW_DISK_ERROR = /Not enough free disk space to pull images: 2 GB free/u;
@@ -449,21 +451,34 @@ for (const environment of ["staging", "production"]) {
     });
   }
 
+  // Staging is updated several times a day and keeps no unused image; production
+  // keeps recent releases on the host.
+  const firstPrune =
+    environment === "staging"
+      ? FULL_PRUNE_CALL
+      : "docker image prune --all --force --filter until=72h\n";
+
   test(`${environment} deploy prunes old unused images before it pulls`, () => {
     const { result, calls } = runDeploy({ environment });
     assert.equal(result.status, 0, `${result.stderr}\n${calls}`);
-    const prune = calls.indexOf(
-      "docker image prune --all --force --filter until=72h"
-    );
+    const prune = calls.indexOf(firstPrune);
     const pull = calls.indexOf(" pull");
     assert.ok(prune >= 0, "expected an image prune");
     assert.ok(pull > prune, "the prune must come before the pull");
-    assert.match(result.stdout, RECLAIMED_LINE);
+    assert.match(
+      result.stdout,
+      environment === "staging" ? FULL_RECLAIMED_LINE : RECLAIMED_LINE
+    );
     assert.match(result.stdout, FREE_DISK_LINE);
     assert.equal(
+      calls.split("docker image prune").length - 1,
+      1,
+      "enough space: one prune only"
+    );
+    assert.equal(
       calls.includes(FULL_PRUNE_CALL),
-      false,
-      "enough space after the age-limited prune: keep younger images"
+      environment === "staging",
+      "only staging removes younger images when space is enough"
     );
   });
 
@@ -474,6 +489,7 @@ for (const environment of ["staging", "production"]) {
       environment,
       freeKb: 3 * 1024 * 1024,
       freeKbAfterFullPrune: 20 * 1024 * 1024,
+      extraEnv: { IMAGE_PRUNE_AGE: "72h" },
     });
     assert.equal(result.status, 0, `${result.stderr}\n${calls}`);
     const agePrune = calls.indexOf(

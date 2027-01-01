@@ -795,7 +795,15 @@ test("the review day ends at midnight in Grenada", () => {
 });
 
 const PARKED_TITLE = "desktop > games-bingo.spec.ts > a game";
-const GAMES_ONLY = () => new Set(["games-bingo.spec.ts"]);
+const PARKED_TODAY = "2027-01-01";
+const GAMES_ONLY = () => [
+  {
+    spec: "games-bingo.spec.ts",
+    reason: "Parked product",
+    issue: 4336,
+    reviewBy: "2027-01-31",
+  },
+];
 const warnedLog = (counts) =>
   [
     `warning, parked product: ${PARKED_TITLE}`,
@@ -805,14 +813,15 @@ const warnedLog = (counts) =>
 const WARNED = warnedLog("passed 1, skipped 0, warned 1, total 2");
 
 test("a parked warning is named, and refused when the journey is not listed", () => {
-  const listed = checkParked(WARNED, GAMES_ONLY);
+  const listed = checkParked(WARNED, GAMES_ONLY, PARKED_TODAY);
   assert.deepEqual([listed.ok, listed.warn], [true, true]);
   assert.ok(
     listed.detail.includes(`${PARKED_TITLE} (warning, parked product)`)
   );
   const unlisted = checkParked(
     WARNED,
-    () => new Set(["salesbus-today.spec.ts"])
+    () => [{ ...GAMES_ONLY()[0], spec: "salesbus-today.spec.ts" }],
+    PARKED_TODAY
   );
   assert.equal(unlisted.ok, false);
   assert.ok(unlisted.detail.includes("NOT PARKED"));
@@ -822,19 +831,57 @@ test("a list that cannot be read at the judged commit parks nothing", () => {
   const unreadable = () => {
     throw new Error("gh: Not Found (HTTP 404)");
   };
-  assert.equal(checkParked(WARNED, unreadable).ok, false);
+  assert.equal(checkParked(WARNED, unreadable, PARKED_TODAY).ok, false);
 });
 
 test("an old log, no report and a short report never invent a pass", () => {
-  const old = checkParked(journeysLog([]), GAMES_ONLY);
+  const old = checkParked(journeysLog([]), GAMES_ONLY, PARKED_TODAY);
   assert.deepEqual([old.ok, old.warn], [true, false]);
   assert.equal(old.detail, "no parked journey failed");
-  const none = checkParked("", GAMES_ONLY);
+  const none = checkParked("", GAMES_ONLY, PARKED_TODAY);
   assert.ok(none.detail.startsWith("not read"));
   assert.equal(checkJourneySkips("", [], "2026-12-22").ok, false);
   const short = warnedLog("passed 0, skipped 0, warned 1, total 5");
-  assert.equal(checkParked(short, () => new Set()).ok, false);
+  assert.equal(checkParked(short, () => [], PARKED_TODAY).ok, false);
   assert.equal(checkJourneySkips(short, [], "2026-12-22").ok, false);
+});
+
+test("parked review dates warn even when all journeys pass", () => {
+  for (const [reviewBy, message] of [
+    ["2026-12-31", "passed"],
+    ["2027-01-01", ""],
+    ["2027-05-01", ""],
+    ["2027-05-02", "more than 120 days ahead"],
+    ["2027-02-31", "no real review date"],
+  ]) {
+    const parked = () => [{ ...GAMES_ONLY()[0], reviewBy }];
+    const check = checkParked(journeysLog([]), parked, PARKED_TODAY);
+    assert.deepEqual([check.ok, check.warn], [true, Boolean(message)]);
+    if (message) {
+      assert.ok(check.detail.includes(message));
+      assert.ok(check.detail.includes("games-bingo.spec.ts"));
+      assert.ok(check.detail.includes("#4336"));
+    }
+  }
+});
+
+test("release readiness reports a parked review date without a staging run log", () => {
+  const { report } = run({
+    version: "v1.0.1",
+    sha: SHA,
+    today: "2027-02-01",
+    gh: fakeGh({
+      checkRunPages: () => [],
+      contents: () => contentsOf(GAMES_ONLY()),
+    }),
+  });
+  assert.match(report, RE_NOT_READY);
+  assert.ok(report.includes("WARN  Parked-product journeys"));
+  assert.ok(
+    report.includes(
+      "games-bingo.spec.ts (review date 2027-01-31 passed, #4336)"
+    )
+  );
 });
 
 test("the list of the judged commit is read and validated", () => {
@@ -844,11 +891,11 @@ test("the list of the judged commit is read and validated", () => {
     return { content: Buffer.from(JSON.stringify(list)).toString("base64") };
   };
   const entry = { spec: "games-bingo.spec.ts", reason: "parked" };
-  assert.deepEqual([...parkedAt(served([entry]), "o/r", SHA)], [entry.spec]);
+  assert.deepEqual(parkedAt(served([entry]), "o/r", SHA), [entry]);
   assert.equal(
     asked[0],
     `repos/o/r/contents/scripts/ops/parked-journeys.json?ref=${SHA}`
   );
   const bad = [entry, { spec: "gms-desk.spec.ts", reason: "parked" }];
-  assert.equal(parkedAt(served(bad), "o/r", SHA).size, 0);
+  assert.equal(parkedAt(served(bad), "o/r", SHA).length, 0);
 });

@@ -8,8 +8,10 @@ import {
   DRAFT_COOKIES,
   DRAFT_COOKIES_SECURE,
   DRAFT_PATH_COOKIE,
+  LOG_DRAFT_COOKIES,
+  LOG_DRAFT_PATH_COOKIE,
 } from "@/lib/draft";
-import { HANDOVER_LIST_PATH } from "@/lib/notice";
+import { HANDOVER_LIST_PATH, LOG_PAGE_PATH } from "@/lib/notice";
 import { reportError } from "@/lib/report-error";
 import { isSameOrigin } from "@/lib/request-guards";
 
@@ -31,27 +33,46 @@ export async function POST(request: Request): Promise<NextResponse> {
     reportError,
     signedOutUrl: getSignedOutUrl(),
   });
-  try {
-    clearDraft(request, response);
-  } catch {
-    // The cookie is the visitor's to set. Nothing in it may stop a sign-out,
-    // and the draft is only ever shown to the person who typed it.
-  }
+  clearDraft(
+    request,
+    response,
+    DRAFT_PATH_COOKIE,
+    DRAFT_COOKIES,
+    HANDOVER_LIST_PATH
+  );
+  clearDraft(
+    request,
+    response,
+    LOG_DRAFT_PATH_COOKIE,
+    LOG_DRAFT_COOKIES,
+    LOG_PAGE_PATH
+  );
   return response;
 }
 
 /** A refused form's text must not wait for the next person at a shared desk. */
-function clearDraft(request: Request, response: NextResponse) {
+function clearDraft(
+  request: Request,
+  response: NextResponse,
+  marker: string,
+  chunks: string[],
+  validPath: RegExp
+) {
   const header = request.headers.get("cookie") ?? "";
   const found = header
     .split(";")
     .map((part) => part.trim())
-    .find((part) => part.startsWith(`${DRAFT_PATH_COOKIE}=`));
+    .find((part) => part.startsWith(`${marker}=`));
   if (!found) return;
-  const path = decodeURIComponent(found.slice(DRAFT_PATH_COOKIE.length + 1));
-  if (!HANDOVER_LIST_PATH.test(path)) return;
-  for (const name of DRAFT_COOKIES) {
+  response.cookies.set(marker, "", { ...CLEARED, path: "/" });
+  let path: string;
+  try {
+    path = decodeURIComponent(found.slice(marker.length + 1));
+  } catch {
+    return;
+  }
+  if (!validPath.test(path)) return;
+  for (const name of chunks) {
     response.cookies.set(name, "", { ...CLEARED, path });
   }
-  response.cookies.set(DRAFT_PATH_COOKIE, "", { ...CLEARED, path: "/" });
 }

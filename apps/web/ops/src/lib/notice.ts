@@ -1,4 +1,5 @@
-/** The handover list's path: the one page that keeps a draft. Slug characters only. */
+/** Pages with kept drafts. Slug characters only. */
+export const LOG_PAGE_PATH = /^\/[A-Za-z0-9%._~-]+\/log$/u;
 export const HANDOVER_LIST_PATH = /^\/[A-Za-z0-9%._~-]+\/log\/handovers$/u;
 
 import { BUDGET_SUBJECT } from "@/lib/budget/pages";
@@ -6,6 +7,7 @@ import { env } from "@/lib/env";
 import { FLEET_SUBJECT } from "@/lib/fleet/pages";
 import { SECURITY_SUBJECT } from "@/lib/guarding/pages";
 import { INSPECTION_SUBJECT, INSPECTION_TYPED } from "@/lib/inspections/pages";
+import { LOG_START_WORDS } from "@/lib/log-start-words";
 import { PASS_SUBJECT } from "@/lib/passes/pages";
 import { REPORT_SUBJECT, REPORT_TYPED } from "@/lib/report-pages";
 import { REQUEST_SUBJECT, REQUEST_TYPED } from "@/lib/requests/pages";
@@ -15,6 +17,7 @@ import { WORK_SUBJECT, WORK_TYPED } from "@/lib/work/pages";
 
 /** Name of the flash cookie a write route sets after a real form post. */
 export const FLASH_COOKIE = "ops_flash";
+export const LOG_START_FLASH_COOKIE = "ops_log_flash";
 /** Seconds the flash cookie lives: long enough for the redirect, short enough to never linger. */
 export const FLASH_MAX_AGE = 20;
 /** A dropped post has the same wording on every return page. */
@@ -40,6 +43,7 @@ export function flashOn(
 /** The outcome of a no-script form post, worded here so the cookie carries only codes. */
 const WORDS: Record<string, string> = {
   ok: "Done.",
+  opened: LOG_START_WORDS.opened,
   partial:
     "Saved as a draft but could not be opened. Open it from the incident list.",
   invalid: "Check the form and try again.",
@@ -66,9 +70,12 @@ const SUBJECT = {
   note: "Note added.",
   reopen: "Incident reopened.",
   close: "Incident closed.",
+  "log-start": "Log started.",
   comment: "Update added.",
   "handover-withdraw": "Handover withdrawn.",
   "log-airport": "The airport of the log is saved.",
+  "log-follow": "Category choice saved.",
+  "log-summary": "Daily summary choice saved.",
   ...REPORT_SUBJECT,
   ...TICKET_SUBJECT,
   ...REQUEST_SUBJECT,
@@ -142,13 +149,17 @@ export function noticeFrom(
 ): Notice | null {
   if (!(result && Object.hasOwn(WORDS, result))) return null;
   if (!(form && knownForm(form))) return null;
+  if (result === "opened" && form !== "log-start") return null;
   const text =
     own[form]?.[result] ??
     (result === "ok" ? SUBJECT[form] : (WORDS[result] ?? ""));
   const lost =
     (TYPED.has(form) && REFUSED.has(result)) ||
     (EMPTIED.has(form) && result !== "ok");
-  return { good: result === "ok", text: lost ? `${text}${NOT_KEPT}` : text };
+  return {
+    good: result === "ok" || result === "opened",
+    text: lost ? `${text}${NOT_KEPT}` : text,
+  };
 }
 
 /** The cookie value for an outcome: two fixed codes, never free text. */

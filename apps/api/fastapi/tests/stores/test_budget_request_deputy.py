@@ -4,10 +4,12 @@ import asyncio
 
 import httpx
 import pytest
-from sqlalchemy import delete, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User, UserRoleAssignment
+from src.notifications import events
+from src.notifications.models import NotificationSetting
 from src.staff.models import EmploymentRecord, EmploymentStatus
 from src.stores import notifications as n
 from src.stores import router
@@ -404,19 +406,76 @@ async def test_a_request_is_for_more_than_nothing_in_a_listed_currency(
 async def test_two_administrators_naming_the_first_deputy_at_once_and_one_stays(
     db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:
-    import asyncio
-
     first = await person(db_async, "dept_a", READ)
     second = await person(db_async, "dept_a", READ)
     one = await person(db_async, "dept_hq", READ, DEPUTY_ADMIN, scope=ALL)
     two = await person(db_async, "dept_hq", READ, DEPUTY_ADMIN, scope=ALL)
+    url = f"{API}/budget-deputy"
+    shown = await async_client.get(url, headers=auth(one))
+    assert shown.status_code == 200, shown.text
+    empty = shown.json()
+    assert empty["user_id"] is None
+    assert empty["state_key"] is None
+    seen = {"replaces": empty["user_id"], "state_key": empty["state_key"]}
     results = await asyncio.gather(
-        _put(async_client, one, first), _put(async_client, two, second)
+        async_client.put(
+            url, headers=auth(one), json={**seen, "user_id": str(first.id)}
+        ),
+        async_client.put(
+            url, headers=auth(two), json={**seen, "user_id": str(second.id)}
+        ),
     )
     assert sorted(r.status_code for r in results) == [200, 409]
     [saved] = [r.json() for r in results if r.status_code == 200]
     named = await async_client.get(f"{API}/budget-deputy", headers=auth(one))
     assert named.json()["user_id"] == saved["user_id"]
+
+
+@pytest.mark.parametrize("eligibility", ["employment", "read_grant"])
+async def test_an_appointment_checks_eligibility_after_waiting_for_the_deputy_lock(
+    db_async: AsyncSession, async_client: httpx.AsyncClient, eligibility: str
+) -> None:
+    current = await person(db_async, "dept_a", READ)
+    candidate = await person(db_async, "dept_a", READ)
+    admin = await person(db_async, "dept_hq", DEPUTY_ADMIN, scope=ALL)
+    saved = await _put(async_client, admin, current)
+    assert saved.status_code == 200, saved.text
+    url = f"{API}/budget-deputy"
+    body = {
+        "user_id": str(candidate.id),
+        "replaces": saved.json()["user_id"],
+        "state_key": saved.json()["state_key"],
+    }
+
+    await db_async.commit()
+    async with asyncio.TaskGroup() as tasks, db_async.begin():
+        await db_async.execute(
+            select(BudgetDeputy)
+            .where(BudgetDeputy.organisation_id == "gaa")
+            .with_for_update()
+        )
+        appointment = tasks.create_task(
+            async_client.put(url, headers=auth(admin), json=body)
+        )
+        await wait_until_blocked()
+        if eligibility == "employment":
+            await db_async.execute(
+                update(EmploymentRecord)
+                .where(EmploymentRecord.user_id == candidate.id)
+                .values(status=EmploymentStatus.TERMINATED)
+            )
+        else:
+            await db_async.execute(
+                delete(UserRoleAssignment).where(
+                    UserRoleAssignment.user_id == candidate.id
+                )
+            )
+
+    refused = appointment.result()
+    assert refused.status_code == 422, refused.text
+    latest = await async_client.get(url, headers=auth(admin))
+    assert latest.json() == saved.json()
+    assert await told(db_async, candidate, n.BUDGET_DEPUTY_NAMED) == []
 
 
 async def test_a_request_with_no_deputy_who_can_sign_tells_the_people_who_name_one(
@@ -430,6 +489,21 @@ async def test_a_request_with_no_deputy_who_can_sign_tells_the_people_who_name_o
         "stores-budget-deputy-admin",
         scope=ALL,
     )
+    scoped = await with_role(
+        db_async,
+        await person(db_async, "dept_hq"),
+        "stores-budget-deputy-admin",
+        department="dept_hq",
+    )
+    db_async.add(
+        NotificationSetting(
+            organisation_id="gaa",
+            event_key=n.BUDGET_NEEDS_DEPUTY,
+            recipient_roles=["stores-budget-deputy-admin"],
+            body_template="{{ reference }} waits. {{ requester_name }} {{ department }}",
+        )
+    )
+    await db_async.commit()
     boss = await _boss(db_async)
     created = await asked(
         async_client, boss, submit=True, requested_amount_minor=777_66
@@ -443,8 +517,11 @@ async def test_a_request_with_no_deputy_who_can_sign_tells_the_people_who_name_o
     await _through_first_two(async_client, db_async, created["id"])
 
     notices = await told(db_async, keeper, n.BUDGET_NEEDS_DEPUTY)
-    assert (notices[0].link_path or "").endswith("/budget/deputy")
+    assert await told(db_async, scoped, n.BUDGET_NEEDS_DEPUTY) == []
     assert len(notices) == 1
+    assert (notices[0].link_path or "").endswith("/budget/deputy")
+    assert notices[0].body == f"{created['reference']} waits."
+    assert events.get(n.BUDGET_NEEDS_DEPUTY).variables == ("reference",)
     text = f"{notices[0].title} {notices[0].body}"
     assert "BUD-" in text
     for secret in ("77766", "777", "Folding", boss.full_name):

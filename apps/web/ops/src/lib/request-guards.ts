@@ -44,6 +44,8 @@ const HANDOVER_POST =
   /^handovers\/([A-Za-z0-9_-]{1,100})\/(?:acknowledge|take-back)$/u;
 const NEW_HANDOVER_POST = /^log\/[A-Za-z0-9_-]{1,100}\/handovers$/u;
 const LOG_AIRPORT_POST = /^log\/[A-Za-z0-9_-]{1,100}\/airport$/u;
+const LOG_FOLLOWING_POST =
+  /^log\/([A-Za-z0-9_-]{1,100})\/(?:summary|categories\/[A-Za-z0-9_-]{1,100}\/follow)$/u;
 
 const SAFETY_POST =
   /^safety\/([a-z-]{1,40}\/[A-Za-z0-9_-]{1,100})\/[a-z-]{1,40}$/u;
@@ -54,6 +56,7 @@ function formPage(pathname: string): string {
   if (ticket) return ticket;
   const [, org, route] = ORG_POST.exec(pathname) ?? [];
   if (!(org && route) || org.length > 100) return "/";
+  if (route === "log") return `/${org}/log`;
   if (route === "incident" || route === "log-entry") return `/${org}`;
   const incident = INCIDENT_POST.exec(route);
   if (incident) return `/${org}/incidents/${incident[1]}`;
@@ -66,6 +69,8 @@ function formPage(pathname: string): string {
   if (issue) return `/${org}/safety/${issue[1]}`;
   if (NEW_HANDOVER_POST.test(route)) return `/${org}/log/handovers`;
   if (LOG_AIRPORT_POST.test(route)) return `/${org}/log/airports`;
+  const following = LOG_FOLLOWING_POST.exec(route);
+  if (following) return `/${org}/log/following?log=${following[1]}`;
   return (
     reportFormPage(org, route) ??
     inspectionFormPage(org, route) ??
@@ -82,12 +87,13 @@ function formPage(pathname: string): string {
 
 export function signInAfterPost(request: Request) {
   const { pathname, searchParams } = new URL(request.url);
-  const page = formPage(pathname);
+  const back = formPage(pathname);
+  const page = back.split("?", 1)[0] ?? "/";
   const query = page.endsWith("/security/reports/new")
     ? airportQuery(searchParams.get("airport"))
     : "";
   const url = new URL("/signin", getRequestOrigin(request.headers));
-  url.searchParams.set("returnTo", page + query);
+  url.searchParams.set("returnTo", back + query);
   const response = NextResponse.redirect(url, {
     headers: { "Cache-Control": "no-store" },
     status: 303,

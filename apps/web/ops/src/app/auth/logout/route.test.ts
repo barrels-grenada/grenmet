@@ -68,7 +68,8 @@ describe("POST /auth/logout", () => {
   it("clears a refused form's kept text for the next person", async () => {
     const response = await POST(
       post({
-        cookie: "ops_draft_at=%2Fgaa%2Flog%2Fhandovers",
+        cookie:
+          "ops_draft_at=%2Fgaa%2Flog%2Fhandovers; ops_log_draft_at=%2Fgaa%2Flog",
         origin: "https://ops.barrels.gd",
       })
     );
@@ -79,6 +80,14 @@ describe("POST /auth/logout", () => {
         value: "",
       });
     }
+    for (const name of ["ops_log_draft0", "ops_log_draft1", "ops_log_draft2"]) {
+      expect(response.cookies.get(name)).toMatchObject({
+        maxAge: 0,
+        path: "/gaa/log",
+        value: "",
+      });
+    }
+    expect(response.cookies.get("ops_log_draft_at")?.maxAge).toBe(0);
   });
 
   it.each([

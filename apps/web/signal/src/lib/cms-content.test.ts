@@ -105,6 +105,28 @@ describe("Signal content from the CMS", () => {
     ]);
   });
 
+  it("keeps a picture's caption, source and licence, and only web links", async () => {
+    const picture = {
+      url: "/api/media/file/swim.webp",
+      alt: "Swimmers",
+      credit: "A. Photographer",
+      caption: "File photo. Not the event.",
+      sourceUrl: "javascript:alert(1)",
+      licence: { label: "CC BY 4.0", url: "https://example.test/licence" },
+    };
+    const content = await write(cms([story({ picture })]));
+    expect(content.stories).toMatchObject([
+      {
+        picture: {
+          caption: "File photo. Not the event.",
+          license: { label: "CC BY 4.0" },
+        },
+      },
+    ]);
+    const [first] = content.stories as { picture: { source?: string } }[];
+    expect(first?.picture.source).toBeUndefined();
+  });
+
   it("says a story has no picture, so that no file photo stands in", async () => {
     const content = await write(cms([story({ picture: null })]));
     expect(content.stories).toMatchObject([{ picture: null }]);

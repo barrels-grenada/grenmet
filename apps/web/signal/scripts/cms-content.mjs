@@ -15,6 +15,10 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/u;
 const NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 const WEB_ADDRESS = /^https?:\/\//u;
 
+/** Only web addresses become links. */
+const webAddress = (value) =>
+  WEB_ADDRESS.test(value ?? "") ? String(value) : undefined;
+
 const fail = (message) => {
   throw new Error(`Signal content from the CMS: ${message}`);
 };
@@ -70,7 +74,15 @@ async function savePicture(fetchImpl, base, directory, picture) {
   return {
     src: `/cms/${name}`,
     alt: String(picture.alt ?? ""),
+    caption: picture.caption ? String(picture.caption) : null,
     credit: picture.credit ? String(picture.credit) : null,
+    source: webAddress(picture.sourceUrl),
+    license: webAddress(picture.licence?.url)
+      ? {
+          label: String(picture.licence.label),
+          url: picture.licence.url,
+        }
+      : undefined,
   };
 }
 

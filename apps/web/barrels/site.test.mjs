@@ -3141,6 +3141,7 @@ const forecastPage = async ({ back, late, retry, steps, ...first }) => {
   let answers = first;
   const waiting = [];
   const feedReads = [];
+  const warningReadTimes = [];
   const listeners = {};
   const timers = new Map();
   let visible = true;
@@ -3270,8 +3271,10 @@ const forecastPage = async ({ back, late, retry, steps, ...first }) => {
         ? "alerts"
         : "forecast";
       feedReads.push(feed);
-      if (feed === "alerts") reads += 1;
-      else forecastReads += 1;
+      if (feed === "alerts") {
+        reads += 1;
+        warningReadTimes.push(elapsed);
+      } else forecastReads += 1;
       const answer = (body) =>
         body
           ? Promise.resolve({
@@ -3380,6 +3383,7 @@ const forecastPage = async ({ back, late, retry, steps, ...first }) => {
       note: cardParts["[data-forecast-alerts-note]"].textContent,
       announcement: page["[data-forecast-alerts-announcement]"].textContent,
       reads,
+      warningReadTimes: [...warningReadTimes],
       feedReads: [...feedReads],
       retryHidden: page["[data-forecast-retry]"].hidden,
       retryBusy: page["[data-forecast-retry]"]["aria-disabled"] === "true",
@@ -3391,6 +3395,7 @@ const forecastPage = async ({ back, late, retry, steps, ...first }) => {
       renderedList: cardParts["[data-forecast-alerts]"].children
         .map(visibleText)
         .join(" "),
+      listText: list.textContent,
       listWrites: cardParts["[data-forecast-alerts]"].writes,
       line: tileParts["[data-forecast-line]"].textContent,
       status: tileParts["[data-forecast-alerts-status]"].textContent,
@@ -3684,7 +3689,11 @@ test("a first failed check retries after 30 seconds, then waits five minutes", a
 
 test("the stale mark hides All Clear guidance while waiting and after failure", async () => {
   const clear = liveAlert("All Clear for South", "Severe");
-  clear.info[0].response_types = ["AllClear"];
+  Object.assign(clear.info[0], {
+    response_types: ["AllClear"],
+    areas: [{ area_desc: "South" }],
+    expires: "2027-01-01T18:00:00Z",
+  });
   const first = warningAnswer(clear);
   const {
     snapshots: [fresh, pending, failed, recovered],
@@ -3699,11 +3708,36 @@ test("the stale mark hides All Clear guidance while waiting and after failure", 
     ],
   });
   assert.ok(fresh.renderedList.includes("The danger has passed"));
+  assert.ok(fresh.announcement.includes("The danger has passed"));
   for (const page of [pending, failed]) {
     assert.ok(page.renderedList.includes("All Clear for South"));
     assert.ok(!page.renderedList.includes("The danger has passed"));
+    assert.ok(!page.announcement.includes("The danger has passed"));
   }
   assert.ok(recovered.renderedList.includes("The danger has passed"));
+});
+
+test("a partial answer keeps an earlier All Clear without its guidance", async () => {
+  const clear = liveAlert("All Clear for South", "Severe");
+  Object.assign(clear.info[0], {
+    response_types: ["AllClear"],
+    areas: [{ area_desc: "South" }],
+    expires: "2027-01-01T18:00:00Z",
+  });
+  const first = warningAnswer(clear);
+  const partial = warningAnswer(liveAlert("Surf", "Moderate"));
+  partial.alerts.count += 1;
+  const {
+    snapshots: [fresh, incomplete],
+  } = await forecastPage({
+    ...first,
+    steps: [{}, { event: "tick", answers: partial }],
+  });
+  assert.ok(fresh.listText.includes("The danger has passed"));
+  assert.deepEqual(incomplete.headlines, ["Surf", "All Clear for South"]);
+  assert.ok(incomplete.listText.includes("Areas: South"));
+  assert.ok(!incomplete.listText.includes("The danger has passed"));
+  assert.ok(!incomplete.announcement.includes("The danger has passed"));
 });
 
 test("partial and failed rereads keep prior alerts and the last good check time", async () => {
@@ -3923,7 +3957,7 @@ test("automatic warning checks leave the retry unbusy and preserve its focus", a
   assert.ok(blurred.retryHidden);
 });
 
-test("a retry of the forecast alone announces recovery without rereading alerts", async () => {
+test("when only the forecast failed, retry reads both feeds and announces both results", async () => {
   const first = warningAnswer(liveAlert("Surf", "Moderate"));
   const {
     snapshots: [recovered, unchanged],
@@ -3932,10 +3966,116 @@ test("a retry of the forecast alone announces recovery without rereading alerts"
     forecast: null,
     steps: [{ event: "click", answers: first }, { event: "tick" }],
   });
-  assert.deepEqual(recovered.feedReads, ["forecast", "alerts", "forecast"]);
-  assert.equal(recovered.announcement, "Forecast updated.");
+  assert.deepEqual(recovered.feedReads, [
+    "forecast",
+    "alerts",
+    "forecast",
+    "alerts",
+  ]);
+  assert.ok(
+    recovered.announcement.startsWith(
+      "Forecast updated. Weather warnings in force. "
+    )
+  );
+  assert.ok(recovered.announcement.includes("Surf"));
   assert.deepEqual(recovered.headlines, ["Surf"]);
   assert.equal(unchanged.announcementWrites, recovered.announcementWrites);
+});
+
+for (const presses of [1, 3]) {
+  test(`forecast failures cannot postpone warnings with ${presses} near-due presses`, async () => {
+    const quiet = { ...warningAnswer(), forecast: null };
+    const warning = {
+      ...warningAnswer(liveAlert("Storm since the last check", "Extreme")),
+      forecast: null,
+    };
+    const probes = Array.from({ length: 9 }, () => ({
+      event: "tick",
+      elapsed: 30_000,
+    }));
+    const nearDue = { event: "click", elapsed: 29_999 };
+    const steps = [
+      { event: "tick", elapsed: 30_000 },
+      ...probes,
+      { ...nearDue, answers: { ...warning, alerts: "slow" } },
+      { event: "click" },
+      { event: "release", answers: warning },
+    ];
+    for (let press = 1; press < presses; press += 1)
+      steps.push(...probes, nearDue);
+    steps.push(...probes, { event: "tick", elapsed: 30_000 });
+    const page = await forecastPage({ ...quiet, late: warning, steps });
+    const [before, pending, duplicate, appeared] = page.snapshots.slice(
+      probes.length
+    );
+    assert.match(before.status, NO_WARNINGS);
+    assert.equal(pending.status, "See the Alert hub for current warnings.");
+    assert.doesNotMatch(pending.announcement, NO_WARNINGS);
+    assert.deepEqual(duplicate.feedReads, pending.feedReads);
+    assert.deepEqual(appeared.headlines, ["Storm since the last check"]);
+    assert.match(appeared.announcement, NO_FORECAST);
+    assert.ok(appeared.announcement.includes("Storm since the last check"));
+    const expected = [
+      0,
+      30_000,
+      ...Array.from({ length: presses }, (_, i) => 30_000 + (i + 1) * 299_999),
+    ];
+    assert.deepEqual(page.warningReadTimes, [
+      ...expected,
+      expected.at(-1) + 300_000,
+    ]);
+    const gaps = page.warningReadTimes
+      .slice(1)
+      .map((time, index) => time - page.warningReadTimes[index]);
+    assert.ok(Math.max(...gaps) <= 305_000);
+  });
+}
+
+test("a check queued during a press still announces the forecast and fresh warnings", async () => {
+  const first = warningAnswer();
+  const fresh = warningAnswer(liveAlert("New storm", "Extreme"));
+  const {
+    snapshots: [pending, queued, answered],
+  } = await forecastPage({
+    ...first,
+    forecast: null,
+    late: first,
+    steps: [
+      { event: "click", answers: { ...first, alerts: "slow" } },
+      { event: "focus", elapsed: 100, wall: 700_000 },
+      { event: "release", answers: fresh },
+    ],
+  });
+  assert.deepEqual(queued.feedReads, pending.feedReads);
+  assert.equal(answered.forecastReads, 2);
+  assert.deepEqual(answered.headlines, ["New storm"]);
+  assert.ok(answered.announcement.startsWith("Forecast updated."));
+  assert.ok(answered.announcement.includes("New storm"));
+  assert.equal(answered.announcementWrites, queued.announcementWrites + 1);
+});
+
+test("warnings get a quick retry even after a persistent forecast failure used its own", async () => {
+  const quiet = { ...warningAnswer(), forecast: null };
+  const bothFail = { ...quiet, alerts: null };
+  const { snapshots } = await forecastPage({
+    ...quiet,
+    steps: [
+      { event: "tick", elapsed: 30_000 },
+      { event: "tick", answers: bothFail },
+      { event: "tick", elapsed: 29_999 },
+      { event: "tick", elapsed: 1 },
+      { event: "tick", elapsed: 30_000 },
+      { event: "tick", elapsed: 270_000, answers: quiet },
+      { event: "tick", answers: bothFail },
+      { event: "tick", elapsed: 30_000, answers: quiet },
+    ],
+  });
+  assert.deepEqual(
+    snapshots.map(({ reads }) => reads),
+    [2, 3, 3, 4, 4, 5, 6, 7]
+  );
+  assert.match(snapshots.at(-1).status, NO_WARNINGS);
+  assert.ok(snapshots.at(-1).unavailable);
 });
 
 test("a next moment gets one extra check even when the feed and site time repeat", async () => {

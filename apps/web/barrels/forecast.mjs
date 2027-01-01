@@ -7,6 +7,7 @@ import {
   ALERTS_UNKNOWN_TEXT,
   alertsRoute,
   CHECK_ALERT_HUB,
+  DANGER_PASSED_TEXT,
   forecastRoute,
   formatSiteTime,
   NO_ALERTS_TEXT,
@@ -148,17 +149,22 @@ function mergeAlerts(previous, result) {
   if (!result) return previous;
   if (!result.incomplete) return result.alerts;
   // Keep previously seen alerts that the partial answer could not confirm.
-  const missing = previous.filter(
-    (old) =>
-      !(
-        result.ended.includes(old.identifier) ||
-        result.alerts.some((fresh) =>
-          old.identifier
-            ? old.identifier === fresh.identifier
-            : old.parts[0].headline === fresh.parts[0].headline
+  const missing = previous
+    .filter(
+      (old) =>
+        !(
+          result.ended.includes(old.identifier) ||
+          result.alerts.some((fresh) =>
+            old.identifier
+              ? old.identifier === fresh.identifier
+              : old.parts[0].headline === fresh.parts[0].headline
+          )
         )
-      )
-  );
+    )
+    .map((old) => ({
+      ...old,
+      parts: old.parts.map((part) => ({ ...part, guidance: "" })),
+    }));
   return [...result.alerts, ...missing].sort((a, b) => a.rank - b.rank);
 }
 
@@ -273,22 +279,44 @@ const announcement = document.querySelector(
 );
 let forecastFailed = false;
 let alertsFailed = false;
-let quickRetryUsed = false;
+let forecastQuickRetryUsed = false;
+let alertsQuickRetryUsed = false;
 
 const hasFailure = () => forecastFailed || alertsFailed;
 
-async function load(canRender, retrying) {
+async function readWarnings(tile, card, canRender, retrying) {
+  const status = tile.querySelector("[data-forecast-alerts-status]");
+  const body = await getJson(alertsRoute(API_ORIGIN));
+  if (!canRender()) return "";
+  const now = Array.isArray(body?.data) ? await readSiteTime() : Number.NaN;
+  if (!canRender()) return "";
+  const result = parseAlerts(body, now);
+  const siteTime = result?.clockUnknown ? Number.NaN : now;
+  alertsFailed = !result || result.incomplete;
+  recordMoments(result, siteTime);
+  let message;
+  try {
+    message = renderAlerts(tile, card, status, result, siteTime);
+  } catch {
+    alertsFailed = true;
+    message = renderAlerts(tile, card, status, null, Number.NaN);
+  }
+  if (!retrying && message !== alertAnnouncement) {
+    setText(announcement, message);
+    alertAnnouncement = message;
+  }
+  return message;
+}
+
+async function load(canRender, retrying, announceForecast) {
   const tile = document.querySelector("[data-forecast]");
   const card = document.querySelector("[data-forecast-alerts-card]");
   if (!(tile && card)) return;
-  const status = tile.querySelector("[data-forecast-alerts-status]");
   const readForecast = retrying
     ? forecastFailed
     : performance.now() - goodForecastAt >= 30 * 60_000;
-  const readAlerts = !retrying || alertsFailed;
-  let alertsMessage = "";
   // A warning never waits for the forecast.
-  await Promise.all([
+  const [, alertsMessage] = await Promise.all([
     readForecast &&
       getJson(forecastRoute(API_ORIGIN)).then((body) => {
         if (!canRender()) return;
@@ -299,35 +327,16 @@ async function load(canRender, retrying) {
           : Number.NEGATIVE_INFINITY;
         renderForecast(tile, forecast);
       }),
-    readAlerts &&
-      getJson(alertsRoute(API_ORIGIN)).then(async (body) => {
-        if (!canRender()) return;
-        const now = Array.isArray(body?.data)
-          ? await readSiteTime()
-          : Number.NaN;
-        if (!canRender()) return;
-        const result = parseAlerts(body, now);
-        const siteTime = result?.clockUnknown ? Number.NaN : now;
-        alertsFailed = !result || result.incomplete;
-        recordMoments(result, siteTime);
-        try {
-          alertsMessage = renderAlerts(tile, card, status, result, siteTime);
-        } catch {
-          alertsFailed = true;
-          alertsMessage = renderAlerts(tile, card, status, null, Number.NaN);
-        }
-        if (!retrying && alertsMessage !== alertAnnouncement) {
-          setText(announcement, alertsMessage);
-          alertAnnouncement = alertsMessage;
-        }
-      }),
+    readWarnings(tile, card, canRender, retrying),
   ]);
   if (!canRender()) return;
-  if (!hasFailure()) quickRetryUsed = false;
-  else if (!quickRetryUsed) {
-    quickRetryUsed = true;
+  if (
+    (forecastFailed && !forecastQuickRetryUsed) ||
+    (alertsFailed && !alertsQuickRetryUsed)
+  )
     normalDue = Math.min(normalDue, performance.now() + WAKE_PROBE_MS);
-  }
+  forecastQuickRetryUsed = forecastFailed;
+  alertsQuickRetryUsed = alertsFailed;
   if (retry) {
     if (retrying && !hasFailure() && document.activeElement === retry)
       tile.focus();
@@ -340,9 +349,11 @@ async function load(canRender, retrying) {
       : "Forecast updated.";
     // An explicit press gets a response even when the result has not changed.
     announcement.replaceChildren(
-      [readForecast && forecastResult, alertsMessage].filter(Boolean).join(" ")
+      [announceForecast && forecastResult, alertsMessage]
+        .filter(Boolean)
+        .join(" ")
     );
-    if (readAlerts) alertAnnouncement = alertsMessage;
+    alertAnnouncement = alertsMessage;
   }
 }
 
@@ -392,7 +403,8 @@ function showPending() {
   if (status) setText(status, CHECK_ALERT_HUB);
   // Keep the last semantic result for deduplication. The visible tile carries
   // a renewed calm result without a live announcement on every check.
-  if (announcement?.textContent.includes(NO_ALERTS_TEXT))
+  const spoken = announcement?.textContent ?? "";
+  if (spoken.includes(NO_ALERTS_TEXT) || spoken.includes(DANGER_PASSED_TEXT))
     announcement.replaceChildren();
   if (shownAlerts.length === 0) return;
   const card = document.querySelector("[data-forecast-alerts-card]");
@@ -408,21 +420,28 @@ function showPending() {
   }
 }
 
-async function check(retrying = false) {
+async function check(
+  retrying = false,
+  announceForecast = retrying && forecastFailed
+) {
   queued = false;
   reading = true;
   if (retrying) retry.setAttribute("aria-disabled", "true");
   try {
     // Finish an in-flight request without publishing its answer after another
     // check becomes due. One queued check is enough, even on a double resume.
-    await load(() => {
-      pulse();
-      return canCheck() && !queued;
-    }, retrying);
+    await load(
+      () => {
+        pulse();
+        return canCheck() && !queued;
+      },
+      retrying,
+      announceForecast
+    );
   } finally {
     if (retrying) retry.removeAttribute("aria-disabled");
     reading = false;
-    if (queued && canCheck()) void check();
+    if (queued && canCheck()) void check(retrying, announceForecast);
     schedule();
   }
 }
@@ -430,7 +449,7 @@ async function check(retrying = false) {
 function requestCheck(now, retrying = false) {
   normalDue = now + CHECK_EVERY_MS;
   calmUntil = Number.POSITIVE_INFINITY;
-  if (!retrying || alertsFailed) showPending();
+  showPending();
   queued = true;
   if (!reading) void check(retrying);
 }

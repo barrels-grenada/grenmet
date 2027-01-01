@@ -5,7 +5,6 @@
 @import "@barrelsgd/pwa-kit/styles/plain";
 
 @theme {
-  --color-pwa-accent: #1d4ed8;
   --font-sans: system-ui, sans-serif;
 }
 

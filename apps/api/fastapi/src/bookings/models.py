@@ -246,7 +246,7 @@ class BookingProfile(Base):
     )
     contact_email: Mapped[str | None] = mapped_column(String(254))
     #: The business's accent in its emails: ``#rrggbb``, lower case. Mail falls back to
-    #: the Barrels navy when it fails 4.5:1 against white (``src/email_colour.py``).
+    #: the Barrels blue when it fails 4.5:1 against white (``src/email_colour.py``).
     brand_color: Mapped[str | None] = mapped_column(String(7))
     #: A completed ``booking-logo`` upload (``src/storage``); no cross-database FK.
     logo_file_id: Mapped[uuid.UUID | None] = mapped_column(index=True, default=None)

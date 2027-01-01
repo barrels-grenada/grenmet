@@ -11,7 +11,7 @@ const ACCENT_CASES: [string | null | undefined, string][] = [
   ["#0B63EE", "#0b63ee"],
   ["#2563eb", "#2563eb"],
   ["#0b132b", "#0b132b"],
-  // 4.54:1 against white: passes. 4.48:1: fails, so navy.
+  // 4.54:1 against white: passes. 4.48:1: falls back to Barrels blue.
   ["#767676", "#767676"],
   ["#777777", emailPalette.accentDefault],
   ["#ff0000", emailPalette.accentDefault],

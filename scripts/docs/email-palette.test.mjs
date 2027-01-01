@@ -24,9 +24,11 @@ const issueReference =
   /\((?:ADR-\d{4}(?: decision \d+)?, )?#\d{3,5}\)|\b(?:issue|PR|Fixes|Closes)[ \t]+#\d{3,5}(?![\w-])/giu;
 const pythonComment = /^\s*#.*$/gmu;
 const templateComment = /<!--[\s\S]*?-->/gu;
-const pythonAccent = /^NAVY(?::\s*\w+)?\s*=\s*"([^"]+)"/mu;
+const pythonAccent = /^DEFAULT_ACCENT(?::\s*\w+)?\s*=\s*"([^"]+)"/mu;
+const pythonClientAccent = /^CLIENT_ACCENT\s*=\s*"([^"]+)"/mu;
 const testFile = /\.(?:test|spec)\.[^.]+$/u;
 const lightRoot = /:root\s*\{([^}]+)\}/u;
+const actionValue = /--barrels-color-action:\s*([^;]+);/u;
 const onActionValue = /--barrels-color-on-action:\s*([^;]+);/u;
 const styleShorthand =
   /^(?:[-.\d]+(?:px|em|rem)?\s|inset\s|(?:linear|radial|conic)-gradient\()/iu;
@@ -177,13 +179,16 @@ test("fallbacks and inline Python styles use palette values or reviewed exceptio
     read(`${api}/src/email_colour.py`).match(pythonAccent)?.[1],
     emailPalette.accentDefault
   );
+  assert.equal(
+    read(`${api}/src/email_colour.py`).match(pythonClientAccent)?.[1],
+    emailPalette.clientAccent
+  );
 });
 
 test("roles that share a value in the fallbacks change together", () => {
   // The fallbacks hold values, not roles. When two of these roles part, go through
   // every fallback by hand, give each use its own value, then take the pair out here.
   for (const [first, second] of [
-    ["ink", "accentDefault"],
     ["card", "onAction"],
     ["detailDivider", "mutedChipBackground"],
   ]) {
@@ -241,18 +246,9 @@ test("HTML and MJML comments ignore references and still expose colours", () => 
 function checkDesignColours(doc) {
   const section = doc.split("## Colour\n")[1]?.split("\n## ")[0];
   assert.ok(section);
-  const { page, card, ink, body, muted, accentDefault, onAction } =
-    emailPalette;
+  const { page, card, ink, body, muted, onAction } = emailPalette;
   const named = new Set(section.match(hex));
-  for (const colour of [
-    page,
-    card,
-    ink,
-    body,
-    muted,
-    accentDefault,
-    onAction,
-  ]) {
+  for (const colour of [page, card, ink, body, muted, onAction]) {
     assert.ok(
       named.has(colour),
       `docs/email-design.md does not name ${colour}`
@@ -284,9 +280,12 @@ test("email design rejects a retired colour even when all current values are pre
   );
 });
 
-test("email action text matches the Barrels light action text", () => {
+test("email actions match the Barrels light action tokens", () => {
   const css = read("packages/ui/src/styles/barrels.css");
   const light = css.match(lightRoot)?.[1];
   const onAction = light?.match(onActionValue)?.[1];
+  const action = light?.match(actionValue)?.[1];
   assert.equal(emailPalette.onAction, onAction);
+  assert.equal(emailPalette.accentDefault, action);
+  assert.equal(emailPalette.letterAction, action);
 });

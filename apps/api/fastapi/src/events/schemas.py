@@ -131,7 +131,7 @@ class OrganiserPublic(BaseModel):
     organisation_id: str | None = None
     #: Stored logo; render through the public storage redirect.
     logo_file_id: uuid.UUID | None = None
-    #: Accent colour for the organiser's mail (`#rrggbb`), null for the Barrels navy.
+    #: Accent colour for the organiser's mail (`#rrggbb`), null for the Barrels blue.
     brand_color: str | None = None
     #: The organiser's own site, an https address.
     website_url: str | None = None
@@ -487,7 +487,7 @@ class OrganiserProfileUpdate(BaseModel):
     bio: (
         Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None
     ) = None
-    #: `#rrggbb`. Unlike name and bio, null (or blank) clears it: the navy is the default.
+    #: `#rrggbb`. Unlike name and bio, null (or blank) clears it: Barrels blue is the default.
     brand_color: str | None = Field(default=None, max_length=7)
     # Public links (#1623). Like brand_color, null or blank clears each one.
     website_url: str | None = Field(

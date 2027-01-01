@@ -50,6 +50,7 @@ def written(content: AlertContent) -> tuple[str, dict[str, Any]]:
         "certainty": content.certainty,
         "areas": content.areas,
         "effective": content.effective,
+        "expectedFrom": content.expected_from,
         "expires": content.expires,
         "otherParts": content.other_parts,
         "instruction": content.instruction,

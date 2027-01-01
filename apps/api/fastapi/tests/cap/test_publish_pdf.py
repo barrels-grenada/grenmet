@@ -1,6 +1,7 @@
 """What the PDF job reads of a warning, and that it always writes a PDF."""
 
 import uuid
+from datetime import UTC, timedelta
 
 import httpx
 import pytest
@@ -22,6 +23,7 @@ from src.cap.models import (
 from src.cap.publish import publishers
 from src.storage.service import storage_service
 from src.warning_sheets import PublishedWarning
+from src.wxproducts.warning_pdf import warning_context
 from tests.cap.test_dispatch import _add_published_alert
 
 
@@ -81,6 +83,27 @@ async def test_the_strongest_part_is_first_with_its_level_and_area(
     assert rain.areas == ("Grenada",)
     assert (rain.colour, rain.likelihood) == ("", "")
     assert warning.sent.tzinfo is not None
+
+
+async def test_the_sheet_prints_the_warning_period_and_expected_hazard_time(
+    db_async: AsyncSession, printed: list[PublishedWarning]
+) -> None:
+    alert = await _add_published_alert(db_async)
+    info = await db_async.scalar(select(CapInfo).where(CapInfo.alert_id == alert.id))
+    assert info is not None
+    sent = alert.sent
+    onset = sent + timedelta(hours=4)
+    info.onset = onset
+    await db_async.commit()
+
+    await publish(db_async, alert)
+
+    (warning,) = printed
+    (part,) = warning.parts
+    assert part.starts == sent.replace(tzinfo=UTC)
+    assert part.expected_from == onset.replace(tzinfo=UTC)
+    (part_context,) = warning_context(warning)["parts"]
+    assert "Expected from" in dict(part_context["facts"])
 
 
 async def test_a_cancel_without_a_text_names_what_ended_and_gives_no_advice(

@@ -36,7 +36,7 @@ from src.cap.images import (
     render_area_map,
     render_social_image,
 )
-from src.cap.leading import is_all_clear, strongest_first
+from src.cap.leading import expected_from, is_all_clear, strongest_first
 from src.cap.levels import matrix_place, read_level
 from src.cap.mapping import _as_name_values
 from src.cap.models import (
@@ -427,7 +427,9 @@ async def _alert_areas(*, session: AsyncSession, alert_id: uuid.UUID) -> list[Ca
     return list(result.scalars().all())
 
 
-def map_blocks(infos: list[CapInfo], areas: list[CapArea]) -> list[InfoBlock]:
+def map_blocks(
+    infos: list[CapInfo], areas: list[CapArea], *, sent: datetime | None = None
+) -> list[InfoBlock]:
     """Each info block with its own areas, as the published XML carries them.
 
     An area's GeoJSON ``geometry`` is left out: it is not written to the CAP XML.
@@ -448,6 +450,9 @@ def map_blocks(infos: list[CapInfo], areas: list[CapArea]) -> list[InfoBlock]:
             severity=info.severity.value,
             event=info.event,
             starts=info.onset or info.effective,
+            warning_start=(
+                (info.effective or sent) if sent and expected_from(info, sent) else None
+            ),
             expires=info.expires,
             all_clear="AllClear" in (info.response_types or ()),
             areas=tuple(by_info.get(info.id, ())),
@@ -476,6 +481,7 @@ def _pdf_part(
     likelihood, impact = matrix_place(
         parameters, info.certainty.value, info.severity.value
     )
+    start = block.warning_start or block.starts
     return WarningPart(
         event=info.event,
         headline=info.headline,
@@ -490,7 +496,10 @@ def _pdf_part(
         certainty=info.certainty.value,
         language=info.language,
         effective=_aware(info.effective) if info.effective else None,
-        starts=_aware(block.starts) if block.starts else None,
+        starts=_aware(start) if start else None,
+        expected_from=(
+            _aware(block.starts) if block.warning_start and block.starts else None
+        ),
         ends=_aware(block.expires) if block.expires else None,
         areas=tuple(area.area_desc for area in block.areas),
         all_clear=block.all_clear,
@@ -547,7 +556,13 @@ async def publish_pdf(
     origin = sources[0] if imported else alert
     # The strongest part is on the first page.
     infos = strongest_first(infos)
-    blocks = map_blocks(infos, areas)
+    blocks = map_blocks(
+        infos,
+        areas,
+        sent=alert.sent
+        if alert.msg_type in (CapMessageType.ALERT, CapMessageType.UPDATE)
+        else None,
+    )
     label = withdrawal(withdrawn)
     warning = PublishedWarning(
         identifier=alert.identifier,
@@ -716,6 +731,7 @@ async def publish_social_image(
             areas=tuple(names.get(info.id, ())),
             expires=info.expires,
             all_clear="AllClear" in (info.response_types or ()),
+            expected_from=expected_from(info, alert.sent),
         )
         for info in infos
     ]
@@ -744,7 +760,7 @@ async def publish_static_map(
     if alert.msg_type not in _PICTURED:
         return {"skipped": True, "reason": "no picture for this message type"}
     infos, areas, own_label = await _picture_source(session=session, alert=alert)
-    blocks = map_blocks(infos, areas)
+    blocks = map_blocks(infos, areas, sent=alert.sent)
 
     def draw(stands: Standing, now: datetime) -> bytes | None:
         return render_area_map(

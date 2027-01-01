@@ -420,7 +420,7 @@ is live ([launch steps](../deployment.md#launch-steps-owner)); their staging hos
 on Cloudflare Pages and are never sent the staging edge credential.
 
 HR, Operations, Learn, the Airports Authority website, Parking and the Bishop wiki are in
-the catalogue too. The probe runner checks the staging addresses that are open; every
+the catalogue too. The probe runner checks the addresses that are open (Bishop is staging only); every
 address that is not open is `deployment: pending`. When one opens, set its `deployment` to
 `unverified` in the same change. Their Better Stack monitors are declared `deferred` and
 paused in `betterstack.json`, because no slot is free.
@@ -430,7 +430,7 @@ address or an app folder has no service in the catalogue and no exception, when 
 has no operational owner or runbook, or when it reports no errors and gives no reason.
 Runbooks and dated exceptions are in `scripts/integrations/host-coverage.json`.
 
-**Adding a monitor (six are deferred, 27 Dec 2026):** all
+**Adding a monitor (five are deferred, 1 Jan 2027):** all
 ten free-plan slots are in use, and paused monitors count too. First free a
 slot by deleting a monitor in Better Stack and removing it from
 `betterstack.json` (the plan refuses a create that would exceed the limit).

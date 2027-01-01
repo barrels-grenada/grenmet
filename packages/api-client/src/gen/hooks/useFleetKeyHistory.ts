@@ -81,7 +81,7 @@ export function fleetKeyHistoryQueryOptions(
 
 /**
  * `GET /api/v1/fleet/org/keys/{key_id}/history`
- * @description Changes never repeat what a key opens.
+ * @description Key movements and changes. Names and remarks are always empty, and what a key opens is never repeated.
  * @summary Read key history
  */
 export function useFleetKeyHistory<

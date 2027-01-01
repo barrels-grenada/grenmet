@@ -1377,6 +1377,23 @@ async def _audit_record_only(
     await session.commit()
 
 
+async def _audit_stopped_mail(session: AsyncSession, log: ERegisterSend) -> None:
+    """Audit an email that the last check before a try stopped as record only."""
+    await audit_service.record_change(
+        session,
+        entity_type="eregister_send_refused",
+        entity_id=str(log.observation_id),
+        record_type="eregister_send_refused",
+        record_id=str(log.observation_id),
+        action="refused",
+        changes={
+            "station_id": (None, log.station_id),
+            "target": (None, log.target),
+            "reason": (None, RECORD_ONLY_MAIL),
+        },
+    )
+
+
 def _sends_key(station_id: str) -> Any:
     return func.hashtextextended(f"eregister-sends:{station_id}", 0)
 
@@ -1743,6 +1760,7 @@ async def settle_email(session: AsyncSession, log: ERegisterSend) -> bool:
                 log.last_error = REPLACED_MAIL
             elif first.last_error == RECORD_ONLY_MAIL:
                 log.last_error = RECORD_ONLY_MAIL
+                await _audit_stopped_mail(session, log)
             else:
                 log.last_error = mail_recipients.HELD
             log.refused_by_policy = True

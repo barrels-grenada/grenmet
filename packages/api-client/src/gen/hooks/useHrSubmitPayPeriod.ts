@@ -13,10 +13,11 @@ import type { RequestConfig, ResponseErrorConfig } from "../.kubb/client.js";
 import { hrSubmitPayPeriod } from "../clients/hrSubmitPayPeriod.js";
 import type { ApiError } from "../models/ApiError.js";
 import type { PayPeriodDetail } from "../models/PayPeriodDetail.js";
+import type { PayPeriodSubmission } from "../models/PayPeriodSubmission.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type HrSubmitPayPeriodOptions = {
-  body?: never;
+  body?: PayPeriodSubmission;
   path: {
     period_id: string;
   };
@@ -50,10 +51,11 @@ export function hrSubmitPayPeriodMutationOptions<TContext = unknown>(
     TContext
   >({
     mutationKey,
-    mutationFn: async ({ path }) => {
+    mutationFn: async ({ path, body }) => {
       return hrSubmitPayPeriod({
         ...config,
         path,
+        body,
         throwOnError: true,
       }).unwrap();
     },
@@ -62,7 +64,7 @@ export function hrSubmitPayPeriodMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/hr/payroll/periods/{period_id}/submission`
- * @description Recomputes, freezes the lines and starts the PAYROLL_RUN approval. The preparer can never approve it.
+ * @description Recomputes, checks statutory coverage for priced pay and any warning acknowledgement, freezes the lines and starts the PAYROLL_RUN approval.
  * @summary Submit a pay period for approval
  */
 export function useHrSubmitPayPeriod<TContext>(

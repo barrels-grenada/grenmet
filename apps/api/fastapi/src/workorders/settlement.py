@@ -123,6 +123,37 @@ async def is_settled(
     return settled is not None and settled <= version < order.version
 
 
+async def current_assignment(
+    session: AsyncSession,
+    org: str,
+    kind: str,
+    source: str,
+    lock: bool,
+) -> product_hooks.OrderAssignment | None:
+    if lock:
+        from . import service
+
+        await service.lock_source(session, org, kind, source)
+    query = (
+        select(WorkOrder.status, WorkOrder.assigned_to, WorkOrder.number)
+        .where(
+            WorkOrder.organisation_id == org,
+            WorkOrder.source_kind == kind,
+            WorkOrder.source_id == source,
+        )
+        .order_by(
+            WorkOrder.status.not_in(("closed", "cancelled")).desc(),
+            WorkOrder.created_at.desc(),
+            WorkOrder.id.desc(),
+        )
+        .limit(1)
+    )
+    if lock:
+        query = query.with_for_update()
+    row = (await session.execute(query)).one_or_none()
+    return (row.status, row.assigned_to, row.number) if row else None
+
+
 async def completed_since(
     session: AsyncSession,
     org: str,
@@ -262,6 +293,7 @@ async def unnamed_work(
 
 
 def register() -> None:
+    product_hooks.register_order_assignment(current_assignment)
     product_hooks.register_order_completion(completed_since)
     product_hooks.register_unnamed_work(unnamed_work)
     product_hooks.register_order_settlement(is_settled)

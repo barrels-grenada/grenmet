@@ -541,6 +541,13 @@ class StationSendingUpdate(BaseModel):
             "First whole UTC hour eRegister may send. Omitted keeps the stored one."
         ),
     )
+    expected_send_from: AwareDatetime | None = Field(
+        default=None,
+        description=(
+            "The first hour the caller read, null for none. When present and no "
+            "longer the stored one, nothing changes (409). Omitted is not checked."
+        ),
+    )
 
     @field_validator("send_from")
     @classmethod

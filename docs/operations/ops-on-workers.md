@@ -15,7 +15,7 @@ lists what differs.
 
 ## What is in the repository
 
-- `apps/web/ops/body-limit-worker.mjs` (#2351): the Worker entry (`main` in `wrangler.jsonc`). It bounds request bodies on Ops at 65 KiB (posted from Ops itself with a session cookie: 2 MiB for a photo, `photoBodyLimit`, about 3.5 MiB for signing an inspection and about 2.1 MiB for saving a tenancy check, `largeFormBodyLimit`) and hands the rest to `.open-next/worker.js`. Roll back by pointing `main` at `.open-next/worker.js`.
+- `apps/web/ops/body-limit-worker.mjs` (#2351) caps request bodies at 65 KiB before handing them to `.open-next/worker.js`. A same-origin post with a session cookie gets a 2 MiB photo cap or a form-specific cap for inspection sign-off, tenancy checks and checklist templates, security reports, vehicle checks, and pass conditions. `largeFormBodyLimit` gives the Worker and form handler the same cap for each of those forms, with room for JSON and URL-encoded fields at their maximum lengths. Roll back by pointing `main` at `.open-next/worker.js`.
 - `apps/web/ops/wrangler.jsonc`: Workers `ops-web` (production) and
   `ops-web-staging`; R2 incremental-cache buckets; public vars
   (`AUTH_API_URL`, `AUTH_APP_URL`, `AUTH_API_V1_STR`, `BARRELS_RUNTIME=workers`,

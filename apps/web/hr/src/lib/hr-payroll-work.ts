@@ -220,9 +220,9 @@ export function removePayLine(token: string, periodId: string, lineId: string) {
 }
 
 const PERIOD_CHANGES = {
-  approve: (client: ClientInstance, periodId: string) =>
+  approve: (client: ClientInstance, periodId: string, version: string) =>
     hrApprovePayPeriod({
-      body: {},
+      body: { workflow_instance_id: version },
       client,
       path: { period_id: periodId },
       validator: { response: hrApprovePayPeriodStatus200Schema },
@@ -251,8 +251,9 @@ const PERIOD_CHANGES = {
       path: { period_id: periodId },
       validator: { response: hrRefreshPayPeriodTableStateStatus200Schema },
     }).unwrap(),
-  submit: (client: ClientInstance, periodId: string) =>
+  submit: (client: ClientInstance, periodId: string, version: string) =>
     hrSubmitPayPeriod({
+      body: { warning_version: version || null },
       client,
       path: { period_id: periodId },
       validator: { response: hrSubmitPayPeriodStatus200Schema },
@@ -267,12 +268,13 @@ export function isPeriodChange(value: string): value is PeriodChange {
 export function changePayPeriod(
   token: string,
   periodId: string,
-  change: PeriodChange
+  change: PeriodChange,
+  version = ""
 ) {
   return sendHr(
     `hr-payroll-${change}`,
     token,
-    (client) => PERIOD_CHANGES[change](client, periodId),
+    (client) => PERIOD_CHANGES[change](client, periodId, version),
     LONG_MS
   );
 }
@@ -280,11 +282,12 @@ export function changePayPeriod(
 export function returnPayPeriod(
   token: string,
   periodId: string,
-  comments: string
+  comments: string,
+  workflowInstanceId: string
 ) {
   return sendHr("hr-payroll-return", token, (client) =>
     hrReturnPayPeriod({
-      body: { comments },
+      body: { comments, workflow_instance_id: workflowInstanceId },
       client,
       path: { period_id: periodId },
       validator: { response: hrReturnPayPeriodStatus200Schema },

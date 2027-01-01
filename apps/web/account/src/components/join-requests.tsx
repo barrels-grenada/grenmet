@@ -71,14 +71,16 @@ function AskedApp({ request }: { readonly request: JoinRequestPublic }) {
     );
   }
   return (
-    <p className="text-muted-foreground text-sm">
-      {already_member
-        ? `Already a member, and asks for ${app_label}. Give them a department record or a role first, then choose Done. `
-        : `Could not open ${app_label}. Accept only makes them a member; ${app_label} also needs a department record or a role. `}
+    <div className="text-muted-foreground text-sm">
+      <p>
+        {already_member
+          ? `Already a member, and asks for ${app_label}. Give them a department record or a role first, then choose Done.`
+          : `Could not open ${app_label}. Accept only makes them a member; ${app_label} also needs a department record or a role.`}
+      </p>
       <a className={textLinkClass} href={staff_setup_url}>
         Set it up in GMS Admin
       </a>
-    </p>
+    </div>
   );
 }
 

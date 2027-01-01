@@ -108,6 +108,24 @@ async def create_log(
     name = payload.name.strip()
     if not name:
         raise AppValidationError("A log needs a name")
+    # Every create takes the same lock, including an intentional additional log.
+    # The route's commit releases it after the new log is visible.
+    await session.execute(
+        sa.text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
+        {"key": f"opslog:create:{organisation_id}"},
+    )
+    if (
+        payload.only_if_no_open_log
+        and await session.scalar(
+            select(OpsLog.id)
+            .where(
+                OpsLog.organisation_id == organisation_id, OpsLog.archived_at.is_(None)
+            )
+            .limit(1)
+        )
+        is not None
+    ):
+        raise OpsLogConflictError("An operations log is already open")
     if await _name_taken(
         session, organisation_id=organisation_id, name=name, except_id=None
     ):

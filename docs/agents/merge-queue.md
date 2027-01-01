@@ -11,6 +11,21 @@ Read this when `land.mjs` prints `BLOCKED`, `EJECTED`, `QUEUED`, `NOT MERGED` or
 
 The queue tests dev plus the PR, so a PR that is green on its own head can still fail there. `land.mjs` therefore computes the merge result itself with `git merge-tree --write-tree origin/dev <head>` (`scripts/agents/merge-result.mjs`, no checkout) and prints `BLOCKED` with `merge-dev.mjs` as the fix when (a) the merged tree has more than one Alembic head (`findHeadsInTree` in `merge-dev.mjs` reads a git tree, not the working directory), or (b) dev since the merge base and the PR both changed any of `apps/api/fastapi/alembic/versions/**`, `apps/api/fastapi/openapi.json`, `packages/api-client/src/gen/**`, `docs/api/routes.md` or `apps/api/fastapi/tests/endpoint_ledger_allowlist.txt` (the PR's generated copies are stale even when git merges them cleanly). It fails closed: a git error is a refusal. Both `land.mjs` and `pr-queue.mjs` also read the PR timeline (GET only): when the newest queue event is `removed_from_merge_queue` and no commit followed it, they print `EJECTED` with the failed `merge_group` run and its failed jobs instead of plain OPEN/CLEAN, and `land.mjs` is BLOCKED (read the run, fix, push, run it again; the author owns an EJECTED row in `pr-queue.mjs`). One exception: when the queue removed this head for the first time and every job that broke was ended by its time limit or stopped in a step that only fetches or sends files (`SERVICE_STEPS` in `scripts/lib/queue-ejection.mjs`), `land.mjs` prints `RETRY` and `--merge` queues the same reviewed head once more; the queue runs every required check again. An unreadable timeline is never reported as an ejection: `pr-queue.mjs` leaves it out, and `land.mjs` is BLOCKED until it can be read. A commit authored but not pushed before the removal can read as "answered": check the run by hand if a row looks wrong.
 
+For a planned landing order, run `node scripts/agents/stack-check.mjs 123 124`.
+It applies the landing tool's merge-result check to each PR in order and tries
+later entries on top of the successful ones. `LANDS` describes the merge result
+only. CI and reviews still run through the landing tool.
+
+Run `node scripts/agents/migration-order.mjs 123 124` to see which files would
+need a new `down_revision` in that order. It plans each Alembic versions
+directory independently and carries proposed changes forward for later entries.
+Rows that need manual migration review are left out of the rest of the plan.
+
+Both commands accept refs in place of PR numbers, `--base <ref>` (default
+`origin/dev`) and `--no-fetch` with local refs for offline use. They leave
+branches and the checkout in place. Exit 1 means a row needs attention and
+exit 2 means the command could not finish.
+
 ## Finished PRs that nobody lands
 
 `node scripts/agents/land-ready.mjs` says what each open PR into `dev` waits for before it

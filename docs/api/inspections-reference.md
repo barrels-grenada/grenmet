@@ -59,6 +59,9 @@ times already missed stay missed.
 - **Who and what.** `GET /me` is `{user_id, can}` with the keys held here. Beside
   every account id stands its name (`started_by_name`, `raised_by_name`, ...), null
   when the account has none to show. `GET /places` lists places to suggest.
+  When a reader cannot see the words of an answer about a person's work, its
+  `answered_by` is all zeroes, and `answered_by_name` and `severity` are null. This applies to current
+  and replaced answers and to replays of another inspector's answer.
 - **Templates.** A criterion has `kind` `pass_fail`, `number` (`min_value`,
   `max_value`, `unit`), `text` or `choice` (`choices: [{value, fails}]`);
   `required`; `require_photo` and `require_note` (`never`, `on_fail`, `always`);

@@ -18,6 +18,9 @@ class InMemoryStats:
     def set_value(self, key, value):
         self.values[key] = value
 
+    def inc_value(self, key):
+        self.values[key] = self.values.get(key, 0) + 1
+
 
 def test_trackthetropics_reports_every_eligible_live_page_product():
     spider = TrackTheTropicsSpider()
@@ -42,6 +45,21 @@ def test_trackthetropics_reports_every_eligible_live_page_product():
 
     assert len(requests) == 2
     assert stats.values["wxwatch/expected_images"] == 2
+
+
+@pytest.mark.parametrize(("status", "gone"), [(404, 1), (410, 1), (500, 0)])
+def test_trackthetropics_counts_only_removed_pictures_as_gone(status, gone):
+    spider = TrackTheTropicsSpider()
+    stats = InMemoryStats()
+    spider.crawler = SimpleNamespace(stats=stats)
+    item = {"image_urls": ["https://www.nhc.noaa.gov/92L.png"], "raw_metadata": {}}
+    failure = SimpleNamespace(
+        request=SimpleNamespace(meta={"item": item}),
+        value=SimpleNamespace(response=SimpleNamespace(status=status)),
+    )
+
+    assert list(spider.handle_error(failure)) == [item]
+    assert stats.values.get("wxwatch/gone_images", 0) == gone
 
 
 def _listing(spider, directory, *names):

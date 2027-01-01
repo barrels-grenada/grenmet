@@ -2071,6 +2071,13 @@ worker job `run_gms_notification_sweeps`, each item once (`dedupe_key`).
 | `GET/POST /api/v1/notifications/snoozes?organisation_id=`         | `notifications.manage`: list active snoozes / silence an event, or one entity of it (`entity_type` + `entity_id` together), until a future `until` (shortened to 7 days from now); unknown event → 404; urgent event → 409 Conflict with `SnoozeRefusalBody` (`detail`, `code` `urgent_event_not_snoozable`) (settings list marks it `snoozable: false`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `DELETE /api/v1/notifications/snoozes/{id}?organisation_id=`      | `notifications.manage`: end a snooze (204); another organisation's → 404                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
+Notification settings include `fixed_text` on each event. A value of `true` means
+the title and message are fixed. Other settings can still be saved.
+
+Notification dedupe keys include the recipient ID. Keys of up to 300 characters
+are stored as supplied after adding the ID. Longer keys are stored as a SHA-256
+digest of the complete key, for both individual notices and grouped occurrences.
+
 ## HR Contract
 
 All HR routes are under `/api/v1/hr`, require an authenticated session, and are gated
@@ -2889,6 +2896,11 @@ For maps of the same product and valid time, the latest model start time wins. A
 
 `POST /api/v1/wxwatch/runs`, `POST /api/v1/wxwatch/ingest`, and `POST /api/v1/wxwatch/runs/{id}/finish` require a worker bearer secret matching `WXWATCH_INGEST_TOKEN` (minimum 32 characters). Browser sessions do not authorize ingestion. Run creation returns an expiring source lease; overlap returns 409. Ingestion requires an active lease, validates paths/source and metadata, serializes duplicate URL/checksum checks transactionally, and returns `{id, created}`. Run completion records finished/failed. No automatic deletion policy is enabled.
 
+The source `model_monitoring` is a one-off import of pictures from old monitoring
+sheets, not a collector. Its only time basis is `sheet_date` (the date of the sheet,
+never an observation time), which no other source may use. The authenticated
+archive filters by it; the daily gallery metadata leaves those pictures out.
+
 ### WxWatch image viewer evidence
 
 The authenticated WxWatch gallery metadata includes nullable catalogue evidence:
@@ -3541,6 +3553,12 @@ Public `PublicObservation.status` gains `historical`, and a month summary's
   station) turns the WIS2 and email sends queued by `.../accept` off or on. Off, accepting
   only records the hour, and a hand send (`.../publish`, `.../email`) is refused with `409` and
   an audit entry (`eregister_send_refused`).
+- _First hour to send (#3041)._ `GET` and `PUT .../settings` and `PUT .../sending` also return
+  `send_from` (UTC, `null` until set), and the `sending` body takes an optional `send_from`, a whole
+  hour with a time zone (`422` otherwise). Every earlier hour is record only, as with the switch
+  off. **Behaviour change:** `{"enabled": true}` is now `409` while no `send_from` is stored;
+  omitting it keeps the stored one. Changing it while sending stays on is `409`. `GET
+  /wmo-deliveries` counts unsent hours before it as `sending_off`.
 - _Station registry._ `GET /api/v1/eregister/stations` (list; `include_inactive=false`
   hides retired ones), `POST` (add, `201`), `GET /stations/{station_id}` and
   `PATCH /stations/{station_id}` (edit the keys sent; `station_id` is fixed). A
@@ -4659,6 +4677,8 @@ Another organisation's records are 404.
 - Incidents: `GET|POST /incidents` (page and size; filters `status`, `category_id`,
   `exercise`, `q` on title and reference), `GET|PATCH /incidents/{incident_id}`.
   References are `INC-<year>-<nnnn>` per organisation. New incidents are drafts.
+  The optional `airport_or_unspecified` filter matches a four-letter airport code
+  or incidents with no airport recorded.
 - Lifecycle: `POST /incidents/{incident_id}/open` (copies the category's checklist; the
   category is fixed afterwards), `/close` (`.manage`; 409 while a required check is not
   done; closing locks every write with 409), `/reopen` (`.manage`, body `reason`).
@@ -4723,6 +4743,11 @@ close it. Nothing of this product was released before these rules.
   the incident's time from Met Service observations (90 minutes before to 30 after; 404
   when none); with `report` it stores the typed text as `manual`. Incidents return
   `weather` (`station`, `observed_at`, `report`, `source`). Closed incidents refuse (409).
+- Starting the first Operations log with `POST /opslog/org/logs` requires
+  `opslog.settings.manage`. Optional `only_if_no_open_log: true` returns 409
+  when an open log already exists in the organisation. All creates for that
+  organisation share a transaction lock. Omit the field to allow additional
+  logs. Archived logs still reserve their names.
 - Operations log daily summary (#1875): `GET|PUT /opslog/org/logs/{log_id}/summary-subscription`
   (`subscribed`; needs `opslog.entries.read`). Once a day (10:05 UTC) each subscriber who
   is still an active member with the read key is told, by bell and email
@@ -4921,6 +4946,15 @@ Code: `apps/api/fastapi/src/auth/passkeys/` (model, service, router; library `we
 ## Joining a self-service app (#3081)
 
 `POST /auth/apps/{app}/handoff` never answers 409 "Join" for a self-service app: it issues the code and marks it. `handoff_redeem`, after the app proves the `state`, grants the default role (audited `role_auto_grant`); the one exception is `account`, whose role is granted at handoff start. A `/continue` link someone else wrote joins nobody. Opening any self-service app's own sign-in link (for example `/auth/start`) while signed in does join you, with that app's default role only, never more, audited as `role_auto_grant`. Leaving a self-service app lasts only until the next sign-in to it. Explicit `join=true` still grants at once; staff apps still answer 409 "Request access".
+
+## Met Office handover corrections
+
+`POST /api/v1/aviationmet/org/handovers/{handover_id}/corrections` returns the updated
+`HandoverPublic` (201). Send `text` and the lengths of the displayed `corrections`
+and `removals` arrays as `seen_corrections` and `seen_removals`. On 409, read the
+handover again before retrying. The server supplies the author and time.
+`aviationmet.handovers.write` must come from a role grant. A handover with additions
+cannot be replaced by a new version. See [Met Office shift](aviationmet-reference.md#met-office-shift).
 
 ## Aviation met warnings (`/aviationmet/org/warnings`, ADR-0079, #2884)
 

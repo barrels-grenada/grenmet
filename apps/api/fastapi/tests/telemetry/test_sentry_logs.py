@@ -191,3 +191,19 @@ async def test_requests_to_other_services_carry_no_trace_headers():
     assert "sentry-trace" not in request.headers
     assert "baggage" not in request.headers
     assert sentry_sdk.get_global_scope().client is before
+
+
+def test_a_default_limit_line_keeps_its_route_template_and_bucket_kind():
+    log = _log(
+        "x",
+        bucket_kind="connecting",
+        route_template="/cases/org/{case_id}",
+    )
+    attributes = scrub_sentry_log(log, {})["attributes"]
+    assert attributes["bucket_kind"] == "connecting"
+    assert attributes["route_template"] == "/cases/org/{case_id}"
+
+
+def test_a_route_template_that_is_not_one_is_dropped():
+    log = _log("x", route_template="/x?email=pat@example.com")
+    assert "route_template" not in scrub_sentry_log(log, {})["attributes"]

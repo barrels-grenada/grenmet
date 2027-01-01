@@ -603,7 +603,9 @@ async def _decide(
     )
     if action == "accept":
         await ingest.record_accepted(register, observation_id)
-    if action == "accept" and await stations.sends_enabled(register, saved.station_id):
+    if action == "accept" and not await stations.record_only(
+        register, saved.station_id, saved.observed_at
+    ):
         await sends.dispatch_after_acceptance(
             session=session,
             register=register,
@@ -871,7 +873,11 @@ async def get_wmo_deliveries(
     require_register_access(user)
     response.headers["Cache-Control"] = "private, no-store"
     figures = await deliveries.daily_figures(
-        session, station_id=station_id.strip(), now=datetime.now(UTC), days=days
+        session,
+        station_id=station_id.strip(),
+        now=datetime.now(UTC),
+        days=days,
+        send_from=await stations.send_from_if_readable(station_id.strip()),
     )
     return WmoDeliveries(
         station_id=station_id.strip(),
@@ -1439,13 +1445,21 @@ async def put_station_settings(
         "queuing the WIS2 file and the email (used for the 78958 parallel run); "
         "`true` is the default and queues them as before. While off, a hand WIS2 "
         "send (`/publish`) and a hand email send (`/email`) are refused with 409 "
-        "and an audit entry. Audited (entity "
+        "and an audit entry. `send_from` is the first UTC hour eRegister may send: "
+        "every earlier hour is record only on every send path, as if sending were "
+        "off. Turning sending on is refused with 409 while it is not set. It is kept "
+        "through a pause, and changes only while sending is off. Audited (entity "
         "`eregister_station_settings`). Requires `eregister.stations.sending`."
     ),
     responses={
         **STATION_CHANGE_RESPONSES,
         403: {"model": ApiError, "description": "Missing `eregister.stations.sending`"},
         404: {"model": ApiError, "description": "Unknown station"},
+        409: {
+            "model": ApiError,
+            "description": "No first hour to send from, or it was changed while "
+            "sending is on",
+        },
     },
 )
 async def put_station_sending(
@@ -1461,7 +1475,11 @@ async def put_station_sending(
     response.headers["Cache-Control"] = "no-store"
     station = station_id.strip()
     before, saved = await stations.set_sending(
-        session, station, enabled=body.enabled, actor=str(user.id)
+        session,
+        station,
+        enabled=body.enabled,
+        actor=str(user.id),
+        first_hour=body.send_from,
     )
     if before is None or saved is None:
         await session.rollback()

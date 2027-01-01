@@ -28,6 +28,7 @@ class RecordLink:
     """What a viewer may see of a linked record."""
 
     title: str
+    airport: str | None = None
 
 
 #: ``(session, organisation_id, membership, ids)`` to the visible records by id.

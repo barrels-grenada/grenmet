@@ -7,12 +7,15 @@ vi.mock("@/lib/api", async () => {
   // The operation runs on a client that hands its call to `api`.
   const client = createFetch({
     baseURL: "https://api.test",
-    transport: async ({ method, url, body }) =>
+    transport: async ({ method, url, body, headers }) =>
       Response.json(
         await api({
           method,
           path: new URL(url).pathname.replace("/api/v1/requests/org", ""),
           ...(body === undefined ? {} : { body: JSON.parse(String(body)) }),
+          ...(new Headers(headers).has("Idempotency-Key")
+            ? { key: new Headers(headers).get("Idempotency-Key") }
+            : {}),
         })
       ),
   });
@@ -31,7 +34,7 @@ import { OpsApiError } from "@/lib/api";
 import { flashValue, noticeFromFlash } from "@/lib/notice";
 import { detail, line, OFFICER } from "@/test/request-fixtures";
 import { changeRequest, REQUEST_CONFLICT } from "./change";
-import { changeRequestSchema } from "./inputs";
+import { changeRequestSchema, itemsPrint } from "./inputs";
 import { REQUEST_PAGE, requestFormPage } from "./pages";
 
 const SEEN = { collected_item_ids: [], found_item_ids: [], history: 1 };
@@ -42,6 +45,11 @@ const AFTER = {
 };
 const ID = "req_00000000000000a1";
 const BASE = `/requests/${ID}`;
+const NOTE = {
+  change: "note",
+  request: "a10bcffd-b978-4820-a80c-8ad4496565fa",
+  text: "They phoned.",
+};
 const calls = () => api.mock.calls.map(([call]) => call);
 const form = (fields: Record<string, string>) =>
   changeRequestSchema.parse({
@@ -61,6 +69,20 @@ beforeEach(() => {
 });
 
 describe("one step on a request", () => {
+  it("sends the note with its key and the time the form opened", async () => {
+    api.mockResolvedValue(detail());
+    const opened_at = new Date().toISOString();
+    expect(await change({ ...NOTE, opened_at })).toMatchObject({ kind: "ok" });
+    expect(calls()).toEqual([
+      {
+        method: "POST",
+        path: `${BASE}/notes`,
+        body: { opened_at, text: NOTE.text },
+        key: NOTE.request,
+      },
+    ]);
+  });
+
   it.each([
     ["start", {}, "start"],
     ["wait", { answer: "Which flight?" }, "wait"],
@@ -104,6 +126,27 @@ describe("one step on a request", () => {
       },
     ]);
   });
+
+  it.each([16, 36])(
+    "sends both full found-item lists with %i-character ID suffixes",
+    async (length) => {
+      const ids = Array.from(
+        { length: 200 },
+        (_, index) => `fnd_${String(index).padStart(length, "0")}`
+      );
+      const items = itemsPrint({
+        collected_item_ids: ids,
+        found_item_ids: ids,
+      });
+      api.mockResolvedValue(detail());
+      expect(
+        await change({ change: "complete", answer: "", items, seen: "3" })
+      ).toMatchObject({ kind: "ok" });
+      expect(calls()).toMatchObject([
+        { body: { seen: { collected_item_ids: ids, found_item_ids: ids } } },
+      ]);
+    }
+  );
 
   it("takes a request, keeps its team and starts the work in one press", async () => {
     api
@@ -177,7 +220,7 @@ describe("what a form may send", () => {
     [{ change: "reopen", reason: "" }, "Say why it is opened again"],
     [{ change: "take", seen: "" }, "Reload the page and try again."],
     [
-      { change: "note", text: "They phoned", writer: undefined },
+      { ...NOTE, opened_at: new Date().toISOString(), writer: undefined },
       "Reload the page and try again.",
     ],
     [{ change: "take", writer: "x" }, "Reload the page and try again."],
@@ -189,6 +232,17 @@ describe("what a form may send", () => {
       ...fields,
     });
     expect(parsed.error?.issues[0]?.message).toBe(message);
+  });
+
+  it("refuses an expired note form", () => {
+    const parsed = changeRequestSchema.safeParse({
+      ...NOTE,
+      opened_at: "2025-01-01T00:00:00.000Z",
+      writer: OFFICER,
+    });
+    expect(parsed.error?.issues[0]?.message).toBe(
+      "Check the notes before sending from a fresh form."
+    );
   });
 
   it("reads an empty choice as nobody and no team", () => {

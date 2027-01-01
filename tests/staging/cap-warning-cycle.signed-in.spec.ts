@@ -213,6 +213,18 @@ test.describe("CAP desk, warning cycle", {
   }) => {
     test.setTimeout(JOURNEY_TIMEOUT_MS);
     run.alertId = "";
+    const localExercise =
+      IS_LOCAL_TARGET &&
+      processEnv.STAGING_LOCAL_DESK_STARTS_AS_EXERCISE === "1";
+    test.skip(
+      IS_LOCAL_TARGET && !localExercise,
+      "Run scripts/testing/staging-local.sh to start the desk in Exercise mode"
+    );
+    if (localExercise && !account) {
+      throw new Error(
+        "The local warning journey needs the seeded test account"
+      );
+    }
     if (!account && requireAccount) {
       throw new Error(
         "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are required in this run"
@@ -221,10 +233,6 @@ test.describe("CAP desk, warning cycle", {
     test.skip(
       !account,
       "STAGING_E2E_EMAIL and STAGING_E2E_PASSWORD are not set (#4343, review by 2027-01-31)"
-    );
-    test.skip(
-      IS_LOCAL_TARGET,
-      "Only staging starts a new warning as Exercise; the local stack starts it as Actual"
     );
     if (!account) return;
     const errors = watchPageErrors(page);
@@ -250,9 +258,9 @@ test.describe("CAP desk, warning cycle", {
       .waitFor({ state: "visible", timeout: 15_000 })
       .then(() => true)
       .catch(() => false);
-    if (!canDraft && requireAccount) {
+    if (!canDraft && (requireAccount || IS_LOCAL_TARGET)) {
       throw new Error(
-        "The staging e2e account cannot start a warning (needs cap-author, cap-approver, cap-publisher)"
+        "The test account cannot start a warning (needs cap-author, cap-approver, cap-publisher)"
       );
     }
     test.skip(
@@ -261,7 +269,7 @@ test.describe("CAP desk, warning cycle", {
     );
 
     {
-      // Draft: a new warning on staging starts as Exercise.
+      // Check the desk's default before creating the Exercise draft.
       await newLink.click();
       await expectUrl(page, NEW_PAGE);
       await expect(page.getByText(EXERCISE_NOTICE)).toBeVisible();

@@ -56,25 +56,29 @@ caller's keys, and an empty list to a member without a role.
   moment. A post can hold several people. `relieves` ends the duty of the person who
   leaves and carries their `note`, which stands on the board for 24 hours. Leaving twice
   with another note is 409, so no note is lost in silence. Only an active account can be
-  placed.
+  placed. A post out of use stays on the board while staffed or while it has a current
+  note. People can still leave it, and nobody can take it or be placed there.
 - **Rounds.** A round copies the points of its patrol when it starts. One round at a time
   for each person, and only they check its points. A supervisor of the airport can end it,
   also after the guard lost the role or left; `finished_by` says who did. A point is `ok`
   or `problem`; a problem needs a text, makes a security report of kind `patrol` in the
   same step and cannot be taken back. Finishing with points not checked needs a reason and
-  counts as stopped. The server's clock counts; a round needs a connection.
+  counts as stopped. When an account closes or loses its airport, a round counts as
+  stopped only if a point remains unchecked. The server's clock counts; a round needs a
+  connection.
 - **Shifts.** One runs at an airport at a time. Duties, rounds and reports do not need
   one. The handover keeps who stood where, the rounds and the number of reports at that
-  moment, and never changes. Another person accepts it. A missing acceptance does not stop
-  the next shift. A shift, duty or round that still runs keeps its airport in sight, also
-  when the last post and patrol there are out of use. The preview and the record include
-  notes from the last 24 hours and rounds that count for this shift, even if the patrol
-  has since been retired.
+  moment. Both report counts come from the same query and cutoff. The saved record never
+  changes. Another person accepts it. An unaccepted handover keeps its airport on the board
+  and the next shift can start. Running work and current duty notes also keep an airport in
+  sight. The preview and the record include notes from the last 24 hours, including those
+  on posts out of use, and rounds that count for this shift, including those on retired patrols.
 - **Reports.** The reference is `SEC-<year>-<number>`, by organisation and Grenada year.
+  The new year begins at 04:00 UTC for numbering.
   The first text never changes; notes are added, also after closing. Closing needs an
   outcome, and like linking it belongs to people who work at that airport (`in_charge`). A
-  report can name one open airport incident that the caller may read; readers of incidents
-  do not see the report. Nothing is deleted automatically.
+  report can name one open incident the caller may read, at the same airport or with no
+  airport recorded. Readers of incidents do not see the report. Nothing is deleted automatically.
 - **Two people.** Closing your own report and accepting your own handover is 409 without
   `alone_reason`. The reason stays on the record as `closed_alone` or `accepted_alone`.
 
@@ -103,9 +107,12 @@ The Guarding database downgrade locks all tables in its schema and refuses
 while any hold records.
 
 Closing an account ends its open duties and rounds permanently and leaves its airports and shifts in place.
+Starting a shift, sending a report and adding a note each check that the account is still active.
 Officers read a handover without the number of reports. A deleted
 account ends its open post and round and leaves the list of airports; the records keep its id, which then names
 nobody. The personal data download says that these records belong to the organisation.
+Report locations and patrol point labels may contain personal data and are kept as
+organisation records.
 
 S.R.O. 9 of 2026 (Civil Aviation Security Regulations), regulation 44, asks an aerodrome
 operator to keep a record of security incidents for at least 90 days. The report kinds
@@ -122,7 +129,7 @@ in [the Ops design](../design/ops.md), part 18.
   `pages.ts`, writes in `steps.ts`. The routes are `[part]/[id]/[step]/route.ts` and
   `register/[step]/route.ts` under `src/app/api/org/[org]/security`.
 - A new report offers both airports. A known `?airport=` from the board selects one first.
-- The incident chooser pages through open incidents in groups of 50 with `?page=`.
+- The incident chooser pages through eligible open incidents in groups of 50 with `?page=`.
 - A name, a post or the text of a report never goes into an address or a log line.
 - When the airport incidents cannot be read, the report page says so. It does not look like
   "nothing to link".

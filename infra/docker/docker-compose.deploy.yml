@@ -434,7 +434,7 @@ services:
     mem_limit: 128m
     mem_reservation: 32m
     restart: always
-    command: redis-server --appendonly yes --appendfsync everysec --save 60 1 --loglevel warning --maxmemory 96mb --maxmemory-policy noeviction
+    command: redis-server --appendonly yes --appendfsync everysec --save "" --loglevel warning --maxmemory 96mb --maxmemory-policy noeviction
     volumes:
       - redis-data:/data
     healthcheck:

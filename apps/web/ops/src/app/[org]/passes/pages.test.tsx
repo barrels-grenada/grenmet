@@ -1,9 +1,9 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
   screen,
-  waitFor,
 } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,6 +12,7 @@ const loads = vi.hoisted(() => ({
   loadApply: vi.fn(),
   loadPass: vi.fn(),
   loadPasses: vi.fn(),
+  loadVisitors: vi.fn(),
 }));
 
 vi.mock("next/headers", () => ({
@@ -38,6 +39,7 @@ import { WriterProvider } from "@/components/writer";
 import PassPage from "./[id]/page";
 import ApplyPage from "./apply/page";
 import PassesPage from "./page";
+import VisitorsPage from "./visitors/page";
 
 const FROM_LAST = /^From your application of/u;
 const NAME = /Your name/u;
@@ -47,6 +49,8 @@ const TAKE_BACK = /Take the card back/u;
 const OWN = /Another person decides/u;
 const REVOKED_BEFORE = /Another pass of this person was revoked/u;
 const VALID = "P1 is valid.";
+const LATE_VISITOR = /Late, was valid until/u;
+const VISITOR_BACK = /The pass is back/u;
 
 async function show(page: Promise<React.ReactElement>) {
   const element = await page;
@@ -211,11 +215,42 @@ describe("the security team", () => {
     "passes.cards.issue",
     "passes.cards.lost",
     "passes.cards.return",
+    "passes.cards.revoke",
   ]);
   const one = (item: object, previous: object | null = null) =>
     loads.loadPass.mockResolvedValue(
       ok({ can: all, level, pass: item, previous })
     );
+
+  it("offers to revoke the later passes from an expired card", async () => {
+    one(pass({ has_issued_successors: true, status: "expired" }));
+    await show(PassPage({ params }));
+    expect(
+      screen
+        .getByRole("button", { name: "Revoke later passes" })
+        .closest("form")
+    ).toHaveAttribute("action", "/api/org/gaa/passes/p-1/revoke");
+  });
+
+  it("shows an unlinked card and lets the desk record its return", async () => {
+    one(
+      pass({
+        account_name: null,
+        applicant_name: "",
+        company: "",
+        holder_deleted: true,
+        level: "",
+        number: "P1",
+        status: "revoked",
+        to_collect: true,
+      })
+    );
+    await show(PassPage({ params }));
+    expect(screen.getByText("Card P1")).toBeVisible();
+    expect(screen.queryByText("Phone")).toBeNull();
+    expect(screen.queryByText("Agreed to the conditions")).toBeNull();
+    expect(screen.getByRole("button", { name: TAKE_BACK })).toBeVisible();
+  });
 
   it("decides on the version that was read, with the longest day filled in", async () => {
     one(pass());
@@ -320,6 +355,28 @@ describe("the security team", () => {
     expect(screen.getByText(REVOKED_BEFORE)).toBeVisible();
   });
 
+  it("links an unlinked card from its page of cards to collect", async () => {
+    const team = {
+      count: 101,
+      data: [pass({ holder_deleted: true, number: "P1", status: "revoked" })],
+      page: 2,
+      size: 100,
+    };
+    loads.loadPasses.mockResolvedValue(ok({ can: all, own: null, team }));
+    const searchParams = Promise.resolve({ page: "2", show: "collect" });
+    await show(PassesPage({ params, searchParams }));
+    expect(loads.loadPasses).toHaveBeenLastCalledWith(
+      "tok",
+      "gaa",
+      { to_collect: true },
+      2
+    );
+    expect(screen.getByRole("link", { name: "Card P1" })).toHaveAttribute(
+      "href",
+      "/gaa/passes/p-1"
+    );
+  });
+
   it("asks for the chosen list, and for what waits when the choice is unknown", async () => {
     const team = { count: 0, data: [], page: 1, size: 100 };
     loads.loadPasses.mockResolvedValue(ok({ can: all, own: null, team }));
@@ -329,7 +386,16 @@ describe("the security team", () => {
     ] as const) {
       const searchParams = Promise.resolve({ show: asked });
       await show(PassesPage({ params, searchParams }));
-      expect(loads.loadPasses).toHaveBeenLastCalledWith("tok", "gaa", filter);
+      if (asked === "collect") {
+        expect(loads.loadPasses).toHaveBeenLastCalledWith(
+          "tok",
+          "gaa",
+          filter,
+          1
+        );
+      } else {
+        expect(loads.loadPasses).toHaveBeenLastCalledWith("tok", "gaa", filter);
+      }
     }
   });
 });
@@ -371,7 +437,49 @@ it("never leaves an answer beside another number", async () => {
   );
   fireEvent.click(screen.getByRole("button", { name: "Check it" }));
   fireEvent.change(field, { target: { value: "P3" } });
-  late(Response.json(answer));
-  await waitFor(() => expect(screen.queryByText("Asking…")).toBeNull());
+  const response = Response.json(answer);
+  const payload = response.json();
+  const readAnswer = vi.spyOn(response, "json").mockReturnValue(payload);
+  await act(async () => {
+    late(response);
+    await payload;
+  });
+  expect(readAnswer).toHaveBeenCalledOnce();
   expect(screen.queryByText(VALID)).toBeNull();
+});
+
+it("shows the selected page of visitor passes and posts a return from there", async () => {
+  loads.loadVisitors.mockResolvedValue(
+    ok({
+      can: new Set(["passes.visitors.return"]),
+      names: [],
+      out: {
+        count: 205,
+        data: [
+          {
+            company: "Example Handling",
+            escort: "Example Escort",
+            host: "Example Host",
+            id: "v-101",
+            valid_until: "2026-12-24T10:00:00Z",
+            visitor: "Example Visitor",
+          },
+        ],
+        page: 2,
+        size: 100,
+      },
+    })
+  );
+  await show(
+    VisitorsPage({ params, searchParams: Promise.resolve({ page: "2" }) })
+  );
+  expect(loads.loadVisitors).toHaveBeenCalledWith("tok", "gaa", 2);
+  expect(screen.getByRole("link", { name: "Next" })).toHaveAttribute(
+    "href",
+    "/gaa/passes/visitors?page=3"
+  );
+  expect(screen.getByText(LATE_VISITOR)).toBeVisible();
+  expect(
+    screen.getByRole("button", { name: VISITOR_BACK }).closest("form")
+  ).toHaveAttribute("action", "/api/org/gaa/passes/visitors/v-101?page=2");
 });

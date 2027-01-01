@@ -14,6 +14,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   on: new Set<string>(),
   accept: vi.fn(),
+  add: vi.fn(),
   catalogue: vi.fn(),
   handovers: vi.fn(),
   refill: vi.fn(),
@@ -41,6 +42,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("./actions", () => ({
   acceptHandover: mocks.accept,
+  addHandoverCorrection: mocks.add,
   refill: mocks.refill,
   removeFromHandover: mocks.remove,
   writeHandover: mocks.write,
@@ -122,6 +124,7 @@ const NEWEST: HandoverPublic = {
   period_to: "2026-12-24T18:00:00Z",
   remark: null,
   removals: [],
+  corrections: [],
   shift_code: "M",
   shift_title: "Morning shift",
 };
@@ -699,4 +702,162 @@ it("does not exist while its switch is off", async () => {
   mocks.handovers.mockClear();
   await expect(open({})).rejects.toThrow("not found");
   expect(mocks.handovers).not.toHaveBeenCalled();
+});
+
+const SIGNED = {
+  ...NEWEST,
+  created_by_me: true,
+  accepted_at: "2026-12-24T18:00:00Z",
+  accepted_by_name: "Ben",
+};
+const LATER = {
+  created_at: "2026-12-25T02:10:00Z",
+  created_by_name: "Ann",
+  text: "Mast checked",
+};
+const ADD = "Add a correction";
+
+it("offers additions after both signatures even on the old correction link", async () => {
+  mocks.handovers.mockResolvedValue(
+    pageOf([
+      {
+        ...SIGNED,
+        corrections: [
+          LATER,
+          {
+            ...LATER,
+            created_at: "2026-12-25T02:20:00Z",
+            text: "Cable replaced",
+          },
+        ],
+      },
+    ])
+  );
+  await open({ correct: "1" });
+  expect(screen.queryByText("Correct this handover")).toBeNull();
+  const content = document.body.textContent ?? "";
+  expect(content.indexOf("Taken over by")).toBeLessThan(
+    content.indexOf("Mast checked")
+  );
+  expect(content.indexOf("Mast checked")).toBeLessThan(
+    content.indexOf("Cable replaced")
+  );
+  expect(content).toContain("Ann, 24 Dec 2026 22:10");
+  expect(screen.getByLabelText(ADD)).toBeTruthy();
+});
+
+it("shows earlier additions and requires the write key", async () => {
+  for (const write of [true, false]) {
+    const found = pageOf(
+      [NEWEST, { ...SIGNED, id: "avh_2", corrections: [LATER] }],
+      write
+    );
+    found.data.can_accept = !write;
+    mocks.handovers.mockResolvedValue(found);
+    await open({ open: "avh_2" });
+    expect(document.querySelector("summary")?.textContent).toContain(
+      "correction added"
+    );
+    expect(screen.getByText("Mast checked")).toBeTruthy();
+    if (write) {
+      expect(screen.getByLabelText(ADD).closest("details")?.id).toBe("avh_2");
+    } else {
+      expect(screen.queryByLabelText(ADD)).toBeNull();
+    }
+    cleanup();
+  }
+});
+
+it("hides additions while waiting, after replacement, at capacity and for readers", async () => {
+  for (const found of [
+    pageOf([NEWEST]),
+    pageOf([{ ...SIGNED, corrected_by_id: "avh_3" }]),
+    pageOf([
+      {
+        ...SIGNED,
+        corrections: Array.from({ length: 50 }, (_, i) => ({
+          ...LATER,
+          created_at: new Date(i).toISOString(),
+        })),
+      },
+    ]),
+    pageOf([SIGNED], false, true),
+  ]) {
+    mocks.handovers.mockResolvedValue(found);
+    await open();
+    expect(screen.queryByLabelText(ADD)).toBeNull();
+    cleanup();
+  }
+});
+
+it("keeps a correction after a refusal and a lost answer", async () => {
+  mocks.handovers.mockResolvedValue(
+    pageOf([{ ...SIGNED, corrections: [LATER] }])
+  );
+  mocks.add
+    .mockResolvedValueOnce({ error: "Read it again." })
+    .mockRejectedValueOnce(new Error("lost"));
+  await open();
+  const field = screen.getByLabelText<HTMLTextAreaElement>(ADD);
+  fireEvent.change(field, { target: { value: "New detail" } });
+  for (const message of ["Read it again.", DROPPED]) {
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Save correction" })
+    );
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(field.value).toBe("New detail");
+    expect(mocks.add).toHaveBeenCalledWith(ANN, "avh_1", {
+      text: "New detail",
+      seen_corrections: 1,
+      seen_removals: 0,
+    });
+  }
+});
+
+it("shows an older API response without a corrections list", async () => {
+  const { corrections: _missing, ...legacy } = SIGNED;
+  mocks.handovers.mockResolvedValue(pageOf([legacy as HandoverPublic]));
+  await open();
+  expect(screen.queryByText("Corrections added after signing")).toBeNull();
+  expect(screen.getByLabelText(ADD)).toBeTruthy();
+});
+
+it("keeps the draft and uses refreshed counts after a correction conflict", async () => {
+  mocks.handovers.mockResolvedValue(pageOf([SIGNED]));
+  mocks.add
+    .mockRejectedValueOnce(new Error("lost"))
+    .mockResolvedValueOnce({
+      error: "Read the new correction.",
+      conflict: true,
+    })
+    .mockResolvedValueOnce({ ok: true });
+  const { rerender } = await open();
+  const field = screen.getByLabelText<HTMLTextAreaElement>(ADD);
+  fireEvent.change(field, { target: { value: "New detail" } });
+  for (const message of [DROPPED, "Read the new correction."]) {
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Save correction" })
+    );
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(field.value).toBe("New detail");
+  }
+
+  mocks.handovers.mockResolvedValue(
+    pageOf([{ ...SIGNED, corrections: [LATER] }])
+  );
+  rerender(await Page({ searchParams: Promise.resolve({}) }));
+  expect(screen.getByText("Mast checked")).toBeTruthy();
+  expect(field.value).toBe("New detail");
+  expect(mocks.add.mock.calls.map((call) => call[2].seen_corrections)).toEqual([
+    0, 0,
+  ]);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Save correction" })
+  );
+  await waitFor(() => expect(field.value).toBe(""));
+  expect(mocks.add).toHaveBeenLastCalledWith(ANN, "avh_1", {
+    text: "New detail",
+    seen_corrections: 1,
+    seen_removals: 0,
+  });
 });

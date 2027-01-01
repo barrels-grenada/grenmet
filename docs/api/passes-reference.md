@@ -104,8 +104,13 @@ handed in stays invalid.
 If a future renewal was replaced before it started and that replacement is also
 cancelled before use, another renewal can be issued for the original card.
 Revocation also revokes every issued successor in the same chain and puts each card on the collection list.
+A manager can revoke later issued cards from an expired or replaced predecessor. The
+predecessor keeps its status and collection state. If no later issued card remains,
+the API returns 409. The detail response sets `has_issued_successors` when the manager
+can take this step.
 A renewal leaves the prior card on its own dates, so its first day comes after
-them. The ended card may be handed in first.
+them. While the prior card is valid, the renewal must start by the next Grenada day
+after it ends. The ended card may be handed in first.
 One person has one valid pass on any day: an overlapping second one is refused at issue
 (409) unless the approver allowed it.
 
@@ -137,6 +142,9 @@ the applicant; the desk gets null. The applicant never sees who issued the card.
   member. `to_collect: true` in the search lists the cards that must come back until
   they are returned: those cards, and every card that ended or was
   replaced or revoked. A revoked pass stays `revoked` when its card is back; `collected_at` holds the time.
+  Desk officers with `cards.return` still see cards awaiting collection after account
+  deletion, and can open the card and record its return by ID. These responses set
+  `holder_deleted` and leave holder details blank.
   Membership is read live: somebody who joins again before that has a valid pass again.
 - Search accepts `status`, `q` (literal name, company or number),
   `expiring_days`, `to_collect` and `waiting`. Waiting selects other applicants' submissions
@@ -148,12 +156,14 @@ the applicant; the desk gets null. The applicant never sees who issued the card.
 - The hourly worker records each 30-day and 7-day reminder with its
   notification. It catches up a missed threshold while the pass is still
   issued and unexpired. When both were missed, or a pass is issued for
-  seven days or less, one reminder is sent. A renewed pass gets none. The
-  holder must still have applicant access.
+  seven days or less, one reminder is sent. A successor starting by the next
+  Grenada day after expiry suppresses the reminder. The holder must still have
+  applicant access.
 - Loss and revocation enqueue `opslog.entry_post` with a generic message,
   time and opaque record reference. The change history is a
   subject of its own (`passes`), read with `history.read`, and excludes personal and
-  free-text values. Account deletion revokes issued passes, clears applicant details
+  free-text values. New level history records that the label changed and omits level
+  codes. Account deletion revokes issued passes, clears applicant details
   and unlinks applications. The number remains reserved against reuse.
   Visitor, host and escort are free text without an account link. Account
   deletion and export never guess identity by name.

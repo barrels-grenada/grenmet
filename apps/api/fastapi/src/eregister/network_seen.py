@@ -55,6 +55,7 @@ from . import (
     gate,
     observation_date,
     rules,
+    stations,
     value_types,
     wis2_replay,
 )
@@ -336,7 +337,12 @@ async def _due(
     hours: list[Hour] = []
     station_row = (await register.execute(_STATION, {"station": station})).first()
     if station_row is not None:
-        periods = await deliveries.off_periods(session, station_id=station, until=now)
+        periods = await deliveries.off_periods(
+            session,
+            station_id=station,
+            until=now,
+            send_from=await stations.send_from(register, station),
+        )
         since = max([now - WINDOW, *(end for _, end in periods if end is not None)])
         newest = await register.execute(
             _NEWEST, {"station": station, "since": since, "until": now - GRACE}

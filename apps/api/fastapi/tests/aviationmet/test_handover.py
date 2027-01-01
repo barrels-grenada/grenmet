@@ -1,5 +1,6 @@
 """Met Office shift handover: who reads it, what is carried over, two signatures."""
 
+import asyncio
 import uuid
 from datetime import timedelta
 from typing import Any
@@ -12,7 +13,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
 from src.aviationmet import service_handover
-from src.aviationmet.models import ShiftHandover, ShiftHandoverAcceptance
+from src.aviationmet.models import (
+    ShiftHandover,
+    ShiftHandoverAcceptance,
+    ShiftHandoverCorrection,
+)
 from src.config import settings
 from src.feature_flags import service as flags
 from src.organisations import service
@@ -314,7 +319,20 @@ async def test_the_database_keeps_the_facts_and_removes_only_old_names(
     await async_client.post(
         f"{HANDOVERS}/{made['id']}/accept", headers=reader, json=READ
     )
+    added = await async_client.post(
+        f"{HANDOVERS}/{made['id']}/corrections", headers=reader, json=CORRECTION
+    )
+    assert added.status_code == 201, added.text
     for statement, message in (
+        (
+            "UPDATE aviationmet.shift_handover_correction SET text = 'changed'",
+            "cannot be changed",
+        ),
+        (
+            "UPDATE aviationmet.shift_handover_correction SET created_by = NULL",
+            "names_until",
+        ),
+        ("DELETE FROM aviationmet.shift_handover_correction", "never deleted"),
         ("UPDATE aviationmet.shift_handover SET notes = '[]'", "cannot be changed"),
         ("UPDATE aviationmet.shift_handover SET created_by = NULL", "names_until"),
         ("DELETE FROM aviationmet.shift_handover_acceptance", "never deleted"),
@@ -328,6 +346,7 @@ async def test_the_database_keeps_the_facts_and_removes_only_old_names(
     tables = (
         ("shift_handover", ShiftHandover),
         ("shift_handover_acceptance", ShiftHandoverAcceptance),
+        ("shift_handover_correction", ShiftHandoverCorrection),
     )
     for table, model in tables:
         alter = f"ALTER TABLE aviationmet.{table}"
@@ -337,12 +356,14 @@ async def test_the_database_keeps_the_facts_and_removes_only_old_names(
         )
         await db_async.execute(text(f"{alter} ENABLE TRIGGER {table}_kept"))
     await db_async.commit()
-    assert await service_handover.remove_old_names(db_async) == 2
+    assert await service_handover.remove_old_names(db_async) == 3
     await db_async.commit()
     assert await db_async.scalar(select(ShiftHandover.created_by)) is None
     assert await db_async.scalar(select(ShiftHandoverAcceptance.accepted_by)) is None
     shown = await async_client.get(f"{HANDOVERS}/{made['id']}", headers=reader)
     assert shown.json()["created_by_name"] is None
+    assert shown.json()["corrections"][0]["created_by_name"] is None
+    assert shown.json()["corrections"][0]["text"] == "Mast checked"
     assert shown.json()["accepted_at"] is not None
     assert shown.json()["notes"] == made["notes"]
 
@@ -533,6 +554,7 @@ async def test_it_is_off_in_production_until_switched_on(
         ("POST", HANDOVERS, _body(made["id"])),
         ("GET", one, None),
         ("POST", f"{one}/accept", READ),
+        ("POST", f"{one}/corrections", CORRECTION),
     ]
     monkeypatch.setattr(settings, "ENVIRONMENT", "production")
     flags.clear_cache()
@@ -556,3 +578,211 @@ async def test_it_is_off_in_production_until_switched_on(
         assert removed.status_code == 200, removed.text
     finally:
         flags.clear_cache()
+
+
+CORRECTION = {**READ, "seen_corrections": 0, "text": "  Mast checked  "}
+
+
+async def _signed(client: httpx.AsyncClient, world: World, body: Any) -> str:
+    row = await _write(client, world, world.plain, body)
+    url = f"{HANDOVERS}/{row['id']}"
+    answer = await client.post(
+        f"{url}/accept", headers=world.h(world.forecaster), json=READ
+    )
+    assert answer.status_code == 200, answer.text
+    return url
+
+
+async def test_add_corrections_without_changing_the_signed_original(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world, writer, incoming = await _staffed(db_async)
+    url = await _signed(async_client, world, _body())
+    headers = world.h(writer)
+    before = (await async_client.get(url, headers=headers)).json()
+    assert before["corrections"] == []
+    signed_bytes = text(
+        "SELECT record_send(h), record_send(a) FROM aviationmet.shift_handover h "
+        "JOIN aviationmet.shift_handover_acceptance a ON a.handover_id = h.id "
+        "WHERE h.id = :id"
+    )
+    original = (await db_async.execute(signed_bytes, {"id": before["id"]})).one()
+    await _grant(db_async, world.org_id, world.checker, "aviationmet-shift")
+    for n, person in enumerate((writer, incoming, world.checker)):
+        answer = await async_client.post(
+            f"{url}/corrections",
+            headers=world.h(person),
+            json={**CORRECTION, "text": f"  Check {n}  ", "seen_corrections": n},
+        )
+        assert answer.status_code == 201, answer.text
+    after = (await async_client.get(url, headers=headers)).json()
+    corrections = after["corrections"]
+    assert [c["text"] for c in corrections] == ["Check 0", "Check 1", "Check 2"]
+    assert all(c["created_by_name"] == "Test User" for c in corrections)
+    assert corrections == sorted(corrections, key=lambda c: c["created_at"])
+    assert (await async_client.get(HANDOVERS, headers=headers)).json()["data"] == [
+        after
+    ]
+    assert {**after, "corrections": []} == before
+    assert (
+        await db_async.execute(signed_bytes, {"id": before["id"]})
+    ).one() == original
+
+
+async def test_only_shift_staff_correct_an_accepted_current_version(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world, writer, incoming = await _staffed(db_async)
+    body = _body()
+    row = await _write(async_client, world, writer, body)
+    url = f"{HANDOVERS}/{row['id']}"
+    path = f"{url}/corrections"
+    headers = world.h(writer)
+    assert (
+        await async_client.post(path, headers=headers, json=CORRECTION)
+    ).status_code == 409
+    await async_client.post(f"{url}/accept", headers=world.h(incoming), json=READ)
+    other, outsider, _ = await _staffed(db_async)
+    for who, status in (
+        ({}, 401),
+        (world.h(world.owner), 403),
+        (world.h(world.other_forecaster), 403),
+        (other.h(outsider), 404),
+    ):
+        answer = await async_client.post(path, headers=who, json=CORRECTION)
+        assert answer.status_code == status, answer.text
+    for value in ("   ", "x" * 2001):
+        answer = await async_client.post(
+            path, headers=headers, json={**CORRECTION, "text": value}
+        )
+        assert answer.status_code == 422, answer.text
+    await _write(
+        async_client,
+        world,
+        writer,
+        {**body, "previous_id": row["id"], "correction": True},
+    )
+    answer = await async_client.post(path, headers=headers, json=CORRECTION)
+    assert answer.status_code == 409
+    assert "new" in answer.text
+
+
+async def test_a_handover_with_additions_cannot_be_replaced(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world, writer, _ = await _staffed(db_async)
+    body = _body()
+    url = await _signed(async_client, world, body)
+    headers = world.h(writer)
+    added = await async_client.post(
+        f"{url}/corrections", headers=headers, json=CORRECTION
+    )
+    assert added.status_code == 201, added.text
+    replacement = await async_client.post(
+        HANDOVERS,
+        headers=headers,
+        json={**body, "previous_id": added.json()["id"], "correction": True},
+    )
+    assert replacement.status_code == 409, replacement.text
+    assert "already has corrections" in replacement.json()["detail"]
+
+
+async def test_simultaneous_corrections_and_retry_add_one(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world, writer, _ = await _staffed(db_async)
+    url = await _signed(async_client, world, _body())
+    headers = world.h(writer)
+
+    async def add() -> int:
+        return (
+            await async_client.post(
+                f"{url}/corrections", headers=headers, json=CORRECTION
+            )
+        ).status_code
+
+    assert sorted(await asyncio.gather(add(), add())) == [201, 409]
+    assert await add() == 409
+    assert (
+        len((await async_client.get(url, headers=headers)).json()["corrections"]) == 1
+    )
+
+
+async def test_removal_covers_corrections_on_every_version_and_lists_other_shifts(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world, writer, _ = await _staffed(db_async)
+    body = _body(hours=24)
+    first = await _signed(async_client, world, body)
+    headers = world.h(writer)
+
+    async def add(url: str) -> None:
+        answer = await async_client.post(
+            f"{url}/corrections",
+            headers=headers,
+            json={**CORRECTION, "text": "Ask Jo Example and tell Jo Example"},
+        )
+        assert answer.status_code == 201, answer.text
+
+    second = await _signed(
+        async_client,
+        world,
+        {**body, "previous_id": first.split("/")[-1], "correction": True},
+    )
+    now = utc_now()
+    db_async.add(
+        ShiftHandoverCorrection(
+            handover_id=first.split("/")[-1],
+            text="Ask Jo Example and tell Jo Example",
+            created_by=writer.id,
+            created_at=now,
+            names_until=now + service_handover.KEEP_NAMES,
+        )
+    )
+    await db_async.commit()
+    await add(second)
+    third = await _signed(async_client, world, _body(second.split("/")[-1]))
+    await add(third)
+    answer = await async_client.post(
+        f"{second}/removals",
+        headers=world.h(world.owner),
+        json={"words": "Jo Example", "reason": "requested"},
+    )
+    assert answer.status_code == 200, answer.text
+    [place] = answer.json()["also_in"]
+    assert third.endswith(place["id"])
+    assert place["position"] == 0
+    for url in (first, second):
+        read = (await async_client.get(url, headers=headers)).json()
+        assert read["corrections"][0]["text"] == "Ask […] and tell […]"
+        assert read["removals"][0]["places"] == 2
+    stale = await async_client.post(
+        f"{second}/corrections",
+        headers=headers,
+        json={**CORRECTION, "seen_corrections": 1},
+    )
+    assert stale.status_code == 409, stale.text
+
+
+async def test_correction_limit(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world, writer, _ = await _staffed(db_async)
+    url = await _signed(async_client, world, _body())
+    db_async.add_all(
+        ShiftHandoverCorrection(
+            handover_id=url.split("/")[-1],
+            text="Checked",
+            created_by=writer.id,
+            names_until=utc_now() + service_handover.KEEP_NAMES,
+        )
+        for _ in range(49)
+    )
+    await db_async.commit()
+    for count, status in ((49, 201), (50, 409)):
+        answer = await async_client.post(
+            f"{url}/corrections",
+            headers=world.h(writer),
+            json={**CORRECTION, "seen_corrections": count},
+        )
+        assert answer.status_code == status, answer.text

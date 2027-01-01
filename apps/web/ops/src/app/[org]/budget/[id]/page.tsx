@@ -21,7 +21,7 @@ function facts(request: BudgetRequestPublic): [string, string | null][] {
     [
       request.over_budget
         ? "Over the budget by"
-        : "Left in the budget after it",
+        : "Difference from the entered budget amount",
       money(Math.abs(request.balance_minor), currency),
     ],
     ["Year of the budget", String(request.budget_year)],

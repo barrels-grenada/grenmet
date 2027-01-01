@@ -1907,6 +1907,7 @@ async def test_findings_follow_the_rule_of_the_subject(org: Org) -> None:
             result="fail",
             note=said,
             photo_ids=photos,
+            severity="medium",
             immediate_action=said,
             **where,
         )
@@ -1948,6 +1949,11 @@ async def test_findings_follow_the_rule_of_the_subject(org: Org) -> None:
         # What the checklist asks stays: which points failed.
         results = {a["criterion_key"]: a["result"] for a in shown["answers"]}
         assert (results["surface"], shown["result"]) == ("fail", "fail")
+        assert len(shown["replaced_answers"]) == 1
+        for answer in (*shown["answers"], *shown["replaced_answers"]):
+            assert answer["answered_by"] == str(uuid.UUID(int=0))
+            assert answer["answered_by_name"] is None
+            assert answer["severity"] is None
         assert shown["findings"] == []
         listed = await org.call("GET", "/findings", by=reader)
         assert [f["id"] for f in listed["data"]] == [ordinary["id"]]
@@ -1956,12 +1962,37 @@ async def test_findings_follow_the_rule_of_the_subject(org: Org) -> None:
     await org.call("PATCH", path, {"location": "Room 5"}, by=other, status=404)
     for reader in (org.inspector, org.owner):
         shown = await org.call("GET", detail, by=reader)
+        for answer in (*shown["answers"], *shown["replaced_answers"]):
+            assert answer["answered_by"] == str(org.inspector.id)
+            if answer["criterion_key"] == "surface":
+                assert answer["severity"] == "medium"
         assert shown["findings"][0]["description"] == said
         assert shown["location"] == "Desk 4"
         (row,) = (await org.call("GET", "/today", by=reader))["ad_hoc"]
         assert row["location"] == "Desk 4"
         assert shown["corrections"][0]["text"] == said
         assert (await org.call("GET", path, by=reader))["description"] == said
+
+
+async def test_answer_replay_follows_the_rule_of_the_subject(org: Org) -> None:
+    inspection = await org.start(await org.template(), subject={"kind": "person_work"})
+    path = f"/inspections/{inspection}/answers"
+    body = {
+        "client_key": "depth",
+        "client_time": utc_now().isoformat() + "Z",
+        "criterion_key": "depth",
+        "number": 9,
+        "note": "Check the drain",
+        "severity": "high",
+    }
+    await grant(org.db, org.id, org.plain, "inspections-inspector")
+    own = await org.call("POST", path, body, by=org.inspector)
+    assert own["answered_by"] == str(org.inspector.id)
+    assert own["severity"] == "high"
+    shown = await org.call("POST", path, body, by=org.plain)
+    assert shown["answered_by"] == str(uuid.UUID(int=0))
+    for field in ("answered_by_name", "note", "severity"):
+        assert shown[field] is None
 
 
 async def test_a_work_order_for_a_persons_work_says_what_the_checklist_says(

@@ -12,6 +12,7 @@ import { POST as passStep } from "./[id]/[step]/route";
 import { POST as publish } from "./conditions/route";
 import { POST as saveLevel } from "./levels/route";
 import { POST as apply } from "./route";
+import { POST as takeBackVisitor } from "./visitors/[id]/route";
 
 const LEVELS = [
   { code: "apron", enabled: true, label: "Apron", max_months: 12 },
@@ -26,6 +27,35 @@ beforeEach(() => {
 });
 
 afterEach(() => vi.unstubAllGlobals());
+
+it("returns to the selected page after recording a visitor pass return", async () => {
+  const at = "2026-12-24T12:00:00Z";
+  writes = stubFastApi(() =>
+    Response.json({
+      company: "Example Handling",
+      escort: "Example Escort",
+      host: "Example Host",
+      id: ID,
+      issued_at: at,
+      returned_at: at,
+      valid_until: at,
+      visitor: "Example Visitor",
+    })
+  );
+  const response = await takeBackVisitor(
+    request(`passes/visitors/${ID}?page=2`, {}),
+    {
+      params: Promise.resolve({ id: ID, org: "gaa" }),
+    }
+  );
+  expect(writes).toEqual([
+    { body: undefined, call: `POST /passes/org/visitors/${ID}/return` },
+  ]);
+  expect(response.status).toBe(303);
+  expect(response.headers.get("location")).toBe(
+    "https://ops.barrels.gd/gaa/passes/visitors?page=2"
+  );
+});
 
 describe("a step with scripts off", () => {
   it("reaches FastAPI and leads back to the record", async () => {

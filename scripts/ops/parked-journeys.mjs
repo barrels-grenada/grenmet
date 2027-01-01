@@ -27,18 +27,18 @@ export function mayBeParked(spec) {
 }
 
 /**
- * The parked spec names in the list's text. Empty (everything blocks) for a
+ * The parked entries in the list's text. Empty (everything blocks) for a
  * parse error, anything but a list, or any entry that has no reason, is not a
  * parked product's journey, or fails `exists`.
  */
-export function parkedSpecs(text, exists = () => true) {
+export function parkedEntries(text, exists = () => true) {
   let list;
   try {
     list = JSON.parse(text);
   } catch {
-    return new Set();
+    return [];
   }
-  if (!Array.isArray(list)) return new Set();
+  if (!Array.isArray(list)) return [];
   const valid = list.every(
     (entry) =>
       typeof entry?.spec === "string" &&
@@ -48,7 +48,11 @@ export function parkedSpecs(text, exists = () => true) {
       mayBeParked(entry.spec) &&
       exists(entry.spec)
   );
-  return new Set(valid ? list.map((entry) => entry.spec) : []);
+  return valid ? list : [];
+}
+
+export function parkedSpecs(text, exists) {
+  return new Set(parkedEntries(text, exists).map(({ spec }) => spec));
 }
 
 /**

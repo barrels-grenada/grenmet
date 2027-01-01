@@ -4,6 +4,7 @@
  */
 
 import * as z from "zod";
+import { handoverCorrectionPublicSchema } from "./handoverCorrectionPublicSchema.js";
 import { handoverItemSchema } from "./handoverItemSchema.js";
 import { handoverLineSchema } from "./handoverLineSchema.js";
 import { handoverNoteSchema } from "./handoverNoteSchema.js";
@@ -69,6 +70,10 @@ export const handoverPublicSchema = z.object({
    * Remark
    */
   remark: z.union([z.string(), z.null().nullable()]),
+  /**
+   * Corrections
+   */
+  corrections: z.array(handoverCorrectionPublicSchema),
   /**
    * Removals
    */

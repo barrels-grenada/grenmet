@@ -7,7 +7,7 @@ import type { ActionResult } from "@/lib/actions";
 import {
   DRAFT_COOKIES_SECURE,
   DRAFT_MAX_AGE,
-  DRAFT_PATH_COOKIE,
+  draftCookieNames,
   draftCookies,
   SIGNED_OUT_REASON,
   sentence,
@@ -15,7 +15,12 @@ import {
 import { env } from "@/lib/env";
 import { BodyTooLargeError, readBody } from "@/lib/inputs";
 import type { FormKind } from "@/lib/notice";
-import { FLASH_COOKIE, FLASH_MAX_AGE, flashValue } from "@/lib/notice";
+import {
+  FLASH_COOKIE,
+  FLASH_MAX_AGE,
+  flashValue,
+  LOG_START_FLASH_COOKIE,
+} from "@/lib/notice";
 import { isSameOrigin, signInAfterPost, wantsJson } from "@/lib/request-guards";
 import { getSession } from "@/lib/session";
 
@@ -157,7 +162,8 @@ function answerJson(
   form: FormKind,
   result: ActionResult,
   status: number,
-  to?: string
+  to: string | undefined,
+  draft: { about?: string; by: string; path?: string }
 ) {
   const next = result.kind === "ok" ? to : undefined;
   const answer = NextResponse.json(
@@ -172,7 +178,17 @@ function answerJson(
     },
     { headers: NO_STORE, status }
   );
-  if (next) setFlash(answer, request, "ok", form, next);
+  if (next && result.kind === "ok") {
+    setFlash(answer, request, result.notice ?? "ok", form, next);
+  }
+  if (form === "log-start" && next && draft.about && draft.path) {
+    keepDraft(answer, request, null, {
+      about: draft.about,
+      by: draft.by,
+      path: draft.path,
+      reason: null,
+    });
+  }
   return answer;
 }
 
@@ -229,7 +245,11 @@ export async function handleAction<S extends z.ZodType>(
     `/${encodeURIComponent(org)}`;
   if (json) {
     const to = scriptTarget(result, page, Boolean(answerRefused));
-    return answerJson(request, form, result, status, to);
+    return answerJson(request, form, result, status, to, {
+      about: keep,
+      by: session.userId,
+      path: back,
+    });
   }
   if (answerRefused && result.kind !== "ok" && result.kind !== "signed-out") {
     return answerRefused({
@@ -263,12 +283,13 @@ export async function handleAction<S extends z.ZodType>(
 function answerForm(
   request: Request,
   form: FormKind,
-  { kind }: { kind: ActionResult["kind"] | "invalid" },
+  result: ActionResult | { kind: "invalid" },
   back: string
 ) {
-  return kind === "signed-out"
+  const code = result.kind === "ok" ? (result.notice ?? "ok") : result.kind;
+  return code === "signed-out"
     ? signInAfterPost(request)
-    : redirectBack(request, form, kind, back);
+    : redirectBack(request, form, code, back);
 }
 
 /** Keeps what was typed when the post was refused; clears it once it went in. */
@@ -302,7 +323,7 @@ function keepDraft(
     });
   }
   const marker = draft.reason === null ? "" : draft.path;
-  response.cookies.set(DRAFT_PATH_COOKIE, marker, {
+  response.cookies.set(draftCookieNames(draft.about).marker, marker, {
     ...options,
     maxAge: marker ? DRAFT_MAX_AGE : 0,
     path: "/",
@@ -344,7 +365,8 @@ function setFlash(
   form: FormKind,
   path: string
 ) {
-  response.cookies.set(FLASH_COOKIE, flashValue(code, form), {
+  const cookie = form === "log-start" ? LOG_START_FLASH_COOKIE : FLASH_COOKIE;
+  response.cookies.set(cookie, flashValue(code, form), {
     httpOnly: true,
     maxAge: FLASH_MAX_AGE,
     // A cookie belongs to a page, not to a place on it.

@@ -186,13 +186,18 @@ export const addVisitor = (
     return done(slug, "visitor-new", "/visitors");
   });
 
-export const returnVisitor = (token: string, slug: string, id: string) =>
+export const returnVisitor = (
+  token: string,
+  slug: string,
+  id: string,
+  page: number
+) =>
   write(token, slug, PASS_CONFLICT, async (orgId) => {
     const path = { visitor_id: safeId(id) };
     await orgRequest(token, orgId, visitorPassPublicSchema, (client) =>
       passesReturnVisitor({ client, path }).unwrap()
     );
-    return done(slug, "visitor-return", "/visitors");
+    return done(slug, "visitor-return", `/visitors?page=${page}`);
   });
 
 export const saveLevel = (

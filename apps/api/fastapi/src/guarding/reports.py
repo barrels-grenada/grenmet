@@ -158,18 +158,22 @@ async def page(
 
 
 async def _incident_title(
-    session: AsyncSession, org: OrgContext, incident_id: str, *, new_link: bool = False
+    session: AsyncSession,
+    org: OrgContext,
+    incident_id: str,
+    *,
+    airport: str | None = None,
 ) -> str | None:
-    """Null when it is gone or this person may not read incidents."""
+    """Resolve a visible title, with airport eligibility for a new link."""
     ref = (INCIDENT, incident_id)
-    if new_link:
+    if airport is not None:
         link = await record_links.resolve_new_link(
             session,
             organisation_id=org.organisation_id,
             membership=org.membership,
             ref=ref,
         )
-        return link.title if link else None
+        return link.title if link and link.airport in (None, airport) else None
     found = await record_links.resolve(
         session,
         organisation_id=org.organisation_id,
@@ -244,11 +248,16 @@ async def link(
         raise GuardingConflictError("This report is linked to another incident.")
     if (
         await _incident_title(
-            session, org, incident_id, new_link=row.incident_id is None
+            session,
+            org,
+            incident_id,
+            airport=row.airport if row.incident_id is None else None,
         )
         is None
     ):
-        raise AppValidationError("Choose an open incident that you may read.")
+        raise AppValidationError(
+            "Choose an open incident you can read at this airport or with no airport recorded."
+        )
     if row.incident_id == incident_id:
         return
     row.incident_id = incident_id

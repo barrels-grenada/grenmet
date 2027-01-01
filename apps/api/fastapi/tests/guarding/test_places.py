@@ -120,19 +120,28 @@ async def test_the_own_report_of_another_airport_is_read_and_not_closed(
     await w.call(f"{path}/close", {"outcome": "Ended"}, by=w.supervisor)
 
 
-async def test_taking_an_airport_away_ends_the_post_there_only(w: World) -> None:
+@pytest.mark.parametrize("all_checked", [False, True])
+async def test_taking_an_airport_away_ends_the_post_there_only(
+    w: World, all_checked: bool
+) -> None:
     await w.take(await w.post(), w.officer)
     walk = {"patrol_id": await w.patrol()}
-    walk_id = (await w.call("/rounds", walk, by=w.officer, code=201))["id"]
+    started = await w.call("/rounds", walk, by=w.officer, code=201)
+    path = f"/rounds/{started['id']}"
+    if all_checked:
+        for point in started["points"]:
+            await w.call(f"{path}/points/{point['id']}", {"result": "ok"}, by=w.officer)
     await w.take(await w.post("Post Z", THERE), w.other)
     for person in (w.officer, w.other):
         await put(w, person, [THERE], BOTH)
     [here] = (await w.board(by=w.manager))["posts"]
     [there] = (await w.board(by=w.manager, airport=THERE))["posts"]
     assert here["officers"] == []
-    ended = await w.call(f"/rounds/{walk_id}", by=w.officer)
+    ended = await w.call(path, by=w.officer)
     assert ended["finished_at"]
-    assert ended["stopped_reason"]
+    assert ended["stopped_reason"] == (
+        None if all_checked else "This person no longer works at this airport."
+    )
     assert [o["user_id"] for o in there["officers"]] == [str(w.other.id)]
 
 

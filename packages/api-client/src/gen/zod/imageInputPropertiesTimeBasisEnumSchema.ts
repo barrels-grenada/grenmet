@@ -14,5 +14,6 @@ export const imageInputPropertiesTimeBasisEnumSchema = z
     "source_modified",
     "unknown",
     "legacy_unknown",
+    "sheet_date",
   ])
   .default("legacy_unknown");

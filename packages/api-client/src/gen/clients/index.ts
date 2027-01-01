@@ -158,6 +158,7 @@ export { authUpdateUser } from "./authUpdateUser.js";
 export { authUpdateUserMe } from "./authUpdateUserMe.js";
 export { authWipeClosedAccount } from "./authWipeClosedAccount.js";
 export { aviationmetAcceptHandover } from "./aviationmetAcceptHandover.js";
+export { aviationmetAddHandoverCorrection } from "./aviationmetAddHandoverCorrection.js";
 export { aviationmetAmendTaf } from "./aviationmetAmendTaf.js";
 export { aviationmetAmendWarning } from "./aviationmetAmendWarning.js";
 export { aviationmetCancelTaf } from "./aviationmetCancelTaf.js";

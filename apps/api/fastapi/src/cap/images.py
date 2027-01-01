@@ -76,6 +76,8 @@ def render_social_image(
         write(300, CHECK, 30)
     if said.until:
         write(300, f"Until {when(said.until)} (Grenada time)", 30)
+    if said.expected_from:
+        write(330, f"Expected from {when(said.expected_from)} (Grenada time)", 22)
     for row, line in enumerate(area_lines(said.areas, 30, width, 3)):
         write(356 + row * 42, line, 30)
     for row, line in enumerate(other_lines(said.others, 26, width, 2)):
@@ -168,6 +170,7 @@ class InfoBlock:
     areas: tuple[AreaShapes, ...]
     starts: datetime | None = None  # onset, else effective
     all_clear: bool = False
+    warning_start: datetime | None = None  # when distinct from onset
 
 
 @dataclass(frozen=True)
@@ -300,9 +303,18 @@ def _times(
     # Say which part the times belong to when the warning has several severities.
     label = f"{SEVERITY_ORDER[highest]}: " if len(set(ranks)) > 1 else ""
     ending: list[str] = []
-    starts = [_utc(block.starts) for block in worst if block.starts]
-    if sent and len(starts) == len(worst) and min(starts) > _utc(sent):
-        ending.append(f"Starts {when(min(starts))}")
+    periods = [
+        (_utc(block.warning_start or block.starts), _utc(block.starts))
+        for block in worst
+        if block.starts
+    ]
+    if sent and len(periods) == len(worst):
+        effective = min(start for start, _ in periods)
+        first = min(onset for _, onset in periods)
+        if effective > _utc(sent):
+            ending.append(f"Starts {when(effective)}")
+        if first > effective:
+            ending.append(f"Expected from {when(first)}")
     expiries = [_utc(block.expires) for block in worst if block.expires]
     if len(expiries) < len(worst):
         ending.append("Expiry not stated")
@@ -845,6 +857,8 @@ def _time_lines(times: Sequence[str]) -> list[str]:
     joined = f"{'. '.join(times)} (Grenada time)"
     if len(times) < 2 or font(26).getlength(joined) <= _WIDTH - 40:
         return [joined] if times else []
+    if any("Expected from " in line for line in times):
+        return [f"{times[0]} (Grenada time)", *times[1:]]
     return [f"{times[0]} (Grenada time)", ". ".join(times[1:])]
 
 

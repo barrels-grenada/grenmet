@@ -8,6 +8,7 @@ import type { Metadata } from "next";
 import { Ask } from "@/components/passes/ask";
 import { PassState } from "@/components/passes/pass-state";
 import { FIELD, LINK, ReportFrame } from "@/components/report-frame";
+import { Pages, pageNumber } from "@/components/tickets/parts";
 import { grenadaToday } from "@/lib/log-day";
 import { loadPasses } from "@/lib/passes/data";
 import { ACTION_WORDS, stateOf } from "@/lib/passes/words";
@@ -155,7 +156,7 @@ function Team({
         </button>
       </form>
       {team.data.length === 0 ? <p>Nothing here.</p> : null}
-      {team.count > team.data.length ? (
+      {show !== "collect" && team.count > team.data.length ? (
         <p>
           The newest {team.data.length} of {team.count}. Search for a name to
           find another one.
@@ -168,15 +169,27 @@ function Team({
               className="inline-flex min-h-12 max-w-full min-w-0 items-center text-lg font-semibold underline underline-offset-2"
               href={`${base}/${encodeURIComponent(pass.id)}`}
             >
-              {pass.applicant_name}, {pass.company}
+              {pass.holder_deleted
+                ? `Card ${pass.number}`
+                : `${pass.applicant_name}, ${pass.company}`}
             </a>
             <PassState pass={pass} />
-            <p className="text-muted-foreground">
-              {ACTION_WORDS[pass.action]}, applied {when(pass.created_at)}
-            </p>
+            {pass.holder_deleted ? null : (
+              <p className="text-muted-foreground">
+                {ACTION_WORDS[pass.action]}, applied {when(pass.created_at)}
+              </p>
+            )}
           </li>
         ))}
       </ul>
+      {show === "collect" ? (
+        <Pages
+          address={(next) => `${base}?show=collect&page=${next}`}
+          count={team.count}
+          page={team.page}
+          size={team.size}
+        />
+      ) : null}
     </section>
   );
 }
@@ -186,17 +199,23 @@ export default async function PassesPage({
   searchParams,
 }: {
   params: Promise<{ org: string }>;
-  searchParams: Promise<{ show?: string | string[] }>;
+  searchParams: Promise<{ page?: string | string[]; show?: string | string[] }>;
 }) {
   const { org } = await params;
-  const asked = (await searchParams).show;
+  const query = await searchParams;
+  const asked = query.show;
   const show =
     typeof asked === "string" && Object.hasOwn(SHOW, asked) ? asked : "waiting";
+  const filter = SHOW[show]?.filter ?? {};
   const base = `/${encodeURIComponent(org)}/passes`;
   const api = `/api/org${base}`;
   return (
     <ReportFrame
-      load={(token) => loadPasses(token, org, SHOW[show]?.filter ?? {})}
+      load={(token) =>
+        show === "collect"
+          ? loadPasses(token, org, filter, pageNumber(query.page))
+          : loadPasses(token, org, filter)
+      }
       org={org}
       part="Passes"
       path={`/${org}/passes`}

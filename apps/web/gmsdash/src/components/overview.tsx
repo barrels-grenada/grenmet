@@ -222,9 +222,9 @@ export function Overview({
         <div className="lg:col-span-3">
           <CurrentConditions metar={metar} now={now} />
         </div>
-        <div className="lg:col-span-2">
+        <section aria-label="Warnings" className="lg:col-span-2">
           <WarningsPanel warnings={warnings} />
-        </div>
+        </section>
       </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         <div className="lg:col-span-3">

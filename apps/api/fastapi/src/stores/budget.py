@@ -363,6 +363,7 @@ async def set_deputy(
             "Nobody names themselves as deputy. Ask another administrator to do it."
         )
     await grants.refuse_deleted_account(session, ctx.user.id, user_id)
+    deputy = await _lock_deputy(session, ctx.organisation_id)
     employed = await session.scalar(
         select(EmploymentRecord.id).where(
             EmploymentRecord.user_id == user_id,
@@ -380,7 +381,6 @@ async def set_deputy(
             "they cannot open the requests they are asked to sign"
         )
     audit_service.set_actor(session, ctx.user.id)
-    deputy = await _lock_deputy(session, ctx.organisation_id)
     current = deputy.user_id if deputy else None
     if ("replaces" in payload.model_fields_set and current != payload.replaces) or (
         "state_key" in payload.model_fields_set
@@ -720,11 +720,7 @@ async def create_request(
     # Holds the person's account until the end, so two tries of one person come in turn.
     await grants.refuse_deleted_account(session, user.id)
     ctx = await access.context_for(session, user, lock_employment=True)
-    if page_organisation is not None and page_organisation != ctx.organisation_id:
-        raise StoresPermissionError(
-            "You no longer work for the organisation on this page. "
-            "Open the budget page for your current organisation."
-        )
+    access.require_budget_page(ctx, page_organisation)
     await access.require_at_own_desk(session, ctx, access.BUDGET_WRITE)
     client_hash = hash_request(payload.model_dump(mode="json"))
     first = await _asked_before(session, ctx, client_key, client_hash)

@@ -49,7 +49,7 @@ export const PASS_SUBJECT = {
   "pass-refuse": "The application is refused.",
   "pass-return": "The application is sent back for corrections.",
   "pass-return-card": "The card is back.",
-  "pass-revoke": "The pass is revoked and is no longer valid.",
+  "pass-revoke": "The revocation is recorded.",
   "visitor-new": "The visitor pass is issued.",
   "visitor-return": "The visitor pass is back.",
 } as const;

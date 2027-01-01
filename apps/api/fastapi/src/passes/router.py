@@ -9,6 +9,7 @@ from fastapi import APIRouter, status
 from src import idempotency
 from src.dependencies import SessionDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
+from src.organisations import grants
 from src.organisations.dependencies import OrgContext
 from src.pagination import PaginatedResponse, PaginationDep
 
@@ -220,8 +221,14 @@ async def search(
 async def read_application(
     *, session: SessionDep, org: deps.Reader, pass_id: uuid.UUID
 ) -> Any:
-    row = await service.get_pass(session, org.organisation_id, pass_id)
-    return (await service.present(session, org, [row]))[0]
+    held = await grants.effective_keys(session, membership=org.membership)
+    row = await service.get_pass(
+        session,
+        org.organisation_id,
+        pass_id,
+        include_unlinked_card="passes.cards.return" in held,
+    )
+    return (await service.present(session, org, [row], show_successors=True))[0]
 
 
 @router.post(
@@ -330,8 +337,8 @@ async def report_loss(
     "/org/applications/{pass_id}/revoke",
     response_model=schemas.AccessPassPublic,
     status_code=status.HTTP_200_OK,
-    summary="Revoke an issued pass",
-    description="Invalidate the pass immediately and notify the operations log.",
+    summary="Revoke an issued pass or its issued successors",
+    description="Invalidate issued passes in the chain and notify the operations log. An expired or replaced predecessor keeps its state.",
     operation_id="passesRevoke",
     responses=WRITE_ERRORS,
 )

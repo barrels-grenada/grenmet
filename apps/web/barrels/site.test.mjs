@@ -1708,9 +1708,9 @@ test("the shared source defines every legacy name as an alias to a role", () => 
   ].map(([, name]) => name);
 
   assert.equal(aliases.length, 34);
-  const signupRoles = ["barrels-color-signup", "barrels-color-on-signup"];
+  const greenRoles = ["barrels-color-green", "barrels-color-on-green"];
   assert.deepEqual(
-    [...aliases.map(([, , role]) => role), ...signupRoles].sort(),
+    [...aliases.map(([, , role]) => role), ...greenRoles].sort(),
     roles.sort()
   );
   for (const [, alias] of aliases) {
@@ -3703,15 +3703,25 @@ test("homepage fills have inset focus and the send buttons use green roles", () 
     ...hexTokens(cssTokens.match(DARK_BLOCK)?.[1] ?? ""),
   };
   for (const tokens of [light, dark]) {
-    assert.equal(tokens["barrels-color-signup"], "#5fd68a");
-    assert.equal(tokens["barrels-color-on-signup"], "#06230f");
+    assert.equal(tokens["barrels-color-green"], "#5fd68a");
+    assert.equal(tokens["barrels-color-on-green"], "#06230f");
     assert.ok(
       contrast(
-        tokens["barrels-color-signup"],
-        tokens["barrels-color-on-signup"]
+        tokens["barrels-color-green"],
+        tokens["barrels-color-on-green"]
       ) >= 4.5
     );
   }
+  const business = declarationsFor(css, ".band-business").flat();
+  assert.ok(
+    business.some(({ value }) => value === "var(--barrels-color-green)"),
+    "the business row is green"
+  );
+  const soon = declarationsFor(css, ".soon-panel").flat();
+  assert.ok(
+    soon.some(({ value }) => value === "var(--barrels-sky)"),
+    "the Coming soon panel is light blue"
+  );
 });
 
 test("manual warning retries keep the last warning and announce each result once", async () => {

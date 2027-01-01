@@ -496,8 +496,8 @@ main.home {
   --band-text: var(--barrels-paper);
 }
 .band-business {
-  --band: var(--barrels-sky);
-  --band-text: var(--barrels-sky-print);
+  --band: var(--barrels-color-green);
+  --band-text: var(--barrels-color-on-green);
 }
 .band > summary {
   display: flex;
@@ -933,8 +933,8 @@ main.home {
 .home :is(#newsletter-form, .notify-form) button[type="submit"] {
   align-items: center;
   min-height: 2.75rem;
-  color: var(--barrels-color-on-signup);
-  background: var(--barrels-color-signup);
+  color: var(--barrels-color-on-green);
+  background: var(--barrels-color-green);
   border: 2px solid transparent;
 }
 .home :is(#newsletter-form, .notify-form) button[type="submit"]:hover:enabled {

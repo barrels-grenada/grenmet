@@ -1,8 +1,18 @@
 import type { SenderRequestDetail } from "@barrelsgd/api-client";
 import { z } from "zod";
-import { STALE_FORM, writer } from "@/lib/once";
+import { requestId, STALE_FORM, writer } from "@/lib/once";
 
 /** The forms on one request (#1892). The lengths are those of FastAPI. */
+
+/** When the page made the key, within the API's 24-hour retry window. */
+export function retryOpenedAt(message: string) {
+  return z.iso
+    .datetime(message)
+    .refine(
+      (value) => Date.now() - Date.parse(value) < 24 * 60 * 60 * 1000,
+      message
+    );
+}
 
 // Browsers post a line break as two characters; the API counts one.
 const words = z.string().transform((v) => v.replace(/\r\n?/gu, "\n").trim());
@@ -65,6 +75,10 @@ export const changeRequestSchema = z.discriminatedUnion("change", [
     change: z.literal("note"),
     writer,
     text: text(2, "Write the note"),
+    request: requestId.unwrap(),
+    opened_at: retryOpenedAt(
+      "Check the notes before sending from a fresh form."
+    ),
   }),
   z.object({
     change: z.literal("wait"),

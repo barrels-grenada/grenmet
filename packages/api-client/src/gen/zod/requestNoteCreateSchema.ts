@@ -11,6 +11,11 @@ import * as z from "zod";
  */
 export const requestNoteCreateSchema = z.strictObject({
   /**
+   * Opened At
+   * When the keyed form opened, valid for 24 hours.
+   */
+  opened_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
    * Text
    */
   text: z.string().min(2).max(1000),

@@ -22,6 +22,7 @@ from src.utils.query_types import SqlText
 from . import execution, findings, service, starter
 from .models import Finding, FindingStatus, InspectionStatus, Severity, SubjectKind
 from .people import fill_names
+from .readers import shows_person
 from .register import DOMAIN
 from .schemas import (
     MAX_DATE,
@@ -640,8 +641,18 @@ async def send_answer(
         session, context.organisation_id, inspection_id, context.user.id, body
     )
     await session.commit()
+    words = True
+    if row.answered_by != context.user.id:
+        inspection = await execution.get_inspection(
+            session, context.organisation_id, inspection_id
+        )
+        words = shows_person(
+            inspection,
+            viewer_id=context.user.id,
+            sees_persons=await _persons_visible(session, context),
+        )
     sent = execution.answer_public(
-        row, replaced=await execution.is_replaced(session, row)
+        row, replaced=await execution.is_replaced(session, row), words=words
     )
     await fill_names(session, (sent,))
     return sent

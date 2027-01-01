@@ -124,6 +124,11 @@ function NewItemForm({
         className="mt-3 max-w-2xl space-y-4"
         once={randomUUID()}
       >
+        <input
+          name="opened_at"
+          type="hidden"
+          value={new Date().toISOString()}
+        />
         <label className="block">
           Kind of item
           <select className={FIELD} defaultValue="" name="category" required>

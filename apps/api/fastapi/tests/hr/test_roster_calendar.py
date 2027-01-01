@@ -9,9 +9,11 @@ is not yet the signed plan of record.
 from datetime import date
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.hr.exceptions import HRValidationError
+from src.hr.models import EmploymentRecord
 from src.hr.roster.models import ShiftCatalog, ShiftCategory
 from src.hr.roster.schemas import (
     RosterAssignmentBulkCreate,
@@ -113,6 +115,31 @@ async def _rostered_department(session: AsyncSession, dept_id: str, *, publish: 
             rule_override_reason=FIXTURE_REASON,
         )
     return department, manager, colleague
+
+
+async def test_calendar_uses_employment_in_the_selected_department(
+    db_async: AsyncSession,
+) -> None:
+    department, manager, colleague = await _rostered_department(
+        db_async, "cal_department", publish=True
+    )
+    other = await make_department(db_async, "cal_department_other")
+    employment = await db_async.scalar(
+        select(EmploymentRecord).where(EmploymentRecord.user_id == colleague.id)
+    )
+    assert employment is not None
+    employment.department_id = other.id
+    await db_async.commit()
+
+    rows = await read_roster_calendar(
+        session=db_async,
+        current_user=manager,
+        start=date(2026, 7, 1),
+        end=date(2026, 7, 31),
+        department_id=department.id,
+        department_scope=True,
+    )
+    assert [user.id for _, _, user, _, _ in rows] == [manager.id, manager.id]
 
 
 async def test_night_shift_ends_on_the_following_morning(

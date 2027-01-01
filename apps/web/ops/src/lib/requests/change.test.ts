@@ -7,12 +7,15 @@ vi.mock("@/lib/api", async () => {
   // The operation runs on a client that hands its call to `api`.
   const client = createFetch({
     baseURL: "https://api.test",
-    transport: async ({ method, url, body }) =>
+    transport: async ({ method, url, body, headers }) =>
       Response.json(
         await api({
           method,
           path: new URL(url).pathname.replace("/api/v1/requests/org", ""),
           ...(body === undefined ? {} : { body: JSON.parse(String(body)) }),
+          ...(new Headers(headers).has("Idempotency-Key")
+            ? { key: new Headers(headers).get("Idempotency-Key") }
+            : {}),
         })
       ),
   });
@@ -42,6 +45,11 @@ const AFTER = {
 };
 const ID = "req_00000000000000a1";
 const BASE = `/requests/${ID}`;
+const NOTE = {
+  change: "note",
+  request: "a10bcffd-b978-4820-a80c-8ad4496565fa",
+  text: "They phoned.",
+};
 const calls = () => api.mock.calls.map(([call]) => call);
 const form = (fields: Record<string, string>) =>
   changeRequestSchema.parse({
@@ -61,6 +69,20 @@ beforeEach(() => {
 });
 
 describe("one step on a request", () => {
+  it("sends the note with its key and the time the form opened", async () => {
+    api.mockResolvedValue(detail());
+    const opened_at = new Date().toISOString();
+    expect(await change({ ...NOTE, opened_at })).toMatchObject({ kind: "ok" });
+    expect(calls()).toEqual([
+      {
+        method: "POST",
+        path: `${BASE}/notes`,
+        body: { opened_at, text: NOTE.text },
+        key: NOTE.request,
+      },
+    ]);
+  });
+
   it.each([
     ["start", {}, "start"],
     ["wait", { answer: "Which flight?" }, "wait"],
@@ -177,7 +199,7 @@ describe("what a form may send", () => {
     [{ change: "reopen", reason: "" }, "Say why it is opened again"],
     [{ change: "take", seen: "" }, "Reload the page and try again."],
     [
-      { change: "note", text: "They phoned", writer: undefined },
+      { ...NOTE, opened_at: new Date().toISOString(), writer: undefined },
       "Reload the page and try again.",
     ],
     [{ change: "take", writer: "x" }, "Reload the page and try again."],
@@ -189,6 +211,17 @@ describe("what a form may send", () => {
       ...fields,
     });
     expect(parsed.error?.issues[0]?.message).toBe(message);
+  });
+
+  it("refuses an expired note form", () => {
+    const parsed = changeRequestSchema.safeParse({
+      ...NOTE,
+      opened_at: "2025-01-01T00:00:00.000Z",
+      writer: OFFICER,
+    });
+    expect(parsed.error?.issues[0]?.message).toBe(
+      "Check the notes before sending from a fresh form."
+    );
   });
 
   it("reads an empty choice as nobody and no team", () => {

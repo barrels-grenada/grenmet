@@ -64,21 +64,31 @@ function Line({ children }: Readonly<{ children: ReactNode }>) {
   return children ? <p className="whitespace-pre-wrap">{children}</p> : null;
 }
 
-function Faults({ here, points }: { here: string; points: Point[] }) {
+function Faults({
+  here,
+  points,
+  withheld,
+}: {
+  here: string;
+  points: Point[];
+  withheld: boolean;
+}) {
   return points.length === 0 ? null : (
     <Part title="Faults">
       {points.map(({ answer, criterion }) =>
         answer ? (
           <PointLink criterion={criterion} here={here} key={criterion.key}>
             <Line>{valueWords(criterion, answer)}</Line>
-            <p>
-              {
-                SEVERITY_WORDS[
-                  answer.severity ?? criterion.severity ?? "medium"
-                ]
-              }
-              {answer.location ? `, ${answer.location}` : ""}
-            </p>
+            {withheld ? null : (
+              <p>
+                {
+                  SEVERITY_WORDS[
+                    answer.severity ?? criterion.severity ?? "medium"
+                  ]
+                }
+                {answer.location ? `, ${answer.location}` : ""}
+              </p>
+            )}
             <Line>{answer.known_finding_id ? "Reported before" : null}</Line>
             <Line>{answer.note}</Line>
           </PointLink>
@@ -209,7 +219,7 @@ function Review({
           ))}
         </Part>
       ) : null}
-      <Faults here={here} points={of("fail")} />
+      <Faults here={here} points={of("fail")} withheld={withheld} />
       <Others here={here} points={of("not_checked")} title="Not checked" />
       <Others
         here={here}

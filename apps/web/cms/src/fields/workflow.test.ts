@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  checkSiteTime,
   checkTakeOff,
   enforceReview,
   firstPublishedAt,
@@ -27,6 +28,10 @@ describe("scheduled show and take-off times", () => {
     expect(checkTakeOff(undefined, "2026-10-29T18:00:00.000Z")).toBe(true);
     for (const value of [0, 1, true, "soon"])
       expect(checkTakeOff(value, null)).toBe("Give a date and time.");
+    for (const check of [checkSiteTime, (v: string) => checkTakeOff(v, null)])
+      expect(check("0049-01-01T00:00:00.000Z")).toBe(
+        "Give a year from 2000 to 9999."
+      );
     expect(checkTakeOff("2026-10-30T00:00:00.000Z", null)).toBe(true);
   });
   it("stamps a new publication with its scheduled start", () => {

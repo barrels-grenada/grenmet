@@ -1990,6 +1990,25 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
       ]);
     });
 
+    it("stores the show and take-off times it checked", async () => {
+      const draft = await story(writer, "Early years", { status: "review" });
+      const change = (data: object) =>
+        payload.update({
+          collection: "signal-stories",
+          id: draft.id,
+          data: data as never,
+          ...as(publisher),
+        });
+      for (const name of ["publishAt", "unpublishAt"])
+        await expect(
+          change({ [name]: "0049-01-01T00:00:00.000Z" })
+        ).rejects.toThrow();
+      // Node reads this one as 2032, so that is what is kept.
+      await expect(
+        change({ publishAt: "0032-01-01 00:00:00Z" })
+      ).resolves.toMatchObject({ publishAt: "2032-01-01T00:00:00.000Z" });
+    });
+
     it("logs a weather post taken down by a bulk delete", async () => {
       const post = await payload.create({
         collection: "desk-updates",

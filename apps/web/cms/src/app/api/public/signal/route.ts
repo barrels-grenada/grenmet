@@ -13,9 +13,9 @@ const PAGE = /^[1-9]\d{0,4}$/u;
  * a page at a time (`page`, from 1). `nextPage` is null on the last one.
  */
 export async function GET(request: Request) {
-  const url = new URL(request.url);
-  const kind = url.searchParams.get("kind");
-  const page = url.searchParams.get("page") ?? "1";
+  const { searchParams } = new URL(request.url);
+  const kind = searchParams.get("kind");
+  const page = searchParams.get("page") ?? "1";
   if (!(isSignalKind(kind) && PAGE.test(page)))
     return Response.json(
       { error: "Ask for kind=stories or kind=briefs, and a page from 1" },

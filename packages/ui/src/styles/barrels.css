@@ -1,7 +1,8 @@
 /* Barrels lane tokens ("Plain with a mark", owner decision 3 Dec 2026, #2475).
    The static site build appends this file to dist/tokens.css after the shared UI tokens.
-   Light is the default; dark follows the device. Spacing and the type scale
-   still come from the shared UI tokens. */
+   Light is the default. Dark follows the device without barrels-theme,
+   or applies when <html> has both barrels-theme and dark.
+   Spacing and the type scale still come from the shared UI tokens. */
 :root {
   --barrels-color-background: #ffffff;
   --barrels-color-foreground: #111111;

@@ -84,7 +84,7 @@ function contrastRatio(foreground, background) {
   return (light + 0.05) / (dark + 0.05);
 }
 
-const barrelsRoles = [
+const barrelsDarkRoles = [
   "background",
   "foreground",
   "muted-foreground",
@@ -98,6 +98,10 @@ const barrelsRoles = [
   "focus",
   "positive",
   "negative",
+];
+
+const barrelsRoles = [
+  ...barrelsDarkRoles,
   "green",
   "on-green",
   "sun",
@@ -204,7 +208,16 @@ async function runBarrels() {
     if (block === undefined) {
       throw new Error(`Missing Barrels ${theme} block`);
     }
-    return parseVariables(block, barrelsVariablePattern);
+    const variables = parseVariables(block, barrelsVariablePattern);
+    if (theme !== "light") {
+      for (const role of barrelsDarkRoles) {
+        const token = `--barrels-color-${role}`;
+        if (!variables.has(token)) {
+          throw new Error(`Barrels ${theme} is missing ${token}`);
+        }
+      }
+    }
+    return variables;
   };
   const base = readBlock(barrelsRootPattern, "light");
   const device = readBlock(barrelsDarkPattern, "device dark");

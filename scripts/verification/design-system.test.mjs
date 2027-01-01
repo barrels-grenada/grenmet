@@ -56,6 +56,18 @@ for (const [label, before, after, diagnostic] of [
     /dark palettes differ for --barrels-color-action/iu,
   ],
   [
+    "missing device dark role",
+    /(:root:not\(\.barrels-theme\)\s*\{[^{}]*?)--barrels-color-border:[^;]+;/u,
+    "$1",
+    /Barrels device dark is missing --barrels-color-border/u,
+  ],
+  [
+    "missing class dark role",
+    /(:root\.barrels-theme\.dark\s*\{[^{}]*?)--barrels-color-border:[^;]+;/u,
+    "$1",
+    /Barrels class dark is missing --barrels-color-border/u,
+  ],
+  [
     "broken alias",
     /(--barrels-color-sun:)[^;]+;/u,
     "$1 var(--barrels-unavailable);",

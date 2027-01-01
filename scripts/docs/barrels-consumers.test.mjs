@@ -548,6 +548,45 @@ function* sources(dir) {
   }
 }
 
+const htmlOpeningTag = /^[ \t]*<html\s[^>]*>/mu;
+const jsxClassName = /\sclassName\s*=\s*(?:\{\s*)?(["'`])([\s\S]*?)\1/u;
+const interpolation = /\$\{[^}]*\}/gu;
+const classSeparator = /\s+/u;
+
+function hasBarrelsThemeOnHtml(input) {
+  const html = input.match(htmlOpeningTag)?.[0];
+  const className = html?.match(jsxClassName)?.[2];
+  return (
+    className
+      ?.replace(interpolation, "\0")
+      .split(classSeparator)
+      .includes("barrels-theme") ?? false
+  );
+}
+
+test("Barrels theme opt-in belongs to the HTML class list", () => {
+  assert.ok(hasBarrelsThemeOnHtml('<html className="barrels-theme">'));
+  const font = "$" + "{font}";
+  assert.ok(
+    hasBarrelsThemeOnHtml(`<html className={\`barrels-theme ${font}\`}>`)
+  );
+  for (const input of [
+    '<html lang="en"><body className="barrels-theme">',
+    '<html className="other" data-theme="barrels-theme">',
+    '<html className="other-barrels-theme">',
+  ]) {
+    assert.equal(hasBarrelsThemeOnHtml(input), false, input);
+  }
+});
+
+test("the Barrels stylesheet header describes both dark selectors", () => {
+  const header = source.split("*/", 1)[0];
+  assert.ok(header.includes("Dark follows the device without barrels-theme"));
+  assert.ok(header.includes("<html> has both barrels-theme and dark"));
+  assert.ok(ruleBody(sourceCss, deviceModes.dark));
+  assert.ok(ruleBody(sourceCss, classModes.dark));
+});
+
 for (const consumer of consumers) {
   const dir = `${consumer.base ?? "apps/web"}/${consumer.app}`;
   test(`${consumer.app} follows Barrels source edits in its theme modes`, () => {
@@ -556,7 +595,8 @@ for (const consumer of consumers) {
       return;
     }
     if (consumer.modes === classModes) {
-      assert.ok(read(`${dir}/src/app/layout.tsx`).includes("barrels-theme"));
+      const layout = `${dir}/src/app/layout.tsx`;
+      assert.ok(hasBarrelsThemeOnHtml(read(layout)), layout);
     }
     const file = `${dir}/${consumer.stylesheet}`;
     checkAliases(
@@ -564,6 +604,13 @@ for (const consumer of consumers) {
       consumer
     );
   });
+
+  if (consumer.modes === classModes) {
+    test(`${consumer.app} opts out of device dark tokens in the global error document`, () => {
+      const boundary = `${dir}/src/app/global-error.tsx`;
+      assert.ok(hasBarrelsThemeOnHtml(read(boundary)), boundary);
+    });
+  }
 
   test(`${consumer.app} has only reviewed literal colours`, () => {
     const reviewed = Object.entries(exceptions).filter(([path]) =>

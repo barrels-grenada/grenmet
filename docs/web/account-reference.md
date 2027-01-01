@@ -169,6 +169,8 @@ src/app/
 ## Errors and telemetry
 
 - Unexpected errors throw to `error.tsx` / `global-error.tsx`.
+- The global error document opts out of device dark Barrels tokens. It
+  replaces the root layout, which loads the saved theme.
 - A caught failure that shows a fallback calls `reportError(error, "<area>")`
   from `src/lib/report-error.ts` (the photo read does; the proxy does for an
   unreachable auth service).
@@ -200,6 +202,8 @@ jsdom file bodies. Run `pnpm exec tsc --noEmit -p apps/web/account` for types.
   disable, session revoke, password change, email change with proof). The
   account app's own cookie (`account_session`) is read and cleared; no auth
   cookie is touched.
+- Both filled turn-off buttons use the destructive foreground token so their
+  labels stay readable in light and dark.
 - Every sign-in step (verify email, Google connect) is a link built with
   `authPageUrl()` (`src/lib/auth-links.ts`), never a relative path, because
   those pages live on `auth.barrels.gd`. The "Sign in again with your code" step-up

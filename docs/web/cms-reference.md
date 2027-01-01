@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-23
+**Last updated:** 2027-01-01
 
 How the CMS app works, moved unchanged out of `apps/web/cms/AGENTS.md` so agents load it only when they work on that area. The AGENTS.md file keeps the rules in short form and says which section to read. Paths without a folder are under `apps/web/cms/`. Keep this file current in the PR that changes the behaviour.
 
@@ -49,6 +49,22 @@ CMS_TEST_DATABASE_URL="$DATABASE_URL" pnpm --filter @barrelsgd/web-cms test   # 
 ```
 
 The editorial Postgres suite compares an already-read story with the stored-story query at the exact show-from and take-off times. It checks that the start is included and the end is excluded.
+
+## Grenada Signal
+
+`signal-stories` and `signal-briefs` hold Signal's content: draft, ready for review,
+published, with `cms.signal.write` and `cms.signal.publish`. A signed-out request
+reads none of it, and signal.barrels.gd still builds from its own files.
+
+Import those files as drafts (sourced stories and briefs only, safe to repeat), in
+`apps/web/cms`, after the person named has signed in to the CMS once:
+
+```bash
+SIGNAL_IMPORT_AS=<their email> node --env-file-if-exists=.env.local \
+  node_modules/payload/bin.js run scripts/import-signal.ts
+```
+
+Pictures are not imported.
 
 ## Related
 

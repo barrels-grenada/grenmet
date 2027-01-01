@@ -13,7 +13,9 @@ import { Media } from "./collections/media";
 import { PublicationLog } from "./collections/publication-log";
 import { Questions } from "./collections/questions";
 import { ReportNotes } from "./collections/report-notes";
+import { SignalBriefs, SignalStories } from "./collections/signal";
 import { Stories } from "./collections/stories";
+import { Tenants } from "./collections/tenants";
 import { Users } from "./collections/users";
 import { testDatabaseUrl } from "./env";
 import { CardPictures } from "./globals/card-pictures";
@@ -35,7 +37,9 @@ import {
 import { isOnSite, publicWhere } from "./lib/publication-window";
 import type { EditorialSlug } from "./lib/reader-fields";
 import { feedRead, READER_FIELDS } from "./lib/reader-fields";
+import { importSignal } from "./lib/signal-import";
 import { limitSignedOut } from "./lib/signed-out";
+import { tenantsPlugin } from "./lib/tenants";
 import type { DeskUpdate, User } from "./payload-types";
 
 vi.mock("./lib/fastapi-identity", () => ({ readFastApiIdentity: vi.fn() }));
@@ -105,10 +109,14 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
         Discover,
         LivePosts,
         ReportNotes,
+        SignalStories,
+        SignalBriefs,
         Media,
+        Tenants,
         Users,
         PublicationLog,
       ],
+      plugins: [tenantsPlugin()],
       globals: [WeatherNow, CardPictures, Homepage],
       admin: { user: "users", importMap: { autoGenerate: false } },
       graphQL: { disable: true },
@@ -1591,9 +1599,10 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
       payload.find({ collection: "publication-log", ...as })
     ).rejects.toThrow();
     // The admin reads through the local API, so that is no way round either.
-    await expect(
-      payload.find({ collection: "media", ...as })
-    ).rejects.toThrow();
+    // Their own publication's files only, and this one's are all the weather service's.
+    expect((await payload.find({ collection: "media", ...as })).totalDocs).toBe(
+      0
+    );
     await expect(
       payload.findGlobalVersions({ slug: "weather-now", ...as })
     ).rejects.toThrow();
@@ -1642,8 +1651,242 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
           },
         }),
       });
-    expect((await rest("/media")).status).toBe(403);
-    expect((await rest(`/media/${picture.id}`)).status).toBe(200);
+    const own = await rest("/media");
+    expect(own.status).toBe(200);
+    expect(await own.json()).toMatchObject({ totalDocs: 0 });
+    // The picture is the weather service's.
+    expect((await rest(`/media/${picture.id}`)).status).toBe(404);
     expect((await rest(`/desk-updates/${draft.id}`)).status).toBe(404);
+  });
+
+  describe("two publications in one CMS", () => {
+    const gif = Buffer.from("R0lGODlhAQABAAAAACw=", "base64");
+    let writer: User;
+    let publisher: User;
+
+    const person = (name: string, permissionKeys: string[]) =>
+      payload.create({
+        draft: true,
+        collection: "users",
+        data: {
+          email: `${name}@example.test`,
+          username: name,
+          fastapiUserId: `fastapi-${name}`,
+          role: "author",
+          permissionKeys,
+        },
+      });
+    const as = (user: User) => ({ overrideAccess: false as const, user });
+    const upload = (user: User, name: string) =>
+      payload.create({
+        collection: "media",
+        data: { alt: name },
+        file: {
+          data: gif,
+          mimetype: "image/gif",
+          name: `${name}.gif`,
+          size: gif.length,
+        },
+        ...as(user),
+      });
+    const story = (user: User, title: string, extra: object = {}) =>
+      payload.create({
+        collection: "signal-stories",
+        data: {
+          title,
+          dek: "A standfirst.",
+          section: "sport",
+          byline: "A. Writer",
+          body: body("The story."),
+          ...extra,
+        } as never,
+        draft: false,
+        ...as(user),
+      });
+    const slugsOf = async (user: User) =>
+      (
+        await payload.findByID({ collection: "users", id: user.id, depth: 1 })
+      ).tenants?.map((row) => (row.tenant as { slug: string }).slug);
+
+    beforeAll(async () => {
+      writer = await person("signal-writer", ["cms.signal.write"]);
+      publisher = await person("signal-publisher", [
+        "cms.signal.write",
+        "cms.signal.publish",
+      ]);
+    });
+
+    it("puts each account in the publications its keys name", async () => {
+      expect(await slugsOf(writer)).toEqual(["signal"]);
+      expect(await slugsOf(editor)).toEqual(["gms"]);
+    });
+
+    it("keeps a Signal draft from the weather service's staff", async () => {
+      const draft = await story(writer, "Swim weekend announced");
+      expect(draft.slug).toBe("sport/swim-weekend-announced");
+      expect(draft.tenant).toMatchObject({ slug: "signal" });
+      const ask = { collection: "signal-stories" as const, ...as(editor) };
+      await expect(payload.find(ask)).rejects.toThrow();
+      await expect(
+        payload.findByID({ ...ask, id: draft.id })
+      ).rejects.toThrow();
+      await expect(payload.findVersions(ask)).rejects.toThrow();
+      await expect(
+        payload.update({ ...ask, id: draft.id, data: { title: "Taken" } })
+      ).rejects.toThrow();
+      await expect(story(editor, "Not ours")).rejects.toThrow();
+    });
+
+    it("keeps weather drafts from Signal's staff", async () => {
+      const draft = await payload.create({
+        collection: "desk-updates",
+        data: {
+          title: "Only for the desk",
+          summary: "Not yet out.",
+          body: body("Not yet out."),
+        } as never,
+        draft: false,
+        ...as(editor),
+      });
+      const found = await payload.find({
+        collection: "desk-updates",
+        where: { id: { equals: draft.id } },
+        ...as(publisher),
+      });
+      expect(found.totalDocs).toBe(0);
+      await expect(
+        payload.update({
+          collection: "desk-updates",
+          id: draft.id,
+          data: { title: "Taken" },
+          ...as(publisher),
+        })
+      ).rejects.toThrow();
+    });
+
+    it("keeps each publication's files to itself", async () => {
+      const ours = await upload(writer, "signal-photo");
+      const theirs = await upload(editor, "weather-photo");
+      expect(ours.tenant).toMatchObject({ slug: "signal" });
+      expect(theirs.tenant).toMatchObject({ slug: "gms" });
+      for (const [user, seen, hidden] of [
+        [publisher, ours.id, theirs.id],
+        [editor, theirs.id, ours.id],
+      ] as const) {
+        const ids = (
+          await payload.find({
+            collection: "media",
+            limit: 100,
+            ...as(user),
+          })
+        ).docs.map((doc) => doc.id);
+        expect(ids).toContain(seen);
+        expect(ids).not.toContain(hidden);
+        const other = { collection: "media" as const, id: hidden };
+        await expect(
+          payload.update({ ...other, data: { alt: "Taken" }, ...as(user) })
+        ).rejects.toThrow();
+        await expect(
+          payload.delete({ ...other, ...as(user) })
+        ).rejects.toThrow();
+      }
+      // A Signal story cannot use the weather service's picture.
+      await expect(
+        story(writer, "Borrowed picture", { heroImage: theirs.id })
+      ).rejects.toThrow();
+      await expect(
+        story(writer, "Own picture", { heroImage: ours.id })
+      ).resolves.toMatchObject({ slug: "sport/own-picture" });
+    });
+
+    it("publishes only after review, and only with the publisher's key", async () => {
+      const draft = await story(writer, "Match moves to Port of Spain");
+      const change = (user: User, data: object) =>
+        payload.update({
+          collection: "signal-stories",
+          id: draft.id,
+          data: data as never,
+          ...as(user),
+        });
+      await change(writer, { status: "review" });
+      await expect(change(writer, { status: "published" })).rejects.toThrow();
+      const out = await change(publisher, { status: "published" });
+      expect(out.publishedAt).toBeTruthy();
+      await expect(change(writer, { title: "After" })).rejects.toThrow();
+      // The address is the one readers already have.
+      await expect(
+        change(publisher, { title: "A new title" })
+      ).resolves.toMatchObject({ slug: "sport/match-moves-to-port-of-spain" });
+    });
+
+    it("gives a signed-out request none of Signal's content", async () => {
+      vi.mocked(readFastApiIdentity).mockResolvedValue(null);
+      for (const path of ["/signal-stories", "/signal-briefs", "/tenants"]) {
+        const answer = await handleEndpoints({
+          config,
+          request: new Request(`http://localhost:3006/api${path}`),
+        });
+        expect([path, answer.status]).toEqual([path, 403]);
+      }
+    });
+
+    it("imports sourced stories once, as drafts at their old addresses", async () => {
+      const file = (status: string) =>
+        [
+          "---",
+          'title: "A title that differs from the file name"',
+          'dek: "A standfirst."',
+          'author: "Source: an office"',
+          'publishedAt: "2026-10-03"',
+          `reviewStatus: "${status}"`,
+          'sources: [{"label": "The release", "url": "https://example.test/a"}]',
+          "---",
+          "",
+          "## The dates",
+          "",
+          "A **four-day** event. [The other story](/sport/other).",
+        ].join("\n");
+      const files = [
+        {
+          folder: "sport",
+          name: "old-address",
+          source: file("editorial-preview"),
+        },
+        { folder: "sport", name: "invented", source: file("sample") },
+      ];
+      expect(await importSignal(payload, publisher, files)).toEqual([
+        "sport/old-address",
+      ]);
+      expect(await importSignal(payload, publisher, files)).toEqual([]);
+      const { docs } = await payload.find({
+        collection: "signal-stories",
+        where: { slug: { equals: "sport/old-address" } },
+      });
+      expect(docs[0]).toMatchObject({
+        status: "draft",
+        byline: "Source: an office",
+        publishedAt: "2026-10-03T12:00:00.000Z",
+        tenant: { slug: "signal" },
+        sources: [{ label: "The release" }],
+      });
+      expect(JSON.stringify(docs[0]?.body)).toContain("/sport/other");
+    });
+
+    it("shows Signal's staff only their own locks", async () => {
+      const draft = await story(writer, "Being edited");
+      for (const user of [writer, editor])
+        await payload.create({
+          collection: "payload-locked-documents",
+          data: {
+            document: { relationTo: "signal-stories", value: draft.id },
+            user: { relationTo: "users", value: user.id },
+          },
+        });
+      const mine = await payload.find({
+        collection: "payload-locked-documents",
+        ...as(writer),
+      });
+      expect(mine.totalDocs).toBe(1);
+    });
   });
 });

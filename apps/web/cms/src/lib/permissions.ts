@@ -32,13 +32,31 @@ export const WEATHER_KEYS: ReadonlySet<string> = new Set([
   "cms.weather-now.note",
 ]);
 
-/** True for the people who work on the weather content; a sign-in is not enough. */
-export function isWeatherStaff(user: unknown): boolean {
+export const SIGNAL_PUBLISH_KEY = "cms.signal.publish";
+/** The keys for work on Grenada Signal's content, as the API names them. */
+export const SIGNAL_KEYS: ReadonlySet<string> = new Set([
+  "cms.signal.write",
+  SIGNAL_PUBLISH_KEY,
+]);
+
+const holdsAny = (user: unknown, keys: ReadonlySet<string>): boolean => {
   const { isSuperuser, permissionKeys } = (user ??
     {}) as NonNullable<StaffUser>;
   if (isSuperuser === true) return true;
   return (
     Array.isArray(permissionKeys) &&
-    permissionKeys.some((key) => WEATHER_KEYS.has(String(key)))
+    permissionKeys.some((key) => keys.has(String(key)))
   );
-}
+};
+
+/** True for the people who work on the weather content; a sign-in is not enough. */
+export const isWeatherStaff = (user: unknown): boolean =>
+  holdsAny(user, WEATHER_KEYS);
+
+/** True for the people who work on Grenada Signal's content. */
+export const isSignalStaff = (user: unknown): boolean =>
+  holdsAny(user, SIGNAL_KEYS);
+
+/** True for the people who work on any content in this CMS. */
+export const isCmsStaff = (user: unknown): boolean =>
+  isWeatherStaff(user) || isSignalStaff(user);

@@ -1,7 +1,8 @@
 import type { CollectionConfig } from "payload";
-import { editorsOnly, staffOnly } from "../access";
 import { mediaDirectory } from "../env";
 import {
+  createMedia,
+  deleteMedia,
   editMedia,
   readMedia,
   stampUploader,
@@ -27,13 +28,13 @@ export const Media: CollectionConfig = {
   labels: { singular: "Media", plural: "Media" },
   admin: {
     useAsTitle: "alt",
-    description: "Images and documents for GMS website content.",
+    description: "Images and documents. Each belongs to one publication.",
   },
   access: {
-    create: staffOnly,
+    create: createMedia,
     read: readMedia,
     update: editMedia,
-    delete: editorsOnly,
+    delete: deleteMedia,
   },
   hooks: {
     beforeOperation: [limitReaderSort],

@@ -7,7 +7,7 @@ by name, so a new ``cms.`` key reaches nobody but superusers until it is added t
 
 Signal's content is behind a release switch. While that is off, its keys reach nobody,
 its grant opens no sign-in and nobody can be given it. The CMS shows the content only to
-people whose keys name it, so it needs no switch of its own.
+superusers and to people whose keys name it, so it needs no switch of its own.
 """
 
 from sqlalchemy.ext.asyncio import AsyncSession

@@ -6,11 +6,11 @@ import type {
   PayloadRequest,
   Where,
 } from "payload";
-import { hasPermission } from "../access";
-import { isWeatherStaff } from "./permissions";
+import type { StaffUser } from "./permissions";
+import { hasPermission, isCmsStaff, SIGNAL_PUBLISH_KEY } from "./permissions";
 import { PUBLISHED } from "./publication-status";
-
-const MANAGE_KEY = "cms.article.manage";
+import type { TenantSlug } from "./tenants";
+import { TENANTS, tenantIds } from "./tenants";
 
 /** The paths of every field that holds a media item, in one collection or global. */
 export function mediaPaths(fields: FlattenedField[], prefix = ""): string[] {
@@ -73,24 +73,55 @@ export async function isUsedOnSite(
   return false;
 }
 
+/** What lets a person add a file, and change any file, in each publication. */
+const MEDIA_KEYS: Record<TenantSlug, { add: string; manage: string }> = {
+  gms: { add: "cms.article.create", manage: "cms.article.manage" },
+  signal: { add: "cms.signal.write", manage: SIGNAL_PUBLISH_KEY },
+};
+
+const managedTenants = (user: StaffUser): TenantSlug[] =>
+  TENANTS.map((tenant) => tenant.slug).filter((slug) =>
+    hasPermission(user, MEDIA_KEYS[slug].manage)
+  );
+
+export const createMedia: Access = ({ req }) =>
+  TENANTS.some(({ slug }) => hasPermission(req.user, MEDIA_KEYS[slug].add));
+
+/** A publication's own managers delete its files. */
+export const deleteMedia: Access = async ({ req }) => {
+  if (req.user?.isSuperuser === true) return true;
+  const managed = managedTenants(req.user);
+  if (managed.length === 0) return false;
+  const ids = await tenantIds(req.payload, req);
+  return { tenant: { in: managed.map((slug) => ids[slug]) } };
+};
+
 /**
  * Media edits follow the same rule as content edits: a writer changes their own
- * file while nothing published uses it; anything else needs
- * `cms.article.manage`. A file with no recorded uploader is a manager's.
+ * file while nothing published uses it; anything else needs the manager's key of
+ * the file's publication. A file with no recorded uploader is a manager's.
  */
-export const editMedia: Access = async ({ req, id }) => {
-  if (hasPermission(req.user, MANAGE_KEY)) return true;
-  if (!(hasPermission(req.user, "cms.article.create") && req.user && id))
-    return false;
+export const editMedia: Access = async (args) => {
+  const { req, id } = args;
+  if (req.user?.isSuperuser === true) return true;
+  if (!(req.user && id)) return deleteMedia(args);
   const media = (await req.payload.findByID({
     collection: "media",
     id,
-    depth: 0,
+    depth: 1,
     disableErrors: true,
     overrideAccess: true,
     req,
-  })) as { uploadedBy?: unknown } | null;
-  if (String(media?.uploadedBy) !== String(req.user.id)) return false;
+  })) as { uploadedBy?: unknown; tenant?: { slug?: string } | null } | null;
+  const slug = TENANTS.find((t) => t.slug === media?.tenant?.slug)?.slug;
+  if (!(media && slug)) return false;
+  if (hasPermission(req.user, MEDIA_KEYS[slug].manage)) return true;
+  if (!hasPermission(req.user, MEDIA_KEYS[slug].add)) return false;
+  const uploader =
+    media.uploadedBy && typeof media.uploadedBy === "object"
+      ? (media.uploadedBy as { id?: unknown }).id
+      : media.uploadedBy;
+  if (String(uploader) !== String(req.user.id)) return false;
   return !(await isUsedOnSite(req, id));
 };
 
@@ -99,7 +130,7 @@ export const editMedia: Access = async ({ req, id }) => {
  * server-side reading; the signed-out REST list and count do not.
  */
 export const readMedia: Access = ({ req, id, isReadingStaticFile }) =>
-  isWeatherStaff(req.user) ||
+  isCmsStaff(req.user) ||
   Boolean(isReadingStaticFile) ||
   (!req.user && req.payloadAPI !== "REST") ||
   id !== undefined;
@@ -122,7 +153,7 @@ export const uploadedByField: Field = {
   relationTo: "users",
   access: {
     create: () => false,
-    read: ({ req }) => isWeatherStaff(req.user),
+    read: ({ req }) => isCmsStaff(req.user),
     update: () => false,
   },
   admin: { readOnly: true, position: "sidebar" },

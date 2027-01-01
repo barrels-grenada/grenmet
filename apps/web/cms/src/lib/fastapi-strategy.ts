@@ -1,9 +1,11 @@
+import { getUserTenantIDs } from "@payloadcms/plugin-multi-tenant/utilities";
 import type { AuthStrategy } from "payload";
 import { getEnv } from "../env";
 import { isFromAnotherSite } from "./another-site";
 import { getAuthConfig } from "./auth-config";
 import { lookForDeletedAccounts } from "./deleted-accounts";
 import { readFastApiIdentity } from "./fastapi-identity";
+import { tenantSlugsOf } from "./tenants";
 
 export const fastApiStrategy: AuthStrategy = {
   name: "fastapi-session",
@@ -60,7 +62,10 @@ export const fastApiStrategy: AuthStrategy = {
       user.username !== identity.username ||
       user.isSuperuser !== identity.isSuperuser ||
       JSON.stringify(user.permissionKeys ?? []) !==
-        JSON.stringify(identity.permissionKeys)
+        JSON.stringify(identity.permissionKeys) ||
+      // An account mirrored before tenants has none yet; the save fills it in.
+      getUserTenantIDs(user as never).length !==
+        tenantSlugsOf({ ...identity, id: user.id }).length
     ) {
       user = await payload.update({
         collection: "users",

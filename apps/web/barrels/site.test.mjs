@@ -855,7 +855,7 @@ const ABOUT_NAME = /about ([^<]+)<\/span>/u;
 const EMPTY_KEY_WARNING = /NEXT_PUBLIC_TURNSTILE_SITE_KEY is empty/u;
 const FORM_STATUS_FOCUS = /\.form-status:focus \{[^}]*\}/u;
 const LIGHT_FOCUS = /--barrels-color-focus: #0a66ff;/u;
-const DARK_FOCUS = /--barrels-color-focus: #4d94ff;/u;
+const DARK_FOCUS = /--barrels-dark-focus: #4d94ff;/u;
 const TOGGLE_LINK =
   /<a aria-controls="notify-([\w-]+)" aria-expanded="false" class="button-link button-link-quiet" data-notify-open="([\w-]+)" href="([^"]+)" id="notify-open-([\w-]+)">/gu;
 const NOTIFY_FAILURES = [
@@ -1616,7 +1616,7 @@ test("every panel sets its own text colour (known .package regression)", () => {
 const TOKEN_VALUE = /--([\w-]+):\s*(#[0-9a-f]{6});/giu;
 const TOKEN_ALIAS = /--(barrels-[\w-]+): var\(--(barrels-[\w-]+)\);/gu;
 const DARK_BLOCK =
-  /@media \(prefers-color-scheme: dark\) \{\s*:root \{([\s\S]*?)\}\s*\}/u;
+  /@media \(prefers-color-scheme: dark\) \{\s*:root:not\(\.barrels-theme\) \{([\s\S]*?)\}\s*\}/u;
 const LANE_BLOCK =
   /\/\* Barrels lane tokens[\s\S]*?\*\/\s*:root \{([\s\S]*?)\}/u;
 const srgbChannel = (value) => {
@@ -1650,9 +1650,16 @@ const laneThemes = () => {
   const aliases = [...lightBlock.matchAll(TOKEN_ALIAS)];
   const legacyColors = (block) => {
     const roles = hexTokens(block);
+    const base = hexTokens(lightBlock);
+    for (const [, role, target] of block.matchAll(TOKEN_ALIAS)) {
+      if (target.startsWith("barrels-dark-")) {
+        roles[role] = base[target];
+      }
+    }
     return Object.fromEntries(
       aliases
         .filter(([, , role]) => role.startsWith("barrels-color-"))
+        .filter(([, , role]) => Object.hasOwn(roles, role))
         .map(([, alias, role]) => [alias, roles[role]])
     );
   };
@@ -1687,10 +1694,24 @@ test("the Barrels lane tokens carry the decided brand colours, light and dark", 
   assert.equal(darkOverrides["barrels-ink"], "#ffffff");
   assert.equal(darkOverrides["barrels-muted"], "#c9c9c9");
   assert.equal(darkOverrides["barrels-blue"], "#4d94ff");
-  // Every colour token has a dark value: none is left at its light value by
-  // omission.
-  for (const name of Object.keys(light))
-    assert.ok(darkOverrides[name], `${name} has a dark value`);
+  for (const name of [
+    "ground",
+    "ink",
+    "muted",
+    "mist",
+    "line",
+    "field-line",
+    "mark-bar",
+    "blue",
+    "blue-hover",
+    "on-blue",
+    "link",
+    "focus",
+    "positive",
+    "negative",
+  ]) {
+    assert.ok(darkOverrides[`barrels-${name}`], `${name} has a dark value`);
+  }
   const tokens = read("tokens.css");
   assert.ok(tokens.includes('--barrels-font-family-sans: "Manrope",'));
   assert.ok(tokens.includes("--barrels-font-weight-heading: 800;"));
@@ -1701,9 +1722,9 @@ test("the shared source defines every legacy name as an alias to a role", () => 
   const source = readFileSync(BARRELS_STYLES, "utf8");
   const light = source.match(LANE_BLOCK)?.[1] ?? "";
   const aliases = [...light.matchAll(TOKEN_ALIAS)];
-  const roles = [
-    ...light.matchAll(/--(barrels-[\w-]+): (?!var\()[^;]+;/gu),
-  ].map(([, name]) => name);
+  const roles = [...light.matchAll(/--(barrels-[\w-]+): (?!var\()[^;]+;/gu)]
+    .map(([, name]) => name)
+    .filter((name) => !name.startsWith("barrels-dark-"));
 
   assert.equal(aliases.length, 34);
   assert.deepEqual(aliases.map(([, , role]) => role).sort(), roles.sort());

@@ -16,6 +16,7 @@ const sources = {
   "bus.md": ["apps/pwa/bus/src/styles/app.css"],
   "bookings.md": ["packages/ui/src/styles/globals.css"],
   "account.md": [
+    "packages/ui/src/styles/barrels.css",
     "packages/ui/src/styles/globals.css",
     "apps/web/account/src/app/globals.css",
   ],

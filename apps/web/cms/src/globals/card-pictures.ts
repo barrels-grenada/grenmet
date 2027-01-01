@@ -1,12 +1,13 @@
 import { CARD_PICTURE_KINDS } from "@barrelsgd/gms/card-pictures";
 import type { Field, GlobalConfig } from "payload";
-import { HOMEPAGE_KEY, hasPermission } from "../access";
+import { HOMEPAGE_KEY, hasPermission, isWeatherStaff } from "../access";
 import {
   checkPicture,
   checkPictureCredit,
   checkShowUntil,
 } from "../lib/card-pictures";
 import { recordGlobalSave } from "../lib/publication-log";
+import { weatherFiles } from "../lib/tenants";
 
 /** The picker shows and reads Grenada time, whatever the editor's computer says. */
 const GRENADA_TIME = {
@@ -25,6 +26,7 @@ function kindFields(key: string, label: string): Field {
         label: "Picture",
         type: "upload",
         relationTo: "media",
+        filterOptions: weatherFiles,
         validate: checkPicture,
         admin: {
           description:
@@ -91,9 +93,9 @@ export const CardPictures: GlobalConfig = {
   access: {
     // The public site gets only what is showing now, through /api/public/home.
     // This keeps the schedule private, not the files: media is public.
-    read: ({ req }) => Boolean(req.user),
+    read: ({ req }) => isWeatherStaff(req.user),
     update: ({ req }) => hasPermission(req.user, HOMEPAGE_KEY),
-    readVersions: ({ req }) => Boolean(req.user),
+    readVersions: ({ req }) => isWeatherStaff(req.user),
   },
   versions: { max: 20 },
   hooks: {

@@ -1,13 +1,14 @@
+import { emailPalette } from "./palette";
+
 /**
  * The brand colour rule for customer email. One rule in two languages: the same
  * decisions are made in `apps/api/fastapi/src/email_colour.py`, and `colour.test.ts`
  * and `tests/test_email_colour.py` check the same table.
  *
  * An accent is printed only when it is six-digit hex and reaches 4.5:1 against
- * white (the text on the buttons and chips); otherwise the Barrels navy is used.
+ * white (the text on the buttons and chips); otherwise the default accent is used.
  */
 
-export const NAVY = "#0b132b";
 const MIN_CONTRAST = 4.5;
 const HEX = /^#[0-9a-fA-F]{6}$/u;
 
@@ -29,10 +30,10 @@ export function contrastWithWhite(hex: string): number {
   return 1.05 / (luminance(hex) + 0.05);
 }
 
-/** The accent to print: lower-case hex that clears 4.5:1 against white, else navy. */
+/** The accent to print: lower-case hex that clears 4.5:1 against white, else the default accent. */
 export function safeAccent(value: string | null | undefined): string {
   if (value && HEX.test(value) && contrastWithWhite(value) >= MIN_CONTRAST) {
     return value.toLowerCase();
   }
-  return NAVY;
+  return emailPalette.accentDefault;
 }

@@ -1,5 +1,5 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { stripTypeScriptTypes } from "node:module";
+import { createRequire, stripTypeScriptTypes } from "node:module";
 import { argv, env } from "node:process";
 import { withStagingAddresses } from "../../../packages/ui/src/lib/staging-address.ts";
 import { withCspReporting } from "../../../scripts/ops/csp-report-headers.mjs";
@@ -81,7 +81,12 @@ writeFileSync(
 partials.store = renderStore(appCatalogue, { notify });
 // The shared Barrels header (ADR-0087), drawn by the same module the React
 // apps use. The grid lists the live apps that have an address.
-const { renderSharedHeaderHtml } = await loadSharedHeader();
+const { renderBarrelsMarkHtml, renderSharedHeaderHtml } =
+  await loadSharedHeader();
+partials["site-footer"] = partials["site-footer"].replace(
+  "<!-- @brand-mark -->",
+  renderBarrelsMarkHtml()
+);
 partials.backdrop = renderBackdrop();
 partials["title-backdrop"] = renderTitleBackdrop();
 partials["search-backdrop"] = renderSearchBackdrop();
@@ -247,7 +252,7 @@ writeFileSync(
   new URL("api-config.mjs", output),
   `export const API_ORIGIN = ${JSON.stringify(apiOrigin)};\n`
 );
-// Brand assets (#2475): the Bands mark and lockup, the icons and the
+// Brand assets (#2475): the cask mark and lockup, the icons and the
 // self-hosted Manrope file. The CSP allows fonts and images from 'self' only.
 const BRAND_ASSETS = [
   "favicon.svg",
@@ -305,8 +310,15 @@ for (const module of [
   writeFileSync(new URL(`${module}.js`, output), stripTypeScriptTypes(source));
 }
 // tokens.css: the shared UI tokens (spacing and the type scale), then the
-// Barrels lane's own colour and type tokens, light and dark (brand.css).
-const brandTokens = readFileSync(new URL("brand.css", directory), "utf8");
+// Barrels lane's own colour and type tokens, light and dark. Resolve the
+// package's style export from its scope so this static build needs no install.
+const fromUi = createRequire(
+  new URL("../../../packages/ui/package.json", directory)
+);
+const brandTokens = readFileSync(
+  fromUi.resolve("@barrelsgd/ui/styles/barrels"),
+  "utf8"
+);
 writeFileSync(
   new URL("tokens.css", output),
   `:root {${tokens}\n}\n${brandTokens}`

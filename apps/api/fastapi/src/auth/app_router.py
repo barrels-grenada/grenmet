@@ -405,13 +405,18 @@ async def app_deleted_accounts(
         401: {"model": ApiError, "description": "Invalid token or app access revoked"}
     },
 )
-async def get_app_identity(*, app: AppDep, user: AppMember) -> AppIdentityPublic:
+async def get_app_identity(
+    *, session: SessionDep, app: AppDep, user: AppMember
+) -> AppIdentityPublic:
+    is_cms = app.key == "cms"
     return AppIdentityPublic(
         id=str(user.id),
         username=user.username,
         email=user.email,
         is_superuser=user.is_superuser and not app_consent.applies(app),
-        permission_keys=cms_access.permission_keys(user) if app.key == "cms" else [],
+        permission_keys=await cms_access.permission_keys(session, user)
+        if is_cms
+        else [],
         shown_name=shown_names.name_of(user),
     )
 

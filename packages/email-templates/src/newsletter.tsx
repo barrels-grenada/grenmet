@@ -9,6 +9,7 @@ import {
   Section,
   Text,
 } from "react-email";
+import { emailPalette } from "./components/palette";
 
 export interface NewsletterAlert {
   areas: string;
@@ -172,14 +173,14 @@ export default NewsletterEmail;
 // ─── Styles ──────────────────────────────────────────────────────────────────
 
 const bodyStyle: React.CSSProperties = {
-  backgroundColor: "#f3f8fc",
+  backgroundColor: emailPalette.page,
   fontFamily: "Arial, Helvetica, sans-serif",
   margin: 0,
   padding: 0,
 };
 
 const container: React.CSSProperties = {
-  backgroundColor: "#ffffff",
+  backgroundColor: emailPalette.card,
   margin: "40px auto",
   maxWidth: "600px",
   borderRadius: "8px",
@@ -187,12 +188,12 @@ const container: React.CSSProperties = {
 };
 
 const header: React.CSSProperties = {
-  backgroundColor: "#ffffff",
+  backgroundColor: emailPalette.card,
   padding: "32px 40px 0",
 };
 
 const eyebrow: React.CSSProperties = {
-  color: "#6b7280",
+  color: emailPalette.muted,
   fontSize: "13px",
   letterSpacing: "0.04em",
   margin: "0 0 8px",
@@ -200,7 +201,7 @@ const eyebrow: React.CSSProperties = {
 };
 
 const heading: React.CSSProperties = {
-  color: "#0b132b",
+  color: emailPalette.ink,
   fontSize: "20px",
   fontWeight: "600",
   lineHeight: "1.4",
@@ -208,15 +209,15 @@ const heading: React.CSSProperties = {
 };
 
 const dateStyle: React.CSSProperties = {
-  color: "#6b7280",
+  color: emailPalette.muted,
   fontSize: "14px",
   margin: "4px 0 0",
 };
 
 const notice: React.CSSProperties = {
-  backgroundColor: "#fff7ed",
-  borderLeft: "4px solid #f59e0b",
-  color: "#7c2d12",
+  backgroundColor: emailPalette.testNoticeBackground,
+  borderLeft: `4px solid ${emailPalette.testNoticeBorder}`,
+  color: emailPalette.testNoticeText,
   fontSize: "14px",
   margin: "16px 0 0",
   padding: "10px 14px",
@@ -227,20 +228,20 @@ const content: React.CSSProperties = {
 };
 
 const sectionHeading: React.CSSProperties = {
-  color: "#0b132b",
+  color: emailPalette.ink,
   fontSize: "17px",
   fontWeight: "600",
   margin: "0 0 8px",
 };
 
 const alertBlock: React.CSSProperties = {
-  borderLeft: "4px solid #b91c1c",
+  borderLeft: `4px solid ${emailPalette.newsletterAlertBorder}`,
   margin: "0 0 12px",
   padding: "8px 14px",
 };
 
 const alertTitle: React.CSSProperties = {
-  color: "#0b132b",
+  color: emailPalette.ink,
   fontSize: "16px",
   fontWeight: "600",
   margin: 0,
@@ -257,25 +258,25 @@ const postTitle: React.CSSProperties = {
 };
 
 const paragraph: React.CSSProperties = {
-  color: "#4b5563",
+  color: emailPalette.secondaryText,
   fontSize: "15px",
   lineHeight: "1.6",
   margin: "4px 0",
 };
 
 const small: React.CSSProperties = {
-  color: "#4b5563",
+  color: emailPalette.secondaryText,
   fontSize: "13px",
   margin: "0 0 8px",
 };
 
 const divider: React.CSSProperties = {
-  borderColor: "#d0d5dd",
+  borderColor: emailPalette.divider,
   margin: "0 0 20px",
 };
 
 const footer: React.CSSProperties = {
-  color: "#6b7280",
+  color: emailPalette.muted,
   fontSize: "13px",
   lineHeight: "1.5",
   margin: "0 0 24px",

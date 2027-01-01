@@ -1,6 +1,7 @@
 // SharedHeader lives in @barrelsgd/ui; its component tests run here because
 // this app has the jsdom and Testing Library setup (packages/ui has neither).
 import { SharedHeader } from "@barrelsgd/ui/components/shared-header";
+import { BARRELS_CASK_PATHS } from "@barrelsgd/ui/lib/shared-header";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
@@ -48,6 +49,13 @@ describe("SharedHeader", () => {
 
   it("uses tokens only, so it follows the device theme", () => {
     const { container } = render(<SharedHeader brand={{ kind: "account" }} />);
+    // The cask keeps its own colours in both themes. Its fills are compared with
+    // the Barrels tokens in apps/web/barrels/site.test.mjs.
+    const caskFills = [...container.querySelectorAll("svg g path")].map(
+      (path) => path.getAttribute("fill")
+    );
+    expect(caskFills).toEqual(BARRELS_CASK_PATHS.map(({ fill }) => fill));
+    for (const path of container.querySelectorAll("svg g path")) path.remove();
     expect(container.innerHTML).not.toMatch(HEX_COLOUR);
   });
 });

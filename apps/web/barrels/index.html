@@ -77,7 +77,6 @@
             >Search apps</label
           >
           <input
-            aria-describedby="store-search-status"
             autocomplete="off"
             id="store-search-input"
             placeholder="Search apps"
@@ -98,19 +97,25 @@
         </search>
       </section>
 
-      <!-- Filled by forecast.mjs only while GMS has a warning in force. -->
-      <div role="status">
-        <section
-          aria-labelledby="gms-alerts-title"
-          class="gms-alerts"
-          data-forecast-alerts-card
-          hidden
-        >
-          <h2 id="gms-alerts-title">Weather warnings in force</h2>
-          <ul data-forecast-alerts></ul>
-          <a href="https://cap.barrels.gd">See the warnings on the Alert hub</a>
-        </section>
-      </div>
+      <section
+        aria-labelledby="gms-alerts-title"
+        class="gms-alerts"
+        data-forecast-alerts-card
+        hidden
+      >
+        <h2 data-forecast-alerts-title id="gms-alerts-title">
+          Weather warnings
+        </h2>
+        <p data-forecast-alerts-note hidden></p>
+        <!-- biome-ignore lint/a11y/noRedundantRoles: Safari needs list semantics when markers are removed. -->
+        <ul data-forecast-alerts hidden role="list"></ul>
+        <a href="https://cap.barrels.gd">See the warnings on the Alert hub</a>
+      </section>
+      <div
+        class="visually-hidden"
+        data-forecast-alerts-announcement
+        role="status"
+      ></div>
 
       <!-- @store -->
 
@@ -141,6 +146,7 @@
           <div class="field">
             <label for="newsletter-email">Email address</label>
             <input
+              aria-describedby="newsletter-email-error newsletter-status"
               autocomplete="email"
               data-validate
               id="newsletter-email"
@@ -154,7 +160,12 @@
           <div class="form-actions">
             <button type="submit">Subscribe</button>
           </div>
-          <p aria-live="polite" class="form-status" role="status"></p>
+          <p
+            aria-live="polite"
+            class="form-status"
+            id="newsletter-status"
+            role="status"
+          ></p>
         </form>
         <noscript>
           <p class="form-note">

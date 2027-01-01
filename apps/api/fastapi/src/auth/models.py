@@ -86,6 +86,10 @@ class User(Base):
         CheckConstraint(
             "cms_access IN ('none', 'writer', 'publisher')", name="ck_user_cms_access"
         ),
+        CheckConstraint(
+            "cms_signal_access IN ('none', 'writer', 'publisher')",
+            name="ck_user_cms_signal_access",
+        ),
         # Usernames are unique ignoring case (#2680).
         Index("uq_user_username_lower", text("lower(username)"), unique=True),
         # Emails are unique ignoring case (#4008) and stored lower-case.
@@ -120,7 +124,11 @@ class User(Base):
     last_name: Mapped[str] = mapped_column(String(100), nullable=False)
     is_active: Mapped[bool] = mapped_column(default=True)
     is_superuser: Mapped[bool] = mapped_column(default=False)
+    # The weather content of the CMS; Grenada Signal has its own grant.
     cms_access: Mapped[str] = mapped_column(
+        String(16), default="none", server_default="none"
+    )
+    cms_signal_access: Mapped[str] = mapped_column(
         String(16), default="none", server_default="none"
     )
     hashed_password: Mapped[str]

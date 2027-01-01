@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-27
+**Last updated:** 2027-01-01
 
 This guide documents the current FastAPI contract conventions. It complements the generated OpenAPI schema at `apps/api/fastapi/openapi.json` and the generated TypeScript client in `packages/api-client`.
 
@@ -653,6 +653,11 @@ list above, the authoring routes of `src/wxproducts` and the same
 `kind=climate-bulletin` select them. Values are strings like every other product.
 `src/baseline/product_access.py` lists both kinds for the organisation product
 access check, and the generated client enums and Zod schemas include them.
+
+For the Climate Bulletin editor, `GET /eregister/org/season-summary?month=YYYY-MM`
+returns accepted register coverage and suggested values for MBIA. This is a
+staff-only read governed by Climate Bulletin grade access and
+`wxproducts.products.draft`. See [the eRegister climate reference](eregister-reference.md#climate-indices).
 
 **Marine Forecast** (`marine-forecast`, title "Marine Forecast"). Daily, issued at
 05:00 Grenada time. On save, FastAPI sets `area` to "Waters of Grenada, Carriacou
@@ -3564,6 +3569,7 @@ Public `PublicObservation.status` gains `historical`, and a month summary's
   /wmo-deliveries` counts unsent hours before it as `sending_off`.
   `PUT .../sending` also takes an optional `expected_send_from`, the first hour the caller read
   (`null` for none). When present and no longer stored, nothing changes (`409`).
+  Omit `expected_send_from` when turning sending off.
 - _Station registry._ `GET /api/v1/eregister/stations` (list; `include_inactive=false`
   hides retired ones), `POST` (add, `201`), `GET /stations/{station_id}` and
   `PATCH /stations/{station_id}` (edit the keys sent; `station_id` is fixed). A
@@ -3614,10 +3620,12 @@ Public `PublicObservation.status` gains `historical`, and a month summary's
 decoded summary to `EREGISTER_OBS_RECIPIENTS` through the notifications outbox,
 the second writes a csv2bufr CSV for wis2box through an ARQ job with retries.
 `GET /api/v1/eregister/observations/{id}/sends` lists the history (`target`
-`email` or `wis2`, `status` `queued`, `sent` or `failed`). Errors: `404` unknown
-observation, `409` no recipients or WIS2 not configured, rejected or superseded
-or non-SYNOP observation, or already sent without `resend`, `422` the stored
-workbook fails validation. Details: `docs/operations/eregister-wmo-conformance.md`.
+`email` or `wis2`, `status` `queued`, `sent` or `failed`). Partial email delivery
+uses `failed` with a count-only `last_error` beginning with "Email reached ".
+Errors: `404` unknown observation, `409` no recipients or WIS2 not configured,
+rejected or superseded or non-SYNOP observation, or already sent without
+`resend`, `422` the stored workbook fails validation.
+Details: `docs/operations/eregister-wmo-conformance.md`.
 
 #### eRegister QC, review and corrections
 
@@ -4162,7 +4170,13 @@ Signed document history also uses the original filing department after an employ
 
 `PATCH /api/v1/auth/users/{user_id}` accepts `cms_access` (`none`, `writer`,
 `publisher`); only superusers may set it, including when the caller otherwise
-has `user.manage`. User responses expose the stored level. Public registration
+has `user.manage`. User responses expose the stored level. The same route takes
+`cms_signal_access`, the grant for Grenada Signal, with the same values and the
+same rules. A CMS account needs one of the two, and each gives only the editorial
+keys of its own office. While Signal's content is switched off (release switch
+`cms-signal`), its grant gives no key and no sign-in, and setting it to `writer`
+or `publisher` is refused with 409 `cms_signal_off`; `none` is always accepted.
+Public registration
 and self-service profile updates cannot grant CMS access.
 
 `GET /api/v1/auth/apps/{app}/me` returns live app-scoped identity and, for CMS,
@@ -4173,7 +4187,8 @@ administrator). Email verification is not required. CMS tokens cannot access
 staff APIs.
 Access changes revoke CMS sessions; already-issued tokens read current grants.
 The additive `cmsaccess20261007` migration defaults existing users to `none`;
-system administrators retain full CMS access.
+system administrators retain full CMS access. `signalcmsaccess20270122` does the
+same for `cms_signal_access`.
 
 ### Administrator-mediated account activation
 

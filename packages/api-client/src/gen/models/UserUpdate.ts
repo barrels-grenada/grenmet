@@ -11,6 +11,10 @@ export type UserUpdate = {
    * @default 'none'
    */
   cms_access?: StaffMePublicPropertiesCmsAccessEnum;
+  /**
+   * @default 'none'
+   */
+  cms_signal_access?: StaffMePublicPropertiesCmsAccessEnum;
   email?: string | null;
   username?: string | null;
   title?: Title | null;

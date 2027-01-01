@@ -314,7 +314,7 @@ const searchData = ({ name, line, tone, id }) =>
 const forecastText = (line) =>
   `<strong data-forecast-line>${escapeHtml(line)}</strong>
 <span>Forecast by the Grenada Meteorological Service</span>
-<span data-forecast-alerts-status role="status"></span>`;
+<span data-forecast-alerts-status>See the Alert hub for current warnings.</span>`;
 
 const tile = (entry) => {
   const { href, icon, line, name, picture, tone } = entry;
@@ -331,6 +331,7 @@ const tile = (entry) => {
   return `<${element} class="tile-item${kind}"${searchData(entry)}>
 <a class="tile ${tone}"${isForecast ? " data-forecast" : ""} href="${escapeHtml(href)}">${picture ? PICTURES[picture] : ""}${ICONS[icon]}${high}<b>${escapeHtml(name)}</b>
 ${text}</a>
+${isForecast ? '<button class="forecast-retry" data-forecast-retry hidden type="button">Try again</button>' : ""}
 </${element}>`;
 };
 
@@ -339,7 +340,7 @@ export const iconHtml = ({ icon, tone }) => {
   return `<span aria-hidden="true" class="icon ${tone}">${ICONS[icon]}</span>`;
 };
 // The pictures behind the page name, at home in home.css by their order. Each
-// is one of the app pictures; the pills are the bars of the mark.
+// is one of the app pictures or a decorative pill.
 const BACKDROP = [
   ["weather", "sky"],
   ["ticket", "coral"],
@@ -420,7 +421,7 @@ const notifyForm = (
 ) => `<form class="notify-form" data-notify-form="${id}" hidden id="notify-${id}" novalidate>
 <div class="field">
 <label for="notify-${id}-email">Email address</label>
-<input autocomplete="email" aria-describedby="notify-${id}-note" data-validate id="notify-${id}-email" maxlength="254" name="email" required type="email">
+<input autocomplete="email" aria-describedby="notify-${id}-note notify-${id}-email-error notify-${id}-status" data-validate id="notify-${id}-email" maxlength="254" name="email" required type="email">
 <p class="error" hidden id="notify-${id}-email-error"></p>
 </div>
 <p class="form-note" id="notify-${id}-note">We send a confirmation link first. Every email we send has an unsubscribe link.</p>

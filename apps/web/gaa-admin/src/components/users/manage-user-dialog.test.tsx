@@ -37,6 +37,7 @@ import {
   MOVED_GRADE_NOTICE,
 } from "./employment-section";
 import { ManageUserDialog, NO_EMPLOYMENT_NOTICE } from "./manage-user-dialog";
+import { SignalCmsProvider } from "./signal-cms";
 
 const actor = vi.hoisted(() => ({ is_superuser: true }));
 vi.mock("@barrelsgd/auth", () => ({ useSessionUser: () => actor }));
@@ -123,13 +124,19 @@ async function readyAssign() {
   return assign;
 }
 
-function renderDialog(roles: RolePublic[] = ROLES, user = USER) {
+function renderDialog(
+  roles: RolePublic[] = ROLES,
+  user = USER,
+  isSignalCmsOn = false
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   const tree = (person: UserPublic) => (
     <QueryClientProvider client={queryClient}>
-      <ManageUserDialog open roles={roles} user={person} />
+      <SignalCmsProvider isOn={isSignalCmsOn}>
+        <ManageUserDialog open roles={roles} user={person} />
+      </SignalCmsProvider>
     </QueryClientProvider>
   );
   const view = render(tree(user));
@@ -979,6 +986,34 @@ describe("CMS access", () => {
         ).not.toBeDisabled()
       );
     }
+  });
+  it("gives access to Grenada Signal on its own, and only while that is open", async () => {
+    const updates: unknown[] = [];
+    server.use(
+      http.patch(`${BASE}/api/v1/auth/users/u-1`, async ({ request }) => {
+        const body = (await request.json()) as Partial<UserPublic>;
+        updates.push(body);
+        storedUser = { ...storedUser, ...body };
+        return HttpResponse.json(storedUser);
+      })
+    );
+    const { unmount } = renderDialog();
+    expect(
+      screen.queryByRole("combobox", { name: "Signal access" })
+    ).toBeNull();
+    unmount();
+
+    renderDialog(ROLES, USER, true);
+    const weather = screen.getByRole("combobox", { name: "CMS access" });
+    fireEvent.change(screen.getByRole("combobox", { name: "Signal access" }), {
+      target: { value: "writer" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save Signal access" }));
+    await waitFor(() =>
+      expect(updates).toEqual([{ cms_signal_access: "writer" }])
+    );
+    expect(weather).toHaveValue("none");
+    expect(storedUser.cms_access ?? "none").toBe("none");
   });
   it("hides access controls from non-administrators", () => {
     actor.is_superuser = false;
@@ -3723,7 +3758,11 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     renderDialog(ROLES);
     const access = await screen.findByRole("combobox", { name: "CMS access" });
     fireEvent.change(access, { target: { value: "writer" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save CMS access" }));
+    const save = screen.getByRole("button", { name: "Save CMS access" });
+    // A press also moves focus to the button; fireEvent.click does not. Without
+    // it, focus returns to whatever the dialog focused first as it opened.
+    save.focus();
+    fireEvent.click(save);
     await screen.findByLabelText("Authenticator code");
     expect(access).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));

@@ -1,13 +1,15 @@
 import type { CollectionConfig } from "payload";
-import { editorsOnly, staffOnly } from "../access";
 import { mediaDirectory } from "../env";
 import {
+  createMedia,
+  deleteMedia,
   editMedia,
   readMedia,
   stampUploader,
   uploadedByField,
 } from "../lib/media-access";
-import { limitReaderSort } from "../lib/reader-sort";
+import { limitCmsReaderSort } from "../lib/reader-sort";
+import { fileTenantFromPage } from "../lib/tenants";
 
 /**
  * Media files are public and rarely change, so browsers and any cache in front
@@ -27,16 +29,17 @@ export const Media: CollectionConfig = {
   labels: { singular: "Media", plural: "Media" },
   admin: {
     useAsTitle: "alt",
-    description: "Images and documents for GMS website content.",
+    description: "Images and documents. Each belongs to one publication.",
   },
   access: {
-    create: staffOnly,
+    create: createMedia,
     read: readMedia,
     update: editMedia,
-    delete: editorsOnly,
+    delete: deleteMedia,
   },
   hooks: {
-    beforeOperation: [limitReaderSort],
+    beforeOperation: [limitCmsReaderSort],
+    beforeValidate: [fileTenantFromPage],
     beforeChange: [stampUploader],
   },
   upload: {

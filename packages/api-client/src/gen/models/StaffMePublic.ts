@@ -32,6 +32,10 @@ export type StaffMePublic = {
    */
   cms_access?: StaffMePublicPropertiesCmsAccessEnum;
   /**
+   * @default 'none'
+   */
+  cms_signal_access?: StaffMePublicPropertiesCmsAccessEnum;
+  /**
    * @default false
    */
   registration_pending?: boolean;

@@ -4,7 +4,13 @@ import type {
   CollectionConfig,
   Field,
 } from "payload";
-import { editContent, editorsOnly, readPosts, staffOnly } from "../access";
+import {
+  editContent,
+  editorsOnly,
+  isWeatherStaff,
+  readPosts,
+  staffOnly,
+} from "../access";
 import { getEnv } from "../env";
 import { relatedLinksField, validateRelatedLinks } from "../fields/common";
 import { buildSlug, slugField } from "../fields/slug";
@@ -77,7 +83,9 @@ export function editorialCollection({
       // "Preview on the real site": a signed, short-lived link. No button
       // unless the weather site's preview address is configured.
       preview: isPreviewCollection(slug)
-        ? (doc) => {
+        ? (doc, { req }) => {
+            // The link opens a draft without a sign-in.
+            if (!isWeatherStaff(req.user)) return null;
             const env = getEnv();
             return previewHref({
               collection: slug,
@@ -87,6 +95,7 @@ export function editorialCollection({
             });
           }
         : undefined,
+      hidden: ({ user }) => !isWeatherStaff(user),
       ...admin,
     },
     access: {

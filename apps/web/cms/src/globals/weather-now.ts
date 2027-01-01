@@ -13,6 +13,7 @@ export const WeatherNow: GlobalConfig = {
   admin: { hidden: true },
   access: {
     read: () => false,
+    readVersions: () => false,
     update: () => false,
   },
   versions: { max: 50 },

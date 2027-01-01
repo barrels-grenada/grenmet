@@ -222,6 +222,9 @@ catalogs:
     '@payloadcms/next':
       specifier: 3.97.0
       version: 3.97.0
+    '@payloadcms/plugin-multi-tenant':
+      specifier: 3.97.0
+      version: 3.97.0
     '@payloadcms/richtext-lexical':
       specifier: 3.97.0
       version: 3.97.0
@@ -417,6 +420,9 @@ catalogs:
     tailwindcss:
       specifier: ^4.3.5
       version: 4.3.5
+    three:
+      specifier: 0.188.0
+      version: 0.188.0
     turbo:
       specifier: ^2.11.17
       version: 2.11.18
@@ -1461,6 +1467,9 @@ importers:
       '@payloadcms/next':
         specifier: 'catalog:'
         version: 3.97.0(@types/react@19.3.4)(graphql@16.15.0)(monaco-editor@0.56.0)(next@16.5.3(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.12)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(payload@3.97.0(graphql@16.15.0)(supports-color@8.1.1)(typescript@7.1.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(typescript@7.1.2)
+      '@payloadcms/plugin-multi-tenant':
+        specifier: 'catalog:'
+        version: 3.97.0(@payloadcms/ui@3.97.0(@types/react@19.3.4)(monaco-editor@0.56.0)(next@16.5.3(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.12)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(payload@3.97.0(graphql@16.15.0)(supports-color@8.1.1)(typescript@7.1.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(typescript@7.1.2))(payload@3.97.0(graphql@16.15.0)(supports-color@8.1.1)(typescript@7.1.2))
       '@payloadcms/richtext-lexical':
         specifier: 'catalog:'
         version: 3.97.0(48a271f3116453a84502d8391ea432d6)
@@ -2492,6 +2501,9 @@ importers:
       react-dom:
         specifier: 'catalog:'
         version: 19.3.1(react@19.3.1)
+      three:
+        specifier: 'catalog:'
+        version: 0.188.0
     devDependencies:
       '@barrelsgd/tsconfig':
         specifier: workspace:*
@@ -3034,6 +3046,9 @@ importers:
       '@payloadcms/email-resend':
         specifier: 'catalog:'
         version: 3.97.0(payload@3.97.0(graphql@16.15.0)(supports-color@8.1.1)(typescript@6.0.3))
+      '@payloadcms/plugin-multi-tenant':
+        specifier: 'catalog:'
+        version: 3.97.0(@payloadcms/ui@3.97.0(monaco-editor@0.56.0)(next@16.5.3(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.12)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(payload@3.97.0(graphql@16.15.0)(supports-color@8.1.1)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(typescript@6.0.3))(payload@3.97.0(graphql@16.15.0)(supports-color@8.1.1)(typescript@6.0.3))
       '@payloadcms/richtext-lexical':
         specifier: 'catalog:'
         version: 3.97.0(c7c13f2b4964875cb162f97930c4f75a)
@@ -6735,6 +6750,12 @@ packages:
     peerDependencies:
       graphql: ^16.8.1
       next: '>=15.2.9 <15.3.0 || >=15.3.9 <15.4.0 || >=15.4.11 <15.5.0 || >=16.4.5 <17.0.0'
+      payload: 3.97.0
+
+  '@payloadcms/plugin-multi-tenant@3.97.0':
+    resolution: {integrity: sha512-jPMtrzD002x9L/0YTxhv4JC7a4pVPG6Uen1RwN9OZI29G/zSjySrK7bJcIZKN3VZ4CxND9xKC1pkS+wHg6eMkA==}
+    peerDependencies:
+      '@payloadcms/ui': 3.97.0
       payload: 3.97.0
 
   '@payloadcms/richtext-lexical@3.97.0':
@@ -12414,6 +12435,9 @@ packages:
   thread-stream@3.2.0:
     resolution: {integrity: sha512-zLBvqpwr4Esa0kRjcrzGU6zL25lePWaCLMx0RQFrmteozIfeNdaMLpG5U7PeHzvlFkAWaRKA9/KVW4F60iB+qw==}
 
+  three@0.188.0:
+    resolution: {integrity: sha512-GaivmqgAanchd5Jcw3qV2BY6HwWjkJsYDIuG7MHFNAiVFqrJJjgUtZR+wfCNNIfoWb7pFGcI5nywzfeyvCamYg==}
+
   tiny-invariant@1.3.3:
     resolution: {integrity: sha512-+FbBPE1o9QAYvviau/qC5SE3caw21q3xkvWKBtja5vgqOWIHHJ3ioaq1VPfn/Szqctz2bU/oYeKd9/z5BL+PVg==}
 
@@ -17445,6 +17469,16 @@ snapshots:
       - react-dom
       - supports-color
       - typescript
+
+  '@payloadcms/plugin-multi-tenant@3.97.0(@payloadcms/ui@3.97.0(@types/react@19.3.4)(monaco-editor@0.56.0)(next@16.5.3(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.12)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(payload@3.97.0(graphql@16.15.0)(supports-color@8.1.1)(typescript@7.1.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(typescript@7.1.2))(payload@3.97.0(graphql@16.15.0)(supports-color@8.1.1)(typescript@7.1.2))':
+    dependencies:
+      '@payloadcms/ui': 3.97.0(@types/react@19.3.4)(monaco-editor@0.56.0)(next@16.5.3(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.12)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(payload@3.97.0(graphql@16.15.0)(supports-color@8.1.1)(typescript@7.1.2))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(typescript@7.1.2)
+      payload: 3.97.0(graphql@16.15.0)(supports-color@8.1.1)(typescript@7.1.2)
+
+  '@payloadcms/plugin-multi-tenant@3.97.0(@payloadcms/ui@3.97.0(monaco-editor@0.56.0)(next@16.5.3(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.12)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(payload@3.97.0(graphql@16.15.0)(supports-color@8.1.1)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(typescript@6.0.3))(payload@3.97.0(graphql@16.15.0)(supports-color@8.1.1)(typescript@6.0.3))':
+    dependencies:
+      '@payloadcms/ui': 3.97.0(monaco-editor@0.56.0)(next@16.5.3(@babel/core@7.29.7(supports-color@8.1.1))(@opentelemetry/api@1.9.1)(@playwright/test@1.66.1)(@types/node@26.6.12)(babel-plugin-macros@3.1.0)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(sass@1.77.4))(payload@3.97.0(graphql@16.15.0)(supports-color@8.1.1)(typescript@6.0.3))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@8.1.1)(typescript@6.0.3)
+      payload: 3.97.0(graphql@16.15.0)(supports-color@8.1.1)(typescript@6.0.3)
 
   '@payloadcms/richtext-lexical@3.97.0(48a271f3116453a84502d8391ea432d6)':
     dependencies:
@@ -24110,6 +24144,8 @@ snapshots:
   thread-stream@3.2.0:
     dependencies:
       real-require: 0.2.0
+
+  three@0.188.0: {}
 
   tiny-invariant@1.3.3: {}
 

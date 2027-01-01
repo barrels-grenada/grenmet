@@ -2471,7 +2471,7 @@
           "users"
         ],
         "summary": "Update user by ID",
-        "description": "Update a user within active management scope. Scoped managers may correct names and titles; a holder of `cms.access.assign` (needs two-step sign-in and a fresh step-up) may set cms_access within scope; deactivation, reactivation, email, password, username and is_superuser are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. A GMS portal session steps up with its own authenticator code for is_active, cms_access and names; any other field needs the admin console. Reactivating an account that holds a console role or is a superuser needs the console's step-up. On an account that its owner closed (`closed_until`), `is_active: true` restores it: the old password, passkeys and Google link stop working, the authenticator stays unless `remove_authenticator` is true (admin console only), and `is_active: false` is refused (409). `restore_closure_id` is needed for it and names the closing that the administrator was shown (409 otherwise). Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
+        "description": "Update a user within active management scope. Scoped managers may correct names and titles; a holder of `cms.access.assign` (needs two-step sign-in and a fresh step-up) may set cms_access and cms_signal_access within scope (cms_signal_access only to `none` while Signal's CMS section is switched off, 409 `cms_signal_off`); deactivation, reactivation, email, password, username and is_superuser are superuser-only. Setting is_superuser to true is refused (403): use a superuser invitation. A superuser's change to anything but names and titles, and a superuser's delete, need a fresh step-up (403 `step_up_required`); delegated `user.manage` holders are never asked. A GMS portal session steps up with its own authenticator code for is_active, cms_access, cms_signal_access and names; any other field needs the admin console. Reactivating an account that holds a console role or is a superuser needs the console's step-up. On an account that its owner closed (`closed_until`), `is_active: true` restores it: the old password, passkeys and Google link stop working, the authenticator stays unless `remove_authenticator` is true (admin console only), and `is_active: false` is refused (409). `restore_closure_id` is needed for it and names the closing that the administrator was shown (409 otherwise). Setting is_superuser to false needs a superuser with an authenticator and a two-step sign-in; it is audited, the other superusers are emailed, and the last active superuser cannot be removed (409). Deactivating the last active superuser is refused (409) too.",
         "operationId": "authUpdateUser",
         "security": [
           {
@@ -71438,6 +71438,124 @@
           },
           "503": {
             "description": "Register unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/eregister/org/season-summary": {
+      "get": {
+        "tags": [
+          "eregister"
+        ],
+        "summary": "Observed values for a Climate Bulletin",
+        "description": "Staff authoring aid for station 78958 over the three UTC months ending in the review month. Withheld values give their reason and coverage. Requires Climate Bulletin author access and wxproducts.products.draft.",
+        "operationId": "eregisterSeasonSummary",
+        "security": [
+          {
+            "APIKeyCookie": []
+          },
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(19[0-9]{2}|20[0-9]{2}|2100)-(0[1-9]|1[0-2])$",
+              "title": "Month"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Barrels-Organisation"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClimateSeasonSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Register unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The X-Barrels-Organisation header is missing or blank",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -181312,6 +181430,97 @@
         ],
         "title": "ClimateIndicesYear"
       },
+      "ClimateSeasonMetric": {
+        "properties": {
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "days_counted": {
+            "type": "integer",
+            "title": "Days Counted"
+          },
+          "days_expected": {
+            "type": "integer",
+            "title": "Days Expected"
+          },
+          "incomplete_months": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Incomplete Months"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "value",
+          "days_counted",
+          "days_expected",
+          "incomplete_months",
+          "reason"
+        ],
+        "title": "ClimateSeasonMetric"
+      },
+      "ClimateSeasonSummary": {
+        "properties": {
+          "period_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Period Start"
+          },
+          "period_end": {
+            "type": "string",
+            "format": "date",
+            "title": "Period End"
+          },
+          "rainfall": {
+            "$ref": "#/components/schemas/ClimateSeasonMetric"
+          },
+          "wet_days": {
+            "$ref": "#/components/schemas/ClimateSeasonMetric"
+          },
+          "tmax": {
+            "$ref": "#/components/schemas/ClimateSeasonMetric"
+          },
+          "tmin": {
+            "$ref": "#/components/schemas/ClimateSeasonMetric"
+          },
+          "provisional": {
+            "type": "boolean",
+            "title": "Provisional"
+          }
+        },
+        "type": "object",
+        "required": [
+          "period_start",
+          "period_end",
+          "rainfall",
+          "wet_days",
+          "tmax",
+          "tmin",
+          "provisional"
+        ],
+        "title": "ClimateSeasonSummary"
+      },
       "ClockConflictBody": {
         "properties": {
           "detail": {
@@ -244717,6 +244926,9 @@
           "cms_access": {
             "$ref": "#/components/schemas/StaffMePublicPropertiesCmsAccessEnum"
           },
+          "cms_signal_access": {
+            "$ref": "#/components/schemas/StaffMePublicPropertiesCmsAccessEnum"
+          },
           "registration_pending": {
             "type": "boolean",
             "title": "Registration Pending",
@@ -262237,6 +262449,9 @@
           "cms_access": {
             "$ref": "#/components/schemas/StaffMePublicPropertiesCmsAccessEnum"
           },
+          "cms_signal_access": {
+            "$ref": "#/components/schemas/StaffMePublicPropertiesCmsAccessEnum"
+          },
           "registration_pending": {
             "type": "boolean",
             "title": "Registration Pending",
@@ -262601,6 +262816,9 @@
       "UserUpdate": {
         "properties": {
           "cms_access": {
+            "$ref": "#/components/schemas/StaffMePublicPropertiesCmsAccessEnum"
+          },
+          "cms_signal_access": {
             "$ref": "#/components/schemas/StaffMePublicPropertiesCmsAccessEnum"
           },
           "email": {

@@ -1,7 +1,9 @@
-import { BarrelsLockup } from "@barrelsgd/ui/components/barrels-lockup";
+import {
+  BarrelsCaskPaths,
+  BarrelsLockup,
+} from "@barrelsgd/ui/components/barrels-lockup";
 import type { SharedHeaderBrand } from "@barrelsgd/ui/lib/shared-header";
 import {
-  BRAND_MARK_BARS,
   headerBrandText,
   SIGN_IN_LABEL,
 } from "@barrelsgd/ui/lib/shared-header";
@@ -35,18 +37,11 @@ function BarrelsMark() {
   return (
     <svg
       aria-hidden="true"
-      className="size-7 shrink-0"
+      className="size-7 shrink-0 print:bg-white"
       focusable="false"
       viewBox="0 0 48 48"
     >
-      {BRAND_MARK_BARS.map(({ role, ...bar }) => (
-        <rect
-          className={role === "band" ? "fill-primary" : undefined}
-          fill={role === "band" ? undefined : "currentColor"}
-          key={bar.y}
-          {...bar}
-        />
-      ))}
+      <BarrelsCaskPaths />
     </svg>
   );
 }
@@ -55,8 +50,8 @@ function BarrelsMark() {
  * The Barrels shared header (ADR-0087, ecosystem shell): logo and wordmark on
  * the left, then the app grid and the avatar, or a Sign in link when nobody is
  * signed in. Presentational and server-renderable: the host passes the grid
- * and the avatar menu. Colours are design tokens, so it follows the device
- * theme. The static twin for barrels.gd is `renderSharedHeaderHtml`.
+ * and the avatar menu. The static twin for barrels.gd is
+ * `renderSharedHeaderHtml`.
  */
 export function SharedHeader({
   account,

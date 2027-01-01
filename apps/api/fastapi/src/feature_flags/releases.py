@@ -118,6 +118,15 @@ OPS_BUDGET = ReleaseSwitch(
     staging=True,
 )
 
+#: Signal's content in the CMS: the grant that opens it and the keys it gives. Off on
+#: live until the CMS holds each publication's content apart.
+CMS_SIGNAL = ReleaseSwitch(
+    key="cms-signal",
+    issue=2929,
+    remove_by=date(2027, 3, 26),
+    staging=True,
+)
+
 #: Every switch of this file, one a line. Remove its constant with its line.
 RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (
     EREGISTER_KEEPS_TYPED,
@@ -129,6 +138,7 @@ RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (
     OPS_AIRPORT_SERVICES,
     STAFF_TICKETS,
     OPS_BUDGET,
+    CMS_SIGNAL,
 )
 
 

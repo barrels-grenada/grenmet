@@ -194,19 +194,27 @@ a:focus-visible {
   padding-block: 0;
   text-decoration: none;
 }
-/* The lockup: the Bands mark, then the word. The outer bars take the lane's
-   mark token (ink on light, white on dark) and the middle bar the brand blue,
-   so both follow the device theme. */
+/* The cask and its adjacent wordmark. */
 .brand-mark {
+  flex-shrink: 0;
   width: var(--line-height-nav);
   height: var(--line-height-nav);
   margin-right: var(--font-size-micro);
 }
-.brand-mark-bar {
-  fill: var(--barrels-mark-bar);
+@media (forced-colors: active) {
+  .brand-mark path {
+    fill: currentColor;
+  }
 }
-.brand-mark-band {
-  fill: var(--barrels-blue);
+@media print {
+  .shared-header-brand,
+  .footer-brand {
+    color: var(--barrels-print);
+    background: var(--barrels-paper);
+  }
+  .brand-mark path {
+    fill: currentColor;
+  }
 }
 .wordmark {
   font-size: var(--font-size-nav);
@@ -523,7 +531,7 @@ button:hover {
   color: var(--barrels-on-blue);
   background: var(--barrels-blue-hover);
 }
-/* The one blue is for the main action; a second action is an outline. */
+/* Blue is the default main action; a second action is an outline. */
 .button-link-quiet {
   color: var(--barrels-ink);
   background: transparent;

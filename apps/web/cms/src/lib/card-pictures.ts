@@ -32,11 +32,15 @@ export async function checkPicture(
   const media = (await req.payload.findByID({
     collection: "media",
     id,
-    depth: 0,
+    depth: 1,
     disableErrors: true,
     req,
   })) as unknown as Doc | null;
   if (!media) return "That picture is no longer in the media library.";
+  // This validate replaces the built-in one, so filterOptions is checked here.
+  const slug = (media.tenant as { slug?: unknown } | null | undefined)?.slug;
+  if (slug && slug !== "gms")
+    return "Choose one of the weather service's pictures.";
   if (!text(media.mimeType).startsWith("image/"))
     return "Choose an image, not a document or a video.";
   return text(media.alt)

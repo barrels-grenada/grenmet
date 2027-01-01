@@ -1,6 +1,6 @@
 """What the auth module adds to the app (ADR-0031 manifest).
 
-Routers and permission keys so far (#2873): its models and registrations
+Routers, permission keys and the account analytics source. Its models
 are still wired in ``src/database.py``.
 Import paths only: ``src.database`` reads this file (see
 ``src/domain_manifest.py``).
@@ -10,6 +10,7 @@ from src.domain_manifest import Domain, EventDef, Mount, PermissionDef
 
 DOMAIN = Domain(
     name="auth",
+    registrations=("src.auth.analytics_source",),
     personal_data="src.auth.personal_account:about",
     mounts=(
         Mount("auth.login", "src.auth.routers.login:router"),

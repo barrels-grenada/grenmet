@@ -36,6 +36,8 @@ indices), ``tx`` (TXx, TXge30, TXge35), ``tn`` (TNn), ``tm`` (TMm, days with
 both). A withheld value is ``None`` and the variable is named in ``incomplete``.
 """
 
+from calendar import monthrange
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Literal
@@ -76,6 +78,100 @@ class DailyValue:
     tx: float | None = None
     tn: float | None = None
     rain_mm: float | None = None
+
+
+@dataclass(frozen=True)
+class SeasonMetric:
+    value: float | None
+    days_counted: int
+    days_expected: int
+    incomplete_months: list[str]
+    reason: str | None
+
+
+def season_start(last_month: date) -> date:
+    previous = (last_month.replace(day=1) - timedelta(days=1)).replace(day=1)
+    return (previous - timedelta(days=1)).replace(day=1)
+
+
+# The bulletin's completeness limits are our choice, pending GMS confirmation.
+BULLETIN_MISSING_RAIN_DAYS_PER_MONTH = 0
+BULLETIN_MISSING_TEMP_DAYS_PER_MONTH = 3
+
+
+def compute_season(
+    days: list[DailyValue], start: date, stop: date, *, ended: bool = True
+) -> dict[str, SeasonMetric]:
+    """Summarize observed rain and temperatures over three full months."""
+    expected = (stop - start).days
+
+    def metric(
+        field: Literal["rain_mm", "tx", "tn"],
+        label: str,
+        limit: int,
+        aggregate: Callable[[list[float]], float],
+    ) -> SeasonMetric:
+        if not ended:
+            return SeasonMetric(
+                None, 0, expected, [], "The review month has not ended."
+            )
+        values: list[float] = []
+        incomplete = []
+        missing = 0
+        month = start
+        while month < stop:
+            length = monthrange(month.year, month.month)[1]
+            after = month + timedelta(days=length)
+            seen = [
+                value
+                for day in days
+                if month <= day.day < after
+                and (value := getattr(day, field)) is not None
+            ]
+            values.extend(seen)
+            if length - len(seen) > limit:
+                incomplete.append(month.isoformat()[:7])
+                missing += length - len(seen)
+            month = after
+        reason = (
+            f"{label} is missing on {missing} {'day' if missing == 1 else 'days'}."
+            if incomplete
+            else None
+        )
+        return SeasonMetric(
+            None if incomplete else aggregate(values),
+            len(values),
+            expected,
+            incomplete,
+            reason,
+        )
+
+    return {
+        "rainfall": metric(
+            "rain_mm",
+            "Rain",
+            BULLETIN_MISSING_RAIN_DAYS_PER_MONTH,
+            lambda rain: round(sum(rain), ROUND_DIGITS),
+        ),
+        "wet_days": metric(
+            "rain_mm",
+            "Rain",
+            BULLETIN_MISSING_RAIN_DAYS_PER_MONTH,
+            lambda rain: sum(v >= WET_DAY_MM for v in rain),
+        ),
+        "tmax": metric(
+            "tx",
+            "Tmax",
+            BULLETIN_MISSING_TEMP_DAYS_PER_MONTH,
+            lambda v: round(sum(v) / len(v), 1),
+        ),
+        "tmin": metric(
+            "tn",
+            "Tmin",
+            BULLETIN_MISSING_TEMP_DAYS_PER_MONTH,
+            lambda v: round(sum(v) / len(v), 1),
+        ),
+    }
 
 
 @dataclass(frozen=True)

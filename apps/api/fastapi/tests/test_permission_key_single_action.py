@@ -1304,6 +1304,11 @@ UNCLASSIFIED: dict[Call, str] = {
     ("src/eregister/dependencies.py", "_register_staff", "eregister.observe"): GUARD,
     (
         "src/eregister/dependencies.py",
+        "require_climate_bulletin_author",
+        "wxproducts.products.draft",
+    ): GUARD,
+    (
+        "src/eregister/dependencies.py",
         "require_register_access",
         "eregister.observe",
     ): GUARD,

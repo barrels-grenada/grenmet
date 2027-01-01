@@ -47,11 +47,20 @@ function latest(sends: ObservationSend[], target: SendTarget) {
   return sends.find((send) => send.target === target);
 }
 
+// Partial email delivery keeps the failed status for retry and sweep behavior.
+export function partialEmail(sends: ObservationSend[]): string | null {
+  const message = latest(sends, "email")?.last_error;
+  return message?.startsWith("Email reached ") ? message : null;
+}
+
 /** "Emailed 12:03Z to 3 · Queued for WIS2 12:03Z"; empty when nothing was sent. */
 export function describeSends(sends: ObservationSend[]): string {
   const parts: string[] = [];
   const email = latest(sends, "email");
-  if (email) {
+  const partial = partialEmail(sends);
+  if (partial) {
+    parts.push(partial);
+  } else if (email) {
     const to = `to ${email.recipients ?? 0}`;
     if (email.status === "sent") {
       parts.push(`Emailed ${utcClock(email.sent_at ?? email.queued_at)} ${to}`);
@@ -80,6 +89,7 @@ export function describeSends(sends: ObservationSend[]): string {
  */
 export function failedReason(sends: ObservationSend[]): string | null {
   for (const target of ["email", "wis2"] as const) {
+    if (target === "email" && partialEmail(sends)) continue;
     const send = latest(sends, target);
     if (send?.status === "failed" && send.last_error) return send.last_error;
   }

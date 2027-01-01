@@ -246,6 +246,13 @@ async def observation_email_waiting(session: AsyncSession) -> int:
 def _email_not_sent(send: ERegisterSend) -> str:
     """What a person has to know to decide about a report nobody received in time."""
     detail = send.detail or {}
+    if detail.get("partial_delivery"):
+        return (
+            f"{send.last_error} for station {send.station_id} ({_hour(send)}). "
+            "The system has stopped trying. To send the late report, open that hour "
+            "in the register and choose Email observation. It then goes to every "
+            "address again."
+        )
     if send.last_error == sends.EXPIRED_RECORD:
         return (
             f"It is not known whether the observation email for station {send.station_id} "

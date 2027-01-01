@@ -14,9 +14,14 @@ from typing import Final
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.eregister import sends
+from src.eregister import deliveries, sends, stations
 from src.eregister.gate import SOURCE_MANUAL, official_source
-from src.eregister.models import STATUS_QUEUED, TARGET_EMAIL, ERegisterSend
+from src.eregister.models import (
+    STATUS_QUEUED,
+    TARGET_EMAIL,
+    TARGET_WIS2,
+    ERegisterSend,
+)
 from src.feature_flags import service as flag_service
 from src.notifications import gms, gms_sweeps
 from src.utils.datetime import utc_now
@@ -27,6 +32,12 @@ LOOKBACK = timedelta(hours=24)
 #: How long an observation email is tried before duty staff hear of it.
 EMAIL_GRACE = timedelta(minutes=15)
 QUERY_LOOKBACK = timedelta(hours=48)
+#: How long after an acceptance its sends may still be on their way to the queue.
+HAND_OFF_GRACE = timedelta(minutes=10)
+_TARGET_NAMES: Final = {
+    TARGET_WIS2: "WIS2 publication",
+    TARGET_EMAIL: "observation email",
+}
 
 #: The hourly "Observation missing" alert stays off until GMS records 78958 in
 #: eRegister (owner, 8 Dec 2026, #3027): observers still use another system, so
@@ -326,6 +337,94 @@ async def send_failed(session: AsyncSession, now: datetime | None = None) -> int
     return told
 
 
+async def hand_off_missing(
+    session: AsyncSession, register: AsyncSession, now: datetime | None = None
+) -> int:
+    """Tell duty staff of an accepted hour whose sends were never queued.
+
+    The acceptance commits in the register and the sends are queued in the
+    application database afterwards. A stop between the two leaves no send row,
+    so ``send_failed`` has nothing to find. This only tells; a person sends.
+
+    An hour that is record only now, or was accepted before sending was last
+    switched on, was never handed over and is not reported.
+    """
+    moment = gms_sweeps.utc_moment(now)
+    accepted = (
+        (
+            await register.execute(
+                text(
+                    "SELECT id, station_id, observed_at, qc_at"
+                    " FROM register_observations"
+                    " WHERE state::text = 'accepted' AND kind = 'SYNOP'"
+                    " AND qc_at >= :since AND qc_at <= :until ORDER BY qc_at"
+                ),
+                {"since": moment - LOOKBACK, "until": moment - HAND_OFF_GRACE},
+            )
+        )
+        .mappings()
+        .all()
+    )
+    if not accepted:
+        return 0
+    queued = {
+        (observation_id, target)
+        for observation_id, target in await session.execute(
+            select(ERegisterSend.observation_id, ERegisterSend.target).where(
+                ERegisterSend.observation_id.in_([row["id"] for row in accepted])
+            )
+        )
+    }
+    switched_on: dict[str, datetime | None] = {}
+    told = 0
+    recipients = None
+    for row in accepted:
+        station = row["station_id"]
+        missing = [
+            name
+            for target, name in _TARGET_NAMES.items()
+            if (row["id"], target) not in queued
+        ]
+        if not missing or await stations.record_only(
+            register, station, row["observed_at"]
+        ):
+            continue
+        if station not in switched_on:
+            periods = await deliveries.off_periods(
+                session, station_id=station, until=moment
+            )
+            switched_on[station] = max((on for _, on in periods if on), default=None)
+        since = switched_on[station]
+        if since is not None and row["qc_at"] < since:
+            continue
+        if recipients is None:
+            recipients = await gms.duty_or_holders(
+                session, gms.SENDER_PERMISSIONS, now=moment
+            )
+        key = f"{gms.SEND_FAILED}:register_hand_off:{row['id']}"
+        told += await gms.tell(
+            session,
+            gms.SEND_FAILED,
+            recipients,
+            {
+                "what": "observation not queued",
+                "detail": (
+                    f"The observation for station {station} "
+                    f"({gms_sweeps.hour_text(row['observed_at'])}) was accepted, but "
+                    f"nothing was queued for its {' and '.join(missing)}. Open that "
+                    "hour in the register and send it by hand."
+                ),
+                "can_retry": False,
+            },
+            link_path="/wxproducts/hourly",
+            entity_type="register_observation",
+            entity_id=str(row["id"]),
+            dedupe_key=key,
+            group_key=key,
+        )
+    return told
+
+
 async def _return_lost_emails(session: AsyncSession, register: AsyncSession) -> int:
     await sends.return_lost_emails(session, register)
     return 0
@@ -361,6 +460,7 @@ async def run(session: AsyncSession, now: datetime | None = None) -> int:
                     session, register, now
                 ),
                 "record_query": lambda: record_query(session, register, now),
+                "hand_off_missing": lambda: hand_off_missing(session, register, now),
                 # Last: it locks station rows until the register session ends.
                 "return_lost_emails": lambda: _return_lost_emails(session, register),
             },

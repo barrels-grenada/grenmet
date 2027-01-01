@@ -2887,6 +2887,11 @@ For maps of the same product and valid time, the latest model start time wins. A
 
 `POST /api/v1/wxwatch/runs`, `POST /api/v1/wxwatch/ingest`, and `POST /api/v1/wxwatch/runs/{id}/finish` require a worker bearer secret matching `WXWATCH_INGEST_TOKEN` (minimum 32 characters). Browser sessions do not authorize ingestion. Run creation returns an expiring source lease; overlap returns 409. Ingestion requires an active lease, validates paths/source and metadata, serializes duplicate URL/checksum checks transactionally, and returns `{id, created}`. Run completion records finished/failed. No automatic deletion policy is enabled.
 
+The source `model_monitoring` is a one-off import of pictures from old monitoring
+sheets, not a collector. Its only time basis is `sheet_date` (the date of the sheet,
+never an observation time), which no other source may use. The authenticated
+archive filters by it; the daily gallery metadata leaves those pictures out.
+
 ### WxWatch image viewer evidence
 
 The authenticated WxWatch gallery metadata includes nullable catalogue evidence:

@@ -19,6 +19,11 @@ from src.archive_identity import identifier
 
 def product_identity(row: dict[str, Any]) -> tuple[str, str, str | None]:
     source, name = row.get("spider_name") or "unknown", row.get("name") or ""
+    if source == "model_monitoring":
+        # Nobody has said what these pictures show, so they are grouped by year.
+        sheet = row.get("observation_time")
+        year = str(sheet.year) if sheet else "date unknown"
+        return f"{source}:unsorted:{year}", "sheet_year", None
     if source in {"goes19", "ecmwf_charts"} and re.match(r"^\d+_.+", name):
         return source + ":" + re.sub(r"^\d+_", "", name), "goes_filename", None
     if source == "uwyo":
@@ -46,6 +51,9 @@ def catalogue_record(connection: Connection, row: dict[str, Any]) -> UUID:
     key, basis, station = product_identity(row)
     product_id = identifier("product", key)
     edition_id = identifier("legacy-edition", str(row["id"]))
+    title = row.get("name") or key
+    if basis == "sheet_year":
+        title = "Model Monitoring " + key.rsplit(":", 1)[1]
     connection.execute(
         text(
             "INSERT INTO archive_sources(id,key,name,role) VALUES (:id,:key,:key,'collector') ON CONFLICT DO NOTHING"
@@ -59,7 +67,7 @@ def catalogue_record(connection: Connection, row: dict[str, Any]) -> UUID:
             "id": product_id,
             "source": source_id,
             "key": key,
-            "title": row.get("name") or key,
+            "title": title,
             "type": "sounding_image" if station else "image",
             "basis": basis,
             "station": station,

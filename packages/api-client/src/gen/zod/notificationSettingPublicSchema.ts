@@ -35,6 +35,10 @@ export const notificationSettingPublicSchema = z.object({
    */
   email_mutable: z.boolean(),
   /**
+   * Fixed Text
+   */
+  fixed_text: z.boolean().optional().default(false),
+  /**
    * Enabled
    */
   enabled: z.boolean(),

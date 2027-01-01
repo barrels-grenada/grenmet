@@ -12,6 +12,10 @@ export type NotificationSettingPublic = {
   audience: string;
   variables: string[];
   email_mutable: boolean;
+  /**
+   * @default false
+   */
+  fixed_text?: boolean;
   enabled: boolean;
   email_enabled: boolean;
   recipient_roles: string[];

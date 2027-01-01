@@ -218,7 +218,7 @@ def _register_budget() -> None:
             description="Your budget request waits for a step that nobody can take now.",
             audience="The person who asked",
             title="{{ reference }} waits: nobody can take the next step now",
-            body="The people who can repair this were told. You do not have to ask again.",
+            body="Your request is still open. You do not have to ask again.",
             variables=VARIABLES,
             receivers=BUDGET_RECEIVERS,
         ),

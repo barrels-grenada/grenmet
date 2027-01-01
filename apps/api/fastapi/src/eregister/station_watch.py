@@ -1,15 +1,16 @@
 """Tells the observer when no report of the station was seen on WMO's network (#4756).
 
 ``network_seen`` proves that eRegister's own file arrived, so it has nothing to say while
-the station's sending is off. The present routes report the station then, and an hour that
-they lose is just as lost. This is the look for that time: for every hour that belongs to
+the station's sending is off, or for hours before its ``send_from``. The present routes
+report the station then, and an hour that they lose is just as lost. This is the look for
+those hours: for every hour that belongs to
 the observer, did a Global Cache announce *any* report of the station, ``GRACE`` after the
 hour?
 
 It says what was seen and nothing more. It does not know who sent a report, does not
 compare the report with eRegister, and does not need the hour to be recorded there. It
-only reads, and it has a flag of its own: the two looks are never on at one time,
-because this one stops where sending begins. Only when sending goes off, the hours of the
+only reads, and it has a flag of its own: the two looks never take the same hour,
+because this one stops where sending begins (the switch, or ``send_from``). Only when sending goes off, the hours of the
 last ``GRACE`` are looked at here too: the other look may not have come to them.
 
 The station is asked for under the topic of every centre. The present route publishes
@@ -55,8 +56,10 @@ _HOUR: Final = timedelta(hours=1)
 _CODE: Final = "%y%m%d%H"
 
 _STATION = text(
-    "SELECT schedule, manual_hours_utc FROM observations.stations"
-    " WHERE station_id = :station AND active AND NOT sends_enabled"
+    "SELECT schedule, manual_hours_utc, sends_enabled, send_from"
+    " FROM observations.stations"
+    " WHERE station_id = :station AND active"
+    " AND (NOT sends_enabled OR send_from IS NOT NULL)"
 )
 
 
@@ -112,9 +115,9 @@ def _hour_of(values: dict[str, Any], wigos_id: str) -> datetime | None:
 async def _due(
     session: AsyncSession, register: AsyncSession, station: str, now: datetime
 ) -> list[datetime]:
-    """Every hour of the observer that should be there by now; none while sending is on.
+    """Every hour of the observer that should be there by now and is another system's.
 
-    Hours from ``GRACE`` before sending went off: the older ones belong to
+    While sending is on that is only an hour before ``send_from``. Hours from ``GRACE`` before sending went off: the older ones belong to
     ``network_seen``, which has looked at them by then unless they were saved or approved
     late. Ends both transactions: the caller goes on to ask the network.
     """
@@ -130,6 +133,8 @@ async def _due(
         )
         hour = gate.valid_hour(since)
         while hour + GRACE <= now:
+            if row.sends_enabled and hour >= row.send_from:
+                break
             if hour >= since and (
                 gate.official_source(row.schedule, list(row.manual_hours_utc), hour)
                 == gate.SOURCE_MANUAL

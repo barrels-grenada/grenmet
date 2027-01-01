@@ -3,6 +3,7 @@ import { expect, it, vi } from "vitest";
 import { SendingSwitchCard, toSendingState } from "./eregister-sending-switch";
 
 const OFF_NOTE = /record only/u;
+const FIRST_HOUR = /First hour to send/u;
 
 it("shows the switch state and asks before turning sending off", () => {
   const onSet = vi.fn();
@@ -45,9 +46,43 @@ it("turns sending back on, also after confirming", async () => {
 
   expect(screen.getByTestId("sending-state").textContent).toContain("off");
   fireEvent.click(screen.getByRole("button", { name: "Turn sending on" }));
+  // No first hour yet: nothing can be turned on.
+  const confirm = screen.getByRole("button", { name: "Turn on sending" });
+  expect(confirm).toHaveProperty("disabled", true);
+  fireEvent.change(screen.getByLabelText(FIRST_HOUR), {
+    target: { value: "2027-01-18T12:30" },
+  });
+  expect(confirm).toHaveProperty("disabled", true);
+  fireEvent.change(screen.getByLabelText(FIRST_HOUR), {
+    target: { value: "2027-01-18T12:00" },
+  });
+  fireEvent.click(confirm);
+
+  await waitFor(() =>
+    expect(onSet).toHaveBeenCalledWith(true, "2027-01-18T12:00:00Z")
+  );
+});
+
+it("shows the stored first hour and offers it again after a pause", async () => {
+  const onSet = vi.fn().mockResolvedValue("saved");
+  render(
+    <SendingSwitchCard
+      onSet={onSet}
+      sendFrom="2027-01-18T12:00:00Z"
+      sending="off"
+      station="78958"
+    />
+  );
+
+  expect(screen.getByTestId("sending-first-hour").textContent).toContain(
+    "18 Jan 2027, 12:00 UTC"
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Turn sending on" }));
   fireEvent.click(screen.getByRole("button", { name: "Turn on sending" }));
 
-  await waitFor(() => expect(onSet).toHaveBeenCalledWith(true));
+  await waitFor(() =>
+    expect(onSet).toHaveBeenCalledWith(true, "2027-01-18T12:00:00Z")
+  );
 });
 
 it("says so when the change is refused or fails", async () => {

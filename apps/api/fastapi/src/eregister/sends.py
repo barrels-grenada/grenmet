@@ -425,6 +425,9 @@ _LEGACY_MAIL_KEY = notification_dispatch.OUTBOUND_KEY_PREFIX
 _LOST_EMAIL_LOOKBACK = timedelta(days=7)
 REPLACED_MAIL = "Replaced by another report of the same hour before it was sent"
 REJECTED_MAIL = "The observation was rejected before this email was sent"
+#: Not ``SWITCHED_OFF_ERROR``: the worker counts its own stop as a try, and this one
+#: must still read as never sent (``_received``).
+RECORD_ONLY_MAIL = "This hour is record only, so the email was not sent"
 
 
 def mail_key(send_id: UUID, mail_id: UUID) -> str:
@@ -486,6 +489,12 @@ async def _overtaken(
     async with register:
         if await _observation_state(register, row.observation_id) == "rejected":
             return REJECTED_MAIL
+        # The switch-off cancels waiting mail; this holds also if that step failed.
+        # The send log keeps naive UTC.
+        if await stations.record_only(
+            register, row.station_id, row.observed_at.replace(tzinfo=UTC)
+        ):
+            return RECORD_ONLY_MAIL
         corrected_id = await _unsent_correction(session, register, row)
         if corrected_id is not None:
             try:
@@ -652,8 +661,13 @@ async def _email_correction(
         session, log.station_id
     ) or not await try_lock_wis2_hour(session, log.station_id, observed_at):
         raise SendRefusedByPolicyError("The hour is busy")
-    if not await stations.sends_enabled(register, log.station_id, lock=True):
-        raise SendRefusedByPolicyError(SENDING_OFF_MESSAGE)
+    reason = await stations.record_only(
+        register, log.station_id, observed_at, lock=True
+    )
+    if reason:
+        raise SendRefusedByPolicyError(
+            await record_only_message(register, log.station_id, reason)
+        )
     # Read again under the lock: the approval may have queued it meanwhile.
     if await _unsent_correction(session, register, log) != corrected_id:
         raise SendRefusedByPolicyError("The report changed while it was being queued")
@@ -863,9 +877,7 @@ async def queue_email(
     resend: bool,
 ) -> ObservationSend:
     await lock_station_sends(session, item.station_id)
-    if not await stations.sends_enabled(register, item.station_id, lock=True):
-        await _audit_switched_off(session, item, observation_id, user, TARGET_EMAIL)
-        raise SendRefusedByPolicyError(SENDING_OFF_MESSAGE)
+    await _require_sending(session, register, item, observation_id, user, TARGET_EMAIL)
     recipients = eregister_settings.recipients
     if not recipients:
         raise AppException(NO_RECIPIENTS_MESSAGE, 409)
@@ -1121,13 +1133,13 @@ async def release_held_wis2(
     """Let a held file, and the emails its correction stopped, go out again because the
     correction was rejected.
 
-    A station that is record only (sending switched off) keeps them: the file is
-    retired and audited instead, and the emails stay stopped. The rejected report's
+    An hour that is record only (sending switched off, or before ``send_from``) keeps
+    them: the file is retired and audited instead, and the emails stay stopped. The rejected report's
     emails stop even if there was nothing to bring back.
     """
     await lock_wis2_hour(session, station_id, observed_at)
     if original_id is not None:
-        off = not await stations.sends_enabled(register, station_id, lock=True)
+        off = await stations.record_only(register, station_id, observed_at, lock=True)
         held = await session.scalars(
             select(ERegisterSend)
             .where(
@@ -1140,7 +1152,7 @@ async def release_held_wis2(
         )
         for row in held:
             if (row.detail or {}).get("held_for_correction") and off:
-                retire_row(session, row, None)
+                retire_row(session, row, None, off)
             elif (row.detail or {}).get("held_for_correction"):
                 row.next_retry_at = None
                 row.last_error = None
@@ -1228,7 +1240,7 @@ async def return_lost_emails(session: AsyncSession, register: AsyncSession) -> N
         elif (
             can_restore
             and state == "accepted"
-            and await stations.sends_enabled(register, station_id, lock=True)
+            and not await stations.record_only(register, station_id, moment, lock=True)
         ):
             await _return_replaced_emails(
                 session,
@@ -1307,14 +1319,47 @@ SENDING_OFF_MESSAGE = (
 )
 
 
-async def _audit_switched_off(
+async def record_only_message(
+    register: AsyncSession, station_id: str, reason: stations.RecordOnly
+) -> str:
+    """What the person is told when an hour is record only."""
+    if reason is stations.RecordOnly.SWITCHED_OFF:
+        return SENDING_OFF_MESSAGE
+    first = await stations.send_from(register, station_id)
+    return (
+        f"eRegister sends this station's hours from {first:%d %b %Y %H%M} UTC. "
+        "This earlier hour is recorded only, with no WIS2 file or email"
+    )
+
+
+async def _require_sending(
     session: AsyncSession,
+    register: AsyncSession,
     item: SendableObservation,
     observation_id: UUID,
     user: User,
     target: str,
 ) -> None:
-    """Audit a send refused because the station's switch is off (#4228)."""
+    """Refuse, and audit, a send of an hour that is record only."""
+    reason = await stations.record_only(
+        register, item.station_id, item.observed_at, lock=True
+    )
+    if reason is None:
+        return
+    message = await record_only_message(register, item.station_id, reason)
+    await _audit_record_only(session, item, observation_id, user, target, reason)
+    raise SendRefusedByPolicyError(message)
+
+
+async def _audit_record_only(
+    session: AsyncSession,
+    item: SendableObservation,
+    observation_id: UUID,
+    user: User,
+    target: str,
+    reason: stations.RecordOnly,
+) -> None:
+    """Audit a send refused because the hour is record only (#4228)."""
     audit_service.set_actor(session, user.id)
     await audit_service.record_change(
         session,
@@ -1326,7 +1371,7 @@ async def _audit_switched_off(
         changes={
             "station_id": (None, item.station_id),
             "target": (None, target),
-            "reason": (None, "sends_enabled is off"),
+            "reason": (None, str(reason)),
         },
     )
     await session.commit()
@@ -1357,10 +1402,16 @@ async def _try_lock_station_sends(session: AsyncSession, station_id: str) -> boo
 SWITCHED_OFF_ERROR = (
     "Sending was switched off for this station before this was delivered"
 )
+BEFORE_SEND_FROM_ERROR = (
+    "This hour is before the first one eRegister may send for this station"
+)
 
 
 def _stage_retired_audit(
-    session: AsyncSession, row: ERegisterSend, actor_id: UUID | None
+    session: AsyncSession,
+    row: ERegisterSend,
+    actor_id: UUID | None,
+    reason: stations.RecordOnly,
 ) -> None:
     audit_service.set_actor(session, actor_id)
     audit_service.stage_entry(
@@ -1374,28 +1425,35 @@ def _stage_retired_audit(
         changes=[
             {"field": "station_id", "old": None, "new": row.station_id},
             {"field": "target", "old": None, "new": row.target},
-            {"field": "reason", "old": None, "new": "sends_enabled is off"},
+            {"field": "reason", "old": None, "new": str(reason)},
         ],
     )
 
 
 def retire_row(
-    session: AsyncSession, row: ERegisterSend, actor_id: UUID | None
+    session: AsyncSession,
+    row: ERegisterSend,
+    actor_id: UUID | None,
+    reason: stations.RecordOnly = stations.RecordOnly.SWITCHED_OFF,
 ) -> None:
-    """Stop one queued send because its station is record only; audited.
+    """Stop one queued send because its hour is record only; audited.
 
     The caller commits and holds the row lock.
     """
     row.status = STATUS_FAILED
     row.next_retry_at = None
-    row.last_error = SWITCHED_OFF_ERROR
+    row.last_error = (
+        SWITCHED_OFF_ERROR
+        if reason is stations.RecordOnly.SWITCHED_OFF
+        else BEFORE_SEND_FROM_ERROR
+    )
     row.refused_by_policy = True
     row.detail = {
         **{k: v for k, v in (row.detail or {}).items() if k != "content"},
         "refused": True,
         "policy": True,
     }
-    _stage_retired_audit(session, row, actor_id)
+    _stage_retired_audit(session, row, actor_id, reason)
 
 
 async def _skip_undelivered_mail(session: AsyncSession, row: ERegisterSend) -> None:
@@ -1480,9 +1538,7 @@ async def queue_wis2(
 ) -> ObservationSend:
     del resend  # WIS2 files are never repeated (ADR-0032)
     await lock_station_sends(session, item.station_id)
-    if not await stations.sends_enabled(register, item.station_id, lock=True):
-        await _audit_switched_off(session, item, observation_id, user, TARGET_WIS2)
-        raise SendRefusedByPolicyError(SENDING_OFF_MESSAGE)
+    await _require_sending(session, register, item, observation_id, user, TARGET_WIS2)
     reason = wis2_unavailable_reason(item)
     if reason:
         if wis2box_settings.sink is None:
@@ -1672,7 +1728,8 @@ async def settle_email(session: AsyncSession, log: ERegisterSend) -> bool:
             for mail in gave_up
             if not rejected
             and str(mail.id) not in replaced
-            and mail.last_error not in {mail_recipients.HELD, REJECTED_MAIL}
+            and mail.last_error
+            not in {mail_recipients.HELD, REJECTED_MAIL, RECORD_ONLY_MAIL}
         ]
         if missing:
             reason = OUT_OF_TIME if missing[0] in waiting else missing[0].last_error
@@ -1684,6 +1741,8 @@ async def settle_email(session: AsyncSession, log: ERegisterSend) -> bool:
                 log.last_error = REJECTED_MAIL
             elif str(first.id) in replaced:
                 log.last_error = REPLACED_MAIL
+            elif first.last_error == RECORD_ONLY_MAIL:
+                log.last_error = RECORD_ONLY_MAIL
             else:
                 log.last_error = mail_recipients.HELD
             log.refused_by_policy = True

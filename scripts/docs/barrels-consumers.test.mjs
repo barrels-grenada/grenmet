@@ -14,6 +14,11 @@ const deviceModes = {
 };
 
 const consumers = [
+  { app: "bus", base: "apps/pwa" },
+  { app: "carpark", base: "apps/pwa", baseLight: true },
+  { app: "janitor", base: "apps/pwa" },
+  { app: "salesbus", base: "apps/pwa" },
+  { app: "shopkeeper", base: "apps/pwa" },
   {
     app: "learn",
     stylesheet: "src/app/globals.css",
@@ -143,6 +148,149 @@ function checkAliases(css, { prefix, roles, modes }) {
     }
   }
 }
+
+const kit = JSON.parse(read("packages/pwa-kit/package.json"));
+const plainPath = `packages/pwa-kit/${kit.exports["./styles/*"].replaceAll("*", "plain")}`;
+const plain = read(plainPath).replace(cssComment, "");
+const plainImport = /@import\s+["']@barrelsgd\/pwa-kit\/styles\/plain["']\s*;/u;
+const baseLightClass = /\bpwa-base-light\b/u;
+const themeMeta = /content="([^"]+)" name="theme-color"/u;
+const hexDeclarationValue = /: #[a-f0-9]{6}$/iu;
+const plainTheme = ruleBody(plain, ["@theme"]);
+const plainLight = ruleBody(plain, [":root:where(:not(.pwa-base-light))"]);
+const plainDark = ruleBody(plain, deviceModes.dark);
+const pageTone = "--color-pwa-background";
+const phoneConsumers = consumers.filter(({ base }) => base === "apps/pwa");
+const phoneLightTone = resolve(
+  new Map(properties(sourceLight + plainTheme)),
+  pageTone
+);
+const phoneDarkTone = resolve(
+  new Map(properties(sourceLight + sourceDark + plainTheme + plainDark)),
+  pageTone
+);
+
+for (const { app, base } of phoneConsumers) {
+  const dir = `${base}/${app}/src/app`;
+  exceptions[`${dir}/layout.tsx`] = {
+    reason: "Next.js viewport metadata requires a value before CSS loads.",
+    literals: [phoneLightTone, phoneDarkTone],
+  };
+  exceptions[`${dir}/manifest.ts`] = {
+    reason: "The install manifest cannot read CSS.",
+    literals: [phoneLightTone],
+  };
+}
+exceptions["apps/pwa/carpark/src/styles/app.css"] = {
+  reason: "Parking retains its own light action colour.",
+  literals: ["--color-pwa-accent: #1d4ed8"],
+};
+
+function checkPhoneAliases(dir, { baseLight }) {
+  const css = read(`${dir}/src/styles/app.css`).replace(cssComment, "");
+  assert.match(css, imports);
+  assert.match(css, plainImport);
+  assert.ok(css.search(imports) < css.search(plainImport));
+  assert.equal(
+    baseLightClass.test(read(`${dir}/src/app/layout.tsx`)),
+    Boolean(baseLight)
+  );
+  const overrides = properties(css).filter(([name]) =>
+    name.startsWith("--color-pwa-")
+  );
+  assert.deepEqual(
+    overrides.map(([name]) => name),
+    baseLight ? ["--color-pwa-accent"] : []
+  );
+
+  const shared = properties(sourceLight);
+  const light = properties(plainTheme + (baseLight ? "" : plainLight));
+  const dark = properties(plainDark);
+  const aliases = {
+    background: "background",
+    "on-accent": "on-action",
+    ...(baseLight
+      ? {}
+      : { accent: "action", "on-bad": "paper", text: "foreground" }),
+  };
+  for (const [role, barrelsRole] of Object.entries(aliases)) {
+    const local = `--color-pwa-${role}`;
+    const canonical = `--barrels-color-${barrelsRole}`;
+    const edited = "#123456";
+    const lightEdit = new Map([
+      ...shared,
+      [canonical, edited],
+      ...light,
+      ...overrides,
+    ]);
+    assert.equal(new Map(light).get(local), `var(${canonical})`);
+    assert.equal(resolve(lightEdit, local), edited);
+  }
+  // Dark follows the phone preset because its ramp has different values.
+  const original = new Map(dark).get(pageTone);
+  const edited = "#654321";
+  assert.ok(original && original !== edited);
+  const changed = plainDark.replace(
+    `${pageTone}: ${original};`,
+    `${pageTone}: ${edited};`
+  );
+  const darkEdit = new Map([
+    ...shared,
+    ...properties(sourceDark),
+    ...light,
+    ...overrides,
+    ...properties(changed),
+  ]);
+  assert.equal(resolve(darkEdit, pageTone), edited);
+}
+
+test("phone viewport and manifest colours follow their CSS page tones", () => {
+  const light = phoneLightTone;
+  const dark = phoneDarkTone;
+  assert.ok(light && dark);
+  for (const { app, base } of phoneConsumers) {
+    const dir = `${base}/${app}/src/app`;
+    const layout = read(`${dir}/layout.tsx`);
+    const manifest = read(`${dir}/manifest.ts`);
+    for (const [mode, tone] of [
+      ["light", light],
+      ["dark", dark],
+    ]) {
+      assert.equal(
+        layout.match(
+          new RegExp(
+            `media: "\\(prefers-color-scheme: ${mode}\\)", color: "([^"]+)"`,
+            "u"
+          )
+        )?.[1],
+        tone,
+        `${app} viewport ${mode}`
+      );
+    }
+    for (const field of ["background_color", "theme_color"]) {
+      assert.equal(
+        manifest.match(new RegExp(`${field}: "([^"]+)"`, "u"))?.[1],
+        light,
+        `${app} ${field}`
+      );
+    }
+  }
+  const scanner = "apps/pwa/printix";
+  const scannerTone = resolve(
+    new Map(
+      properties(read(`${scanner}/src/styles/app.css`).replace(cssComment, ""))
+    ),
+    pageTone
+  );
+  assert.ok(scannerTone);
+  const manifest = JSON.parse(read(`${scanner}/public/manifest.webmanifest`));
+  assert.equal(manifest.background_color, scannerTone);
+  assert.equal(manifest.theme_color, scannerTone);
+  assert.equal(
+    read(`${scanner}/index.html`).match(themeMeta)?.[1],
+    scannerTone
+  );
+});
 
 // CSS named colours, including aliases and the transparent keyword.
 const namedColours = new Set(
@@ -294,8 +442,12 @@ function* sources(dir) {
 }
 
 for (const consumer of consumers) {
-  const dir = `apps/web/${consumer.app}`;
+  const dir = `${consumer.base ?? "apps/web"}/${consumer.app}`;
   test(`${consumer.app} follows Barrels source edits in both colour modes`, () => {
+    if (consumer.base === "apps/pwa") {
+      checkPhoneAliases(dir, consumer);
+      return;
+    }
     checkAliases(
       read(`${dir}/${consumer.stylesheet}`).replace(cssComment, ""),
       consumer
@@ -322,6 +474,40 @@ for (const consumer of consumers) {
     }
   });
 }
+
+test("the Plain phone stylesheet has only reviewed literal colours", () => {
+  const approved = {
+    // Plain's existing light panel, divider, secondary text and refusal tones.
+    light: ["surface", "rule", "muted", "bad"],
+    // The existing dark phone ramp, including the two button/text pairs.
+    dark: [
+      "background",
+      "surface",
+      "rule",
+      "text",
+      "muted",
+      "accent",
+      "on-accent",
+      "bad",
+      "on-bad",
+    ],
+  };
+  for (const [css, roles] of [
+    [plainLight, approved.light],
+    [plainDark, approved.dark],
+  ]) {
+    assert.deepEqual(
+      cssLiterals(`{${css}}`)
+        .map((literal) => literal.replace(hexDeclarationValue, ""))
+        .sort(),
+      roles.map((role) => `--color-pwa-${role}`).sort()
+    );
+  }
+  assert.equal(
+    cssLiterals(plain).length,
+    approved.light.length + approved.dark.length
+  );
+});
 
 test("the literal check catches CSS and app paint", () => {
   assert.deepEqual(

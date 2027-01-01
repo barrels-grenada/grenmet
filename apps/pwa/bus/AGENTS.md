@@ -75,7 +75,7 @@ Lane spec: `docs/design/bus.md`. API: `apps/api/fastapi/src/transport/AGENTS.md`
 - `src/env.ts` is the only place that reads `process.env`. Calls use
   `@barrelsgd/api-client` only, and an answer must pass its generated schema.
 - Static only: no server actions, no route handlers. Backend logic is FastAPI's.
-- Colours: `--color-pwa-*` in `src/styles/app.css` only. Text from 16 px,
+- Colours: `--color-pwa-*` from `@barrelsgd/pwa-kit/styles/plain`. Text from 16 px,
   controls from 48 px. Check light and dark at 375 px.
 - `connect-src` in `public/_headers` names the production API only;
   `pwa-kit-pages-headers` writes the build's own. `sw.js` is `no-cache`.

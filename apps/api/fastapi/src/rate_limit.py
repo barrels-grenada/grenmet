@@ -13,6 +13,7 @@ import hmac
 import inspect
 import ipaddress
 import logging
+import sys
 import threading
 import time
 from collections.abc import Callable
@@ -273,6 +274,20 @@ def report_missing_store(warning: str | None) -> bool:
 # Bound every Redis round trip: a hung Redis must not stall a request (#1419 does
 # the same for the other request-path clients).
 REDIS_TIMEOUT_SECONDS = 0.25
+
+
+def _name_fallback_error(record: logging.LogRecord) -> bool:
+    """Add the exception's class name to slowapi's fallback warning, which names none.
+
+    slowapi logs it inside its ``except`` block, so the exception is still current.
+    Only the class name is kept: the message can hold the store's address."""
+    error = sys.exception()
+    if error is not None and str(record.msg).startswith("Rate limit storage"):
+        record.error_type = type(error).__name__
+    return True
+
+
+logging.getLogger("slowapi").addFilter(_name_fallback_error)
 
 
 class AsyncSafeLimiter(Limiter):

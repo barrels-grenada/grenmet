@@ -80,6 +80,23 @@ def test_a_warning_without_parts_has_no_answer() -> None:
     assert leading.other_parts([], None, now) == []
 
 
+@pytest.mark.parametrize(
+    ("onset", "shown"),
+    [
+        ("11:59:59", False),
+        ("12:00:45", False),
+        ("12:01:00", True),
+    ],
+)
+def test_expected_from_uses_the_issue_minute_with_an_earlier_effective_time(
+    onset: str, shown: bool
+) -> None:
+    start = datetime.fromisoformat(f"2026-10-18T{onset}")
+    info = CapInfo(effective=at("11:00"), onset=start, response_types=[])
+
+    assert leading.expected_from(info, at("12:00")) == (start if shown else None)
+
+
 def test_a_stored_part_without_response_types_is_read() -> None:
     """The database lets the column be null; the mail and push jobs read such rows."""
     stored = CapInfo(headline="Old row", language="en", severity="Severe", sequence=0)

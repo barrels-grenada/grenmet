@@ -616,6 +616,9 @@ it("copies vertical visibility only from the checked METAR for the current readi
   const checkedReport = "METAR TGPY 081200Z /////KT //// VV002 ///// Q////=";
   mocks.validate
     .mockResolvedValueOnce({
+      data: { expected_metar: null, issues: [], valid: true },
+    })
+    .mockResolvedValueOnce({
       data: { expected_metar: incompleteReport, issues: [], valid: true },
     })
     .mockResolvedValueOnce({
@@ -631,6 +634,10 @@ it("copies vertical visibility only from the checked METAR for the current readi
   const height = screen.getByLabelText("Height of Lowest Layer (hshs)");
   fireEvent.change(height, { target: { value: "02" } });
   const copy = screen.getByRole("button", { name: "Copy" });
+  expect(copy).toBeDisabled();
+
+  clickButton("Validate observation");
+  expect(await screen.findByText(TYPE_BY_HAND)).toBeVisible();
   expect(copy).toBeDisabled();
 
   clickButton("Validate observation");
@@ -866,10 +873,12 @@ it("keeps a restored observation superseded if it was corrected again during the
   expect(originalRow).toHaveTextContent("Superseded");
 });
 
-it("keeps a draft superseded when its acceptance reply arrives after a correction", async () => {
+it("keeps a superseded entry's approval details and COR note when a correction holds the hour", async () => {
   const draft = { ...SAVED, coded: "AAXX original draft" };
   const accepted = {
     ...draft,
+    coded: "AAXX approved original",
+    qc_at: "2026-11-08T12:04:00Z",
     state: "accepted",
     updated_at: "2026-11-08T12:04:00Z",
   };
@@ -891,10 +900,7 @@ it("keeps a draft superseded when its acceptance reply arrives after a correctio
       },
     })
   );
-  mocks.accept.mockImplementation(() => {
-    holder = accepted;
-    return delayed.promise;
-  });
+  mocks.accept.mockReturnValue(delayed.promise);
   mocks.correct.mockImplementation(() => {
     holder = correction;
     return Promise.resolve({ data: correction });
@@ -911,11 +917,12 @@ it("keeps a draft superseded when its acceptance reply arrives after a correctio
   clickButton("Save draft");
   fireEvent.click(await screen.findByRole("button", { name: REPLACE }));
   await screen.findByText(DRAFT_SAVED);
-  clickButton("Observation archive");
 
   mocks.list.mockClear();
   await act(async () => delayed.resolve({ data: accepted }));
 
+  expect(screen.getByText(ADD_BY_HAND)).toBeVisible();
+  clickButton("Observation archive");
   expect(mocks.list).toHaveBeenCalledWith(
     expect.objectContaining({
       query: expect.objectContaining({ observed_at: draft.observed_at }),
@@ -926,8 +933,64 @@ it("keeps a draft superseded when its acceptance reply arrives after a correctio
   clickButton("View all (2)");
   const history = screen.getByRole("table", { name: "SYNOP history" });
   expect(
-    within(history).getByText(codedReport(draft.coded)).closest("tr")
+    within(history).getByText(codedReport(accepted.coded)).closest("tr")
   ).toHaveTextContent("Superseded");
+});
+
+it("keeps a late rejection on its row when another draft holds the hour", async () => {
+  const draft = { ...SAVED, coded: "AAXX original draft" };
+  const rejected = {
+    ...draft,
+    state: "rejected",
+    updated_at: "2026-11-08T12:04:00Z",
+  };
+  const holder = {
+    ...SAVED,
+    id: "new-draft",
+    coded: "AAXX current draft",
+    created_at: "2026-11-08T12:05:00Z",
+  };
+  const delayed = Promise.withResolvers<{ data: typeof rejected }>();
+  let held = draft;
+  mocks.list.mockImplementation(({ query }) =>
+    Promise.resolve({
+      data: { observations: query.kind === "SYNOP" ? [held] : [] },
+    })
+  );
+  mocks.reject.mockReturnValue(delayed.promise);
+  checked([]);
+  render(<ERegister keepsTyped />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
+  fireEvent.change(screen.getByLabelText("Reason (required)"), {
+    target: { value: "Wrong hour" },
+  });
+  clickButton("Reject observation");
+  expect(mocks.reject).toHaveBeenCalledTimes(1);
+  clickButton("Cancel");
+  held = holder;
+  clickButton("New observation");
+  editAirTemperature();
+  clickButton("Save draft");
+  await screen.findByRole("button", { name: REPLACE });
+  clickButton("Go back");
+  clickButton("Observation archive");
+
+  mocks.list.mockClear();
+  await act(async () => delayed.resolve({ data: rejected }));
+
+  expect(mocks.list).toHaveBeenCalledWith(
+    expect.objectContaining({
+      query: expect.objectContaining({ observed_at: draft.observed_at }),
+    })
+  );
+  const synop = screen.getByRole("tabpanel", { name: "SYNOP" });
+  expect(within(synop).getByText(codedReport(holder.coded))).toBeVisible();
+  clickButton("View all (2)");
+  const history = screen.getByRole("table", { name: "SYNOP history" });
+  expect(
+    within(history).getByText(codedReport(draft.coded)).closest("tr")
+  ).toHaveTextContent("Rejected");
 });
 
 it("shows a draft as rejected when the reply arrives after the hour was read again", async () => {
@@ -1454,6 +1517,7 @@ const REPLACE = "Replace it with my values";
 const DRAFT_SAVED = /Draft saved\./u;
 const SUGGESTED_METAR = /^METAR (?:COR )?TGPY 081200Z .*=$/u;
 const ALREADY_APPROVED = /already approved with these values/u;
+const TYPE_BY_HAND = /type the report by hand/iu;
 const ADD_BY_HAND = /add COR after METAR/u;
 const OTHERS_APPROVED =
   "Your values are not approved: a colleague or another tab changed the entry after you saved it, and those values were approved. Look at the observation list, then try again.";

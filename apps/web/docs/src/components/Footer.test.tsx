@@ -21,7 +21,7 @@ describe("docs Footer", () => {
     expect(html).toMatch(SUPPORT_TAP_BOX);
   });
 
-  it("shows the year of the build, not of the visitor's clock", () => {
+  it("renders the year it is given", () => {
     vi.useFakeTimers({ now: new Date("2027-01-01T12:00:00Z") });
     try {
       const html = renderToStaticMarkup(<Footer year={2026} />);

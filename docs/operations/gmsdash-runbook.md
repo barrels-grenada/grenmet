@@ -25,6 +25,7 @@ returns to the sign-in retry page.
 - **Pro** opens the overview for the first entitled organisation, even when
   another membership comes first. It shows TGPY conditions, warnings, model
   guidance, the TAF and organisations. Aviation and Meteogram remain available.
+  The staging journey checks the Warnings panel for its empty message or a warning card.
   Access requests and their status stay on `/access`.
 
 The browser tracks age and expiry without polling. After five minutes on

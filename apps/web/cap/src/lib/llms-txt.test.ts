@@ -50,7 +50,7 @@ describe("cap llms.txt", () => {
       past: [],
     });
     expect(text).toContain(
-      `Warning valid from ${effective}. Weather expected from ${expectedFrom}.`
+      `Warning valid from ${effective}. Expected from ${expectedFrom}.`
     );
   });
 

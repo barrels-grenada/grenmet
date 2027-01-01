@@ -51,11 +51,11 @@ def is_all_clear(info: CapInfo | CapInfoPublic) -> bool:
 
 
 def expected_from(info: CapInfo | CapInfoPublic, sent: datetime) -> datetime | None:
-    """A hazard beginning later than the warning takes effect, to the displayed minute."""
+    """A hazard beginning after both issue and validity start, to the displayed minute."""
     if info.onset is None or is_all_clear(info):
         return None
     onset = _as_naive(info.onset)
-    start = _as_naive(info.effective or sent)
+    start = max(_as_naive(sent), _as_naive(info.effective or sent))
     if onset.replace(second=0, microsecond=0) <= start.replace(second=0, microsecond=0):
         return None
     return onset

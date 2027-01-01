@@ -90,6 +90,7 @@ export const DASHBOARD_HEADING = /^gms pro$/iu;
 /** The home of a member whose organisation has GMS Pro. */
 export const PRO_HEADING = /^overview$/iu;
 export const PRO_WARNINGS_FAILED = /warnings could not be loaded/iu;
+export const PRO_WARNINGS_EMPTY = /no public gms warnings are in effect\./iu;
 export const PRO_ORGANISATIONS = /^your organisations$/iu;
 export const WARNINGS_HEADING = /^warnings$/iu;
 export const WARNINGS_UNAVAILABLE = /warnings unavailable/iu;
@@ -159,6 +160,7 @@ const SKY_HERO = "apps/web/gms/src/components/home/sky-hero.tsx";
 const GMSDASH_HOME = "apps/web/gmsdash/src/app/(site)/page.tsx";
 const BASIC_HOME = "apps/web/gmsdash/src/components/basic-home.tsx";
 const PRO_WARNINGS = "apps/web/gmsdash/src/components/warnings-panel.tsx";
+const PRO_OVERVIEW = "apps/web/gmsdash/src/components/overview.tsx";
 const ADMIN_HOME = "apps/web/admin/src/app/(console)";
 const CAP_DESK = "apps/web/cap/src/app/desk/page.tsx";
 const CAP_ACTIONS = "apps/web/cap/src/components/desk/alert-actions.tsx";
@@ -393,6 +395,11 @@ export const APP_WORDS: AppWord[] = [
     sources: [at(PRO_WARNINGS, "Warnings could not be loaded")],
   },
   {
+    name: "PRO_WARNINGS_EMPTY",
+    pattern: PRO_WARNINGS_EMPTY,
+    sources: [at(PRO_WARNINGS, "No public GMS warnings are in effect.")],
+  },
+  {
     name: "PRO_ORGANISATIONS",
     pattern: PRO_ORGANISATIONS,
     sources: [at(GMSDASH_HOME, ">Your organisations<")],
@@ -400,7 +407,10 @@ export const APP_WORDS: AppWord[] = [
   {
     name: "WARNINGS_HEADING",
     pattern: WARNINGS_HEADING,
-    sources: [at(BASIC_HOME, ">Warnings<")],
+    sources: [
+      at(BASIC_HOME, ">Warnings<"),
+      at(PRO_OVERVIEW, 'aria-label="Warnings"'),
+    ],
   },
   {
     name: "WARNINGS_UNAVAILABLE",

@@ -30,7 +30,7 @@ function alertLinks(siteUrl: string, alerts: readonly ListedAlert[]) {
       alert.startsLater && !alert.expectedFrom
         ? `Starts ${alert.effective}`
         : "",
-      alert.expectedFrom ? `Weather expected from ${alert.expectedFrom}` : "",
+      alert.expectedFrom ? `Expected from ${alert.expectedFrom}` : "",
       alert.areas.join(", "),
     ]
       .filter(Boolean)

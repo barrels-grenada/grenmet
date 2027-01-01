@@ -3,6 +3,7 @@ import {
   ERROR_BOUNDARY,
   PRO_HEADING,
   PRO_ORGANISATIONS,
+  PRO_WARNINGS_EMPTY,
   PRO_WARNINGS_FAILED,
   RAW_GUIDANCE_NOTE,
   WARNINGS_HEADING,
@@ -62,6 +63,13 @@ test.describe("GMS Pro home", {
         page.getByRole("heading", { level: 2, name: PRO_ORGANISATIONS })
       ).toBeVisible();
       await expect(page.getByText(PRO_WARNINGS_FAILED)).toHaveCount(0);
+      const warnings = page.getByRole("region", { name: WARNINGS_HEADING });
+      await expect(
+        warnings
+          .getByText(PRO_WARNINGS_EMPTY)
+          .or(warnings.getByRole("region"))
+          .first()
+      ).toBeVisible();
     } else {
       await expect(
         page.getByRole("note").filter({ hasText: RAW_GUIDANCE_NOTE })

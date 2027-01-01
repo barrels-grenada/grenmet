@@ -208,6 +208,20 @@ it("waits for nobody after a refusal", async () => {
   expect(screen.getAllByText("Not asked any more")).toHaveLength(2);
 });
 
+it("labels the difference from the entered amount on a request within budget", async () => {
+  loads.loadRequest.mockResolvedValue(
+    ok({
+      ...request,
+      balance_minor: 30_000,
+      over_budget: false,
+      requested_amount_minor: 70_000,
+    })
+  );
+  await show(RequestPage({ params }));
+  const label = screen.getByText("Difference from the entered budget amount");
+  expect(label.nextElementSibling).toHaveTextContent("XCD 300.00");
+});
+
 it("says when nobody can sign, and keeps the decisions of before a change", async () => {
   const before = {
     by_deputy: false,
@@ -289,6 +303,34 @@ it("offers only the lists of the role, a page at a time", async () => {
   );
   expect(screen.queryByRole("link", { name: "The deputy" })).toBeNull();
 });
+
+it.each([
+  { count: 0, last: 1, page: 2 },
+  { count: 50, last: 1, page: 2 },
+  { count: 51, last: 2, page: 5 },
+])(
+  "links page $page back to page $last with $count requests",
+  async ({ count, last, page }) => {
+    loads.loadBudget.mockResolvedValue(
+      ok({
+        access,
+        list: {
+          offered: { waiting: count },
+          page: { count, data: [], page, size: 50 },
+          show: "waiting",
+        },
+      })
+    );
+    const searchParams = Promise.resolve({
+      page: String(page),
+      show: "waiting",
+    });
+    await show(BudgetPage({ params, searchParams }));
+    expect(
+      screen.getByRole("link", { name: "Go to the last page" })
+    ).toHaveAttribute("href", `/gaa/budget?show=waiting&page=${last}`);
+  }
+);
 
 const deputy = {
   can_sign: false,

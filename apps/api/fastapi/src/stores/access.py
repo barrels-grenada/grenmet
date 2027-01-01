@@ -65,6 +65,14 @@ def require(ctx: Context, key: str) -> None:
         raise StoresPermissionError("Insufficient permission")
 
 
+def require_budget_page(ctx: Context, organisation: str | None) -> None:
+    if organisation is not None and organisation != ctx.organisation_id:
+        raise StoresPermissionError(
+            "You no longer work for the organisation on this page. "
+            "Open the budget page for your current organisation."
+        )
+
+
 async def holds_in_organisation(
     session: AsyncSession, ctx: Context, key: str, *, at_own_desk: bool = False
 ) -> bool:

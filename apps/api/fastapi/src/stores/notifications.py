@@ -71,7 +71,7 @@ BUDGET_NAME_THE_REQUESTER = (
     BUDGET_REJECTED,
     BUDGET_RETURNED,
     BUDGET_RECEIVED,
-    BUDGET_NEEDS_DEPUTY,
+    BUDGET_NEEDS_DEPUTY,  # Keep stored notices in account-deletion cleanup.
     BUDGET_NEEDS_ROLE,
     BUDGET_NOBODY_ASKER,
 )
@@ -192,10 +192,9 @@ def _register_budget() -> None:
             audience="Holders of the key to name the budget deputy",
             title="{{ reference }} waits for a deputy",
             body="A budget request waits for a deputy: name one so it can go on.",
-            variables=VARIABLES,
+            variables=("reference",),
             receivers=BUDGET_DEPUTY_KEEPERS,
             email_mutable=False,
-            default_roles=("stores-budget-deputy-admin",),
         ),
         EventDef(
             key=BUDGET_NEEDS_ROLE,
@@ -451,24 +450,26 @@ async def _notify_budget(
     page: str | None = "",
     among: Collection[uuid.UUID] | None = None,
 ) -> int:
-    """Number, department and who asked: never an amount or a note. ``since`` makes the
-    notice one for each time something happened, not one for each round. The
+    """Reference only for a missing deputy. Other notices may name the department and
+    requester. ``since`` makes the notice one for each time something happened. The
     link opens the request in the Ops app, or the budget ``page`` given for people who
     may not read it (``None``: no page helps them)."""
-    # Read now, as in ``_notify``: ``budget._read_request`` has waited for a deletion.
-    names = await shown_names.names_of(session, [req.requester_user_id])
-    department = await session.get(Department, req.department_id)
+    context = {"reference": reference}
+    if event_key != BUDGET_NEEDS_DEPUTY:
+        # Read now, as in ``_notify``: ``budget._read_request`` has waited for a deletion.
+        names = await shown_names.names_of(session, [req.requester_user_id])
+        department = await session.get(Department, req.department_id)
+        context.update(
+            requester_name=names.get(req.requester_user_id) or "A staff member",
+            department=department.name if department else req.department_id,
+        )
+    context.update(extra or {})
     return await notification_service.notify(
         session,
         event_key=event_key,
         organisation_id=req.organisation_id,
         recipients=recipients,
-        context={
-            "reference": reference,
-            "requester_name": names.get(req.requester_user_id) or "A staff member",
-            "department": department.name if department else req.department_id,
-            **(extra or {}),
-        },
+        context=context,
         link_path=None
         if page is None
         else await _budget_link(session, req.organisation_id, page or f"/{req.id}"),
@@ -583,7 +584,7 @@ async def budget_needs_deputy(
         reference=reference,
         round_=req.round,
         recipients=tuple(recipients),
-        recipients_only=False,
+        recipients_only=True,
         actor_id=req.requester_user_id,
         since=since,
         page=DEPUTY_PAGE,

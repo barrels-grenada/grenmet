@@ -38,7 +38,9 @@ export function storesSubmitBudgetRequest<ThrowOnError extends boolean = true>(
         request_id: string;
       };
       query?: never;
-      headers?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
     },
     ThrowOnError
   >

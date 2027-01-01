@@ -14,9 +14,23 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
 export const storesGetBudgetRequestPathRequestIdSchema = z.uuid();
 
 /**
+ * X-Barrels-Organisation
+ * When supplied, must match the caller's current employer.
+ */
+export const storesGetBudgetRequestHeaderXBarrelsOrganisationSchema = z
+  .union([z.string(), z.null().nullable()])
+  .optional();
+
+/**
  * BudgetRequestPublic
  */
 export const storesGetBudgetRequestStatus200Schema = budgetRequestPublicSchema;
+
+/**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const storesGetBudgetRequestStatus400Schema = apiErrorSchema;
 
 /**
  * ApiError
@@ -47,6 +61,7 @@ export const storesGetBudgetRequestResponseSchema =
   storesGetBudgetRequestStatus200Schema;
 
 export const storesGetBudgetRequestErrorSchema = z.union([
+  storesGetBudgetRequestStatus400Schema,
   storesGetBudgetRequestStatus401Schema,
   storesGetBudgetRequestStatus403Schema,
   storesGetBudgetRequestStatus404Schema,
@@ -55,4 +70,9 @@ export const storesGetBudgetRequestErrorSchema = z.union([
 
 export const storesGetBudgetRequestPathSchema = z.object({
   request_id: storesGetBudgetRequestPathRequestIdSchema,
+});
+
+export const storesGetBudgetRequestHeadersSchema = z.object({
+  "X-Barrels-Organisation":
+    storesGetBudgetRequestHeaderXBarrelsOrganisationSchema,
 });

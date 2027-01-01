@@ -83,6 +83,21 @@ describe("the forms", () => {
     );
   });
 
+  it.each(["0", "0.00"])("requires a positive size instead of %s", (size) => {
+    for (const schema of [newUnitSchema, changeUnitSchema]) {
+      const refused = schema.safeParse({ ...unit, size_m2: size });
+      expect(refused.error?.issues[0]).toMatchObject({
+        message:
+          "Enter a size greater than zero in square metres, or leave it blank.",
+        path: ["size_m2"],
+      });
+    }
+    expect(changeUnitSchema.parse({ ...unit, size_m2: "" })).toMatchObject({
+      changes: { size_m2: null },
+      seen: { size_m2: 12.5 },
+    });
+  });
+
   it("takes an emptied person off, and refuses half a person", () => {
     const form = {
       "email.0": "",

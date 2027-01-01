@@ -33,6 +33,14 @@ export const accessPassPublicSchema = z.object({
    */
   mine: z.boolean(),
   /**
+   * Holder Deleted
+   */
+  holder_deleted: z.boolean().optional().default(false),
+  /**
+   * Has Issued Successors
+   */
+  has_issued_successors: z.boolean().optional().default(false),
+  /**
    * Company
    */
   company: z.string(),

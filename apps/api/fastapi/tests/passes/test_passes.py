@@ -4,7 +4,7 @@ import asyncio
 import logging
 import uuid
 from dataclasses import dataclass
-from datetime import time, timedelta
+from datetime import UTC, datetime, time, timedelta
 from typing import Any
 
 import httpx
@@ -19,6 +19,7 @@ from src.auth.models import User
 from src.database import async_session_factory
 from src.notifications.models import Notification
 from src.organisations import grants, members
+from src.organisations import service as org_service
 from src.organisations.dependencies import OrgContext
 from src.organisations.models import (
     Membership,
@@ -30,6 +31,7 @@ from src.organisations.models import (
 )
 from src.passes import expiry, service
 from src.passes.models import AccessPass, PassConditions, PassStatus, VisitorPass
+from src.utils import timezones
 from src.utils.datetime import utc_now
 from src.utils.timezones import GRENADA, local_to_utc, local_today
 from tests.factories import make_user
@@ -308,6 +310,44 @@ async def test_a_correction_from_an_earlier_return_cannot_replace_a_later_one(
     await w.post(w.applicant, path + "/resubmit", FORM | {"version": later["version"]})
 
 
+async def test_two_applicants_can_only_use_their_own_pass_records(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    w = await _world(async_client, db_async)
+    other = await make_user(db_async)
+    await org_service.add_member(
+        db_async, organisation_id=w.org, user_id=other.id, role=MembershipRole.MEMBER
+    )
+    await _grant(db_async, w.org, other, "applicant")
+    old = (await w.issue("P1")).split("/")[-1]
+    path = await w.submit()
+    returned = await w.post(w.manager, path + "/return", _reject())
+    await w.post(
+        other,
+        path + "/resubmit",
+        FORM | {"version": returned["version"], "company": "Other company"},
+        404,
+    )
+    await w.post(
+        other,
+        "/applications",
+        FORM | {"action": "replacement", "previous_id": old},
+        404,
+    )
+    rows = await db_async.scalars(
+        select(AccessPass).where(AccessPass.organisation_id == w.org)
+    )
+    by_id = {str(row.id): row for row in rows}
+    assert set(by_id) == {old, returned["id"]}
+    assert by_id[old].status == "issued"
+    correction = by_id[returned["id"]]
+    assert correction.status == "changes_requested"
+    assert correction.applicant_id == w.applicant.id
+    assert correction.version == returned["version"]
+    assert correction.company == FORM["company"]
+    assert correction.reason == REASON["reason"]
+
+
 async def test_isolation_search_replacement_and_number_uniqueness(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
@@ -549,6 +589,40 @@ async def test_own_export_and_account_deletion(
     )
     assert any(r.phone == "5550009999" for r in records)
     assert not (await w.post(w.desk, "/check", {"number": "P1"}))["valid"]
+
+    filters = {"to_collect": True, "q": "P1"}
+    [card] = (await w.post(w.desk, "/search", filters))["data"]
+    assert card["id"] == str(erased.id)
+    assert card["holder_deleted"]
+    assert card["to_collect"]
+    assert card["number"] == "P1"
+    for field in (
+        "applicant_name",
+        "company",
+        "phone",
+        "conditions_version",
+        "level",
+        "level_code",
+    ):
+        assert card[field] == ""
+    for field in ("account_name", "note", "reason", "previous_id"):
+        assert card[field] is None
+    assert (await w.post(w.desk, "/search", {"q": "P1"}))["count"] == 0
+    assert (await w.post(w.manager, "/search", filters))["count"] == 0
+    path = f"/applications/{erased.id}"
+    read = await async_client.get(API + path, headers=headers_for(w.desk, w.org))
+    assert read.status_code == 200
+    assert read.json() == card
+    read = await async_client.get(API + path, headers=headers_for(w.manager, w.org))
+    assert read.status_code == 404
+    back = f"/cards/{erased.id}/return"
+    await w.post(w.manager, back, code=403)
+    returned = await w.post(w.desk, back)
+    assert returned["holder_deleted"]
+    assert not returned["to_collect"]
+    assert returned["status"] == "revoked"
+    assert (await w.post(w.desk, "/search", filters))["count"] == 0
+    await w.post(w.desk, back, code=409)
 
 
 async def test_an_approval_can_be_withdrawn_and_never_revives_a_revoked_pass(
@@ -794,6 +868,42 @@ async def test_revocation_follows_this_pass_through_issued_and_replaced_cards(
         assert await w.check("P4") == (True, None)
 
 
+@pytest.mark.parametrize("state", ["expired", "replaced"])
+async def test_manager_revokes_later_cards_and_keeps_the_predecessor_state(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    state: str,
+) -> None:
+    monkeypatch.setattr(
+        timezones, "utc_now", lambda: datetime(2026, 12, 24, 12, tzinfo=UTC)
+    )
+    w = await _world(async_client, db_async)
+    old = await w.issue("P1", last=2)
+    action, first = ("renewal", 3) if state == "expired" else ("replacement", 0)
+    later = await w.issue(
+        "P2", first=first, action=action, previous_id=old.split("/")[-1]
+    )
+    if state == "expired":
+        await expiry.process(db_async, now=datetime(2026, 12, 27, 4, tzinfo=UTC))
+        await db_async.commit()
+
+    headers = headers_for(w.manager, w.org)
+    before = (await async_client.get(API + old, headers=headers)).json()
+    assert before["status"] == state
+    assert before["to_collect"]
+    assert before["has_issued_successors"]
+    await w.post(w.desk, old + "/revoke", REASON, 403)
+    await w.post(w.manager, old + "/revoke", REASON)
+    after = (await async_client.get(API + old, headers=headers)).json()
+    assert after == before | {"has_issued_successors": False, "revoked_before": True}
+    successor = (await async_client.get(API + later, headers=headers)).json()
+    assert successor["status"] == "revoked"
+    assert successor["reason"] == REASON["reason"]
+    assert successor["to_collect"]
+    await w.post(w.manager, old + "/revoke", REASON, 409)
+
+
 @pytest.mark.parametrize("blocker", ["revoked", "expired", "started"])
 async def test_ending_a_replacement_keeps_the_cut_after_expiry_revocation_or_start(
     async_client: httpx.AsyncClient,
@@ -828,12 +938,19 @@ async def test_ending_a_replacement_keeps_the_cut_after_expiry_revocation_or_sta
     assert answer["reason"] == ("revoked" if blocker == "revoked" else "ended")
 
 
-async def test_a_replacement_cannot_leave_a_gap_after_a_valid_card(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
+@pytest.mark.parametrize("action", ["replacement", "renewal"])
+async def test_a_successor_cannot_leave_a_gap_after_a_valid_card(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    action: str,
 ) -> None:
+    now = datetime(2026, 12, 24, 12, tzinfo=UTC)
+    monkeypatch.setattr(timezones, "utc_now", lambda: now)
+    monkeypatch.setattr(service, "utc_now", lambda: now.replace(tzinfo=None))
     w = await _world(async_client, db_async)
     old = await w.issue("P1", last=1)
-    new = await w.submit(action="replacement", previous_id=old.split("/")[-1])
+    new = await w.submit(action=action, previous_id=old.split("/")[-1])
     await w.approve(new)
     refused = await w.post(w.desk, new + "/issue", _issue("P2", first=3), 422)
     assert "first day" in refused["detail"].lower()
@@ -985,7 +1102,18 @@ async def test_the_approver_sets_the_last_day_within_the_level_and_it_leaves_his
     history = f"/api/v1/audit/passes/{w.org}"
     seen = await async_client.get(history, headers=editor)
     assert seen.status_code == 200, seen.text
-    assert "Public side" in seen.text
+    assert "Public side" not in seen.text
+    entries = await db_async.scalars(
+        select(AuditEntry).where(
+            AuditEntry.entity_id == w.org, AuditEntry.record_type == "pass_level"
+        )
+    )
+    changes = [change for entry in entries for change in entry.changes]
+    assert all(change["field"] != "code" for change in changes)
+    assert any(
+        change["field"] == "label" and change["old"] == change["new"] == "[redacted]"
+        for change in changes
+    )
     row = await _membership(db_async, w.org, w.desk)
     row.role = MembershipRole.ADMIN.value
     await db_async.commit()
@@ -1159,19 +1287,30 @@ async def test_each_reader_sees_what_is_meant_for_them(
     assert "Private reason" in mine.text
 
 
-async def test_no_reminder_for_a_pass_that_was_renewed(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
+@pytest.mark.parametrize("gap", [False, True])
+async def test_a_renewal_suppresses_the_reminder_only_with_continuous_access(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    gap: bool,
 ) -> None:
+    monkeypatch.setattr(
+        timezones, "utc_now", lambda: datetime(2026, 12, 24, 12, tzinfo=UTC)
+    )
     w = await _world(async_client, db_async)
     old = (await w.issue("P1")).split("/")[-1]
-    await w.issue("P2", first=41, last=400, action="renewal", previous_id=old)
+    new = await w.issue("P2", first=41, last=400, action="renewal", previous_id=old)
+    if gap:
+        card = await db_async.get_one(AccessPass, uuid.UUID(new.split("/")[-1]))
+        card.valid_from = local_today() + timedelta(days=45)
+        await db_async.commit()
     midnight = local_to_utc(local_today() + timedelta(days=41), time.min, GRENADA)
     await expiry.process(db_async, now=midnight - timedelta(days=6))
     await db_async.commit()
     notices = await db_async.scalars(
         select(Notification).where(Notification.recipient_user_id == w.applicant.id)
     )
-    assert notices.all() == []
+    assert [notice.entity_id for notice in notices] == ([old] if gap else [])
     await expiry.process(db_async, now=midnight)
     assert (await db_async.get_one(AccessPass, uuid.UUID(old))).status == "expired"
 
@@ -1193,8 +1332,13 @@ async def test_expiry_reminds_for_a_card_restored_after_cancellation(
 
 
 async def test_a_renewal_waits_until_it_can_outlast_the_present_pass(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(
+        timezones, "utc_now", lambda: datetime(2026, 12, 24, 12, tzinfo=UTC)
+    )
     w = await _world(async_client, db_async)
     longest = service._months_after(local_today(), 24)
     days = (longest - local_today()).days

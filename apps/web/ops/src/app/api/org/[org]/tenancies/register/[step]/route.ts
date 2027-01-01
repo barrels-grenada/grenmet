@@ -9,7 +9,7 @@ import {
   newUnitSchema,
   removeSchema,
 } from "@/lib/tenancies/inputs";
-import { tenancyFormPage } from "@/lib/tenancies/pages";
+import { contactRefusalPage, tenancyFormPage } from "@/lib/tenancies/pages";
 import {
   addCompany,
   addList,
@@ -27,7 +27,10 @@ export const dynamic = "force-dynamic";
 const FORMS = new Map([
   ["company-edit", post(changeCompanySchema, "tenancy-company", changeCompany)],
   ["company-new", post(newCompanySchema, "tenancy-company", addCompany)],
-  ["contacts", post(contactsSchema, "tenancy-contacts", saveContacts)],
+  [
+    "contacts",
+    post(contactsSchema, "tenancy-contacts", saveContacts, contactRefusalPage),
+  ],
   ["draft", post(draftSchema, "tenancy-draft", draft)],
   ["list", post(listSchema, "tenancy-list", addList)],
   ["unit-edit", post(changeUnitSchema, "tenancy-unit", changeUnit)],

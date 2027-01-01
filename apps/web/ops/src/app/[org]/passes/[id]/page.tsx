@@ -79,14 +79,20 @@ export default async function PassPage({
             Passes
           </a>
           <h1 className="text-2xl font-semibold break-words">
-            {pass.applicant_name}
+            {pass.holder_deleted ? "Card return" : pass.applicant_name}
           </h1>
           <PassState pass={pass} />
-          <Account pass={pass} />
-          <Facts pass={pass} />
-          {pass.second_allowed ? (
-            <p>A second valid pass was allowed for this person.</p>
-          ) : null}
+          {pass.holder_deleted ? (
+            <p>The holder’s account was deleted.</p>
+          ) : (
+            <>
+              <Account pass={pass} />
+              <Facts pass={pass} />
+              {pass.second_allowed ? (
+                <p>A second valid pass was allowed for this person.</p>
+              ) : null}
+            </>
+          )}
           {previous ? (
             <section
               aria-label="The pass before this one"

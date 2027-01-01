@@ -44,8 +44,10 @@ export default function PrivacyPage() {
           unless you choose &ldquo;Accept&rdquo;, and then only on the home page
           and the event and group pages. If you accept, Google Analytics and
           PostHog count which section of the site was opened and the version of
-          the site. Neither receives your name, your email address or anything
-          you type, and member and organiser pages are left out.
+          the site. PostHog also receives a random visit id and tab id, and the
+          time you leave the page. Neither receives your name, your email
+          address or anything you type, and member and organiser pages are left
+          out.
         </p>
         <p className="text-body-base text-muted-foreground">
           Both services receive your IP address, because your browser contacts

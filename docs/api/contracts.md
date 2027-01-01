@@ -2894,6 +2894,11 @@ For maps of the same product and valid time, the latest model start time wins. A
 
 `POST /api/v1/wxwatch/runs`, `POST /api/v1/wxwatch/ingest`, and `POST /api/v1/wxwatch/runs/{id}/finish` require a worker bearer secret matching `WXWATCH_INGEST_TOKEN` (minimum 32 characters). Browser sessions do not authorize ingestion. Run creation returns an expiring source lease; overlap returns 409. Ingestion requires an active lease, validates paths/source and metadata, serializes duplicate URL/checksum checks transactionally, and returns `{id, created}`. Run completion records finished/failed. No automatic deletion policy is enabled.
 
+The source `model_monitoring` is a one-off import of pictures from old monitoring
+sheets, not a collector. Its only time basis is `sheet_date` (the date of the sheet,
+never an observation time), which no other source may use. The authenticated
+archive filters by it; the daily gallery metadata leaves those pictures out.
+
 ### WxWatch image viewer evidence
 
 The authenticated WxWatch gallery metadata includes nullable catalogue evidence:
@@ -4734,6 +4739,11 @@ close it. Nothing of this product was released before these rules.
   the incident's time from Met Service observations (90 minutes before to 30 after; 404
   when none); with `report` it stores the typed text as `manual`. Incidents return
   `weather` (`station`, `observed_at`, `report`, `source`). Closed incidents refuse (409).
+- Starting the first Operations log with `POST /opslog/org/logs` requires
+  `opslog.settings.manage`. Optional `only_if_no_open_log: true` returns 409
+  when an open log already exists in the organisation. All creates for that
+  organisation share a transaction lock. Omit the field to allow additional
+  logs. Archived logs still reserve their names.
 - Operations log daily summary (#1875): `GET|PUT /opslog/org/logs/{log_id}/summary-subscription`
   (`subscribed`; needs `opslog.entries.read`). Once a day (10:05 UTC) each subscriber who
   is still an active member with the read key is told, by bell and email

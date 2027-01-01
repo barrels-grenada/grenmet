@@ -624,6 +624,8 @@ function PolicyEditor({
   const section = useRef<HTMLDivElement>(null);
   const stepUp = useStepUpRetry(section);
   const showsDistinct = policy.key !== "cap";
+  // Refresh the checkbox defaults without replacing the focused save button.
+  const fieldVersion = JSON.stringify(policy);
   // Letting people approve their own requests, or one person approve twice, needs a
   // fresh code. One retry after a good one, with the boxes as they stand then; a
   // second refusal is shown.
@@ -667,6 +669,7 @@ function PolicyEditor({
           <input
             defaultChecked={policy.allow_self_approval}
             id={`${fieldId}-self`}
+            key={fieldVersion}
             name="self"
             type="checkbox"
           />
@@ -677,6 +680,7 @@ function PolicyEditor({
             <input
               defaultChecked={policy.require_distinct_approvers}
               id={`${fieldId}-distinct`}
+              key={fieldVersion}
               name="distinct"
               type="checkbox"
             />
@@ -942,11 +946,7 @@ function SetupForms({
         their original policy.
       </p>
       {policies.map((policy) => (
-        <PolicyEditor
-          key={JSON.stringify(policy)}
-          onSaved={onSaved}
-          policy={policy}
-        />
+        <PolicyEditor key={policy.key} onSaved={onSaved} policy={policy} />
       ))}
     </>
   );

@@ -50,9 +50,16 @@ function saved(log: OpsLogPublic): ActionResult {
 }
 
 /** The open logs, and whether this person may change them. */
-function readLogs(token: string, orgId: string) {
+export function readLogs(
+  token: string,
+  orgId: string,
+  includeArchived = false
+) {
   return orgRequest(token, orgId, opsLogListSchema, (client) =>
-    opslogListLogs({ client }).unwrap()
+    opslogListLogs({
+      client,
+      query: { include_archived: includeArchived || undefined },
+    }).unwrap()
   );
 }
 

@@ -11,6 +11,7 @@ export const runInputPropertiesSourceEnum = {
   uwyo: "uwyo",
   gnca: "gnca",
   ecmwf_charts: "ecmwf_charts",
+  model_monitoring: "model_monitoring",
 } as const;
 
 export type RunInputPropertiesSourceEnum =

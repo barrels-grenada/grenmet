@@ -16,7 +16,13 @@ import { env } from "@/lib/env";
 import { FLEET_PAGE } from "@/lib/fleet/pages";
 import { SECURITY_PAGE } from "@/lib/guarding/pages";
 import { INSPECTION_PAGE } from "@/lib/inspections/pages";
-import { FLASH_COOKIE, HANDOVER_LIST_PATH, lostCookie } from "@/lib/notice";
+import {
+  FLASH_COOKIE,
+  HANDOVER_LIST_PATH,
+  LOG_PAGE_PATH,
+  LOG_START_FLASH_COOKIE,
+  lostCookie,
+} from "@/lib/notice";
 import { PASS_PAGE } from "@/lib/passes/pages";
 import { REPORT_PAGE } from "@/lib/report-pages";
 import {
@@ -121,6 +127,7 @@ const FORM_PAGE =
  */
 function spendFlash(request: NextRequest, response: NextResponse) {
   const { pathname } = request.nextUrl;
+  const log = LOG_PAGE_PATH.test(pathname);
   const pages = [
     HANDOVER_LIST_PATH,
     FORM_PAGE,
@@ -135,14 +142,15 @@ function spendFlash(request: NextRequest, response: NextResponse) {
     REQUEST_PAGE,
     TICKET_PAGE,
   ];
-  if (!pages.some((page) => page.test(pathname))) return;
+  if (!(log || pages.some((page) => page.test(pathname)))) return;
   // A `__Host-` cookie can be cleared only with `Path=/` and `Secure`.
   const secure = env.NODE_ENV === "production" ? "; Secure" : "";
   for (const [name, path, flag] of [
-    [FLASH_COOKIE, pathname, ""],
+    [log ? LOG_START_FLASH_COOKIE : FLASH_COOKIE, pathname, ""],
     [lostCookie(pathname), "/", secure],
   ] as const) {
-    if (!request.cookies.has(name)) continue;
+    const cookie = request.cookies.get(name);
+    if (!cookie) continue;
     response.headers.append(
       "set-cookie",
       `${name}=; Path=${path}; Max-Age=0; HttpOnly; SameSite=Lax${flag}`

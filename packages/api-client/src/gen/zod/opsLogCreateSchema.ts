@@ -30,6 +30,11 @@ export const opsLogCreateSchema = z.object({
     .union([z.int().min(1).max(10080), z.null().nullable()])
     .optional(),
   /**
+   * Only If No Open Log
+   * Refuse creation if the organisation already has an open log.
+   */
+  only_if_no_open_log: z.boolean().optional().default(false),
+  /**
    * Automatic Entries
    */
   automatic_entries: z.boolean().optional().default(true),

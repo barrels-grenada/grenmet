@@ -18,6 +18,7 @@ let client: PostHog | null = null;
 let initializing: Promise<void> | null = null;
 let generation = 0;
 let lastPage: string | null = null;
+let lastSection: string | null = null;
 let identifiedId: string | null = null;
 
 /** The Barrels user ID is a UUID. Anything else (an email, a name) is refused. */
@@ -35,6 +36,8 @@ export function filterAnalyticsEvent(
   if (!(event && enabled() && config)) return null;
   const properties = event.properties;
   if (event.event === "$identify") return identifyEvent(event, config);
+  if (event.event === "$pageview" || event.event === "$pageleave")
+    return webEvent(event, config);
   const safe = sanitizeEvent(
     config.app,
     event.event,
@@ -54,6 +57,49 @@ export function filterAnalyticsEvent(
       token: properties.token,
       distinct_id: properties.distinct_id,
       // Only an identified person has a profile; anonymous events carry none.
+      $process_person_profile:
+        identifiedId !== null && properties.distinct_id === identifiedId,
+      $geoip_disable: true,
+    },
+  };
+}
+
+/**
+ * PostHog's Web analytics screen counts only its own `$pageview` and
+ * `$pageleave` events. The page is named the way GA4 names it (ADR-0075): the
+ * app's origin plus the reviewed section, never the real path, query string,
+ * fragment or referrer.
+ */
+function webEvent(
+  event: CaptureResult,
+  current: AnalyticsConfig
+): CaptureResult | null {
+  const properties = event.properties;
+  // The SDK raises `$pageleave` itself, with no section of its own.
+  const safe = sanitizeEvent(
+    current.app,
+    "page_viewed",
+    properties.reviewed ?? { section: lastSection }
+  );
+  if (!safe) return null;
+  const path = safe.section === "home" ? "/" : `/${safe.section}`;
+  return {
+    uuid: event.uuid,
+    event: event.event,
+    timestamp: event.timestamp,
+    properties: {
+      app: current.app,
+      environment: current.environment,
+      release: current.release,
+      schema_version: SCHEMA_VERSION,
+      token: properties.token,
+      distinct_id: properties.distinct_id,
+      // Random ids the SDK makes; they group page views into a visit.
+      $session_id: properties.$session_id,
+      $window_id: properties.$window_id,
+      $current_url: `${current.origin}${path}`,
+      $host: new URL(current.origin).host,
+      $pathname: path,
       $process_person_profile:
         identifiedId !== null && properties.distinct_id === identifiedId,
       $geoip_disable: true,
@@ -163,6 +209,12 @@ export function capturePage(pathname: string, section: string) {
   captureEvent("page_viewed", {
     section: section as EventProperties<"page_viewed">["section"],
   });
+  lastSection = section;
+  try {
+    client?.capture("$pageview", { reviewed: { section } });
+  } catch {
+    /* Analytics cannot affect navigation. */
+  }
 }
 export async function startAnalytics(next: AnalyticsConfig): Promise<void> {
   if (!analyticsAllowed()) return;
@@ -187,7 +239,7 @@ export async function startAnalytics(next: AnalyticsConfig): Promise<void> {
           defaults: "2026-01-30",
           person_profiles: "identified_only",
           capture_pageview: false,
-          capture_pageleave: false,
+          capture_pageleave: true,
           autocapture: false,
           capture_exceptions: false,
           disable_session_recording: true,
@@ -212,19 +264,23 @@ export function stopAnalytics(): void {
   config = null;
   initializing = null;
   lastPage = null;
+  lastSection = null;
   identifiedId = null;
   try {
-    client?.opt_out_capturing();
+    // Order matters: the SDK's reset() also forgets an opt-out.
     client?.reset();
+    client?.opt_out_capturing();
   } catch {
     /* Best effort SDK cleanup. */
   }
-  try {
-    for (const key of Object.keys(localStorage))
-      if (key.startsWith("ph_") || key.startsWith("_ga"))
-        localStorage.removeItem(key);
-  } catch {
-    /* Storage can be unavailable. */
+  for (const store of ["localStorage", "sessionStorage"] as const) {
+    try {
+      for (const key of Object.keys(window[store]))
+        if (key.startsWith("ph_") || key.startsWith("_ga"))
+          window[store].removeItem(key);
+    } catch {
+      /* Storage can be unavailable. */
+    }
   }
   for (const cookie of document.cookie.split(";")) {
     const name = cookie.trim().split("=")[0] ?? "";

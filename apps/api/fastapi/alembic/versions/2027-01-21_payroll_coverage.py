@@ -1,7 +1,7 @@
 """Record salary days and distinguish deduction categories.
 
 Revision ID: payrollcoverage20270121
-Revises: guarding20270115
+Revises: metcorrection20270116
 """
 
 import sqlalchemy as sa
@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "payrollcoverage20270121"
-down_revision = "guarding20270115"
+down_revision = "metcorrection20270116"
 branch_labels = None
 depends_on = None
 

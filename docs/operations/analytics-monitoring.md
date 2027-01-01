@@ -315,6 +315,20 @@ onboarding creation audit entry. Other admin, test and seed accounts can count.
 Events and Auth skip missing organisations and write totals without dimensions.
 The organisation dashboard withholds each daily count below five.
 
+The 05:10 UTC job counts and upserts each source and day in its own savepoint.
+An isolated failure rolls back that source/day and emits one error with the
+source name, UTC day and traceback. Exception details that could carry row
+values are removed. The job commits the successful counts from both days,
+then fails with a summary of the affected sources. Sentry Cron records an
+error check-in when enabled. The individual errors are sent to Sentry error
+tracking, and the summary is excluded from error events. ARQ marks the job
+failed without a retry. Cancellation or loss of the database connection
+aborts the run.
+
+The next run repairs missing or stale counts for days still in its two-day
+window once the source recovers. A day outside that window needs a targeted
+rerun.
+
 ## Operational collection
 
 FastAPI request logs now use registered route templates, status and duration;

@@ -481,13 +481,21 @@ _OUTBOUND_JINJA = {
 
 
 #: Templates whose ``unsubscribeLink`` prop is a one-click (POST) target.
-UNSUBSCRIBE_TEMPLATES = frozenset({NEWSLETTER_TEMPLATE, email_layout.CARD_TEMPLATE})
+UNSUBSCRIBE_TEMPLATES = frozenset(
+    {"cap-alert", NEWSLETTER_TEMPLATE, email_layout.CARD_TEMPLATE}
+)
+
+#: Templates sent under their owner's name, not the platform's default. Keyed by
+#: template, so mail already queued gets the name too. The address never changes.
+TEMPLATE_SENDER_NAMES = {
+    "cap-alert": f"Grenada Meteorological Service{email_module.VIA_SUFFIX}",
+}
 
 
 def _list_headers(row: OutboundEmail) -> dict[str, str] | None:
     """One-click unsubscribe headers (RFC 2369, RFC 8058) for non-transactional mail
-    that carries an ``unsubscribeLink`` prop: the newsletter, and the reminder to
-    book again (#2075), whose link is a POST endpoint that accepts any body.
+    that carries an ``unsubscribeLink`` prop: weather warnings, the newsletter, and the
+    reminder to book again (#2075), whose link is a POST endpoint that accepts any body.
 
     Mail clients show their own unsubscribe button from these, so readers do not
     need to find the footer link."""
@@ -656,8 +664,9 @@ async def send_outbound_row(
             extra["headers"] = headers
         if text:
             extra["text_content"] = text
-        if from_name:
-            extra["from_name"] = from_name
+        sender_name = from_name or TEMPLATE_SENDER_NAMES.get(row.template or "")
+        if sender_name:
+            extra["from_name"] = sender_name
         if reply_to:
             extra["reply_to"] = reply_to
         stopped: str | None = None

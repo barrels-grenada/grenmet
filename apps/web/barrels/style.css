@@ -523,7 +523,7 @@ button:hover {
   color: var(--barrels-on-blue);
   background: var(--barrels-blue-hover);
 }
-/* The one blue is for the main action; a second action is an outline. */
+/* Blue is the default main action; a second action is an outline. */
 .button-link-quiet {
   color: var(--barrels-ink);
   background: transparent;

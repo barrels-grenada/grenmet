@@ -101,6 +101,15 @@ describe("failedReason", () => {
 });
 
 describe("describeSends", () => {
+  it("shows partial email delivery in the history and approval summary", () => {
+    const summary = "Email reached 1 of 3 recipients (1 stopped, 1 failed)";
+    const history = [
+      send({ target: "email", status: "failed", last_error: summary }),
+    ];
+    expect(describeSends(history)).toBe(summary);
+    expect(failedReason(history)).toBeNull();
+  });
+
   it("is empty before anything is sent", () => {
     expect(describeSends([])).toBe("");
   });

@@ -263,7 +263,7 @@ async def test_the_notice_counts_the_addresses_that_got_nothing(
     await _sweep()
 
     [(_, body)] = await _told(db_async, duty)
-    assert "was NOT sent to 1 of 2 addresses" in body
+    assert "Email reached 1 of 2 recipients (1 failed)" in body
     assert "It then goes to every address again." in body
     assert "@" not in body
 
@@ -495,7 +495,9 @@ async def test_an_original_stops_when_its_correction_was_queued_without_a_note(
         [(address, "second") for address in to] + [(a, "first") for a in left]
     )
     await db_async.refresh(old)
-    assert old.last_error == sends.REPLACED_MAIL
+    assert old.last_error == (
+        "Email reached 1 of 2 recipients (1 stopped)" if left else sends.REPLACED_MAIL
+    )
     assert old.refused_by_policy
     # Only the approval that found no recipients is told.
     told = [body for title, body in await _told(db_async, duty) if "email" in title]

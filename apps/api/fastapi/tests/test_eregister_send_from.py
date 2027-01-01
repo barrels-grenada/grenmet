@@ -14,9 +14,11 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
+from src.auth.browser import get_browser_or_token_user
 from src.auth.models import User
 from src.eregister import deliveries, missing_hours, publisher, recover, sends, stations
 from src.eregister.models import ERegisterSend
+from src.main import app
 from src.notifications.models import OutboundEmail
 from tests import test_eregister_late_email as mail_tests
 from tests import test_eregister_send as send_tests
@@ -245,6 +247,7 @@ async def test_a_waiting_email_of_an_hour_now_record_only_is_not_delivered(
     db_async: AsyncSession,
     register: AsyncSession,
     provider: mail_tests.Provider,
+    superuser_token_headers_async: dict[str, str],
     change: Callable[[AsyncSession], Awaitable[None]],
 ) -> None:
     client, _ = send_client
@@ -263,7 +266,12 @@ async def test_a_waiting_email_of_an_hour_now_record_only_is_not_delivered(
     assert {(m.status, m.last_error) for m in mails} == {
         ("skipped", sends.RECORD_ONLY_MAIL)
     }
-    (listed,) = await _sends(client, observation)
+    app.dependency_overrides.pop(get_browser_or_token_user)
+    response = await client.get(
+        send_tests.qc_url(observation, "sends"), headers=superuser_token_headers_async
+    )
+    assert response.status_code == 200, response.text
+    (listed,) = response.json()["sends"]
     assert (listed["status"], listed["last_error"]) == (
         "failed",
         sends.RECORD_ONLY_MAIL,
@@ -277,6 +285,55 @@ async def test_a_waiting_email_of_an_hour_now_record_only_is_not_delivered(
         )
     ).one()
     assert audited.entity_id == str(row.observation_id)
+    assert audited.actor_user_id is None
+
+
+@pytest.mark.parametrize("failed_count", [0, 1])
+@pytest.mark.usefixtures("recipients")
+async def test_send_history_reports_partial_delivery(
+    send_client: Client, db_async: AsyncSession, failed_count: int
+) -> None:
+    client, _ = send_client
+    observation = await send_tests.save(client, accepted=True)
+    assert (
+        await client.post(send_tests.qc_url(observation, "email"))
+    ).status_code == 202
+    row = (await db_async.scalars(select(ERegisterSend))).one()
+    delivered, stopped, *other = list(await db_async.scalars(select(OutboundEmail)))
+    assert not other
+    delivered.status = "sent"
+    stopped.status, stopped.last_error = "skipped", sends.RECORD_ONLY_MAIL
+    if failed_count:
+        failed = OutboundEmail(
+            to_email="unreached@example.test",
+            subject="Observation",
+            status="failed",
+            attempts=100,
+            last_error="Delivery failed",
+        )
+        db_async.add(failed)
+        await db_async.flush()
+        row.detail = {
+            **row.detail,
+            "email_ids": [*row.detail["email_ids"], str(failed.id)],
+        }
+        row.recipients += 1
+    await db_async.commit()
+
+    (listed,) = await _sends(client, observation)
+    assert listed["status"] == "failed"
+    outcome = "1 stopped, 1 failed" if failed_count else "1 stopped"
+    assert listed["last_error"] == (
+        f"Email reached 1 of {2 + failed_count} recipients ({outcome})"
+    )
+    audited = (
+        await db_async.scalars(
+            select(AuditEntry).where(AuditEntry.entity_type == "eregister_send_refused")
+        )
+    ).one()
+    assert audited.actor_user_id is None
+    await db_async.refresh(row)
+    assert row.refused_by_policy is (not failed_count)
 
 
 @pytest.mark.usefixtures("incoming")

@@ -51,6 +51,7 @@ class Part:
     expires: datetime | None = None
     all_clear: bool = False
     event: str = ""
+    expected_from: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -69,6 +70,7 @@ class Summary:
     #: Characters were left out, so the picture must send the reader on.
     incomplete: bool
     withdrawal: str = ""
+    expected_from: datetime | None = None
 
 
 def severity_rank(severity: str) -> int:
@@ -240,6 +242,9 @@ def summarise(
         others=tuple(others),
         incomplete=lost or cut,
         withdrawal=withdrawal,
+        expected_from=top[0].expected_from
+        if levels and len({part.expected_from for part in top}) == 1
+        else None,
     )
 
 

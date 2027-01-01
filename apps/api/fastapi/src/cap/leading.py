@@ -50,6 +50,17 @@ def is_all_clear(info: CapInfo | CapInfoPublic) -> bool:
     return "AllClear" in (info.response_types or ())
 
 
+def expected_from(info: CapInfo | CapInfoPublic, sent: datetime) -> datetime | None:
+    """A hazard beginning later than the warning takes effect, to the displayed minute."""
+    if info.onset is None or is_all_clear(info):
+        return None
+    onset = _as_naive(info.onset)
+    start = _as_naive(info.effective or sent)
+    if onset.replace(second=0, microsecond=0) <= start.replace(second=0, microsecond=0):
+        return None
+    return onset
+
+
 def strongest_first[Info: (CapInfo, CapInfoPublic)](
     infos: Iterable[Info],
 ) -> list[Info]:

@@ -16,6 +16,7 @@ from src import warning_sheets as words
 from src.cap.common import _as_naive
 from src.cap.leading import (
     ALL_AREAS_CANCELLED,
+    expected_from,
     has_ended,
     has_started,
     is_all_clear,
@@ -82,6 +83,7 @@ class AlertContent:
     ended_warnings: tuple[str, ...] = ()
     ended_events: tuple[str, ...] = ()
     withdrawal_action: str = ""
+    expected_from: str | None = None
 
 
 @dataclass(frozen=True)
@@ -358,6 +360,9 @@ async def load_content(
         areas=_area_names(info),
         effective=None if cancelled else format_time(info.effective or alert.sent),
         starts_later=format_time(info.effective) if later else None,
+        expected_from=(
+            None if cancelled or ended else format_time(expected_from(info, alert.sent))
+        ),
         expires=None if cancelled else format_time(info.expires),
         ended=ended,
         other_parts=note_on_ended(ended_here)

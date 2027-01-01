@@ -26,6 +26,12 @@ def _at(day: date, clock: time) -> datetime:
     return datetime.combine(day, clock, tzinfo=ZoneInfo("America/Grenada"))
 
 
+def _assert_server_time(stamp: str) -> None:
+    # Stamps are the server's own UTC clock, whose year is not always Grenada's.
+    age = datetime.now(UTC) - datetime.fromisoformat(stamp)
+    assert abs(age) < timedelta(minutes=5)
+
+
 @pytest.fixture
 def clock(monkeypatch: pytest.MonkeyPatch) -> Callable[[datetime], None]:
     """Fix the server's Grenada clock; defaults to 10:00 today."""
@@ -221,7 +227,7 @@ async def test_scanning_a_signed_code_records_a_visit_with_server_time(
     assert started.status_code == 201
     assert visit["areaId"] == 10
     assert visit["completedAt"] is None
-    assert visit["startedAt"].startswith(str(TODAY.year))
+    _assert_server_time(visit["startedAt"])
     assert done.status_code == 200
     assert done.json()["completedAt"] is not None
     assert again.json()["completedAt"] == done.json()["completedAt"]
@@ -489,7 +495,7 @@ async def test_a_cleaner_clocks_in_with_server_time(
     body = sent.json()
     assert body["shiftAssignmentId"] == shift
     assert body["duplicate"] is False
-    assert body["clockedInAt"].startswith(str(TODAY.year))
+    _assert_server_time(body["clockedInAt"])
 
 
 async def test_a_retry_returns_the_same_record(

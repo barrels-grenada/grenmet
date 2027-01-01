@@ -66,6 +66,7 @@ class NotificationSettingPublic(BaseModel):
     audience: str
     variables: list[str]
     email_mutable: bool
+    fixed_text: bool = False
     enabled: bool
     email_enabled: bool
     recipient_roles: list[str]

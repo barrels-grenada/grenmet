@@ -210236,6 +210236,11 @@
             "type": "boolean",
             "title": "Email Mutable"
           },
+          "fixed_text": {
+            "type": "boolean",
+            "title": "Fixed Text",
+            "default": false
+          },
           "enabled": {
             "type": "boolean",
             "title": "Enabled"

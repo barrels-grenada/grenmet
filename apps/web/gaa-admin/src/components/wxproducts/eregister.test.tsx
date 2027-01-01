@@ -930,6 +930,52 @@ it("keeps a draft superseded when its acceptance reply arrives after a correctio
   ).toHaveTextContent("Superseded");
 });
 
+it("shows a draft as rejected when the reply arrives after the hour was read again", async () => {
+  const draft = { ...SAVED, coded: "AAXX original draft" };
+  const rejected = {
+    ...draft,
+    state: "rejected",
+    updated_at: "2026-11-08T12:04:00Z",
+  };
+  const delayed = Promise.withResolvers<{ data: typeof rejected }>();
+  let held = [draft];
+  mocks.list.mockImplementation(({ query }) =>
+    Promise.resolve({
+      data: {
+        observations:
+          query.kind === "SYNOP" && query.state !== "accepted" ? held : [],
+      },
+    })
+  );
+  mocks.reject.mockReturnValue(delayed.promise);
+  checked([]);
+  render(<ERegister keepsTyped />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
+  const [reason] = screen.getAllByRole("textbox");
+  fireEvent.change(reason as HTMLElement, { target: { value: "Wrong hour" } });
+  clickButton("Reject observation");
+  expect(mocks.reject).toHaveBeenCalledTimes(1);
+  clickButton("Cancel");
+  clickButton("New observation");
+  editAirTemperature();
+  clickButton("Save draft");
+  await screen.findByRole("button", { name: REPLACE });
+  clickButton("Go back");
+  clickButton("Observation archive");
+
+  held = [];
+  await act(async () => delayed.resolve({ data: rejected }));
+
+  expect(screen.getByText("No current SYNOP report.")).toBeVisible();
+  clickButton("View all (1)");
+  const history = screen.getByRole("table", { name: "SYNOP history" });
+  expect(
+    within(history).getByText(codedReport(draft.coded)).closest("tr")
+  ).toHaveTextContent("Rejected");
+  expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+});
+
 it("shows generated SYNOP text and only the raw text for aviation reports", async () => {
   const generated = "AAXX generated SYNOP";
   const raw = "AAXX raw SYNOP";

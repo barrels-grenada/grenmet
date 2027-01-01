@@ -1000,27 +1000,8 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     );
   }
 
-  function showQcDecision(
-    updated: RegisterObservationRead,
-    submittedRevision?: number
-  ) {
-    const observedAt = updated.observed_at;
-    const currentRevision = hourRevision(observedAt);
-    if (
-      submittedRevision !== undefined &&
-      submittedRevision !== currentRevision
-    ) {
-      void hourHolder(observedAt).then(
-        (holder) => {
-          if (holder && hourRevision(observedAt) === currentRevision) {
-            showHolder(holder);
-          }
-        },
-        () => setObservationsMayBeStale(true)
-      );
-      return;
-    }
-    const revision = advanceHourRevision(updated.observed_at);
+  /** Puts the API's reply over the row of the same entry. */
+  function showReply(updated: RegisterObservationRead) {
     setLiveObservations((current) =>
       current.map((item) =>
         item.id === updated.id
@@ -1037,6 +1018,31 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
           : item
       )
     );
+  }
+
+  function showQcDecision(
+    updated: RegisterObservationRead,
+    submittedRevision?: number
+  ) {
+    const observedAt = updated.observed_at;
+    const currentRevision = hourRevision(observedAt);
+    if (
+      submittedRevision !== undefined &&
+      submittedRevision !== currentRevision
+    ) {
+      void hourHolder(observedAt).then(
+        (holder) => {
+          if (hourRevision(observedAt) !== currentRevision) return;
+          // A rejected entry stays rejected, also when nothing holds the hour now.
+          if (updated.state === "rejected") showReply(updated);
+          if (holder) showHolder(holder);
+        },
+        () => setObservationsMayBeStale(true)
+      );
+      return;
+    }
+    const revision = advanceHourRevision(updated.observed_at);
+    showReply(updated);
     if (updated.state !== "rejected" || !updated.supersedes_id) return;
     // The reject reply contains only the correction. Read the restored row.
     const superseded = liveObservationsRef.current.find(

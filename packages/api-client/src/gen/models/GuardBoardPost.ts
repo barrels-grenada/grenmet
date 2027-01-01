@@ -12,6 +12,7 @@ export type GuardBoardPost = {
    */
   id: string;
   name: string;
+  archived: boolean;
   officers: GuardBoardOfficer[];
   /**
    * @description What the last person who left the post wrote, in the last 24 hours.

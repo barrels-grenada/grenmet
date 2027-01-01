@@ -22,7 +22,9 @@ type StoresSetBudgetDeputyOptions = {
   body: BudgetDeputySet;
   path?: never;
   query?: never;
-  headers?: never;
+  headers?: {
+    "X-Barrels-Organisation"?: string | null;
+  };
 };
 
 export const storesSetBudgetDeputyMutationKey = () =>
@@ -51,10 +53,11 @@ export function storesSetBudgetDeputyMutationOptions<TContext = unknown>(
     TContext
   >({
     mutationKey,
-    mutationFn: async ({ body }) => {
+    mutationFn: async ({ body, headers }) => {
       return storesSetBudgetDeputy({
         ...config,
         body,
+        headers,
         throwOnError: true,
       }).unwrap();
     },

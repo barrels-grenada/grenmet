@@ -26,6 +26,14 @@ export const requestsCreateRequestNoteHeaderXBarrelsOrganisationSchema = z
   .optional();
 
 /**
+ * Idempotency-Key
+ * Client-chosen key that makes a retried request safe.
+ */
+export const requestsCreateRequestNoteHeaderIdempotencyKeySchema = z
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
+
+/**
  * SenderRequestDetail
  */
 export const requestsCreateRequestNoteStatus201Schema =
@@ -93,4 +101,5 @@ export const requestsCreateRequestNotePathSchema = z.object({
 export const requestsCreateRequestNoteHeadersSchema = z.object({
   "X-Barrels-Organisation":
     requestsCreateRequestNoteHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": requestsCreateRequestNoteHeaderIdempotencyKeySchema,
 });

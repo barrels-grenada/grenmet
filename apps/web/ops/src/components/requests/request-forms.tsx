@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { SenderRequestDetail } from "@barrelsgd/api-client";
 import { KeptForm } from "@/components/kept-form";
 import { BUTTON, FIELD, LINK } from "@/components/report-frame";
@@ -237,8 +238,13 @@ function NoteForm({ api }: { api: string }) {
   return (
     <details>
       <summary className={PRESSED}>Write an internal note</summary>
-      <KeptForm action={api} className="mt-3 space-y-4">
+      <KeptForm action={api} className="mt-3 space-y-4" once={randomUUID()}>
         <input name="change" type="hidden" value="note" />
+        <input
+          name="opened_at"
+          type="hidden"
+          value={new Date().toISOString()}
+        />
         <TextBox
           hint="Only colleagues read it. It is removed together with the contact details."
           label="Note"

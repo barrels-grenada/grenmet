@@ -6,11 +6,18 @@ rolled-back publish never notifies. Recipients and delivery live in
 exercises.
 """
 
+import logging
+import uuid
+from collections.abc import Collection
+
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import warning_sheets as words
+from src.auth import access
 from src.auth.models import User
 from src.notifications import gms
+from src.notifications import service as notification_service
 from src.utils.datetime import utc_now
 
 from .leading import (
@@ -33,6 +40,8 @@ from .publish.content import (
     withdrawn_by,
 )
 from .transitions import EVER_PUBLISHED_STATES
+
+logger = logging.getLogger(__name__)
 
 ACTIONS = {
     CapMessageType.ALERT: "issued",
@@ -152,16 +161,48 @@ async def notify_warning_changed(
 
 
 async def notify_review_requested(
-    *, session: AsyncSession, alert: CapAlert, actor: User
+    *,
+    session: AsyncSession,
+    alert: CapAlert,
+    actor: User,
+    ineligible_authors: Collection[uuid.UUID],
 ) -> int:
-    """Ask other approvers on duty to review, falling back to all other approvers."""
-    if alert.status != CapStatus.ACTUAL:
-        return 0
-    # Approvers, not cap.alert.review holders: this asks the people who can approve
-    # (split of review from approve, #3424, keeps today's recipients).
-    reviewers = await gms.duty_or_holders(
-        session, ("cap.alert.approve",), exclude=(actor.id,)
+    """Ask people who can read and approve the submitted warning."""
+    on_duty, _covered = await gms.duty_roster(session)
+    configured = await notification_service.effective_recipients(
+        session,
+        event_key=gms.REVIEW_REQUESTED,
+        organisation_id=gms.organisation_id(),
+        recipients=(),
     )
+    holders = await gms.permission_holders(session, ("cap.alert.approve",))
+    staff = await gms.gms_staff(session)
+    candidates = (holders | staff | on_duty | configured | {actor.id}) - set(
+        ineligible_authors
+    )
+    readers = await access.users_holding_org_wide_key(
+        session, candidates, "cap.alert.read"
+    )
+    approvers = await access.users_holding_org_wide_key(
+        session, readers, "cap.alert.approve"
+    )
+    superusers = await session.scalars(
+        select(User.id).where(
+            User.id.in_(candidates),
+            User.is_active.is_(True),
+            User.is_superuser.is_(True),
+        )
+    )
+    eligible = approvers | set(superusers)
+    # Prefer colleagues. Someone who can approve their own submission can be
+    # the only person available to do it.
+    colleagues = eligible - {actor.id}
+    reviewers = ((colleagues & on_duty) or colleagues or eligible) | (
+        configured & colleagues
+    )
+    if not reviewers:
+        logger.warning("No eligible reviewers for a warning review request")
+        return 0
     return await gms.tell(
         session,
         gms.REVIEW_REQUESTED,
@@ -173,6 +214,6 @@ async def notify_review_requested(
         link_path=gms.alert_link(alert.identifier, alert.id, public=False),
         entity_type="cap_alert",
         entity_id=str(alert.id),
-        exclude=(actor.id,),
         group_key="cap",
+        recipients_only=True,
     )

@@ -45,7 +45,7 @@
           }
         },
         "staging": {
-          "origin": null,
+          "origin": "https://barrels.staging.barrels.gd",
           "deployment": "pending",
           "release": null,
           "analytics": {
@@ -66,7 +66,8 @@
             "status": "unconfigured",
             "kind": "probe",
             "monitorId": null,
-            "deliveryEvidence": []
+            "deliveryEvidence": [],
+            "reason": "Open on staging behind Cloudflare Access; the probe runner does not check it yet. Set deployment to \"unverified\" to switch the check on."
           }
         },
         "production": {
@@ -131,7 +132,7 @@
           }
         },
         "staging": {
-          "origin": null,
+          "origin": "https://elections.staging.barrels.gd",
           "deployment": "pending",
           "release": null,
           "analytics": {
@@ -143,18 +144,19 @@
             "reason": "Owner requested production-only browser analytics on 2026-10-05. All staging subdomains are excluded."
           },
           "sentry": {
-            "status": "configured",
+            "status": "unconfigured",
             "project": "grenmet-staging",
             "dsn": null,
             "deliveryEvidence": [],
             "secretRef": "SENTRY_DSN_STAGING",
-            "reason": "Owner explicitly accepts shared Barrels/GAA access for this repository. Environments remain isolated; live per-app delivery is unverified. External hosting requires its environment configuration."
+            "reason": "No errors arrive yet: the Cloudflare Pages project has no NEXT_PUBLIC_SENTRY_DSN (read 27 Dec 2026). Set it to the value of SENTRY_DSN_STAGING, rebuild, then set status to \"configured\" (docs/web/elections-deployment.md). The owner accepts the shared Barrels/GAA project for this repository."
           },
           "availability": {
             "status": "unconfigured",
             "kind": "probe",
             "monitorId": null,
-            "deliveryEvidence": []
+            "deliveryEvidence": [],
+            "reason": "Open on staging behind Cloudflare Access; the probe runner does not check it yet. Set deployment to \"unverified\" to switch the check on."
           }
         },
         "production": {
@@ -169,12 +171,12 @@
             "accessVerified": true
           },
           "sentry": {
-            "status": "configured",
+            "status": "unconfigured",
             "project": "grenmet-production",
             "dsn": null,
             "deliveryEvidence": [],
             "secretRef": "SENTRY_DSN_PRODUCTION",
-            "reason": "Owner explicitly accepts shared Barrels/GAA access for this repository. Environments remain isolated; live per-app delivery is unverified. External hosting requires its environment configuration."
+            "reason": "No errors arrive yet: the Cloudflare Pages project has no NEXT_PUBLIC_SENTRY_DSN (read 27 Dec 2026). Set it to the value of SENTRY_DSN_PRODUCTION, rebuild, then set status to \"configured\" (docs/web/elections-deployment.md). The owner accepts the shared Barrels/GAA project for this repository."
           },
           "availability": {
             "status": "unconfigured",
@@ -1389,7 +1391,7 @@
           }
         },
         "staging": {
-          "origin": null,
+          "origin": "https://babydoll.staging.barrels.gd",
           "deployment": "pending",
           "release": null,
           "analytics": {
@@ -1411,7 +1413,8 @@
             "status": "unconfigured",
             "kind": "probe",
             "monitorId": null,
-            "deliveryEvidence": []
+            "deliveryEvidence": [],
+            "reason": "Open on staging behind Cloudflare Access; the probe runner does not check it yet. Set deployment to \"unverified\" to switch the check on."
           }
         },
         "production": {
@@ -1833,7 +1836,7 @@
           }
         },
         "staging": {
-          "origin": null,
+          "origin": "https://commit.staging.barrels.gd",
           "deployment": "pending",
           "release": null,
           "analytics": {
@@ -1855,7 +1858,8 @@
             "status": "unconfigured",
             "kind": "probe",
             "monitorId": null,
-            "deliveryEvidence": []
+            "deliveryEvidence": [],
+            "reason": "Open on staging behind Cloudflare Access; the probe runner does not check it yet. Set deployment to \"unverified\" to switch the check on."
           }
         },
         "production": {
@@ -1923,7 +1927,7 @@
           }
         },
         "staging": {
-          "origin": null,
+          "origin": "https://scan.staging.barrels.gd",
           "deployment": "pending",
           "release": null,
           "analytics": {
@@ -1945,7 +1949,8 @@
             "status": "unconfigured",
             "kind": "probe",
             "monitorId": null,
-            "deliveryEvidence": []
+            "deliveryEvidence": [],
+            "reason": "Open on staging behind Cloudflare Access; the probe runner does not check it yet. Set deployment to \"unverified\" to switch the check on."
           }
         },
         "production": {
@@ -2432,6 +2437,558 @@
             "monitorId": null,
             "deliveryEvidence": [],
             "reason": "Live since 27 Dec 2026; the probe runner checks this host and no separate monitor exists yet (docs/deployment.md)."
+          }
+        }
+      },
+      "expectedBody": null
+    },
+    {
+      "id": "hr",
+      "owner": "barrels",
+      "operationalOwner": "Barrels Grenada engineering",
+      "repository": "barrels-grenada/grenmet",
+      "platform": "cloudflare-workers",
+      "publicAnalytics": false,
+      "healthPath": "/api/health",
+      "expectedStatus": 200,
+      "environments": {
+        "development": {
+          "origin": "http://localhost:3016",
+          "deployment": "pending",
+          "release": null,
+          "analytics": {
+            "status": "unconfigured",
+            "ga4": null,
+            "posthog": null,
+            "retentionVerified": false,
+            "accessVerified": false
+          },
+          "sentry": {
+            "status": "unconfigured",
+            "project": null,
+            "dsn": null,
+            "deliveryEvidence": [],
+            "reason": "The app reports errors when the deploy passes SENTRY_DSN_HR (docs/operations/hr-on-workers.md); whether that variable is set was not checked."
+          },
+          "availability": {
+            "status": "unconfigured",
+            "kind": "probe",
+            "monitorId": null,
+            "deliveryEvidence": []
+          }
+        },
+        "staging": {
+          "origin": "https://hr.staging.barrels.gd",
+          "deployment": "unverified",
+          "release": null,
+          "analytics": {
+            "status": "intentionally-disabled",
+            "ga4": null,
+            "posthog": null,
+            "retentionVerified": false,
+            "accessVerified": false,
+            "reason": "No browser analytics in this app."
+          },
+          "sentry": {
+            "status": "unconfigured",
+            "project": null,
+            "dsn": null,
+            "deliveryEvidence": [],
+            "reason": "The app reports errors when the deploy passes SENTRY_DSN_HR (docs/operations/hr-on-workers.md); whether that variable is set was not checked."
+          },
+          "availability": {
+            "status": "unconfigured",
+            "kind": "probe",
+            "monitorId": null,
+            "deliveryEvidence": [],
+            "reason": "On staging behind Cloudflare Access; the probe runner checks this host and no separate monitor exists."
+          }
+        },
+        "production": {
+          "origin": "https://hr.barrels.gd",
+          "deployment": "pending",
+          "release": null,
+          "analytics": {
+            "status": "intentionally-disabled",
+            "ga4": null,
+            "posthog": null,
+            "retentionVerified": false,
+            "accessVerified": false,
+            "reason": "No browser analytics in this app."
+          },
+          "sentry": {
+            "status": "unconfigured",
+            "project": null,
+            "dsn": null,
+            "deliveryEvidence": [],
+            "reason": "The app reports errors when the deploy passes SENTRY_DSN_HR (docs/operations/hr-on-workers.md); whether that variable is set was not checked."
+          },
+          "availability": {
+            "status": "unconfigured",
+            "kind": "probe",
+            "monitorId": null,
+            "deliveryEvidence": [],
+            "reason": "Not open yet, so the probe runner skips it. Set deployment to \"unverified\" in the change that records the address as open."
+          }
+        }
+      },
+      "expectedBody": null
+    },
+    {
+      "id": "ops",
+      "owner": "barrels",
+      "operationalOwner": "Barrels Grenada engineering",
+      "repository": "barrels-grenada/grenmet",
+      "platform": "cloudflare-workers",
+      "publicAnalytics": false,
+      "healthPath": "/api/health",
+      "expectedStatus": 200,
+      "environments": {
+        "development": {
+          "origin": "http://localhost:3044",
+          "deployment": "pending",
+          "release": null,
+          "analytics": {
+            "status": "unconfigured",
+            "ga4": null,
+            "posthog": null,
+            "retentionVerified": false,
+            "accessVerified": false
+          },
+          "sentry": {
+            "status": "unconfigured",
+            "project": null,
+            "dsn": null,
+            "deliveryEvidence": [],
+            "reason": "The app reports errors once its Worker has the NEXT_PUBLIC_SENTRY_DSN secret (docs/operations/ops-on-workers.md); whether it is set was not checked."
+          },
+          "availability": {
+            "status": "unconfigured",
+            "kind": "probe",
+            "monitorId": null,
+            "deliveryEvidence": []
+          }
+        },
+        "staging": {
+          "origin": "https://ops.staging.barrels.gd",
+          "deployment": "unverified",
+          "release": null,
+          "analytics": {
+            "status": "intentionally-disabled",
+            "ga4": null,
+            "posthog": null,
+            "retentionVerified": false,
+            "accessVerified": false,
+            "reason": "No browser analytics in this app."
+          },
+          "sentry": {
+            "status": "unconfigured",
+            "project": null,
+            "dsn": null,
+            "deliveryEvidence": [],
+            "reason": "The app reports errors once its Worker has the NEXT_PUBLIC_SENTRY_DSN secret (docs/operations/ops-on-workers.md); whether it is set was not checked."
+          },
+          "availability": {
+            "status": "unconfigured",
+            "kind": "probe",
+            "monitorId": null,
+            "deliveryEvidence": [],
+            "reason": "On staging behind Cloudflare Access; the probe runner checks this host and no separate monitor exists."
+          }
+        },
+        "production": {
+          "origin": "https://ops.barrels.gd",
+          "deployment": "pending",
+          "release": null,
+          "analytics": {
+            "status": "intentionally-disabled",
+            "ga4": null,
+            "posthog": null,
+            "retentionVerified": false,
+            "accessVerified": false,
+            "reason": "No browser analytics in this app."
+          },
+          "sentry": {
+            "status": "unconfigured",
+            "project": null,
+            "dsn": null,
+            "deliveryEvidence": [],
+            "reason": "The app reports errors once its Worker has the NEXT_PUBLIC_SENTRY_DSN secret (docs/operations/ops-on-workers.md); whether it is set was not checked."
+          },
+          "availability": {
+            "status": "unconfigured",
+            "kind": "probe",
+            "monitorId": null,
+            "deliveryEvidence": [],
+            "reason": "Not open yet, so the probe runner skips it. Set deployment to \"unverified\" in the change that records the address as open."
+          }
+        }
+      },
+      "expectedBody": null
+    },
+    {
+      "id": "learn",
+      "owner": "barrels",
+      "operationalOwner": "Barrels Grenada engineering",
+      "repository": "barrels-grenada/grenmet",
+      "platform": "cloudflare-pages",
+      "publicAnalytics": false,
+      "healthPath": "/",
+      "expectedStatus": 200,
+      "environments": {
+        "development": {
+          "origin": "http://localhost:3046",
+          "deployment": "pending",
+          "release": null,
+          "analytics": {
+            "status": "unconfigured",
+            "ga4": null,
+            "posthog": null,
+            "retentionVerified": false,
+            "accessVerified": false
+          },
+          "sentry": {
+            "status": "unconfigured",
+            "project": null,
+            "dsn": null,
+            "deliveryEvidence": [],
+            "reason": "No error reporting yet: the site has no error intake."
+          },
+          "availability": {
+            "status": "unconfigured",
+            "kind": "probe",
+            "monitorId": null,
+            "deliveryEvidence": []
+          }
+        },
+        "staging": {
+          "origin": "https://learn.staging.barrels.gd",
+          "deployment": "unverified",
+          "release": null,
+          "analytics": {
+            "status": "intentionally-disabled",
+            "ga4": null,
+            "posthog": null,
+            "retentionVerified": false,
+            "accessVerified": false,
+            "reason": "No browser analytics in this app."
+          },
+          "sentry": {
+            "status": "unconfigured",
+            "project": null,
+            "dsn": null,
+            "deliveryEvidence": [],
+            "reason": "No error reporting yet: the site has no error intake."
+          },
+          "availability": {
+            "status": "unconfigured",
+            "kind": "probe",
+            "monitorId": null,
+            "deliveryEvidence": [],
+            "reason": "On staging behind Cloudflare Access; the probe runner checks this host and no separate monitor exists."
+          }
+        },
+        "production": {
+          "origin": "https://learn.barrels.gd",
+          "deployment": "pending",
+          "release": null,
+          "analytics": {
+            "status": "intentionally-disabled",
+            "ga4": null,
+            "posthog": null,
+            "retentionVerified": false,
+            "accessVerified": false,
+            "reason": "No browser analytics in this app."
+          },
+          "sentry": {
+            "status": "unconfigured",
+            "project": null,
+            "dsn": null,
+            "deliveryEvidence": [],
+            "reason": "No error reporting yet: the site has no error intake."
+          },
+          "availability": {
+            "status": "unconfigured",
+            "kind": "probe",
+            "monitorId": null,
+            "deliveryEvidence": [],
+            "reason": "Not open yet, so the probe runner skips it. Set deployment to \"unverified\" in the change that records the address as open."
+          }
+        }
+      },
+      "expectedBody": null
+    },
+    {
+      "id": "gaa",
+      "owner": "gaa",
+      "operationalOwner": "Barrels Grenada engineering",
+      "repository": "barrels-grenada/grenmet",
+      "platform": "cloudflare-pages",
+      "publicAnalytics": false,
+      "healthPath": "/",
+      "expectedStatus": 200,
+      "environments": {
+        "development": {
+          "origin": "http://localhost:3060",
+          "deployment": "pending",
+          "release": null,
+          "analytics": {
+            "status": "unconfigured",
+            "ga4": null,
+            "posthog": null,
+            "retentionVerified": false,
+            "accessVerified": false
+          },
+          "sentry": {
+            "status": "unconfigured",
+            "project": null,
+            "dsn": null,
+            "deliveryEvidence": [],
+            "reason": "No error reporting yet: the site has no error intake."
+          },
+          "availability": {
+            "status": "unconfigured",
+            "kind": "probe",
+            "monitorId": null,
+            "deliveryEvidence": []
+          }
+        },
+        "staging": {
+          "origin": "https://gaa.staging.barrels.gd",
+          "deployment": "unverified",
+          "release": null,
+          "analytics": {
+            "status": "intentionally-disabled",
+            "ga4": null,
+            "posthog": null,
+            "retentionVerified": false,
+            "accessVerified": false,
+            "reason": "No browser analytics in this app."
+          },
+          "sentry": {
+            "status": "unconfigured",
+            "project": null,
+            "dsn": null,
+            "deliveryEvidence": [],
+            "reason": "No error reporting yet: the site has no error intake."
+          },
+          "availability": {
+            "status": "unconfigured",
+            "kind": "probe",
+            "monitorId": null,
+            "deliveryEvidence": [],
+            "reason": "On staging behind Cloudflare Access; the probe runner checks this host and no separate monitor exists."
+          }
+        },
+        "production": {
+          "origin": "https://gaa.barrels.gd",
+          "deployment": "pending",
+          "release": null,
+          "analytics": {
+            "status": "intentionally-disabled",
+            "ga4": null,
+            "posthog": null,
+            "retentionVerified": false,
+            "accessVerified": false,
+            "reason": "No browser analytics in this app."
+          },
+          "sentry": {
+            "status": "unconfigured",
+            "project": null,
+            "dsn": null,
+            "deliveryEvidence": [],
+            "reason": "No error reporting yet: the site has no error intake."
+          },
+          "availability": {
+            "status": "unconfigured",
+            "kind": "probe",
+            "monitorId": null,
+            "deliveryEvidence": [],
+            "reason": "Not open yet, so the probe runner skips it. Set deployment to \"unverified\" in the change that records the address as open."
+          }
+        }
+      },
+      "expectedBody": null
+    },
+    {
+      "id": "park",
+      "owner": "barrels",
+      "operationalOwner": "Barrels Grenada engineering",
+      "repository": "barrels-grenada/grenmet",
+      "platform": "cloudflare-pages",
+      "publicAnalytics": false,
+      "healthPath": "/",
+      "expectedStatus": 200,
+      "environments": {
+        "development": {
+          "origin": "http://localhost:3039",
+          "deployment": "pending",
+          "release": null,
+          "analytics": {
+            "status": "unconfigured",
+            "ga4": null,
+            "posthog": null,
+            "retentionVerified": false,
+            "accessVerified": false
+          },
+          "sentry": {
+            "status": "unconfigured",
+            "project": null,
+            "dsn": null,
+            "deliveryEvidence": [],
+            "reason": "No error reporting yet: the phone apps have no error intake."
+          },
+          "availability": {
+            "status": "unconfigured",
+            "kind": "probe",
+            "monitorId": null,
+            "deliveryEvidence": []
+          }
+        },
+        "staging": {
+          "origin": "https://park.staging.barrels.gd",
+          "deployment": "pending",
+          "release": null,
+          "analytics": {
+            "status": "intentionally-disabled",
+            "ga4": null,
+            "posthog": null,
+            "retentionVerified": false,
+            "accessVerified": false,
+            "reason": "No browser analytics in this app."
+          },
+          "sentry": {
+            "status": "unconfigured",
+            "project": null,
+            "dsn": null,
+            "deliveryEvidence": [],
+            "reason": "No error reporting yet: the phone apps have no error intake."
+          },
+          "availability": {
+            "status": "unconfigured",
+            "kind": "probe",
+            "monitorId": null,
+            "deliveryEvidence": [],
+            "reason": "Not open yet, so the probe runner skips it. Set deployment to \"unverified\" in the change that records the address as open."
+          }
+        },
+        "production": {
+          "origin": "https://park.barrels.gd",
+          "deployment": "pending",
+          "release": null,
+          "analytics": {
+            "status": "intentionally-disabled",
+            "ga4": null,
+            "posthog": null,
+            "retentionVerified": false,
+            "accessVerified": false,
+            "reason": "No browser analytics in this app."
+          },
+          "sentry": {
+            "status": "unconfigured",
+            "project": null,
+            "dsn": null,
+            "deliveryEvidence": [],
+            "reason": "No error reporting yet: the phone apps have no error intake."
+          },
+          "availability": {
+            "status": "unconfigured",
+            "kind": "probe",
+            "monitorId": null,
+            "deliveryEvidence": [],
+            "reason": "Not open yet, so the probe runner skips it. Set deployment to \"unverified\" in the change that records the address as open."
+          }
+        }
+      },
+      "expectedBody": null
+    },
+    {
+      "id": "bishop",
+      "owner": "barrels",
+      "operationalOwner": "Barrels Grenada engineering",
+      "repository": null,
+      "platform": "cloudflare-pages",
+      "publicAnalytics": false,
+      "healthPath": "/",
+      "expectedStatus": 200,
+      "environments": {
+        "development": {
+          "origin": null,
+          "deployment": "pending",
+          "release": null,
+          "analytics": {
+            "status": "unconfigured",
+            "ga4": null,
+            "posthog": null,
+            "retentionVerified": false,
+            "accessVerified": false
+          },
+          "sentry": {
+            "status": "unconfigured",
+            "project": null,
+            "dsn": null,
+            "deliveryEvidence": [],
+            "reason": "No error reporting: a static site built in another repository."
+          },
+          "availability": {
+            "status": "unconfigured",
+            "kind": "probe",
+            "monitorId": null,
+            "deliveryEvidence": []
+          }
+        },
+        "staging": {
+          "origin": "https://bishop.staging.barrels.gd",
+          "deployment": "pending",
+          "release": null,
+          "analytics": {
+            "status": "intentionally-disabled",
+            "ga4": null,
+            "posthog": null,
+            "retentionVerified": false,
+            "accessVerified": false,
+            "reason": "No browser analytics in this app."
+          },
+          "sentry": {
+            "status": "unconfigured",
+            "project": null,
+            "dsn": null,
+            "deliveryEvidence": [],
+            "reason": "No error reporting: a static site built in another repository."
+          },
+          "availability": {
+            "status": "unconfigured",
+            "kind": "probe",
+            "monitorId": null,
+            "deliveryEvidence": [],
+            "reason": "Not open yet, so the probe runner skips it. Set deployment to \"unverified\" in the change that records the address as open."
+          }
+        },
+        "production": {
+          "origin": "https://bishop.barrels.gd",
+          "deployment": "pending",
+          "release": null,
+          "analytics": {
+            "status": "intentionally-disabled",
+            "ga4": null,
+            "posthog": null,
+            "retentionVerified": false,
+            "accessVerified": false,
+            "reason": "No browser analytics in this app."
+          },
+          "sentry": {
+            "status": "unconfigured",
+            "project": null,
+            "dsn": null,
+            "deliveryEvidence": [],
+            "reason": "No error reporting: a static site built in another repository."
+          },
+          "availability": {
+            "status": "unconfigured",
+            "kind": "probe",
+            "monitorId": null,
+            "deliveryEvidence": [],
+            "reason": "Not open yet, so the probe runner skips it. Set deployment to \"unverified\" in the change that records the address as open."
           }
         }
       },

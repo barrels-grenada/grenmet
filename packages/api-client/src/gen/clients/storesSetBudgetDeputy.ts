@@ -36,7 +36,9 @@ export function storesSetBudgetDeputy<ThrowOnError extends boolean = true>(
       body: BudgetDeputySet;
       path?: never;
       query?: never;
-      headers?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
     },
     ThrowOnError
   >

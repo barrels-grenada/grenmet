@@ -169,9 +169,20 @@ export function loadNewReport(token: string, slug: string) {
 }
 
 /** The open incidents to link: none without the right to read them, null when the list failed. */
-async function openIncidents(token: string, orgId: string, page: number) {
+async function openIncidents(
+  token: string,
+  orgId: string,
+  page: number,
+  airport: string
+) {
   try {
-    const { data, ...paging } = await listIncidents(token, orgId, "open", page);
+    const { data, ...paging } = await listIncidents(
+      token,
+      orgId,
+      "open",
+      page,
+      airport
+    );
     return { ...paging, data: data.map(({ id, title }) => ({ id, title })) };
   } catch (error) {
     return error instanceof OpsApiError && error.status === 403
@@ -197,7 +208,7 @@ export function loadReport(
       me.can.has("guarding.reports.link") &&
       report.in_charge &&
       !report.incident_id
-        ? await openIncidents(token, orgId, page)
+        ? await openIncidents(token, orgId, page, report.airport)
         : undefined;
     return { ...me, incidents, report };
   });

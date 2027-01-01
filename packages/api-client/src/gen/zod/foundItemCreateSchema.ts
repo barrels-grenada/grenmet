@@ -12,6 +12,11 @@ import { propertyCategorySchema } from "./propertyCategorySchema.js";
  */
 export const foundItemCreateSchema = z.strictObject({
   /**
+   * Opened At
+   * When the keyed form opened, valid for 24 hours.
+   */
+  opened_at: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
    * PropertyCategory
    */
   category: propertyCategorySchema,

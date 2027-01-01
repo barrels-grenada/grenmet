@@ -197,6 +197,11 @@ reads the source from the running `db` container and the target from `render-env
 using the same secrets and environment file as `core.sh deploy`. It holds the core
 maintenance lock, so no deploy or backup through `core.sh` runs at the same time.
 
+Preflight checks that the database scripts directory exists and the runner can
+write to it, including in a dry run. A real upgrade copies the scripts before
+stopping any service. See [Database scripts path](../deployment.md#database-scripts-path)
+for the default directory and setup command.
+
 Three markers in `/var/backups/grenmet/pg-major-upgrade/` (mode 755, so any user can see
 them; run directories stay 700) carry the state between runs:
 

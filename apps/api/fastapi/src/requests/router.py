@@ -3,7 +3,7 @@
 Routers commit; services flush. The public routes are in ``public_router.py``.
 """
 
-from datetime import date
+from datetime import date, datetime, timedelta
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Body, Depends, Path, Query, Response, status
@@ -11,9 +11,11 @@ from fastapi import APIRouter, Body, Depends, Path, Query, Response, status
 from src import idempotency
 from src.auth import privileged_mfa
 from src.dependencies import SessionDep, TokenDep
+from src.exceptions import AppValidationError
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.organisations.dependencies import OrgContext, require_org_permission
 from src.pagination import PaginationDep
+from src.utils.datetime import utc_now
 
 from . import found_items, privacy, service
 from .models import (
@@ -55,6 +57,20 @@ router.include_router(public_router)
 #: A page of the version before sends no body: it does not say what it showed.
 _NOTHING_SEEN = SeenForm()
 _NO_MATCH_SEEN = FoundItemUnmatch()
+_FORM_CLOCK_SKEW = timedelta(minutes=2)
+
+
+def _retry_time(opened_at: datetime | None, key: str | None, expired: str) -> datetime:
+    now = utc_now()
+    if opened_at is None:
+        return now
+    if key is None or opened_at - now > _FORM_CLOCK_SKEW:
+        raise AppValidationError("Reload the page and try again.")
+    if now - opened_at >= idempotency.TTL:
+        raise AppValidationError(expired)
+    # Keep the key valid through the form's window, even if its clock was ahead.
+    return max(now, opened_at)
+
 
 Reader = Annotated[OrgContext, Depends(require_org_permission(service.READ_KEY))]
 Progresser = Annotated[
@@ -287,17 +303,46 @@ async def assign_request(
     response_model=SenderRequestDetail,
     status_code=status.HTTP_201_CREATED,
     summary="Write an internal note",
-    description="Staff only; it is never mailed to the sender.",
+    description=(
+        "Staff only; it is never mailed to the sender. The same note and request "
+        "with the same Idempotency-Key write once within 24 hours. A keyed form "
+        "can send opened_at, up to two minutes ahead, and expires after 24 hours."
+    ),
     responses=WRITE_ERRORS,
 )
 async def create_request_note(
     *,
     session: SessionDep,
+    response: Response,
     context: NoteWriter,
     request_id: RequestId,
     body: RequestNoteCreate,
+    key: idempotency.OptionalIdempotencyKey,
 ) -> SenderRequestDetail:
-    await service.write_note(session, context, request_id, body.text)
+    now = _retry_time(
+        body.opened_at,
+        key,
+        "This form is too old. Check the notes before sending from a fresh form.",
+    )
+
+    async def record() -> idempotency.HandlerResult:
+        await service.write_note(session, context, request_id, body.text)
+        return status.HTTP_201_CREATED, {}
+
+    if key is None:
+        await record()
+    else:
+        result = await idempotency.run_idempotent(
+            session,
+            scope=f"requests.note:{context.user.id}",
+            organisation_id=context.organisation_id,
+            key=key,
+            request_body={"request_id": request_id, "text": body.text},
+            handler=record,
+            now=now,
+        )
+        if result.replayed:
+            response.headers["Idempotency-Replayed"] = "true"
     await session.commit()
     return await service.detail(session, context, request_id)
 
@@ -468,7 +513,8 @@ async def list_found_items(
     summary="Record a found item",
     description=(
         "Answers the reference to write on the item's label. With an `Idempotency-Key` "
-        "the same form sent twice records one item."
+        "the same form sent twice within 24 hours records one item. A keyed form "
+        "can send opened_at, up to two minutes ahead, and expires after 24 hours."
     ),
     responses=WRITE_ERRORS,
 )
@@ -480,6 +526,12 @@ async def create_found_item(
     body: FoundItemCreate,
     key: idempotency.OptionalIdempotencyKey,
 ) -> FoundItemPublic:
+    now = _retry_time(
+        body.opened_at,
+        key,
+        "This form is too old. Check the found items list before recording it again.",
+    )
+
     async def record() -> idempotency.HandlerResult:
         # Only the id is kept for a replay: the description can be removed later.
         made = await found_items.create(session, context, body)
@@ -493,8 +545,9 @@ async def create_found_item(
             scope=f"requests.found_item:{context.user.id}",
             organisation_id=context.organisation_id,
             key=key,
-            request_body=body.model_dump(mode="json"),
+            request_body=body.model_dump(mode="json", exclude={"opened_at"}),
             handler=record,
+            now=now,
         )
         made = result.body
         if result.replayed:

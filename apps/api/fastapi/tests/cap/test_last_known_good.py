@@ -1,12 +1,14 @@
 """Static last-known-good alerts snapshot written by the worker."""
 
 import json
+from datetime import UTC, timedelta
 
 import httpx
 import pytest
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.cap.models import CapJobEvent, CapJobStatus
+from src.cap.models import CapInfo, CapJobEvent, CapJobStatus
 from src.cap.public_queries import public_latest_active
 from src.cap.publish import last_known_good
 from src.cap.publish.dispatch import KIND_HANDLERS, process_due_jobs
@@ -119,7 +121,35 @@ async def test_the_saved_copy_holds_the_strongest_part_with_its_start(
     assert (entry["severity"], entry["areas"]) == ("Extreme", ["South"])
     assert entry["effective"].startswith(start.isoformat())
     page = last_known_good.render_html(snapshot)
-    assert f"starts {start.isoformat()}" in page
+    assert f"starts {start:%Y-%m-%d %H:%M:%S} UTC" in page
     assert (
         "Other parts have their own area, level or time. Read the full warning." in page
+    )
+
+
+async def test_the_saved_copy_distinguishes_the_hazard_time_from_the_start(
+    db_async: AsyncSession,
+) -> None:
+    warning, start = await now_and_later(db_async)
+    onset = start + timedelta(hours=1)
+    await db_async.execute(
+        update(CapInfo)
+        .where(CapInfo.alert_id == warning.id, CapInfo.effective == start)
+        .values(onset=onset)
+    )
+    await db_async.commit()
+    alerts = await public_latest_active(session=db_async)
+
+    snapshot = last_known_good.build_snapshot(alerts.data, generated_at="now")
+
+    expected = onset.replace(tzinfo=UTC).isoformat()
+    (entry,) = snapshot["alerts"]
+    assert entry["expected_from"] == expected
+    page = last_known_good.render_html(snapshot)
+    expires = start + timedelta(hours=5)
+    assert (
+        f"Sent {warning.sent:%Y-%m-%d %H:%M:%S} UTC"
+        f" &middot; warning valid from {start:%Y-%m-%d %H:%M:%S} UTC"
+        f" &middot; expected from {onset:%Y-%m-%d %H:%M:%S} UTC"
+        f" &middot; expires {expires:%Y-%m-%d %H:%M:%S} UTC" in page
     )

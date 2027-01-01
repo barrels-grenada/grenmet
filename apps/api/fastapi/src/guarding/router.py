@@ -409,6 +409,8 @@ async def create_report(
     key: idempotency.OptionalIdempotencyKey,
     payload: s.GuardReportCreate,
 ) -> Any:
+    await people.hold(session, org)
+
     async def make() -> uuid.UUID:
         return await reports.write(session, org, payload)
 
@@ -452,6 +454,8 @@ async def add_report_note(
     report_id: uuid.UUID,
     payload: s.GuardReportNoteCreate,
 ) -> Any:
+    await people.hold(session, org)
+
     async def make() -> uuid.UUID:
         return await reports.add_note(session, org, report_id, payload.text)
 
@@ -473,7 +477,7 @@ async def add_report_note(
     "/org/reports/{report_id}/incident",
     response_model=s.GuardReportDetail,
     summary="Link a report to an airport incident",
-    description="A new link needs an open incident the caller can read. Closing the incident leaves the link in place. Readers of incidents do not see the security report.",
+    description="A new link needs an open incident the caller can read, at the same airport or with no airport recorded. Closing the incident leaves the link in place. Readers of incidents do not see the security report.",
     operation_id="guardingLinkReport",
     responses=WRITE_ERRORS,
 )

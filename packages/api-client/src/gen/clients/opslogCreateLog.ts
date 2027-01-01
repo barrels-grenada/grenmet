@@ -27,7 +27,7 @@ type OpslogCreateLogResponses = {
 
 /**
  * `POST /api/v1/opslog/org/logs`
- * @description A named logbook with its own edit rule: `open` (the author may edit, within `edit_window_minutes` when set), `append_only` (comments only) or `locked`. Names are unique per organisation, ignoring case.
+ * @description A named logbook with its own edit rule: `open` (the author may edit, within `edit_window_minutes` when set), `append_only` (comments only) or `locked`. Names are unique per organisation, ignoring case. With `only_if_no_open_log` set, an existing open log causes a 409.
  * @summary Create an operations log
  */
 export function opslogCreateLog<ThrowOnError extends boolean = true>(

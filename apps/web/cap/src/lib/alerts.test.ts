@@ -14,6 +14,7 @@ import {
   statusLine,
   toAlertView,
 } from "@/lib/alerts";
+import { buildLlmsText } from "./llms-txt";
 
 function alert(
   identifier: string,
@@ -53,6 +54,60 @@ describe("toAlertView", () => {
 
   it("returns null when there is no info block", () => {
     expect(toAlertView(alert("a", {}, { info: [] }))).toBeNull();
+  });
+
+  it.each([
+    { onset: "2026-10-18T11:59:59Z", shown: false },
+    { onset: "2026-10-18T08:00:45-04:00", shown: false },
+    { onset: "2026-10-18T12:01:00Z", shown: true },
+  ])("shows a separate onset only after issue ($onset)", ({ onset, shown }) => {
+    const effective = "2026-10-18T11:00:00Z";
+    const view = toAlertView(alert("a", { effective, onset }), NOW);
+
+    expect(view?.effective).toBe(effective);
+    expect(view?.expectedFrom).toBe(shown ? onset : null);
+  });
+
+  it.each([
+    ["cancel message", { msg_type: "Cancel" }],
+    ["cancelled", { lifecycle_state: "CANCELLED" }],
+    ["replaced", { replaced_by_identifier: "b" }],
+    [
+      "ended early",
+      { lifecycle_state: "EXPIRED", expired_at: "2026-10-18T13:00:00Z" },
+    ],
+  ])(
+    "omits Expected from for a %s warning on the page and in llms.txt",
+    (_, top) => {
+      const expires = "2026-10-18T18:00:00Z";
+      const onset = "2026-10-18T16:00:00Z";
+      const effective = "2026-10-18T15:00:00Z";
+      const view = toAlertView(
+        alert("a", { effective, expires, onset }, top),
+        NOW
+      );
+      expect(view?.expectedFrom).toBeNull();
+      if (!view) throw new Error("Expected a warning view");
+      const text = buildLlmsText("https://alerts.weather.gd", {
+        active: [],
+        past: [view],
+      });
+      expect(text).toContain(view.headline);
+      expect(text).not.toContain(onset);
+      expect(text).not.toContain("Starts ");
+    }
+  );
+
+  it("keeps the expected onset in the history of a warning that expired on schedule", () => {
+    const expires = "2026-10-18T13:59:00Z";
+    const onset = "2026-10-18T13:00:00Z";
+    const warning = alert(
+      "a",
+      { expires, onset },
+      { lifecycle_state: "EXPIRED", expired_at: expires }
+    );
+
+    expect(toAlertView(warning, NOW)?.expectedFrom).toBe(onset);
   });
 });
 

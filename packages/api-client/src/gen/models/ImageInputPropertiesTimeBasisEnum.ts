@@ -11,6 +11,7 @@ export const imageInputPropertiesTimeBasisEnum = {
   source_modified: "source_modified",
   unknown: "unknown",
   legacy_unknown: "legacy_unknown",
+  sheet_date: "sheet_date",
 } as const;
 
 export type ImageInputPropertiesTimeBasisEnum =

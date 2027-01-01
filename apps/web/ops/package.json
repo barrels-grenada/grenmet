@@ -27,6 +27,7 @@
     "@barrelsgd/theme": "workspace:*",
     "@barrelsgd/ui": "workspace:*",
     "@opennextjs/cloudflare": "catalog:",
+    "@sentry/nextjs": "catalog:",
     "@t3-oss/env-nextjs": "catalog:",
     "@tanstack/react-query": "catalog:",
     "lucide-react": "catalog:",

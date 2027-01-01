@@ -9,6 +9,10 @@ import type { PropertyCategory } from "./PropertyCategory.js";
  * @description Do not write a name or a document number in the description.
  */
 export type FoundItemCreate = {
+  /**
+   * @description When the keyed form opened, valid for 24 hours.
+   */
+  opened_at?: string | null;
   category: PropertyCategory;
   /**
    * @minLength 3

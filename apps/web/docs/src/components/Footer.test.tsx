@@ -10,14 +10,24 @@ vi.mock("@barrelsgd/ui/components/consent-prompt", () => ({
 
 describe("docs Footer", () => {
   it("links the Barrels contact page in the small print", () => {
-    const html = renderToStaticMarkup(<Footer />);
+    const html = renderToStaticMarkup(<Footer year={2026} />);
     expect(html).toContain('href="https://barrels.gd/contact/"');
     expect(html).not.toContain("support@barrels.gd");
     expect(html).toContain(">Contact support</a>");
   });
 
   it("gives small-print links a 44 px minimum tap box", () => {
-    const html = renderToStaticMarkup(<Footer />);
+    const html = renderToStaticMarkup(<Footer year={2026} />);
     expect(html).toMatch(SUPPORT_TAP_BOX);
+  });
+
+  it("renders the year it is given", () => {
+    vi.useFakeTimers({ now: new Date("2027-01-01T12:00:00Z") });
+    try {
+      const html = renderToStaticMarkup(<Footer year={2026} />);
+      expect(html).toContain("Copyright 2026.");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

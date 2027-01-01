@@ -1,0 +1,46 @@
+[Unit]
+Description=Fetch weather pictures for the weather site (%i)
+Documentation=https://github.com/barrels-grenada/grenmet/blob/dev/docs/operations/weather-pictures.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+
+# An account of its own: no password, no shell, no home folder.
+User=wxwatch
+Group=wxwatch
+
+WorkingDirectory=/opt/wxwatch-collector/scripts/scrapy-wxwatch
+# Read by systemd as root (mode 600), so the program sees the values and the account
+# cannot open the file.
+EnvironmentFile=/etc/wxwatch-collector/env
+
+# %i is a source of run_crawlers.py. The timer beside this file starts ecmwf_charts.
+ExecStart=/opt/wxwatch-collector/.venv/bin/python run_crawlers.py %i
+
+# The program stops itself after 5 minutes at the latest.
+TimeoutStartSec=10min
+Nice=10
+MemoryMax=600M
+
+# It writes nothing on this machine: the pictures go to the object storage, their
+# descriptions to the API.
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+LockPersonality=true
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+UMask=0077
+Environment=PYTHONDONTWRITEBYTECODE=1
+
+StandardOutput=journal
+StandardError=journal

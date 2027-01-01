@@ -10,7 +10,25 @@ type ListedAlert = Pick<
   AlertView,
   "areas" | "headline" | "identifier" | "sent"
 > &
-  Partial<Pick<AlertView, "effective" | "level" | "startsLater">>;
+  Partial<
+    Pick<
+      AlertView,
+      | "effective"
+      | "endedAt"
+      | "expectedFrom"
+      | "level"
+      | "lifecycle"
+      | "msgType"
+      | "replacedBy"
+      | "startsLater"
+    >
+  >;
+
+/** Cancelled, replaced or ended: it will not start any more. */
+const hasEnded = (alert: ListedAlert) =>
+  alert.lifecycle === "CANCELLED" ||
+  alert.msgType === "Cancel" ||
+  Boolean(alert.endedAt || alert.replacedBy);
 
 function alertLinks(siteUrl: string, alerts: readonly ListedAlert[]) {
   return alerts.map((alert) => ({
@@ -22,7 +40,13 @@ function alertLinks(siteUrl: string, alerts: readonly ListedAlert[]) {
     description: [
       alert.level === "all-clear" ? "All clear: it warns of nothing" : "",
       `Issued ${alert.sent}`,
-      alert.startsLater ? `Starts ${alert.effective}` : "",
+      alert.expectedFrom && alert.effective
+        ? `Warning valid from ${alert.effective}`
+        : "",
+      alert.startsLater && !alert.expectedFrom && !hasEnded(alert)
+        ? `Starts ${alert.effective}`
+        : "",
+      alert.expectedFrom ? `Expected from ${alert.expectedFrom}` : "",
       alert.areas.join(", "),
     ]
       .filter(Boolean)

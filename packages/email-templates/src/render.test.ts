@@ -648,6 +648,25 @@ describe("cap-alert template", () => {
     expect(html).not.toContain("What to do");
   });
 
+  it("shows separate times for warning validity and the expected hazard", async () => {
+    const warning = {
+      ...cancellation,
+      effective: "24 Dec 2026, 16:41 AST",
+      headline: "Flood warning",
+      label: "Weather alert",
+      reason: null,
+    };
+    const later = await renderTemplate("cap-alert", {
+      ...warning,
+      expectedFrom: "25 Dec 2026, 07:41 AST",
+    });
+    expect(later.text).toContain("Expected from: 25 Dec 2026, 07:41 AST");
+    expect(later.text).toContain("Warning valid from: 24 Dec 2026, 16:41 AST");
+    const same = await renderTemplate("cap-alert", warning);
+    expect(same.text).toContain("Effective: 24 Dec 2026, 16:41 AST");
+    expect(same.text).not.toContain("Expected from");
+  });
+
   it("has no reason line for a warning", async () => {
     const { html } = await renderTemplate("cap-alert", {
       ...cancellation,

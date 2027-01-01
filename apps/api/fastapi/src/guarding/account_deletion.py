@@ -3,7 +3,7 @@ then belongs to nobody, so posts and rounds do not look manned by a person who l
 
 import uuid
 
-from sqlalchemy import delete, update
+from sqlalchemy import case, delete, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.account_deletion import AccountDeletion
@@ -40,5 +40,10 @@ async def _end_work(session: AsyncSession, user_id: uuid.UUID) -> None:
     await session.execute(
         update(Round)
         .where(Round.officer_id == user_id, Round.finished_at.is_(None))
-        .values(finished_at=now, stopped_reason="The account was closed.")
+        .values(
+            finished_at=now,
+            stopped_reason=case(
+                (Round.has_unchecked_points(), "The account was closed.")
+            ),
+        )
     )

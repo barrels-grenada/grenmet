@@ -39,6 +39,10 @@ export type StationSettings = {
    * @default true
    */
   sends_enabled?: boolean;
+  /**
+   * @description First UTC hour eRegister may send; earlier hours are record only. Null until a person sets it.
+   */
+  send_from?: string | null;
   updated_at?: string | null;
   updated_by?: string | null;
 };

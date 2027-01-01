@@ -3,8 +3,8 @@ import {
   contactText,
   deviceState,
   EXPIRY_CHOICES,
-  parseDeviceId,
   parsePairingFields,
+  parsePushAgentId,
 } from "@/lib/push-agents";
 
 const NOW = new Date("2026-12-21T18:30:00.000Z");
@@ -70,12 +70,17 @@ describe("parsePairingFields", () => {
   });
 });
 
-describe("parseDeviceId", () => {
-  it("takes an id and nothing that could change a path", () => {
-    expect(parseDeviceId("dev_0123456789abcdef")).toBe("dev_0123456789abcdef");
-    expect(parseDeviceId("a".repeat(100))).toBe("a".repeat(100));
+describe("parsePushAgentId", () => {
+  it("accepts device and pairing code IDs", () => {
+    expect(parsePushAgentId("dev_0123456789abcdef")).toBe(
+      "dev_0123456789abcdef"
+    );
+    expect(parsePushAgentId("pair_0123456789abcdef")).toBe(
+      "pair_0123456789abcdef"
+    );
+    expect(parsePushAgentId("a".repeat(100))).toBe("a".repeat(100));
     for (const bad of ["", "a".repeat(101), "../x", "a/b", "a b", "a?b"]) {
-      expect(parseDeviceId(bad)).toBeUndefined();
+      expect(parsePushAgentId(bad)).toBeUndefined();
     }
   });
 });

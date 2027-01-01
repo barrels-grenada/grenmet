@@ -1,6 +1,9 @@
 import {
   DASHBOARD_HEADING,
   ERROR_BOUNDARY,
+  PRO_HEADING,
+  PRO_ORGANISATIONS,
+  PRO_WARNINGS_FAILED,
   RAW_GUIDANCE_NOTE,
   WARNINGS_HEADING,
   WARNINGS_UNAVAILABLE,
@@ -15,14 +18,16 @@ import {
 } from "./staging";
 
 /**
- * Read-only journey (#2902) with the basic account.
+ * Read-only journey (#2902) with the basic account. Its organisation can have GMS
+ * Pro or not: anyone who manages access on staging can switch it. Each has its own
+ * home page, so the journey checks the one it gets.
  */
 
 test.describe("GMS Pro home", {
   // @staging-only: gmsdash (3013) is a Cloudflare Worker behind Access on staging, not in the journeys stack.
   tag: ["@journey-gmsdash-dashboard", "@staging-only"],
 }, () => {
-  test("a signed-in basic member sees warnings without a model disclaimer", async ({
+  test("a signed-in member gets the home page of their organisation", async ({
     page,
     account,
     requireAccount,
@@ -46,16 +51,26 @@ test.describe("GMS Pro home", {
 
     const response = await page.goto(host(stagingDomain, "gmspro", "/"));
     expect(response?.status()).toBeLessThan(400);
-    await expect(
-      page.getByRole("heading", { level: 1, name: DASHBOARD_HEADING })
-    ).toBeVisible();
-    await expect(
-      page.getByRole("note").filter({ hasText: RAW_GUIDANCE_NOTE })
-    ).toHaveCount(0);
-    await expect(
-      page.getByRole("heading", { level: 2, name: WARNINGS_HEADING })
-    ).toBeVisible();
-    await expect(page.getByText(WARNINGS_UNAVAILABLE)).toHaveCount(0);
+    const pro = page.getByRole("heading", { level: 1, name: PRO_HEADING });
+    const basic = page.getByRole("heading", {
+      level: 1,
+      name: DASHBOARD_HEADING,
+    });
+    await expect(pro.or(basic)).toBeVisible();
+    if (await pro.isVisible()) {
+      await expect(
+        page.getByRole("heading", { level: 2, name: PRO_ORGANISATIONS })
+      ).toBeVisible();
+      await expect(page.getByText(PRO_WARNINGS_FAILED)).toHaveCount(0);
+    } else {
+      await expect(
+        page.getByRole("note").filter({ hasText: RAW_GUIDANCE_NOTE })
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole("heading", { level: 2, name: WARNINGS_HEADING })
+      ).toBeVisible();
+      await expect(page.getByText(WARNINGS_UNAVAILABLE)).toHaveCount(0);
+    }
     await expect(page.getByText(ERROR_BOUNDARY)).toHaveCount(0);
     expectNoPageErrors(errors);
   });

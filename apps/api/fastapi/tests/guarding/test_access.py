@@ -1,6 +1,7 @@
 import uuid
 
 import pytest
+from fastapi import Response
 from sqlalchemy import select
 
 from src.audit import registry
@@ -8,7 +9,7 @@ from src.audit.models import AuditEntry
 from src.auth import closures
 from src.auth.account_deletion import AccountDeletion
 from src.exceptions import AuthorizationError
-from src.guarding import duties, rounds, schemas
+from src.guarding import duties, rounds, router, schemas, shifts
 from src.guarding.account_deletion import on_account_deleted
 from src.guarding.models import Duty, Round, Workplace
 from src.organisations import role_bundles, service
@@ -95,23 +96,54 @@ async def test_the_history_keeps_no_words_and_only_a_manager_reads_it(
 
 async def test_work_checks_the_account_after_resolving_the_request(w: World) -> None:
     post, patrol = await w.post(), await w.patrol()
+    supervisor = w.supervisor
+    report = await w.call("/reports", REPORT, by=supervisor, code=201)
     member = await service.resolve_membership(
-        w.db, user_id=w.officer.id, organisation_id=w.org
+        w.db, user_id=supervisor.id, organisation_id=w.org
     )
-    org = OrgContext(member.organisation, member.membership, w.officer)
-    await closures.close(w.db, user_id=w.officer.id, erase_business_contacts=False)
+    org = OrgContext(member.organisation, member.membership, supervisor)
+    await closures.close(w.db, user_id=supervisor.id, erase_business_contacts=False)
     await w.db.commit()
     with pytest.raises(AuthorizationError):
         await rounds.start(w.db, org, uuid.UUID(patrol))
     with pytest.raises(AuthorizationError):
         await duties.place(w.db, org, schemas.GuardDutyTake(post_id=uuid.UUID(post)))
+    with pytest.raises(AuthorizationError):
+        await shifts.start(w.db, org, HERE)
+    with pytest.raises(AuthorizationError):
+        await router.create_report(
+            session=w.db,
+            org=org,
+            response=Response(),
+            key="new-report",
+            payload=schemas.GuardReportCreate.model_validate(REPORT),
+        )
+    with pytest.raises(AuthorizationError):
+        await router.add_report_note(
+            session=w.db,
+            org=org,
+            response=Response(),
+            key="new-note",
+            report_id=uuid.UUID(report["id"]),
+            payload=schemas.GuardReportNoteCreate(text="More detail"),
+        )
 
 
-async def test_closing_ends_work_and_restoring_leaves_it_ended(w: World) -> None:
+@pytest.mark.parametrize("all_checked", [False, True])
+async def test_closing_ends_work_and_restoring_leaves_it_ended(
+    w: World, all_checked: bool
+) -> None:
     post, patrol = await w.post(), await w.patrol()
     officer = w.officer.id
     await w.take(post, w.officer)
-    await w.call("/rounds", {"patrol_id": patrol}, by=w.officer, code=201)
+    walk = await w.call("/rounds", {"patrol_id": patrol}, by=w.officer, code=201)
+    if all_checked:
+        for point in walk["points"]:
+            await w.call(
+                f"/rounds/{walk['id']}/points/{point['id']}",
+                {"result": "ok"},
+                by=w.officer,
+            )
 
     closure = await closures.close(w.db, user_id=officer, erase_business_contacts=False)
     assert "guarding" not in closure.paused
@@ -123,6 +155,8 @@ async def test_closing_ends_work_and_restoring_leaves_it_ended(w: World) -> None
         board = await w.board(w.supervisor)
         assert board["posts"][0]["officers"] == []
         assert board["patrols"][0]["walking"] == 0
+        assert board["patrols"][0]["complete"] == int(all_checked)
+        assert board["patrols"][0]["stopped"] == int(not all_checked)
         ended = await w.db.scalar(
             select(Duty.ended_at).where(Duty.officer_id == officer)
         )

@@ -404,6 +404,7 @@ class GuardBoardNote(BaseModel):
 class GuardBoardPost(BaseModel):
     id: uuid.UUID
     name: str
+    archived: bool
     officers: list[GuardBoardOfficer]
     note: GuardBoardNote | None = Field(
         description="What the last person who left the post wrote, in the last 24 hours."
@@ -423,7 +424,7 @@ class GuardBoardPatrol(BaseModel):
 
 class GuardingBoard(BaseModel):
     airports: list[str] = Field(
-        description="The caller's airports that have a post or a patrol, or where a shift, a duty or a round still runs."
+        description="The caller's airports with an active post or patrol, work still running, a recent duty note, or an unaccepted handover."
     )
     airport: str | None = Field(
         description="The one shown; null when nothing is set up."

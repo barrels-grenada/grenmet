@@ -20,6 +20,7 @@ from typing import Any
 
 from src import warning_sheets
 from src.cap.images import InfoBlock, warning_map
+from src.cap.picture import when
 from src.warning_sheets import PublishedWarning
 
 logger = logging.getLogger(__name__)
@@ -113,6 +114,11 @@ def render_alert_pdf(
         )
         if meta:
             parts.append(f'<p class="meta">{escape(meta)}</p>')
+        if (expected := block.get("expected_from")) and (start := block.get("starts")):
+            parts.append(
+                f'<p class="meta">Warning valid from: {when(start)}. '
+                f"Expected from: {when(expected)} (Grenada time).</p>"
+            )
         if block.get("description"):
             parts.append(f"<p>{escape(str(block['description']))}</p>")
         if block.get("instruction"):

@@ -38,8 +38,9 @@ DOWNLOAD_DELAY = 1
 # Disable cookies (enabled by default)
 # COOKIES_ENABLED = False
 
-# Disable Telnet Console (enabled by default)
-# TELNETCONSOLE_ENABLED = False
+# An unattended run needs no console and opens no port. Scrapy has two consoles.
+TELNETCONSOLE_ENABLED = False
+REMOTE_CONTROL_ENABLED = False
 
 # Override the default request headers:
 # DEFAULT_REQUEST_HEADERS = {
@@ -76,15 +77,16 @@ ITEM_PIPELINES = {
 
 # Local development stores images under this project; a complete STORAGE_*
 # configuration switches Scrapy to its native S3-compatible storage adapter.
-_STORAGE = ImageStorageConfig.from_env(
+# Lowercase: Scrapy takes every uppercase name of this file as a setting.
+_storage = ImageStorageConfig.from_env(
     os.environ, default_local_store=_PROJECT_ROOT / "data" / "images"
 )
-IMAGES_STORE = _STORAGE.images_store
-AWS_ENDPOINT_URL = _STORAGE.endpoint_url
-AWS_REGION_NAME = _STORAGE.region
-AWS_ACCESS_KEY_ID = _STORAGE.access_key_id
-AWS_SECRET_ACCESS_KEY = _STORAGE.secret_access_key
-FILES_STORE_S3_ACL = _STORAGE.object_acl
+IMAGES_STORE = _storage.images_store
+AWS_ENDPOINT_URL = _storage.endpoint_url
+AWS_REGION_NAME = _storage.region
+# Keep the keys out of the settings: ArchiveS3Store takes them from the environment.
+MEDIA_STORAGES = {"s3": "app.storage.ArchiveS3Store"}
+FILES_STORE_S3_ACL = _storage.object_acl
 
 # Pictures reach the public site under their source's name: know who sent them.
 DOWNLOAD_VERIFY_CERTIFICATES = True

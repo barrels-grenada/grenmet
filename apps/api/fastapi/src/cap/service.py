@@ -1988,8 +1988,15 @@ async def _transition(
         next_state=next_state.value,
         note=note,
     )
-    if action == "submit":
-        await notify_review_requested(session=session, alert=alert, actor=current_user)
+    if action == "submit" and alert.status == CapStatus.ACTUAL:
+        await notify_review_requested(
+            session=session,
+            alert=alert,
+            actor=current_user,
+            ineligible_authors=()
+            if alert.allow_self_approval
+            else await _content_authors(session=session, alert=alert),
+        )
     await session.commit()
     await session.refresh(alert)
     logger.info(

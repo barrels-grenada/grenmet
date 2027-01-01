@@ -36,7 +36,10 @@ export function proxy(request: NextRequest) {
   for (const { key, value } of csp) {
     response.headers.set(key, value);
   }
-  if (csp.length > 0) {
+  if (request.nextUrl.pathname === "/google/callback") {
+    // Next keeps cache headers already set by the proxy on route responses.
+    response.headers.set("Cache-Control", "no-store");
+  } else if (csp.length > 0) {
     // Stop Cloudflare's HTML rewrites (Email Obfuscation on the support
     // address), whose injected scripts carry no nonce and would be blocked.
     response.headers.set(

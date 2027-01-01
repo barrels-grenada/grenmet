@@ -5,7 +5,7 @@ import Link from "next/link";
 import type { ComponentProps } from "react";
 import { grenadaClock } from "@/lib/shift/clock";
 import { INSTRUMENT_CONTACT } from "@/lib/shift/duties";
-import { carriedItems } from "@/lib/shift/handover";
+import { carriedItems, correctionsOf } from "@/lib/shift/handover";
 import type {
   DutyState,
   DutyStatus,
@@ -188,6 +188,9 @@ function LastHandover({ handover }: { handover: HandoverPublic | null }) {
           ? "Signed by both people."
           : "Waiting for the incoming person to sign."}
       </p>
+      {correctionsOf(handover).length ? (
+        <p className="text-sm font-medium">Correction added.</p>
+      ) : null}
       {openItems.length > 0 ? (
         <ul aria-label="Open items" className="divide-y text-sm">
           {openItems.map((item) => (

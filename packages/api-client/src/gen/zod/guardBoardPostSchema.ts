@@ -20,6 +20,10 @@ export const guardBoardPostSchema = z.object({
    */
   name: z.string(),
   /**
+   * Archived
+   */
+  archived: z.boolean(),
+  /**
    * Officers
    */
   officers: z.array(guardBoardOfficerSchema),

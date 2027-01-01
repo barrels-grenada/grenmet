@@ -1,8 +1,18 @@
 import type { SenderRequestDetail } from "@barrelsgd/api-client";
 import { z } from "zod";
-import { STALE_FORM, writer } from "@/lib/once";
+import { requestId, STALE_FORM, writer } from "@/lib/once";
 
 /** The forms on one request (#1892). The lengths are those of FastAPI. */
+
+/** When the page made the key, within the API's 24-hour retry window. */
+export function retryOpenedAt(message: string) {
+  return z.iso
+    .datetime(message)
+    .refine(
+      (value) => Date.now() - Date.parse(value) < 24 * 60 * 60 * 1000,
+      message
+    );
+}
 
 // Browsers post a line break as two characters; the API counts one.
 const words = z.string().transform((v) => v.replace(/\r\n?/gu, "\n").trim());
@@ -23,10 +33,12 @@ const seen = z
   .string(STALE_FORM)
   .regex(/^\d{1,6}$/u, STALE_FORM)
   .transform(Number);
+// Two lists of 200 IDs of up to 40 characters, with commas and a slash.
+const MAX_ITEMS_PRINT = 2 * (200 * 40 + 199) + 1;
 /** The found items the page showed (`itemsPrint`). */
 const items = z
   .string(STALE_FORM)
-  .max(4000, STALE_FORM)
+  .max(MAX_ITEMS_PRINT, STALE_FORM)
   .regex(/^[\w,]*\/[\w,]*$/u, STALE_FORM);
 const shown = { writer, seen, items };
 
@@ -65,6 +77,10 @@ export const changeRequestSchema = z.discriminatedUnion("change", [
     change: z.literal("note"),
     writer,
     text: text(2, "Write the note"),
+    request: requestId.unwrap(),
+    opened_at: retryOpenedAt(
+      "Check the notes before sending from a fresh form."
+    ),
   }),
   z.object({
     change: z.literal("wait"),

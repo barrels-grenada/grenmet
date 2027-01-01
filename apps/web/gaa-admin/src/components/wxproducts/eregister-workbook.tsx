@@ -45,6 +45,7 @@ function pastWeatherHint(hour: string) {
 }
 
 const COPY_FEEDBACK_MS = 2000;
+const REPORTED_VERTICAL_VISIBILITY = /(?:^|\s)VV\d{3}(?=\s|=|$)/u;
 /** What was put into a box and not used: the box holds what it held before. */
 export const NOT_TAKEN = "not_taken";
 const PRECIP_INDICATOR_DIGIT = /^[0-4]$/u;
@@ -116,6 +117,7 @@ import {
   REGISTER_SECTIONS,
   signDigit,
 } from "./eregister-layout";
+import { hasVerticalVisibilityHeight } from "./eregister-metar";
 import type { SendController, SendTarget } from "./eregister-send";
 import { describeSends } from "./eregister-send";
 import type { SettingsSaveResult } from "./eregister-station-settings";
@@ -142,6 +144,7 @@ interface Props {
   earlierHour?: string | null;
   /** Why emailing is not possible now (the observation is not accepted); null when it is. */
   emailBlocked?: string | null;
+  /** Null when the check finished without a report. */
   expectedMetar?: string | null;
   issues: ValidationIssue[];
   metarPreview: string;
@@ -408,7 +411,17 @@ export function ERegisterWorkbook({
     copyState
   ];
   const copyStatus = copyState === "idle" ? "" : copyLabel;
+  const copyNeedsCheck =
+    hasVerticalVisibilityHeight(values) &&
+    !REPORTED_VERTICAL_VISIBILITY.test(expectedMetar ?? "");
+  const needsTypedMetar =
+    expectedMetar === null &&
+    (validationStatus === "valid" || validationStatus === "invalid");
+  const verticalVisibilityCopyHint = needsTypedMetar
+    ? "Type the report by hand."
+    : "Check the observation to get a report with vertical visibility before copying.";
   async function copyMetar() {
+    if (copyNeedsCheck) return;
     try {
       await navigator.clipboard.writeText(expectedMetar ?? metarPreview);
       setCopyState("copied");
@@ -1188,8 +1201,11 @@ export function ERegisterWorkbook({
             <div className="space-y-3 p-4">
               <p className="text-muted-foreground text-xs">
                 Built from the observation (SPECI is a special report: the same
-                elements are checked). Copy it, or type the report you send;
-                each element that differs from the observation is flagged.
+                elements are checked).{" "}
+                {copyNeedsCheck
+                  ? verticalVisibilityCopyHint
+                  : "Copy it, or type the report you send."}{" "}
+                Differences in the report you enter are flagged.
               </p>
               <code className="bg-muted block rounded-lg px-3 py-3 font-mono text-xs wrap-break-word whitespace-pre-wrap">
                 <CodedReport text={expectedMetar ?? metarPreview} />
@@ -1226,7 +1242,12 @@ export function ERegisterWorkbook({
                   placeholder="METAR TGPY 071200Z 07015KT 9999 FEW018 28/21 Q1016="
                   value={values.metar_text ?? ""}
                 />
-                <Button onClick={copyMetar} type="button" variant="outline">
+                <Button
+                  disabled={copyNeedsCheck}
+                  onClick={copyMetar}
+                  type="button"
+                  variant="outline"
+                >
                   {copyLabel}
                 </Button>
                 <span

@@ -27,7 +27,7 @@ type GuardingLinkReportResponses = {
 
 /**
  * `PUT /api/v1/guarding/org/reports/{report_id}/incident`
- * @description A new link needs an open incident the caller can read. Closing the incident leaves the link in place. Readers of incidents do not see the security report.
+ * @description A new link needs an open incident the caller can read, at the same airport or with no airport recorded. Closing the incident leaves the link in place. Readers of incidents do not see the security report.
  * @summary Link a report to an airport incident
  */
 export function guardingLinkReport<ThrowOnError extends boolean = true>(

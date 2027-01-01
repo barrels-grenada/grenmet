@@ -174,7 +174,15 @@ _SAFE_LOG_PREFIXES = (
 )
 # Structured `extra=` fields that are technical or internal IDs (ADR-0037).
 _SAFE_LOG_FIELDS = SAFE_TAGS | frozenset(
-    {"organisation_id", "actor_id", "subject_id", "target_id", "error_type"}
+    {
+        "organisation_id",
+        "actor_id",
+        "subject_id",
+        "target_id",
+        "error_type",
+        "bucket_kind",
+        "route_template",
+    }
 )
 
 
@@ -185,12 +193,19 @@ def _redacted(text: str) -> str:
 
 # `area` and `error_type` are code names (a module area, an exception class).
 _CODE_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_.]{0,63}")
+# A route's path as declared ("/cases/{case_id}"), never the path that was asked for.
+_ROUTE_TEMPLATE = re.compile(r"unmatched|/[A-Za-z0-9_./{}-]{0,200}")
 
 
 def _log_field_allowed(key: str, value: object) -> bool:
     if key not in _SAFE_LOG_FIELDS or not isinstance(value, str):
         return False
-    pattern = _CODE_NAME if key in {"area", "error_type"} else _OPAQUE_ID
+    if key == "route_template":
+        pattern = _ROUTE_TEMPLATE
+    elif key in {"area", "error_type", "bucket_kind"}:
+        pattern = _CODE_NAME
+    else:
+        pattern = _OPAQUE_ID
     return pattern.fullmatch(value) is not None
 
 

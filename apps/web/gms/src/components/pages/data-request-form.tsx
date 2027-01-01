@@ -260,13 +260,19 @@ function DataRequestFields({
   const hydrated = useHydrated();
   const [state, setState] = useState<FormState>({ status: "idle" });
   const [signedOut, setSignedOut] = useState(false);
-  const errorRef = useRef<HTMLParagraphElement>(null);
-  const successRef = useRef<HTMLParagraphElement>(null);
+  const messageRef = useRef<HTMLParagraphElement>(null);
+
+  // Move focus to the message so screen-reader and keyboard users land on it. The long
+  // form goes away after a send, so on a phone the thanks would be above the screen. An
+  // effect runs once the message is on the page; an animation frame can come before it.
+  useEffect(() => {
+    if (state.status === "error" || state.status === "success") {
+      messageRef.current?.focus();
+    }
+  }, [state]);
 
   function fail(message: string) {
     setState({ status: "error", message });
-    // Move focus to the message so screen-reader and keyboard users land on it.
-    requestAnimationFrame(() => errorRef.current?.focus());
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -303,8 +309,6 @@ function DataRequestFields({
       }
       form.reset();
       setState({ status: "success" });
-      // The long form goes away, so on a phone the message would be above the screen.
-      requestAnimationFrame(() => successRef.current?.focus());
     } catch (error) {
       reportError(error, "gms-data-request");
       fail("Could not reach the server. Please try again.");
@@ -315,7 +319,7 @@ function DataRequestFields({
     return (
       <p
         className="ui-note text-body-base text-gm-heading scroll-mt-32 border-l-4 px-4 py-3"
-        ref={successRef}
+        ref={messageRef}
         role="status"
         tabIndex={-1}
       >
@@ -488,7 +492,7 @@ function DataRequestFields({
         <p
           className="text-body-base text-destructive font-medium"
           id="data-request-error"
-          ref={errorRef}
+          ref={messageRef}
           role="alert"
           tabIndex={-1}
         >

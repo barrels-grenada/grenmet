@@ -31,10 +31,10 @@ are omitted, never shown blank.
 
 ## Colour
 
-- Page `#f3f8fc`, card white, 8px radius, ink `#0b132b`, body `#374151`, muted `#6b7280`.
-- Accent default: Barrels navy `#0b132b` (`--gm-navy`). It fills the chip, the primary
-  button and link text. A caller's accent is kept only when it is six-digit hex and
-  reaches 4.5:1 against white; otherwise navy is used.
+- Set email colours in `packages/email-templates/src/components/palette.ts`. Templates write the values inline. The palette check covers the fallback copies.
+- Page `#f3f8fc`, card `#ffffff` (8px radius), ink `#0b132b`, body `#374151`, muted `#6b7280`.
+- The default accent is `#0b132b` for chips, primary buttons and accent links.
+  A caller accent must be six-digit hex and reach 4.5:1 against white (`#ffffff`).
 - Buttons and chips set the background on the table cell (`bgcolor` and
   `background-color`), so dark-mode clients and Outlook keep them.
 

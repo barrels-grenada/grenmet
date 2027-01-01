@@ -54,6 +54,7 @@ function formPage(pathname: string): string {
   if (ticket) return ticket;
   const [, org, route] = ORG_POST.exec(pathname) ?? [];
   if (!(org && route) || org.length > 100) return "/";
+  if (route === "log") return `/${org}/log`;
   if (route === "incident" || route === "log-entry") return `/${org}`;
   const incident = INCIDENT_POST.exec(route);
   if (incident) return `/${org}/incidents/${incident[1]}`;

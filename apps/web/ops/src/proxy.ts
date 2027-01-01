@@ -111,6 +111,7 @@ export function proxy(request: NextRequest) {
   return route(request, next, withCsp);
 }
 
+const LOG_PAGE = /^\/[A-Za-z0-9-]{1,100}\/log$/u;
 const FORM_PAGE =
   /^\/[A-Za-z0-9-]{1,100}(?:\/(?:incidents|log\/entries|log\/handovers|safety\/[a-z-]{1,40})\/[A-Za-z0-9_-]{1,100}|\/log\/airports|\/safety(?:\/new)?)?$/u;
 
@@ -121,6 +122,7 @@ const FORM_PAGE =
  */
 function spendFlash(request: NextRequest, response: NextResponse) {
   const { pathname } = request.nextUrl;
+  const log = LOG_PAGE.test(pathname);
   const pages = [
     HANDOVER_LIST_PATH,
     FORM_PAGE,
@@ -135,14 +137,19 @@ function spendFlash(request: NextRequest, response: NextResponse) {
     REQUEST_PAGE,
     TICKET_PAGE,
   ];
-  if (!pages.some((page) => page.test(pathname))) return;
+  if (!(log || pages.some((page) => page.test(pathname)))) return;
   // A `__Host-` cookie can be cleared only with `Path=/` and `Secure`.
   const secure = env.NODE_ENV === "production" ? "; Secure" : "";
   for (const [name, path, flag] of [
     [FLASH_COOKIE, pathname, ""],
     [lostCookie(pathname), "/", secure],
   ] as const) {
-    if (!request.cookies.has(name)) continue;
+    const cookie = request.cookies.get(name);
+    if (!cookie) continue;
+    // The parent organisation's Now notice can also reach this page.
+    if (log && name === FLASH_COOKIE && !cookie.value.endsWith(".log-start")) {
+      continue;
+    }
     response.headers.append(
       "set-cookie",
       `${name}=; Path=${path}; Max-Age=0; HttpOnly; SameSite=Lax${flag}`

@@ -241,6 +241,21 @@ describe("the incident notice", () => {
   });
 });
 
+it("spends the first-log notice on the log page as it is served", () => {
+  const response = proxy(
+    request(
+      "/gaa/log?log=olg_first",
+      "ops_session=abc; ops_flash=ok.log-start; ops_lost.gaa.log=signed-out.post"
+    )
+  );
+  expect(response.headers.get("set-cookie")).toContain(
+    "ops_flash=; Path=/gaa/log; Max-Age=0"
+  );
+  expect(response.headers.get("set-cookie")).toContain(
+    "ops_lost.gaa.log=; Path=/; Max-Age=0"
+  );
+});
+
 describe("the safety notice", () => {
   it.each(["/gaa/safety", "/gaa/safety/new", "/gaa/safety/safety/cas_1"])(
     "is spent on %s as the page is served",

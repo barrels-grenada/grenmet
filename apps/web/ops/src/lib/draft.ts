@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { env } from "@/lib/env";
+import { LOG_START_WORDS } from "@/lib/log-start-words";
 
 /**
  * What a refused plain form post keeps: the typed fields and why it was
@@ -39,6 +40,7 @@ export const SIGNED_OUT_REASON = "Your session ended. Sign in again.";
  * written: anything else is dropped, and the page says its own words.
  */
 export const DRAFT_REASONS: readonly string[] = [
+  ...Object.values(LOG_START_WORDS),
   "This shift already has a handover. Open it, or withdraw it first.",
   "That log is archived, or this shift already has a handover. Check the list.",
   "This log is archived",
@@ -101,8 +103,9 @@ function encode(draft: Signed): string {
 
 /** One value for each cookie name; "" for a cookie to clear. */
 export function draftCookies(draft: Draft): [string, string][] {
+  const allowed = draft.about.endsWith("/log") ? ["name", "edit_rule"] : KEPT;
   const fields = Object.fromEntries(
-    Object.entries(draft.fields).filter(([name]) => KEPT.includes(name))
+    Object.entries(draft.fields).filter(([name]) => allowed.includes(name))
   );
   const at = Date.now();
   let text = encode({ ...draft, fields, at });

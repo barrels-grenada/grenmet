@@ -62,6 +62,22 @@ describe("useWorkQueue", () => {
     expect(window.localStorage.getItem(`janitor.work.${ME}`)).toBe(mine);
     expect(window.localStorage.getItem(`janitor.work.${OTHER}`)).toBe(theirs);
   });
+  it("purges expired work from other owners on mount", () => {
+    const fresh = new Date().toISOString();
+    window.localStorage.setItem(
+      `janitor.work.${OTHER}`,
+      JSON.stringify([{ ...job("2020-01-01T00:00:00Z"), ownerId: OTHER }])
+    );
+    window.localStorage.setItem(
+      `janitor.work.${ME}`,
+      JSON.stringify([job(fresh)])
+    );
+
+    renderHook(() => useWorkQueue(null, null));
+
+    expect(window.localStorage.getItem(`janitor.work.${OTHER}`)).toBeNull();
+    expect(window.localStorage.getItem(`janitor.work.${ME}`)).not.toBeNull();
+  });
 });
 
 describe("purgeExpiredWork", () => {
@@ -158,24 +174,34 @@ describe("purgeExpiredWork on a shared phone", () => {
 });
 
 describe("workSender", () => {
+  const complete = {
+    key: "k",
+    kind: "complete",
+    ownerId: SIGNED_IN,
+    payload: {
+      type: "complete" as const,
+      visitId: "11111111-2222-4333-8444-555555555555",
+      areaName: "Lobby",
+    },
+    status: "pending" as const,
+    storedAt: NOW.toISOString(),
+  };
+  const finish = `POST /api/v1/janitorial/me/visits/${complete.payload.visitId}/complete`;
+
   it("refuses a finished visit that the server no longer knows (404)", async () => {
-    routeFetch({
-      "POST /api/v1/janitorial/me/visits/11111111-2222-4333-8444-555555555555/complete":
-        () => json(404, { detail: "Visit not found" }),
+    routeFetch({ [finish]: () => json(404, { detail: "Visit not found" }) });
+    expect(await workSender(session())(complete)).toEqual({
+      outcome: "rejected",
+      code: "visit-gone",
     });
-    const result = await workSender(session())({
-      key: "k",
-      kind: "complete",
-      ownerId: SIGNED_IN,
-      payload: {
-        type: "complete",
-        visitId: "11111111-2222-4333-8444-555555555555",
-        areaName: "Lobby",
-      },
-      status: "pending",
-      storedAt: NOW.toISOString(),
+  });
+
+  it("retries a queued visit completion after a server error (500)", async () => {
+    routeFetch({ [finish]: () => json(500, { detail: "Server error" }) });
+    expect(await workSender(session())(complete)).toEqual({
+      outcome: "retry",
+      retryAfterMs: 30_000,
     });
-    expect(result).toEqual({ outcome: "rejected", code: "visit-gone" });
   });
 
   const scan = {

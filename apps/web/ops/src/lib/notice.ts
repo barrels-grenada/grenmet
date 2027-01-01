@@ -66,6 +66,7 @@ const SUBJECT = {
   note: "Note added.",
   reopen: "Incident reopened.",
   close: "Incident closed.",
+  "log-start": "Log started.",
   comment: "Update added.",
   "handover-withdraw": "Handover withdrawn.",
   "log-airport": "The airport of the log is saved.",

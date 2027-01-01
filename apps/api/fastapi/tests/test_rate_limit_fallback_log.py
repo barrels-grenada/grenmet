@@ -50,3 +50,25 @@ def test_fallback_warning_names_the_error_class(
     ]
     assert getattr(record, "error_type", None) == "TimeoutError"
     assert "6379" not in record.getMessage()
+
+
+def test_swallowed_store_error_leaves_the_header_value_set(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Another request marks the store dead while this one is still asking it."""
+    limiter = rate_limit.AsyncSafeLimiter(
+        key_func=rate_limit.visitor_address,
+        application_limits=["5/minute"],
+        in_memory_fallback_enabled=True,
+        swallow_errors=True,
+    )
+
+    def fail(*_args: object, **_kwargs: object) -> bool:
+        limiter._storage_dead = True
+        raise RedisTimeoutError("Timeout reading from redis")
+
+    monkeypatch.setattr(limiter.limiter, "hit", fail)
+    request = _request()
+    limiter._check_request_limit(request, _endpoint, True)
+
+    assert request.state.view_rate_limit is None

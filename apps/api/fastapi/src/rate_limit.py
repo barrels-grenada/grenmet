@@ -310,6 +310,9 @@ class AsyncSafeLimiter(Limiter):
         in_middleware: bool = True,
     ) -> None:
         """slowapi's check, plus an alert when it falls back to per-process limits."""
+        # slowapi's decorator reads this after the route has run, and a swallowed
+        # store error leaves it unset: the request would answer 500 after its work.
+        request.state.view_rate_limit = None
         was_dead = self._storage_dead
         try:
             super()._check_request_limit(request, endpoint_func, in_middleware)
@@ -405,6 +408,7 @@ DEFAULT_LIMIT_EXEMPT_TEMPLATES = frozenset(
         "/webhooks/resend",
         "/billing/webhooks/stripe",
         "/payments/public/webhooks/{provider}",
+        "/payments/public/webhooks/stripe-connect",
         "/content-distribution/internal/posts",
         # Public warning and forecast reads. Refusing one on a storm day is worse
         # than serving it: many people can share one address (a mobile carrier, an

@@ -13,11 +13,12 @@ export function grenadaToday(now: Date = new Date()): string {
 
 /**
  * The instants bounding a Grenada calendar day (`from` inclusive, `to`
- * exclusive), or null for anything that is not a real YYYY-MM-DD date, or whose
- * end the API cannot read.
+ * exclusive), or null for anything that is not a real YYYY-MM-DD date, or that
+ * the API cannot read.
  */
 export function dayWindow(date: string): { from: string; to: string } | null {
-  if (!DATE_SHAPE.test(date)) return null;
+  // The API reads the years 1 to 9999.
+  if (!DATE_SHAPE.test(date) || date.startsWith("0000")) return null;
   const start = Date.parse(`${date}T0${OFFSET_HOURS}:00:00.000Z`);
   if (!Number.isFinite(start)) return null;
   const from = new Date(start);

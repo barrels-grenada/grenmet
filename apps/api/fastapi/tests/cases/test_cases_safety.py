@@ -622,7 +622,7 @@ async def test_when_it_happened_cannot_be_in_the_future(
     kept = await async_client.patch(
         path,
         headers=headers,
-        # The edit form sends it back to the minute.
+        # Sent back to the minute, as a time field gives it.
         json={"title": "Renamed", "occurred_at": stored[:16] + ":00Z"},
     )
     assert kept.status_code == 200, kept.text

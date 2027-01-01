@@ -53,3 +53,12 @@ it("closes the open item in the version that was read", async () => {
     expect(form.querySelector('[name="writer"]')).toHaveValue("user-a");
   }
 });
+
+it("heads the page when the entry cannot be read", async () => {
+  loadLogEntry.mockResolvedValue({ kind: "error" });
+  const params = Promise.resolve({ id: "ole_1", org: "gaa" });
+  render(await LogEntryPage({ params }));
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+    "Ops log entry"
+  );
+});

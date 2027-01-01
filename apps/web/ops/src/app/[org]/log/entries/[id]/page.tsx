@@ -56,6 +56,7 @@ export default async function LogEntryPage({
         org={org}
         title="Ops log entry"
       >
+        <h1 className="sr-only">Ops log entry</h1>
         <FlashNotice notice={notice} />
         <p role="alert">
           {result.kind === "no-access"

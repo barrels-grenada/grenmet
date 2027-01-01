@@ -18,6 +18,7 @@ describe("dayWindow", () => {
       "17-12-2026",
       "2026-12-17T00:00",
       "9999-12-31",
+      "0000-06-15",
     ]) {
       expect(dayWindow(bad)).toBeNull();
     }

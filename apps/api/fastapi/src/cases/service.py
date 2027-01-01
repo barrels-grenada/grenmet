@@ -645,7 +645,7 @@ async def update_case(
         case.location = payload.location
     if "occurred_at" in sent:
         given = naive_utc(payload.occurred_at) if payload.occurred_at else None
-        # The edit form sends the time every time, to the minute: one stored
+        # A caller may send the time back unchanged, to the minute: one stored
         # before this rule must not stop the other details from being saved.
         if _to_minute(given) != _to_minute(case.occurred_at):
             given = _occurred(payload.occurred_at)

@@ -20,12 +20,18 @@ import { writeSessionCookie } from "@/lib/session";
 /** The styled page that explains the failure and offers the next steps. */
 const FAILURE_PAGE = "/google/sign-in-failed";
 
+function callbackRedirect(destination: URL): NextResponse {
+  return NextResponse.redirect(destination, {
+    headers: { "Cache-Control": "no-store" },
+  });
+}
+
 function failureRedirect(reason: GoogleSignInFailure): NextResponse {
   // One line with the fixed reason only, so each cause can be counted.
   process.stdout.write(`auth-google sign-in failed reason=${reason}\n`);
   const destination = new URL(FAILURE_PAGE, env.AUTH_APP_URL);
   destination.searchParams.set("reason", reason);
-  return NextResponse.redirect(destination);
+  return callbackRedirect(destination);
 }
 
 export async function GET(request: NextRequest) {
@@ -64,7 +70,7 @@ export async function GET(request: NextRequest) {
       );
       const destination = new URL("/google/confirm", env.AUTH_APP_URL);
       destination.searchParams.set("mfa", "1");
-      return NextResponse.redirect(destination);
+      return callbackRedirect(destination);
     }
     // No code needed: finish here and go straight back to the app.
     const returnTo = getSafeReturnTo(
@@ -84,7 +90,7 @@ export async function GET(request: NextRequest) {
       finished.access_token,
       target
     );
-    return NextResponse.redirect(
+    return callbackRedirect(
       new URL(upgrade ?? target ?? "/", env.AUTH_APP_URL)
     );
   } catch (error) {

@@ -230,6 +230,8 @@ export function PassSteps({
   const { mine, status, version } = pass;
   const open = status === "submitted";
   const decides = open || status === "approved";
+  const revoke =
+    status === "issued" ? "Revoke the pass" : "Revoke later passes";
   return (
     <div className="max-w-xl space-y-4">
       {decides ? <Before pass={pass} /> : null}
@@ -269,12 +271,13 @@ export function PassSteps({
           title="Report the card lost"
         />
       ) : null}
-      {status === "issued" && can.has("passes.cards.revoke") ? (
+      {(status === "issued" || pass.has_issued_successors) &&
+      can.has("passes.cards.revoke") ? (
         <Reason
           api={`${api}/revoke`}
-          button="Revoke the pass"
+          button={revoke}
           label="Why it is revoked"
-          title="Revoke the pass"
+          title={revoke}
         />
       ) : null}
     </div>

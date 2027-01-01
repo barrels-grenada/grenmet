@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { lastDay, nextDay } from "./days";
 import { applySchema, codeOf, levelSchema } from "./inputs";
 import { passFormPage } from "./pages";
@@ -98,13 +98,18 @@ it("says of a found pass whether it is still valid", () => {
     left: false,
     number: "P1",
     status: "issued",
-    valid_to: "2999-01-01",
+    valid_to: "2027-01-01",
   } as const;
-  expect(foundWords(pass)).toBe("Ada Example, Example: P1, Issued");
-  expect(foundWords({ ...pass, valid_to: "2026-01-01" })).toBe(
-    "Ada Example, Example: P1, Ended"
-  );
-  expect(foundWords({ ...pass, left: true })).toBe(
-    "Ada Example, Example: P1, Not valid, the holder is no longer in this organisation"
-  );
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime("2027-01-02T03:59:59Z");
+    expect(foundWords(pass)).toBe("Ada Example, Example: P1, Issued");
+    expect(foundWords({ ...pass, left: true })).toBe(
+      "Ada Example, Example: P1, Not valid, the holder is no longer in this organisation"
+    );
+    vi.setSystemTime("2027-01-02T04:00:00Z");
+    expect(foundWords(pass)).toBe("Ada Example, Example: P1, Ended");
+  } finally {
+    vi.useRealTimers();
+  }
 });

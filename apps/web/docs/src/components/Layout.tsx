@@ -15,9 +15,11 @@ import { SectionProvider } from "@/components/SectionProvider";
 export function Layout({
   children,
   allSections,
+  year,
 }: {
   children: React.ReactNode;
   allSections: Record<string, Section[]>;
+  year: number;
 }) {
   const pathname = usePathname();
   const catalogue = pathname === "/";
@@ -61,7 +63,7 @@ export function Layout({
           >
             {children}
           </main>
-          <Footer />
+          <Footer year={year} />
         </div>
       </div>
     </SectionProvider>

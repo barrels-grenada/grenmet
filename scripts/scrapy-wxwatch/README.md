@@ -70,7 +70,7 @@ Create a separate scheduler entry for each spider so each source can have its ow
 | `goes19` | 12 pictures | 3 hours | 15 minutes |
 | `sfcana` | 1 product | 18 hours | 10 minutes |
 | `cimss` | 22 products | 24 hours | 20 minutes |
-| `trackthetropics` | Every eligible image on the live page | Fetched during the current run | 30 minutes |
+| `trackthetropics` | Every eligible image on the live page, less up to half that the source has removed (404 or 410) | Fetched during the current run | 30 minutes |
 | `uwyo` | 4 station/cycle products | 36 hours | 15 minutes |
 
 HTTP caching is disabled for these production runs so frequent schedules see newly published imagery.

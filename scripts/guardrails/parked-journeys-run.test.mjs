@@ -86,7 +86,7 @@ function play({
 }
 
 const TITLE = `desktop > ${PARKED} > a game`;
-const listed = () => new Set([PARKED]);
+const listed = () => [{ spec: PARKED, reviewBy: "2027-01-31" }];
 
 test("a failed parked journey warns by name and the run passes", () => {
   const { code, log, summary } = play({ parked: FAIL });
@@ -99,12 +99,12 @@ test("a failed parked journey warns by name and the run passes", () => {
   assert.ok(log.includes("run passed"), log);
   assert.ok(summary.includes(`warning, parked product: ${TITLE}`), summary);
   assert.equal(checkJourneySkips(log, [], "2026-12-22").ok, true);
-  const parked = checkParked(log, listed);
+  const parked = checkParked(log, listed, "2026-12-22");
   assert.equal(parked.ok, true);
   assert.equal(parked.warn, true);
   assert.ok(parked.detail.includes(`${TITLE} (warning, parked product)`));
   // Readiness reads the list itself: a warning for an unlisted journey fails.
-  assert.equal(checkParked(log, () => new Set()).ok, false);
+  assert.equal(checkParked(log, () => [], "2026-12-22").ok, false);
 });
 
 test("a flaky parked journey warns too", () => {

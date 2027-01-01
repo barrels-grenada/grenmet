@@ -82,3 +82,19 @@ describe("draftFor", () => {
     expect(draftFor(crafted({ note: "ok" }), who)?.fields.note).toBe("ok");
   });
 });
+
+it("keeps a log name and a handover note in the same browser", () => {
+  const start = { about: "gaa/log", by: who.by };
+  const jar = new Map([
+    ...draftCookies({ ...who, fields: { note: "handover note" }, reason: "" }),
+    ...draftCookies({
+      ...start,
+      fields: { name: "Kept log name" },
+      reason: "",
+    }),
+  ]);
+  const read = (name: string) => jar.get(name);
+  expect(draftFor(read, who)?.fields.note).toBe("handover note");
+  expect(draftFor(read, start)?.fields.name).toBe("Kept log name");
+  expect(draftFor(read, { ...start, by: "another account" })).toBeNull();
+});

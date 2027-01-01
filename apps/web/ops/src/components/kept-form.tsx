@@ -61,6 +61,9 @@ const OTHER_FORM_LAST: Said = {
   next: "reload",
   text: "Saved. Another part of this page has unsaved text or a photo. Copy the text before you read the page again.",
 };
+const OTHER_SENDING: Said = {
+  text: "Saved. Another part of this page is still being saved. Wait for it to finish before refreshing.",
+};
 const STILL_SENDING: Said = {
   text: "Another part of this page is still being saved, so nothing was sent. Wait a moment, then press the button again.",
 };
@@ -265,7 +268,7 @@ export function KeptForm({
 
   function wentIn(form: HTMLFormElement, to: string | undefined) {
     unsaved.delete(form);
-    if (unsaved.size === 0) {
+    if (unsaved.size === 0 && underWay.size === 0) {
       // Back must not show again what went out.
       if (comesBack) {
         form.reset();
@@ -276,7 +279,8 @@ export function KeptForm({
     }
     setDone(true);
     setBusy(false);
-    setSaid(last || ends ? OTHER_FORM_LAST : OTHER_FORM);
+    if (unsaved.size === 0) setSaid(OTHER_SENDING);
+    else setSaid(last || ends ? OTHER_FORM_LAST : OTHER_FORM);
   }
 
   // A new object each time, so that the focus comes back to the words.

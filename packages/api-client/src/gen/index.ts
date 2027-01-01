@@ -171,6 +171,7 @@ export { authUpdateUser } from "./clients/authUpdateUser.js";
 export { authUpdateUserMe } from "./clients/authUpdateUserMe.js";
 export { authWipeClosedAccount } from "./clients/authWipeClosedAccount.js";
 export { aviationmetAcceptHandover } from "./clients/aviationmetAcceptHandover.js";
+export { aviationmetAddHandoverCorrection } from "./clients/aviationmetAddHandoverCorrection.js";
 export { aviationmetAmendTaf } from "./clients/aviationmetAmendTaf.js";
 export { aviationmetAmendWarning } from "./clients/aviationmetAmendWarning.js";
 export { aviationmetCancelTaf } from "./clients/aviationmetCancelTaf.js";
@@ -2375,6 +2376,11 @@ export {
   aviationmetAcceptHandoverMutationOptions,
   useAviationmetAcceptHandover,
 } from "./hooks/useAviationmetAcceptHandover.js";
+export {
+  aviationmetAddHandoverCorrectionMutationKey,
+  aviationmetAddHandoverCorrectionMutationOptions,
+  useAviationmetAddHandoverCorrection,
+} from "./hooks/useAviationmetAddHandoverCorrection.js";
 export {
   aviationmetAmendTafMutationKey,
   aviationmetAmendTafMutationOptions,
@@ -10792,6 +10798,8 @@ export type { GuidanceSystemPropertiesFeatureTypeEnum } from "./models/GuidanceS
 export { guidanceSystemPropertiesFeatureTypeEnum } from "./models/GuidanceSystemPropertiesFeatureTypeEnum.js";
 export type { HandOver } from "./models/HandOver.js";
 export type { HandoverAccept } from "./models/HandoverAccept.js";
+export type { HandoverCorrection } from "./models/HandoverCorrection.js";
+export type { HandoverCorrectionPublic } from "./models/HandoverCorrectionPublic.js";
 export type { HandoverCreate } from "./models/HandoverCreate.js";
 export type { HandoverHeading } from "./models/HandoverHeading.js";
 export { handoverHeading } from "./models/HandoverHeading.js";
@@ -14573,6 +14581,22 @@ export {
   aviationmetAcceptHandoverStatus409Schema,
   aviationmetAcceptHandoverStatus422Schema,
 } from "./zod/aviationmetAcceptHandoverSchema.js";
+export {
+  aviationmetAddHandoverCorrectionBodySchema,
+  aviationmetAddHandoverCorrectionErrorSchema,
+  aviationmetAddHandoverCorrectionHeadersSchema,
+  aviationmetAddHandoverCorrectionHeaderXBarrelsOrganisationSchema,
+  aviationmetAddHandoverCorrectionPathHandoverIdSchema,
+  aviationmetAddHandoverCorrectionPathSchema,
+  aviationmetAddHandoverCorrectionResponseSchema,
+  aviationmetAddHandoverCorrectionStatus201Schema,
+  aviationmetAddHandoverCorrectionStatus400Schema,
+  aviationmetAddHandoverCorrectionStatus401Schema,
+  aviationmetAddHandoverCorrectionStatus403Schema,
+  aviationmetAddHandoverCorrectionStatus404Schema,
+  aviationmetAddHandoverCorrectionStatus409Schema,
+  aviationmetAddHandoverCorrectionStatus422Schema,
+} from "./zod/aviationmetAddHandoverCorrectionSchema.js";
 export {
   aviationmetAmendTafBodySchema,
   aviationmetAmendTafErrorSchema,
@@ -22229,6 +22253,8 @@ export { guidanceSystemPropertiesFeatureTypeEnumSchema } from "./zod/guidanceSys
 export { guidanceSystemSchema } from "./zod/guidanceSystemSchema.js";
 export { handOverSchema } from "./zod/handOverSchema.js";
 export { handoverAcceptSchema } from "./zod/handoverAcceptSchema.js";
+export { handoverCorrectionPublicSchema } from "./zod/handoverCorrectionPublicSchema.js";
+export { handoverCorrectionSchema } from "./zod/handoverCorrectionSchema.js";
 export { handoverCreateSchema } from "./zod/handoverCreateSchema.js";
 export { handoverHeadingSchema } from "./zod/handoverHeadingSchema.js";
 export { handoverItemKindSchema } from "./zod/handoverItemKindSchema.js";
@@ -31273,6 +31299,8 @@ export { storesAccessPublicSchema } from "./zod/storesAccessPublicSchema.js";
 export {
   storesApproveBudgetRequestBodySchema,
   storesApproveBudgetRequestErrorSchema,
+  storesApproveBudgetRequestHeadersSchema,
+  storesApproveBudgetRequestHeaderXBarrelsOrganisationSchema,
   storesApproveBudgetRequestPathRequestIdSchema,
   storesApproveBudgetRequestPathSchema,
   storesApproveBudgetRequestResponseSchema,
@@ -31301,6 +31329,8 @@ export {
 export {
   storesCancelBudgetRequestBodySchema,
   storesCancelBudgetRequestErrorSchema,
+  storesCancelBudgetRequestHeadersSchema,
+  storesCancelBudgetRequestHeaderXBarrelsOrganisationSchema,
   storesCancelBudgetRequestPathRequestIdSchema,
   storesCancelBudgetRequestPathSchema,
   storesCancelBudgetRequestResponseSchema,
@@ -31408,26 +31438,35 @@ export {
 } from "./zod/storesDeliverRequisitionSchema.js";
 export {
   storesGetAccessErrorSchema,
+  storesGetAccessHeadersSchema,
+  storesGetAccessHeaderXBarrelsOrganisationSchema,
   storesGetAccessResponseSchema,
   storesGetAccessStatus200Schema,
+  storesGetAccessStatus400Schema,
   storesGetAccessStatus401Schema,
   storesGetAccessStatus403Schema,
   storesGetAccessStatus422Schema,
 } from "./zod/storesGetAccessSchema.js";
 export {
   storesGetBudgetDeputyErrorSchema,
+  storesGetBudgetDeputyHeadersSchema,
+  storesGetBudgetDeputyHeaderXBarrelsOrganisationSchema,
   storesGetBudgetDeputyResponseSchema,
   storesGetBudgetDeputyStatus200Schema,
+  storesGetBudgetDeputyStatus400Schema,
   storesGetBudgetDeputyStatus401Schema,
   storesGetBudgetDeputyStatus403Schema,
   storesGetBudgetDeputyStatus422Schema,
 } from "./zod/storesGetBudgetDeputySchema.js";
 export {
   storesGetBudgetRequestErrorSchema,
+  storesGetBudgetRequestHeadersSchema,
+  storesGetBudgetRequestHeaderXBarrelsOrganisationSchema,
   storesGetBudgetRequestPathRequestIdSchema,
   storesGetBudgetRequestPathSchema,
   storesGetBudgetRequestResponseSchema,
   storesGetBudgetRequestStatus200Schema,
+  storesGetBudgetRequestStatus400Schema,
   storesGetBudgetRequestStatus401Schema,
   storesGetBudgetRequestStatus403Schema,
   storesGetBudgetRequestStatus404Schema,
@@ -31446,6 +31485,8 @@ export {
 } from "./zod/storesGetRequisitionSchema.js";
 export {
   storesListBudgetRequestsErrorSchema,
+  storesListBudgetRequestsHeadersSchema,
+  storesListBudgetRequestsHeaderXBarrelsOrganisationSchema,
   storesListBudgetRequestsQueryDepartmentIdSchema,
   storesListBudgetRequestsQueryMineSchema,
   storesListBudgetRequestsQueryPageSchema,
@@ -31455,6 +31496,7 @@ export {
   storesListBudgetRequestsQueryWaitingForMeSchema,
   storesListBudgetRequestsResponseSchema,
   storesListBudgetRequestsStatus200Schema,
+  storesListBudgetRequestsStatus400Schema,
   storesListBudgetRequestsStatus401Schema,
   storesListBudgetRequestsStatus403Schema,
   storesListBudgetRequestsStatus422Schema,
@@ -31483,8 +31525,11 @@ export {
 } from "./zod/storesListLocationsSchema.js";
 export {
   storesListPossibleBudgetDeputiesErrorSchema,
+  storesListPossibleBudgetDeputiesHeadersSchema,
+  storesListPossibleBudgetDeputiesHeaderXBarrelsOrganisationSchema,
   storesListPossibleBudgetDeputiesResponseSchema,
   storesListPossibleBudgetDeputiesStatus200Schema,
+  storesListPossibleBudgetDeputiesStatus400Schema,
   storesListPossibleBudgetDeputiesStatus401Schema,
   storesListPossibleBudgetDeputiesStatus403Schema,
   storesListPossibleBudgetDeputiesStatus422Schema,
@@ -31533,6 +31578,8 @@ export {
 export {
   storesReceiveBudgetRequestBodySchema,
   storesReceiveBudgetRequestErrorSchema,
+  storesReceiveBudgetRequestHeadersSchema,
+  storesReceiveBudgetRequestHeaderXBarrelsOrganisationSchema,
   storesReceiveBudgetRequestPathRequestIdSchema,
   storesReceiveBudgetRequestPathSchema,
   storesReceiveBudgetRequestResponseSchema,
@@ -31547,6 +31594,8 @@ export {
 export {
   storesRejectBudgetRequestBodySchema,
   storesRejectBudgetRequestErrorSchema,
+  storesRejectBudgetRequestHeadersSchema,
+  storesRejectBudgetRequestHeaderXBarrelsOrganisationSchema,
   storesRejectBudgetRequestPathRequestIdSchema,
   storesRejectBudgetRequestPathSchema,
   storesRejectBudgetRequestResponseSchema,
@@ -31575,6 +31624,8 @@ export {
 export {
   storesReturnBudgetRequestBodySchema,
   storesReturnBudgetRequestErrorSchema,
+  storesReturnBudgetRequestHeadersSchema,
+  storesReturnBudgetRequestHeaderXBarrelsOrganisationSchema,
   storesReturnBudgetRequestPathRequestIdSchema,
   storesReturnBudgetRequestPathSchema,
   storesReturnBudgetRequestResponseSchema,
@@ -31589,6 +31640,8 @@ export {
 export {
   storesSetBudgetDeputyBodySchema,
   storesSetBudgetDeputyErrorSchema,
+  storesSetBudgetDeputyHeadersSchema,
+  storesSetBudgetDeputyHeaderXBarrelsOrganisationSchema,
   storesSetBudgetDeputyResponseSchema,
   storesSetBudgetDeputyStatus200Schema,
   storesSetBudgetDeputyStatus400Schema,
@@ -31601,6 +31654,8 @@ export {
 export {
   storesSubmitBudgetRequestBodySchema,
   storesSubmitBudgetRequestErrorSchema,
+  storesSubmitBudgetRequestHeadersSchema,
+  storesSubmitBudgetRequestHeaderXBarrelsOrganisationSchema,
   storesSubmitBudgetRequestPathRequestIdSchema,
   storesSubmitBudgetRequestPathSchema,
   storesSubmitBudgetRequestResponseSchema,
@@ -31628,6 +31683,8 @@ export {
 export {
   storesUpdateBudgetRequestBodySchema,
   storesUpdateBudgetRequestErrorSchema,
+  storesUpdateBudgetRequestHeadersSchema,
+  storesUpdateBudgetRequestHeaderXBarrelsOrganisationSchema,
   storesUpdateBudgetRequestPathRequestIdSchema,
   storesUpdateBudgetRequestPathSchema,
   storesUpdateBudgetRequestResponseSchema,

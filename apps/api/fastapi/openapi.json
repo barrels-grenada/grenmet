@@ -43879,6 +43879,31 @@
         "summary": "Stores access for the caller",
         "description": "Organisation, department and which stores actions the caller may take. UI hint only; every endpoint still enforces its permission.",
         "operationId": "storesGetAccess",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "When supplied, must match the caller's current employer.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "When supplied, must match the caller's current employer."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -43891,14 +43916,14 @@
             }
           },
           "422": {
-            "description": "Unprocessable Content",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Unprocessable Content"
           },
           "401": {
             "description": "Missing or invalid credentials",
@@ -43919,13 +43944,18 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "The X-Barrels-Organisation header is missing or blank",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ]
+        }
       }
     },
     "/api/v1/stores/items": {
@@ -45962,6 +45992,24 @@
               "title": "Size"
             },
             "description": "Items per page"
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "When supplied, must match the caller's current employer.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "When supplied, must match the caller's current employer."
           }
         ],
         "responses": {
@@ -45997,6 +46045,16 @@
           },
           "403": {
             "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The X-Barrels-Organisation header is missing or blank",
             "content": {
               "application/json": {
                 "schema": {
@@ -46165,6 +46223,24 @@
               "format": "uuid",
               "title": "Request Id"
             }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "When supplied, must match the caller's current employer.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "When supplied, must match the caller's current employer."
           }
         ],
         "responses": {
@@ -46217,6 +46293,16 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "The X-Barrels-Organisation header is missing or blank",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       },
@@ -46242,6 +46328,24 @@
               "format": "uuid",
               "title": "Request Id"
             }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "When supplied, must match the caller's current employer.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "When supplied, must match the caller's current employer."
           }
         ],
         "requestBody": {
@@ -46351,6 +46455,24 @@
               "format": "uuid",
               "title": "Request Id"
             }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "When supplied, must match the caller's current employer.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "When supplied, must match the caller's current employer."
           }
         ],
         "requestBody": {
@@ -46460,6 +46582,24 @@
               "format": "uuid",
               "title": "Request Id"
             }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "When supplied, must match the caller's current employer.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "When supplied, must match the caller's current employer."
           }
         ],
         "requestBody": {
@@ -46569,6 +46709,24 @@
               "format": "uuid",
               "title": "Request Id"
             }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "When supplied, must match the caller's current employer.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "When supplied, must match the caller's current employer."
           }
         ],
         "requestBody": {
@@ -46678,6 +46836,24 @@
               "format": "uuid",
               "title": "Request Id"
             }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "When supplied, must match the caller's current employer.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "When supplied, must match the caller's current employer."
           }
         ],
         "requestBody": {
@@ -46787,6 +46963,24 @@
               "format": "uuid",
               "title": "Request Id"
             }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "When supplied, must match the caller's current employer.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "When supplied, must match the caller's current employer."
           }
         ],
         "requestBody": {
@@ -46896,6 +47090,24 @@
               "format": "uuid",
               "title": "Request Id"
             }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "When supplied, must match the caller's current employer.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "When supplied, must match the caller's current employer."
           }
         ],
         "requestBody": {
@@ -46990,6 +47202,31 @@
         "summary": "The organisation's budget deputy",
         "description": "Who signs the last budget step when its holder is the one asking, whether that person can still sign, and how many requests wait for them or for a person to be named. Requires stores.budget_deputy.manage for the whole organisation.",
         "operationId": "storesGetBudgetDeputy",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "When supplied, must match the caller's current employer.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "When supplied, must match the caller's current employer."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -47002,14 +47239,14 @@
             }
           },
           "422": {
-            "description": "Unprocessable Content",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Unprocessable Content"
           },
           "401": {
             "description": "Missing or invalid credentials",
@@ -47030,13 +47267,18 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "The X-Barrels-Organisation header is missing or blank",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ]
+        }
       },
       "put": {
         "tags": [
@@ -47045,15 +47287,40 @@
         "summary": "Name the organisation's budget deputy",
         "description": "The deputy must be an active employee of the organisation. A request keeps the deputy it reached the last step with while that person can still sign; when none can, it waits for the next person named. A deputy named by the person who asks does not count for that person's own requests.",
         "operationId": "storesSetBudgetDeputy",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "When supplied, must match the caller's current employer.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "When supplied, must match the caller's current employer."
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/BudgetDeputySet"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -47134,12 +47401,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ]
+        }
       }
     },
     "/api/v1/stores/budget-deputy/people": {
@@ -47150,30 +47412,55 @@
         "summary": "Who can be named as budget deputy",
         "description": "Active employees of the organisation who hold a role that opens budget requests, without the caller: nobody names themselves. Name and department only. Requires stores.budget_deputy.manage for the whole organisation.",
         "operationId": "storesListPossibleBudgetDeputies",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "When supplied, must match the caller's current employer.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "When supplied, must match the caller's current employer."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/BudgetDeputyPerson"
                   },
-                  "type": "array",
                   "title": "Response Storeslistpossiblebudgetdeputies"
                 }
               }
             }
           },
           "422": {
-            "description": "Unprocessable Content",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ValidationErrorResponse"
                 }
               }
-            }
+            },
+            "description": "Unprocessable Content"
           },
           "401": {
             "description": "Missing or invalid credentials",
@@ -47194,13 +47481,18 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "The X-Barrels-Organisation header is missing or blank",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
-        },
-        "security": [
-          {
-            "OAuth2PasswordBearer": []
-          }
-        ]
+        }
       }
     },
     "/api/v1/notifications": {
@@ -104385,7 +104677,7 @@
           "opslog"
         ],
         "summary": "Create an operations log",
-        "description": "A named logbook with its own edit rule: `open` (the author may edit, within `edit_window_minutes` when set), `append_only` (comments only) or `locked`. Names are unique per organisation, ignoring case.",
+        "description": "A named logbook with its own edit rule: `open` (the author may edit, within `edit_window_minutes` when set), `append_only` (comments only) or `locked`. Names are unique per organisation, ignoring case. With `only_if_no_open_log` set, an existing open log causes a 409.",
         "operationId": "opslogCreateLog",
         "security": [
           {
@@ -126800,8 +127092,8 @@
         "tags": [
           "passes"
         ],
-        "summary": "Revoke an issued pass",
-        "description": "Invalidate the pass immediately and notify the operations log.",
+        "summary": "Revoke an issued pass or its issued successors",
+        "description": "Invalidate issued passes in the chain and notify the operations log. An expired or replaced predecessor keeps its state.",
         "operationId": "passesRevoke",
         "security": [
           {
@@ -146308,6 +146600,133 @@
         }
       }
     },
+    "/api/v1/aviationmet/org/handovers/{handover_id}/corrections": {
+      "post": {
+        "tags": [
+          "aviationmet"
+        ],
+        "summary": "Add a correction to a signed handover",
+        "description": "Shift staff may add up to 50 dated corrections after both people sign. The original stays as signed. Read it again if either count has changed.",
+        "operationId": "aviationmetAddHandoverCorrection",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "handover_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^avh_[0-9a-f]{16}$",
+              "title": "Handover Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HandoverCorrection"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandoverPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Request conflicts with current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/aviationmet/org/handovers/{handover_id}/removals": {
       "post": {
         "tags": [
@@ -156614,6 +157033,16 @@
           "mine": {
             "type": "boolean",
             "title": "Mine"
+          },
+          "holder_deleted": {
+            "type": "boolean",
+            "title": "Holder Deleted",
+            "default": false
+          },
+          "has_issued_successors": {
+            "type": "boolean",
+            "title": "Has Issued Successors",
+            "default": false
           },
           "company": {
             "type": "string",
@@ -194370,6 +194799,64 @@
         ],
         "title": "HandoverAccept"
       },
+      "HandoverCorrection": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Text"
+          },
+          "seen_corrections": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Seen Corrections"
+          },
+          "seen_removals": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Seen Removals"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "seen_corrections",
+          "seen_removals"
+        ],
+        "title": "HandoverCorrection"
+      },
+      "HandoverCorrectionPublic": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "created_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "created_at",
+          "created_by_name"
+        ],
+        "title": "HandoverCorrectionPublic"
+      },
       "HandoverCreate": {
         "properties": {
           "previous_id": {
@@ -194803,6 +195290,13 @@
             ],
             "title": "Remark"
           },
+          "corrections": {
+            "items": {
+              "$ref": "#/components/schemas/HandoverCorrectionPublic"
+            },
+            "type": "array",
+            "title": "Corrections"
+          },
           "removals": {
             "items": {
               "$ref": "#/components/schemas/HandoverRemovalPublic"
@@ -194849,6 +195343,7 @@
           "accepted_at",
           "accepted_by_name",
           "remark",
+          "corrections",
           "removals",
           "corrects_id",
           "corrected_by_id"
@@ -210253,6 +210748,11 @@
             "type": "boolean",
             "title": "Email Mutable"
           },
+          "fixed_text": {
+            "type": "boolean",
+            "title": "Fixed Text",
+            "default": false
+          },
           "enabled": {
             "type": "boolean",
             "title": "Enabled"
@@ -212500,6 +213000,12 @@
               }
             ],
             "title": "Edit Window Minutes"
+          },
+          "only_if_no_open_log": {
+            "type": "boolean",
+            "title": "Only If No Open Log",
+            "description": "Refuse creation if the organisation already has an open log.",
+            "default": false
           },
           "automatic_entries": {
             "type": "boolean",
@@ -270177,7 +270683,8 @@
           "rounded_source_modified",
           "source_modified",
           "unknown",
-          "legacy_unknown"
+          "legacy_unknown",
+          "sheet_date"
         ],
         "default": "legacy_unknown"
       },
@@ -270704,7 +271211,8 @@
           "trackthetropics",
           "uwyo",
           "gnca",
-          "ecmwf_charts"
+          "ecmwf_charts",
+          "model_monitoring"
         ]
       },
       "ScanJobCreatedPropertiesStateEnum": {

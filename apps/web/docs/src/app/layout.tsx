@@ -59,7 +59,10 @@ export default function RootLayout({
         <PostHogProvider app="docs">
           <Providers>
             <div className="w-full">
-              <Layout allSections={allSections}>{children}</Layout>
+              {/* The server picks the year: a page built last year must match its own text. */}
+              <Layout allSections={allSections} year={new Date().getFullYear()}>
+                {children}
+              </Layout>
             </div>
           </Providers>
         </PostHogProvider>

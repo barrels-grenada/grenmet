@@ -696,18 +696,22 @@ const POLICY = {
 /** Serve one policy whose first `refusals` saves need a fresh code; returns what was sent. */
 function servePolicy(refusals: number, policy = POLICY) {
   const sent: unknown[] = [];
+  let stored = policy;
   server.use(
     http.get(`${BASE}/api/v1/hr/setup/policies`, () =>
-      HttpResponse.json([policy])
+      HttpResponse.json([stored])
     ),
     http.put(`${BASE}/api/v1/hr/setup/policies/:key`, async ({ request }) => {
-      sent.push(await request.json());
-      return sent.length <= refusals
-        ? HttpResponse.json(
-            { detail: "Step-up required", code: "step_up_required" },
-            { status: 403 }
-          )
-        : HttpResponse.json({ ...policy, allow_self_approval: true });
+      const change = (await request.json()) as Partial<typeof POLICY>;
+      sent.push(change);
+      if (sent.length <= refusals) {
+        return HttpResponse.json(
+          { detail: "Step-up required", code: "step_up_required" },
+          { status: 403 }
+        );
+      }
+      stored = { ...stored, ...change };
+      return HttpResponse.json(stored);
     }),
     http.post(`${BASE}/api/v1/auth/sessions/me/step-up`, () =>
       HttpResponse.json({ step_up_verified_at: "2026-12-21T10:00:00Z" })
@@ -749,8 +753,11 @@ async function allowSelfApprovalWithCode() {
   fireEvent.click(
     screen.getByLabelText("Require different people at each approval stage")
   );
-  fireEvent.click(screen.getByRole("button", { name: "Save policy" }));
-  fireEvent.change(await screen.findByLabelText("Authenticator code"), {
+  const save = screen.getByRole("button", { name: "Save policy" });
+  save.focus();
+  fireEvent.click(save);
+  const code = await screen.findByLabelText("Authenticator code");
+  fireEvent.change(code, {
     target: { value: "123456" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
@@ -767,6 +774,12 @@ it("asks for a fresh code before weakening an approval policy, then saves it (#2
     require_distinct_approvers: false,
   };
   await waitFor(() => expect(sent).toEqual([change, change]));
+  await waitFor(() =>
+    expect(
+      screen.getByLabelText("Allow someone to approve their own request")
+    ).toHaveAttribute("checked")
+  );
+  expect(screen.getByRole("button", { name: "Save policy" })).toHaveFocus();
 });
 
 it("says so, and stops, when a policy is refused again after the code", async () => {

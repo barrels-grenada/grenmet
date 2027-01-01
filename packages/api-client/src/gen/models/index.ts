@@ -1034,6 +1034,8 @@ export type { GuidanceSystemPropertiesFeatureTypeEnum } from "./GuidanceSystemPr
 export { guidanceSystemPropertiesFeatureTypeEnum } from "./GuidanceSystemPropertiesFeatureTypeEnum.js";
 export type { HandOver } from "./HandOver.js";
 export type { HandoverAccept } from "./HandoverAccept.js";
+export type { HandoverCorrection } from "./HandoverCorrection.js";
+export type { HandoverCorrectionPublic } from "./HandoverCorrectionPublic.js";
 export type { HandoverCreate } from "./HandoverCreate.js";
 export type { HandoverHeading } from "./HandoverHeading.js";
 export { handoverHeading } from "./HandoverHeading.js";

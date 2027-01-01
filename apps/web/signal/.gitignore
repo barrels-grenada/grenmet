@@ -12,6 +12,10 @@
 # content-collections (generated at dev/build time)
 /.content-collections
 
+# fetched from the CMS at build time (scripts/cms-content.mjs)
+/src/generated
+/public/cms
+
 # misc
 *.pem
 

@@ -26,11 +26,13 @@ export default function BriefsPage() {
             >
               <p className="text-base">
                 <time dateTime={brief.date}>{formatLongDate(brief.date)}</time>
-                <span className="text-signal-muted mt-2 block text-sm">
-                  {brief.reviewStatus === "editorial-preview"
-                    ? "Editorial preview"
-                    : "Sample edition"}
-                </span>
+                {brief.reviewStatus === "published" ? null : (
+                  <span className="text-signal-muted mt-2 block text-sm">
+                    {brief.reviewStatus === "editorial-preview"
+                      ? "Editorial preview"
+                      : "Sample edition"}
+                  </span>
+                )}
               </p>
               <div className="md:col-span-2">
                 <h2 className="font-serif text-3xl leading-tight font-semibold">

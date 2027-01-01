@@ -3,7 +3,12 @@
   "extends": ["//"],
   "tasks": {
     "build": {
-      "env": ["CF_PAGES_BRANCH", "SKIP_ENV_VALIDATION", "SENTRY_PROJECT"],
+      "env": [
+        "CF_PAGES_BRANCH",
+        "SKIP_ENV_VALIDATION",
+        "SENTRY_PROJECT",
+        "SIGNAL_CMS_URL"
+      ],
       "outputs": [".next/**", "!.next/cache/**", "dist/**", "out/**"]
     }
   }

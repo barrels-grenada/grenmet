@@ -2,6 +2,7 @@ import Link from "next/link";
 import { PageIntro } from "@/components/editorial";
 import { getCurrentArticles } from "@/lib/content";
 import { SECTIONS, SERIES } from "@/lib/nav";
+import { IS_PREVIEW } from "@/lib/preview";
 export const metadata = {
   title: "Topics",
   description:
@@ -44,7 +45,9 @@ export default function TopicsPage() {
                 {section.description}
               </p>
               <p className="text-signal-muted mt-4 text-sm">
-                {count ? `${count} sample stories` : "No stories yet"}
+                {count
+                  ? `${count} ${IS_PREVIEW ? "sample " : ""}${count === 1 ? "story" : "stories"}`
+                  : "No stories yet"}
               </p>
             </section>
           );

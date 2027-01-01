@@ -1,5 +1,6 @@
 import { PageIntro } from "@/components/editorial";
 import { SubscribeForm } from "@/components/subscribe-form";
+import { IS_PREVIEW } from "@/lib/preview";
 export const metadata = {
   title: "About Signal",
   description:
@@ -35,16 +36,20 @@ export default function AboutPage() {
           coverage should credit and link to its original sources. Public
           bylines should make authorship clear.
         </p>
-        <h2 className="font-serif text-3xl font-semibold">
-          About this preview
-        </h2>
-        <p>
-          The homepage now contains source-based editorial previews checked on 3
-          October 2026, awaiting human review. Original June design samples
-          remain in the archive and at their existing URLs, labelled as samples.
-          Source attribution identifies the underlying reporting, not authorship
-          of these summaries.
-        </p>
+        {IS_PREVIEW ? (
+          <>
+            <h2 className="font-serif text-3xl font-semibold">
+              About this preview
+            </h2>
+            <p>
+              The homepage now contains source-based editorial previews checked
+              on 3 October 2026, awaiting human review. Original June design
+              samples remain in the archive and at their existing URLs, labelled
+              as samples. Source attribution identifies the underlying
+              reporting, not authorship of these summaries.
+            </p>
+          </>
+        ) : null}
         <p>Reading is free and requires no account.</p>
         <h2 className="font-serif text-3xl font-semibold" id="newsletter">
           Get the newsletter

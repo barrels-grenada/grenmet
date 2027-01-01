@@ -169,6 +169,7 @@ export function ArchiveInvitation() {
   );
 }
 export function DemoNote({ reviewStatus }: { reviewStatus?: string }) {
+  if (reviewStatus === "published") return null;
   if (reviewStatus === "editorial-preview") {
     return (
       <aside className="border-signal-gold my-6 border-l-4 pl-4 text-base leading-relaxed">

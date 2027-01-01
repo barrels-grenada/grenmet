@@ -21,7 +21,9 @@ exception: it is colourful (see "Home page" below). Light is the default; dark f
 the device (`prefers-color-scheme`), with no switch. Every Barrels app supports light and dark following the device, with light
 as the default look (ADR-0087).
 
-**Colour.** Tokens are `--barrels-*` in `apps/web/barrels/brand.css`. Light:
+**Colour.** Tokens are `--barrels-*` in `packages/ui/src/styles/barrels.css`,
+available as `@barrelsgd/ui/styles/barrels`. The existing variable names
+alias the shared roles, such as `--barrels-blue` for `--barrels-color-action`. Light:
 ground `#ffffff`, ink `#111111`, muted text `#5c5c5c`, mist surface `#f5f5f5`,
 line `#e3e3e3`, blue `#0a66ff` for the main action, link text `#0a57d6` (the
 blue is too light for small text on white). Dark: ground `#0d0d0f`, text
@@ -156,8 +158,8 @@ prints a warning.
 
 **Next.** App pages follow in #2475.
 
-Source: `apps/web/barrels/` (`brand.css` for tokens, `home.css` for the home page,
-`style.css` for the rest). No
+Source: `packages/ui/src/styles/barrels.css` for tokens and `apps/web/barrels/`
+(`home.css` for the home page, `style.css` for the rest). No
 GMS palette or assets. Mobile hides the secondary geographic label; keyboard
 focus stays visible in the focus blue. Copy is draft until the owner edits it.
 
@@ -173,7 +175,7 @@ full-screen stage whose theatrical colours live in the game's own CSS modules
 as content of the game, not app chrome; keep them out of the shell.
 
 **Barrels Learn** (`apps/web/learn`, `learn.barrels.gd`) uses this lane with
-Manrope and the `brand.css` values. One blue action per step; right and wrong
+Manrope and the Barrels lane token values. One blue action per step; right and wrong
 answers are said in words and marked with an icon and an edge, never colour
 alone. MYROTE is a client's course: its colours live in
 `src/app/myrote/myrote.module.css` and stay on its pages, under the Barrels

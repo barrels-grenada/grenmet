@@ -19,6 +19,9 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
+const reportError = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/report-error", () => ({ reportError }));
+
 import { getSignedOutUrl } from "@/lib/auth-config";
 import { POST } from "./route";
 
@@ -33,7 +36,6 @@ function post(headers: Record<string, string>) {
 
 describe("POST /auth/logout", () => {
   it("warns the person when the browser sign-out was not confirmed", async () => {
-    const log = vi.spyOn(process.stderr, "write").mockReturnValue(true);
     const error = new Error("offline");
     vi.mocked(fetch).mockRejectedValue(error);
     const response = await POST(post({ origin: "https://ops.barrels.gd" }));
@@ -42,8 +44,7 @@ describe("POST /auth/logout", () => {
       `${getSignedOutUrl()}&done=not-ended`
     );
     expect(response.headers.get("set-cookie")).toContain("ops_session=;");
-    expect(log).toHaveBeenCalledWith("ops-logout sign-out was not confirmed\n");
-    log.mockRestore();
+    expect(reportError).toHaveBeenCalledWith(error, "ops-logout");
   });
   it("refuses a post from another origin and keeps the session", async () => {
     const response = await POST(post({ origin: "https://cap.barrels.gd" }));
@@ -67,7 +68,8 @@ describe("POST /auth/logout", () => {
   it("clears a refused form's kept text for the next person", async () => {
     const response = await POST(
       post({
-        cookie: "ops_draft_at=%2Fgaa%2Flog%2Fhandovers",
+        cookie:
+          "ops_draft_at=%2Fgaa%2Flog%2Fhandovers; ops_log_draft_at=%2Fgaa%2Flog",
         origin: "https://ops.barrels.gd",
       })
     );
@@ -78,6 +80,14 @@ describe("POST /auth/logout", () => {
         value: "",
       });
     }
+    for (const name of ["ops_log_draft0", "ops_log_draft1", "ops_log_draft2"]) {
+      expect(response.cookies.get(name)).toMatchObject({
+        maxAge: 0,
+        path: "/gaa/log",
+        value: "",
+      });
+    }
+    expect(response.cookies.get("ops_log_draft_at")?.maxAge).toBe(0);
   });
 
   it.each([

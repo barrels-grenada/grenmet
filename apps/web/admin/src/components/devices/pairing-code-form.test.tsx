@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PAIRING_CODE_CANCELLED } from "@/lib/push-agents";
 
 const actions = vi.hoisted(() => ({ createPairingCodeAction: vi.fn() }));
 
@@ -22,6 +23,7 @@ const CODE = "bpc_test-pairing-code-01";
 const MADE = {
   status: "created",
   code: CODE,
+  id: "pair_0123456789abcdef",
   lifetimeMs: 3_600_000,
   expiresText: "15:00",
   label: "Terminal 1",
@@ -78,6 +80,23 @@ describe("PairingCodeForm", () => {
     );
     expect(shown()).toBe(false);
     expect(screen.getByLabelText("What the device is")).toHaveFocus();
+  });
+
+  it("hides the displayed code when that pairing code is cancelled", async () => {
+    render(<PairingCodeForm organisationId="org_1" />);
+    await submit();
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent(PAIRING_CODE_CANCELLED, { detail: "pair_other" })
+      );
+    });
+    expect(screen.getByText(CODE)).toBeInTheDocument();
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent(PAIRING_CODE_CANCELLED, { detail: MADE.id })
+      );
+    });
+    expect(screen.queryByText(CODE)).toBeNull();
   });
 
   it("asks for the station of a weather station and names it with the code", async () => {

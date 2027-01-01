@@ -301,6 +301,11 @@ export function shiftCode(shift: ShiftWindow): string {
   return SHIFTS.find(({ key }) => key === shift.key)?.code ?? shift.key;
 }
 
+/** During rollout an older API can omit the list. */
+export function correctionsOf(handover: HandoverPublic) {
+  return handover.corrections ?? [];
+}
+
 /** The handovers that stand: the corrected ones are kept, but no longer count. */
 export function standing(rows: readonly HandoverPublic[]): HandoverPublic[] {
   return rows.filter((row) => row.corrected_by_id === null);

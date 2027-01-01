@@ -843,6 +843,11 @@ export {
   useAviationmetAcceptHandover,
 } from "./useAviationmetAcceptHandover.js";
 export {
+  aviationmetAddHandoverCorrectionMutationKey,
+  aviationmetAddHandoverCorrectionMutationOptions,
+  useAviationmetAddHandoverCorrection,
+} from "./useAviationmetAddHandoverCorrection.js";
+export {
   aviationmetAmendTafMutationKey,
   aviationmetAmendTafMutationOptions,
   useAviationmetAmendTaf,

@@ -1,6 +1,7 @@
 "use client";
 
 import type { WeatherImage } from "@barrelsgd/api-client";
+import { Button } from "@barrelsgd/ui/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -8,8 +9,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@barrelsgd/ui/components/ui/dialog";
-import Image from "next/image";
 import { getImageUrl } from "@/lib/wxwatch/utils";
+import { RetryingImage } from "./retrying-image";
 
 interface LightboxProps {
   image: WeatherImage | null;
@@ -60,10 +61,19 @@ function LightboxContent({ image }: { image: WeatherImage }) {
       </DialogHeader>
 
       <div className="bg-muted relative min-h-0 flex-1 rounded-lg">
-        <Image
+        <RetryingImage
           alt={image.name || "Weather image"}
           className="rounded-md object-contain"
+          fallback={(retry) => (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-sm">
+              <p>Could not load this picture.</p>
+              <Button onClick={retry} variant="outline">
+                Try again
+              </Button>
+            </div>
+          )}
           fill
+          key={imageUrl}
           preload
           sizes="96vw"
           src={imageUrl}

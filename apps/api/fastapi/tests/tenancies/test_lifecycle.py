@@ -38,8 +38,13 @@ def test_every_move(source: TenancyStatus, target: TenancyStatus) -> None:
 
 @pytest.mark.asyncio
 async def test_two_managers_one_unit_and_adjacent_dates(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setattr(
+        timezones, "utc_now", lambda: datetime(2026, 12, 24, 12, tzinfo=UTC)
+    )
     a = await world(db_async)
     org_id = a["X-Barrels-Organisation"]
     other = await make_user(db_async)

@@ -181,6 +181,10 @@ class AccessPassPublic(BaseModel):
     #: The name on the account that applied, beside the name that was typed.
     account_name: str | None
     mine: bool
+    #: The card is kept for collection after its holder's account was deleted.
+    holder_deleted: bool = False
+    #: On the detail read, a manager can revoke later issued cards from this one.
+    has_issued_successors: bool = False
     company: str
     phone: str
     action: PassAction

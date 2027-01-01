@@ -27,6 +27,7 @@ from . import service_handover as service
 from . import service_shift_records
 from .schemas_handover import (
     HandoverAccept,
+    HandoverCorrection,
     HandoverCreate,
     HandoverPage,
     HandoverPublic,
@@ -190,6 +191,37 @@ async def accept_handover(
     )
     await session.commit()
     return accepted
+
+
+@router.post(
+    "/org/handovers/{handover_id}/corrections",
+    response_model=HandoverPublic,
+    status_code=status.HTTP_201_CREATED,
+    summary="Add a correction to a signed handover",
+    description=(
+        "Shift staff may add up to 50 dated corrections after both people sign. "
+        "The original stays as signed. Read it again if either count has changed."
+    ),
+    operation_id="aviationmetAddHandoverCorrection",
+    responses=WRITE_ERRORS,
+)
+async def add_handover_correction(
+    *,
+    session: SessionDep,
+    org: Writer,
+    handover_id: HandoverId,
+    payload: HandoverCorrection,
+    _on: ShiftPageOn,
+) -> Any:
+    shown = await service.add_correction(
+        session,
+        organisation_id=org.organisation_id,
+        handover_id=handover_id,
+        user=org.user,
+        payload=payload,
+    )
+    await session.commit()
+    return shown
 
 
 @router.post(

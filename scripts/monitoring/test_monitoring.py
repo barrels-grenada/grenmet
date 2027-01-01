@@ -386,6 +386,35 @@ class MonitoringTests(unittest.TestCase):
         )
         self.assertEqual(betterstack.refusal_reason(refusal), "no readable reason")
 
+    def test_deferred_monitors_watch_a_catalogue_address_and_send_nothing(self):
+        manifest = json.loads(
+            (CATALOGUE.parents[4] / "scripts/monitoring/betterstack.json").read_text()
+        )
+        deferred = [r for r in manifest["resources"] if r.get("deferred")]
+        self.assertTrue(deferred)
+        watched = {
+            f"{s['environments']['production']['origin']}{s['healthPath']}"
+            for s in json.loads(CATALOGUE.read_text())["services"]
+        }
+        for resource in deferred:
+            self.assertIn(resource["settings"]["url"], watched)
+        config = {**manifest, "resources": deferred}
+        live = {"monitors": [], "heartbeats": []}
+        self.assertEqual(betterstack.plan(config, "production", live), [])
+
+    def test_an_address_that_is_not_open_is_never_probed(self):
+        services = {s["id"]: s for s in json.loads(CATALOGUE.read_text())["services"]}
+        opener = Mock()
+        for app in ("hr", "ops", "learn", "gaa", "park", "bishop"):
+            for environment in ("staging", "production"):
+                if (
+                    services[app]["environments"][environment]["deployment"]
+                    == "pending"
+                ):
+                    result = check(services[app], environment, opener)
+                    self.assertEqual(result["status"], "pending")
+        opener.open.assert_not_called()
+
     def test_a_new_resource_is_created_without_a_team_field(self):
         config = {
             "teamId": 1,

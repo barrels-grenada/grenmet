@@ -158,8 +158,8 @@ def _moment(value: object) -> datetime:
             moment = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
         except ValueError:
             raise ValueError("An export row has no readable observed_at.") from None
-    if moment.tzinfo is None:
-        moment = moment.replace(tzinfo=UTC)
+    if moment.utcoffset() is None:
+        raise ValueError("An export row's observed_at must include a UTC offset.")
     return moment.astimezone(UTC)
 
 
@@ -290,7 +290,8 @@ def new_hours(
 
     The export must name the station, kind and state for every row. A missing
     field or a row of another station raises ``ValueError``. An hour with two rows
-    keeps the first and is appended to ``duplicates``. Only accepted SYNOP rows count.
+    keeps the first and is appended to ``duplicates``. Only accepted SYNOP rows count,
+    and their observation times must include a UTC offset.
     An accepted row that is not on the hour is no hour's record either; its time is
     appended to ``off_hour`` so that it is still listed.
     """

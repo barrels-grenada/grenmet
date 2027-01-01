@@ -397,3 +397,19 @@ def test_a_report_with_an_impossible_time_is_of_no_hour() -> None:
     values = network_seen.read_report(_report())
     assert station_watch._hour_of(values, WIGOS) == OBSERVED
     assert station_watch._hour_of({**values, "month": 13}, WIGOS) is None
+
+
+async def test_hours_before_the_first_one_to_send_are_watched_while_sending_is_on(
+    watch: User, db_async: AsyncSession, network: Network
+) -> None:
+    """Another system still reports them; the hours from the first one are not."""
+    assert datetime(2026, 3, 30, 12, tzinfo=UTC) == OBSERVED
+    await send_tests.register_exec(
+        "UPDATE observations.stations SET sends_enabled = true,"
+        " send_from = '2026-03-30T13:00:00Z'"
+    )
+
+    await _look(db_async, network, DUE + timedelta(hours=1))
+
+    (told,) = await _told(db_async, watch)
+    assert told.title == "No report seen on WMO's network: 12 UTC"

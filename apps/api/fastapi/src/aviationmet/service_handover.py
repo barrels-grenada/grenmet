@@ -32,10 +32,17 @@ from .exceptions import (
     RecordNotFoundError,
     WarningConflictError,
 )
-from .models import ShiftHandover, ShiftHandoverAcceptance, ShiftHandoverRemoval
+from .models import (
+    ShiftHandover,
+    ShiftHandoverAcceptance,
+    ShiftHandoverCorrection,
+    ShiftHandoverRemoval,
+)
 from .schemas_handover import (
     MAX_ITEMS,
     REMOVED,
+    HandoverCorrection,
+    HandoverCorrectionPublic,
     HandoverCreate,
     HandoverItem,
     HandoverItemState,
@@ -57,6 +64,7 @@ logger = logging.getLogger(__name__)
 KEEP_NAMES = timedelta(days=731)
 #: The most handovers a removal names where the words still stand.
 MAX_PLACES = 50
+MAX_CORRECTIONS = 50
 #: Clock difference tolerated between the desk and the server.
 FUTURE_TOLERANCE = timedelta(minutes=5)
 MAX_BACKDATE = timedelta(days=7)
@@ -163,6 +171,14 @@ async def create_handover(
         )
     if payload.correction and previous and previous.created_by != author.id:
         raise HandoverAuthorError()
+    if payload.correction and await session.scalar(
+        select(ShiftHandoverCorrection.id)
+        .where(ShiftHandoverCorrection.handover_id == payload.previous_id)
+        .limit(1)
+    ):
+        raise WarningConflictError(
+            "This handover already has corrections. Add another correction instead."
+        )
     if payload.correction and payload.previous_removals != await session.scalar(
         select(func.count())
         .select_from(ShiftHandoverRemoval)
@@ -250,6 +266,52 @@ async def accept_handover(
     return (await _public(session, [row], reader_id=user.id))[0]
 
 
+async def add_correction(
+    session: AsyncSession,
+    *,
+    organisation_id: str,
+    handover_id: str,
+    user: User,
+    payload: HandoverCorrection,
+) -> HandoverPublic:
+    await _one_at_a_time(session, organisation_id)
+    row = await _get(session, organisation_id=organisation_id, handover_id=handover_id)
+    [shown] = await _public(session, [row], reader_id=user.id)
+    if shown.corrected_by_id is not None:
+        raise WarningConflictError(
+            "This handover was replaced. Add the correction to the new one."
+        )
+    if shown.accepted_at is None:
+        raise WarningConflictError(
+            "Both people must sign before you can add a correction."
+        )
+    if payload.seen_removals != len(shown.removals):
+        raise WarningConflictError(
+            "Words were removed. Read the handover again before adding a correction."
+        )
+    if payload.seen_corrections != len(shown.corrections):
+        raise WarningConflictError(
+            "The corrections have changed. Read them again before adding another."
+        )
+    if len(shown.corrections) >= MAX_CORRECTIONS:
+        raise WarningConflictError(
+            f"This handover already has {MAX_CORRECTIONS} corrections."
+        )
+    now = utc_now()
+    session.add(
+        ShiftHandoverCorrection(
+            handover_id=row.id,
+            text=payload.text,
+            created_by=user.id,
+            created_at=now,
+            names_until=now + KEEP_NAMES,
+        )
+    )
+    await session.flush()
+    logger.info("Handover correction added", extra={"organisation_id": organisation_id})
+    return (await _public(session, [row], reader_id=user.id))[0]
+
+
 #: Apostrophes and hyphens that people and keyboards use for each other.
 ALIKE = ("'\u2019\u2018\u02bc", "-\u2010\u2011\u2013")
 
@@ -322,10 +384,10 @@ async def remove_words(
 ) -> HandoverRemovalResult:
     """Take words about a person out of a handover and of what was copied from it.
 
-    That is every version of it with its remark, and its faults and actions in other
-    handovers. Other texts stay as they are: words typed by mistake must not reach
-    texts that the administrator does not have in front of them. The answer says where
-    else they stand.
+    That is every version of it with its remark and corrections, and its faults and
+    actions in other handovers. Other texts stay as they are: words typed by mistake
+    must not reach texts that the administrator does not have in front of them. The
+    answer says where else they stand.
     """
     await _one_at_a_time(session, organisation_id)
     row = await _get(session, organisation_id=organisation_id, handover_id=handover_id)
@@ -333,7 +395,11 @@ async def remove_words(
     versions = await _versions(session, row)
     ids = [version.id for version in versions]
     keys = {item["key"] for version in versions for item in version.items}
-    changes: list[tuple[ShiftHandover | ShiftHandoverAcceptance, str, Any]] = []
+    changes: list[
+        tuple[
+            ShiftHandover | ShiftHandoverAcceptance | ShiftHandoverCorrection, str, Any
+        ]
+    ] = []
     for version in versions:
         changes += [
             (version, "shift_code", clean(version.shift_code)),
@@ -349,6 +415,12 @@ async def remove_words(
         )
     ):
         changes.append((acceptance, "remark", clean(acceptance.remark or "")))
+    for correction in await session.scalars(
+        select(ShiftHandoverCorrection).where(
+            ShiftHandoverCorrection.handover_id.in_(ids)
+        )
+    ):
+        changes.append((correction, "text", clean(correction.text)))
     if keys:
         copies = await session.scalars(
             select(ShiftHandover).where(
@@ -411,6 +483,10 @@ async def _places_with(
             ShiftHandover.notes,
             ShiftHandover.items,
             ShiftHandoverAcceptance.remark,
+            select(func.array_agg(ShiftHandoverCorrection.text))
+            .where(ShiftHandoverCorrection.handover_id == ShiftHandover.id)
+            .scalar_subquery()
+            .label("corrections"),
         )
         .outerjoin(
             ShiftHandoverAcceptance,
@@ -423,7 +499,7 @@ async def _places_with(
     found: list[HandoverPlace] = []
     position = 0
     async for row in rows:
-        texts = [row.shift_title, row.shift_code, row.remark]
+        texts = [row.shift_title, row.shift_code, row.remark, *(row.corrections or [])]
         for entry in (*row.lines, *row.notes, *row.items):
             texts += [entry.get(name) for name in ("text", "source", "told", "update")]
         if any(value and clean(value) != value for value in texts):
@@ -500,7 +576,7 @@ async def _public(
             )
         )
     }
-    corrections = dict(
+    replacements = dict(
         (
             await session.execute(
                 select(ShiftHandover.corrects_id, ShiftHandover.id).where(
@@ -518,8 +594,16 @@ async def _public(
         .order_by(ShiftHandoverRemoval.removed_at)
     ):
         removals[removal.handover_id].append(removal)
+    corrections: defaultdict[str, list[ShiftHandoverCorrection]] = defaultdict(list)
+    for correction in await session.scalars(
+        select(ShiftHandoverCorrection)
+        .where(ShiftHandoverCorrection.handover_id.in_(ids))
+        .order_by(ShiftHandoverCorrection.created_at, ShiftHandoverCorrection.id)
+    ):
+        corrections[correction.handover_id].append(correction)
     signers = (
         {row.created_by for row in rows}
+        | {c.created_by for group in corrections.values() for c in group}
         | {a.accepted_by for a in accepted.values()}
         | {r.removed_by for removed in removals.values() for r in removed}
     )
@@ -556,7 +640,17 @@ async def _public(
                     for removal in removals[row.id]
                 ],
                 corrects_id=row.corrects_id,
-                corrected_by_id=corrections.get(row.id),
+                corrected_by_id=replacements.get(row.id),
+                corrections=[
+                    HandoverCorrectionPublic(
+                        text=c.text,
+                        created_at=c.created_at,
+                        created_by_name=names.get(c.created_by)
+                        if c.created_by
+                        else None,
+                    )
+                    for c in corrections[row.id]
+                ],
             )
         )
     return shown
@@ -576,6 +670,12 @@ async def remove_old_names(session: AsyncSession) -> int:
             ShiftHandoverAcceptance.accepted_by.is_not(None),
         )
         .values(accepted_by=None),
+        update(ShiftHandoverCorrection)
+        .where(
+            ShiftHandoverCorrection.names_until <= now,
+            ShiftHandoverCorrection.created_by.is_not(None),
+        )
+        .values(created_by=None),
         update(ShiftHandoverRemoval)
         .where(
             ShiftHandoverRemoval.names_until <= now,

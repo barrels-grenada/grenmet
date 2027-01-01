@@ -42,6 +42,18 @@ describe("cap llms.txt", () => {
     );
   });
 
+  it("gives the warning's effective time and the expected beginning of the hazard", () => {
+    const effective = "2026-11-28T14:00:00Z";
+    const expectedFrom = "2026-11-28T22:00:00Z";
+    const text = buildLlmsText(SITE, {
+      active: [{ ...alert, effective, expectedFrom }],
+      past: [],
+    });
+    expect(text).toContain(
+      `Warning valid from ${effective}. Expected from ${expectedFrom}.`
+    );
+  });
+
   it("says of an All Clear that it warns of nothing, in every list", () => {
     const clear = { ...alert, level: "all-clear" as const };
     for (const lists of [

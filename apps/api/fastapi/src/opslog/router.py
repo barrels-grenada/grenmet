@@ -206,7 +206,8 @@ async def list_logs(
     description=(
         "A named logbook with its own edit rule: `open` (the author may edit, "
         "within `edit_window_minutes` when set), `append_only` (comments only) or "
-        "`locked`. Names are unique per organisation, ignoring case."
+        "`locked`. Names are unique per organisation, ignoring case. "
+        "With `only_if_no_open_log` set, an existing open log causes a 409."
     ),
     operation_id="opslogCreateLog",
     responses=WRITE_ERRORS,

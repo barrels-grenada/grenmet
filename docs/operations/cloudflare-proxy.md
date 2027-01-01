@@ -658,6 +658,11 @@ order below.
   launching host to one of those two places. Until `--apply` may run (Owner run, step 1), also
   add it to the live rule by hand. A listed host may not exist yet: before `--apply`, every host it
   would add needs its Cloudflare project and domain.
+- Run `node scripts/integrations/host-coverage.mjs` to check both repository
+  edge allowlists offline. Each hostname needs a service catalogue entry with
+  an operational owner and a runbook, or a recorded exception in
+  `scripts/integrations/host-coverage.json`. The command exits with an error
+  when coverage is missing or an exception has expired.
 - **Plan without a token:** `--live-file <file>` (a saved copy of that phase's
   rules, kept outside the checkout) prints what would change and can never write; without it the plan reads the
   zone with GET only. Writing needs `--apply` and is the owner's re-run.

@@ -537,6 +537,15 @@ writers=$(docker ps --filter "label=com.docker.compose.project=$COMPOSE_PROJECT"
 echo "Databases: $(tr '\n' ' ' <<<"$databases")"
 echo "Services to stop while the data moves: $(awk '{print $2}' <<<"$writers" | sort -u | tr '\n' ' ')"
 
+# The replacement db bind-mounts these scripts. Check the fixed path before
+# stopping services, and copy the scripts during preflight for a real upgrade.
+db_scripts_dir=${CORE_DB_SCRIPTS_DIR:-/opt/grenmet/infra/postgres}
+[[ -d "$db_scripts_dir" && -w "$db_scripts_dir" && -x "$db_scripts_dir" ]] ||
+  fail "$db_scripts_dir is missing or not writable by this runner. See docs/deployment.md, Database scripts path."
+if ! $dry_run; then
+  sync_db_scripts
+fi
+
 if $dry_run; then
   end_phase ok
   current_phase=""
@@ -633,7 +642,6 @@ rm -f "$verified_marker"
 docker stop --time 120 "$source_db" >/dev/null
 docker volume inspect "$target_volume" >/dev/null 2>&1 ||
   docker volume create --label "gd.barrels.pg-upgrade.source=$source_volume" "$target_volume" >/dev/null
-sync_db_scripts
 compose up -d --no-deps --wait --wait-timeout 300 db
 target_db=$(db_container)
 [[ -n "$target_db" && "$target_db" != *$'\n'* ]] || fail "The new db container did not start"

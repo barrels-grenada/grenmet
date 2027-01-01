@@ -306,6 +306,7 @@ _APPEND_ONLY = (
     ("aviationmet.transmission", "transmission_append_only"),
     ("aviationmet.briefing", "briefing_retained"),
     ("aviationmet.sigmet_coordination", "sigmet_coordination_retained"),
+    ("aviationmet.shift_handover_correction", "shift_handover_correction_kept"),
     ("aviationmet.shift_handover_removal", "shift_handover_removal_kept"),
     ("aviationmet.shift_handover_acceptance", "shift_handover_acceptance_kept"),
     ("aviationmet.shift_handover", "shift_handover_kept"),

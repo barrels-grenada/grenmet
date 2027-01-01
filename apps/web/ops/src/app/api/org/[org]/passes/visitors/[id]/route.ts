@@ -1,3 +1,4 @@
+import { pageNumber } from "@/components/tickets/parts";
 import { handleAction } from "@/lib/action-route";
 import { keptTextPage } from "@/lib/kept-text";
 import { nothingSchema } from "@/lib/passes/inputs";
@@ -13,13 +14,16 @@ export async function POST(
   { params }: { params: Promise<{ id: string; org: string }> }
 ) {
   const { id, org } = await params;
-  const back = `/${encodeURIComponent(org)}/passes/visitors`;
+  const page = pageNumber(
+    new URL(request.url).searchParams.get("page") ?? undefined
+  );
+  const back = `/${encodeURIComponent(org)}/passes/visitors?page=${page}`;
   return handleAction(
     request,
     Promise.resolve({ org }),
     oneBreak(nothingSchema),
     "visitor-return",
-    (token, slug) => returnVisitor(token, slug, id),
+    (token, slug) => returnVisitor(token, slug, id, page),
     back,
     undefined,
     keptTextPage(back, typedField)

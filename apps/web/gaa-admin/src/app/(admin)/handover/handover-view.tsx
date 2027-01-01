@@ -6,7 +6,7 @@ import type {
 } from "@barrelsgd/api-client";
 import { Badge } from "@barrelsgd/ui/components/ui/badge";
 import { grenadaClock } from "@/lib/shift/clock";
-import { HEADINGS } from "@/lib/shift/handover";
+import { correctionsOf, HEADINGS } from "@/lib/shift/handover";
 import { grenadaDay } from "@/lib/shift/shift-status";
 
 /** Why words about a person were removed. */
@@ -17,11 +17,16 @@ export const REASONS: Record<RemovalReason, string> = {
 };
 
 /** "24 Dec 14:05" in Grenada. */
-export function when(iso: string): string {
+export function when(iso: string, includeYear = false): string {
   const at = new Date(iso);
   const day = new Date(`${grenadaDay(at)}T00:00:00Z`).toLocaleDateString(
     "en-GB",
-    { day: "numeric", month: "short", timeZone: "UTC" }
+    {
+      day: "numeric",
+      month: "short",
+      year: includeYear ? "numeric" : undefined,
+      timeZone: "UTC",
+    }
   );
   return `${day} ${grenadaClock(at)}`;
 }
@@ -95,12 +100,17 @@ function Signatures({ handover }: { handover: HandoverPublic }) {
 /** What an administrator took out: "[…]" stands in its place. */
 function Removals({
   correctable,
+  canAdd,
   handover,
 }: {
   correctable: boolean;
+  canAdd: boolean;
   handover: HandoverPublic;
 }) {
   if (handover.removals.length === 0) return null;
+  let advice = "If it now says something else, tell the shift that is on duty.";
+  if (correctable) advice = "Correct it if it now says something else.";
+  if (canAdd) advice = "Add a correction if the meaning has changed.";
   return (
     <ul className="text-muted-foreground space-y-1 text-xs">
       {handover.removals.map((removal) => (
@@ -112,12 +122,7 @@ function Removals({
         </li>
       ))}
       {handover.created_by_me && !handover.corrected_by_id ? (
-        <li className="text-foreground">
-          You signed this before the words were removed. Read it again.{" "}
-          {correctable
-            ? "Correct it if it now says something else."
-            : "If it now says something else, tell the shift that is on duty."}
-        </li>
+        <li className="text-foreground">Read the handover again. {advice}</li>
       ) : null}
     </ul>
   );
@@ -125,13 +130,16 @@ function Removals({
 
 /** One handover as it was signed: faults and actions first, then the headings. */
 export function HandoverView({
+  canAdd,
   correctable = false,
   handover,
 }: {
+  canAdd: boolean;
   /** Whether this page offers its signer to correct it: only the newest one. */
   correctable?: boolean;
   handover: HandoverPublic;
 }) {
+  const corrections = correctionsOf(handover);
   return (
     <div className="space-y-4">
       {handover.items.length > 0 ? (
@@ -177,7 +185,28 @@ export function HandoverView({
         </p>
       ) : null}
       <Signatures handover={handover} />
-      <Removals correctable={correctable} handover={handover} />
+      {corrections.length ? (
+        <section className="space-y-2 border-t pt-4 text-sm">
+          <h3 className="font-medium">Corrections added after signing</h3>
+          <ol className="space-y-3">
+            {corrections.map((note) => (
+              <li
+                className="border-primary border-l-2 pl-3"
+                key={note.created_at}
+              >
+                <p className="break-words whitespace-pre-wrap">{note.text}</p>
+                <p className="text-muted-foreground text-xs">
+                  {note.created_by_name ?? "Name not shown"},{" "}
+                  <time dateTime={note.created_at}>
+                    {when(note.created_at, true)} Grenada time
+                  </time>
+                </p>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
+      <Removals canAdd={canAdd} correctable={correctable} handover={handover} />
     </div>
   );
 }

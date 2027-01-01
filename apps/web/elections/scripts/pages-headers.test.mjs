@@ -1,3 +1,5 @@
+// The test script runs this file, so the Sentry build settings are tested with it.
+import "./sentry-build-env.test.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";

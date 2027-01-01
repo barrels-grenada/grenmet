@@ -116,6 +116,11 @@ export async function accountId(
   return user.id;
 }
 
+interface StationSending {
+  send_from?: string | null;
+  sends_enabled: boolean;
+}
+
 /** Reads the sending switch of the station, or sets it. */
 export async function sending(
   context: BrowserContext,
@@ -123,15 +128,22 @@ export async function sending(
   account: string,
   enabled?: boolean
 ): Promise<boolean> {
-  const response =
-    enabled === undefined
-      ? await context.request.get(`${STATION}/settings`)
-      : await context.request.put(`${STATION}/sending`, {
-          headers: { origin, [PAGE_ACCOUNT_HEADER]: account },
-          data: { enabled },
-        });
+  let response = await context.request.get(`${STATION}/settings`);
   expect(response.status()).toBe(200);
-  const settings = (await response.json()) as { sends_enabled: boolean };
+  let settings = (await response.json()) as StationSending;
+  if (enabled !== undefined) {
+    // Switching on needs a first hour: give an old one to a station without it.
+    const first =
+      enabled && !settings.send_from
+        ? { send_from: "2020-01-01T00:00:00Z" }
+        : {};
+    response = await context.request.put(`${STATION}/sending`, {
+      headers: { origin, [PAGE_ACCOUNT_HEADER]: account },
+      data: { enabled, ...first },
+    });
+    expect(response.status()).toBe(200);
+    settings = (await response.json()) as StationSending;
+  }
   return settings.sends_enabled;
 }
 

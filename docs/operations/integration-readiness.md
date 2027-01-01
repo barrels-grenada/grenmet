@@ -38,8 +38,8 @@ deployments were October 3; the release integration changes await promotion.
 | --- | --- | --- | --- |
 | Core database/API/CMS secrets and infrastructure variables | Present | Present | Deployed migrations, authenticated workflows |
 | Events (`events` schema in the main database) release wiring | Prepared | Prepared | Deploy; listings, organiser edits, saves and RSVPs |
-| Google OAuth | Credentials present | Secret names present (8 Dec 2026) | Correct callbacks and real sign-in; a live sign-in is not verified |
-| Application Spaces storage | Credentials present | Secret names present (8 Dec 2026) | Upload, retrieve, private access denial; not verified live |
+| Google OAuth | Credentials present | Secret names present (8 Dec 2026) | None: live sign-in works (confirmed by the owner, 1 January 2027) |
+| Application Spaces storage | Credentials present | Secret names present (8 Dec 2026) | Private access denial; live uploads work (confirmed by the owner, 1 January 2027) |
 | Resend sending | Key present | Key present | Sender DNS and actual delivery |
 | Protected React Email rendering | Separate secret created | Separate secret created | Deploy; authenticated template rendering |
 | Resend webhook signing | Missing | Missing | Provider endpoint and signed callback |

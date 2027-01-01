@@ -76,3 +76,58 @@ describe("analytics never records a query string", () => {
     ).toBe("climate");
   });
 });
+
+describe("PostHog web analytics events", () => {
+  const events = {
+    ...config,
+    app: "events",
+    origin: "https://events.barrels.gd",
+  } as const;
+  // The runtime keeps the first settings it was started with.
+  const freshRuntime = async () => {
+    vi.resetModules();
+    return await import("./analytics-runtime");
+  };
+
+  it.each(["$pageview", "$pageleave"])(
+    "sends %s with a section address, never the real one",
+    async (event) => {
+      const runtime = await freshRuntime();
+      await runtime.startAnalytics(events);
+      const out = runtime.filterAnalyticsEvent({
+        ...captured({
+          $current_url: `https://events.barrels.gd/events/a?token=${TOKEN}`,
+          $pathname: "/events/a",
+          $referrer: `https://events.barrels.gd/?token=${TOKEN}`,
+          $session_id: "session-1",
+          $window_id: "window-1",
+          reviewed: { section: "events" },
+          token: "phc_public_project_key",
+          distinct_id: "anonymous-1",
+        }),
+        event,
+      } as CaptureResult);
+      expect(out?.event).toBe(event);
+      expect(out?.properties).toMatchObject({
+        $current_url: "https://events.barrels.gd/events",
+        $host: "events.barrels.gd",
+        $pathname: "/events",
+        $session_id: "session-1",
+        $window_id: "window-1",
+      });
+      expect(out?.properties).not.toHaveProperty("$referrer");
+      expect(JSON.stringify(out)).not.toContain(TOKEN);
+    }
+  );
+
+  it("drops a page view whose section is not reviewed", async () => {
+    const runtime = await freshRuntime();
+    await runtime.startAnalytics(events);
+    expect(
+      runtime.filterAnalyticsEvent({
+        ...captured({ reviewed: { section: "private-slug" } }),
+        event: "$pageview",
+      } as CaptureResult)
+    ).toBeNull();
+  });
+});

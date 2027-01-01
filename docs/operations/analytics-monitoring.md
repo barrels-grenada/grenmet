@@ -12,6 +12,19 @@ remediation, Discord integration or application deployment was added in this pas
 
 ## Source of truth
 
+### Where visitor numbers come from
+
+| Screen | Counts | Covers |
+| --- | --- | --- |
+| Cloudflare Web Analytics | every visit, without cookies | every site behind the `barrels.gd`, `eugine.me` and `babydollbeautybar.com` zones, staging and our own checks included (filter by host) |
+| Google Analytics | visitors who accept | one property for each public production site |
+| PostHog Web analytics | visitors who accept | public pages of Events and Signal only |
+
+PostHog Web analytics reads only `$pageview` and `$pageleave`. Until 1 January
+2027 the code sent neither, so its weekly digest showed zero. Countries,
+devices and referrers stay empty there by design. Weather and MBIA wait for a
+separate PostHog project for each client (ADR-0033, #2672).
+
 ### Check public website coverage
 
 Run `node scripts/integrations/analytics-status.mjs` from the repository root.

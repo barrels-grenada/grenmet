@@ -148,7 +148,10 @@ describe("the menu of the signed-in person", () => {
       permission_keys: ["janitorial.view", "janitorial.shifts.manage"],
     });
     render(await AdminLayout({ children: <p>page</p> }));
-    expect(shell.menuRights).toEqual({ janitor: true, janitorProblems: true });
+    expect(shell.menuRights).toMatchObject({
+      janitor: true,
+      janitorProblems: true,
+    });
   });
 
   it("has no Janitor once it has moved to Operations", async () => {
@@ -159,9 +162,23 @@ describe("the menu of the signed-in person", () => {
       permission_keys: ["janitorial.view"],
     });
     render(await AdminLayout({ children: <p>page</p> }));
-    expect(shell.menuRights).toEqual({
+    expect(shell.menuRights).toMatchObject({
       janitor: false,
       janitorProblems: false,
+    });
+  });
+
+  it("keeps the quality rights when Janitor has moved", async () => {
+    signIn();
+    moved.mockResolvedValue(true);
+    myAccess.mockResolvedValue({
+      is_superuser: false,
+      permission_keys: ["janitorial.view", "eregister.qms.read"],
+    });
+    render(await AdminLayout({ children: <p>page</p> }));
+    expect(shell.menuRights).toMatchObject({
+      janitor: false,
+      qualityMetrics: true,
     });
   });
 
@@ -203,7 +220,7 @@ describe("the menu of the signed-in person", () => {
     myAccess.mockRejectedValue(new Error("unavailable"));
     render(await AdminLayout({ children: <p>page</p> }));
     expect(screen.getByText("page")).toBeInTheDocument();
-    expect(shell.menuRights).toEqual({
+    expect(shell.menuRights).toMatchObject({
       janitor: false,
       janitorProblems: false,
     });

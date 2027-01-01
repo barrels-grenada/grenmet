@@ -29,7 +29,7 @@ describe("GmsAdminShell", () => {
   it("shows Janitor to a person with the janitor rights", () => {
     render(
       <GmsAdminShell
-        menuRights={{ janitor: true, janitorProblems: true }}
+        menuRights={{ ...NO_MENU_RIGHTS, janitor: true, janitorProblems: true }}
         switchedOn={new Set()}
         user={{ email: "staff@example.com", id: "ann", name: "Staff" }}
       >

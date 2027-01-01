@@ -2090,6 +2090,17 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
       await expect(
         change(second, page.id, { document: record })
       ).rejects.toThrow();
+      // The record a lock is on does not change, and a lock is not copied.
+      for (const data of [{ document: record }, { globalSlug: "homepage" }])
+        await expect(change(editor, page.id, data)).rejects.toThrow();
+      await expect(add(editor, { globalSlug: "homepage" })).rejects.toThrow();
+      await expect(
+        payload.duplicate({
+          collection: "payload-locked-documents",
+          id: page.id,
+          ...as(editor),
+        })
+      ).rejects.toThrow();
       await expect(
         change(second, page.id, { user: holder(second) })
       ).resolves.toMatchObject({ id: page.id });
@@ -2120,6 +2131,10 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
 
     it("asks for a lock only for a record the person may change", async () => {
       const draft = await story(writer, "Form state");
+      const superEditor = await person("home-editor", [
+        "cms.article.create",
+        "cms.homepage.manage",
+      ]);
       const build = vi.fn().mockResolvedValue({});
       const ask = async (user: User, args: object) => {
         build.mockClear();
@@ -2144,6 +2159,22 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
       expect(await ask(writer, { collectionSlug: "signal-stories" })).toBe(
         false
       );
+      expect(await ask(editor, { globalSlug: "homepage" })).toBe(false);
+      expect(await ask(superEditor, { globalSlug: "homepage" })).toBe(true);
+      const post = await payload.create({
+        collection: "desk-updates",
+        data: {
+          title: "Form state for the desk",
+          summary: "A summary.",
+          body: body("Text."),
+        } as never,
+        draft: false,
+        ...as(editor),
+      });
+      expect(
+        await ask(editor, { collectionSlug: "desk-updates", id: post.id })
+      ).toBe(true);
+      expect(await ask(writer, { ...record, id: 999_999 })).toBe(false);
       await expect(
         lockingFormState(build)({ req: {} } as never)
       ).rejects.toThrow();

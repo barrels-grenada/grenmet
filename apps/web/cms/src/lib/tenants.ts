@@ -124,7 +124,10 @@ export function pickerIgnoresSelector(
   for (const { slug, admin } of config.collections) {
     const selected = admin.baseFilter;
     if (slug !== "media" || !selected) continue;
+    // The picker is a server function. A page reached from a post is not one,
+    // though it carries the post's address too.
     admin.baseFilter = (args) =>
+      args.req.headers.get("next-action") &&
       editedPublication(args.req.headers.get("referer"))
         ? null
         : selected(args);
@@ -148,6 +151,7 @@ export async function fillFilePublications(payload: Payload): Promise<void> {
 }
 
 const FILL_EVERY = 60 * 60 * 1000;
+const RETRY_AFTER = 5 * 60 * 1000;
 const filledAt = new WeakMap<Payload, number>();
 
 /** Called on each sign-in check; does the work at most once an hour. */
@@ -155,6 +159,7 @@ export function fillFilePublicationsNow(payload: Payload): void {
   if (Date.now() - (filledAt.get(payload) ?? 0) < FILL_EVERY) return;
   filledAt.set(payload, Date.now());
   fillFilePublications(payload).catch((error: unknown) => {
+    filledAt.set(payload, Date.now() - FILL_EVERY + RETRY_AFTER);
     payload.logger?.error({
       err: error,
       msg: "Could not fill file publications",

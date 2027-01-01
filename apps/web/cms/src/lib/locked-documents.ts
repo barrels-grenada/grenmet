@@ -14,6 +14,15 @@ interface Lock {
 const idOf = (value: unknown): unknown =>
   value && typeof value === "object" ? (value as { id?: unknown }).id : value;
 
+/** Whether a lock's `user`, as Payload writes it, names this person. */
+const isHolder = (holder: unknown, user: NonNullable<StaffUser>): boolean => {
+  const { relationTo, value } = (holder ?? {}) as {
+    relationTo?: unknown;
+    value?: unknown;
+  };
+  return relationTo === "users" && String(idOf(value)) === String(user.id);
+};
+
 /**
  * Payload's own list of who is editing which record. It adds that collection to
  * the finished config, so its rules are set here. Each publication's staff work
@@ -108,28 +117,26 @@ export function limitLockedDocuments(config: SanitizedConfig): SanitizedConfig {
     return tenantSlugsOf(user).some((own) => own === file);
   };
 
-  /**
-   * A lock is written for the person asking, on a record they work on. `whole`
-   * is a new lock, which must name its record.
-   */
-  const mayWrite = (
+  /** A new lock names its record and is held by the person asking. */
+  const mayCreate = (
     req: PayloadRequest,
-    data: unknown,
-    { whole }: { whole: boolean }
+    data: unknown
   ): boolean | Promise<boolean> => {
     const user = req.user as StaffUser;
-    if (!(user && isCmsStaff(user))) return false;
     const lock = (data ?? {}) as Lock;
-    if (lock.user !== undefined) {
-      const holder = lock.user as { relationTo?: unknown; value?: unknown };
-      if (
-        holder?.relationTo !== "users" ||
-        String(idOf(holder.value)) !== String(user.id)
-      )
-        return false;
-    }
-    const names = lock.document !== undefined || lock.globalSlug !== undefined;
-    return names || whole ? worksOn(req, user, lock) : true;
+    if (!(user && isCmsStaff(user) && isHolder(lock.user, user))) return false;
+    return worksOn(req, user, lock);
+  };
+
+  /** A lock's record never changes; only who holds it, to the person asking. */
+  const mayChange = (req: PayloadRequest, data: unknown): boolean => {
+    const user = req.user as StaffUser;
+    const lock = (data ?? {}) as Lock;
+    if (lock.document !== undefined || lock.globalSlug !== undefined)
+      return false;
+    return (
+      lock.user === undefined || Boolean(user && isHolder(lock.user, user))
+    );
   };
 
   // A filter that matches nothing, not a refusal: the start and document pages
@@ -138,19 +145,21 @@ export function limitLockedDocuments(config: SanitizedConfig): SanitizedConfig {
     (await theirs(req)) || { id: { exists: false } };
 
   for (const item of config.collections)
-    if (item.slug === "payload-locked-documents")
+    if (item.slug === "payload-locked-documents") {
+      // A copy of a lock would keep the holder and record of the first.
+      item.disableDuplicate = true;
       item.access = {
         ...item.access,
         // Without data, Payload only asks whether the person may lock at all.
         create: ({ req, data }) =>
-          data ? mayWrite(req, data, { whole: true }) : isCmsStaff(req.user),
+          data ? mayCreate(req, data) : isCmsStaff(req.user),
         read,
-        update: async ({ req, data }) => {
-          if (data && !(await mayWrite(req, data, { whole: false })))
-            return false;
+        update: ({ req, data }) => {
+          if (data && !mayChange(req, data)) return false;
           return theirs(req);
         },
         delete: ({ req }) => theirs(req),
       };
+    }
   return config;
 }

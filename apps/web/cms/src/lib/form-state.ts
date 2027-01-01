@@ -2,6 +2,7 @@ import type { Payload, PayloadRequest, ServerFunction } from "payload";
 import {
   docAccessOperation,
   docAccessOperationGlobal,
+  NotFound,
   UnauthorizedError,
 } from "payload";
 
@@ -29,12 +30,18 @@ async function mayUpdate(
   if (!(id && Object.hasOwn(payload.collections, collectionSlug))) return false;
   const collection =
     payload.collections[collectionSlug as keyof Payload["collections"]];
-  const permissions = await docAccessOperation({
-    collection,
-    id: id as number,
-    req,
-  });
-  return Boolean(permissions.update);
+  try {
+    const permissions = await docAccessOperation({
+      collection,
+      id: id as number,
+      req,
+    });
+    return Boolean(permissions.update);
+  } catch (error) {
+    // Somebody else deleted the record while its form was open.
+    if (error instanceof NotFound) return false;
+    throw error;
+  }
 }
 
 /**

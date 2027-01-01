@@ -1091,10 +1091,7 @@ async def read_roster_calendar(
         .join(User, RosterAssignment.user_id == User.id)
         .join(
             EmploymentRecord,
-            and_(
-                RosterAssignment.user_id == EmploymentRecord.user_id,
-                EmploymentRecord.department_id == department_id,
-            ),
+            RosterAssignment.user_id == EmploymentRecord.user_id,
         )
         .where(
             RosterAssignment.roster_period_id.in_(period_ids),

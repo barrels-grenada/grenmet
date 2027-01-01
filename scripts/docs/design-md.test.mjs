@@ -11,7 +11,7 @@ const read = (path) => readFileSync(`${root}${path}`, "utf8").toLowerCase();
 const sources = {
   "admin.md": ["packages/ui/src/styles/globals.css"],
   "babydoll.md": ["apps/web/babydoll/src/app/globals.css"],
-  "barrels.md": ["apps/web/barrels/brand.css"],
+  "barrels.md": ["packages/ui/src/styles/barrels.css"],
   "commit.md": ["apps/web/commit/src/styles/tailwind.css"],
   "bus.md": ["apps/pwa/bus/src/styles/app.css"],
   "bookings.md": ["packages/ui/src/styles/globals.css"],

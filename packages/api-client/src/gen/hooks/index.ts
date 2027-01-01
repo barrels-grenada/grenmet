@@ -2769,6 +2769,12 @@ export {
   eregisterReviewRegisterObservationMutationOptions,
   useEregisterReviewRegisterObservation,
 } from "./useEregisterReviewRegisterObservation.js";
+export type { EregisterSeasonSummaryQueryKey } from "./useEregisterSeasonSummary.js";
+export {
+  eregisterSeasonSummaryQueryKey,
+  eregisterSeasonSummaryQueryOptions,
+  useEregisterSeasonSummary,
+} from "./useEregisterSeasonSummary.js";
 export {
   eregisterTakeBackOldHourMutationKey,
   eregisterTakeBackOldHourMutationOptions,

@@ -128,8 +128,9 @@ must have the same setting before it gets a key.
 
 Table `analytics.daily_count`, one row per day, app, event, one dimension
 (name and value), organisation and source, with a count. Sources: `server`
-(nightly rollup from service tables: bookings confirmed, orders, sign-ups),
-`posthog` (daily totals pulled from PostHog) and later `ingest` (slice 4).
+(nightly rollup from service tables: booking business events, completed orders,
+RSVPs and completed sign-ups), `posthog` (daily totals pulled from PostHog) and
+later `ingest` (slice 4).
 Rows are upserted on that key, so a rerun is safe.
 
 - **No personal data:** no device id, user reference, account id, IP or

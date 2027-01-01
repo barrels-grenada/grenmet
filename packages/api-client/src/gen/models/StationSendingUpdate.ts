@@ -8,4 +8,8 @@
  */
 export type StationSendingUpdate = {
   enabled: boolean;
+  /**
+   * @description First whole UTC hour eRegister may send. Omitted keeps the stored one.
+   */
+  send_from?: string | null;
 };

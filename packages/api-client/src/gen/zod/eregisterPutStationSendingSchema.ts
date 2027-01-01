@@ -43,6 +43,12 @@ export const eregisterPutStationSendingStatus403Schema = apiErrorSchema;
 export const eregisterPutStationSendingStatus404Schema = apiErrorSchema;
 
 /**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const eregisterPutStationSendingStatus409Schema = apiErrorSchema;
+
+/**
  * ValidationErrorResponse
  * Validation error envelope returned for malformed requests.
  */
@@ -56,6 +62,7 @@ export const eregisterPutStationSendingErrorSchema = z.union([
   eregisterPutStationSendingStatus401Schema,
   eregisterPutStationSendingStatus403Schema,
   eregisterPutStationSendingStatus404Schema,
+  eregisterPutStationSendingStatus409Schema,
   eregisterPutStationSendingStatus422Schema,
 ]);
 

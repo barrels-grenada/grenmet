@@ -7,6 +7,8 @@ QFE, mean sea level and QNH offsets. 78958 is seeded by migration
 Reading is open to register staff; changing them needs ``eregister.stations.manage``.
 """
 
+from datetime import UTC, datetime
+from enum import StrEnum
 from typing import Any
 
 from sqlalchemy import text
@@ -15,7 +17,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
 from src.auth.models import User
+from src.exceptions import AppException
 
+from . import database, gate
 from .derive import PressureSettings
 from .schemas import PressureAmount, StationSettings, StationSettingsUpdate
 
@@ -28,7 +32,7 @@ AMOUNTS: tuple[PressureAmount, ...] = (
 )
 _SELECT = text(
     "SELECT station_id, total_correction_hpa, qfe_offset_hpa, sea_level_offset_hpa,"
-    " qnh_offset_hpa, updated_at, settings_updated_by, sends_enabled"
+    " qnh_offset_hpa, updated_at, settings_updated_by, sends_enabled, send_from"
     " FROM observations.stations WHERE station_id = :station"
 )
 # Fixed column names, written out so no SQL is built from strings.
@@ -42,7 +46,7 @@ _UPDATE = text(
     " updated_at = now() WHERE station_id = :station"
     " RETURNING station_id, total_correction_hpa, qfe_offset_hpa,"
     " sea_level_offset_hpa, qnh_offset_hpa, updated_at, settings_updated_by,"
-    " sends_enabled"
+    " sends_enabled, send_from"
 )
 
 
@@ -59,6 +63,9 @@ def _settings(row: dict[str, Any]) -> StationSettings:
         updated_at=row["updated_at"],
         updated_by=row["settings_updated_by"],
         sends_enabled=row["sends_enabled"],
+        send_from=None
+        if row["send_from"] is None
+        else row["send_from"].astimezone(UTC),
     )
 
 
@@ -140,48 +147,127 @@ async def record_change(
 
 _SET_SENDING = text(
     "UPDATE observations.stations SET sends_enabled = :enabled,"
-    " settings_updated_by = :actor, updated_at = now() WHERE station_id = :station"
+    " send_from = :send_from, settings_updated_by = :actor, updated_at = now()"
+    " WHERE station_id = :station"
     " RETURNING station_id, total_correction_hpa, qfe_offset_hpa,"
     " sea_level_offset_hpa, qnh_offset_hpa, updated_at, settings_updated_by,"
-    " sends_enabled"
+    " sends_enabled, send_from"
 )
 
 
-_SENDS_SHARED = text(
-    "SELECT sends_enabled FROM observations.stations"
+_SENDING = text(
+    "SELECT sends_enabled, send_from FROM observations.stations"
+    " WHERE station_id = :station"
+)
+_SENDING_SHARED = text(
+    "SELECT sends_enabled, send_from FROM observations.stations"
     " WHERE station_id = :station FOR SHARE"
 )
 
+NO_FIRST_HOUR_MESSAGE = (
+    "Set the first hour eRegister may send before you turn sending on"
+)
+CHANGE_WHILE_ON_MESSAGE = "Turn sending off before you change the first hour"
 
-async def sends_enabled(
-    register: AsyncSession, station_id: str, *, lock: bool = False
-) -> bool:
-    """Whether approval queues sends for the station (true when unknown).
+
+class RecordOnly(StrEnum):
+    """Why an hour is recorded and not sent; the value goes into the audit log."""
+
+    SWITCHED_OFF = "sends_enabled is off"
+    BEFORE_SEND_FROM = "the hour is before send_from"
+
+
+async def record_only(
+    register: AsyncSession,
+    station_id: str,
+    observed_at: datetime,
+    *,
+    lock: bool = False,
+) -> RecordOnly | None:
+    """Why nothing may be sent for this hour; None when it may.
+
+    Every send path asks this one question. The switch says whether eRegister sends at
+    all; ``send_from`` says which hours are its own. An earlier hour belongs to the
+    system that reported before, however and whenever it was recorded here. An unknown
+    station is not held back: its sends are refused elsewhere. A station with no
+    ``send_from`` has no earliest hour, which only one that was never switched off
+    since ``eregister_0019`` can be, because switching on requires the value.
 
     ``lock`` reads under ``FOR SHARE``: ``set_sending`` takes ``FOR UPDATE`` on the
     same row, so a send that saw the switch on finishes before the switch changes
     and one that starts later sees it off (#4261).
     """
-    if lock:
-        found = await register.scalar(_SENDS_SHARED, {"station": station_id})
-        return True if found is None else bool(found)
-    found_settings = await get(register, station_id)
-    return True if found_settings is None else found_settings.sends_enabled
+    query = _SENDING_SHARED if lock else _SENDING
+    row = (await register.execute(query, {"station": station_id})).first()
+    if row is None:
+        return None
+    if not row.sends_enabled:
+        return RecordOnly.SWITCHED_OFF
+    if row.send_from is not None and gate.valid_hour(observed_at) < row.send_from:
+        return RecordOnly.BEFORE_SEND_FROM
+    return None
+
+
+async def send_from(register: AsyncSession, station_id: str) -> datetime | None:
+    """The first hour eRegister may send for the station; None when not set."""
+    found = await get(register, station_id)
+    return None if found is None else found.send_from
+
+
+async def send_from_if_readable(station_id: str) -> datetime | None:
+    """``send_from`` for figures that do not need the register: None when unreadable."""
+    register = database.create_session()
+    if register is None:
+        return None
+    async with register:
+        try:
+            return await send_from(register, station_id)
+        except SQLAlchemyError, OSError:
+            return None
 
 
 async def set_sending(
-    register: AsyncSession, station_id: str, *, enabled: bool, actor: str
+    register: AsyncSession,
+    station_id: str,
+    *,
+    enabled: bool,
+    actor: str,
+    first_hour: datetime | None = None,
 ) -> tuple[StationSettings | None, StationSettings | None]:
-    """Switch the sends on approval. Returns (before, after); None for no station."""
+    """Switch the sends on approval. Returns (before, after); None for no station.
+
+    ``first_hour`` replaces ``send_from``; None keeps it, so a pause changes nothing.
+    It is refused while sending stays on: moving it back would open hours that the
+    other system reported, and moving it forward would leave queued ones behind.
+    """
     await register.execute(_LOCK, {"station": station_id})
     before = await get(register, station_id)
+    if before is None:
+        return None, None
+    new_first_hour = first_hour or before.send_from
+    if enabled and before.sends_enabled and new_first_hour != before.send_from:
+        await register.rollback()
+        raise AppException(CHANGE_WHILE_ON_MESSAGE, 409)
+    if enabled and new_first_hour is None:
+        await register.rollback()
+        raise AppException(NO_FIRST_HOUR_MESSAGE, 409)
     result = await register.execute(
-        _SET_SENDING, {"station": station_id, "actor": actor, "enabled": enabled}
+        _SET_SENDING,
+        {
+            "station": station_id,
+            "actor": actor,
+            "enabled": enabled,
+            "send_from": new_first_hour,
+        },
     )
     row = result.mappings().first()
     # Not committed: the caller writes the audit row first, then commits (#4263).
     await register.flush()
     return before, None if row is None else _settings(dict(row))
+
+
+def _iso(moment: datetime | None) -> str | None:
+    return None if moment is None else moment.isoformat()
 
 
 async def record_sending_change(
@@ -192,7 +278,12 @@ async def record_sending_change(
     before: StationSettings,
     after: StationSettings,
 ) -> None:
-    """Audit entry with the switch before and after."""
+    """Audit entry with the switch, and the first hour when it changed."""
+    changes: dict[str, tuple[Any, Any]] = {
+        "sends_enabled": (before.sends_enabled, after.sends_enabled)
+    }
+    if before.send_from != after.send_from:
+        changes["send_from"] = (_iso(before.send_from), _iso(after.send_from))
     audit_service.set_actor(app_session, user.id)
     await audit_service.record_change(
         app_session,
@@ -201,6 +292,6 @@ async def record_sending_change(
         record_type=AUDIT_ENTITY,
         record_id=station_id,
         action="update",
-        changes={"sends_enabled": (before.sends_enabled, after.sends_enabled)},
+        changes=changes,
     )
     await app_session.commit()

@@ -10,6 +10,8 @@ import {
   AlertDialogTitle,
 } from "@barrelsgd/ui/components/ui/alert-dialog";
 import { Button } from "@barrelsgd/ui/components/ui/button";
+import { Input } from "@barrelsgd/ui/components/ui/input";
+import { Label } from "@barrelsgd/ui/components/ui/label";
 import { useState } from "react";
 import { SectionCard } from "./eregister-ui";
 
@@ -17,7 +19,9 @@ export type SendingResult = "saved" | "forbidden" | "error";
 export type SendingState = "loading" | "on" | "off" | "unknown";
 
 interface Props {
-  onSet: (enabled: boolean) => Promise<SendingResult>;
+  onSet: (enabled: boolean, sendFrom?: string) => Promise<SendingResult>;
+  /** The first UTC hour eRegister may send; null or absent when none is set. */
+  sendFrom?: string | null;
   sending: SendingState;
   station: string;
 }
@@ -47,6 +51,35 @@ function StateText({ sending, station }: Pick<Props, "sending" | "station">) {
   );
 }
 
+/** "2027-01-18T12:00:00Z" as the value of a datetime field that means UTC. */
+function toField(sendFrom: string | null | undefined): string {
+  return sendFrom ? new Date(sendFrom).toISOString().slice(0, 16) : "";
+}
+
+const WHOLE_HOUR = /^\d{4}-\d{2}-\d{2}T\d{2}:00$/u;
+
+const HOUR_FORMAT = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "UTC",
+});
+
+function FirstHourText({
+  sendFrom,
+  sending,
+}: Pick<Props, "sendFrom" | "sending">) {
+  if (sendFrom) {
+    return (
+      <p data-testid="sending-first-hour">
+        First hour it may send: {HOUR_FORMAT.format(new Date(sendFrom))} UTC.
+        Earlier hours are recorded only.
+      </p>
+    );
+  }
+  if (sending !== "on" && sending !== "off") return null;
+  return <p data-testid="sending-first-hour">No first hour is set.</p>;
+}
+
 const FAILURES: Record<Exclude<SendingResult, "saved">, string> = {
   error:
     "The change could not be confirmed. Check the state above before you try again.",
@@ -59,16 +92,24 @@ const FAILURES: Record<Exclude<SendingResult, "saved">, string> = {
  * beside the old route. Shown only to holders of `eregister.stations.sending`.
  * A switch that could not be read can still be turned off, never on.
  */
-export function SendingSwitchCard({ onSet, sending, station }: Props) {
+export function SendingSwitchCard({
+  onSet,
+  sendFrom,
+  sending,
+  station,
+}: Props) {
   const [asking, setAsking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const offersOn = sending === "off";
   // Fixed when the dialog opens, so that a later reading cannot turn "off" into "on".
   const [turningOn, setTurningOn] = useState(offersOn);
+  const [firstHour, setFirstHour] = useState("");
+  const missingHour = turningOn && !WHOLE_HOUR.test(firstHour);
 
   function ask() {
     setTurningOn(offersOn);
+    setFirstHour(toField(sendFrom));
     setAsking(true);
   }
 
@@ -77,7 +118,9 @@ export function SendingSwitchCard({ onSet, sending, station }: Props) {
     setFailure(null);
     let result: SendingResult;
     try {
-      result = await onSet(turningOn);
+      result = await (turningOn
+        ? onSet(true, `${firstHour}:00Z`)
+        : onSet(false));
     } catch {
       // A rejected call must not leave the switch stuck on saving.
       result = "error";
@@ -93,6 +136,7 @@ export function SendingSwitchCard({ onSet, sending, station }: Props) {
         <p data-testid="sending-state">
           <StateText sending={sending} station={station} />
         </p>
+        <FirstHourText sendFrom={sendFrom} sending={sending} />
         <div>
           <Button
             disabled={saving || sending === "loading"}
@@ -119,10 +163,28 @@ export function SendingSwitchCard({ onSet, sending, station }: Props) {
               ? `From now on, approving an observation for station ${station} queues its WIS2 file and email again. Observations approved while sending was off are not sent afterwards.`
               : `This starts a record only run for station ${station}. Approved observations are saved and checked as usual, but there is no WIS2 file and no email. Files and emails still waiting are cancelled, and a hand send is refused. Hours left unsent show as "sending off" in the deliveries, not as late or failed.`}
           </AlertDialogDescription>
+          {turningOn ? (
+            <div className="flex flex-col gap-2 text-sm">
+              <Label htmlFor="sending-first-hour">
+                First hour to send (UTC, on the hour)
+              </Label>
+              <Input
+                id="sending-first-hour"
+                onChange={(event) => setFirstHour(event.target.value)}
+                step={3600}
+                type="datetime-local"
+                value={firstHour}
+              />
+              <p>
+                Hours before it are recorded only, however and whenever they are
+                entered.
+              </p>
+            </div>
+          ) : null}
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              disabled={saving}
+              disabled={saving || missingHour}
               onClick={(event) => {
                 event.preventDefault();
                 void confirm();

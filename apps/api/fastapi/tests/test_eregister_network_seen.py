@@ -1238,7 +1238,10 @@ async def test_the_newest_version_of_the_hour_is_the_expected_one(
 
 async def _switch(client: httpx.AsyncClient, enabled: bool) -> None:
     response = await client.put(
-        "/api/v1/eregister/stations/78958/sending", json={"enabled": enabled}
+        "/api/v1/eregister/stations/78958/sending",
+        # Before every hour of these tests; sent only when switching on.
+        json={"enabled": enabled}
+        | ({"send_from": "2026-01-01T00:00:00Z"} if enabled else {}),
     )
     assert response.status_code == 200, response.text
 

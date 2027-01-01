@@ -3546,6 +3546,12 @@ Public `PublicObservation.status` gains `historical`, and a month summary's
   station) turns the WIS2 and email sends queued by `.../accept` off or on. Off, accepting
   only records the hour, and a hand send (`.../publish`, `.../email`) is refused with `409` and
   an audit entry (`eregister_send_refused`).
+- _First hour to send (#3041)._ `GET` and `PUT .../settings` and `PUT .../sending` also return
+  `send_from` (UTC, `null` until set), and the `sending` body takes an optional `send_from`, a whole
+  hour with a time zone (`422` otherwise). Every earlier hour is record only, as with the switch
+  off. **Behaviour change:** `{"enabled": true}` is now `409` while no `send_from` is stored;
+  omitting it keeps the stored one. Changing it while sending stays on is `409`. `GET
+  /wmo-deliveries` counts unsent hours before it as `sending_off`.
 - _Station registry._ `GET /api/v1/eregister/stations` (list; `include_inactive=false`
   hides retired ones), `POST` (add, `201`), `GET /stations/{station_id}` and
   `PATCH /stations/{station_id}` (edit the keys sent; `station_id` is fixed). A

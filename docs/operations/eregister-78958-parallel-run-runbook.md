@@ -395,9 +395,9 @@ daily checks 1 to 3 and check 7 go on.
    `eregister-sends` and `wis2-sends` monitors configured. Do not switch on without them:
    every approval would then store refused sends and alert duty, and no report would go out.
 3. **Close the earlier hours first.** Every hour before the agreed one is approved, from the
-   run and from the days after it: check 2 shows no missing, draft or waiting hour. **After
-   the flip, approving any earlier hour sends it**, also a leftover draft or an hour keyed
-   late from paper.
+   run and from the days after it: check 2 shows no missing, draft or waiting hour. An hour
+   before the station's first hour (`send_from`, set in step 4) is recorded only, also a
+   leftover draft or an hour keyed late from paper.
 4. **Flip**, after the hour before the agreed one is approved and before the agreed hour
    itself:
    - Just before it, the GMS lead tells the observer on duty, the reviewer and **every switch
@@ -405,7 +405,8 @@ daily checks 1 to 3 and check 7 go on.
      until told that it is on. From now on, everyone asks the GMS lead before they enter,
      change or approve an earlier hour (step 5).
    - A switch holder, on the GMS lead's word: **Turn sending on** on the Sending card in GMS
-     Admin. Then read `sends_enabled: true` in
+     Admin and enter the agreed hour as the first hour to send (UTC). Then read
+     `sends_enabled: true` and that `send_from` in
      `GET /api/v1/eregister/stations/78958/settings`. The setting is the proof, not the card.
    - **Everybody reloads GMS Admin**: the observer, the reviewer and every switch holder, on each
      phone and computer where the register is open. A page opened before the flip can still show
@@ -446,7 +447,13 @@ daily checks 1 to 3 and check 7 go on.
 | Off again, rollback | Switch holder, on the GMS lead's word, at any hour | Same card: **Turn sending off** |
 
 The card calls `PUT /api/v1/eregister/stations/78958/sending` with `{"enabled": false}` or
-`{"enabled": true}`. Never share a login.
+`{"enabled": true, "send_from": "<first hour>"}`. Never share a login.
+
+**The first hour eRegister may send (`send_from`).** Turning sending on needs it. Every earlier
+hour is recorded only on every send path: approval, publish, email, Recover, corrections and
+imported hours. It is kept through a pause and can be changed only while sending is off. After a
+rollback in which the present routes carried hours again, set a later first hour before turning
+sending on, or those hours can be sent a second time.
 
 **If turning off ends in an error,** sending can be off while an email or a file still waits to go
 out. Look at `GET /observations/{id}/sends` for the latest hours. If a row says `queued`,
@@ -630,7 +637,7 @@ Checked against `dev` on 22 December 2026.
 | 3 | Plan wording on hand sends | Closed: the plan says they are refused |
 | 4 | Monitors with sending off | Closed (#4319): sends cancelled by the switch are not counted as failures, and the deliveries page shows "Sending off". Checked in the code, not on a running stack: confirm at the staging rehearsal |
 | 5 | The comparison is manual, and passed an hour that neither record held | The false pass is fixed (#4667). Saving the sheet and the export by hand stays, acceptable for 17 days |
-| 6 | An hour from before the cutover can be sent once sending is on again: by publish, email or Recover, by a correction, or because it is approved only then (a leftover draft, or an hour keyed late) | Settled before sending goes on (#3041): the plan for the change names the guard. Section 5 is an earlier draft and guards nothing |
+| 6 | An hour from before the cutover can be sent once sending is on again: by publish, email or Recover, by a correction, or because it is approved only then (a leftover draft, or an hour keyed late) | Closed in the code (#3041): the station's first hour to send (`send_from`, section 6). It does not hold back hours from a later pause: see the rollback note there. The plan for the change names the hour |
 | 7 | The hourly register says "sending is on" when it could not read the switch | Closed in the code (#3041): the page and the card say that the switch could not be read, and it can then be turned off but not on. Check 1 and the flip still read the setting itself |
 | 8 | An hour that has only a draft | Check 2 finds it: a draft fails the check. The missing-hour alert never replaces check 2 (#3041) |
 

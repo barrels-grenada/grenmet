@@ -55,8 +55,10 @@ _HOUR: Final = timedelta(hours=1)
 _CODE: Final = "%y%m%d%H"
 
 _STATION = text(
-    "SELECT schedule, manual_hours_utc FROM observations.stations"
-    " WHERE station_id = :station AND active AND NOT sends_enabled"
+    "SELECT schedule, manual_hours_utc, sends_enabled, send_from"
+    " FROM observations.stations"
+    " WHERE station_id = :station AND active"
+    " AND (NOT sends_enabled OR send_from IS NOT NULL)"
 )
 
 
@@ -112,9 +114,9 @@ def _hour_of(values: dict[str, Any], wigos_id: str) -> datetime | None:
 async def _due(
     session: AsyncSession, register: AsyncSession, station: str, now: datetime
 ) -> list[datetime]:
-    """Every hour of the observer that should be there by now; none while sending is on.
+    """Every hour of the observer that should be there by now and is another system's.
 
-    Hours from ``GRACE`` before sending went off: the older ones belong to
+    While sending is on that is only an hour before ``send_from``. Hours from ``GRACE`` before sending went off: the older ones belong to
     ``network_seen``, which has looked at them by then unless they were saved or approved
     late. Ends both transactions: the caller goes on to ask the network.
     """
@@ -130,6 +132,8 @@ async def _due(
         )
         hour = gate.valid_hour(since)
         while hour + GRACE <= now:
+            if row.sends_enabled and hour >= row.send_from:
+                break
             if hour >= since and (
                 gate.official_source(row.schedule, list(row.manual_hours_utc), hour)
                 == gate.SOURCE_MANUAL

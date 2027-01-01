@@ -18,9 +18,11 @@ import { Users } from "./collections/users";
 import { testDatabaseUrl } from "./env";
 import { CardPictures } from "./globals/card-pictures";
 import { Homepage } from "./globals/homepage";
+import { WeatherNow } from "./globals/weather-now";
 import { forgetDeletedAccounts } from "./lib/deleted-accounts";
 import { readFastApiIdentity } from "./lib/fastapi-identity";
 import { grenadaToday } from "./lib/grenada-day";
+import { limitLockedDocuments } from "./lib/locked-documents";
 import { findNewsletterItems } from "./lib/newsletter-feed";
 import {
   findArticles,
@@ -107,11 +109,13 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
         Users,
         PublicationLog,
       ],
-      globals: [CardPictures, Homepage],
+      globals: [WeatherNow, CardPictures, Homepage],
       admin: { user: "users", importMap: { autoGenerate: false } },
       graphQL: { disable: true },
       typescript: { autoGenerate: false },
-    }).then(limitSignedOut);
+    })
+      .then(limitSignedOut)
+      .then(limitLockedDocuments);
     payload = await getPayload({ config });
     editor = await payload.create({
       draft: true,
@@ -1510,7 +1514,7 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
       for (const { admin, slug } of [Stories, ReportNotes]) {
         const link = await admin?.preview?.(
           { id: ids[slug as EditorialSlug].early },
-          {} as never
+          { req: { user: editor } } as never
         );
         const token = new URL(String(link)).searchParams.get("token");
         const response = await GET(
@@ -1523,5 +1527,113 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
         });
       }
     });
+  });
+  it("shows a signed-in account without weather keys no more than a reader", async () => {
+    // As another organisation's writer would be, once the CMS holds its content.
+    const outsider = await payload.create({
+      draft: true,
+      collection: "users",
+      data: {
+        email: "outsider@example.test",
+        username: "outsider",
+        fastapiUserId: "fastapi-outsider",
+        role: "author",
+        permissionKeys: ["cms.signal.write"],
+      },
+    });
+    const as = { overrideAccess: false as const, user: outsider };
+    // Their own draft, from when they had a weather key: authorship opens nothing.
+    const draft = await payload.create({
+      draft: true,
+      collection: "desk-updates",
+      user: { ...outsider, permissionKeys: ["cms.article.create"] },
+      data: {
+        title: "Not yet for readers",
+        summary: "A draft of the weather office.",
+        status: "draft",
+        body: body("Only the office reads this"),
+      },
+    });
+    const picture = await payload.create({
+      collection: "media",
+      data: { alt: "Not yet used" },
+      file: {
+        data: Buffer.from("a,b\n1,2\n"),
+        mimetype: "text/csv",
+        name: "unused.csv",
+        size: 8,
+      },
+    });
+    const found = await payload.find({
+      collection: "desk-updates",
+      ...as,
+      where: { id: { equals: draft.id } },
+    });
+    expect(found.totalDocs).toBe(0);
+    await expect(
+      payload.findVersions({ collection: "desk-updates", ...as })
+    ).rejects.toThrow();
+    await expect(
+      payload.update({
+        collection: "desk-updates",
+        id: draft.id,
+        data: { title: "Taken over" },
+        ...as,
+      })
+    ).rejects.toThrow();
+    await expect(
+      payload.findGlobal({ slug: "card-pictures", ...as })
+    ).rejects.toThrow();
+    await expect(
+      payload.findGlobalVersions({ slug: "homepage", ...as })
+    ).rejects.toThrow();
+    await expect(
+      payload.find({ collection: "publication-log", ...as })
+    ).rejects.toThrow();
+    // The admin reads through the local API, so that is no way round either.
+    await expect(
+      payload.find({ collection: "media", ...as })
+    ).rejects.toThrow();
+    await expect(
+      payload.findGlobalVersions({ slug: "weather-now", ...as })
+    ).rejects.toThrow();
+    await expect(
+      payload.find({ collection: "payload-locked-documents", ...as })
+    ).rejects.toThrow();
+    const preview = payload.collections["desk-updates"].config.admin.preview;
+    vi.stubEnv("GMS_PREVIEW_URL", "https://preview.example.test");
+    const link = (user: User) =>
+      preview?.(draft as unknown as Record<string, unknown>, {
+        locale: "",
+        req: { user } as never,
+        token: null,
+      });
+    expect(await link(outsider)).toBeNull();
+    expect(await link(editor)).toContain("https://preview.example.test");
+    const listed = await handleEndpoints({
+      config,
+      request: new Request("http://localhost:3006/api/media"),
+    });
+    expect(listed.status).toBe(403);
+    vi.mocked(readFastApiIdentity).mockResolvedValue({
+      email: outsider.email,
+      fastapiUserId: outsider.fastapiUserId,
+      isSuperuser: false,
+      permissionKeys: ["cms.signal.write"],
+      username: outsider.username,
+    });
+    const rest = (path: string) =>
+      handleEndpoints({
+        config,
+        request: new Request(`http://localhost:3006/api${path}`, {
+          headers: {
+            cookie: "grenmet_session=valid",
+            origin: "http://localhost:3006",
+          },
+        }),
+      });
+    expect((await rest("/media")).status).toBe(403);
+    expect((await rest(`/media/${picture.id}`)).status).toBe(200);
+    expect((await rest(`/desk-updates/${draft.id}`)).status).toBe(404);
   });
 });

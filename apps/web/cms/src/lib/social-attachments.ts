@@ -1,5 +1,6 @@
 import type { PayloadHandler } from "payload";
 import { getEnv } from "../env";
+import { isWeatherStaff } from "./permissions";
 import type { AttachmentKind } from "./social-attachments-view";
 import { ATTACHMENT_KINDS } from "./social-attachments-view";
 
@@ -35,6 +36,11 @@ export function attachmentFilename(
  */
 export const socialAttachmentEndpoint: PayloadHandler = async (req) => {
   if (!req.user) return Response.json({ error: "Sign in" }, { status: 401 });
+  if (!isWeatherStaff(req.user))
+    return Response.json(
+      { error: "These files are for weather staff." },
+      { status: 403 }
+    );
   const params = new URL(req.url ?? "http://localhost").searchParams;
   const identifier = params.get("identifier")?.trim() ?? "";
   const kind = params.get("kind");

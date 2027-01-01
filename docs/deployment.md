@@ -1243,6 +1243,8 @@ those files (the test pins the list). Re-run the script only under the condition
   Only this host was added, by hand.
 - **Learn (27 Dec 2026).** `learn.staging.barrels.gd` is on the list and in the live rule
   (Pages project `barrels-learn-staging`, behind Cloudflare Access). `learn.barrels.gd` (`barrels-learn`, builds `main`) joined both on 30 Dec 2026.
+  Keep branch previews off on both Learn projects: any branch but `main` counts as a test copy and
+  builds the 3D game.
 - **Parking (30 Dec 2026).** `park.barrels.gd` (`barrels-park`, builds `main`) is on the list and in the live
   rule. Visitors get the sign-in page. A release tag without `learn` and `park` on production would
   remove both from the live rule on `--apply`.

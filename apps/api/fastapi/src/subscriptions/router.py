@@ -36,6 +36,9 @@ from .schemas import (
 )
 
 router = APIRouter(prefix="/subscriptions", tags=["subscriptions"])
+#: One-click unsubscribes arrive from mail providers' shared addresses, so the stop
+#: route has its own, higher limit. The named scope keeps tokens out of its key.
+UNSUBSCRIBE_STOP_SCOPE = "subscriptions-unsubscribe-stop"
 
 
 @router.post(
@@ -185,7 +188,7 @@ async def unsubscribe_confirm_page(
         "Invalid or expired link: an HTML page explains it and changes nothing"
     ),
 )
-@limiter.limit("30/minute")
+@limiter.limit("60/minute", scope=UNSUBSCRIBE_STOP_SCOPE)
 async def stop_subscription(
     *, request: Request, session: SessionDep, token: str
 ) -> HTMLResponse:

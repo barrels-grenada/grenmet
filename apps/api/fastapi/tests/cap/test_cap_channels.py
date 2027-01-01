@@ -279,6 +279,29 @@ async def test_warning_email_has_one_click_unsubscribe_and_names_the_met_service
     assert subscriber.status == SubscriptionStatus.UNSUBSCRIBED.value
 
 
+async def test_warning_email_queued_without_a_link_has_no_unsubscribe_headers(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(email_settings, "NON_PRODUCTION_RECIPIENTS", "")
+    monkeypatch.setattr(email_settings, "EMAILS_FROM_EMAIL", "sender@example.test")
+    monkeypatch.setattr(email_settings, "RESEND_API_KEY", "re_test")
+    monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", None)
+    sent: list[dict[str, Any]] = []
+    monkeypatch.setattr(email_module, "send_email", lambda **kw: sent.append(kw))
+    alert = await _add_published_alert(db_async)
+    ident = alert.identifier
+    await _subscriber(db_async)
+    await _run(db_async, alert, "publish.email")
+    (mail,) = await _mails(db_async, ident)
+    mail.props = {k: v for k, v in mail.props.items() if k != "unsubscribeLink"}
+    await db_async.commit()
+
+    await outbox.drain(db_async, only_topics=[notification_service.EMAIL_DELIVER])
+
+    (call,) = sent
+    assert "headers" not in call
+
+
 async def test_email_carries_the_most_severe_block(db_async: AsyncSession) -> None:
     alert = await _add_published_alert(db_async)
     ident = alert.identifier

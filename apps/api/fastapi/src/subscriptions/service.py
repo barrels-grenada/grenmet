@@ -18,6 +18,7 @@ from sqlalchemy import exists, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src import email_layout
 from src.auth import signed_jwt
 from src.auth.closure_models import AccountClosure
 from src.auth.models import User
@@ -32,6 +33,7 @@ from src.utils.email_hash import hash_email
 from . import list_hooks, transitions
 from .config import subscriptions_settings
 from .constants import (
+    CAP_ALERTS_LIST_KEY,
     CONFIRM_PURPOSE,
     CONFIRMATION_TEMPLATE,
     MAILING_LISTS,
@@ -62,10 +64,10 @@ def _make_token(
         "purpose": purpose,
         "typ": "subscription",
     }
+    now = datetime.now(UTC)
+    claims["sent"] = now.timestamp()  # read by ``_sent_after``
     if ttl is not None:
-        now = datetime.now(UTC)
         claims["exp"] = now + ttl
-        claims["sent"] = now.timestamp()  # read by ``_sent_after``
     return signed_jwt.sign(claims)
 
 
@@ -98,7 +100,7 @@ def _read_token(token: str, *, purpose: str) -> uuid.UUID | None:
 
 def _sent_after(token: str, moment: datetime) -> bool:
     """Whether a valid link was made after ``moment`` (UTC, without a zone). One without
-    the claim is from before #5140."""
+    the claim is older than every sign-up it could be compared with."""
     sent = _verify_token(token).get("sent")
     return (
         isinstance(sent, int | float) and sent >= moment.replace(tzinfo=UTC).timestamp()
@@ -364,10 +366,64 @@ async def _mark_unsubscribed(
 async def _unsubscribe_row(
     session: AsyncSession, token: str
 ) -> ListSubscription | None:
+    """The row an unsubscribe link may act on: one made since that sign-up began.
+
+    A row is reused when the address signs up again, and a link in an older mail
+    belongs to the earlier subscription."""
     subscription_id = _read_token(token, purpose=UNSUBSCRIBE_PURPOSE)
     if subscription_id is None:
         return None
-    return await session.get(ListSubscription, subscription_id)
+    row = await session.get(ListSubscription, subscription_id)
+    if row is None:
+        return None
+    if "sent" in _verify_token(token):
+        return row if _sent_after(token, row.requested_at) else None
+    # Mailed before links said when they were made: good until a second sign-up.
+    if row.unsubscribed_at is None or row.status == SubscriptionStatus.UNSUBSCRIBED:
+        return row
+    return None
+
+
+async def _stop_by_link(
+    session: AsyncSession, row: ListSubscription, now: datetime
+) -> None:
+    """Unsubscribe from an emailed link. A reader who stops weather warnings is told,
+    once per sign-up, so a stop they did not mean can be put right."""
+    email = (
+        row.email
+        if row.list_key == CAP_ALERTS_LIST_KEY
+        and row.status == SubscriptionStatus.CONFIRMED.value
+        else None
+    )
+    await _mark_unsubscribed(session, row, now)
+    if email is None:
+        return
+    list_name = await _list_name(session, row.list_key)
+    base = await site_url_for(session, row.list_key)
+    subject = f"You no longer get {list_name}"
+    await notification_service.enqueue_email_once(
+        session=session,
+        to_email=email,
+        subject=subject,
+        dedupe_key=f"alerts-stopped:{row.id}:{row.requested_at.isoformat()}",
+        template=email_layout.CARD_TEMPLATE,
+        props=email_layout.to_props(
+            email_layout.EmailCard(
+                subject=subject,
+                eyebrow="Grenada Meteorological Service",
+                title=subject,
+                paragraphs=(
+                    "This address was removed from weather warning emails by an "
+                    "unsubscribe link.",
+                    "If that was not you, or you want the warnings again, sign up "
+                    "below.",
+                ),
+                primary=email_layout.Action(
+                    "Sign up again", f"{base}/alerts/get-alerts"
+                ),
+            )
+        ),
+    )
 
 
 async def _list_name(session: AsyncSession, list_key: str) -> str:
@@ -412,7 +468,7 @@ async def unsubscribe(*, session: AsyncSession, token: str) -> str | None:
     if row is None:
         return None
     if row.status != SubscriptionStatus.UNSUBSCRIBED.value:
-        await _mark_unsubscribed(session, row, utc_now())
+        await _stop_by_link(session, row, utc_now())
         await session.commit()
     return await _list_name(session, row.list_key)
 
@@ -494,7 +550,7 @@ async def unsubscribe_one_list(
         session, email_hash=email_hash, email=email, confirmed_only=True
     ):
         if row.list_key == list_key:
-            await _mark_unsubscribed(session, row, now)
+            await _stop_by_link(session, row, now)
     await session.commit()
     return await _preference_lists(session, email_hash=email_hash, email=email)
 

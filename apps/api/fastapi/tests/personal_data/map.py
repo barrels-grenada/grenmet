@@ -436,6 +436,7 @@ NOT_PERSONAL: dict[str, tuple[str, ...]] = {
         "is_active",
         "is_superuser",
         "cms_access",
+        "cms_signal_access",
         "hashed_password",
         "email_verified_at",
         "phone_verified_at",

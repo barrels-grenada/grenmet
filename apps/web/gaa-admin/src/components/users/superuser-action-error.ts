@@ -60,12 +60,13 @@ export function notKnownMessage(
   return `It is not known whether ${what}: something went wrong.${now} Check ${look} before you try again.`;
 }
 
-/** Said when a CMS change ends and its field is not there to say it. */
-export function cmsNotChangedMessage(
+/** Said when a change of `access` ends and its field is not there to say it. */
+export function accessNotChangedMessage(
+  access: string,
   username: string,
   why = "it can no longer be changed here"
 ): string {
-  return `The CMS access of ${username} was not changed: ${why}.`;
+  return `The ${access} of ${username} was not changed: ${why}.`;
 }
 
 /** Said when a private link was made and its panel is not there to show it. */

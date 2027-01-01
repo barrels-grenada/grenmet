@@ -81,7 +81,8 @@ order:
   than a minute ago. Leave out translations and point to the Alert hub for
   additional parts. An omitted future part is more serious only if it
   outranks both the warning in force and the coming warning shown. Each block
-  credits its issuer and shows readable issue, start and expiry times in
+  credits its issuer, lists its areas in the feed's own words (or says none
+  are named) and shows readable issue, start and expiry times in
   Grenada time. The start is the
   later of CAP onset and effective. Sort items by the strongest level they
   show. Upcoming All Clear shows only by itself, with its start and no

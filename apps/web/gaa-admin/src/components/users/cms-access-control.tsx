@@ -18,7 +18,7 @@ import { invalidateKeys } from "@/lib/hr-invalidation";
 import { reportError } from "@/lib/report-error";
 import { useOneChange } from "./one-change";
 import {
-  cmsNotChangedMessage,
+  accessNotChangedMessage,
   isRefusal,
   isStepUpRequired,
   notKnownMessage,
@@ -36,10 +36,21 @@ const ACCESS_NAMES: Record<CmsAccess, string> = {
   publisher: "Publisher",
 };
 
-const CHANGED_ELSEWHERE_MESSAGE =
-  "CMS access changed elsewhere. Your change was cancelled.";
-const NOT_CHECKED_MESSAGE =
-  "The stored CMS access could not be checked, so nothing was changed. Try again.";
+/** Each office has a grant of its own in the one CMS; neither gives the other's. */
+const OFFICES = {
+  weather: {
+    field: "cms_access",
+    id: "cms-access",
+    name: "CMS access",
+    help: "Writers create their own drafts for review. Publishers manage and publish all weather content. This does not grant staff access.",
+  },
+  signal: {
+    field: "cms_signal_access",
+    id: "cms-signal-access",
+    name: "Signal access",
+    help: "For Grenada Signal's stories in the CMS, apart from the weather content. Writers create their own drafts for review. Publishers publish and take down.",
+  },
+} as const;
 
 /** Why a change was not sent, when its field was closed before that. */
 function whyNotSent(now: CmsAccess | null, known: CmsAccess | null): string {
@@ -50,12 +61,18 @@ function whyNotSent(now: CmsAccess | null, known: CmsAccess | null): string {
 }
 
 export function CmsAccessControl({
+  office = "weather",
   user,
   open,
 }: {
+  office?: keyof typeof OFFICES;
   user: UserPublic;
   open: boolean;
 }) {
+  const { field, help, id, name } = OFFICES[office];
+  const changedElsewhere = `${name} changed elsewhere. Your change was cancelled.`;
+  const notChanged = (why?: string) =>
+    accessNotChangedMessage(name, user.username, why);
   const queryClient = useQueryClient();
   const updateUserMutation = useAuthUpdateUser();
   const actor = useSessionUser();
@@ -63,13 +80,11 @@ export function CmsAccessControl({
   const stepUp = useStepUpRetry(section);
   // Null while there is nothing to edit here. A change that waits then ends.
   const editable = open && actor?.is_superuser && !user.is_superuser;
-  const stored = editable ? (user.cms_access ?? "none") : null;
+  const stored = editable ? (user[field] ?? "none") : null;
   // What the screen knows as stored: from the list, from a save, or read before one.
   const session = useRef({ open, stored });
   const listed = useRef(stored);
-  const [cmsAccess, setCmsAccess] = useState<CmsAccess>(
-    user.cms_access ?? "none"
-  );
+  const [cmsAccess, setCmsAccess] = useState<CmsAccess>(user[field] ?? "none");
   const [cmsError, setCmsError] = useState<string | null>(null);
   useLayoutEffect(() => {
     if (listed.current === stored) return;
@@ -78,13 +93,25 @@ export function CmsAccessControl({
     session.current = { open, stored };
     stepUp.cancel();
     if (!stored) {
-      const say = open ? cmsNotChangedMessage : notMadeMessage;
-      if (stepUp.waiting) toast.info(say(user.username));
+      if (stepUp.waiting)
+        toast.info(
+          open
+            ? accessNotChangedMessage(name, user.username)
+            : notMadeMessage(user.username)
+        );
       return;
     }
     setCmsAccess(stored);
-    setCmsError(stepUp.waiting ? CHANGED_ELSEWHERE_MESSAGE : null);
-  }, [open, stored, stepUp.cancel, stepUp.waiting, user.username]);
+    setCmsError(stepUp.waiting ? changedElsewhere : null);
+  }, [
+    changedElsewhere,
+    name,
+    open,
+    stored,
+    stepUp.cancel,
+    stepUp.waiting,
+    user.username,
+  ]);
   // Locked while it saves or waits for its code: what is shown is what is sent.
   const { locked, start } = useOneChange();
 
@@ -94,8 +121,8 @@ export function CmsAccessControl({
   /** The change cannot go on: its value, its person or its screen is not the same. */
   function sayEnded() {
     if (isClosed()) toast.info(notMadeMessage(user.username));
-    else if (session.current.stored) setCmsError(CHANGED_ELSEWHERE_MESSAGE);
-    else toast.info(cmsNotChangedMessage(user.username));
+    else if (session.current.stored) setCmsError(changedElsewhere);
+    else toast.info(notChanged());
   }
 
   /** The person as stored now, or null when that cannot be read. */
@@ -119,21 +146,23 @@ export function CmsAccessControl({
    */
   async function isStillStored(started: typeof session.current) {
     const person = await readPerson();
-    const now = person ? (person.cms_access ?? "none") : null;
+    const now = person ? (person[field] ?? "none") : null;
     if (isClosed()) {
       const why = whyNotSent(now, started.stored);
-      toast.info(cmsNotChangedMessage(user.username, why));
+      toast.info(notChanged(why));
     } else if (person === null || now === null) {
-      setCmsError(NOT_CHECKED_MESSAGE);
+      setCmsError(
+        `The stored ${name} could not be checked, so nothing was changed. Try again.`
+      );
       return false;
     } else if (session.current !== started) sayEnded();
     else if (person.is_superuser) {
-      toast.info(cmsNotChangedMessage(user.username));
+      toast.info(notChanged());
     } else if (now === started.stored) return true;
     else {
       session.current = { open, stored: now };
       setCmsAccess(now);
-      setCmsError(CHANGED_ELSEWHERE_MESSAGE);
+      setCmsError(changedElsewhere);
     }
     await queryClient.invalidateQueries({
       queryKey: authGetUsersQueryKey({}),
@@ -150,22 +179,21 @@ export function CmsAccessControl({
   /** The change is stored after all, and only its answer was lost. */
   const wasMade = (person: UserPublic, before: CmsAccess | null) =>
     // A value that was stored before says nothing about this change.
-    cmsAccess !== before && (person.cms_access ?? "none") === cmsAccess;
+    cmsAccess !== before && (person[field] ?? "none") === cmsAccess;
 
   /** `person` is what is stored after an answer was lost, when that could be read. */
   async function sayFailed(error: unknown, person: UserPublic | null) {
     const refused = isRefusal(error);
     const text = refused
-      ? cmsNotChangedMessage(
-          user.username,
+      ? notChanged(
           error instanceof NotSentError
             ? "you are offline"
             : "the server refused it"
         )
       : notKnownMessage(
-          `the CMS access of ${user.username} was changed`,
+          `the ${name} of ${user.username} was changed`,
           "the account",
-          person ? ACCESS_NAMES[person.cms_access ?? "none"] : undefined
+          person ? ACCESS_NAMES[person[field] ?? "none"] : undefined
         );
     if (isClosed()) toast.error(text);
     else setCmsError(text);
@@ -181,10 +209,10 @@ export function CmsAccessControl({
     if (session.current === started) {
       session.current = { open, stored: cmsAccess };
     }
-    remember(changed, "cms_access");
+    remember(changed, field);
     await readAgain();
     toast.success(
-      `CMS access of ${user.username} updated. They must sign in to the CMS again.`
+      `${name} of ${user.username} updated. They must sign in to the CMS again.`
     );
   }
 
@@ -208,7 +236,7 @@ export function CmsAccessControl({
     try {
       const changed = await updateUserMutation.mutateAsync({
         path: { user_id: user.id },
-        body: { cms_access: cmsAccess },
+        body: { [field]: cmsAccess },
       });
       await finish(started, changed, remember);
     } catch (error) {
@@ -231,20 +259,20 @@ export function CmsAccessControl({
     <>
       {actor?.is_superuser ? (
         <section
-          aria-label="CMS access"
+          aria-label={name}
           className="flex flex-col gap-3"
           ref={section}
           tabIndex={-1}
         >
           {user.is_superuser ? (
-            <p>System administrators have full CMS access.</p>
+            <p>System administrators have full {name}.</p>
           ) : (
             <>
               <Field>
-                <FieldLabel htmlFor="cms-access">CMS access</FieldLabel>
+                <FieldLabel htmlFor={id}>{name}</FieldLabel>
                 <NativeSelect
                   disabled={locked}
-                  id="cms-access"
+                  id={id}
                   onChange={(event) => {
                     const value = event.target.value;
                     if (
@@ -263,10 +291,7 @@ export function CmsAccessControl({
                   ))}
                 </NativeSelect>
               </Field>
-              <p className="text-muted-foreground text-sm">
-                Writers create their own drafts for review. Publishers manage
-                and publish all CMS content. This does not grant staff access.
-              </p>
+              <p className="text-muted-foreground text-sm">{help}</p>
               {cmsError ? <p role="alert">{cmsError}</p> : null}
               {stepUp.prompt}
               <Button
@@ -274,7 +299,7 @@ export function CmsAccessControl({
                 onClick={() => start(() => saveCmsAccess())}
                 type="button"
               >
-                Save CMS access
+                Save {name}
               </Button>
             </>
           )}

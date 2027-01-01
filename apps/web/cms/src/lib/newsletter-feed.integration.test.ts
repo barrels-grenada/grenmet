@@ -12,6 +12,7 @@ import { Media } from "../collections/media";
 import { PublicationLog } from "../collections/publication-log";
 import { ReportNotes } from "../collections/report-notes";
 import { Stories } from "../collections/stories";
+import { Tenants } from "../collections/tenants";
 import { Users } from "../collections/users";
 import { testDatabaseUrl } from "../env";
 import type { User } from "../payload-types";
@@ -56,6 +57,7 @@ describe.skipIf(!testDatabaseUrl)("newsletter feed in Postgres", () => {
           ReportNotes,
           LivePosts,
           Media,
+          Tenants,
           Users,
           PublicationLog,
         ],

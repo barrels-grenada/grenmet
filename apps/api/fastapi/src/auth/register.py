@@ -288,6 +288,10 @@ DOMAIN = Domain(
         PermissionDef("cms.article.unpublish", "Unpublish CMS articles"),
         PermissionDef("cms.article.social.manage", "Manage CMS social publishing"),
         PermissionDef("cms.article.manage", "Manage CMS editorial settings"),
+        PermissionDef("cms.signal.write", "Write Grenada Signal content in the CMS"),
+        PermissionDef(
+            "cms.signal.publish", "Publish and take down Grenada Signal content"
+        ),
         # Public sites with "Sign in" (ADR-0017); joined automatically on first visit
         PermissionDef(
             "app.weather.access",

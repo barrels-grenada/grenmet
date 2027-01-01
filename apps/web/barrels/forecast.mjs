@@ -85,7 +85,7 @@ function partDetails({
 }) {
   return [
     issuer,
-    areas && `Areas: ${areas}`,
+    `Areas: ${areas}`,
     issued && `Issued ${issued}`,
     starts && `${startLabel} ${starts}`,
     validUntil && `Valid until ${validUntil}`,

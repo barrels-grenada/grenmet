@@ -525,6 +525,7 @@ export { eregisterRejectRegisterObservation } from "./clients/eregisterRejectReg
 export { eregisterReopenRegisterObservation } from "./clients/eregisterReopenRegisterObservation.js";
 export { eregisterReviewRegisterDay } from "./clients/eregisterReviewRegisterDay.js";
 export { eregisterReviewRegisterObservation } from "./clients/eregisterReviewRegisterObservation.js";
+export { eregisterSeasonSummary } from "./clients/eregisterSeasonSummary.js";
 export { eregisterTakeBackOldHour } from "./clients/eregisterTakeBackOldHour.js";
 export { eregisterUploadStationReadings } from "./clients/eregisterUploadStationReadings.js";
 export { eregisterValidateSynopObservation } from "./clients/eregisterValidateSynopObservation.js";
@@ -4303,6 +4304,12 @@ export {
   eregisterReviewRegisterObservationMutationOptions,
   useEregisterReviewRegisterObservation,
 } from "./hooks/useEregisterReviewRegisterObservation.js";
+export type { EregisterSeasonSummaryQueryKey } from "./hooks/useEregisterSeasonSummary.js";
+export {
+  eregisterSeasonSummaryQueryKey,
+  eregisterSeasonSummaryQueryOptions,
+  useEregisterSeasonSummary,
+} from "./hooks/useEregisterSeasonSummary.js";
 export {
   eregisterTakeBackOldHourMutationKey,
   eregisterTakeBackOldHourMutationOptions,
@@ -10409,6 +10416,8 @@ export { climateIndicesPropertiesIncompleteItemsEnum } from "./models/ClimateInd
 export type { ClimateIndicesRecordYear } from "./models/ClimateIndicesRecordYear.js";
 export type { ClimateIndicesResponse } from "./models/ClimateIndicesResponse.js";
 export type { ClimateIndicesYear } from "./models/ClimateIndicesYear.js";
+export type { ClimateSeasonMetric } from "./models/ClimateSeasonMetric.js";
+export type { ClimateSeasonSummary } from "./models/ClimateSeasonSummary.js";
 export type { ClockConflictBody } from "./models/ClockConflictBody.js";
 export type { ClockConflictBodyPropertiesCodeEnum } from "./models/ClockConflictBodyPropertiesCodeEnum.js";
 export { clockConflictBodyPropertiesCodeEnum } from "./models/ClockConflictBodyPropertiesCodeEnum.js";
@@ -18575,6 +18584,8 @@ export { climateIndicesRecordYearSchema } from "./zod/climateIndicesRecordYearSc
 export { climateIndicesResponseSchema } from "./zod/climateIndicesResponseSchema.js";
 export { climateIndicesSchema } from "./zod/climateIndicesSchema.js";
 export { climateIndicesYearSchema } from "./zod/climateIndicesYearSchema.js";
+export { climateSeasonMetricSchema } from "./zod/climateSeasonMetricSchema.js";
+export { climateSeasonSummarySchema } from "./zod/climateSeasonSummarySchema.js";
 export { clockConflictBodyPropertiesCodeEnumSchema } from "./zod/clockConflictBodyPropertiesCodeEnumSchema.js";
 export { clockConflictBodySchema } from "./zod/clockConflictBodySchema.js";
 export { clockInRequestSchema } from "./zod/clockInRequestSchema.js";
@@ -19852,6 +19863,21 @@ export {
   eregisterReviewRegisterObservationStatus409Schema,
   eregisterReviewRegisterObservationStatus422Schema,
 } from "./zod/eregisterReviewRegisterObservationSchema.js";
+export {
+  eregisterSeasonSummaryErrorSchema,
+  eregisterSeasonSummaryHeadersSchema,
+  eregisterSeasonSummaryHeaderXBarrelsOrganisationSchema,
+  eregisterSeasonSummaryQueryMonthSchema,
+  eregisterSeasonSummaryQuerySchema,
+  eregisterSeasonSummaryResponseSchema,
+  eregisterSeasonSummaryStatus200Schema,
+  eregisterSeasonSummaryStatus400Schema,
+  eregisterSeasonSummaryStatus401Schema,
+  eregisterSeasonSummaryStatus403Schema,
+  eregisterSeasonSummaryStatus404Schema,
+  eregisterSeasonSummaryStatus422Schema,
+  eregisterSeasonSummaryStatus503Schema,
+} from "./zod/eregisterSeasonSummarySchema.js";
 export {
   eregisterTakeBackOldHourBodySchema,
   eregisterTakeBackOldHourErrorSchema,

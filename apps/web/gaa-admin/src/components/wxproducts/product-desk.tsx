@@ -82,6 +82,12 @@ import { bulletinExample } from "@/lib/wxproducts/bulletin-examples";
 import { visibleProductFields } from "@/lib/wxproducts/visible-fields";
 import { CapForecastPicker } from "./cap-forecast-picker";
 import { ClimateFigures } from "./climate-figures";
+import type { ClimateComparison } from "./climate-observed-fill";
+import {
+  ClimateObservedFill,
+  climateComparison,
+  OBSERVED_METRICS,
+} from "./climate-observed-fill";
 import type { FillApply } from "./dated-fill-button";
 import { useEregisterCan } from "./eregister-access";
 import { ImpactMatrixPanel } from "./impact-matrix-panel";
@@ -464,6 +470,10 @@ function ProductEditor({
   const latestCopy = useRef(0);
   // A new form, or a copy that is not saved yet, fills itself.
   const automatic = !initial && revision === 0;
+  const climateFillEdits = useRef(new Map<string, number>());
+  const [climateRead, setClimateRead] = useState<ClimateComparison>();
+  const climateWritable =
+    !disabled && publishedRevision === null && can("wxproducts.products.draft");
   // A pending read is dropped when one of its own fields was edited, or when a
   // save or preview is under way. Writing elsewhere does not stop a fill.
   const edits = useRef(new Map<string, number>());
@@ -692,6 +702,51 @@ function ProductEditor({
     const hasSuggestions =
       automatic && group.some(({ key }) => suggested.current.has(key));
     return { current, hasSuggestions, notes, values: form.state.values };
+  }
+  function beginClimateFill(
+    group: readonly ProductField[],
+    _prefix: string,
+    month: string | null
+  ) {
+    const version = held.current;
+    climateFillEdits.current = new Map(edits.current);
+    if (month && automatic && climateWritable) {
+      const stale: ProductValues = {};
+      for (const { key } of group) {
+        const offer = suggested.current.get(key);
+        if (
+          offer &&
+          offer.date !== month &&
+          offer.value === form.getFieldValue(key)
+        )
+          stale[key] = "";
+      }
+      if (Object.keys(stale).length) writeFill(stale, month);
+    }
+    return {
+      current: () =>
+        version === held.current && form.getFieldValue("month") === month,
+      hasSuggestions: false,
+      notes: [],
+      values: form.state.values,
+    };
+  }
+  function applyClimateFill({ patch, manual }: FillApply) {
+    if (!climateWritable) return [];
+    const keys = emptyKeys(patch, (key) => form.getFieldValue(key)).filter(
+      (key) =>
+        manual
+          ? climateFillEdits.current.get(key) === edits.current.get(key)
+          : !edits.current.has(key)
+    );
+    if (keys.length) {
+      if (manual) for (const key of keys) edits.current.delete(key);
+      writeFill(
+        Object.fromEntries(keys.map((key) => [key, patch[key] ?? ""])),
+        form.getFieldValue("month")
+      );
+    }
+    return keys;
   }
   function applyFill({
     patch,
@@ -991,9 +1046,13 @@ function ProductEditor({
           )
             form.setFieldValue(textKey, weatherSentence(next));
         }
+        const comparisonKey = `${copies}-${revision}-${values.month}`;
+        const comparison =
+          climateRead?.key === comparisonKey ? climateRead : undefined;
         const isOtherPeriod = (section: string) =>
           kind === "evening" && sectionParts(section).prefix !== period;
         const renderField = (f: ProductField) => {
+          const metric = OBSERVED_METRICS[f.key];
           // Minimum and maximum wave height share one line.
           if (WAVE_MAX.test(f.key)) return null;
           const maxKey = f.key.replace("Min", "Max");
@@ -1023,6 +1082,15 @@ function ProductEditor({
                   error={fieldErrors.get(`${kind}-${f.key}`)}
                   field={f}
                   kind={kind}
+                  note={
+                    kind === "climate-bulletin" && metric
+                      ? climateComparison(
+                          comparison,
+                          metric,
+                          input.state.value ?? ""
+                        )
+                      : undefined
+                  }
                   onChange={(next) => {
                     edited(f.key);
                     if (WEATHER_TYPE.test(f.key)) changeWeather(f.key, next);
@@ -1449,6 +1517,40 @@ function ProductEditor({
                                     )
                                   )}
                                 </div>
+                                {kind === "climate-bulletin" &&
+                                sectionFields.some(
+                                  (f) => f.key in OBSERVED_METRICS
+                                ) ? (
+                                  <>
+                                    {comparison?.summary?.provisional ? (
+                                      <p
+                                        className="text-muted-foreground text-xs"
+                                        role="status"
+                                      >
+                                        Register values are provisional. Some
+                                        readings are awaiting acceptance.
+                                      </p>
+                                    ) : null}
+                                    <ClimateObservedFill
+                                      automatic={automatic && climateWritable}
+                                      beginFill={beginClimateFill}
+                                      compareOnly={!climateWritable}
+                                      date={values.month ?? ""}
+                                      fields={sectionFields.filter(
+                                        (f) => f.key in OBSERVED_METRICS
+                                      )}
+                                      key={comparisonKey}
+                                      onFill={applyClimateFill}
+                                      onRead={(summary) =>
+                                        setClimateRead({
+                                          key: comparisonKey,
+                                          summary,
+                                        })
+                                      }
+                                      values={values}
+                                    />
+                                  </>
+                                ) : null}
                                 {sectionFields.some(
                                   (f) => f.fillFrom === "almanac"
                                 ) ? (

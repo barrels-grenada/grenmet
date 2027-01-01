@@ -943,3 +943,110 @@ async def test_a_waiting_day_outside_an_incomplete_year_marks_nothing(register_d
     )
     assert summary is not None
     assert (summary.annual.cdd, summary.provisional) == (None, False)
+
+
+@pytest.mark.parametrize("field", ["rain_mm", "tx", "tn"])
+@pytest.mark.parametrize("missing", [0, 1, 3, 4, 29])
+def test_bulletin_coverage_is_per_variable_and_month(field, missing):
+    start = date(2023, 12, 1)
+    stop = date(2024, 3, 1)
+    days = []
+    for i in range((stop - start).days):
+        day = start + timedelta(days=i)
+        values = {"rain_mm": 0.0, "tx": 30.0, "tn": 22.0}
+        if day.month == 2 and day.day <= missing:
+            values[field] = None
+        days.append(ci.DailyValue(day, **values))
+
+    result = ci.compute_season(days, start, stop)
+    affected = {"rain_mm": ("rainfall", "wet_days"), "tx": ("tmax",), "tn": ("tmin",)}
+    for key, value in result.items():
+        is_affected = key in affected[field]
+        withheld = is_affected and missing > (0 if field == "rain_mm" else 3)
+        assert value.days_expected == 91
+        assert value.days_counted == 91 - (missing if is_affected else 0)
+        assert (value.value is None) == withheld
+        assert value.incomplete_months == (["2024-02"] if withheld else [])
+        assert bool(value.reason) == withheld
+    if missing == 0:
+        assert result["rainfall"].value == result["wet_days"].value == 0
+
+
+@pytest.mark.parametrize("pending", ["draft", "qc_pending"])
+@pytest.mark.parametrize("ended", [True, False])
+async def test_bulletin_counts_accepted_only_and_marks_pending(
+    register_db, ended, pending
+):
+    await public_tests.put(
+        register_db, datetime(2024, 2, 2, 12, tzinfo=UTC), s3_rainfall_24h="0010"
+    )
+    await public_tests.put(
+        register_db,
+        datetime(2024, 2, 3, 12, tzinfo=UTC),
+        state=pending,
+        s3_rainfall_24h="0010",
+    )
+    await register_db.commit()
+    now = (
+        datetime(2024, 3, 1, tzinfo=UTC) if ended else datetime(2024, 2, 29, tzinfo=UTC)
+    )
+    result = await climate_public.season_summary(register_db, "2024-02", now)
+    assert result.rainfall.value is None
+    assert result.tmax.value is None
+    assert result.tmax.days_counted == 0
+    assert result.rainfall.days_counted == int(ended)
+    assert result.rainfall.days_expected == 91
+    assert result.provisional == ended
+    assert result.rainfall.incomplete_months == (
+        ["2023-12", "2024-01", "2024-02"] if ended else []
+    )
+
+
+async def test_bulletin_keeps_accepted_rain_while_correction_waits(register_db):
+    start = datetime(2023, 12, 1, 12, tzinfo=UTC)
+    original = await public_tests.keep(
+        register_db,
+        start,
+        state="superseded",
+        superseded_from="accepted",
+        s3_rainfall_24h="0010",
+    )
+    for offset in range(1, 91):
+        await public_tests.put(
+            register_db, start + timedelta(days=offset), s3_rainfall_24h="0000"
+        )
+    await public_tests.keep(
+        register_db,
+        start,
+        state="qc_pending",
+        supersedes=original,
+        created_minutes=5,
+        s3_rainfall_24h="0500",
+    )
+
+    result = await climate_public.season_summary(
+        register_db, "2024-02", datetime(2024, 3, 1, tzinfo=UTC)
+    )
+    assert result.provisional is True
+    assert result.rainfall.days_counted == result.rainfall.days_expected == 91
+    assert result.rainfall.value == 1
+    assert result.wet_days.value == 1
+
+
+@pytest.mark.usefixtures("own_session")
+async def test_bulletin_staff_route_returns_observed_coverage(
+    async_client, superuser_token_headers_async
+):
+    answer = await async_client.get(
+        "/api/v1/eregister/org/season-summary",
+        params={"month": "2024-02"},
+        headers=superuser_token_headers_async,
+    )
+    assert answer.status_code == 200, answer.text
+    assert answer.headers["Cache-Control"] == "no-store"
+    body = answer.json()
+    assert body["period_start"] == "2023-12-01"
+    assert body["period_end"] == "2024-02-29"
+    assert body["rainfall"]["value"] is None
+    assert body["rainfall"]["days_counted"] == 0
+    assert body["rainfall"]["days_expected"] == 91

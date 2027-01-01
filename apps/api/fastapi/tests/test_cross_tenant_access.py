@@ -3492,3 +3492,36 @@ async def test_rewards_summary_reads_only_the_callers_points(
     mine = await async_client.get(url, headers=_headers(w.a, "account"))
     assert mine.status_code == 200, mine.text
     assert mine.json()["points"] == 5
+
+
+async def test_climate_bulletin_season_summary_is_only_for_gaa_authors(
+    db_async: AsyncSession,
+    async_client: httpx.AsyncClient,
+    monkeypatch: pytest.MonkeyPatch,
+    superuser_token_headers_async: dict[str, str],
+) -> None:
+    from src.eregister import database
+
+    other = await _tenant(db_async, "Other airport")
+    role, _ = await make_role_with_permission(db_async, "wxproducts.products.draft")
+    owner = await db_async.get(User, other.owner.id)
+    assert owner is not None
+    await assign_role(db_async, user=owner, role=role, scope=RoleAssignmentScope.ALL)
+
+    monkeypatch.setattr(database, "create_session", lambda: None)
+    url = f"{API}/eregister/org/season-summary?month=2024-02"
+    assert (await async_client.get(url)).status_code == 401
+    denied = await async_client.get(url, headers=_headers(other, "org"))
+    assert denied.status_code == 403, denied.text
+    spoofed = await async_client.get(url, headers=_headers(other, "org", "gaa"))
+    assert spoofed.status_code == 403, spoofed.text
+    wrong_org = await async_client.get(
+        url,
+        headers=superuser_token_headers_async
+        | {"X-Barrels-Organisation": other.org_id},
+    )
+    assert wrong_org.status_code == 404, wrong_org.text
+    outage = await async_client.get(
+        url, headers=superuser_token_headers_async | {"X-Barrels-Organisation": "gaa"}
+    )
+    assert outage.status_code == 503, outage.text

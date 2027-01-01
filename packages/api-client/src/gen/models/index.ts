@@ -645,6 +645,8 @@ export { climateIndicesPropertiesIncompleteItemsEnum } from "./ClimateIndicesPro
 export type { ClimateIndicesRecordYear } from "./ClimateIndicesRecordYear.js";
 export type { ClimateIndicesResponse } from "./ClimateIndicesResponse.js";
 export type { ClimateIndicesYear } from "./ClimateIndicesYear.js";
+export type { ClimateSeasonMetric } from "./ClimateSeasonMetric.js";
+export type { ClimateSeasonSummary } from "./ClimateSeasonSummary.js";
 export type { ClockConflictBody } from "./ClockConflictBody.js";
 export type { ClockConflictBodyPropertiesCodeEnum } from "./ClockConflictBodyPropertiesCodeEnum.js";
 export { clockConflictBodyPropertiesCodeEnum } from "./ClockConflictBodyPropertiesCodeEnum.js";

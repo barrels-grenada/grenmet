@@ -11,7 +11,7 @@ keyed draft, a rejected hour and a correction not yet accepted do not count.
 
 from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,8 +27,16 @@ from .climate_indices import (
     DailyValue,
     Indices,
     compute,
+    compute_season,
+    season_start,
 )
-from .schemas import ClimateIndices, ClimateIndicesRecordYear, ClimateIndicesYear
+from .schemas import (
+    ClimateIndices,
+    ClimateIndicesRecordYear,
+    ClimateIndicesYear,
+    ClimateSeasonMetric,
+    ClimateSeasonSummary,
+)
 
 _ROWS_SQL = public.public_query(
     """
@@ -51,7 +59,7 @@ _ROWS_SQL = public.public_query(
     ) v
     WHERE o.kind = 'SYNOP'
       AND o.station_id = :station
-      AND %PUBLIC_ROW%
+      AND (%PUBLIC_ROW% OR (:staff AND o.state IN ('draft', 'qc_pending')))
       AND o.observed_at >= :start AND o.observed_at < :stop
       AND COALESCE(
         NULLIF(btrim(v.s3_max_temp), ''),
@@ -155,14 +163,19 @@ def _year_indices(
     )
 
 
-async def _rows(session: AsyncSession, start: datetime, stop: datetime) -> list[Any]:
+async def _rows(
+    session: AsyncSession, start: datetime, stop: datetime, *, staff: bool = False
+) -> list[Any]:
     # The lower limit keeps a misdated reading (year 1, say) out of the date maths.
     result = await session.execute(
         _ROWS_SQL,
         {
             "station": public.MBIA_STATION,
+            "staff": staff,
             "import_mark": IMPORT_NOTE_PREFIX,
-            "start": max(start, datetime(FIRST_YEAR, 1, 1, tzinfo=UTC)),
+            "start": start
+            if staff
+            else max(start, datetime(FIRST_YEAR, 1, 1, tzinfo=UTC)),
             "stop": stop,
         },
     )
@@ -178,6 +191,32 @@ def _daily(records: list[Any]) -> list[DailyValue]:
             )
             for r in records
         ]
+    )
+
+
+async def season_summary(
+    session: AsyncSession, month: str, now: datetime
+) -> ClimateSeasonSummary:
+    _, last, stop = public.month_bounds(month, now)
+    start = season_start(last.date())
+    ended = stop <= now
+    start_at = datetime.combine(start, time.min, UTC)
+    # Even before the month ends, surface register failures rather than a blank result.
+    records = await _rows(session, start_at, stop if ended else start_at, staff=True)
+    values = compute_season(
+        _daily([row for row in records if not row["pending"]]),
+        start,
+        stop.date(),
+        ended=ended,
+    )
+    return ClimateSeasonSummary(
+        period_start=start,
+        period_end=stop.date() - ONE_DAY,
+        provisional=any(row["pending"] for row in records),
+        **{
+            key: ClimateSeasonMetric.model_validate(value, from_attributes=True)
+            for key, value in values.items()
+        },
     )
 
 

@@ -2,15 +2,18 @@ from collections.abc import AsyncGenerator, Awaitable, Callable
 from typing import Annotated
 
 import asyncpg
-from fastapi import Depends
+from fastapi import Depends, Header
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.browser import BrowserUser
 from src.auth.models import User
 from src.auth.policy import has_permission, require_permission
+from src.baseline.organisation_root import GAA_ORGANISATION_ID
+from src.baseline.product_author import AuthorDep
 from src.eregister.exceptions import RegisterDatabaseUnavailableError
 from src.exceptions import AuthorizationError, NotFoundError
+from src.organisations.dependencies import ORGANISATION_HEADER
 from src.organisations.push_agents_router import UploadAgent, UploadDevice
 
 from . import database
@@ -116,3 +119,17 @@ ObservationCorrecter = Annotated[
 ObservationRejecter = Annotated[
     User, Depends(key_holder("eregister.observations.reject"))
 ]
+
+
+async def require_climate_bulletin_author(
+    author: AuthorDep,
+    organisation: Annotated[str | None, Header(alias=ORGANISATION_HEADER)] = None,
+) -> User:
+    author.require_action("draft")
+    author.require_kind("climate-bulletin")
+    if organisation is not None and organisation.strip() != GAA_ORGANISATION_ID:
+        raise NotFoundError("Not found")
+    return author.user
+
+
+ClimateBulletinAuthor = Annotated[User, Depends(require_climate_bulletin_author)]

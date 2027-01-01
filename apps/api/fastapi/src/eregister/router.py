@@ -19,7 +19,7 @@ from src.dependencies import SessionDep
 from src.eregister.registry import StationNotFoundError
 from src.exceptions import AppException
 from src.models import ApiError, ValidationErrorResponse
-from src.openapi_responses import AUTHENTICATED, RateLimitedBody, ResponseMap
+from src.openapi_responses import AUTHENTICATED, NOT_FOUND, RateLimitedBody, ResponseMap
 from src.organisations import push_agents
 from src.organisations.push_agents_router import confirm_upload_device
 from src.rate_limit import account_address, limiter
@@ -53,6 +53,7 @@ from . import (
     stations,
 )
 from .dependencies import (
+    ClimateBulletinAuthor,
     MissingHoursReader,
     MissingHoursRecoverer,
     PublicRegisterSession,
@@ -63,6 +64,7 @@ from .dependencies import (
     StationDevice,
     require_register_access,
 )
+from .exceptions import RegisterDatabaseUnavailableError
 from .gmspro_router import router as gmspro_router
 from .old_hours_router import router as old_hours_router
 from .schemas import (
@@ -73,6 +75,7 @@ from .schemas import (
     AwcFailureRead,
     BufrOverrideRequest,
     ClimateIndicesResponse,
+    ClimateSeasonSummary,
     EregisterValidationError,
     MissingHour,
     MissingHours,
@@ -1644,6 +1647,43 @@ async def public_month_summary(
         "public, max-age=300, stale-while-revalidate=600"
     )
     return PublicMonthSummaryResponse(summary=summary)
+
+
+@router.get(
+    "/org/season-summary",
+    operation_id="eregisterSeasonSummary",
+    response_model=ClimateSeasonSummary,
+    status_code=200,
+    summary="Observed values for a Climate Bulletin",
+    description=(
+        "Staff authoring aid for station 78958 over the three UTC months ending "
+        "in the review month. Withheld values give their reason and coverage. "
+        "Requires Climate Bulletin author access and wxproducts.products.draft."
+    ),
+    responses={
+        **AUTHENTICATED,
+        **NOT_FOUND,
+        503: {"model": ApiError, "description": "Register unavailable"},
+    },
+)
+async def season_summary(
+    *,
+    _author: ClimateBulletinAuthor,
+    session: RegisterSession,
+    response: Response,
+    month: Annotated[
+        str, Query(pattern=r"^(19[0-9]{2}|20[0-9]{2}|2100)-(0[1-9]|1[0-2])$")
+    ],
+) -> ClimateSeasonSummary:
+    try:
+        async with asyncio.timeout(climate_cache.REQUEST_SECONDS):
+            result = await climate_public.season_summary(
+                session, month, datetime.now(UTC)
+            )
+    except TimeoutError as exc:
+        raise RegisterDatabaseUnavailableError() from exc
+    response.headers["Cache-Control"] = "no-store"
+    return result
 
 
 @router.get(

@@ -1238,7 +1238,10 @@ async def test_the_newest_version_of_the_hour_is_the_expected_one(
 
 async def _switch(client: httpx.AsyncClient, enabled: bool) -> None:
     response = await client.put(
-        "/api/v1/eregister/stations/78958/sending", json={"enabled": enabled}
+        "/api/v1/eregister/stations/78958/sending",
+        # Before every hour of these tests; sent only when switching on.
+        json={"enabled": enabled}
+        | ({"send_from": "2026-01-01T00:00:00Z"} if enabled else {}),
     )
     assert response.status_code == 200, response.text
 
@@ -1780,3 +1783,22 @@ async def test_the_worker_job_saves_the_message_and_then_remembers_what_it_saw(
     assert await jobs.check_network_seen({"redis": redis}) == 0
     # The arrival closed the message, so the mark counts: nothing is asked again.
     assert len(network.requests) == asked
+
+
+async def test_an_hour_before_the_first_one_to_send_is_not_expected_as_ours(
+    send_client: Client,
+    db_async: AsyncSession,
+    observer: User,
+    network: Network,
+    redis: Redis,
+) -> None:
+    client, _ = send_client
+    await _sent(client, db_async)
+    await send_tests.register_exec(
+        # The hour after the one sent (OBSERVED is 12:00 on that day).
+        "UPDATE observations.stations SET send_from = '2026-03-30T13:00:00Z'"
+    )
+
+    assert await _look(db_async, network, redis) == 0
+    assert network.requests == []
+    assert await _told(db_async, observer) == []

@@ -446,12 +446,12 @@ that holds the observations and sends them to WIS2. **How long.** Not measured.
 3. For station pressure, set the amounts with
    `PUT /api/v1/eregister/stations/<id>/settings`. Another station starts empty
    (`docs/api/eregister-reference.md`).
-4. Turn sending off straight after creating the station. A new station starts
-   with sending **on** (`sends_enabled` defaults to true, `contracts.md`, "Send
-   switch"). Call `PUT /api/v1/eregister/stations/<id>/sending` with
-   `{"enabled": false}`; it needs `eregister.stations.sending`. Off, accepting an
-   observation only records the hour and any hand send is refused with 409.
-   Turn it on again only when GMS says the station may publish. **[computer]**
+4. A new station starts with sending **off**: accepting an observation only
+   records the hour and any hand send is refused with 409. Turn it on only when
+   GMS says the station may publish, with
+   `PUT /api/v1/eregister/stations/<id>/sending` and
+   `{"enabled": true, "send_from": "<first hour, UTC>"}`; it needs
+   `eregister.stations.sending` (`contracts.md`, "Send switch"). **[computer]**
 
 **Good looks like.** `GET /api/v1/eregister/stations/<id>` returns the station
 with the right kind, hours and `active: true`, and a change-history entry exists.

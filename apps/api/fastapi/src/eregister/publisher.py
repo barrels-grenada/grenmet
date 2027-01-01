@@ -184,21 +184,24 @@ async def run_due_publications(
         return await _run(session, own, sink, limit, config)
 
 
-async def _switch_is_off(
+async def _record_only(
     register: AsyncSession | None, row: ERegisterSend
-) -> bool | None:
-    """True when the station is record only; None when that could not be read.
+) -> tuple[bool, stations.RecordOnly | None]:
+    """Whether it could be read, and why the row's hour is record only.
 
     Fails closed: no register session, or an error reading it, is "cannot tell", and
     the caller sends nothing. The read holds no register lock: it is committed state,
     and the transaction ends here so no lock is held during the transfer.
     """
     if register is None:
-        return None
+        return False, None
     try:
-        return not await stations.sends_enabled(register, row.station_id)
+        # The send log keeps naive UTC.
+        return True, await stations.record_only(
+            register, row.station_id, row.observed_at.replace(tzinfo=UTC)
+        )
     except SQLAlchemyError, OSError:
-        return None
+        return False, None
     finally:
         await register.rollback()
 
@@ -311,14 +314,14 @@ async def _run(
         row = await _next_due(session, now, busy)
         if row is None:
             break
-        off = await _switch_is_off(register, row)
+        readable, reason_only = await _record_only(register, row)
         state = None
-        if off is False:
+        if readable and reason_only is None:
             state = await _observation_state(register, row)
-        if off:
-            sends.retire_row(session, row, None)
+        if reason_only:
+            sends.retire_row(session, row, None, reason_only)
         elif state is None:
-            reason, warning = SWITCH_UNREAD if off is None else STATE_UNREAD
+            reason, warning = STATE_UNREAD if readable else SWITCH_UNREAD
             _defer(row, now, reason)
             failed += 1
             if not warned:

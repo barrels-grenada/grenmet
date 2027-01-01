@@ -477,6 +477,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   const [stationSettings, setStationSettings] =
     useState<StationSettings | null>(null);
   const [sending, setSendingState] = useState<SendingState>("loading");
+  const [sendFrom, setSendFrom] = useState<string | null>();
   const shownKey = JSON.stringify([formKey, stationSettings]);
   const [liveAviation, setLiveAviation] = useState<
     Record<"METAR" | "SPECI", ReportList>
@@ -530,6 +531,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
         if (!active) return;
         // A failed read is "unknown": the page must never say "on" for it.
         setSendingState(toSendingState(result.data?.sends_enabled));
+        setSendFrom(result.data?.send_from);
         if (result.data) setStationSettings(toSettings(result.data));
       })
       .catch(() => {
@@ -592,21 +594,26 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
         throwOnError: false,
       });
       setSendingState(toSendingState(result.data?.sends_enabled));
+      setSendFrom(result.data?.send_from);
     } catch {
       setSendingState("unknown");
     }
   }
 
-  async function setSending(enabled: boolean): Promise<SendingResult> {
+  async function setSending(
+    enabled: boolean,
+    firstHour?: string
+  ): Promise<SendingResult> {
     try {
       const result = await eregisterPutStationSending({
         client,
-        body: { enabled },
+        body: { enabled, send_from: firstHour },
         path: { station_id: STATION.number },
         throwOnError: false,
       });
       if (result.data) {
         setSendingState(toSendingState(result.data.sends_enabled));
+        setSendFrom(result.data.send_from);
         return "saved";
       }
       if (result.response?.status === 403) return "forbidden";
@@ -1820,6 +1827,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
       {can("eregister.stations.sending") ? (
         <SendingSwitchCard
           onSet={setSending}
+          sendFrom={sendFrom}
           sending={sending}
           station={STATION.number}
         />

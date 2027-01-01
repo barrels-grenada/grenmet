@@ -164,8 +164,8 @@ today, and also in eRegister, by the observer on duty. The first is 00 UTC on Fr
    `eregister.stations.sending` (`eregister-qc`) sets `PUT /stations/78958/sending`
    with `{"enabled": false}`, so approving records the hour without queuing WIS2 or
    email (no duplicate reports to WMO while the present routes still send). The same call
-   with `{"enabled": true}` turns sending on: nobody makes it before the plan for the change
-   says so. With it off, hand sends (`.../publish`, `.../email`) are refused too (409, audited as
+   with `{"enabled": true, "send_from": "<first hour, UTC>"}` turns sending on: nobody makes it
+   before the plan for the change says so. Earlier hours stay recorded only. With it off, hand sends (`.../publish`, `.../email`) are refused too (409, audited as
    `eregister_send_refused`): 78958 is record only until it is turned on. With it
    on, `.../accept` queues WIS2 (once per hour, by the publish gate) and email for
    every role, observers included.
@@ -248,8 +248,9 @@ While sending is off, `eregister-station-watch-alerts` gates another look of the
 (`src/eregister/station_watch.py`): was a report of 78958 from **any** sender seen on WMO's network
 45 minutes after each hour? It watches the present routes, says nothing about who sent a report, and
 does not count for the go decision. It is optional during the run and stays off until the owner
-creates it, in the same way as the flag of section 4.3. When sending goes on it falls silent, and
-`eregister-network-seen-alerts` (section 1.2) has to be on.
+creates it, in the same way as the flag of section 4.3. When sending goes on it watches only the
+hours before the station's first hour to send (`send_from`), and
+`eregister-network-seen-alerts` (section 1.2) has to be on for the hours from then.
 
 ## 5. Routes and jobs this plan uses (all on `dev`)
 

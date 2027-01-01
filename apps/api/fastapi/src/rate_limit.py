@@ -20,6 +20,7 @@ from typing import Any, cast
 
 import sentry_sdk
 from fastapi import Request
+from fastapi.routing import iter_route_contexts
 from limits import parse
 from limits.storage import MemoryStorage
 from sentry_sdk.integrations.logging import ignore_logger
@@ -390,6 +391,23 @@ DEFAULT_LIMIT_EXEMPT_TEMPLATES = frozenset(
         "/billing/webhooks/stripe",
         "/payments/public/webhooks/{provider}",
         "/content-distribution/internal/posts",
+        # Public warning and forecast reads. Refusing one on a storm day is worse
+        # than serving it: many people can share one address (a mobile carrier, an
+        # office, a web app on Cloudflare Workers). Cloudflare takes the floods.
+        "/api/cap/warnings",
+        "/api/cap/latest-active",
+        "/api/cap/alerts",
+        "/api/cap/past",
+        "/api/cap/alerts/{identifier}",
+        "/api/cap/alerts.geojson",
+        "/api/cap/active-map",
+        "/api/cap/rss.xml",
+        "/api/cap/{identifier}.xml",
+        "/api/cap/event-icons",
+        "/wxproducts/public/forecast",
+        "/wxproducts/public/products",
+        "/wxproducts/public/products/{product_id}",
+        "/wxproducts/public/issued-products",
     }
 )
 LOG_INTERVAL_SECONDS = 60.0
@@ -490,19 +508,22 @@ class DefaultRateLimitMiddleware:
 
         Built once per app (and again if routes are added), so a request only tries the
         few routes that share its first segment plus the routes that start with a path
-        parameter, not every route, and nothing is cached per request path."""
-        routes = list(app.routes)
+        parameter, not every route, and nothing is cached per request path.
+
+        ``app.routes`` holds one entry per included router, with no path or endpoint of
+        its own, so the routes inside are read through ``iter_route_contexts``."""
+        count = len(app.routes)
         index = self._index
-        if index is None or index[0] is not app or index[1] != len(routes):
+        if index is None or index[0] is not app or index[1] != count:
             by_segment: dict[str, list[tuple[int, Any]]] = {}
             wild: list[tuple[int, Any]] = []
-            for position, route in enumerate(routes):
-                segment = _first_segment(getattr(route, "path", ""))
+            for position, route in enumerate(iter_route_contexts(app.routes)):
+                segment = _first_segment(route.path or "")
                 if segment is None:
                     wild.append((position, route))
                 else:
                     by_segment.setdefault(segment, []).append((position, route))
-            index = (app, len(routes), by_segment, wild)
+            index = (app, count, by_segment, wild)
             self._index = index
         return index[2], index[3]
 
@@ -517,8 +538,8 @@ class DefaultRateLimitMiddleware:
         scope = {"type": "http", "method": method, "path": path, "root_path": ""}
         for _, route in candidates:
             match, _child = route.matches(scope)
-            if match == Match.FULL and hasattr(route, "endpoint"):
-                return route.endpoint, _template(getattr(route, "path", ""))
+            if match == Match.FULL and route.endpoint is not None:
+                return route.endpoint, _template(route.path or "")
         return None, ""
 
     def _log_would_limit(self, kind: str, template: str) -> None:
@@ -538,6 +559,8 @@ class DefaultRateLimitMiddleware:
             kind,
             template or "unmatched",
             suppressed,
+            # Sentry drops text values from a log line; these two are code names.
+            extra={"bucket_kind": kind, "route_template": template or "unmatched"},
         )
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:

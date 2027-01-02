@@ -42,12 +42,12 @@ export function StoryImage({
           src={image.src}
         />
       </div>
-      {image.caption || image.credit || image.license ? (
+      {image.caption || image.credit || image.license || image.source ? (
         <figcaption className="text-signal-muted mt-2 text-xs leading-relaxed">
           {image.caption}{" "}
           {image.source ? (
             <a className="underline underline-offset-2" href={image.source}>
-              {image.credit}
+              {image.credit || "Source"}
             </a>
           ) : (
             image.credit

@@ -17,6 +17,14 @@ describe("Media", () => {
     }
   });
 
+  it("asks for the name of a linked licence", () => {
+    const linked = { licenceUrl: "https://example.test/l" };
+    expect(check("licenceName", "", linked)).not.toBe(true);
+    expect(check("licenceName", "CC BY 4.0", linked)).toBe(true);
+    expect(check("licenceName", "")).toBe(true);
+    expect(check("licenceName", "x".repeat(61))).not.toBe(true);
+  });
+
   it("asks for the link of a named licence", () => {
     expect(check("licenceUrl", "", { licenceName: "CC BY 4.0" })).not.toBe(
       true

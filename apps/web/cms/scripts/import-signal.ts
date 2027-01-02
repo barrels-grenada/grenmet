@@ -45,6 +45,11 @@ for (const entry of await readdir(content, { recursive: true })) {
   });
 }
 
+// The pictures are written where this machine keeps media. Records that reach the
+// CMS's database without their files would stop Signal's build once published.
+if (!process.env.CMS_MEDIA_DIR)
+  throw new Error("Set CMS_MEDIA_DIR to the CMS's own media folder.");
+
 const payload = await getPayload({ config });
 const { docs } = await payload.find({
   collection: "users",

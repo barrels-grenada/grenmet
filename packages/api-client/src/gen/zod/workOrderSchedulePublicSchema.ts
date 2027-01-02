@@ -37,6 +37,14 @@ export const workOrderSchedulePublicSchema = z.strictObject({
    */
   first_due: z.iso.date(),
   /**
+   * Version
+   */
+  version: z.int(),
+  /**
+   * Ended
+   */
+  ended: z.boolean(),
+  /**
    * Id
    */
   id: z.string(),

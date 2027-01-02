@@ -161,6 +161,7 @@ function NewItemForm({
           </span>
           <input
             className={FIELD}
+            data-draft-start=""
             defaultValue={today}
             max={today}
             name="found_on"
@@ -188,6 +189,7 @@ function NewItemForm({
             Airport
             <select
               className={FIELD}
+              data-draft-start=""
               defaultValue={airports.length === 1 ? airports[0] : ""}
               name="airport"
               required

@@ -73,12 +73,17 @@ async def page[T: WorkOrderRow](
     model: type[T],
     pagination: PaginationParams,
     first: Sequence[ColumnElement[Any]] = (),
+    *,
+    newest_first: bool = True,
 ) -> tuple[Sequence[T], int]:
     count = await session.scalar(select(func.count()).select_from(query.subquery()))
+    last = (
+        (model.created_at.desc(), model.id.desc())
+        if newest_first
+        else (model.id.asc(),)
+    )
     rows = await session.scalars(
-        query.order_by(*first, model.created_at.desc(), model.id.desc())
-        .offset(pagination.skip)
-        .limit(pagination.limit)
+        query.order_by(*first, *last).offset(pagination.skip).limit(pagination.limit)
     )
     return rows.all(), count or 0
 
@@ -233,15 +238,26 @@ async def create_asset(
     return asset
 
 
+def check_version(row: WorkOrderAsset | WorkOrderSchedule, version: int | None) -> None:
+    if version is not None and row.version != version:
+        raise WorkOrderConflictError("Record changed. Reload before editing")
+
+
 async def update_asset(
     session: AsyncSession, org: str, asset_id: str, body: schemas.WorkOrderAssetUpdate
 ) -> WorkOrderAsset:
     asset = await by_id(session, WorkOrderAsset, org, asset_id, lock=True)
-    for key, value in body.model_dump(exclude_unset=True).items():
+    check_version(asset, body.version)
+    changed = False
+    for key, value in body.model_dump(exclude_unset=True, exclude={"version"}).items():
         if value is None and key != "note":
             raise AppValidationError("Only the note can be cleared")
-        setattr(asset, key, value)
-    await session.flush()
+        if getattr(asset, key) != value:
+            setattr(asset, key, value)
+            changed = True
+    if changed:
+        asset.version += 1
+        await session.flush()
     return asset
 
 
@@ -926,9 +942,8 @@ async def assignees(
     return [(user.id, shown_names.name_of(user)) for _, user in rows], count
 
 
-async def list_setup[T: (WorkOrderTemplate, WorkOrderSchedule)](
-    session: AsyncSession, org: str, model: type[T], pagination: PaginationParams
-) -> tuple[Sequence[T], int]:
-    return await page(
-        session, select(model).where(model.organisation_id == org), model, pagination
-    )
+async def list_templates(
+    session: AsyncSession, org: str, pagination: PaginationParams
+) -> tuple[Sequence[WorkOrderTemplate], int]:
+    query = select(WorkOrderTemplate).where(WorkOrderTemplate.organisation_id == org)
+    return await page(session, query, WorkOrderTemplate, pagination)

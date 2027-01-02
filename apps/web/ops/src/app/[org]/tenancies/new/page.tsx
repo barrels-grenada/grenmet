@@ -44,6 +44,8 @@ function DraftForm({
       action={action}
       className="max-w-xl"
       comesBack
+      draftKey={before?.id}
+      key={before?.id}
       once={randomUUID()}
     >
       <Choice

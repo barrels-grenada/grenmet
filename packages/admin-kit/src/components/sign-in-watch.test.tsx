@@ -674,6 +674,11 @@ describe("checking the sign-in on return", () => {
   beforeEach(() => api.mockImplementation(() => open(60 * MINUTE)));
   afterEach(() => vi.restoreAllMocks());
 
+  it("covers the viewport in the centred layout", async () => {
+    await show(true);
+    expect(veil()).toHaveClass("fixed", "inset-0", "m-0!", "max-w-none!");
+  });
+
   it("shows the manual popover while hidden and keeps focus and words on return", async () => {
     const showPopover = vi.fn();
     const hidePopover = vi.fn();

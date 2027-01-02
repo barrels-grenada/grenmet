@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -7,6 +8,8 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+const NO_REPLY = /no answer came back/iu;
+const UUID = /^[0-9a-f-]{36}$/u;
 const goTo = vi.hoisted(() => vi.fn());
 const leaveFor = vi.hoisted(() => vi.fn());
 const readAgain = vi.hoisted(() => vi.fn());
@@ -20,6 +23,7 @@ vi.mock("@/lib/next-page", async () => ({
 }));
 
 import { dropAllWords } from "@/lib/kept-words";
+import { SEND_AGAIN } from "@/lib/once";
 import { KeptForm } from "./kept-form";
 import { WriterProvider } from "./writer";
 
@@ -204,6 +208,52 @@ describe("KeptForm", () => {
     expect(await refusedThenRead("u-2")).toHaveValue("");
     expect(reload).toHaveBeenCalledTimes(2);
   });
+
+  it.each(["ok", "partial"])(
+    "returns the reason entered while the report saves with answer %s",
+    async (kind) => {
+      let resolve!: (response: Response) => void;
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(
+          () =>
+            new Promise<Response>((done) => {
+              resolve = done;
+            })
+        )
+      );
+      const reload = vi.fn();
+      vi.stubGlobal("location", { href: "http://localhost/", reload });
+      const open = () =>
+        render(
+          <WriterProvider id="report-writer">
+            <KeptForm action="/daily/save" comesBack keep="reason">
+              <input aria-label="Reason" name="reason" />
+              <textarea aria-label="Duty note" name="note" />
+              <button name="intent" type="submit" value="save">
+                Save
+              </button>
+            </KeptForm>
+          </WriterProvider>
+        );
+      open();
+      fireEvent.input(screen.getByLabelText("Reason"), {
+        target: { value: "The final count" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      fireEvent.input(screen.getByLabelText("Duty note"), {
+        target: { value: "A later note" },
+      });
+      resolve(Response.json({ kind, message: "Saved the report." }));
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Read the page again" })
+      );
+      expect(reload).toHaveBeenCalledOnce();
+      cleanup();
+      open();
+      expect(screen.getByLabelText("Reason")).toHaveValue("The final count");
+    }
+  );
 
   it("points to a new tab when the page changed, and keeps the text", async () => {
     window.history.replaceState(null, "", "/gaa/daily/olr_1/edit");
@@ -468,11 +518,12 @@ describe("a form that comes back", () => {
   const KEPT = "What you filled in was kept. It is not sent yet.";
   const ACTION = "/api/tickets/new";
 
-  function open(who: string, once: string, action = ACTION) {
+  function open(who: string, once: string, action = ACTION, keep?: string) {
     render(
       <WriterProvider id={who}>
-        <KeptForm action={action} comesBack once={once}>
+        <KeptForm action={action} comesBack keep={keep} once={once}>
           <input name="version" type="hidden" value={once} />
+          <input name="opened_at" type="hidden" value={once} />
           <label>
             Computers
             <input name="kind" type="radio" value="computers" />
@@ -511,22 +562,44 @@ describe("a form that comes back", () => {
     expect(open("ana", "2")).toHaveValue("No light");
     expect(screen.getByRole("status")).toHaveTextContent(KEPT);
     expect(screen.getByLabelText("Other")).toBeChecked();
-    // Ben is no choice any more.
     expect(screen.getByLabelText("Who")).toHaveValue("");
+    expect(screen.getByRole("term")).toHaveTextContent("Who");
+    expect(screen.getByText("Ben", { exact: true })).toBeVisible();
     expect(leaving()).toBe(true);
     expect(JSON.stringify({ ...sessionStorage, ...localStorage })).toBe("{}");
     const fetchMock = answer(201, { kind: "ok", message: "Done." });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     await waitFor(() => expect(goTo).toHaveBeenCalled());
-    // The page's own field is new; the form's id is the one of the first try.
+    // The page's version is new; the form's id and its time are the first try's.
     expect(sent(fetchMock)).toMatchObject({
       kind: "other",
+      opened_at: "1",
       request: "1",
       version: "2",
       what: "No light",
     });
     cleanup();
     expect(open("ana", "3")).toHaveValue("");
+  });
+
+  it("names an unavailable field and the text it held", () => {
+    const openNote = (offered: boolean) =>
+      render(
+        <WriterProvider id="ana">
+          <KeptForm action={ACTION} comesBack>
+            {offered ? <input aria-label="Radio call" name="call" /> : null}
+          </KeptForm>
+        </WriterProvider>
+      );
+    openNote(true);
+    fireEvent.input(screen.getByLabelText("Radio call"), {
+      target: { value: "Tower" },
+    });
+    cleanup();
+    openNote(false);
+    expect(screen.getByRole("term")).toHaveTextContent("Radio call");
+    expect(screen.getByRole("definition")).toHaveTextContent("Tower");
+    expect(screen.queryByLabelText("Radio call")).toBeNull();
   });
 
   it("never shows them to somebody else, nor to the first one after that", () => {
@@ -591,6 +664,267 @@ describe("a form that comes back", () => {
     expect(readAgain).toHaveBeenCalledOnce();
   });
 
+  it.each(["connection", "answer", "service"])(
+    "keeps the request when the %s is unavailable",
+    async (missing) => {
+      const sent = vi
+        .fn()
+        .mockImplementationOnce(() => {
+          if (missing === "connection")
+            return Promise.reject(new TypeError("Offline"));
+          const body =
+            missing === "answer"
+              ? "Checking"
+              : JSON.stringify({
+                  kind: "failed",
+                  message: "Example service answer.",
+                });
+          return Promise.resolve(new Response(body, { status: 502 }));
+        })
+        .mockResolvedValueOnce(Response.json({ kind: "ok" }, { status: 201 }));
+      vi.stubGlobal("fetch", sent);
+      fill(open("ana", "1"));
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent(SEND_AGAIN);
+      cleanup();
+      open("ana", "3");
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "It was sent, but no answer came back. Look for it before sending again."
+      );
+      expect(screen.getByRole("status")).not.toHaveTextContent(KEPT);
+      expect(
+        screen.getByText("Sending the same text again makes no second record.")
+      ).toBeVisible();
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+      await waitFor(() => expect(goTo).toHaveBeenCalledOnce());
+      const bodies = sent.mock.calls.map(([, init]) => JSON.parse(init.body));
+      expect(bodies[1]).toEqual({
+        ...bodies[0],
+        version: "3",
+        request: "1",
+      });
+    }
+  );
+
+  it.each([
+    ["ok", 201, ""],
+    ["partial", 207, ""],
+    ["failed", 422, "No light"],
+  ])(
+    "shows the returned draft until a late %s answer",
+    async (kind, status, value) => {
+      let resolve!: (response: Response) => void;
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(
+          () =>
+            new Promise<Response>((done) => {
+              resolve = done;
+            })
+        )
+      );
+      fill(open("ana", "1"));
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+      cleanup();
+      const what = open("ana", "3");
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "It is still being sent."
+      );
+      expect(screen.queryByText(NO_REPLY)).toBeNull();
+      resolve(Response.json({ kind, message: "Example answer." }, { status }));
+      expect(
+        await screen.findByText(
+          kind === "ok" ? "The first send was saved." : "Example answer."
+        )
+      ).toHaveAttribute("role", "status");
+      if (kind === "ok")
+        expect(new FormData(what.form ?? undefined).get("request")).toMatch(
+          UUID
+        );
+      expect(what).toHaveValue(value);
+      expect(goTo).not.toHaveBeenCalled();
+      cleanup();
+      expect(open("ana", "4")).toHaveValue(value);
+    }
+  );
+
+  it("leaves the whole form when the saved answer finds newer words", async () => {
+    let resolve!: (response: Response) => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((done) => {
+            resolve = done;
+          })
+      )
+    );
+    fill(open("ana", "1"));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    cleanup();
+    fireEvent.input(open("ana", "3"), { target: { value: "Later words" } });
+    resolve(Response.json({ kind: "ok" }, { status: 201 }));
+    await screen.findByText("The first send was saved.");
+    // Unchanged choices stay too.
+    expect(screen.getByLabelText("Other")).toBeChecked();
+    expect(screen.getByLabelText("Who")).toHaveValue("ben");
+    const what = screen.getByLabelText<HTMLTextAreaElement>("What");
+    expect(what).toHaveValue("Later words");
+    expect(screen.getByText("The first send was saved.")).toHaveAttribute(
+      "role",
+      "status"
+    );
+    const id = new FormData(what.form ?? undefined).get("request");
+    expect(id).toMatch(UUID);
+    cleanup();
+    const returned = open("ana", "4");
+    expect(returned).toHaveValue("Later words");
+    expect(new FormData(returned.form ?? undefined).get("request")).toBe(id);
+    // A new number, so the page's own time again.
+    expect(new FormData(returned.form ?? undefined).get("opened_at")).toBe("4");
+    expect(screen.getByLabelText("Other")).toBeChecked();
+  });
+
+  it("keeps a newer send under way when the first one is answered", async () => {
+    const finish: ((response: Response) => void)[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((done) => {
+            finish.push(done);
+          })
+      )
+    );
+    fill(open("ana", "1"));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    cleanup();
+    fireEvent.input(open("ana", "2"), { target: { value: "Later words" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    cleanup();
+    await act(async () =>
+      finish[0]?.(Response.json({ kind: "ok" }, { status: 201 }))
+    );
+    open("ana", "3");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "It is still being sent."
+    );
+  });
+
+  it("gives an emptied form the page's own opening time", () => {
+    fill(open("ana", "1"));
+    cleanup();
+    const what = open("ana", "2");
+    const opened = () => new FormData(what.form ?? undefined).get("opened_at");
+    expect(opened()).toBe("1");
+    fireEvent.click(screen.getByRole("button", { name: "Clear the form" }));
+    expect(opened()).toBe("2");
+  });
+
+  it("keeps the send notice through editing and a refused retry", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Offline")));
+    fill(open("ana", "1"));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByRole("alert");
+    cleanup();
+    fireEvent.input(open("ana", "3"), { target: { value: "New words" } });
+    cleanup();
+    expect(open("ana", "4")).toHaveValue("New words");
+    expect(screen.getByRole("status")).toHaveTextContent("no answer came back");
+    answer(422, { kind: "failed", message: "Choose a time." });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Choose a time."
+    );
+    expect(screen.getByRole("status")).toHaveTextContent(NO_REPLY);
+    cleanup();
+    expect(open("ana", "5")).toHaveValue("New words");
+    expect(screen.getByRole("status")).toHaveTextContent(NO_REPLY);
+  });
+
+  it.each([403, 413])(
+    "treats a plain %s response as a refusal",
+    async (status) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue(new Response("Request refused", { status }))
+      );
+      fill(open("ana", "1"));
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+      expect(await screen.findByRole("alert")).not.toHaveTextContent(
+        SEND_AGAIN
+      );
+      cleanup();
+      open("ana", "3");
+      expect(screen.getByRole("status")).toHaveTextContent(KEPT);
+    }
+  );
+
+  it("keeps the reason when a partial answer reaches the returned report", async () => {
+    let resolve!: (response: Response) => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((done) => {
+            resolve = done;
+          })
+      )
+    );
+    const report = () => open("ana", "1", "/daily/save", "what");
+    fill(report());
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    cleanup();
+    const reason = report();
+    resolve(
+      Response.json(
+        { kind: "partial", message: "Report saved. Send it when ready." },
+        { status: 207 }
+      )
+    );
+    expect(
+      await screen.findByText("Report saved. Send it when ready.")
+    ).toHaveAttribute("role", "status");
+    expect(reason).toHaveValue("No light");
+    expect(screen.getByLabelText("Other")).not.toBeChecked();
+    expect(leaving()).toBe(true);
+    cleanup();
+    expect(report()).toHaveValue("No light");
+  });
+
+  it("settles an earlier send that is still on its way when a retry is refused", async () => {
+    let resolve!: (response: Response) => void;
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<Response>((done) => {
+            resolve = done;
+          })
+      )
+      .mockResolvedValueOnce(
+        Response.json(
+          { kind: "failed", message: "Still being saved." },
+          { status: 422 }
+        )
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    fill(open("ana", "1"));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    cleanup();
+    const what = open("ana", "1");
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByRole("alert");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "It is still being sent."
+    );
+    resolve(Response.json({ kind: "ok" }, { status: 201 }));
+    expect(
+      await screen.findByText("The first send was saved.")
+    ).toHaveAttribute("role", "status");
+    expect(what).toHaveValue("");
+  });
+
   it("keeps the words of a refused form", async () => {
     fill(open("ana", "1"));
     answer(502, { kind: "unsure", message: UNSURE });
@@ -598,6 +932,48 @@ describe("a form that comes back", () => {
     await screen.findByRole("alert");
     cleanup();
     expect(open("ana", "2")).toHaveValue("No light");
+  });
+});
+
+describe("starting values", () => {
+  function open(time: string) {
+    render(
+      <WriterProvider id="fixture-account">
+        <KeptForm action="/api/example" comesBack>
+          <input
+            aria-label="Time"
+            data-draft-start=""
+            defaultValue={time}
+            name="time"
+            type="datetime-local"
+          />
+          <input aria-label="Note" name="note" />
+        </KeptForm>
+      </WriterProvider>
+    );
+  }
+
+  it("returns the time that was offered alongside the note", () => {
+    const first = "2027-01-01T09:00";
+    const later = "2027-01-01T10:00";
+    open(first);
+    fireEvent.input(screen.getByLabelText("Note"), {
+      target: { value: "A note" },
+    });
+    cleanup();
+    open(later);
+    expect(screen.getByLabelText("Time")).toHaveValue(first);
+    expect(screen.getByLabelText("Note")).toHaveValue("A note");
+    expect(screen.queryByRole("term")).toBeNull();
+  });
+
+  it("uses the current starting value when nothing is filled in", () => {
+    open("2027-01-01T09:00");
+    fireEvent.input(screen.getByLabelText("Note"));
+    cleanup();
+    open("2027-01-01T10:00");
+    expect(screen.getByLabelText("Time")).toHaveValue("2027-01-01T10:00");
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });
 
@@ -857,6 +1233,133 @@ describe("page drafts", () => {
     }
   );
 
+  function sendPrivateNote() {
+    let finish!: (response: Response) => void;
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise<Response>((resolve) => {
+            finish = resolve;
+          })
+      )
+      .mockResolvedValue(
+        Response.json(
+          { kind: "failed", message: "Review the note." },
+          { status: 422 }
+        )
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    open("one", false, "on");
+    fireEvent.click(screen.getByLabelText("Private"));
+    type("Note", "First private note");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    cleanup();
+    return { fetchMock, finish };
+  }
+
+  it.each([
+    ["ok", 201, false],
+    ["ok", 201, true],
+    ["partial", 207, false],
+    ["partial", 207, true],
+  ] as const)(
+    "keeps the privacy of newer text after %s (return after answer %s)",
+    async (kind, status, laterReturn) => {
+      const { finish, fetchMock } = sendPrivateNote();
+      open("one", false, "on");
+      type("Note", "More private text");
+      if (laterReturn) cleanup();
+      await act(async () =>
+        finish(Response.json({ kind, message: "Example answer." }, { status }))
+      );
+      if (laterReturn) open("one", false, "on");
+      expect(screen.getByLabelText("Note")).toHaveValue("More private text");
+      expect(screen.getByLabelText("Private")).toBeChecked();
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      await screen.findByText("Review the note.");
+      expect(JSON.parse(fetchMock.mock.calls[1]?.[1].body)).toMatchObject({
+        note: "More private text",
+        private: "true",
+      });
+    }
+  );
+
+  it.each(["Use the current text", "Keep my text"])(
+    "keeps the privacy of a note when choosing %s",
+    (choice) => {
+      open("one", false, "on");
+      fireEvent.click(screen.getByLabelText("Private"));
+      type("Note", "First private note");
+      fireEvent.click(screen.getByLabelText("Choice"));
+      cleanup();
+      open("one", true, "on");
+      fireEvent.click(screen.getByRole("button", { name: choice }));
+      expect(screen.getByLabelText("Private")).toBeChecked();
+      cleanup();
+      open("one", true, "on");
+      expect(screen.getByLabelText("Private")).toBeChecked();
+    }
+  );
+
+  it.each([false, true])(
+    "clears a late refused private note (return after answer %s)",
+    async (laterReturn) => {
+      const { finish } = sendPrivateNote();
+      if (!laterReturn) open("one", false, "on");
+      await act(async () =>
+        finish(
+          Response.json({ message: "Private note refused." }, { status: 403 })
+        )
+      );
+      if (laterReturn) open("one", false, "on");
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "The private note was not kept. Write it again."
+      );
+      expect(screen.getByLabelText("Note")).toHaveValue("");
+      // The choice stays for the note written again.
+      expect(screen.getByLabelText("Private")).toBeChecked();
+    }
+  );
+
+  it.each([403, 422])(
+    "keeps private typing after a late %s refusal",
+    async (status) => {
+      const { finish } = sendPrivateNote();
+      open("one", false, "on");
+      if (status === 403) type("Note", "More private text");
+      await act(async () =>
+        finish(Response.json({ message: "Review the note." }, { status }))
+      );
+      expect(
+        screen.getByText(
+          status === 403
+            ? "The private note was not kept. Write it again."
+            : "Review the note."
+        )
+      ).toHaveAttribute("role", "status");
+      cleanup();
+      open("one", false, "on");
+      expect(screen.getByLabelText("Note")).toHaveValue(
+        status === 403 ? "More private text" : "First private note"
+      );
+      expect(screen.getByLabelText("Private")).toBeChecked();
+    }
+  );
+
+  it("keeps the choice on the open form when a private note is refused", async () => {
+    open("one", false, "on");
+    fireEvent.click(screen.getByLabelText("Private"));
+    type("Note", "Example private note");
+    answer(403, { message: "Send this again." });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The private note was not kept. Write it again."
+    );
+    expect(screen.getByLabelText("Note")).toHaveValue("");
+    expect(screen.getByLabelText("Private")).toBeChecked();
+  });
+
   it("asks for a fresh private note after the form is cleared", async () => {
     open("one", false, "on");
     fireEvent.click(screen.getByLabelText("Private"));
@@ -934,4 +1437,42 @@ describe("page drafts", () => {
       else expect(request).toBe("request");
     }
   );
+});
+
+describe("a late save on a form that shows a record", () => {
+  it("does not put back the values the page was read with", async () => {
+    let finish!: (response: Response) => void;
+    const fetchMock = vi.fn(
+      () =>
+        new Promise<Response>((done) => {
+          finish = done;
+        })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const open = () =>
+      render(
+        <WriterProvider id="ana">
+          <KeptForm action="/api/record" comesBack>
+            <input aria-label="Name" defaultValue="Old" name="name" />
+            <button type="submit">Send</button>
+          </KeptForm>
+        </WriterProvider>
+      );
+    const name = () => screen.getByLabelText<HTMLInputElement>("Name");
+    open();
+    fireEvent.input(name(), { target: { value: "New" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    cleanup();
+    // Read before the save, so the page still offers the old value.
+    open();
+    await act(async () =>
+      finish(Response.json({ kind: "ok" }, { status: 201 }))
+    );
+    expect(name()).toHaveValue("New");
+    expect(
+      screen.getByRole("button", { name: "Read the page again" })
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
 });

@@ -41,3 +41,17 @@ it("shows CMS text as Markdown, never as markup or code", () => {
   );
   expect(container.innerHTML).not.toContain("javascript:");
 });
+
+it("leaves out a link that has a sign-in in it", () => {
+  const { container } = render(
+    <StoryBody
+      text={{
+        body: "",
+        markdown:
+          "[One](https://name:word@example.test/) [Two](//name@example.test/) https://name:word@example.test/",
+      }}
+    />
+  );
+  expect(container.textContent).toContain("One");
+  expect(container.querySelector("a")).toBeNull();
+});

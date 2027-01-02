@@ -4790,7 +4790,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Pause or resume preventive schedules"
+      "description": "Edit, pause, resume or end preventive schedules"
     },
     "workorders.team.manage": {
       "binding": "organisation",

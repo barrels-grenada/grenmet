@@ -14,6 +14,7 @@ import {
   identifyUser,
   resetIdentity,
   startAnalytics,
+  startCounting,
   stopAnalytics,
 } from "@barrelsgd/ui/lib/analytics-runtime";
 import { writeBrowserCookie } from "@barrelsgd/ui/lib/browser-cookie";
@@ -21,6 +22,7 @@ import { CONSENT_COOKIE, serializeConsent } from "@barrelsgd/ui/lib/consent";
 import {
   forgetDeclineInMemory,
   readConsent,
+  saveConsent,
 } from "@barrelsgd/ui/lib/consent-store";
 import {
   act,
@@ -340,9 +342,13 @@ function expectCollectorsStopped() {
   expect(document.getElementById("optional-google-analytics")).toBeNull();
   expect(localStorage.getItem("ph_test")).toBeNull();
   expect(document.cookie).not.toContain("identifier");
+  // Only the page is still counted: no named action.
   captureEvent("csv_download_clicked", {});
   capturePage("/sources", "sources");
-  expect(posthog.capture).toHaveBeenCalledTimes(2);
+  expect(posthog.capture.mock.calls.slice(2).map(([name]) => name)).toEqual([
+    "page_viewed",
+    "$pageview",
+  ]);
 }
 
 /** A Decline made in another tab of this site: the local key changes. */
@@ -535,8 +541,22 @@ it("resets the identity at sign-out and when consent is withdrawn", async () => 
   resetIdentity();
   expect(posthog.reset).not.toHaveBeenCalled();
   identifyUser(USER);
+  // Leaving the public pages keeps an accepting person's id and opts out no tab.
+  posthog.opt_out_capturing.mockClear();
+  localStorage.setItem("ph_test", "identifier");
+  stopAnalytics();
+  expect(posthog.reset).not.toHaveBeenCalled();
+  expect(posthog.opt_out_capturing).not.toHaveBeenCalled();
+  expect(localStorage.getItem("ph_test")).toBe("identifier");
+  await startAnalytics(config);
+  identifyUser(USER);
+  localStorage.setItem(
+    CONSENT_KEY,
+    JSON.stringify({ value: "declined", expires: Date.now() + CONSENT_MS })
+  );
   stopAnalytics();
   expect(posthog.reset).toHaveBeenCalled();
+  expect(localStorage.getItem("ph_test")).toBeNull();
   expect(
     filterAnalyticsEvent({
       uuid: "k",
@@ -571,4 +591,136 @@ it("resets a persisted identity of another person before identifying the new one
     posthog.identify.mock.invocationCallOrder[0] ?? 0
   );
   expect(posthog.identify).toHaveBeenCalledWith(USER);
+});
+
+const anonymous = (event: string, properties: Record<string, unknown>) => ({
+  uuid: "c",
+  event,
+  properties: {
+    token: "public",
+    distinct_id: "$posthog_cookieless",
+    $cookieless_mode: true,
+    $raw_user_agent: "Browser/1.0",
+    $timezone: "America/Grenada",
+    $current_url: "https://events.barrels.gd/events/secret?token=abc",
+    $referrer: "https://example.test/x",
+    ...properties,
+  },
+});
+
+it("counts a person who declined with no id, no path and no referrer", async () => {
+  await startCounting(config);
+  capturePage("/results", "results");
+  const out = filterAnalyticsEvent(
+    anonymous("$pageview", { reviewed: { section: "results" } })
+  );
+  expect(out?.properties).toMatchObject({
+    $cookieless_mode: true,
+    $current_url: "http://localhost:3007/results",
+    $raw_user_agent: "Browser/1.0",
+    distinct_id: "$posthog_cookieless",
+    $process_person_profile: false,
+  });
+  expect(JSON.stringify(out)).not.toContain("secret");
+  expect(out?.properties).not.toHaveProperty("$referrer");
+  for (const name of ["csv_download_clicked", "$identify", "$opt_in"])
+    expect(filterAnalyticsEvent(anonymous(name, { reviewed: {} }))).toBeNull();
+  expect(document.getElementById("optional-google-analytics")).toBeNull();
+});
+
+it("does not count the same page again when the person then accepts", async () => {
+  await startCounting(config);
+  capturePage("/results", "results");
+  accept();
+  await startAnalytics(config);
+  capturePage("/results", "results");
+  const sent = (name: string) =>
+    posthog.capture.mock.calls.filter(([event]) => event === name);
+  expect(sent("$pageview")).toHaveLength(1);
+  // PostHog has the page already; Google, which had not, gets it now.
+  expect(sent("page_viewed")).toHaveLength(1);
+  expect(
+    JSON.stringify(window.dataLayer?.map((c) => Array.from(c as never)))
+  ).toContain('"page_view"');
+  expect(posthog.opt_in_capturing).toHaveBeenCalled();
+});
+
+it.each([
+  ["GD", "accepted"],
+  ["FR", "declined"],
+])(
+  "asks Cloudflare for the country of a static site (%s)",
+  async (loc, choice) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response(`h=x\nloc=${loc}\n`)))
+    );
+    render(
+      <PostHogProvider app="signal" detectRegion>
+        Story
+      </PostHogProvider>
+    );
+    await waitFor(() => expect(posthog.capture).toHaveBeenCalled());
+    await waitFor(() => expect(readConsent()).toBe(choice));
+    const [used, unused] =
+      choice === "accepted"
+        ? [posthog.opt_in_capturing, posthog.opt_out_capturing]
+        : [posthog.opt_out_capturing, posthog.opt_in_capturing];
+    expect(used).toHaveBeenCalled();
+    expect(unused).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  }
+);
+
+it("only counts a signed-in account of unknown age, even after an Accept", async () => {
+  state.pathname = "/";
+  accept();
+  render(
+    <PostHogProvider app="events" countOnly regionDefault="accepted">
+      Events
+    </PostHogProvider>
+  );
+  await waitFor(() => expect(posthog.capture).toHaveBeenCalled());
+  expect(posthog.opt_out_capturing).toHaveBeenCalled();
+  expect(posthog.opt_in_capturing).not.toHaveBeenCalled();
+  expect(posthog.identify).not.toHaveBeenCalled();
+  expect(document.getElementById("optional-google-analytics")).toBeNull();
+  // Named actions stay unsent.
+  captureEvent("external_destination_clicked", { destination: "other" });
+  expect(posthog.capture.mock.calls.map(([event]) => event)).not.toContain(
+    "external_destination_clicked"
+  );
+});
+
+it("stays declined when the country cannot be looked up", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => Promise.reject(new Error("offline")))
+  );
+  render(
+    <PostHogProvider app="signal" detectRegion>
+      Story
+    </PostHogProvider>
+  );
+  await waitFor(() => expect(posthog.capture).toHaveBeenCalled());
+  expect(readConsent()).toBe("declined");
+  expect(posthog.opt_in_capturing).not.toHaveBeenCalled();
+  vi.unstubAllGlobals();
+});
+
+it("clears a stored identifier on a Decline made on a member page", () => {
+  state.pathname = "/me";
+  localStorage.setItem("ph_test", "identifier");
+  render(
+    <PostHogProvider app="events" regionDefault="accepted">
+      Member
+    </PostHogProvider>
+  );
+  // No choice yet: what an accepted public page stored stays.
+  expect(localStorage.getItem("ph_test")).toBe("identifier");
+  act(() => {
+    saveConsent("declined");
+  });
+  expect(localStorage.getItem("ph_test")).toBeNull();
+  expect(posthog.capture).not.toHaveBeenCalled();
 });

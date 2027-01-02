@@ -85,6 +85,6 @@ DOMAIN = Domain(
         _key("templates.create", "Create maintenance templates"),
         _key("schedules.read", "Read preventive schedules"),
         _key("schedules.create", "Create preventive schedules"),
-        _key("schedules.update", "Pause or resume preventive schedules"),
+        _key("schedules.update", "Edit, pause, resume or end preventive schedules"),
     ),
 )

@@ -28,15 +28,18 @@ function Tick({
   checked = false,
   children,
   name,
+  noDraft = false,
 }: {
   checked?: boolean;
   children: React.ReactNode;
   name: string;
+  noDraft?: boolean;
 }) {
   return (
     <label className="flex min-h-12 items-center gap-3">
       <input
         className="size-5 shrink-0"
+        data-no-draft={noDraft ? "" : undefined}
         defaultChecked={checked}
         name={name}
         type="checkbox"
@@ -100,7 +103,7 @@ function SettingsForm({
           </Tick>
         ))}
       </fieldset>
-      <Tick name="staffed">
+      <Tick name="staffed" noDraft>
         Somebody reads the requests of these forms every working day. Needed to
         open a form.
       </Tick>

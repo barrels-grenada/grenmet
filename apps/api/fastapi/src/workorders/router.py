@@ -823,6 +823,45 @@ async def list_assets(
     )
 
 
+async def _create_setup[T: (WorkOrderAsset, WorkOrderSchedule, WorkOrderTemplate)](
+    session: SessionDep,
+    response: Response,
+    org: OrgContext,
+    key: str | None,
+    body: schemas.WorkOrderInput,
+    model: type[T],
+    work: Callable[[], Awaitable[T]],
+) -> T:
+    """Keep just the created id. A replay must not reveal someone else's edits."""
+    if key is None:
+        row = await work()
+    else:
+
+        async def handler() -> idempotency.HandlerResult:
+            return status.HTTP_201_CREATED, {"id": (await work()).id}
+
+        kind = model.__tablename__
+        result = await idempotency.run_idempotent(
+            session,
+            scope=f"workorders:{org.user.id}:new-{kind}",
+            organisation_id=org.organisation_id,
+            key=key,
+            request_body=body.model_dump(mode="json"),
+            handler=handler,
+        )
+        row = await service.by_id(
+            session, model, org.organisation_id, result.body["id"]
+        )
+        if result.replayed:
+            if isinstance(row, (WorkOrderAsset, WorkOrderSchedule)) and row.version > 1:
+                keys = await grants.effective_keys(session, membership=org.membership)
+                if f"workorders.{kind}s.read" not in keys:
+                    raise AuthorizationError()
+            response.headers["Idempotency-Replayed"] = "true"
+    await session.commit()
+    return row
+
+
 @router.post(
     "/org/assets",
     response_model=schemas.WorkOrderAssetPublic,
@@ -833,11 +872,22 @@ async def list_assets(
     responses=WRITE_ERRORS,
 )
 async def create_asset(
-    *, session: SessionDep, org: deps.AssetCreator, body: schemas.WorkOrderAssetCreate
+    *,
+    session: SessionDep,
+    org: deps.AssetCreator,
+    body: schemas.WorkOrderAssetCreate,
+    response: Response,
+    key: idempotency.OptionalIdempotencyKey,
 ) -> Any:
-    row = await service.create_asset(session, org.organisation_id, body)
-    await session.commit()
-    return row
+    return await _create_setup(
+        session,
+        response,
+        org,
+        key,
+        body,
+        WorkOrderAsset,
+        lambda: service.create_asset(session, org.organisation_id, body),
+    )
 
 
 @router.get(
@@ -852,9 +902,7 @@ async def create_asset(
 async def list_templates(
     *, session: SessionDep, org: deps.TemplateReader, pagination: PaginationDep
 ) -> Any:
-    rows, count = await service.list_setup(
-        session, org.organisation_id, WorkOrderTemplate, pagination
-    )
+    rows, count = await service.list_templates(session, org.organisation_id, pagination)
     return PaginatedResponse(
         data=[
             schemas.WorkOrderTemplatePublic.model_validate(r, from_attributes=True)
@@ -880,10 +928,18 @@ async def create_template(
     session: SessionDep,
     org: deps.TemplateCreator,
     body: schemas.WorkOrderTemplateCreate,
+    response: Response,
+    key: idempotency.OptionalIdempotencyKey,
 ) -> Any:
-    row = await service.create_template(session, org.organisation_id, body)
-    await session.commit()
-    return row
+    return await _create_setup(
+        session,
+        response,
+        org,
+        key,
+        body,
+        WorkOrderTemplate,
+        lambda: service.create_template(session, org.organisation_id, body),
+    )
 
 
 @router.get(
@@ -891,15 +947,22 @@ async def create_template(
     response_model=PaginatedResponse[schemas.WorkOrderSchedulePublic],
     status_code=status.HTTP_200_OK,
     summary="List maintenance schedules",
-    description="Includes paused schedules and their next due dates.",
+    description="Earliest next due date first, then id. Filter by asset or active (false for paused). Omit active to include ended schedules.",
     operation_id="workordersListSchedules",
     responses=READ_ERRORS,
 )
 async def list_schedules(
-    *, session: SessionDep, org: deps.ScheduleReader, pagination: PaginationDep
+    *,
+    session: SessionDep,
+    org: deps.ScheduleReader,
+    pagination: PaginationDep,
+    asset_id: Annotated[
+        schemas.SearchText | None, Query(min_length=1, max_length=100)
+    ] = None,
+    active: bool | None = None,
 ) -> Any:
-    rows, count = await service.list_setup(
-        session, org.organisation_id, WorkOrderSchedule, pagination
+    rows, count = await schedules.list_schedules(
+        session, org.organisation_id, pagination, asset_id, active
     )
     return PaginatedResponse(
         data=[
@@ -926,10 +989,18 @@ async def create_schedule(
     session: SessionDep,
     org: deps.ScheduleCreator,
     body: schemas.WorkOrderScheduleCreate,
+    response: Response,
+    key: idempotency.OptionalIdempotencyKey,
 ) -> Any:
-    row = await schedules.create(session, org.organisation_id, body)
-    await session.commit()
-    return row
+    return await _create_setup(
+        session,
+        response,
+        org,
+        key,
+        body,
+        WorkOrderSchedule,
+        lambda: schedules.create(session, org.organisation_id, body),
+    )
 
 
 @router.get(
@@ -983,12 +1054,33 @@ async def update_asset(
     return asset
 
 
+@router.get(
+    "/org/schedules/{schedule_id}",
+    response_model=schemas.WorkOrderSchedulePublic,
+    status_code=status.HTTP_200_OK,
+    summary="Read a preventive schedule",
+    description="Read one schedule and its current version, including after it ends.",
+    operation_id="workordersGetSchedule",
+    responses=READ_ERRORS,
+)
+async def get_schedule(
+    *, session: SessionDep, org: deps.ScheduleReader, schedule_id: str
+) -> Any:
+    return await service.by_id(
+        session, WorkOrderSchedule, org.organisation_id, schedule_id
+    )
+
+
 @router.patch(
     "/org/schedules/{schedule_id}",
     response_model=schemas.WorkOrderSchedulePublic,
     status_code=status.HTTP_200_OK,
-    summary="Pause or resume a schedule",
-    description="Keep the original calendar anchor and next due date.",
+    summary="Edit, pause, resume or end a schedule",
+    description=(
+        "Send version to reject stale edits. Changing first_due, every or unit selects "
+        "the first occurrence from today in Grenada after all issued dates. "
+        "Pause and resume keep the due date. Set ended to true to stop permanently."
+    ),
     operation_id="workordersUpdateSchedule",
     responses=WRITE_ERRORS,
 )
@@ -999,8 +1091,7 @@ async def update_schedule(
     schedule_id: str,
     body: schemas.WorkOrderScheduleUpdate,
 ) -> Any:
-    schedule = await schedules.set_active(
-        session, org.organisation_id, schedule_id, body.active
-    )
+    await _may_name(session, org, body.template_id, body.asset_id)
+    schedule = await schedules.update(session, org.organisation_id, schedule_id, body)
     await session.commit()
     return schedule

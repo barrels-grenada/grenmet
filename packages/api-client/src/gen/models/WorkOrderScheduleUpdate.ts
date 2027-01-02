@@ -3,6 +3,16 @@
  * Do not edit manually.
  */
 
+import type { WorkOrderPeriod } from "./WorkOrderPeriod.js";
+
 export type WorkOrderScheduleUpdate = {
-  active: boolean;
+  version?: number | null;
+  active?: boolean | null;
+  ended?: true | null;
+  template_id?: string | null;
+  asset_id?: string | null;
+  place?: string | null;
+  every?: number | null;
+  unit?: WorkOrderPeriod | null;
+  first_due?: string | null;
 };

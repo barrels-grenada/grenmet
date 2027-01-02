@@ -1,17 +1,13 @@
-"""Rehearse the migration down and up inside one transaction that is rolled back."""
-
-import os
+"""Rehearse the migration down and up on a private clone for concurrent index creation."""
 
 from alembic.config import Config
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from alembic.script import ScriptDirectory
 from sqlalchemy import Connection, text
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.engine import Engine
 
-from src.config import settings
-from src.database import engine
-from tests.database_target import require_owned_database
+from tests.organisations.test_migration import rehearsal_engine as rehearsal_engine
 
 #: The migrations of this schema, oldest first.
 REVISIONS = (
@@ -19,6 +15,8 @@ REVISIONS = (
     "wocheckchanged20270115",
     "wosourcechange20270115",
     "woannounced20270115",
+    "woschedule20270123",
+    "woschedulestate20270123",
 )
 
 SHAPE = text(
@@ -36,23 +34,17 @@ def _shape(connection: Connection) -> list[tuple[str, ...]]:
     return [tuple(row) for row in connection.execute(SHAPE)]
 
 
-async def test_down_removes_the_schema_and_up_restores_it(
-    db_async: AsyncSession,
-) -> None:
-    await db_async.rollback()
-    require_owned_database(settings.POSTGRES_DB, os.environ)
+def test_down_removes_the_schema_and_up_restores_it(rehearsal_engine: Engine) -> None:
     scripts = ScriptDirectory.from_config(Config("alembic.ini"))
     steps = [scripts.get_revision(revision).module for revision in REVISIONS]
-    with engine.connect() as connection:
-        try:
+    with rehearsal_engine.connect() as connection:
+        context = MigrationContext.configure(connection)
+        with context.begin_transaction(), Operations.context(context):
             before = _shape(connection)
             assert {row[0] for row in before} >= {"asset", "work_order", "schedule"}
-            with Operations.context(MigrationContext.configure(connection)):
-                for step in reversed(steps):
-                    step.downgrade()
-                assert _shape(connection) == []
-                for step in steps:
-                    step.upgrade()
+            for step in reversed(steps):
+                step.downgrade()
+            assert _shape(connection) == []
+            for step in steps:
+                step.upgrade()
             assert _shape(connection) == before
-        finally:
-            connection.rollback()

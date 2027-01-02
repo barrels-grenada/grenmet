@@ -1,10 +1,10 @@
-"""All status writes. The caller holds the work order row lock."""
+"""All status writes. The caller holds the order or schedule row lock."""
 
 import uuid
 from datetime import datetime
 
 from .exceptions import WorkOrderConflictError
-from .models import WorkOrder, WorkOrderStatus
+from .models import WorkOrder, WorkOrderSchedule, WorkOrderStatus
 
 TRANSITIONS: dict[str, frozenset[str]] = {
     "open": frozenset({"assigned", "cancelled"}),
@@ -50,3 +50,24 @@ def move_order(
         order.team = None
         order.started_at = None
     order.status = target.value
+
+
+# A PATCH may retain the current setting. Ending is permanent, even for edits
+# which do not explicitly ask for a change of state.
+SCHEDULE_TRANSITIONS = {
+    "active": frozenset({"active", "paused", "ended"}),
+    "paused": frozenset({"active", "paused", "ended"}),
+    "ended": frozenset(),
+}
+
+
+def move_schedule(
+    schedule: WorkOrderSchedule, *, active: bool | None, ended: bool
+) -> None:
+    current = "ended" if schedule.ended else "active" if schedule.active else "paused"
+    enabled = schedule.active if active is None else active
+    target = "ended" if ended else "active" if enabled else "paused"
+    if target not in SCHEDULE_TRANSITIONS[current]:
+        raise WorkOrderConflictError("The schedule has ended")
+    schedule.active = target == "active"
+    schedule.ended = target == "ended"

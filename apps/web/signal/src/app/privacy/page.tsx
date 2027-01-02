@@ -30,8 +30,9 @@ export default function PrivacyPage() {
           Privacy Control. Without your acceptance this uses no cookie and no
           identifier: PostHog receives your IP address and browser type, turns
           them into a code that changes every day so that one person is not
-          counted twice in a day, and then discards both. With it we keep only
-          the section opened and the site version. The only thing kept in your
+          counted twice in a day, and then discards both. With it we keep the
+          section opened, the site version, the time, your time zone and which
+          page views belonged to the same visit. The only thing kept in your
           browser is your choice.
         </p>
         <p>

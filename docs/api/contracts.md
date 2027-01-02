@@ -1716,7 +1716,13 @@ check is proposed in a GitHub issue.
   waits hours for its next try is only pending. `dead_last_window` counts losses in
   `OUTBOX_DEAD_WINDOW_HOURS` and `dead_last_hour` in the last hour. Both count exhausted
   or late mail, notification emails skipped after a failed try and each dead aviation
-  notice event once. `lost_warnings` counts the warning subset of the window.
+  notice event once. Aviation skips count at settlement even before a first try for
+  manual handoff, expiry, cancellation or replacement. A sent cancellation for that
+  warning or a sent amendment in its replacement chain clears the corresponding
+  cancellation or replacement loss for that recipient and organisation. Sent means
+  provider acceptance. Loss of eligibility never counts for aviation notices.
+  Older ambiguous skips retain the failed-try rule. `lost_warnings` counts dead
+  CAP emails, dead aviation notice events and lost aviation emails in the window.
 - `healthy` is true only when every enabled feed is `fresh`, no alerting job is `stale`,
   `stale_pending` is at or under `OUTBOX_ALERT_THRESHOLD`, no warning email was lost, and
   fewer than 5 emails were lost in an hour and fewer than 10 in the window. `telemetry_available:

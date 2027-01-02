@@ -1,7 +1,7 @@
 """Count lost emails and dead aviation warning events. Read only.
 
-A dead warning event counts once, before any deliveries exist. A notification
-skipped after a failed try counts at the time it was skipped.
+A dead warning event counts once, before any deliveries exist. Lost skips count
+at skip time. A sent follow-up can cover a cancelled or replaced warning.
 
 An email is lost when its last try failed, or when its useful time ran out first. One the
 provider refused for good (a wrong address) is not a fault of ours and is not counted
@@ -21,6 +21,7 @@ from datetime import datetime
 
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from src import integration_events
 from src.outbox import Outbox, OutboxStatus
@@ -60,7 +61,49 @@ def _dead_since(since: datetime) -> sa.ColumnElement[bool]:
     )
 
 
-def _lost_delivery(since: datetime) -> sa.ColumnElement[bool]:
+def _lost_skip(notice: type[Notification]) -> sa.ColumnElement[bool]:
+    reason = NotificationDelivery.last_error
+    warning = aviationmet_handlers
+    # Build one set of covered recipients per query, not a history scan per skip.
+    recipient = (Notification.organisation_id, Notification.recipient_user_id)
+    key = sa.tuple_(notice.organisation_id, notice.recipient_user_id, notice.entity_id)
+    sent = (
+        sa.select(*recipient, Notification.entity_id)
+        .join(NotificationDelivery)
+        .where(
+            Notification.event_key == warning.EVENT_KEY,
+            NotificationDelivery.channel == "email",
+            NotificationDelivery.sent_at.is_not(None),
+        )
+        .correlate(None)
+    )
+    cancelled = sent.where(Notification.entity_type == warning.CANCELLATION)
+    replaced: sa.ColumnElement[bool] = sa.false()
+    if warning.replacements is not None:
+        chain = warning.replacements().subquery()
+        amendments = (
+            sent.where(Notification.entity_type == warning.WARNING)
+            .join(chain, chain.c.id == Notification.entity_id)
+            .with_only_columns(*recipient, chain.c.supersedes_id)
+        )
+        replaced = key.in_(amendments)
+    # The drain counts the skip itself. Only a failed attempt can precede it.
+    failed_first = NotificationDelivery.attempts > 1
+    return sa.case(
+        (notice.event_key != warning.EVENT_KEY, failed_first),
+        (reason.in_([warning.INELIGIBLE, dispatch.INACTIVE]), False),
+        (reason == warning.CANCELLED, ~key.in_(cancelled)),
+        (reason == warning.REPLACED, ~replaced),
+        else_=sa.or_(
+            failed_first, reason.in_([warning.EXPIRED, "Manual warning handoff"])
+        ),
+    )
+
+
+def _lost_deliveries(
+    since: datetime, *, warnings_only: bool = False
+) -> sa.Select[tuple[int]]:
+    notice = aliased(Notification)
     late = NotificationDelivery.last_error == dispatch.TOO_LATE_ERROR
     gave_up = sa.and_(
         transitions.gave_up(NotificationDelivery),
@@ -75,15 +118,23 @@ def _lost_delivery(since: datetime) -> sa.ColumnElement[bool]:
             ),
         ),
     )
-    # The drain counts the skip itself. Only a failed attempt can precede it.
-    return sa.or_(
+    lost = sa.or_(
         gave_up,
         sa.and_(
             transitions.skipped(NotificationDelivery),
-            NotificationDelivery.attempts > 1,
+            _lost_skip(notice),
             NotificationDelivery.updated_at >= since,
         ),
     )
+    query = (
+        sa.select(sa.func.count())
+        .select_from(NotificationDelivery)
+        .join(notice)
+        .where(lost)
+    )
+    if warnings_only:
+        query = query.where(notice.event_key == aviationmet_handlers.EVENT_KEY)
+    return query
 
 
 async def count(session: AsyncSession, *, since: datetime) -> int:
@@ -100,11 +151,7 @@ async def count(session: AsyncSession, *, since: datetime) -> int:
             sa.func.coalesce(Outbox.updated_at, OutboundEmail.created_at) >= since,
         )
     )
-    notifications = (
-        sa.select(sa.func.count())
-        .select_from(NotificationDelivery)
-        .where(_lost_delivery(since))
-    )
+    notifications = _lost_deliveries(since)
     total = await session.scalar(
         sa.select(
             dead.scalar_subquery()
@@ -130,18 +177,7 @@ async def count_warnings(session: AsyncSession, *, since: datetime) -> int:
             ),
         )
     )
-    aviation = (
-        sa.select(sa.func.count())
-        .select_from(NotificationDelivery)
-        .where(
-            _lost_delivery(since),
-            NotificationDelivery.notification_id.in_(
-                sa.select(Notification.id).where(
-                    Notification.event_key == aviationmet_handlers.EVENT_KEY
-                )
-            ),
-        )
-    )
+    aviation = _lost_deliveries(since, warnings_only=True)
     total = await session.scalar(
         sa.select(dead.scalar_subquery() + aviation.scalar_subquery())
     )

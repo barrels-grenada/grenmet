@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.notifications import aviationmet_handlers
@@ -28,8 +28,18 @@ async def _warning_details(
         return None
     now = utc_now()
     cutoff = now - aviationmet_handlers.CANCELLATION_USEFUL_FOR
-    ended = warning.valid_to <= now
-    if step == "cancelled":
+    ended = warning.valid_to <= now or warning.status == WarningStatus.EXPIRED.value
+    # At send time even a stale issue needs its original audience check.
+    checking = step == "delivery"
+    if checking:
+        if warning.status not in (
+            WarningStatus.ISSUED.value,
+            WarningStatus.CANCELLED.value,
+            WarningStatus.SUPERSEDED.value,
+            WarningStatus.EXPIRED.value,
+        ):
+            return None
+    elif step == "cancelled":
         if (
             warning.status != WarningStatus.CANCELLED.value
             or warning.cancelled_at is None
@@ -84,12 +94,30 @@ async def _warning_details(
         kind=warning.kind,
         valid_from=warning.valid_from,
         valid_to=warning.valid_to,
-        cancelled_at=warning.cancelled_at,
+        cancelled_at=None if checking else warning.cancelled_at,
+        superseded=warning.status == WarningStatus.SUPERSEDED.value,
+        cancelled=warning.status == WarningStatus.CANCELLED.value,
         previous=previous,
         ended=ended,
         link_path=WARNING_PATH,
     )
 
 
+def _replacements() -> Select[tuple[str | None, str]]:
+    """Follow issued amendments only, including ones that skipped an intermediate notice."""
+    warning = AviationWarning
+    chain = (
+        select(warning.supersedes_id, warning.id)
+        .where(warning.supersedes_id.is_not(None), warning.issued_at.is_not(None))
+        .cte(recursive=True)
+    )
+    chain = chain.union(
+        select(chain.c.supersedes_id, warning.id).where(
+            warning.supersedes_id == chain.c.id, warning.issued_at.is_not(None)
+        )
+    )
+    return select(chain.c.supersedes_id, chain.c.id)
+
+
 def register() -> None:
-    aviationmet_handlers.set_warning_source(_warning_details)
+    aviationmet_handlers.set_warning_source(_warning_details, _replacements)

@@ -58,8 +58,8 @@ def register() -> None:
         events.EventDef(
             key=EVENT_KEY,
             label="Aerodrome and wind-shear warnings",
-            description="An aerodrome or wind-shear warning was issued, amended or cancelled.",
-            audience="Your organisation's notification administrators choose which roles receive this.",
+            description="An aerodrome or wind-shear warning was issued, changed, cancelled or ended.",
+            audience="People with the chosen roles get new warnings. Active members who got a warning still hear when it changes or ends, even without the role.",
             title="{{ title }}",
             body="{{ summary }}",
             variables=("title", "summary"),
@@ -71,13 +71,40 @@ def register() -> None:
     )
 
 
-async def _recipients(session: AsyncSession, organisation_id: str) -> set[uuid.UUID]:
+async def _recipients(
+    session: AsyncSession,
+    organisation_id: str,
+    warning_id: str,
+    details: WarningDetails,
+    recipient_id: uuid.UUID | None = None,
+) -> tuple[set[uuid.UUID], dict[uuid.UUID, set[str]]]:
+    known: dict[uuid.UUID, set[str]] = defaultdict(set)
+    ids = set(details.previous)
+    if details.cancelled_at is not None:
+        ids.add(warning_id)
+    if ids:
+        history = select(Notification.recipient_user_id, Notification.entity_id).where(
+            Notification.organisation_id == organisation_id,
+            Notification.event_key == EVENT_KEY,
+            Notification.entity_type == _WARNING,
+            Notification.entity_id.in_(ids),
+            Notification.in_bell.is_(True),
+        )
+        if recipient_id is not None:
+            history = history.where(Notification.recipient_user_id == recipient_id)
+        for user_id, prior_id in await session.execute(history):
+            if prior_id:
+                known[user_id].add(prior_id)
     holders = await service.effective_recipients(
-        session, event_key=EVENT_KEY, organisation_id=organisation_id, recipients=()
+        session,
+        event_key=EVENT_KEY,
+        organisation_id=organisation_id,
+        recipients=known,
+        among=(recipient_id,) if recipient_id is not None else None,
     )
     if not holders:
-        return set()
-    return set(
+        return set(), known
+    members = set(
         await session.scalars(
             select(Membership.user_id).where(
                 Membership.organisation_id == organisation_id,
@@ -86,6 +113,7 @@ async def _recipients(session: AsyncSession, organisation_id: str) -> set[uuid.U
             )
         )
     )
+    return members, known
 
 
 def _time(moment: datetime) -> str:
@@ -105,7 +133,7 @@ async def on_warning(session: AsyncSession, event: IntegrationEvent) -> None:
     details = await _source(session, organisation_id, warning_id, step)
     if details is None:
         return
-    recipients = await _recipients(session, organisation_id)
+    recipients, known = await _recipients(session, organisation_id, warning_id, details)
     if not recipients:
         return
     label = f"{details.aerodrome} {_KINDS[details.kind]} {details.reference}"
@@ -120,13 +148,12 @@ async def on_warning(session: AsyncSession, event: IntegrationEvent) -> None:
     elif details.ended:
         step = "expired"
         entity_type = _EXPIRY
-        summary = f"The replacement warning ended at {_time(details.valid_to)}."
+        summary = f"The replacement warning ended at {_time(details.valid_to)}. Original validity {validity}."
     else:
-        summary = f"{details.conditions}. Valid {validity}."
+        summary = f"Valid {validity}. {details.conditions}."
 
     # Urgent notices always reach the bell. Different people may have joined
     # between amendments, so group only those with the same notice history.
-    known: dict[uuid.UUID, set[str]] = defaultdict(set)
     if step == "expired":
         # A delivered amendment already gave its recipients the new end time.
         sent = await session.scalars(
@@ -141,21 +168,6 @@ async def on_warning(session: AsyncSession, event: IntegrationEvent) -> None:
             )
         )
         recipients.difference_update(sent)
-    if details.previous:
-        rows = await session.execute(
-            select(Notification.recipient_user_id, Notification.entity_id).where(
-                Notification.organisation_id == organisation_id,
-                Notification.event_key == EVENT_KEY,
-                Notification.entity_type == _WARNING,
-                Notification.entity_id.in_(details.previous),
-                Notification.recipient_user_id.in_(recipients),
-                Notification.in_bell.is_(True),
-            )
-        )
-        for user_id, prior_id in rows:
-            if prior_id:
-                known[user_id].add(prior_id)
-
     groups: dict[str, set[uuid.UUID]] = defaultdict(set)
     for user_id in recipients:
         refs = [ref for key, ref in details.previous.items() if key in known[user_id]]
@@ -164,7 +176,7 @@ async def on_warning(session: AsyncSession, event: IntegrationEvent) -> None:
         message = summary
         if step == "amended" and details.previous:
             refs = refs or [next(iter(details.previous.values()))]
-            message = f"Replaces warning {', '.join(refs)}. {summary}"
+            message = f"{summary} Replaces warning {', '.join(refs)}."
         elif refs:
             message += f" Earlier warnings no longer in effect: {', '.join(refs)}."
         groups[message].add(user_id)
@@ -191,6 +203,13 @@ async def email_still_wanted(session: AsyncSession, notice: Notification) -> boo
         notice.entity_type or "", "issued"
     )
     details = await _source(session, notice.organisation_id, notice.entity_id, step)
-    return details is not None and notice.recipient_user_id in await _recipients(
-        session, notice.organisation_id
+    if details is None:
+        return False
+    recipients, _ = await _recipients(
+        session,
+        notice.organisation_id,
+        notice.entity_id,
+        details,
+        notice.recipient_user_id,
     )
+    return notice.recipient_user_id in recipients

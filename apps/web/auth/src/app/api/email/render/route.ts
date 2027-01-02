@@ -5,6 +5,7 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { renderSecretMatches } from "@/lib/email-render-auth";
 import { env } from "@/lib/env";
+import { readCapped } from "@/lib/read-capped";
 
 /** Largest request body accepted, in bytes. A card or newsletter is a few KB. */
 const MAX_BODY_BYTES = 256 * 1024;
@@ -82,38 +83,4 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/**
- * The request body as text, or null when it is larger than `limit` bytes. A
- * declared Content-Length over the limit is refused before reading; otherwise
- * the stream is read and abandoned as soon as it passes the limit.
- */
-async function readCapped(
-  request: NextRequest,
-  limit: number
-): Promise<string | null> {
-  const declared = Number(request.headers.get("content-length") ?? "");
-  if (Number.isFinite(declared) && declared > limit) {
-    return null;
-  }
-  if (!request.body) {
-    return "";
-  }
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) {
-      break;
-    }
-    size += value.byteLength;
-    if (size > limit) {
-      await reader.cancel();
-      return null;
-    }
-    chunks.push(value);
-  }
-  return Buffer.concat(chunks).toString("utf8");
 }

@@ -121,6 +121,7 @@ async def users_with_roles(
     organisation_id: str | None,
     department_id: str | None = None,
     department_ids: Collection[str] = (),
+    among: Collection[uuid.UUID] | None = None,
 ) -> set[uuid.UUID]:
     """Active holders of any of ``role_names`` whose grant covers the department.
 
@@ -140,7 +141,7 @@ async def users_with_roles(
             (UserRoleAssignment.scope == RoleAssignmentScope.DEPARTMENT)
             & UserRoleAssignment.department_id.in_(covered)
         )
-    result = await session.execute(
+    query = (
         select(UserRoleAssignment)
         .join(Role, Role.id == UserRoleAssignment.role_id)
         .join(User, User.id == UserRoleAssignment.user_id)
@@ -154,7 +155,9 @@ async def users_with_roles(
             User.is_active.is_(True),
         )
     )
-    grants = list(result.scalars().all())
+    if among is not None:
+        query = query.where(UserRoleAssignment.user_id.in_(among))
+    grants = list(await session.scalars(query))
     live_ids = {
         assignment.id
         for assignment in await auth_policy.active_assignments_of(
@@ -256,6 +259,7 @@ async def _active_targets(
         roles,
         organisation_id=organisation_id,
         department_id=department_id,
+        among=among,
     )
     targets -= set(exclude)
     if among is not None:
@@ -311,6 +315,7 @@ async def effective_recipients(
     event_key: str,
     organisation_id: str | None,
     recipients: Iterable[uuid.UUID],
+    among: Collection[uuid.UUID] | None = None,
 ) -> set[uuid.UUID]:
     """Everyone ``notify`` would tell: ``recipients`` plus the configured roles."""
     setting = await effective_setting(session, organisation_id, event_key)
@@ -321,6 +326,7 @@ async def effective_recipients(
         recipients=recipients,
         department_id=None,
         exclude=(),
+        among=among,
     )
 
 

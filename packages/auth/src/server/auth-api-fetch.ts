@@ -275,7 +275,10 @@ export async function authApiErrorFrom(
     response,
     `Auth request failed (${response.status})`
   );
-  return new AuthApiError(response.status, detail, errors, code, body);
+  const error = new AuthApiError(response.status, detail, errors, code, body);
+  const retryAfter = response.headers.get("Retry-After");
+  if (retryAfter) error.retryAfter = retryAfter;
+  return error;
 }
 
 /**

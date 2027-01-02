@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 interface WranglerConfig {
+  compatibility_flags: string[];
   env: { staging: { vars: Record<string, string> } };
   vars: Record<string, string>;
 }
@@ -26,4 +27,8 @@ describe("wrangler vars", () => {
       "https://account.staging.barrels.gd"
     );
   });
+});
+
+it("lets a route see that the browser has left", () => {
+  expect(config.compatibility_flags).toContain("enable_request_signal");
 });

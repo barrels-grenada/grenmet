@@ -36,7 +36,9 @@ describe("AccountDeletedPage", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(FINAL_DATE)).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "Restore my account" })
+      screen.getByRole("link", {
+        name: "Restore my account or download my data",
+      })
     ).toHaveAttribute("href", "https://auth.example/restore");
   });
 

@@ -6,7 +6,6 @@ from src.utils.datetime import utc_now
 
 from .approval_source import WARNING_PATH
 from .models import AviationWarning, WarningStatus
-from .rendering import trend_and_remarks
 
 
 def _reference(warning: AviationWarning) -> str:
@@ -75,9 +74,12 @@ async def _warning_details(
     if warning.gust_kt is not None:
         conditions += f", gusts {warning.gust_kt} kt"
     description = "Observed" if warning.observed else "Forecast"
+    trend = warning.trend.replace("_", " ").capitalize()
+    if warning.remarks:
+        trend += f". Remarks: {warning.remarks.rstrip('. ')}"
     return aviationmet_handlers.WarningDetails(
         reference=_reference(warning),
-        conditions=f"{description} {conditions}. {trend_and_remarks(warning)}",
+        conditions=f"{description} {conditions}. {trend}",
         aerodrome=warning.aerodrome,
         kind=warning.kind,
         valid_from=warning.valid_from,

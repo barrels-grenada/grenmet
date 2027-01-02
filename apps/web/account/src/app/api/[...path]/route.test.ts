@@ -86,8 +86,13 @@ describe("API proxy route: the download of your data", () => {
   const ANN = "11111111-1111-4111-8111-111111111111";
   const BEN = "22222222-2222-4222-8222-222222222222";
 
-  function download(pageAccount: string | null, path = "export") {
-    const upstream = vi.fn().mockResolvedValue(Response.json({ sections: [] }));
+  function download(
+    pageAccount: string | null,
+    path = "export",
+    format = "json",
+    upstream = vi.fn().mockResolvedValue(Response.json({ sections: [] })),
+    abort?: AbortSignal
+  ) {
     readSessionCookie.mockResolvedValue("session-token");
     exchangeSessionForAccessToken.mockResolvedValue({
       access_token: "access-1",
@@ -99,14 +104,16 @@ describe("API proxy route: the download of your data", () => {
       origin: "https://account.test",
     });
     if (pageAccount !== null) headers.set("x-page-account", pageAccount);
-    const response = POST(
-      new NextRequest(`https://account.test/api/v1/auth/users/me/${path}`, {
-        body: '{"format":"json"}',
+    const incoming = new NextRequest(
+      `https://account.test/api/v1/auth/users/me/${path}`,
+      {
+        body: JSON.stringify({ format }),
         headers,
         method: "POST",
-      })
+        signal: abort,
+      }
     );
-    return { response, upstream };
+    return { response: POST(incoming), signal: incoming.signal, upstream };
   }
 
   it("is made for the account the page was opened for", async () => {
@@ -117,6 +124,38 @@ describe("API proxy route: the download of your data", () => {
     expect(upstream.mock.calls[0]?.[1].headers.has("x-page-account")).toBe(
       false
     );
+  });
+
+  it.each([
+    ["export", "AbortError", true],
+    ["export", "TypeError", false],
+    ["profile", "AbortError", false],
+  ])("browser leaves %s, %s: quiet %s", async (path, name, quiet) => {
+    const browser = new AbortController();
+    const failure = Object.assign(new Error("stopped"), { name });
+    const upstream = vi.fn().mockImplementation(() => {
+      browser.abort();
+      return Promise.reject(failure);
+    });
+    const { response } = download(ANN, path, "json", upstream, browser.signal);
+    if (quiet) {
+      expect((await response).status).toBe(499);
+    } else {
+      await expect(response).rejects.toBe(failure);
+    }
+  });
+
+  it("only forwards cancellation for the exact export path", async () => {
+    for (const format of ["json", "html"]) {
+      const { response, upstream, signal } = download(ANN, "export", format);
+      expect((await response).status).toBe(200);
+      expect(upstream.mock.calls[0]?.[1].signal).toBe(signal);
+    }
+    for (const path of ["profile", "export/", "exports", "export/other"]) {
+      const { response, upstream } = download(ANN, path);
+      expect((await response).status).toBe(200);
+      expect(upstream.mock.calls[0]?.[1].signal).toBeUndefined();
+    }
   });
 
   it.each([

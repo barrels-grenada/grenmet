@@ -110,8 +110,24 @@ def security_url() -> str | None:
     return f"{base}{SECURITY_PATH}" if base else None
 
 
-def card(change: Change) -> layout.EmailCard:
+def card(change: Change, *, closed: bool = False) -> layout.EmailCard:
     subject = SUBJECTS[change]
+    if closed and change == Change.DATA_DOWNLOADED:
+        from src.auth.closure_emails import restore_url
+
+        return layout.with_subject(
+            subject,
+            layout.EmailCard(
+                title=subject,
+                paragraphs=(
+                    WHAT_HAPPENED[change],
+                    "The download did not reopen your account.",
+                    "If this was not you, email support@barrels.gd straight away.",
+                ),
+                primary=layout.Action("Review your closed account", restore_url()),
+                footer="This email is about the security of your account.",
+            ),
+        )
     url = security_url()
     return layout.with_subject(
         subject,
@@ -142,12 +158,13 @@ def notify(
     email: str,
     change: Change,
     kind: recipients.EmailKind,
+    closed: bool = False,
 ) -> None:
     """Queue the notice to ``email`` in the caller's transaction (it does not commit).
 
     ``kind`` is ``requested`` for a change the holder made, or a try to get into their
     account, and ``broadcast`` for one that somebody else made for them."""
-    built = card(change)
+    built = card(change, closed=closed)
     notification_service.enqueue_email(
         session=session,
         kind=kind,

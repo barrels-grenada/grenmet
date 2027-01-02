@@ -9,5 +9,6 @@
 export type NotificationPreferenceUpdate = {
   event_key: string;
   email_enabled?: boolean | null;
+  push_enabled?: boolean | null;
   bell_enabled?: boolean | null;
 };

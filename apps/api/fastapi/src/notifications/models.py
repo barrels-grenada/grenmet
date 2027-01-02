@@ -76,7 +76,7 @@ class NotificationOccurrence(Base):
 
 
 class NotificationDelivery(Base):
-    """Email outbox row for a notification; drained by the worker."""
+    """One email or browser delivery for a notification, drained by the worker."""
 
     __tablename__ = "notification_delivery"
     __table_args__ = (
@@ -88,6 +88,7 @@ class NotificationDelivery(Base):
         ForeignKey("notification.id", ondelete="CASCADE"), index=True
     )
     channel: Mapped[str] = mapped_column(String(20), default="email")
+    device_id: Mapped[uuid.UUID | None]
     status: Mapped[str] = mapped_column(
         String(20), default=DeliveryStatus.PENDING.value
     )
@@ -127,7 +128,7 @@ class NotificationSetting(Base):
 
 
 class NotificationPreference(Base):
-    """A person's bell and email choice for one event (urgent events keep the bell)."""
+    """A person's channel choices for one event (urgent events keep the bell)."""
 
     __tablename__ = "notification_preference"
 
@@ -136,6 +137,7 @@ class NotificationPreference(Base):
     )
     event_key: Mapped[str] = mapped_column(String(80), primary_key=True)
     email_enabled: Mapped[bool] = mapped_column(default=True)
+    push_enabled: Mapped[bool] = mapped_column(default=False, server_default=sa.false())
     bell_enabled: Mapped[bool] = mapped_column(default=True, server_default=sa.true())
     updated_at: Mapped[datetime] = mapped_column(default=utc_now)
 

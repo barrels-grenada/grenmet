@@ -30,6 +30,10 @@ export const notificationPreferencePublicSchema = z.object({
    */
   email_enabled: z.boolean(),
   /**
+   * Push Enabled
+   */
+  push_enabled: z.boolean().optional().default(false),
+  /**
    * Bell Mutable
    */
   bell_mutable: z.boolean().optional().default(true),

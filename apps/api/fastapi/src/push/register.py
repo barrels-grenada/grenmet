@@ -10,5 +10,6 @@ from src.domain_manifest import Domain, Mount
 
 DOMAIN = Domain(
     name="push",
+    account_deletion=("src.push.staff:on_account_deleted",),
     mounts=(Mount("push.push", "src.push.router:router"),),
 )

@@ -1,12 +1,23 @@
 from fastapi import APIRouter, Request, status
+from sqlalchemy import delete, update
 
-from src.dependencies import SessionDep
+from src.dependencies import (
+    CurrentUser,
+    SessionDep,
+    TokenDep,
+    require_live_token_session,
+)
+from src.exceptions import AppException
 from src.openapi_responses import BAD_REQUEST
 from src.rate_limit import limiter
 
-from . import service
+from . import service, staff
 from .config import push_settings
+from .models import StaffDevice
 from .schemas import (
+    DeviceEndpoint,
+    DeviceStatus,
+    DeviceSubscription,
     PushAccepted,
     PushSubscribeRequest,
     PushUnsubscribeRequest,
@@ -68,4 +79,74 @@ async def unsubscribe(
 ) -> PushAccepted:
     _ = request
     await service.unsubscribe(session=session, endpoint=body.endpoint)
+    return PushAccepted(message=service.UNSUBSCRIBED_MESSAGE)
+
+
+@router.post(
+    "/me/subscriptions", status_code=201, summary="Turn on alerts on this browser"
+)
+@limiter.limit("10/minute")
+async def subscribe_staff_device(
+    *,
+    request: Request,
+    session: SessionDep,
+    current_user: CurrentUser,
+    token: TokenDep,
+    body: DeviceSubscription,
+) -> PushAccepted:
+    _ = request
+    login = await require_live_token_session(session, token)
+    if login is None or login.browser_id is None:
+        raise AppException("Sign in again to turn on alerts.", 401)
+    await staff.subscribe(session, current_user.id, login.browser_id, body)
+    return PushAccepted(message=service.SUBSCRIBED_MESSAGE)
+
+
+@router.post("/me/subscriptions/status", summary="Check this browser's alerts")
+@limiter.limit("10/minute")
+async def staff_device_status(
+    *,
+    request: Request,
+    session: SessionDep,
+    current_user: CurrentUser,
+    token: TokenDep,
+    body: DeviceEndpoint,
+) -> DeviceStatus:
+    """Carry this account's existing choice for the endpoint over to its current
+    browser sign-in. An endpoint belonging to anyone else is left alone and
+    answers off, just like an unknown endpoint."""
+    _ = request
+    login = await require_live_token_session(session, token)
+    if login is None or login.browser_id is None or not push_settings.enabled:
+        return DeviceStatus(enabled=False)
+    device = await session.scalar(
+        update(StaffDevice)
+        .where(
+            StaffDevice.user_id == current_user.id,
+            StaffDevice.endpoint == body.endpoint,
+        )
+        .values(browser_id=login.browser_id)
+        .returning(StaffDevice.id)
+    )
+    await session.commit()
+    return DeviceStatus(enabled=device is not None)
+
+
+@router.delete("/me/subscriptions", summary="Turn off alerts on this browser")
+@limiter.limit("10/minute")
+async def unsubscribe_staff_device(
+    *,
+    request: Request,
+    session: SessionDep,
+    current_user: CurrentUser,
+    body: DeviceEndpoint,
+) -> PushAccepted:
+    _ = request
+    await session.execute(
+        delete(StaffDevice).where(
+            StaffDevice.user_id == current_user.id,
+            StaffDevice.endpoint == body.endpoint,
+        )
+    )
+    await session.commit()
     return PushAccepted(message=service.UNSUBSCRIBED_MESSAGE)

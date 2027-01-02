@@ -18,7 +18,7 @@ from src.exceptions import AppException
 from src.utils.datetime import utc_now
 
 from .config import push_settings
-from .models import PushSubscription
+from .models import PushSubscription, StaffDevice
 from .schemas import PushSubscribeRequest, endpoint_is_allowed
 
 logger = logging.getLogger(__name__)
@@ -203,7 +203,11 @@ async def send(
 
 
 async def record_outcome(
-    *, session: AsyncSession, subscription: PushTarget, outcome: SendOutcome
+    *,
+    session: AsyncSession,
+    subscription: PushTarget,
+    outcome: SendOutcome,
+    table: type[PushSubscription] | type[StaffDevice] = PushSubscription,
 ) -> Literal["sent", "removed", "failed", "held"]:
     """Update delivery state, only while the browser still has the keys the send
     used. A browser that renewed them during the send counts as failed, so the retry
@@ -213,49 +217,47 @@ async def record_outcome(
     if outcome.held:
         return "held"
     target = (
-        PushSubscription.id == subscription.id,
-        PushSubscription.p256dh == subscription.p256dh,
-        PushSubscription.auth == subscription.auth,
+        table.id == subscription.id,
+        table.p256dh == subscription.p256dh,
+        table.auth == subscription.auth,
     )
     if outcome.ok:
         reached = await session.scalar(
-            update(PushSubscription)
+            update(table)
             .where(*target)
             .values(last_success_at=utc_now(), failure_count=0)
-            .returning(PushSubscription.id)
+            .returning(table.id)
         )
         if reached is not None:
             return "sent"
-        return await _changed_during_the_send(session, subscription.id)
+        return await _changed_during_the_send(session, subscription.id, table)
     if not outcome.gone:
         counts = outcome.counts
         if counts and outcome.unreached:
             # A browser that has had a message is real: the network is not its fault.
-            had_one = select(PushSubscription.last_success_at).where(*target)
+            had_one = select(table.last_success_at).where(*target)
             counts = await session.scalar(had_one) is None
         count = await session.scalar(
-            update(PushSubscription)
+            update(table)
             .where(*target)
-            .values(failure_count=PushSubscription.failure_count + int(counts))
-            .returning(PushSubscription.failure_count)
+            .values(failure_count=table.failure_count + int(counts))
+            .returning(table.failure_count)
         )
         if count is None:
-            return await _changed_during_the_send(session, subscription.id)
+            return await _changed_during_the_send(session, subscription.id, table)
         if not counts or count < push_settings.WEBPUSH_MAX_FAILURES:
             return "failed"
-    removed = await session.scalar(
-        delete(PushSubscription).where(*target).returning(PushSubscription.id)
-    )
+    removed = await session.scalar(delete(table).where(*target).returning(table.id))
     if removed is not None:
         return "removed"
-    return await _changed_during_the_send(session, subscription.id)
+    return await _changed_during_the_send(session, subscription.id, table)
 
 
 async def _changed_during_the_send(
-    session: AsyncSession, subscription_id: uuid.UUID
+    session: AsyncSession,
+    subscription_id: uuid.UUID,
+    table: type[PushSubscription] | type[StaffDevice],
 ) -> Literal["removed", "failed"]:
     """No row has the keys the send used: were they renewed, or is the browser gone?"""
-    found = await session.scalar(
-        select(PushSubscription.id).where(PushSubscription.id == subscription_id)
-    )
+    found = await session.scalar(select(table.id).where(table.id == subscription_id))
     return "removed" if found is None else "failed"

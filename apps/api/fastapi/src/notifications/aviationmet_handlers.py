@@ -137,6 +137,7 @@ async def on_warning(session: AsyncSession, event: IntegrationEvent) -> None:
                 Notification.event_key == EVENT_KEY,
                 Notification.entity_type == _WARNING,
                 Notification.entity_id == warning_id,
+                NotificationDelivery.channel == "email",
                 NotificationDelivery.sent_at.is_not(None),
             )
         )

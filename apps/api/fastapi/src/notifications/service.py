@@ -17,6 +17,7 @@ from src.auth import policy as auth_policy
 from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
 from src.exceptions import AppException, NotFoundError
 from src.pagination import PaginatedResponse
+from src.push import staff
 from src.utils import email_hash as email_hash_util
 from src.utils.datetime import utc_now
 from src.utils.email_hash import hash_email
@@ -551,6 +552,13 @@ async def notify(
         for row in open_rows:
             folded.setdefault(row.recipient_user_id, row)
     refresh: list[Notification] = []
+    devices = await staff.devices(
+        session,
+        active
+        if event.urgent
+        else {uid for uid, choice in choices.items() if choice.push_enabled},
+    )
+    pushes: list[NotificationDelivery] = []
     emailed: list[Notification] = []
     keyed_notices: list[dict[str, Any]] = []
     occurrences: list[tuple[str, uuid.UUID | None]] = []
@@ -558,8 +566,8 @@ async def notify(
     now = utc_now()
     for user_id in sorted(active):
         in_bell, email = _channels(event, setting, choices.get(user_id))
-        if not in_bell and not email:
-            # Both channels off: nothing to show or send, but remember the item so
+        if not in_bell and not email and not devices.get(user_id):
+            # All channels off: nothing to show or send, but remember the item so
             # turning a channel back on does not re-announce it.
             if event.grouped and keys.get(user_id):
                 occurrences.append((keys[user_id], None))
@@ -614,6 +622,14 @@ async def notify(
             occurrences.append((keys[user_id], notification.id))
         if email:
             emailed.append(notification)
+        for device_id in devices.get(user_id, []):
+            delivery = NotificationDelivery(
+                notification_id=notification.id, channel="push", device_id=device_id
+            )
+            if recipient_policy.held("push"):
+                delivery.status = DeliveryStatus.SKIPPED.value
+                delivery.last_error = recipient_policy.HELD
+            pushes.append(delivery)
     # The unique key decides: a duplicate at the same moment makes no notice and no email.
     if keyed_notices:
         inserted = set(
@@ -628,10 +644,15 @@ async def notify(
         emailed = [
             row for row in emailed if row.dedupe_key is None or row.id in inserted
         ]
+        skipped = {row["id"] for row in keyed_notices} - inserted
+        pushes = [
+            delivery for delivery in pushes if delivery.notification_id not in skipped
+        ]
     # No ORM relationship orders the inserts, so land parents before the outbox.
     await session.flush()
     for row in refresh:
         await session.refresh(row, ["repeat_count"])
+    session.add_all(pushes)
     session.add_all(await _deliveries(session, emailed))
     session.add_all(
         NotificationOccurrence(dedupe_key=key, notification_id=notification_id)
@@ -852,6 +873,7 @@ def _preference_public(
         description=event.description,
         email_mutable=event.email_mutable,
         email_enabled=email or not event.email_mutable,
+        push_enabled=event.urgent or bool(row and row.push_enabled),
         bell_mutable=not event.urgent,
         bell_enabled=bell or event.urgent,
         urgent=event.urgent,
@@ -888,6 +910,8 @@ async def update_preferences(
                 bell_enabled=event.default_bell,
             )
             session.add(row)
+        if item.push_enabled is not None and not event.urgent:
+            row.push_enabled = item.push_enabled
         if item.email_enabled is not None:
             row.email_enabled = item.email_enabled
         if item.bell_enabled is not None:
@@ -1081,6 +1105,7 @@ async def count_stalled_deliveries(
             select(func.count())
             .select_from(NotificationDelivery)
             .where(
+                NotificationDelivery.channel == "email",
                 NotificationDelivery.status == DeliveryStatus.PENDING.value,
                 NotificationDelivery.created_at < now - older_than,
                 (NotificationDelivery.next_retry_at.is_(None))

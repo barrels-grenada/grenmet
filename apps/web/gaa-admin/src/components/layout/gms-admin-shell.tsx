@@ -2,6 +2,7 @@ import { AdminShell } from "@barrelsgd/admin-kit/components/admin-shell";
 import { Logo } from "@barrelsgd/gms/components/logo";
 import { CircleUser } from "lucide-react";
 import type { ReactNode } from "react";
+import { RestoreDeviceAlerts } from "@/components/notifications/device-alerts";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { getCapDeskUrl } from "@/lib/env";
 import { fontOptions } from "@/lib/fonts/registry";
@@ -37,6 +38,7 @@ export function GmsAdminShell({
 }>) {
   return (
     <CapDeskNavigation deskUrl={getCapDeskUrl()}>
+      <RestoreDeviceAlerts />
       <AdminShell
         brand={{
           collapsedLogo: <Logo className="size-7 shrink-0" variant="icon" />,

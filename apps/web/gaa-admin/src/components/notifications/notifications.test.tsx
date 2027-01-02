@@ -14,6 +14,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { RestoreDeviceAlerts } from "./device-alerts";
 import { NotificationBell } from "./notification-bell";
 import { NotificationPreferences } from "./notification-preferences";
 
@@ -43,6 +44,9 @@ const unreadItem = {
 };
 
 const server = setupServer(
+  http.get(`${BASE}/api/v1/push/vapid-public-key`, () =>
+    HttpResponse.json({ enabled: false })
+  ),
   http.get(`${BASE}/api/v1/notifications/unread-count`, () =>
     HttpResponse.json({ count: 2 })
   ),
@@ -230,6 +234,9 @@ describe("NotificationPreferences", () => {
     const locked = await screen.findByRole("switch", {
       name: APPROVAL_EMAIL,
     });
+    expect(
+      screen.queryByRole("switch", { name: "Alerts on this device" })
+    ).toBeNull();
     expect(locked).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("switch", { name: FORECAST_BELL })).toHaveAttribute(
       "aria-disabled",
@@ -284,5 +291,174 @@ describe("NotificationPreferences", () => {
         [{ event_key: "workflow.approved", bell_enabled: false }],
       ])
     );
+  });
+});
+
+describe("Device alerts", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  function setup() {
+    const event = {
+      event_key: "notice",
+      label: "Notice",
+      description: "An update",
+      bell_enabled: true,
+      email_enabled: true,
+      email_mutable: true,
+      bell_mutable: true,
+      push_enabled: false,
+    };
+    const saved: unknown[] = [];
+    server.use(
+      http.get(`${BASE}/api/v1/push/vapid-public-key`, () =>
+        HttpResponse.json({ enabled: true, public_key: "AQID" })
+      ),
+      http.get(`${BASE}/api/v1/notifications/preferences`, () =>
+        HttpResponse.json([event])
+      ),
+      http.put(
+        `${BASE}/api/v1/notifications/preferences`,
+        async ({ request }) => {
+          saved.push(await request.json());
+          return HttpResponse.json([{ ...event, push_enabled: true }]);
+        }
+      ),
+      http.post(`${BASE}/api/v1/push/me/subscriptions`, () =>
+        HttpResponse.json({ message: "On" })
+      ),
+      http.delete(`${BASE}/api/v1/push/me/subscriptions`, () =>
+        HttpResponse.json({ message: "Off" })
+      )
+    );
+    wrap(<NotificationPreferences />);
+    return saved;
+  }
+  it("explains unavailable alerts", async () => {
+    setup();
+    expect(
+      await screen.findByText("This browser does not support alerts.")
+    ).toBeInTheDocument();
+  });
+  it("explains how to undo a block", async () => {
+    vi.stubGlobal("Notification", { permission: "denied" });
+    vi.stubGlobal("PushManager", vi.fn());
+    vi.stubGlobal("navigator", { serviceWorker: {} });
+    setup();
+    expect(
+      await screen.findByText(
+        "Blocked. Allow notifications for this site in your browser settings, then reload."
+      )
+    ).toBeInTheDocument();
+  });
+  it("explains installation on iPhone before checking support", async () => {
+    vi.stubGlobal("navigator", { userAgent: "iPhone" });
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    setup();
+    expect(
+      await screen.findByText(
+        "In Safari, choose Share, then Add to Home Screen. Open the app from there to enable alerts."
+      )
+    ).toBeInTheDocument();
+  });
+  it.each([
+    ["granted", true, 1],
+    ["granted", false, 0],
+    ["default", true, 0],
+    ["denied", true, 0],
+  ] as const)(
+    "silently restores for permission %s and existing subscription %s",
+    async (permission, existing, calls) => {
+      const requestPermission = vi.fn();
+      const checked = vi.fn();
+      const endpoint = "https://fcm.googleapis.com/existing";
+      server.use(
+        http.post(
+          `${BASE}/api/v1/push/me/subscriptions/status`,
+          async ({ request }) => {
+            checked(await request.json());
+            return HttpResponse.json({ enabled: true });
+          }
+        )
+      );
+      vi.stubGlobal("Notification", { permission, requestPermission });
+      vi.stubGlobal("PushManager", vi.fn());
+      const getSubscription = vi
+        .fn()
+        .mockResolvedValue(existing ? { endpoint } : null);
+      vi.stubGlobal("navigator", {
+        serviceWorker: {
+          getRegistration: async () => ({ pushManager: { getSubscription } }),
+        },
+      });
+      wrap(<RestoreDeviceAlerts />);
+      if (calls)
+        await waitFor(() => expect(checked).toHaveBeenCalledWith({ endpoint }));
+      else if (permission === "granted")
+        await waitFor(() => expect(getSubscription).toHaveBeenCalled());
+      else expect(getSubscription).not.toHaveBeenCalled();
+      expect(checked).toHaveBeenCalledTimes(calls);
+      expect(requestPermission).not.toHaveBeenCalled();
+    }
+  );
+  it("asks on a press and saves device and event separately", async () => {
+    const requestPermission = vi.fn().mockResolvedValue("granted");
+    const subscription = {
+      unsubscribe: vi.fn().mockResolvedValue(true),
+      endpoint: "https://fcm.googleapis.com/abc",
+      toJSON: () => ({ keys: { auth: "aaaaaaaa", p256dh: "bbbbbbbb" } }),
+    };
+    const old = {
+      endpoint: "https://fcm.googleapis.com/old",
+      unsubscribe: vi.fn().mockResolvedValue(true),
+    };
+    server.use(
+      http.post(`${BASE}/api/v1/push/me/subscriptions/status`, () =>
+        HttpResponse.json({ enabled: false })
+      )
+    );
+    const registration = {
+      pushManager: {
+        getSubscription: vi
+          .fn()
+          .mockResolvedValueOnce(old)
+          .mockResolvedValueOnce(old)
+          .mockResolvedValue(subscription),
+        subscribe: vi.fn().mockResolvedValue(subscription),
+      },
+    };
+    vi.stubGlobal("Notification", { permission: "granted", requestPermission });
+    vi.stubGlobal("PushManager", vi.fn());
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      serviceWorker: {
+        register: vi.fn().mockResolvedValue(registration),
+        ready: Promise.resolve(registration),
+        getRegistration: vi
+          .fn()
+
+          .mockImplementation(async () => registration),
+      },
+    });
+    const saved = setup();
+    const device = await screen.findByRole("switch", {
+      name: "Alerts on this device",
+    });
+    await waitFor(() =>
+      expect(device).not.toHaveAttribute("aria-disabled", "true")
+    );
+    expect(requestPermission).not.toHaveBeenCalled();
+    fireEvent.click(device);
+    await waitFor(() => expect(device).toHaveAttribute("aria-checked", "true"));
+    expect(old.unsubscribe).toHaveBeenCalledBefore(
+      registration.pushManager.subscribe
+    );
+    fireEvent.click(screen.getByRole("switch", { name: "Notice, push" }));
+    await waitFor(() =>
+      expect(saved).toEqual([[{ event_key: "notice", push_enabled: true }]])
+    );
+    fireEvent.click(device);
+    await waitFor(() =>
+      expect(device).toHaveAttribute("aria-checked", "false")
+    );
+    expect(subscription.unsubscribe).toHaveBeenCalledOnce();
   });
 });

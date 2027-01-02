@@ -105,3 +105,15 @@ class VapidPublicKey(BaseModel):
     public_key: str | None = Field(
         default=None, description="applicationServerKey for pushManager.subscribe."
     )
+
+
+class DeviceEndpoint(BaseModel):
+    endpoint: Endpoint
+
+
+class DeviceSubscription(DeviceEndpoint):
+    keys: PushKeys
+
+
+class DeviceStatus(BaseModel):
+    enabled: bool

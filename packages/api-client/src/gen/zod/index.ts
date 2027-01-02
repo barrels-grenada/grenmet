@@ -6602,6 +6602,9 @@ export { departmentsPublicSchema } from "./departmentsPublicSchema.js";
 export { departmentUpdateSchema } from "./departmentUpdateSchema.js";
 export { derivationInputSchema } from "./derivationInputSchema.js";
 export { derivationResultSchema } from "./derivationResultSchema.js";
+export { deviceEndpointSchema } from "./deviceEndpointSchema.js";
+export { deviceStatusSchema } from "./deviceStatusSchema.js";
+export { deviceSubscriptionSchema } from "./deviceSubscriptionSchema.js";
 export { directionScoresSchema } from "./directionScoresSchema.js";
 export { disputeListPublicSchema } from "./disputeListPublicSchema.js";
 export { disputePublicSchema } from "./disputePublicSchema.js";
@@ -16994,6 +16997,15 @@ export { pushAgentPairingCodePublicSchema } from "./pushAgentPairingCodePublicSc
 export { pushAgentPairingRequestSchema } from "./pushAgentPairingRequestSchema.js";
 export { pushAgentPurposeSchema } from "./pushAgentPurposeSchema.js";
 export { pushKeysSchema } from "./pushKeysSchema.js";
+export {
+  pushStaffDeviceStatusBodySchema,
+  pushStaffDeviceStatusErrorSchema,
+  pushStaffDeviceStatusResponseSchema,
+  pushStaffDeviceStatusStatus200Schema,
+  pushStaffDeviceStatusStatus401Schema,
+  pushStaffDeviceStatusStatus403Schema,
+  pushStaffDeviceStatusStatus422Schema,
+} from "./pushStaffDeviceStatusSchema.js";
 export { pushSubscribeRequestSchema } from "./pushSubscribeRequestSchema.js";
 export {
   pushSubscribeBodySchema,
@@ -17004,6 +17016,15 @@ export {
   pushSubscribeStatus422Schema,
   pushSubscribeStatus503Schema,
 } from "./pushSubscribeSchema.js";
+export {
+  pushSubscribeStaffDeviceBodySchema,
+  pushSubscribeStaffDeviceErrorSchema,
+  pushSubscribeStaffDeviceResponseSchema,
+  pushSubscribeStaffDeviceStatus201Schema,
+  pushSubscribeStaffDeviceStatus401Schema,
+  pushSubscribeStaffDeviceStatus403Schema,
+  pushSubscribeStaffDeviceStatus422Schema,
+} from "./pushSubscribeStaffDeviceSchema.js";
 export { pushUnsubscribeRequestSchema } from "./pushUnsubscribeRequestSchema.js";
 export {
   pushUnsubscribeBodySchema,
@@ -17013,6 +17034,15 @@ export {
   pushUnsubscribeStatus400Schema,
   pushUnsubscribeStatus422Schema,
 } from "./pushUnsubscribeSchema.js";
+export {
+  pushUnsubscribeStaffDeviceBodySchema,
+  pushUnsubscribeStaffDeviceErrorSchema,
+  pushUnsubscribeStaffDeviceResponseSchema,
+  pushUnsubscribeStaffDeviceStatus200Schema,
+  pushUnsubscribeStaffDeviceStatus401Schema,
+  pushUnsubscribeStaffDeviceStatus403Schema,
+  pushUnsubscribeStaffDeviceStatus422Schema,
+} from "./pushUnsubscribeStaffDeviceSchema.js";
 export {
   pushVapidPublicKeyErrorSchema,
   pushVapidPublicKeyResponseSchema,

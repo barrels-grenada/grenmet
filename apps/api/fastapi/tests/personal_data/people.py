@@ -79,6 +79,7 @@ from src.organisations.models import (
 )
 from src.outbox import Outbox
 from src.passes.models import AccessPass
+from src.push.models import StaffDevice
 from src.requests.models import FoundItem, RequestEvent, SenderRequest
 from src.rewards_social.models import LeaderboardOptIn
 from src.staff.models import EmploymentRecord
@@ -606,6 +607,15 @@ async def seed_person(session: AsyncSession) -> Person:
             email_hash=hash_email(email),
             status="confirmed",
             confirmed_at=now,
+        )
+    )
+    session.add(
+        StaffDevice(
+            user_id=user_id,
+            browser_id=user_id,
+            endpoint=m.text("staff_push_subscription.endpoint"),
+            auth=m.text("staff_push_subscription.auth", limit=255),
+            p256dh=m.text("staff_push_subscription.p256dh", limit=255),
         )
     )
     session.add(

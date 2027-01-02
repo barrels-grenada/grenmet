@@ -55,6 +55,7 @@ async def count(session: AsyncSession, *, since: datetime) -> int:
         sa.select(sa.func.count())
         .select_from(NotificationDelivery)
         .where(
+            NotificationDelivery.channel == "email",
             transitions.gave_up(NotificationDelivery),
             sa.or_(
                 sa.and_(

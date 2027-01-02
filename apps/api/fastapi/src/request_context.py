@@ -1,4 +1,4 @@
-"""Per-request correlation ID shared by logs, Sentry events and the response.
+"""Per-request (or per-job) correlation ID shared by logs, Sentry events and the response.
 
 The ID is random and carries no user data, so it is safe to log, tag in Sentry
 and return to the browser. A caller-supplied ``X-Request-ID`` is reused only when
@@ -10,6 +10,7 @@ import logging
 import re
 import uuid
 from contextvars import ContextVar, Token
+from typing import Any
 
 import sentry_sdk
 
@@ -17,6 +18,7 @@ REQUEST_ID_HEADER = "X-Request-ID"
 _VALID_INCOMING = re.compile(r"[A-Za-z0-9._-]{8,64}")
 _request_id: ContextVar[str | None] = ContextVar("request_id", default=None)
 _organisation_id: ContextVar[str | None] = ContextVar("organisation_id", default=None)
+_job_name: ContextVar[str | None] = ContextVar("job_name", default=None)
 
 
 def resolve_request_id(incoming: str | None) -> str:
@@ -52,10 +54,27 @@ def current_organisation_id() -> str | None:
     return _organisation_id.get()
 
 
+async def bind_job_context(ctx: dict[str, Any]) -> None:
+    """ARQ ``on_job_start``: give each job run its own ID, as a request has.
+
+    ARQ runs every job in its own task, so the values end with the job. Only cron
+    job IDs (``cron:<function>:<time>``) carry the function's name.
+    """
+    job_id = str(ctx.get("job_id", ""))
+    request_id = resolve_request_id(job_id)
+    bind_request_id(request_id)
+    sentry_sdk.set_tag("request_id", request_id)
+    parts = job_id.split(":")
+    _job_name.set(parts[1] if len(parts) > 2 and parts[0] == "cron" else None)
+
+
 class RequestIdFilter(logging.Filter):
     """Attach the active request ID and organisation (or ``-``) to every log record."""
 
     def filter(self, record: logging.LogRecord) -> bool:
         record.request_id = current_request_id() or "-"
         record.organisation_id = current_organisation_id() or "-"
+        job = _job_name.get()
+        if job:
+            record.job = job
         return True

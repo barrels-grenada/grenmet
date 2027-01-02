@@ -489,6 +489,7 @@ app.add_exception_handler(RateLimitExceeded, cast(Any, _rate_limit_exceeded_hand
 
 # Request logging wraps the CORS middleware, so rejected preflights are visible.
 logger = logging.getLogger("src.request")
+_HTTP_METHODS = frozenset({"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"})
 
 
 class RequestLoggingMiddleware:
@@ -532,12 +533,20 @@ class RequestLoggingMiddleware:
             try:
                 duration_s = time.perf_counter() - start
                 route = getattr(scope.get("route"), "path", "unmatched")
+                method = scope["method"]
                 logger.info(
                     "request route=%s status=%s duration=%.3fs request_id=%s",
                     route,
                     status,
                     duration_s,
                     request_id,
+                    extra={
+                        # The method is client text: only known ones are logged.
+                        "method": method if method in _HTTP_METHODS else "OTHER",
+                        "route_template": route,
+                        "status": status,
+                        "duration_ms": round(duration_s * 1000, 1),
+                    },
                 )
                 await operational_metrics.record_request(route, status, duration_s)
             finally:

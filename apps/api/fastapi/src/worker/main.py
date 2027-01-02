@@ -21,6 +21,7 @@ from src import operational_metrics
 from src.domains import installed, job_schedule, worker_jobs, worker_modules
 from src.logging_config import configure_logging
 from src.redis_config import redis_config
+from src.request_context import bind_job_context
 from src.telemetry import sentry_options
 from src.worker.closed_accounts import sweep_closed_accounts
 from src.worker.config import worker_settings
@@ -28,7 +29,7 @@ from src.worker.cron_monitor import monitored
 
 logger = logging.getLogger(__name__)
 
-configure_logging()
+configure_logging(service="worker")
 
 
 async def startup(ctx: dict[str, Any]) -> None:  # noqa: ARG001 - arq passes ctx
@@ -626,6 +627,7 @@ class WorkerSettings:
     health_check_key = f"grenmet:worker:{gethostname()}:health"
     redis_settings = RedisSettings.from_dsn(redis_config.redis_dsn)
     on_startup = startup
+    on_job_start = bind_job_context
     functions = [
         send_notification_emails,
         send_outbound_emails,

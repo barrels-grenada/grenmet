@@ -17,6 +17,7 @@ from arq.connections import RedisSettings
 
 from src import provider_health
 from src.redis_config import redis_config
+from src.request_context import bind_job_context
 from src.worker.main import startup
 
 if TYPE_CHECKING:
@@ -328,6 +329,7 @@ class NhcWorkerSettings:
     queue_name = "grenmet:nhc"
     redis_settings = RedisSettings.from_dsn(redis_config.redis_dsn)
     on_startup = startup
+    on_job_start = bind_job_context
     max_jobs = 1
     job_timeout = 3300
     health_check_interval = 30

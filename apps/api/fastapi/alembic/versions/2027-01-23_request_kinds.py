@@ -1,7 +1,7 @@
 """request kinds
 
 Revision ID: requestkinds20270123
-Revises: signalcmsaccess20270122
+Revises: woschedulestate20270123
 Create Date: 2027-01-02 00:05:23.682281
 
 """
@@ -12,7 +12,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision = "requestkinds20270123"
-down_revision = "signalcmsaccess20270122"
+down_revision = "woschedulestate20270123"
 branch_labels = None
 depends_on = None
 

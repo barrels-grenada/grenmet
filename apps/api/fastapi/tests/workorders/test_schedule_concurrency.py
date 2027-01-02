@@ -19,6 +19,22 @@ pytestmark = pytest.mark.asyncio
 DAY = date(2028, 1, 31)
 
 
+async def _wait_for_block(
+    first: AsyncSession,
+    first_pid: int,
+    second_pid: int,
+    waiting: asyncio.Task[None],
+) -> None:
+    # Release only when PostgreSQL confirms the second writer is waiting.
+    while not waiting.done():
+        blockers = await first.scalar(select(func.pg_blocking_pids(second_pid)))
+        assert blockers is not None
+        if first_pid in blockers:
+            return
+    await waiting
+    pytest.fail("The second writer finished without waiting for the first")
+
+
 async def _write(session: AsyncSession, org: str, row_id: str, action: str) -> None:
     if action == "job":
         assert await schedules.generate_due(session, today=DAY) == 1
@@ -60,17 +76,13 @@ async def test_waiting_writer_checks_the_committed_version(
     async with async_session_factory() as first, async_session_factory() as second:
         first_pid = await first.scalar(select(func.pg_backend_pid()))
         second_pid = await second.scalar(select(func.pg_backend_pid()))
+        assert first_pid is not None
+        assert second_pid is not None
         assert first_pid != second_pid
         await _write(first, w.org, row_id, winner)
         waiting = asyncio.create_task(_write(second, w.org, row_id, loser))
         try:
-            # Release only when PostgreSQL confirms the second writer is waiting.
-            while not waiting.done():
-                blockers = await first.scalar(select(func.pg_blocking_pids(second_pid)))
-                assert blockers is not None
-                if first_pid in blockers:
-                    break
-            assert not waiting.done()
+            await _wait_for_block(first, first_pid, second_pid, waiting)
             await first.commit()
             with pytest.raises(WorkOrderConflictError, match="Reload") as conflict:
                 await waiting
@@ -96,6 +108,67 @@ async def test_waiting_writer_checks_the_committed_version(
         )
     )
     assert orders.tuples().all() == ([("Hall", DAY)] if winner == "job" else [])
+
+
+@pytest.mark.parametrize(
+    "retire_first", [True, False], ids=["retire-first", "move-first"]
+)
+async def test_moving_schedule_serializes_with_asset_retirement(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, retire_first: bool
+) -> None:
+    w = await world(db_async, async_client)
+    asset = await create(async_client, w, "assets", **ASSET)
+    row = await setup_schedule(async_client, w)
+
+    async def retire(session: AsyncSession) -> None:
+        await service.update_asset(
+            session,
+            w.org,
+            asset["id"],
+            schemas.WorkOrderAssetUpdate(in_service=False, version=1),
+        )
+
+    async def move(session: AsyncSession) -> None:
+        await schedules.update(
+            session,
+            w.org,
+            row["id"],
+            schemas.WorkOrderScheduleUpdate(asset_id=asset["id"], version=1),
+        )
+
+    first_write, second_write = (retire, move) if retire_first else (move, retire)
+    async with async_session_factory() as first, async_session_factory() as second:
+        first_pid = await first.scalar(select(func.pg_backend_pid()))
+        second_pid = await second.scalar(select(func.pg_backend_pid()))
+        assert first_pid is not None
+        assert second_pid is not None
+        assert first_pid != second_pid
+        await first_write(first)
+        waiting = asyncio.create_task(second_write(second))
+        try:
+            await _wait_for_block(first, first_pid, second_pid, waiting)
+            await first.commit()
+            if retire_first:
+                with pytest.raises(
+                    WorkOrderConflictError, match="Asset is out of service"
+                ):
+                    await waiting
+            else:
+                await waiting
+                await second.commit()
+        finally:
+            await first.rollback()
+            await asyncio.gather(waiting, return_exceptions=True)
+            await second.rollback()
+
+    saved_asset = await service.by_id(db_async, WorkOrderAsset, w.org, asset["id"])
+    saved = await service.by_id(db_async, WorkOrderSchedule, w.org, row["id"])
+    assert (saved_asset.in_service, saved_asset.version) == (False, 2)
+    assert (saved.asset_id, saved.place, saved.version) == (
+        (row["asset_id"], row["place"], 1)
+        if retire_first
+        else (asset["id"], asset["place"], 2)
+    )
 
 
 @pytest.mark.parametrize("action", ["Hall A", "end"])

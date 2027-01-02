@@ -9,6 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
+from src.organisations import dependencies as org_dependencies
 from src.organisations import role_bundles
 from src.workorders import schemas
 from tests.workorders.test_routes import API, ASSET, create, world
@@ -31,6 +32,7 @@ async def test_schedule_action_requires_its_own_key(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
     monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
     held: str,
 ) -> None:
     w = await world(db_async, async_client)
@@ -41,13 +43,35 @@ async def test_schedule_action_requires_its_own_key(
     bundles["workorders-officer"] |= {held}
     monkeypatch.setattr(role_bundles, "ROLE_BUNDLES", bundles)
     headers = w.headers(w.officer)
+    logger = org_dependencies.__name__
+    ordinary = await async_client.patch(
+        f"{API}/assets/unused", headers=headers, json={}
+    )
+    assert ordinary.status_code == 403, ordinary.text
+    (ordinary_denial,) = [record for record in caplog.records if record.name == logger]
+    ordinary_fields = vars(ordinary_denial)
+    assert ordinary_fields["permission_key"] == "workorders.assets.update"
+    assert ordinary_fields["user_id"] == str(w.officer.id)
+    assert ordinary_fields["organisation_id"] == w.org
     for body, needed in [
         ({"active": False}, EDIT),
         ({"place": "Room B"}, EDIT),
         ({"ended": True}, END),
     ]:
+        caplog.clear()
         result = await async_client.patch(url, headers=headers, json=body)
         assert result.status_code == (200 if held == needed else 403), result.text
+        denials = [record for record in caplog.records if record.name == logger]
+        if held == needed:
+            assert denials == []
+        else:
+            (denial,) = denials
+            assert denial.levelno == ordinary_denial.levelno
+            assert denial.getMessage() == ordinary_denial.getMessage()
+            fields = vars(denial)
+            assert fields["user_id"] == ordinary_fields["user_id"]
+            assert fields["organisation_id"] == ordinary_fields["organisation_id"]
+            assert fields["permission_key"] == needed
     saved = (await async_client.get(url, headers=headers)).json()
     assert saved["ended"] == (held == END)
     assert saved["active"] is False

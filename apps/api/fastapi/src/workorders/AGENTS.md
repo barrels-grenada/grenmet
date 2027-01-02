@@ -32,5 +32,9 @@ Barrels Grenada owns this organisation module (ADR-0067, #1880). Read the
   same transaction as its single catch-up order. Requests and updates use outbox
   messages and integration events. Inspections confirms settlement through the
   registered organisation hook.
+- Asset and schedule changes with a stale version return 409. Callers that omit
+  the version work as before.
+- Ending a schedule is permanent and requires `workorders.schedules.end`. Ended
+  schedules are excluded from both active and paused lists.
 - Check tests/workorders, the workorders cases in tests/test_cross_tenant_access.py,
   the permission snapshot, state machine inventory and main migration drift.

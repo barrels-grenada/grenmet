@@ -355,6 +355,17 @@ def require_org_app(
     return dependency
 
 
+def log_org_permission_denied(context: OrgContext, permission_key: str) -> None:
+    logger.warning(
+        "Organisation permission denied",
+        extra={
+            "user_id": str(context.user.id),
+            "organisation_id": context.organisation_id,
+            "permission_key": permission_key,
+        },
+    )
+
+
 def require_org_permission(
     permission_key: str, *, session_app: str | None = None
 ) -> Callable[..., Awaitable[OrgContext]]:
@@ -377,14 +388,7 @@ def require_org_permission(
         if not await grants.has_org_permission(
             session, membership=context.membership, permission_key=permission_key
         ):
-            logger.warning(
-                "Organisation permission denied",
-                extra={
-                    "user_id": str(context.user.id),
-                    "organisation_id": context.organisation_id,
-                    "permission_key": permission_key,
-                },
-            )
+            log_org_permission_denied(context, permission_key)
             raise OrganisationPermissionError()
         return context
 
@@ -420,14 +424,7 @@ def require_org_any_permission(
                 session, membership=context.membership, permission_key=permission_key
             ):
                 return context
-        logger.warning(
-            "Organisation permission denied",
-            extra={
-                "user_id": str(context.user.id),
-                "organisation_id": context.organisation_id,
-                "permission_key": ",".join(permission_keys),
-            },
-        )
+        log_org_permission_denied(context, ",".join(permission_keys))
         raise OrganisationPermissionError()
 
     return dependency

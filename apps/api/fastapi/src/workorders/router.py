@@ -11,6 +11,7 @@ from src.auth import shown_names
 from src.dependencies import SessionDep
 from src.exceptions import AuthorizationError
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
+from src.organisations import dependencies as org_dependencies
 from src.organisations import grants
 from src.organisations.dependencies import OrgContext
 from src.pagination import PaginatedResponse, PaginationDep
@@ -1096,6 +1097,7 @@ async def update_schedule(
     if not await grants.has_org_permission(
         session, membership=org.membership, permission_key=key
     ):
+        org_dependencies.log_org_permission_denied(org, key)
         raise AuthorizationError()
     await _may_name(session, org, body.template_id, body.asset_id)
     schedule = await schedules.update(session, org.organisation_id, schedule_id, body)

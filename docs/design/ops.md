@@ -127,6 +127,26 @@ report, action, project and safety pages also use the others where they apply.
 - `request` (`once={randomUUID()}`): one id for each shown form that makes a record, sent
   as `Idempotency-Key`, so a second send makes no second record.
 
+Forms on the page set `autoComplete="off"`, including GET filters and the
+contact fields on pass applications. Fields entered afresh carry `data-no-draft`.
+A draft restores the edits for that account and form on return within the app.
+When the record has new values for edited fields, the notice lists those fields
+and what each says now. Choose **Use the current text** to update those fields
+and keep the other edits, or **Keep my text** to keep all edits. Sending before
+the choice brings focus to the notice. The draft keeps its original comparison
+values across visits until the person chooses, saves or clears the form. A change
+to just the version fields shows a general notice and the form can send. Forms
+send the version shown on the current page.
+
+Text entered during a save remains in the draft when the form stays open for
+further work, as on Now. Signatures, confirmations, codes and attachments are
+entered afresh. A private note returns with its privacy choice. After a refusal
+that clears the note, the form asks the person to write it again.
+
+On return to the page, the checking cover holds focus in place. Escape stays
+with the cover and browser shortcuts remain available. If the sign-in needs a
+lock screen, the cover stays in place through the opening of that screen.
+
 A safety step that locks other forms (`submit`, `waive`, `close`) sets `afterOthers`, so
 it waits for text that is not saved yet.
 

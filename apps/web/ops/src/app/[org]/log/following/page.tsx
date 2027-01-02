@@ -44,6 +44,7 @@ function Categories({
             <li key={id}>
               <form
                 action={`${action}/categories/${encodeURIComponent(id)}/follow`}
+                autoComplete="off"
                 className="flex flex-wrap items-center justify-between gap-2 border-t py-2"
                 method="post"
               >
@@ -112,6 +113,7 @@ export default async function FollowingPage({
                 {data.logs.length > 1 ? (
                   <form
                     action={here}
+                    autoComplete="off"
                     className="flex flex-wrap items-end gap-3"
                     method="get"
                   >
@@ -138,6 +140,7 @@ export default async function FollowingPage({
                 )}
                 <form
                   action={`${action}/summary`}
+                  autoComplete="off"
                   className="bg-card space-y-3 rounded-md border p-4"
                   method="post"
                 >

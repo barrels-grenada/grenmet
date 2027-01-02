@@ -53,6 +53,7 @@ export function RequestForm({
     <KeptForm
       action={action}
       className="max-w-xl"
+      comesBack
       once={draft ? undefined : randomUUID()}
     >
       {draft ? (

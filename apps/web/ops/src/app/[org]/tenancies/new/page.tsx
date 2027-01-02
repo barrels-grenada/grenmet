@@ -40,7 +40,12 @@ function DraftForm({
   const theCompany = known(company, before?.tenant_id);
   const theUnit = known(unit, before?.unit_id);
   return (
-    <KeptForm action={action} className="max-w-xl" once={randomUUID()}>
+    <KeptForm
+      action={action}
+      className="max-w-xl"
+      comesBack
+      once={randomUUID()}
+    >
       <Choice
         hint={source(
           theCompany,

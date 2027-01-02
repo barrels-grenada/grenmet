@@ -79,6 +79,7 @@ export default async function CompaniesPage({
               <KeptForm
                 action={`${api}/company-new`}
                 className={`${CARD} max-w-xl`}
+                comesBack
               >
                 <CompanyFields />
                 <button className={BUTTON} type="submit">
@@ -114,7 +115,11 @@ export default async function CompaniesPage({
                 ) : null}
                 {can.has("tenancies.tenants.update") ? (
                   <Fold title="Change it">
-                    <KeptForm action={`${api}/company-edit`} className={CARD}>
+                    <KeptForm
+                      action={`${api}/company-edit`}
+                      className={CARD}
+                      comesBack
+                    >
                       <input name="record" type="hidden" value={company.id} />
                       <CompanyFields company={company} />
                       <button className={BUTTON} type="submit">

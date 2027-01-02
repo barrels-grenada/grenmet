@@ -8,6 +8,7 @@ import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { COMPACT_LINK } from "@/components/controls";
 import { FlashNotice } from "@/components/flash-notice";
+import { KeptForm } from "@/components/kept-form";
 import { IncidentSafety } from "@/components/safety/incident-issues";
 import { Shell } from "@/components/shell";
 import { WriterField, WriterProvider } from "@/components/writer";
@@ -69,7 +70,7 @@ function Checklist({
                 ) : null}
               </span>
               {action ? (
-                <form action={action} method="post">
+                <form action={action} autoComplete="off" method="post">
                   <WriterField />
                   <input name="check_id" type="hidden" value={check.id} />
                   <input
@@ -118,8 +119,7 @@ function Notes({ notes }: { notes: IncidentNotePublic[] }) {
 function OpenForms({ api }: { api: string }) {
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      <form action={`${api}/action`} className={CARD} method="post">
-        <WriterField />
+      <KeptForm action={`${api}/action`} className={CARD} comesBack>
         <h2 className="font-semibold">Record an action</h2>
         <label className="block text-sm">
           What was done
@@ -132,15 +132,15 @@ function OpenForms({ api }: { api: string }) {
           />
         </label>
         <IncidentSubmit>Record action</IncidentSubmit>
-      </form>
-      <form action={`${api}/note`} className={CARD} method="post">
-        <WriterField />
+      </KeptForm>
+      <KeptForm action={`${api}/note`} className={CARD} comesBack>
         <h2 className="font-semibold">Add a note</h2>
         {/* Post privacy first so a truncated body cannot lose it after the text. */}
         <label className="flex min-h-11 items-center gap-2 text-sm">
           <input
             aria-describedby="private-note-warning"
             className="size-5 shrink-0"
+            data-draft-privacy=""
             name="private"
             type="checkbox"
             value="true"
@@ -162,9 +162,10 @@ function OpenForms({ api }: { api: string }) {
           />
         </label>
         <IncidentSubmit>Add note</IncidentSubmit>
-      </form>
+      </KeptForm>
       <form
         action={`${api}/close`}
+        autoComplete="off"
         className="bg-card flex flex-wrap items-center justify-between gap-3 rounded-md border p-4 md:col-span-2"
         method="post"
       >
@@ -298,8 +299,7 @@ export default async function IncidentPage({
           />
           {writable ? <OpenForms api={api} /> : null}
           {incident.status === "closed" ? (
-            <form action={`${api}/reopen`} className={CARD} method="post">
-              <WriterField />
+            <KeptForm action={`${api}/reopen`} className={CARD} comesBack>
               <h2 className="font-semibold">Reopen the incident</h2>
               <p className="text-muted-foreground text-sm">
                 This incident is locked. Reopening records your reason on the
@@ -316,7 +316,7 @@ export default async function IncidentPage({
                 />
               </label>
               <IncidentSubmit>Reopen incident</IncidentSubmit>
-            </form>
+            </KeptForm>
           ) : null}
         </IncidentForms>
       </WriterProvider>

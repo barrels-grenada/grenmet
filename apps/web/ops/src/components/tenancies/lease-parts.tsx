@@ -73,7 +73,7 @@ export function Moves({
     const left = outstandingCount ?? 0;
     return (
       <Fold title="End the tenancy">
-        <KeptForm action={`${api}/end`} className={CARD}>
+        <KeptForm action={`${api}/end`} className={CARD} comesBack>
           {overdue(lease, grenadaToday()) ? null : (
             <p>
               The agreed end date is {longDay(lease.end_date)}. Ending it today
@@ -170,7 +170,7 @@ export function Documents({
             {!document.withdrawn_at &&
             can.has("tenancies.documents.withdraw") ? (
               <Fold title="Withdraw it">
-                <KeptForm action={`${api}/withdraw`} className={CARD}>
+                <KeptForm action={`${api}/withdraw`} className={CARD} comesBack>
                   <input name="document_id" type="hidden" value={document.id} />
                   <Text label="Reason" most={500} name="reason" />
                   <button className={BUTTON} type="submit">
@@ -229,7 +229,7 @@ function Item({
       ) : null}
       {!history && out(item) && can.has("tenancies.items.lost") ? (
         <Fold title="Record it as lost">
-          <KeptForm action={`${api}/item-lost`} className={CARD}>
+          <KeptForm action={`${api}/item-lost`} className={CARD} comesBack>
             <input name="item_id" type="hidden" value={item.id} />
             <Text label="What happened" most={500} name="reason" />
             <button className={BUTTON} type="submit">
@@ -284,7 +284,12 @@ export function Items({
       />
       {running(lease) && can.has("tenancies.items.issue") ? (
         <Fold title="Hand out a key or equipment">
-          <KeptForm action={`${api}/item`} className={CARD} once={randomUUID()}>
+          <KeptForm
+            action={`${api}/item`}
+            className={CARD}
+            comesBack
+            once={randomUUID()}
+          >
             <Choice
               label="Key or equipment"
               name="kind"

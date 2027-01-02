@@ -90,7 +90,11 @@ function Desk({
           Add a key
         </a>
       ) : null}
-      <form action={base} className="flex flex-wrap items-end gap-3">
+      <form
+        action={base}
+        autoComplete="off"
+        className="flex flex-wrap items-end gap-3"
+      >
         <label className="block min-w-0 grow sm:max-w-xs">
           Number
           <input

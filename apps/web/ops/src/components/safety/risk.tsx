@@ -252,6 +252,7 @@ export function Risk({
         >
           <SafetyForm
             action={`${api}/risk`}
+            comesBack={false}
             once={randomUUID()}
             seen={seenPrint(issue, "risk")}
           >

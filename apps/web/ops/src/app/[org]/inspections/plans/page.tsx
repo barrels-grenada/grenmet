@@ -301,6 +301,7 @@ function Plan({
             <KeptForm
               action={`${api}/${encodeURIComponent(plan.id)}/change`}
               className={FORM}
+              comesBack
               once={randomUUID()}
             >
               <input name="seen" type="hidden" value={plan.state_key} />
@@ -347,7 +348,7 @@ function NewPlan({
           </a>
         </p>
       ) : (
-        <KeptForm action={api} className={FORM} once={randomUUID()}>
+        <KeptForm action={api} className={FORM} comesBack once={randomUUID()}>
           <label className="block">
             Checklist
             <select className={FIELD} name="template_id" required>

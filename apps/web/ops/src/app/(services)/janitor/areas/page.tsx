@@ -121,6 +121,7 @@ export default async function JanitorAreasPage({
 
       <form
         aria-label="Filter areas"
+        autoComplete="off"
         className="flex flex-wrap items-end gap-3"
         method="get"
       >

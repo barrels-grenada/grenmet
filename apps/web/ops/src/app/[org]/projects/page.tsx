@@ -58,7 +58,12 @@ function NoteForm({
       <summary className="hover:bg-muted inline-flex min-h-12 cursor-pointer items-center rounded-md border px-4">
         Note of this week<span className="sr-only">: {project.name}</span>
       </summary>
-      <KeptForm action={api} className="mt-3 space-y-4" once={randomUUID()}>
+      <KeptForm
+        action={api}
+        className="mt-3 space-y-4"
+        comesBack
+        once={randomUUID()}
+      >
         <input name="change" type="hidden" value="note" />
         <input name="latest" type="hidden" value={latest?.id ?? ""} />
         <div className="grid gap-4 sm:grid-cols-2">
@@ -128,6 +133,7 @@ function NewProject({
     <KeptForm
       action={`/api/org/${encodeURIComponent(org)}/projects`}
       className="bg-card space-y-4 rounded-md border p-4"
+      comesBack
       once={randomUUID()}
     >
       <h2 className="text-lg font-semibold">Add a project</h2>
@@ -205,7 +211,7 @@ export default async function ProjectsPage({
                     )}
                     <div className="flex flex-wrap items-start gap-2">
                       <NoteForm api={api} project={project} />
-                      <form action={api} method="post">
+                      <form action={api} autoComplete="off" method="post">
                         <WriterField />
                         <input name="change" type="hidden" value="archive" />
                         <button className={LINK} type="submit">

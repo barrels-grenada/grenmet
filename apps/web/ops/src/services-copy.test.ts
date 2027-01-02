@@ -36,6 +36,14 @@ const HERE: readonly (readonly [string, string])[] = [
   ["(admin)/error.tsx", "service-error.tsx"],
   [", { offerPasskey: false }", ""],
 ];
+/** Inline forms on the Operations pages set their own browser form policy. */
+const INLINE_FORM_COUNTS: Record<string, number> = {
+  "app/(services)/janitor/areas/labels/page.tsx": 1,
+  "app/(services)/janitor/areas/page.tsx": 1,
+  "components/bus/draft-editor.tsx": 1,
+  "components/janitorial/problem-desk.tsx": 1,
+};
+const FORM_AUTOCOMPLETE = /\s+autoComplete="off"/gu;
 const OWN = /(?:^|\/)(?:error|layout)\.tsx$/u;
 const SPACES = /\s+/gu;
 const IMPORTS = /^import\s[^;]*;/gmu;
@@ -64,7 +72,12 @@ it.each(FOLDERS)("%s is the same as in GMS Admin", (here, there) => {
   const different = names.filter((name) => {
     let original = readFileSync(join(from, name), "utf8");
     for (const [a, b] of HERE) original = original.replaceAll(a, b);
-    const copy = readFileSync(join(OPS, here, name), "utf8");
+    let copy = readFileSync(join(OPS, here, name), "utf8");
+    const inline = INLINE_FORM_COUNTS[here + name];
+    if (inline) {
+      expect([...copy.matchAll(FORM_AUTOCOMPLETE)]).toHaveLength(inline);
+      copy = copy.replace(FORM_AUTOCOMPLETE, "");
+    }
     return plain(original).join() !== plain(copy).join();
   });
   expect(different).toEqual([]);

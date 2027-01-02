@@ -174,7 +174,12 @@ function Acknowledgement({
   }
   if (handover.created_by_me) {
     return (
-      <form action={`${api}/take-back`} className="space-y-2" method="post">
+      <form
+        action={`${api}/take-back`}
+        autoComplete="off"
+        className="space-y-2"
+        method="post"
+      >
         <WriterField />
         <p className="text-muted-foreground text-sm">
           Waiting for the next shift to acknowledge. Someone else has to do it.
@@ -187,7 +192,12 @@ function Acknowledgement({
     );
   }
   return (
-    <form action={`${api}/acknowledge`} className="space-y-2" method="post">
+    <form
+      action={`${api}/acknowledge`}
+      autoComplete="off"
+      className="space-y-2"
+      method="post"
+    >
       <WriterField />
       <p className="text-sm">
         Acknowledging records your name and the time. It cannot be undone.

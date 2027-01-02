@@ -140,7 +140,11 @@ function Team({
       <h2 className="text-lg font-semibold" id="team">
         {SHOW[show]?.words}
       </h2>
-      <form action={base} className="flex flex-wrap items-end gap-3">
+      <form
+        action={base}
+        autoComplete="off"
+        className="flex flex-wrap items-end gap-3"
+      >
         <label className="block">
           Show
           <select className={FIELD} defaultValue={show} name="show">

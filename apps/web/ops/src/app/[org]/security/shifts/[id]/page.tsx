@@ -30,7 +30,7 @@ const ofSummary = (summary: NonNullable<Shift["summary"]>): StandingData => ({
 
 function HandOver({ action }: Readonly<{ action: string }>) {
   return (
-    <KeptForm action={action} className="max-w-xl space-y-4">
+    <KeptForm action={action} className="max-w-xl space-y-4" comesBack>
       <label className="block">
         What the next shift has to know
         <textarea className={FIELD} maxLength={2000} name="note" rows={5} />
@@ -49,7 +49,7 @@ function HandOver({ action }: Readonly<{ action: string }>) {
 
 function Accept({ action, own }: Readonly<{ action: string; own: boolean }>) {
   return (
-    <KeptForm action={action} className="max-w-xl space-y-4">
+    <KeptForm action={action} className="max-w-xl space-y-4" comesBack>
       {own ? (
         <label className="block">
           You handed this shift over yourself. Why nobody else can accept it

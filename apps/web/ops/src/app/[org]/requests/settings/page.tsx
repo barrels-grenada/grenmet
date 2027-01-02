@@ -80,7 +80,7 @@ function SettingsForm({
   settings: RequestSettingsPublic;
 }) {
   return (
-    <KeptForm action={api} className="max-w-2xl space-y-6">
+    <KeptForm action={api} className="max-w-2xl space-y-6" comesBack>
       <input name="seen" type="hidden" value={settingsPrint(settings)} />
       <fieldset>
         <legend className="text-lg font-semibold">

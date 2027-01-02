@@ -95,7 +95,12 @@ function Odometer({ checks }: { checks: CheckPublic[] }) {
         </p>
       ) : null}
       <label className="flex min-h-12 items-center gap-3">
-        <input className="size-5" name="odometer_corrected" type="checkbox" />
+        <input
+          className="size-5"
+          data-no-draft=""
+          name="odometer_corrected"
+          type="checkbox"
+        />
         It shows less than at an earlier check, and I read it again
       </label>
     </div>
@@ -135,6 +140,7 @@ export default async function VehicleCheckPage({
             <KeptForm
               action={`/api/org/${encodeURIComponent(org)}/vehicles/${encodeURIComponent(id)}/check`}
               className="space-y-4"
+              comesBack
               once={randomUUID()}
             >
               <input name="list_version" type="hidden" value={list.version} />

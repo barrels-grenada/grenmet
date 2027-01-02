@@ -426,7 +426,11 @@ function OpenActions({
   }
 
   return (
-    <form className="max-w-prose space-y-4" onSubmit={submit}>
+    <form
+      autoComplete="off"
+      className="max-w-prose space-y-4"
+      onSubmit={submit}
+    >
       {handled && problem.handledSince ? (
         <p className="text-base font-medium break-words md:text-sm">
           {problem.handledBy || "Somebody"} is handling this since{" "}

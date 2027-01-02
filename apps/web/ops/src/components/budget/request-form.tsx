@@ -74,6 +74,7 @@ export function RequestForm({
       />
       <Long label="Details" most={1000} name="details" value={draft?.details} />
       <Text
+        draftStart={!draft}
         hint={draft ? undefined : "This year. Change it for another budget."}
         label="Year of the budget"
         name="budget_year"

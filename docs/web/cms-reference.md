@@ -110,7 +110,7 @@ revision=$(docker inspect --format '{{index .Config.Labels "org.opencontainers.i
 image=$(docker image ls --digests --filter "label=org.opencontainers.image.revision=$revision" \
   --format '{{.Repository}}@{{.Digest}}' | grep '/barrelsgd-web-cms-migrate@' | head -n 1)
 if [ -z "$image" ]; then
-  echo "No CMS migration image for the running CMS. Take its line from the last deploy's summary."
+  echo "No CMS migration image for the running CMS. Take its line from the last successful deploy's summary, or run that deploy again."
 else
   docker run --rm --memory 512m --user 1001:1001 --volumes-from "$cms" --network "container:$cms" \
     --env-file <(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$cms") \
@@ -123,10 +123,13 @@ fi
 checks only that the person named has signed in to that CMS once. It does not check
 their role, so name somebody who holds a Signal role; they become the author.
 
-Nothing is published. To undo an import, delete the drafts it listed and their pictures
-in the CMS admin. Running it again brings them back.
+Nothing is published. To undo an import, delete in the CMS admin only the drafts the
+run listed, and only the pictures that run added, keeping any that another item uses.
+A run that stopped partway prints no list: delete only drafts whose address matches a
+file in `apps/web/signal/content` and that were created during that run. Running the
+import again brings back each file's text, not edits made since.
 
-Only a change to the CMS rebuilds the migration image, so it holds Signal's files as
+A Signal change does not rebuild the migration image, so it holds Signal's files as
 they were at the last CMS build: compare the list the import prints with
 `apps/web/signal/content`. Moving or removing those files breaks the next CMS image
 build, not the change that moved them. When the stories are in live's CMS, remove the

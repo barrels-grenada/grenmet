@@ -13,7 +13,7 @@ definition for a ``dataclasses.replace`` copy, so the real registry is not chang
 """
 
 import dataclasses
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pyotp
 import pytest
@@ -23,6 +23,7 @@ from sqlalchemy import select
 from src.auth import (
     app_service,
     apps,
+    dob,
     privileged_mfa,
     service,
     sessions,
@@ -971,3 +972,42 @@ async def test_scanner_handoff_needs_pkce_and_an_authenticator_checked_at_sign_i
     row = await stored(db_async, ok.json()["session_token"])
     assert row.app_name == "ticketing"
     assert row.expires_at == row.signed_in_at + timedelta(days=30)
+
+
+@pytest.mark.usefixtures("roles")
+@pytest.mark.parametrize(
+    ("app_name", "years", "told"),
+    [
+        ("events", None, False),
+        ("events", 12, True),
+        ("events", 30, False),
+        # Only Events asks, so no other app is told.
+        (None, 12, None),
+    ],
+)
+async def test_token_exchange_tells_events_only_of_a_recorded_child(
+    async_client, db_async, events_app, app_name, years, told
+):
+    events_app()
+    user = await make_user(db_async)
+    if years is not None:
+        today = dob.today_in_grenada()
+        user.date_of_birth = today.replace(year=today.year - years, day=1)
+        await db_async.commit()
+    await grant_events_access(db_async, user)
+    _, secret = await service.create_session(
+        session=db_async, user=user, app_name=app_name
+    )
+
+    response = await async_client.post(
+        "/api/v1/auth/sessions/access-token", json={"session_token": secret}
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["recorded_under_13"] is told
+
+
+def test_recorded_under_13_ends_on_the_13th_birthday():
+    user = User(date_of_birth=date(2014, 3, 10))
+    assert dob.recorded_under_13(user, today=date(2027, 3, 9)) is True
+    assert dob.recorded_under_13(user, today=date(2027, 3, 10)) is False

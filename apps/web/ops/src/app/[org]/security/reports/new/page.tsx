@@ -70,6 +70,7 @@ export default async function NewReportPage({
               Airport
               <select
                 className={FIELD}
+                data-draft-start=""
                 defaultValue={query ? selected : (airport ?? "")}
                 name="airport"
                 required
@@ -86,6 +87,7 @@ export default async function NewReportPage({
               When it happened
               <input
                 className={FIELD}
+                data-draft-start=""
                 defaultValue={toLocalInput(new Date())}
                 name="happened_at"
                 required

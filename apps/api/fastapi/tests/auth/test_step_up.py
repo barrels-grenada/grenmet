@@ -32,7 +32,7 @@ from src.janitorial.dependencies import get_session as get_janitorial_session
 from src.janitorial.exceptions import CatalogueUnavailableError
 from src.rate_limit import limiter
 from src.utils.datetime import utc_now
-from tests.factories import make_user
+from tests.factories import make_department, make_employee, make_user
 from tests.totp_codes import wrong_authenticator_code
 
 pytestmark = pytest.mark.real_step_up
@@ -915,6 +915,7 @@ def test_every_route_with_a_step_up_dependency_is_in_the_enforced_list() -> None
     gates = {
         "get_step_up_superuser",
         "require_console_step_up",
+        "require_assignment_step_up",
         "require_holder_step_up",
         "require_portal_holder_step_up",
         "require_access_step_up",
@@ -1025,6 +1026,7 @@ def _gated_routes() -> set[tuple[str, str]]:
     gates = {
         "get_step_up_superuser",
         "require_console_step_up",
+        "require_assignment_step_up",
         "require_holder_step_up",
         "require_portal_holder_step_up",
         "require_access_step_up",
@@ -1072,6 +1074,76 @@ def _needs_step_up(response: Any) -> bool:
     return response.status_code == 403 and response.json().get("code") == (
         "step_up_required"
     )
+
+
+async def test_hr_session_gives_and_ends_a_role_only_with_a_fresh_code(
+    async_client, db_async: AsyncSession
+) -> None:
+    """Barrels HR gives and ends a person's role with a fresh code on its own session.
+    It never reaches a console role, and editing what a role holds stays closed to it."""
+    console = await _console_role(db_async)
+    ordinary = Role(name=f"plain-{uuid.uuid4().hex[:8]}")
+    db_async.add(ordinary)
+    cold = await make_admin(db_async, app_name="hr")
+    warm = await make_admin(db_async, app_name="hr", stepped_up=True)
+    target = await make_user(db_async)
+    await db_async.commit()
+    department = await make_department(db_async, f"dept-{uuid.uuid4().hex[:8]}")
+    await make_employee(db_async, user=target, department_id=department.id)
+
+    def give(role: Role, admin):
+        return async_client.post(
+            "/api/v1/auth/role-assignments",
+            json={"user_id": str(target.id), "role_id": str(role.id)},
+            headers=admin.headers,
+        )
+
+    assert _needs_step_up(await give(ordinary, cold))
+    assert _needs_step_up(await give(console, warm))
+
+    given = await give(ordinary, warm)
+    assert given.status_code == 201, given.text
+    url = f"/api/v1/auth/role-assignments/{given.json()['id']}"
+    change = {"scope": "SELF"}
+    assert _needs_step_up(
+        await async_client.patch(url, json=change, headers=cold.headers)
+    )
+    changed = await async_client.patch(url, json=change, headers=warm.headers)
+    assert changed.status_code == 200, changed.text
+    assert _needs_step_up(await async_client.delete(url, headers=cold.headers))
+    assert (await async_client.delete(url, headers=warm.headers)).status_code == 204
+
+    assert _needs_step_up(
+        await async_client.patch(
+            f"/api/v1/auth/roles/{ordinary.id}",
+            json={"description": "x"},
+            headers=warm.headers,
+        )
+    )
+
+
+async def test_hr_session_never_changes_or_ends_a_held_console_role(
+    async_client, db_async: AsyncSession
+) -> None:
+    from src.auth.models import RoleAssignmentScope, UserRoleAssignment
+
+    console = await _console_role(db_async)
+    admin = await make_admin(db_async, app_name="hr", stepped_up=True)
+    target = await make_user(db_async)
+    held = UserRoleAssignment(
+        organisation_id="gaa",
+        user_id=target.id,
+        role_id=console.id,
+        scope=RoleAssignmentScope.SELF,
+    )
+    db_async.add(held)
+    await db_async.commit()
+    url = f"/api/v1/auth/role-assignments/{held.id}"
+
+    assert _needs_step_up(
+        await async_client.patch(url, json={"scope": "SELF"}, headers=admin.headers)
+    )
+    assert _needs_step_up(await async_client.delete(url, headers=admin.headers))
 
 
 async def test_gms_portal_session_gets_no_exemption_for_console_roles(

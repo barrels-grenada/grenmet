@@ -138,6 +138,7 @@ function NewIssue({
         ) : null}
         {programmes.length > 1 ? (
           <SelectField
+            draftStart
             id="new-programme"
             label="Programme"
             name="programme"
@@ -149,7 +150,13 @@ function NewIssue({
             value={programmes[0]?.path}
           />
         ) : (
-          <input name="programme" type="hidden" value={programmes[0]?.path} />
+          <input
+            aria-label="Programme"
+            data-draft-start={programmes[0]?.name}
+            name="programme"
+            type="hidden"
+            value={programmes[0]?.path}
+          />
         )}
         <TextField
           hint="A few words, such as: fuel spill at stand 2."

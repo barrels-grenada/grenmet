@@ -154,23 +154,34 @@ describe("when it asks", () => {
     expect(prompt()).not.toHaveAttribute("aria-modal");
   });
 
-  it("does not ask again once a choice is stored, for six months", () => {
-    const { unmount } = show();
-    wait(ASK_AFTER_MS);
-    fireEvent.click(screen.getByRole("button", { name: "Decline" }));
-    expect(prompt()).toBeNull();
-    unmount();
+  it("asks again six months after an Accept, and not again after a Decline", () => {
+    for (const [answer, asksAgain] of [
+      ["Accept", true],
+      ["Decline", false],
+    ] as const) {
+      const { unmount } = show();
+      wait(ASK_AFTER_MS);
+      fireEvent.click(screen.getByRole("button", { name: answer }));
+      expect(prompt()).toBeNull();
+      unmount();
 
-    show();
-    wait(ASK_AFTER_MS);
-    expect(prompt()).toBeNull();
-    cleanup();
+      show();
+      wait(ASK_AFTER_MS);
+      expect(prompt()).toBeNull();
+      cleanup();
 
-    vi.setSystemTime(Date.now() + CONSENT_MAX_AGE_MS);
-    expect(readSavedConsent()).toBeNull();
-    show();
-    wait(ASK_AFTER_MS);
-    expect(prompt()).toBeVisible();
+      vi.setSystemTime(Date.now() + CONSENT_MAX_AGE_MS);
+      // Only what the browser stored may answer.
+      forgetDeclineInMemory();
+      show();
+      wait(ASK_AFTER_MS);
+      expect(prompt() !== null).toBe(asksAgain);
+      expect(readSavedConsent()).toBe(asksAgain ? null : "declined");
+      cleanup();
+      localStorage.clear();
+      writeBrowserCookie(`${CONSENT_COOKIE}=; Max-Age=0; Path=/`);
+      forgetDeclineInMemory();
+    }
   });
 
   it("honours a choice made on another Barrels site (the shared cookie alone)", () => {

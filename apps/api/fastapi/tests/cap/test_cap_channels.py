@@ -55,6 +55,7 @@ from src.push.models import PushSubscription
 from src.push.schemas import PushKeys, PushSubscribeRequest
 from src.storage.service import storage_service
 from src.subscriptions import list_hooks
+from src.subscriptions import service as subscription_service
 from src.subscriptions.models import ListSubscription, SubscriptionStatus
 from src.utils.datetime import utc_now
 from src.wxproducts.warning_pdf import warning_context
@@ -300,6 +301,46 @@ async def test_warning_email_queued_without_a_link_has_no_unsubscribe_headers(
 
     (call,) = sent
     assert "headers" not in call
+
+
+@pytest.mark.parametrize("look_up_fails", [False, True])
+async def test_queued_warning_with_an_old_link_is_sent_with_a_current_one(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, look_up_fails: bool
+) -> None:
+    monkeypatch.setattr(email_settings, "NON_PRODUCTION_RECIPIENTS", "")
+    monkeypatch.setattr(email_settings, "EMAILS_FROM_EMAIL", "sender@example.test")
+    monkeypatch.setattr(email_settings, "RESEND_API_KEY", "re_test")
+    monkeypatch.setattr(email_settings, "EMAIL_RENDER_URL", None)
+    sent: list[dict[str, Any]] = []
+    monkeypatch.setattr(email_module, "send_email", lambda **kw: sent.append(kw))
+    alert = await _add_published_alert(db_async)
+    ident = alert.identifier
+    subscriber = await _subscriber(db_async)
+    await _run(db_async, alert, "publish.email")
+    (mail,) = await _mails(db_async, ident)
+    old = mail.props["unsubscribeLink"]
+    # The reader signs up again while the warning waits.
+    subscriber.requested_at = utc_now()
+    await db_async.commit()
+    if look_up_fails:
+
+        async def broken(session: AsyncSession, _link: str) -> str | None:
+            await session.execute(text("SELECT 1 / 0"))
+            return None
+
+        monkeypatch.setattr(subscription_service, "renewed_unsubscribe_link", broken)
+
+    await outbox.drain(db_async, only_topics=[notification_service.EMAIL_DELIVER])
+
+    (call,) = sent
+    header = call["headers"]["List-Unsubscribe"].strip("<>")
+    if look_up_fails:
+        assert header == old
+    else:
+        assert header != old
+        assert await subscription_service.unsubscribe_context(
+            session=db_async, token=header.split("token=")[1]
+        )
 
 
 async def test_email_carries_the_most_severe_block(db_async: AsyncSession) -> None:

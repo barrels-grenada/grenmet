@@ -25,7 +25,10 @@ from src.notifications.models import (
 )
 from src.rate_limit import limiter
 from src.subscriptions import service
-from src.subscriptions.constants import UNSUBSCRIBE_PURPOSE
+from src.subscriptions.constants import (
+    NEWSLETTER_PREFERENCES_PATH,
+    UNSUBSCRIBE_PURPOSE,
+)
 from src.subscriptions.models import ListSubscription, SubscriptionStatus
 from src.utils.datetime import utc_now
 from src.utils.email_hash import hash_email
@@ -384,7 +387,9 @@ async def test_queued_mail_gets_a_working_link_after_a_new_sign_up(
 
     assert fresh is not None
     assert fresh_prefs is not None
-    assert fresh_prefs.startswith("https://example.test/")
+    assert fresh_prefs.split("?")[0] == (
+        f"https://example.test{NEWSLETTER_PREFERENCES_PATH}"
+    )
     assert await service.renewed_unsubscribe_link(db_async, "https://x.test/a") is None
     assert await _stop(async_client, _token(fresh)) == 200
 

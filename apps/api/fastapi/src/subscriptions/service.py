@@ -496,8 +496,8 @@ async def renewed_unsubscribe_link(session: AsyncSession, link: str) -> str | No
     row = await session.get(ListSubscription, subscription_id, populate_existing=True)
     if row is None or _link_acts_on(token, row):
         return None
-    if "/preferences" in urlsplit(link).path:
-        return preferences_link(link.split("/preferences")[0], row.id)
+    if NEWSLETTER_PREFERENCES_PATH in link:
+        return preferences_link(link.split(NEWSLETTER_PREFERENCES_PATH)[0], row.id)
     return unsubscribe_link(row.id)
 
 

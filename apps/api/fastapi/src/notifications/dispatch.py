@@ -602,7 +602,8 @@ async def _bring_up_to_date(session: AsyncSession, row: OutboundEmail) -> None:
 
 async def _renew_list_links(session: AsyncSession, row: OutboundEmail) -> None:
     """Replace list links that stopped acting while the mail waited, so the footer
-    and the ``List-Unsubscribe`` header of a queued mail still work."""
+    and the ``List-Unsubscribe`` header of a queued mail still work. The
+    ``quietLink`` of a "now open" mail is not renewed."""
     links = {
         name: link
         for name in ("unsubscribeLink", "preferencesLink")

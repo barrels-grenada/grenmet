@@ -1,4 +1,5 @@
 import uuid
+from collections import defaultdict
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -11,14 +12,20 @@ from src.organisations.models import Membership, MembershipStatus
 from src.utils.timezones import GRENADA
 
 from . import events, service
-from .models import Notification
+from .models import Notification, NotificationDelivery
 
 EVENT_KEY = "aviationmet.warning_changed"
 CANCELLATION_USEFUL_FOR = timedelta(days=1)
 _WARNING = "aviation_warning"
+_EXPIRY = "aviation_warning_expiry"
 _CANCELLATION = "aviation_warning_cancellation"
 _KINDS = {"aerodrome": "Aerodrome warning", "wind_shear": "Wind-shear warning"}
-_PREFIXES = {"issued": "", "amended": "Amended: ", "cancelled": "Cancelled: "}
+_PREFIXES = {
+    "issued": "",
+    "amended": "Amended: ",
+    "cancelled": "Cancelled: ",
+    "expired": "Ended: ",
+}
 
 
 @dataclass(frozen=True)
@@ -30,12 +37,13 @@ class WarningDetails:
     valid_from: datetime
     valid_to: datetime
     cancelled_at: datetime | None
-    replaces: str | None
+    previous: dict[str, str]
+    ended: bool
     link_path: str
 
 
 WarningSource = Callable[
-    [AsyncSession, str, str, bool], Awaitable[WarningDetails | None]
+    [AsyncSession, str, str, str], Awaitable[WarningDetails | None]
 ]
 _source: WarningSource | None = None
 
@@ -94,8 +102,7 @@ async def on_warning(session: AsyncSession, event: IntegrationEvent) -> None:
         return
     step = event.name.rsplit("_", 1)[-1]
     warning_id = event.data.model_dump()["warning_id"]
-    cancelled = step == "cancelled"
-    details = await _source(session, organisation_id, warning_id, cancelled)
+    details = await _source(session, organisation_id, warning_id, step)
     if details is None:
         return
     recipients = await _recipients(session, organisation_id)
@@ -103,38 +110,87 @@ async def on_warning(session: AsyncSession, event: IntegrationEvent) -> None:
         return
     label = f"{details.aerodrome} {_KINDS[details.kind]} {details.reference}"
     validity = f"{_time(details.valid_from)} to {_time(details.valid_to)}"
+    entity_type = _WARNING
     if details.cancelled_at is not None:
+        entity_type = _CANCELLATION
         summary = (
             f"This warning was cancelled at {_time(details.cancelled_at)}. "
             f"Original validity {validity}."
         )
+    elif details.ended:
+        step = "expired"
+        entity_type = _EXPIRY
+        summary = f"The replacement warning ended at {_time(details.valid_to)}."
     else:
         summary = f"{details.conditions}. Valid {validity}."
-    if step == "amended" and details.replaces:
-        summary = f"Replaces warning {details.replaces}. {summary}"
-    await service.notify(
-        session,
-        event_key=EVENT_KEY,
-        organisation_id=organisation_id,
-        recipients=recipients,
-        recipients_only=True,
-        context={"title": f"{_PREFIXES[step]}{label}", "summary": summary},
-        link_path=details.link_path,
-        entity_type=_CANCELLATION if cancelled else _WARNING,
-        entity_id=warning_id,
-        dedupe_key=f"aviationmet.{step}:{warning_id}",
-    )
+
+    # Urgent notices always reach the bell. Different people may have joined
+    # between amendments, so group only those with the same notice history.
+    known: dict[uuid.UUID, set[str]] = defaultdict(set)
+    if step == "expired":
+        # A delivered amendment already gave its recipients the new end time.
+        sent = await session.scalars(
+            select(Notification.recipient_user_id)
+            .join(NotificationDelivery)
+            .where(
+                Notification.organisation_id == organisation_id,
+                Notification.event_key == EVENT_KEY,
+                Notification.entity_type == _WARNING,
+                Notification.entity_id == warning_id,
+                NotificationDelivery.sent_at.is_not(None),
+            )
+        )
+        recipients.difference_update(sent)
+    if details.previous:
+        rows = await session.execute(
+            select(Notification.recipient_user_id, Notification.entity_id).where(
+                Notification.organisation_id == organisation_id,
+                Notification.event_key == EVENT_KEY,
+                Notification.entity_type == _WARNING,
+                Notification.entity_id.in_(details.previous),
+                Notification.recipient_user_id.in_(recipients),
+                Notification.in_bell.is_(True),
+            )
+        )
+        for user_id, prior_id in rows:
+            if prior_id:
+                known[user_id].add(prior_id)
+
+    groups: dict[str, set[uuid.UUID]] = defaultdict(set)
+    for user_id in recipients:
+        refs = [ref for key, ref in details.previous.items() if key in known[user_id]]
+        if step == "expired" and not refs:
+            continue
+        message = summary
+        if step == "amended" and details.previous:
+            refs = refs or [next(iter(details.previous.values()))]
+            message = f"Replaces warning {', '.join(refs)}. {summary}"
+        elif refs:
+            message += f" Earlier warnings no longer in effect: {', '.join(refs)}."
+        groups[message].add(user_id)
+
+    for message, group in groups.items():
+        await service.notify(
+            session,
+            event_key=EVENT_KEY,
+            organisation_id=organisation_id,
+            recipients=group,
+            recipients_only=True,
+            context={"title": f"{_PREFIXES[step]}{label}", "summary": message},
+            link_path=details.link_path,
+            entity_type=entity_type,
+            entity_id=warning_id,
+            dedupe_key=f"aviationmet.{step}:{warning_id}",
+        )
 
 
 async def email_still_wanted(session: AsyncSession, notice: Notification) -> bool:
     if not notice.organisation_id or not notice.entity_id or _source is None:
         return False
-    details = await _source(
-        session,
-        notice.organisation_id,
-        notice.entity_id,
-        notice.entity_type == _CANCELLATION,
+    step = {_CANCELLATION: "cancelled", _EXPIRY: "expired"}.get(
+        notice.entity_type or "", "issued"
     )
+    details = await _source(session, notice.organisation_id, notice.entity_id, step)
     return details is not None and notice.recipient_user_id in await _recipients(
         session, notice.organisation_id
     )

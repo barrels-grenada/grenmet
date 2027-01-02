@@ -179,6 +179,11 @@ def test_sensitive_fields_are_never_written() -> None:
             "status_code": 404,
             "credentials": "abc",
             "api-key": "abc",
+            "totp_code": 123456,
+            "otps": "123456",
+            "otpcode": 123456,
+            "private-key": "abc",
+            "sign-in-code": 123456,
             "items": [{"token": "abc"}],
             "error_type": "ValueError",
         }
@@ -196,6 +201,11 @@ def test_sensitive_fields_are_never_written() -> None:
         "gate_pin",
         "credentials",
         "api-key",
+        "totp_code",
+        "otps",
+        "otpcode",
+        "private-key",
+        "sign-in-code",
     ):
         assert line[key] == "[redacted]", key
     assert (line["mapping"], line["status_code"]) == ("kept", 404)

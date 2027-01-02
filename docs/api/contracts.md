@@ -1138,8 +1138,9 @@ and the API echoes it back; anything else is replaced with a random 32-character
 ID, so the header cannot inject log content. The same ID is written to every log
 line for that request (`request_id` in JSON logs) and set as the `request_id`
 Sentry tag, so a failed call can be traced from the browser to the API log and
-the Sentry event. It is random and carries no user data. The header is not part
-of the OpenAPI schema.
+the Sentry event. A web app tags an error report with the ID of the failed answer
+when it has the shape of a random one. It carries no user data. The header is not
+part of the OpenAPI schema.
 
 ## Organisations (ADR-0022)
 

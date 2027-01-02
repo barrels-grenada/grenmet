@@ -35,8 +35,8 @@ _BASE_FIELDS = ("asctime", "levelname", "name", "message")
 # (`booking_tokens`, `phone_requests_removed`).
 # Codes are named one by one: `status_code` or a station code must stay.
 _SECRET_KEY = re.compile(
-    r"(^|[_-])(otp|pin)($|[_-])|passcode|passphrase|private_?key"
-    r"|(reset|verification|access|login|sign_?in|recovery|backup)[_-]?code"
+    r"(^|[_-])([ht]?otps?|pin)($|[_-])|otp_?code|passcode|passphrase|private[_-]?key"
+    r"|(reset|verification|access|login|sign[_-]?in|recovery|backup)[_-]?code"
 )
 _SENSITIVE_KEY = re.compile(
     r"password|passwd|secret|token|authorization|cookie|credential|api[_-]?key"

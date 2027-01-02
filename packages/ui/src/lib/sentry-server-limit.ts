@@ -1,4 +1,4 @@
-import type { ErrorEvent } from "./sentry-privacy";
+import type { ErrorEvent, ErrorHint } from "./sentry-privacy";
 import { scrubSentryEvent } from "./sentry-privacy";
 
 const WINDOW_MS = 60 * 60 * 1000;
@@ -42,10 +42,10 @@ export function createServerBeforeSend(
   const perFault = new Map<string, number>();
   const reported = new Set<string>();
 
-  return <T extends ErrorEvent>(event: T): T | null => {
+  return <T extends ErrorEvent>(event: T, hint?: ErrorHint): T | null => {
     // Before scrubbing, which removes the message the key looks at.
     const key = faultKey(event);
-    const scrubbed = scrubSentryEvent(event);
+    const scrubbed = scrubSentryEvent(event, hint);
     if (now() - windowStart >= WINDOW_MS) {
       windowStart = now();
       total = 0;

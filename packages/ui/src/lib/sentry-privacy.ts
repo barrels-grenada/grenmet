@@ -170,14 +170,35 @@ export function safeErrorText(text: string): string {
   );
 }
 
+/** The shape of a random ID. A caller may choose `X-Request-ID`, so words are not kept. */
+const RANDOM_ID =
+  /^(?:[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/u;
+
+export interface ErrorHint {
+  originalException?: unknown;
+}
+
+/** The `X-Request-ID` of the API answer an error was raised from, if any. */
+function apiRequestId(error: unknown): string | undefined {
+  const headers = (error as { headers?: unknown } | null | undefined)?.headers;
+  if (!(headers instanceof Headers)) return undefined;
+  const id = headers.get("x-request-id");
+  return id && RANDOM_ID.test(id) ? id : undefined;
+}
+
 /** Keep error types and stack locations, excluding customer content and identity. */
-export function scrubSentryEvent<T extends ErrorEvent>(event: T): T {
+export function scrubSentryEvent<T extends ErrorEvent>(
+  event: T,
+  hint?: ErrorHint
+): T {
+  const requestId = apiRequestId(hint?.originalException);
   event.user = keepUserId(event.user);
   event.request = undefined;
   event.extra = undefined;
   event.breadcrumbs = undefined;
   event.contexts = undefined;
-  event.tags = keepSafeTags(event.tags);
+  const tags = keepSafeTags(event.tags);
+  event.tags = requestId ? { ...tags, request_id: requestId } : tags;
   event.logentry = undefined;
   event.transaction = undefined;
   if (event.message) event.message = "[redacted]";

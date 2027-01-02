@@ -561,7 +561,7 @@ async def drain(
 def _logged_as(request_id: str | None) -> Iterator[None]:
     """A message's lines and Sentry events carry the ID that queued it.
 
-    A row queued outside a request or job keeps the drain run's own ID."""
+    A row without a stored ID keeps the drain run's own ID."""
     if not request_id:
         yield
         return

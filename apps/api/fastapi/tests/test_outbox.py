@@ -389,6 +389,38 @@ async def test_a_handler_logs_under_the_id_that_queued_the_message(
     assert seen == {topic: queued, unqueued: "drain-run-123456"}
 
 
+async def test_a_failed_handler_gives_back_the_drain_runs_id(
+    db_async: AsyncSession,
+) -> None:
+    failing, after = _topic(), _topic()
+    seen: dict[str, str | None] = {}
+    queued = str(uuid.uuid4())
+
+    async def fail(_session: AsyncSession, message: OutboxMessage) -> None:
+        seen[message.topic] = current_request_id()
+        raise RuntimeError("down")
+
+    async def handle(_session: AsyncSession, message: OutboxMessage) -> None:
+        seen[message.topic] = current_request_id()
+
+    outbox.handler(failing)(fail)
+    outbox.handler(after)(handle)
+    token = bind_request_id(queued)
+    try:
+        await _enqueue(db_async, failing)
+    finally:
+        reset_request_id(token)
+    await _enqueue(db_async, after)
+    token = bind_request_id("drain-run-123456")
+    try:
+        await outbox.drain(db_async)
+        assert current_request_id() == "drain-run-123456"
+    finally:
+        reset_request_id(token)
+
+    assert seen == {failing: queued, after: "drain-run-123456"}
+
+
 async def test_an_id_a_caller_worded_is_not_stored(db_async: AsyncSession) -> None:
     token = bind_request_id("jane.doe-1990")
     try:

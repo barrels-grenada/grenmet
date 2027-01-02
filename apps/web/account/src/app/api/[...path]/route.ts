@@ -1,3 +1,4 @@
+import { authDownloadMyDataMutationKey } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
 import {
   clearSessionCookieOnResponse,
@@ -25,7 +26,7 @@ const MAX_REQUEST_BYTES = 6 * 1024 * 1024;
 
 /** The only API zone the browser may reach through this app. */
 const API_PREFIX = "/api/v1/";
-const PERSONAL_EXPORT_PATH = "/api/v1/auth/users/me/export";
+const PERSONAL_EXPORT_PATH = authDownloadMyDataMutationKey()[0].url;
 
 const HOP_BY_HOP_RESPONSE_HEADERS = new Set([
   "connection",

@@ -17,7 +17,7 @@ const MARKUP = /[\\`*_[\]<>!]/gu;
 /** Marks that only mean something where a line starts: headings and lists. */
 const LINE_START = /^(\s*)(#{1,6}(?=\s)|[-+](?=\s))/u;
 const NUMBERED_START = /^(\s*\d+)([.)])(?=\s)/u;
-const SAFE_URL = /^(?:https?:\/\/|mailto:|tel:|\/(?!\/)|#)[^\s()<>]*$/iu;
+const SAFE_URL = /^(?:https?:\/\/|mailto:|tel:|\/(?![/\\])|#)[^\s()<>]*$/iu;
 
 const nodesOf = (node: LexicalNode) =>
   Array.isArray(node.children) ? node.children : [];

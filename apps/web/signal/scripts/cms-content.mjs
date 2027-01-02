@@ -68,6 +68,8 @@ async function list(fetchImpl, base, kind) {
 /** A copy in the site itself, so that readers never depend on the CMS. */
 async function savePicture(fetchImpl, base, directory, picture) {
   if (!picture) return;
+  // The error would repeat what it was given, and the log is kept.
+  if (!URL.canParse(picture.url, base)) fail("a picture address is unreadable");
   const url = new URL(picture.url, base);
   const extension = PICTURE.exec(url.pathname)?.[0].toLowerCase();
   if (url.origin !== new URL(base).origin || !extension)
@@ -170,19 +172,21 @@ export async function writeCmsContent({
   const content = { source: "files", stories: [], briefs: [] };
   if (base) {
     checkAddress(base);
+    // Only the origin is used, so nothing else in the setting can reach a message.
+    const { origin } = new URL(base);
     await mkdir(pictures, { recursive: true });
     const stories = [];
-    for (const item of await list(fetchImpl, base, "stories")) {
+    for (const item of await list(fetchImpl, origin, "stories")) {
       const picture = await savePicture(
         fetchImpl,
-        base,
+        origin,
         pictures,
         item.picture
       );
       // null, not left out: no file picture may stand in for one taken down.
       stories.push({ ...toStory(item, sections), picture: picture ?? null });
     }
-    const briefs = (await list(fetchImpl, base, "briefs")).map(toBrief);
+    const briefs = (await list(fetchImpl, origin, "briefs")).map(toBrief);
     // One list may be emptied by taking its last item down. Both empty is far
     // likelier the wrong CMS, or one nothing has been published to yet.
     if (stories.length + briefs.length === 0) fail("both feeds are empty");

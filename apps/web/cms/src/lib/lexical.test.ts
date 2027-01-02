@@ -95,6 +95,8 @@ it("keeps the words of a link that has a sign-in in it, not the link", () => {
     "https://name:word@example.test/",
     "HTTPS://name@example.test/",
     "//name:word@example.test/",
+    "/\\elsewhere.example.test/",
+    "http://[",
   ])
     expect(link(url)).toBe("here");
   expect(link("HTTPS://example.test/")).toBe("[here](HTTPS://example.test/)");

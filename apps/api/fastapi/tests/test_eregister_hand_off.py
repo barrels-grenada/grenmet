@@ -308,6 +308,24 @@ async def test_one_run_reports_a_limited_number_of_hours_newest_first(
 
 
 @pytest.mark.usefixtures("incoming", "recipients")
+async def test_hours_already_told_do_not_use_up_the_limit(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    duty: User,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _ = send_client
+    monkeypatch.setattr(shared_sweeps, "MAX_ROWS", 1)
+    monkeypatch.setattr(sends, "dispatch_after_acceptance", _stopped)
+    await _accept(client)
+    await _second_hour(client)
+    await _sweep()
+    await _sweep()
+    notices = await _not_queued(db_async, duty)
+    assert len(notices) == 2, notices
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
 async def test_handled_hours_do_not_use_up_the_limit(
     send_client: tuple[httpx.AsyncClient, User],
     db_async: AsyncSession,

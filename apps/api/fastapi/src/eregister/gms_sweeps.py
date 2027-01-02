@@ -376,8 +376,8 @@ async def hand_off_missing(
 
     A queued or sent row counts for any approval of the observation, because the
     hand-off refuses to repeat it. Any other row counts only for the approval it
-    was made after. One run reports at most ``MAX_ROWS`` hours, newest first, so
-    older ones that were already told never hold back a new one.
+    was made after. One run newly reports at most ``MAX_ROWS`` hours,
+    newest first; hours already told do not count.
     """
     moment = gms_sweeps.utc_moment(now)
     accepted = (
@@ -427,7 +427,6 @@ async def hand_off_missing(
             session, register, station, row["observed_at"], row["qc_at"]
         ):
             continue
-        reported += 1
         if recipients is None:
             recipients = await gms.duty_or_holders(
                 session, gms.SENDER_PERMISSIONS, now=moment
@@ -435,7 +434,7 @@ async def hand_off_missing(
         # The approval is part of the key: a reopened hour that is lost again is
         # told again, and not folded into the earlier notice.
         key = f"{gms.SEND_FAILED}:register_hand_off:{row['id']}:{row['qc_at'].isoformat()}"
-        told += await gms.tell(
+        new = await gms.tell(
             session,
             gms.SEND_FAILED,
             recipients,
@@ -456,6 +455,10 @@ async def hand_off_missing(
             dedupe_key=key,
             group_key=key,
         )
+        # Only a notice that was new counts: an hour told on an earlier run must
+        # not keep an older, untold one waiting until it is past the look-back.
+        reported += bool(new)
+        told += new
     return told
 
 

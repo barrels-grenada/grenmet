@@ -6,7 +6,7 @@ Public: the person is signed out everywhere. What proves who asks is in
 
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 from starlette.requests import Request
 
 from src.auth import closed_accounts
@@ -16,7 +16,9 @@ from src.auth.closed_account_schemas import (
     ClosedAccountPublic,
     ClosedAccountRestore,
     ClosedAccountWipe,
+    PersonalExportWithProof,
 )
+from src.auth.schemas import PersonalExportFile
 from src.dependencies import SessionDep
 from src.models import ApiError, Message
 from src.openapi_responses import RateLimitedBody
@@ -61,7 +63,7 @@ async def send_closed_account_code(
         "Checks the emailed code and, when the account uses one, the authenticator or "
         "recovery code. Without the second it answers 400 with "
         "`code: second_step_required` and the emailed code stays usable. The reply "
-        "holds a proof for restore or wipe, good once and for ten minutes. It signs "
+        "holds a ten-minute proof for downloads, spent by restore or wipe. It signs "
         "nobody in."
     ),
     responses={
@@ -145,3 +147,27 @@ async def wipe_closed_account(
     del request
     await closed_accounts.wipe(session, proof=body.proof)
     return Message(message="Your account is deleted")
+
+
+@router.post(
+    "/export",
+    summary="Download your data while your account is closed",
+    description="Checks the proof without spending it. Shares the signed-in limit of five downloads in 24 hours.",
+    response_class=Response,
+    responses={
+        **_SPENT,
+        200: {
+            "description": "The file",
+            "model": PersonalExportFile,
+            "content": {"text/html": {"schema": {"type": "string"}}},
+        },
+    },
+)
+@limiter.limit("10/minute")
+async def download_closed_account_data(
+    request: Request, session: SessionDep, body: PersonalExportWithProof
+) -> Response:
+    del request
+    download = await closed_accounts.export(session, body)
+    await session.commit()
+    return download.response()

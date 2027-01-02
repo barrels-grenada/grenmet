@@ -495,7 +495,7 @@ async def test_a_deletion_that_ends_while_the_download_waits_gives_no_file(
     )
     with pytest.raises(personal_export.NoExportForDeletedAccountError):
         await personal_export.make_download(
-            db_async, user=stale, file_format="json", still_signed_in=_signed_in
+            db_async, user=stale, file_format="json", still_authorized=_signed_in
         )
     rows = list(
         await db_async.scalars(
@@ -590,7 +590,7 @@ async def test_the_file_is_written_out_in_a_thread_after_the_account_is_let_go(
 
     monkeypatch.setattr(personal_export, "_written", watched)
     download = await personal_export.make_download(
-        db_async, user=user, file_format=file_format, still_signed_in=_signed_in
+        db_async, user=user, file_format=file_format, still_authorized=_signed_in
     )
     assert seen == [(False, False)]
     assert user.email.encode() in download.content

@@ -1,7 +1,7 @@
 """What the owner of a closed account can do without being signed in (#5140).
 
 The proof is that of an ordinary sign-in with an emailed code, second step included. It
-gives no session: only a one-use token for ``restore`` or ``wipe``. A stranger who types
+gives no session: a token for downloads, spent by ``restore`` or ``wipe``. A stranger who types
 an address gets the same reply whether it has a closed account, an open one or none.
 """
 
@@ -12,7 +12,15 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email_layout as layout
-from src.auth import app_service, closure_emails, closures, modern_service, service
+from src.auth import (
+    app_service,
+    closure_emails,
+    closures,
+    modern_service,
+    personal_export,
+    service,
+)
+from src.auth.closed_account_schemas import PersonalExportWithProof
 from src.auth.closure_models import AccountClosure
 from src.auth.config import auth_settings
 from src.auth.lockout import (
@@ -116,6 +124,37 @@ async def check(
         minutes=PROOF_MINUTES,
     )
     return proof, closure
+
+
+async def export(
+    session: AsyncSession, body: PersonalExportWithProof
+) -> personal_export.Download:
+    """A download leaves the proof usable until its original deadline."""
+    user_id = await _owner(session, body.proof)
+
+    async def check_owner(locked: AsyncSession, user: User) -> None:
+        challenge = await modern_service.peek(locked, body.proof, PROOF_PURPOSE)
+        closure = await closures.restorable(locked, user)
+        if (
+            service.is_anonymised(user)
+            or challenge.user_id != user.id
+            or challenge.data.get("email") != digest(user.email.lower())
+            or closure is None
+            or challenge.data.get("closure") != str(closure.id)
+        ):
+            raise closures.NotRestorableError()
+
+    user = await grants.lock_user(session, user_id, refuse_deleted=False)
+    await check_owner(session, user)
+    download = await personal_export.make_download(
+        session, user=user, file_format=body.format, still_authorized=check_owner
+    )
+    # The photo read and file rendering run without locks. A restore, wipe,
+    # address change or expiry in that gap must stop delivery.
+    await check_owner(
+        session, await grants.lock_user(session, user_id, refuse_deleted=False)
+    )
+    return download
 
 
 async def restore(

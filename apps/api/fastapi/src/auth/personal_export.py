@@ -17,6 +17,7 @@ from typing import Any, Literal
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
+from starlette.responses import Response
 
 from src.audit.models import AuditEntry
 from src.audit.service import stage_entry
@@ -241,6 +242,17 @@ class Download:
     media_type: str
     filename: str
 
+    def response(self) -> Response:
+        return Response(
+            content=self.content,
+            media_type=self.media_type,
+            headers={
+                "Content-Disposition": f'attachment; filename="{self.filename}"',
+                "Cache-Control": "no-store",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
+
 
 def _written(made: dict[str, Any], file_format: Literal["json", "html"]) -> Download:
     """The file's bytes. Slow for a long history: callers run it in the thread pool."""
@@ -262,7 +274,7 @@ async def make_download(
     *,
     user: User,
     file_format: Literal["json", "html"],
-    still_signed_in: Callable[[AsyncSession, User], Awaitable[None]],
+    still_authorized: Callable[[AsyncSession, User], Awaitable[None]],
 ) -> Download:
     """Build the file, write one audit line (who, when, which form) and queue the notice
     to the person. Neither holds the content or a count per section.
@@ -272,11 +284,11 @@ async def make_download(
     so the next request counts this download. A download that breaks off still counts as
     one of the five. The transaction ends before the file is written out.
 
-    ``still_signed_in`` runs once the account is locked and read again, before the audit
+    ``still_authorized`` runs once the account is locked and read again, before the audit
     line and the notice: a sign-in that ended or aged while this request waited for the
     lock (an email change on another device ends the other sessions) refuses it."""
     await require_download_allowed(session, user)
-    await still_signed_in(session, user)
+    await still_authorized(session, user)
     stage_entry(
         session,
         entity_type="account",
@@ -291,6 +303,7 @@ async def make_download(
         session,
         email=user.email,
         change=account_notices.Change.DATA_DOWNLOADED,
+        closed=not user.is_active,
         kind="requested",
     )
     made = await build_export(session, user_id=user.id)

@@ -21,7 +21,7 @@ export interface RestoreState {
   restorableUntil?: string;
   /**
    * "email": which account; "code": the 6-digit code was sent; "second": the
-   * authenticator too; "choose": proven, restore it or delete it now; then the end.
+   * authenticator too; "choose": proven, download data, restore or delete it now; then the end.
    */
   step: "email" | "code" | "second" | "choose" | "restored" | "wiped";
 }

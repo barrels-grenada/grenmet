@@ -21,7 +21,7 @@ type AuthCheckClosedAccountResponses = {
 
 /**
  * `POST /api/v1/auth/closed-account/check`
- * @description Checks the emailed code and, when the account uses one, the authenticator or recovery code. Without the second it answers 400 with `code: second_step_required` and the emailed code stays usable. The reply holds a proof for restore or wipe, good once and for ten minutes. It signs nobody in.
+ * @description Checks the emailed code and, when the account uses one, the authenticator or recovery code. Without the second it answers 400 with `code: second_step_required` and the emailed code stays usable. The reply holds a ten-minute proof for downloads, spent by restore or wipe. It signs nobody in.
  * @summary Prove that a closed account is yours
  */
 export function authCheckClosedAccount<ThrowOnError extends boolean = true>(

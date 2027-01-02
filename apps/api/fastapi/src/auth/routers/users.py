@@ -957,7 +957,7 @@ async def download_my_data(
     )
     await require_recent_sign_in(session, current_user, token, message=message)
 
-    async def still_signed_in(locked: AsyncSession, user: User) -> None:
+    async def still_authorized(locked: AsyncSession, user: User) -> None:
         await require_recent_sign_in(
             locked, user, token, message=message, read_again=True
         )
@@ -966,18 +966,10 @@ async def download_my_data(
         session,
         user=current_user,
         file_format=payload.format,
-        still_signed_in=still_signed_in,
+        still_authorized=still_authorized,
     )
     await session.commit()
-    return Response(
-        content=download.content,
-        media_type=download.media_type,
-        headers={
-            "Content-Disposition": f'attachment; filename="{download.filename}"',
-            "Cache-Control": "no-store",
-            "X-Content-Type-Options": "nosniff",
-        },
-    )
+    return download.response()
 
 
 @router.post(

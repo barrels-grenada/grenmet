@@ -65,7 +65,9 @@ async def bind_job_context(ctx: dict[str, Any]) -> None:
     bind_request_id(request_id)
     sentry_sdk.set_tag("request_id", request_id)
     parts = job_id.split(":")
-    _job_name.set(parts[1] if len(parts) > 2 and parts[0] == "cron" else None)
+    is_cron = len(parts) > 2 and parts[0] == "cron"
+    # A job registered by its path ("src.nhc.worker.drain_requests") keeps the name.
+    _job_name.set(parts[1].rsplit(".", 1)[-1] if is_cron else None)
 
 
 class RequestIdFilter(logging.Filter):

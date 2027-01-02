@@ -28,24 +28,33 @@ _RECORD_ATTRS = frozenset(logging.LogRecord("", 0, "", 0, "", None, None).__dict
     "asctime",
 }
 _BASE_FIELDS = ("asctime", "levelname", "name", "message")
-# Never write these to a log, whatever a call passes in `extra=`. Numbers stay,
-# because they are counts (`booking_tokens`, `phone_requests_removed`).
-_SECRET_KEY = re.compile(r"otp|passcode")
+# A safety net for `extra=` fields and dict messages, by field name. It does not
+# read message text or traceback text, so callers still never pass those values.
+# Numbers stay under the second pattern, because they are counts
+# (`booking_tokens`, `phone_requests_removed`).
+_SECRET_KEY = re.compile(r"otp|passcode|reset_?code|(^|[_-])pin($|[_-])")
 _SENSITIVE_KEY = re.compile(
-    r"password|passwd|secret|token|authorization|cookie|api_?key|email|phone|body|payload"
+    r"password|passwd|secret|token|authorization|cookie|credential|api[_-]?key"
+    r"|email|phone|body|payload"
 )
 REDACTED = "[redacted]"
+# Deeper than any real field; also ends a structure that contains itself.
+_MAX_DEPTH = 6
 
 
-def _safe(key: str, value: Any) -> Any:
+def _safe(key: str, value: Any, depth: int = 0) -> Any:
     name = key.lower()
     if _SECRET_KEY.search(name):
         return REDACTED
     if _SENSITIVE_KEY.search(name) and not isinstance(value, int | float):
         return REDACTED
+    if not isinstance(value, dict | list | tuple):
+        return value
+    if depth >= _MAX_DEPTH:
+        return "[too deep]"
     if isinstance(value, dict):
-        return {k: _safe(str(k), v) for k, v in value.items()}
-    return value
+        return {k: _safe(str(k), v, depth + 1) for k, v in value.items()}
+    return [_safe(key, item, depth + 1) for item in value]
 
 
 class _ProcessFilter(logging.Filter):

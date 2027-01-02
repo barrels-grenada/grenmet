@@ -18,7 +18,9 @@ from dataclasses import dataclass
 import pytest
 
 from src.logging_config import _ContextJsonFormatter, configure_logging
+from src.nhc.worker import NhcWorkerSettings
 from src.request_context import RequestIdFilter, bind_job_context
+from src.worker.main import WorkerSettings
 
 ASCTIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}")
 
@@ -167,6 +169,13 @@ def test_sensitive_fields_are_never_written() -> None:
             "otp": 123456,
             "detail": {"payload": "typed text", "count": 2},
             "booking_tokens": 3,
+            "reset_code": 998877,
+            "gate_pin": 4321,
+            "mapping": "kept",
+            "status_code": 404,
+            "credentials": "abc",
+            "api-key": "abc",
+            "items": [{"token": "abc"}],
             "error_type": "ValueError",
         }
     )
@@ -175,6 +184,16 @@ def test_sensitive_fields_are_never_written() -> None:
     assert line["detail"] == {"payload": "[redacted]", "count": 2}
     assert line["booking_tokens"] == 3
     assert line["error_type"] == "ValueError"
+    for key in ("reset_code", "gate_pin", "credentials", "api-key"):
+        assert line[key] == "[redacted]", key
+    assert (line["mapping"], line["status_code"]) == ("kept", 404)
+    assert line["items"] == [{"token": "[redacted]"}]
+
+
+def test_a_field_that_contains_itself_still_writes_a_line() -> None:
+    loop: dict[str, object] = {}
+    loop["again"] = loop
+    assert "[too deep]" in json.dumps(_line(extra={"detail": loop}))
 
 
 def test_lines_name_the_process_and_the_build(
@@ -209,3 +228,18 @@ async def test_each_job_run_gets_its_own_id_and_a_cron_job_its_name() -> None:
     assert ":" not in cron.request_id
     assert queued.request_id == "0123456789abcdef0123456789abcdef"
     assert not hasattr(queued, "job")
+
+
+def test_both_workers_give_each_job_run_an_id() -> None:
+    assert WorkerSettings.on_job_start is bind_job_context
+    assert NhcWorkerSettings.on_job_start is bind_job_context
+
+
+async def test_a_job_registered_by_path_is_named_by_its_function() -> None:
+    async def run() -> logging.LogRecord:
+        await bind_job_context({"job_id": "cron:src.nhc.worker.drain_requests:1"})
+        record = logging.LogRecord("src.test", 20, __file__, 1, "x", None, None)
+        RequestIdFilter().filter(record)
+        return record
+
+    assert (await asyncio.create_task(run())).job == "drain_requests"

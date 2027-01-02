@@ -65,5 +65,7 @@ export const env = createEnv({
     ),
     NEXT_PUBLIC_RELEASE: readPublicEnv("NEXT_PUBLIC_RELEASE"),
   },
+  // A name without a value, as in a copied example file, counts as not set.
+  emptyStringAsUndefined: true,
   skipValidation: process.env.SKIP_ENV_VALIDATION === "true",
 });

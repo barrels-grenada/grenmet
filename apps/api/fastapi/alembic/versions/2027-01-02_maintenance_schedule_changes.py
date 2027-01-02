@@ -1,7 +1,7 @@
 """maintenance schedule changes
 
 Revision ID: woschedule20270123
-Revises: outboxrequestid20270123
+Revises: posthogerasure20270123
 Create Date: 2027-01-02 00:46:25.757963
 
 """
@@ -13,7 +13,7 @@ from src.migration_indexes import repair_invalid_index
 
 # revision identifiers, used by Alembic.
 revision = "woschedule20270123"
-down_revision = "outboxrequestid20270123"
+down_revision = "posthogerasure20270123"
 branch_labels = None
 depends_on = None
 

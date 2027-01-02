@@ -51,7 +51,9 @@ department, its people and all limits. Nothing is seeded.
 
 **Retention.** Account erasure retains the organisation's orders,
 frozen terms and levels, decision reasons, timestamps and account IDs as a
-business record. Signer names are resolved live and never copied into a round.
+business record. Detail resolves all names in one lookup, using account IDs
+from the order, levels and decisions. Names stay out of stored rounds and
+decisions. Erased accounts display “Former staff member”.
 Erasure removes eligibility. Supplier, budget reference, amounts, decisions'
 reasons and the copied terms and levels are sensitive in shared history.
 There is no scheduled purge of these records. Keep personal details out of

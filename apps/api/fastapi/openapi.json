@@ -44577,7 +44577,7 @@
           "stores"
         ],
         "summary": "Read a purchase order",
-        "description": "Includes frozen rounds, eligible signers and actions available to this person.",
+        "description": "Includes frozen rounds, live names, eligible signers and actions available to this person.",
         "operationId": "storesGetPurchaseOrder",
         "security": [
           {
@@ -231382,6 +231382,13 @@
             "type": "array",
             "title": "Rounds"
           },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/PurchasePerson"
+            },
+            "type": "array",
+            "title": "People"
+          },
           "eligible": {
             "items": {
               "$ref": "#/components/schemas/PurchasePerson"
@@ -231455,6 +231462,7 @@
           "issue_year",
           "lines",
           "rounds",
+          "people",
           "eligible",
           "blocked",
           "remedy",

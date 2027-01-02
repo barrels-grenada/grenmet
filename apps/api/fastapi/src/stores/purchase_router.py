@@ -122,7 +122,7 @@ async def list_orders(
     response_model=s.PurchaseDetail,
     status_code=200,
     summary="Read a purchase order",
-    description="Includes frozen rounds, eligible signers and actions available to this person.",
+    description="Includes frozen rounds, live names, eligible signers and actions available to this person.",
     operation_id="storesGetPurchaseOrder",
 )
 async def get_order(
@@ -147,20 +147,7 @@ async def print_order(
 ) -> Any:
     here = await service.desk(session, org)
     order = await service.load(session, here, order_id)
-    if order.status != PurchaseStatus.APPROVED:
-        raise StoresStateError("Approval is incomplete")
-    detail = await service.detail(session, here, order)
-    last = detail.rounds[-1]
-    return s.PurchasePrint.model_validate(
-        {
-            **last.content.model_dump(),
-            "organisation_id": here.org,
-            "department_id": here.department,
-            "number": order.number,
-            "issue_year": order.issue_year,
-            "approved_at": last.decisions[-1].decided_at,
-        }
-    )
+    return await service.print_data(session, here, order)
 
 
 async def _write(

@@ -224,17 +224,21 @@ async def load(
     return order
 
 
-async def people(
+async def _eligible_ids(
     db: AsyncSession, here: Desk, ids: list[UUID] | None = None
-) -> list[s.PurchasePerson]:
+) -> set[UUID]:
     query = _staff(here.org, DECIDE).where(
         EmploymentRecord.department_id == here.department
     )
     if ids is not None:
         if not ids:
-            return []
+            return set()
         query = query.where(Membership.user_id.in_(ids))
-    names = await shown_names.names_of(db, set(await db.scalars(query)))
+    return set(await db.scalars(query))
+
+
+async def people(db: AsyncSession, here: Desk) -> list[s.PurchasePerson]:
+    names = await shown_names.names_of(db, await _eligible_ids(db, here))
     return [s.PurchasePerson(id=uid, name=name) for uid, name in names.items()]
 
 
@@ -260,9 +264,9 @@ async def configure(
     assigned = {
         person for level in body.levels for person in level.signers + level.backups
     }
-    if here.actor in assigned or assigned != {
-        person.id for person in await people(db, here, list(assigned))
-    }:
+    if here.actor in assigned or assigned != await _eligible_ids(
+        db, here, list(assigned)
+    ):
         raise StoresValidationError(
             "Choose other authorised signers from this department"
         )
@@ -462,8 +466,8 @@ async def decide(
 ) -> None:
     if order.step != seen.step or order.round != seen.round:
         raise StoresStateError("This step is no longer waiting")
-    eligible = await people(db, here, order.candidates)
-    signing = any(p.id == here.actor for p in eligible)
+    eligible = await _eligible_ids(db, here, order.candidates)
+    signing = here.actor in eligible
     recovering = (
         not eligible
         and action == Action.RETURN
@@ -526,9 +530,18 @@ async def detail(
         rounds[decision.round - 1].decisions.append(
             s.PurchaseDecisionPublic.model_validate(decision, from_attributes=True)
         )
-    eligible = await people(db, here, order.candidates)
-    blocked = order.step is not None and not eligible
-    can_sign = any(p.id == here.actor for p in eligible)
+    eligible_ids = await _eligible_ids(db, here, order.candidates)
+    ids = {order.requester_id, order.preparer_id, *eligible_ids}
+    for round_ in rounds:
+        ids.update(decision.actor_id for decision in round_.decisions)
+        for level in round_.levels:
+            ids.update(level.signers, level.backups)
+    names = await shown_names.names_of(db, ids)
+    people_by_id = {
+        uid: s.PurchasePerson(id=uid, name=names.get(uid)) for uid in sorted(ids)
+    }
+    blocked = order.step is not None and not eligible_ids
+    can_sign = here.actor in eligible_ids
     mine = order.preparer_id == here.actor
     draft = mine and order.status == Status.DRAFT
     recover = (
@@ -554,7 +567,8 @@ async def detail(
         **s.PurchaseSummary.model_validate(order, from_attributes=True).model_dump(),
         lines=s.PurchaseContent.model_validate(order, from_attributes=True).lines,
         rounds=rounds,
-        eligible=eligible,
+        people=list(people_by_id.values()),
+        eligible=[people_by_id[uid] for uid in sorted(eligible_ids)],
         blocked=blocked,
         remedy=remedy,
         can_edit=draft and WRITE in here.keys and here.can_view_sources,
@@ -566,4 +580,30 @@ async def detail(
         can_reject=can_sign,
         can_return=can_sign or recover,
         can_print=order.status == Status.APPROVED,
+    )
+
+
+async def print_data(
+    db: AsyncSession, here: Desk, order: PurchaseOrder
+) -> s.PurchasePrint:
+    if order.status != Status.APPROVED:
+        raise StoresStateError("Approval is incomplete")
+    last = await db.get_one(PurchaseRound, (order.id, order.round))
+    approved_at = await db.scalar(
+        select(PurchaseDecision.decided_at)
+        .where(
+            PurchaseDecision.order_id == order.id, PurchaseDecision.round == order.round
+        )
+        .order_by(PurchaseDecision.step.desc())
+        .limit(1)
+    )
+    return s.PurchasePrint.model_validate(
+        {
+            **last.content,
+            "organisation_id": here.org,
+            "department_id": here.department,
+            "number": order.number,
+            "issue_year": order.issue_year,
+            "approved_at": approved_at,
+        }
     )

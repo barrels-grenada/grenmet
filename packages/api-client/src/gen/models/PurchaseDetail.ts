@@ -64,6 +64,7 @@ export type PurchaseDetail = {
   issue_year: number | null;
   lines: PurchaseLinePublic[];
   rounds: PurchaseRoundPublic[];
+  people: PurchasePerson[];
   eligible: PurchasePerson[];
   blocked: boolean;
   remedy: string | null;

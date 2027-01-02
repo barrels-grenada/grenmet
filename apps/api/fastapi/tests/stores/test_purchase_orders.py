@@ -1,6 +1,7 @@
 """Invented purchasing desks. Every HTTP request opens its own database session."""
 
 import asyncio
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Any
 from uuid import UUID, uuid4
@@ -11,6 +12,7 @@ from cryptography.fernet import Fernet
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.auth import shown_names
 from src.auth.config import auth_settings
 from src.auth.models import RoleAssignmentScope
 from src.config import settings as app_settings
@@ -755,3 +757,71 @@ async def test_missing_first_signer_before_submission(pilot: Pilot) -> None:
     assert "Comet" in draft["remedy"]
     refused = await p.call(p.maker, "POST", path + "/submit", {"version": 1}, code=409)
     assert refused.json()["detail"] == draft["remedy"]
+
+
+async def test_reader_gets_all_order_names_in_one_lookup(
+    pilot: Pilot, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    p = pilot
+    reader = await member(p.db, "purchasing-reader")
+    outsider = await member(p.db, "purchasing-reader", department="dept_suns")
+    p.primary.user.first_name, p.primary.user.last_name = "Piper", "Comet"
+    p.last.user.first_name, p.last.user.last_name = "Robin", "Stardust"
+    p.backup.user.first_name, p.backup.user.last_name = "Sage", "Orbit"
+    await p.db.commit()
+    await p.setup()
+    path = await p.pending()
+    await p.call(p.primary, "POST", path + "/approve", FIRST)
+
+    employment = await p.db.scalar(
+        select(EmploymentRecord).where(EmploymentRecord.user_id == p.primary.user.id)
+    )
+    assert employment is not None
+    employment.department_id = "dept_suns"
+    p.primary.user.last_name = "Nova"
+    await p.db.commit()
+
+    lookups: list[set[UUID]] = []
+    names_of = shown_names.names_of
+
+    async def track_names(
+        session: AsyncSession, ids: Collection[UUID]
+    ) -> dict[UUID, str | None]:
+        lookups.append(set(ids))
+        return await names_of(session, ids)
+
+    monkeypatch.setattr(shown_names, "names_of", track_names)
+    expected_ids = {
+        actor.user.id for actor in (p.requester, p.maker, p.primary, p.backup, p.last)
+    }
+    pending = (await p.call(reader, "GET", path)).json()
+    assert lookups == [expected_ids]
+    names = {person["id"]: person["name"] for person in pending["people"]}
+    round_ = pending["rounds"][0]
+    assert names[round_["decisions"][0]["actor_id"]] == "Piper Nova"
+    assert names[round_["levels"][0]["backups"][0]] == "Sage Orbit"
+    assert pending["eligible"] == [
+        {"id": str(p.last.user.id), "name": "Robin Stardust"}
+    ]
+
+    await p.call(p.last, "POST", path + "/approve", SECOND)
+    await _delete(p.primary.user.id)
+    lookups.clear()
+    approved = (await p.call(reader, "GET", path)).json()
+    assert lookups == [expected_ids]
+    names = {person["id"]: person["name"] for person in approved["people"]}
+    assert [names[d["actor_id"]] for d in approved["rounds"][0]["decisions"]] == [
+        "Former staff member",
+        "Robin Stardust",
+    ]
+
+    lookups.clear()
+    await p.call(outsider, "GET", path, code=404)
+    listing = (await p.call(reader, "GET")).json()
+    assert "people" not in listing["data"][0]
+    printed = (await p.call(reader, "GET", path + "/print")).json()
+    assert "people" not in printed
+    assert (
+        printed["approved_at"] == approved["rounds"][0]["decisions"][-1]["decided_at"]
+    )
+    assert not lookups

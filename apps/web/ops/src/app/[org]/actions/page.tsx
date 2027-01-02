@@ -151,7 +151,7 @@ function NewAction({
         {logs.length > 1 ? (
           <label className="block">
             Log
-            <select className={FIELD} name="log_id">
+            <select className={FIELD} data-draft-start="" name="log_id">
               {logs.map((log) => (
                 <option key={log.id} value={log.id}>
                   {log.name}
@@ -160,7 +160,13 @@ function NewAction({
             </select>
           </label>
         ) : (
-          <input name="log_id" type="hidden" value={first.id} />
+          <input
+            aria-label="Log"
+            data-draft-start={first.name}
+            name="log_id"
+            type="hidden"
+            value={first.id}
+          />
         )}
         <button className={BUTTON} type="submit">
           Add to the list

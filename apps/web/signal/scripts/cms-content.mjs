@@ -133,12 +133,14 @@ function toBrief(item) {
 
 /** https only, so nothing on the way can change the news; http for this machine. */
 function checkAddress(base) {
+  // The address is not repeated in any message: the build log is kept, and a
+  // mistyped address may hold a password.
+  if (!URL.canParse(base)) fail("the CMS address is not a web address");
   const { protocol, hostname, username, password } = new URL(base);
-  // Not repeated in the message, which goes into the build log.
   if (username || password) fail("the CMS address must not hold a sign-in");
   const local = ["localhost", "127.0.0.1"].includes(hostname);
   if (!(protocol === "https:" || (protocol === "http:" && local)))
-    fail(`${base} is not an https address`);
+    fail("the CMS address is not an https address");
 }
 
 /** The feed is newest first: keeps its order and the first of an address or day. */

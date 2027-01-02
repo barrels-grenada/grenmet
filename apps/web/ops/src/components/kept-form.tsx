@@ -6,7 +6,13 @@ import { KeptWordsNotice, useKeptWords } from "@/components/use-kept-words";
 import { holdUnsaved, useUnsavedText } from "@/components/use-unsent-photo";
 import { WriterField } from "@/components/writer";
 import type { Again } from "@/lib/actions";
-import { dropAllWords } from "@/lib/kept-words";
+import type { SettleSend } from "@/lib/kept-words";
+import {
+  dropAllWords,
+  PRIVATE_NOTE_REFUSED,
+  readFormAnswer,
+  typingElsewhere,
+} from "@/lib/kept-words";
 import { goTo, leaveFor, nextPage, readAgain } from "@/lib/next-page";
 import { SEND_AGAIN } from "@/lib/once";
 import { underWay, unsaved, unsentPhotos } from "@/lib/unsaved";
@@ -18,6 +24,7 @@ export const KeptFormBusy = createContext(false);
 
 interface Said {
   good?: boolean;
+  keepField?: boolean;
   /** What helps now: this page in a new tab, or read again in this one. */
   next?: "look" | "reload";
   text: string;
@@ -92,12 +99,13 @@ async function ask(
   action: string,
   data: FormData,
   bounded: boolean,
-  last: boolean
+  last: boolean,
+  settle: SettleSend
 ) {
   underWay.set(form, last);
   try {
     const response = await post(action, data, bounded);
-    const answer = (await response.json().catch(() => null)) as Answer | null;
+    const answer = await readFormAnswer<Answer>(response, settle);
     return { answer, status: response.status };
   } finally {
     underWay.delete(form);
@@ -126,9 +134,16 @@ function refused(status: number, answer: Answer | null): Said {
     return { text: "Your session ended. Copy your text, then sign in again." };
   }
   const text = answer?.message ?? "That did not go through. Try again.";
-  if (answer?.kind === "partial") return { next: "reload", text };
+  if (answer?.kind === "partial")
+    return { keepField: true, next: "reload", text };
   return LOOK_FIRST.has(answer?.kind) ? { next: "look", text } : { text };
 }
+
+const READ_AGAIN: Said = {
+  good: true,
+  next: "reload",
+  text: "Read the page again before you change this.",
+};
 
 /** Holds one typed field over a reload: the API stores the rest, not this one. */
 const keptKey = (action: string) => `kept:${action}`;
@@ -201,6 +216,7 @@ export function KeptForm({
   draftKey,
   comesBack = false,
   ends = false,
+  adds = false,
   keep,
   once,
   last = false,
@@ -212,6 +228,8 @@ export function KeptForm({
   draftKey?: string;
   /** What was typed is there again when the person comes back to the page. */
   comesBack?: boolean;
+  /** It only adds to a list, so it can be emptied again (as with `once`). */
+  adds?: boolean;
   /** Saving it leaves the other forms of the page without a purpose. */
   ends?: boolean;
   /** An input that a part save does not store, so a reload must bring it back. */
@@ -234,10 +252,25 @@ export function KeptForm({
   const own = useRef<HTMLFormElement>(null);
   const words = useRef<HTMLParagraphElement>(null);
   const [request, setRequest] = useState(once);
-  const draft = useKeptWords(own, action, comesBack, (form, id) => {
-    if (id) setRequest(id);
-    holdUnsaved(form);
-  });
+  /** It may show values of a record, which a late save makes old. */
+  const holds = !(adds || once);
+  const draft = useKeptWords(
+    own,
+    action,
+    comesBack,
+    (form, id) => {
+      if (id) setRequest(id);
+      holdUnsaved(form);
+    },
+    (form, clear, id) => {
+      if (clear) unsaved.delete(form);
+      if (clear && holds) {
+        used.current = true;
+        setSaid(READ_AGAIN);
+      }
+      if (id) setRequest(id);
+    }
+  );
 
   useEffect(() => {
     const form = own.current;
@@ -296,6 +329,7 @@ export function KeptForm({
     form.reset();
     unsaved.delete(form);
     draft.drop();
+    draft.ownOpening();
     // The page's own id may be used already, and what comes now is a new record.
     if (once) setRequest(crypto.randomUUID());
     // The pressed button goes away: the focus goes on to the first field.
@@ -310,7 +344,10 @@ export function KeptForm({
   // focus brings it into view, as in the safety forms.
   useEffect(() => {
     // Saved in place: the pressed button may be gone, but nothing should move.
-    if (said) words.current?.focus({ preventScroll: said.good });
+    if (!said) return;
+    // A late answer must not pull the person out of another form.
+    if (said === READ_AGAIN && typingElsewhere(own.current)) return;
+    words.current?.focus({ preventScroll: said.good });
   }, [said]);
 
   function notSaved(
@@ -343,18 +380,21 @@ export function KeptForm({
       } else {
         used.current = true;
         sent.current = comesBack;
-        setSaid(TYPED_SINCE);
+        setSaid({ ...TYPED_SINCE, keepField: data.get("intent") === "save" });
       }
       return false;
     }
-    if (answer?.kind === "partial") {
-      if (same) unsaved.delete(form);
-      else used.current = true;
-    }
+    if (answer?.kind === "partial" && !same) used.current = true;
     if (status === 403 && data.get("private") === "true") {
       form.reset();
+      // The text goes; the choice stays for the note written again.
+      const choice = form.querySelector<HTMLInputElement>(
+        "[data-draft-privacy]"
+      );
+      if (choice) choice.checked = true;
+      draft.keep();
       unsaved.delete(form);
-      setSaid({ text: "The private note was not kept. Write it again." });
+      setSaid({ text: PRIVATE_NOTE_REFUSED });
       return false;
     }
     setSaid(notSaved(status, answer, data, form));
@@ -383,21 +423,27 @@ export function KeptForm({
     const data = new FormData(form, submitter);
     const before = typed();
     stay?.prepare(data);
+    const settle = draft.begin(keep);
     try {
       const { answer, status } = await ask(
         form,
         action,
         data,
         stay !== undefined,
-        last
+        last,
+        settle
       );
+      if (!form.isConnected) return;
       const same = typed() === before;
-      if (answer?.kind === "ok" || answer?.kind === "partial") {
-        keepAfterSave(form, answer, same);
-      }
-      if (form.isConnected && finish(form, data, answer, status, same)) return;
+      if (answer.kind === "ok") keepAfterSave(form, answer, same);
+      if (finish(form, data, answer, status, same)) return;
     } catch {
-      setSaid(once ? { text: SEND_AGAIN } : NO_ANSWER);
+      settle();
+      setSaid(
+        once
+          ? { text: `${SEND_AGAIN} Look for it before sending again.` }
+          : NO_ANSWER
+      );
     }
     sending.current = false;
     setBusy(false);
@@ -427,6 +473,7 @@ export function KeptForm({
       aria-busy={busy}
       autoComplete="off"
       className={className ?? "space-y-3"}
+      data-draft-holds={holds ? "" : undefined}
       data-draft-key={draftKey}
       data-keeps-words={comesBack ? "" : undefined}
       method="post"
@@ -462,7 +509,7 @@ export function KeptForm({
           <Way
             next={said.next}
             onReload={() => {
-              if (keep && own.current && !used.current)
+              if (keep && own.current && (!used.current || said.keepField))
                 holdField(own.current, action, keep);
             }}
           />

@@ -592,6 +592,7 @@ def _open_step_up_gate(
         get_current_active_superuser,
         get_current_mfa_superuser,
         get_step_up_superuser,
+        require_assignment_step_up,
         require_console_step_up,
         require_holder_step_up,
         require_portal_holder_step_up,
@@ -618,6 +619,7 @@ def _open_step_up_gate(
         else get_current_active_superuser
     )
     app.dependency_overrides[require_console_step_up] = open_console_gate
+    app.dependency_overrides[require_assignment_step_up] = open_console_gate
     app.dependency_overrides[require_access_step_up] = open_console_gate
     app.dependency_overrides[require_contractor_step_up] = open_console_gate
     # The keyed variant for routes that hold a global key (#3424): its key check stays.
@@ -646,6 +648,7 @@ def _open_step_up_gate(
     finally:
         app.dependency_overrides.pop(get_step_up_superuser, None)
         app.dependency_overrides.pop(require_console_step_up, None)
+        app.dependency_overrides.pop(require_assignment_step_up, None)
         app.dependency_overrides.pop(require_access_step_up, None)
         app.dependency_overrides.pop(require_contractor_step_up, None)
         app.dependency_overrides.pop(require_holder_step_up, None)

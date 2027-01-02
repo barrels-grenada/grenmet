@@ -80,6 +80,10 @@ library the publication is the one picked. The picture fields of weather posts
 and pages take only the weather service's files. Pictures placed inside body
 text are not limited this way.
 
+Every save checks every field. An item or picture saved earlier with a link or licence
+that the CMS does not accept needs it corrected or cleared before any other change,
+including taking the item down. The form names the field.
+
 Import those files as drafts (sourced stories and briefs only, safe to repeat), in
 `apps/web/cms`, after the person named has signed in to the CMS once:
 
@@ -90,9 +94,44 @@ SIGNAL_IMPORT_AS=<their email> CMS_MEDIA_DIR=<the CMS's media folder> node --env
 
 The import writes picture files as well as database records, so `CMS_MEDIA_DIR` must
 be the media folder of the CMS that uses that database (`media` in `apps/web/cms` on a
-developer's machine; on a server the `cms-media` volume, which the CMS image alone
-cannot import into because it has no Signal files). The script refuses to start without
-the variable; it cannot tell whether the folder is the right one.
+developer's machine). The script refuses to start without the variable; it cannot
+tell whether the folder is the right one.
+
+On a server, run it once from the CMS migration image, which carries Signal's stories
+and photos. The command takes the running CMS's settings, network and media volume,
+and the migration image built from the same commit, so nothing has to be rendered or
+copied. Use `grenmet-staging` for staging and `grenmet` for live. Do not run it while
+a deploy is running.
+
+```bash
+cms=$(docker ps -q --filter label=com.docker.compose.project=grenmet-staging \
+  --filter label=com.docker.compose.service=web-cms | head -n 1)
+revision=$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$cms")
+image=$(docker image ls --digests --filter "label=org.opencontainers.image.revision=$revision" \
+  --format '{{.Repository}}@{{.Digest}}' | grep '/barrelsgd-web-cms-migrate@' | head -n 1)
+if [ -z "$image" ]; then
+  echo "No CMS migration image for the running CMS. Take its line from the last successful deploy's summary, or run that deploy again."
+else
+  docker run --rm --memory 512m --user 1001:1001 --volumes-from "$cms" --network "container:$cms" \
+    --env-file <(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$cms") \
+    -e NODE_OPTIONS=--max-old-space-size=384 -e SIGNAL_IMPORT_AS=<their email> \
+    "$image" node node_modules/payload/bin.js run scripts/import-signal.ts
+fi
+```
+
+`--user 1001:1001` is the user the CMS runs as, which owns the media folder. The import
+checks only that the person named has signed in to that CMS once. It does not check
+their role, so name somebody who holds a Signal role; they become the author.
+
+Nothing is published. To undo an import, delete the drafts it listed and their pictures
+in the CMS admin, keeping any picture another item uses. After a run that stopped partway
+nothing is listed: find the drafts by author and date. Running it again brings them back.
+
+A Signal change does not rebuild the migration image, so it holds Signal's files as
+they were at the last CMS build: compare the list the import prints with
+`apps/web/signal/content`. Moving or removing those files breaks the next CMS image
+build, not the change that moved them. When the stories are in live's CMS, remove the
+Signal lines from `apps/web/cms/Dockerfile` and this command.
 
 Each story brings the photo the site shows for its address, with its caption, source
 and licence (`apps/web/signal/src/lib/story-images.ts`); a photo is added once. An item

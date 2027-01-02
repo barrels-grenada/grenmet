@@ -83,3 +83,19 @@ describe("bodyToMarkdown", () => {
     expect(bodyToText(body(block("paragraph", [text("a *b*")])))).toBe("a *b*");
   });
 });
+
+it("keeps the words of a link that has a sign-in in it, not the link", () => {
+  const link = (url: string) =>
+    bodyToMarkdown(
+      body(
+        block("paragraph", [block("link", [text("here")], { fields: { url } })])
+      )
+    );
+  for (const url of [
+    "https://name:word@example.test/",
+    "HTTPS://name@example.test/",
+    "//name:word@example.test/",
+  ])
+    expect(link(url)).toBe("here");
+  expect(link("HTTPS://example.test/")).toBe("[here](HTTPS://example.test/)");
+});

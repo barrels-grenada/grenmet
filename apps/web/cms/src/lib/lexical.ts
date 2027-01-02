@@ -1,3 +1,5 @@
+import { carriesSignIn } from "./web-address";
+
 interface LexicalNode {
   children?: LexicalNode[];
   fields?: { url?: string };
@@ -61,7 +63,8 @@ function inline(node: LexicalNode): string {
   const url = node.fields?.url?.replaceAll("(", "%28").replaceAll(")", "%29");
   return (node.type === "link" || node.type === "autolink") &&
     url &&
-    SAFE_URL.test(url)
+    SAFE_URL.test(url) &&
+    !carriesSignIn(url)
     ? `[${content}](${url})`
     : content;
 }

@@ -15,6 +15,7 @@ import {
 import { KeptWordsNotice, useKeptWords } from "@/components/use-kept-words";
 import { WriterField } from "@/components/writer";
 
+import { readFormAnswer, typingElsewhere } from "@/lib/kept-words";
 import { goTo, readAgain } from "@/lib/next-page";
 import { SEND_AGAIN } from "@/lib/once";
 
@@ -31,7 +32,12 @@ interface Answer {
 type State =
   | { kind: "busy" }
   | { kind: "idle" }
-  | { kind: "kept"; next?: "look" | "sign-in"; now?: Now; text: string }
+  | {
+      kind: "kept";
+      next?: "look" | "reload" | "sign-in";
+      now?: Now;
+      text: string;
+    }
   | { kind: "saved" };
 
 const FormState = createContext<State["kind"]>("idle");
@@ -48,6 +54,70 @@ const UNSURE =
 
 const OTHERS_FIRST =
   "Nothing was sent yet. Another part of this page has text that is not saved, and it could not be saved after this step. Save that text first, or reload the page to drop it.";
+
+/** Nothing more goes in while it saves, once it has, or from an old page. */
+const closed = (state: State) =>
+  state.kind === "busy" ||
+  state.kind === "saved" ||
+  (state.kind === "kept" && state.next === "reload");
+
+/** The fields are locked while the form saves, so the focus moves to what is said. */
+function focusSaid(
+  state: State,
+  form: HTMLFormElement | null,
+  problem: HTMLDivElement | null,
+  progress: HTMLParagraphElement | null
+) {
+  if (state.kind === "idle") return;
+  if (state.kind !== "kept") {
+    progress?.focus();
+    return;
+  }
+  // A late answer must not pull the person out of another form.
+  if (!(state.next === "reload" && typingElsewhere(form))) problem?.focus();
+}
+
+/** What the person can do about a form that was not saved. */
+function NextStep({ next }: { next?: "look" | "reload" | "sign-in" }) {
+  return (
+    <>
+      {next === "sign-in" ? (
+        <p className="mt-1">
+          <a
+            className="font-medium underline underline-offset-4"
+            href="/signin"
+            rel="noopener"
+            target="_blank"
+          >
+            Sign in in a new tab
+          </a>
+          , then send this again.
+        </p>
+      ) : null}
+      {next === "reload" ? (
+        <button
+          className="inline-flex min-h-11 items-center font-medium underline underline-offset-4"
+          onClick={readAgain}
+          type="button"
+        >
+          Read the page again
+        </button>
+      ) : null}
+      {next === "look" ? (
+        <p className="mt-1">
+          <a
+            className="font-medium underline underline-offset-4"
+            href={window.location.pathname}
+            rel="noopener"
+            target="_blank"
+          >
+            See the issue as it is now, in a new tab
+          </a>
+        </p>
+      ) : null}
+    </>
+  );
+}
 
 /**
  * A real HTML form: with scripts off it posts to its route, which answers by
@@ -86,10 +156,27 @@ export function SafetyForm({
   // After a refusal that showed what the issue says now, that is what was seen.
   const [shown, setShown] = useState(seen);
   const [request, setRequest] = useState(once);
-  const draft = useKeptWords(form, action, comesBack, (own, id) => {
-    if (id) setRequest(id);
-    unsaved.add(own);
-  });
+  const draft = useKeptWords(
+    form,
+    action,
+    comesBack,
+    (own, id) => {
+      if (id) setRequest(id);
+      unsaved.add(own);
+    },
+    (own, clear, id) => {
+      if (clear) unsaved.delete(own);
+      // It may show a record, which the late save has made old.
+      if (clear && !once) {
+        setState({
+          kind: "kept",
+          next: "reload",
+          text: "Read the page again before you change this.",
+        });
+      }
+      if (id) setRequest(id);
+    }
+  );
   // With `seen` a second send is compared with the issue first, so look instead.
   const unsure = once && !seen ? SEND_AGAIN : UNSURE;
 
@@ -112,13 +199,23 @@ export function SafetyForm({
     };
   }, []);
 
-  useEffect(() => {
-    // The fields are locked while the form saves, so the focus moves to what is said.
-    if (state.kind === "kept") problem.current?.focus();
-    else if (state.kind !== "idle") progress.current?.focus();
-  }, [state]);
+  useEffect(
+    () => focusSaid(state, form.current, problem.current, progress.current),
+    [state]
+  );
 
   function refused({ again, kind, message }: Answer, status: number) {
+    if (status === 401) {
+      const checking = checkSignIn();
+      setState({
+        kind: "kept",
+        next: checking ? undefined : "sign-in",
+        text: checking
+          ? "Not saved yet. Your text is still here. Send it again."
+          : "Your session ended, so this was not saved. Your text is still here.",
+      });
+      return;
+    }
     if (again?.grid) setGrid(again.grid);
     if (again?.seen) setShown(again.seen);
     setState({
@@ -143,7 +240,7 @@ export function SafetyForm({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!draft.allowsSubmit()) return;
-    if (state.kind === "busy" || state.kind === "saved") return;
+    if (closed(state)) return;
     const own = event.currentTarget;
     if (afterOthers && [...unsaved].some((other) => other !== own)) {
       setState({ kind: "kept", text: OTHERS_FIRST });
@@ -152,33 +249,20 @@ export function SafetyForm({
     const { submitter } = event.nativeEvent as SubmitEvent;
     const body = Object.fromEntries(new FormData(own, submitter));
     setState({ kind: "busy" });
-    const keep = (text: string, next?: "sign-in") =>
-      setState({ kind: "kept", next, text });
+    const settle = draft.begin();
     try {
       const response = await fetch(action, {
         body: JSON.stringify(body),
         headers: { "content-type": "application/json" },
         method: "POST",
       });
-      if (response.status === 401) {
-        if (checkSignIn()) {
-          keep("Not saved yet. Your text is still here. Send it again.");
-          return;
-        }
-        keep(
-          "Your session ended, so this was not saved. Your text is still here.",
-          "sign-in"
-        );
-        return;
-      }
-      const answer = (await response.json()) as Answer;
-      if (!(response.status === 201 && answer.to)) {
-        refused(answer, response.status);
-        return;
-      }
-      saved(own, answer.to);
+      const answer = await readFormAnswer<Answer>(response, settle);
+      if (!own.isConnected) return;
+      if (response.status === 201 && answer.to) saved(own, answer.to);
+      else refused(answer, response.status);
     } catch {
-      keep(unsure);
+      settle();
+      setState({ kind: "kept", text: unsure });
     }
   }
 
@@ -189,6 +273,7 @@ export function SafetyForm({
       aria-describedby={state.kind === "kept" ? problemId : undefined}
       aria-label={label}
       autoComplete="off"
+      data-draft-holds={once ? undefined : ""}
       data-keeps-words={comesBack ? "" : undefined}
       method="post"
       noValidate={draft.needsChoice}
@@ -230,31 +315,7 @@ export function SafetyForm({
               ))}
             </dl>
           ) : null}
-          {state.next === "sign-in" ? (
-            <p className="mt-1">
-              <a
-                className="font-medium underline underline-offset-4"
-                href="/signin"
-                rel="noopener"
-                target="_blank"
-              >
-                Sign in in a new tab
-              </a>
-              , then send this again.
-            </p>
-          ) : null}
-          {state.next === "look" ? (
-            <p className="mt-1">
-              <a
-                className="font-medium underline underline-offset-4"
-                href={window.location.pathname}
-                rel="noopener"
-                target="_blank"
-              >
-                See the issue as it is now, in a new tab
-              </a>
-            </p>
-          ) : null}
+          <NextStep next={state.next} />
         </div>
       ) : null}
       <div role="status">

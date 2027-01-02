@@ -22,8 +22,10 @@ export interface ConsentRecord {
  * same number in its name.
  */
 export const CONSENT_VERSION = 1;
-/** Six months: after this the choice is asked again. */
+/** Six months: after this an Accept is asked again. A Decline does not lapse. */
 export const CONSENT_MAX_AGE_MS = 183 * 24 * 60 * 60 * 1000;
+/** The longest a browser keeps a cookie (400 days); a Decline's cookie asks for it. */
+export const DECLINE_COOKIE_MAX_AGE_MS = 400 * 24 * 60 * 60 * 1000;
 /** The per-site fallback, in the format the apps have stored since v1. */
 export const CONSENT_LOCAL_KEY = `barrels-analytics-consent-v${CONSENT_VERSION}`;
 export const CONSENT_COOKIE = "barrels_consent";
@@ -63,12 +65,17 @@ export function consentScope(hostname: string): ConsentScope {
   return { cookie: CONSENT_COOKIE, domain: null };
 }
 
-/** A choice counts from the moment it was made until six months later. */
-function isCurrent(decidedAt: number, now: number): boolean {
+/**
+ * A choice counts from the moment it was made. An Accept lapses six months
+ * later; a Decline never does, or analytics that is on by default outside the
+ * EU and UK would switch itself back on for a person who said no.
+ */
+export function consentCurrent(record: ConsentRecord, now: number): boolean {
+  const { choice, decidedAt } = record;
   return (
     Number.isSafeInteger(decidedAt) &&
     decidedAt <= now &&
-    now < decidedAt + CONSENT_MAX_AGE_MS
+    (choice === "declined" || now < decidedAt + CONSENT_MAX_AGE_MS)
   );
 }
 
@@ -85,8 +92,8 @@ export function parseConsentCookie(
   const match = COOKIE_VALUE.exec(value ?? "");
   if (!match || Number(match[1]) !== CONSENT_VERSION) return null;
   const decidedAt = Number(match[3]);
-  if (!isCurrent(decidedAt, now)) return null;
-  return { choice: match[2] as ConsentChoice, decidedAt };
+  const record = { choice: match[2] as ConsentChoice, decidedAt };
+  return consentCurrent(record, now) ? record : null;
 }
 
 /** The local fallback, `{"value": <choice>, "expires": <decided at + six months>}`. */
@@ -116,8 +123,8 @@ export function parseLocalConsent(
   )
     return null;
   const decidedAt = expires - CONSENT_MAX_AGE_MS;
-  if (!isCurrent(decidedAt, now)) return null;
-  return { choice: value, decidedAt };
+  const record: ConsentRecord = { choice: value, decidedAt };
+  return consentCurrent(record, now) ? record : null;
 }
 
 /** Every value of `name` in a `document.cookie` string (a name can repeat). */
@@ -175,7 +182,11 @@ export function consentCookie(
   now: number
 ): string {
   const { cookie, domain } = consentScope(location.hostname);
-  const remaining = record.decidedAt + CONSENT_MAX_AGE_MS - now;
+  const lifetime =
+    record.choice === "declined"
+      ? DECLINE_COOKIE_MAX_AGE_MS
+      : CONSENT_MAX_AGE_MS;
+  const remaining = record.decidedAt + lifetime - now;
   const maxAge = Math.max(0, Math.floor(remaining / 1000));
   return [
     `${cookie}=${serializeConsent(record)}`,
@@ -229,7 +240,10 @@ export const CONSENT_PURPOSES = [
 ] as const;
 export type ConsentPurpose = (typeof CONSENT_PURPOSES)[number];
 
-/** Cloudflare `CF-IPCountry` codes where the popup starts denied: the EU and the UK. */
+/**
+ * Cloudflare `CF-IPCountry` codes where the popup starts denied: the EU, the
+ * other EEA states (the same law applies there) and the UK.
+ */
 export const OPT_IN_COUNTRIES: ReadonlySet<string> = new Set([
   "AT",
   "BE",
@@ -258,6 +272,19 @@ export const OPT_IN_COUNTRIES: ReadonlySet<string> = new Set([
   "SI",
   "ES",
   "SE",
+  // EU territory that Cloudflare reports under its own code: Aland and the
+  // French outermost regions.
+  "AX",
+  "GF",
+  "GP",
+  "MF",
+  "MQ",
+  "RE",
+  "YT",
+  // The rest of the EEA.
+  "IS",
+  "LI",
+  "NO",
   "GB",
 ]);
 

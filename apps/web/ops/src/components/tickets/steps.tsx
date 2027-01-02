@@ -154,6 +154,7 @@ function PassOn({
           Which team
           <select
             className={`${FIELD} font-normal`}
+            data-draft-start=""
             defaultValue={kinds.length === 1 ? kinds[0] : ""}
             name="kind"
             required

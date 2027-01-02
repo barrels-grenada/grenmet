@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2027-01-01
+**Last updated:** 2027-01-02
 
 This guide documents the current FastAPI contract conventions. It complements the generated OpenAPI schema at `apps/api/fastapi/openapi.json` and the generated TypeScript client in `packages/api-client`.
 
@@ -3829,7 +3829,7 @@ record; a client never supplies an organisation or department.
 | `GET /stores/items`, `/locations`, `/stock`, `/stock-movements`                                       | `stores.view`                                     | Organisation-scoped reads; items carry total `on_hand`                                                                                                                                    |
 | `POST /stores/items`, `PATCH /stores/items/{item_id}`, `POST/PATCH /stores/locations[/{location_id}]` | organisation-wide `stores.manage`                 | SKU and location code unique per organisation (409); items and locations are deactivated, never deleted                                                                                   |
 | `POST /stores/stock-movements`                                                                        | organisation-wide `stores.manage`                 | `RECEIPT` adds, `ISSUE` removes (reason required), `ADJUSTMENT` sets the counted level (reason required); stock below zero is refused (409)                                               |
-| `GET /stores/requisitions[/{requisition_id}]`                                                         | `stores.view`                                     | Own requisitions plus submitted-or-later ones of departments where the caller holds `stores.approve` or `stores.manage`; others get 404. `can_*` flags tell the UI what the caller may do |
+| `GET /stores/requisitions[/{requisition_id}]`                                                         | `stores.view`                                     | Own requisitions, non-drafts in departments covered by `stores.approve` or `stores.manage`, and approved sources for eligible preparers (below). Other records return 404. |
 | `POST /stores/requisitions`, `PATCH …/{id}`, `POST …/{id}/submit`, `POST …/{id}/cancel`               | `stores.request`, requester only                  | `submit: true` on create files and submits at once; edits only while a draft                                                                                                              |
 | `POST …/{id}/approve`, `POST …/{id}/reject`                                                           | `stores.approve` for the requisition's department | Never the requester (403); approval may lower line quantities; rejection needs a note                                                                                                     |
 | `POST …/{id}/deliver`                                                                                 | `stores.manage` for the requisition's department  | Partial delivery allowed; stock is decremented in the same transaction; shortfall 409, over-delivery 422                                                                                  |
@@ -3845,6 +3845,13 @@ the key for a different request in the same organisation and route scope returns
 Under `/api/v1/stores/org/purchase-orders` (#1894), send the bearer token and
 `X-Barrels-Organisation`. All routes return 404 while `purchase-orders` is off.
 See [roles](auth-reference.md#purchase-orders) and [approval rules](stores-reference.md#purchase-orders-1894).
+
+While enabled, the requisition list, count and detail also include approved
+requisitions in the preparer's current employment department, even after linking
+an order. This requires a live purchase desk with `purchasing.orders.read`,
+`purchasing.orders.write`, `workorders.assets.read` and `stores.view`. It grants
+no action on the requisition or access to its history. `mine=true` still lists
+only the caller's own requests.
 
 | Method and suffix | Result or input |
 | --- | --- |

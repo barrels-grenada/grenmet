@@ -24,7 +24,7 @@ type StoresListRequisitionsResponses = {
 
 /**
  * `GET /api/v1/stores/requisitions`
- * @description The caller's own requisitions plus those of departments where they hold stores.approve or stores.manage. Requires stores.view.
+ * @description Requires stores.view. Requesters see their own requisitions. Department approvers and managers see non-drafts in scope. With purchase-orders enabled, eligible order preparers can also read approved requisitions in their current department.
  * @summary List requisitions
  */
 export function storesListRequisitions<ThrowOnError extends boolean = true>(

@@ -69,7 +69,7 @@ export function storesGetRequisitionQueryOptions(
 
 /**
  * `GET /api/v1/stores/requisitions/{requisition_id}`
- * @description Visible to the requester and department approvers or managers; anyone else gets 404.
+ * @description Requires stores.view. Requesters see their own requisitions. Department approvers and managers see non-drafts in scope. With purchase-orders enabled, eligible order preparers can also read approved requisitions in their current department. Other requisitions return 404.
  * @summary Get a requisition
  */
 export function useStoresGetRequisition<

@@ -46749,7 +46749,7 @@
           "stores"
         ],
         "summary": "List requisitions",
-        "description": "The caller's own requisitions plus those of departments where they hold stores.approve or stores.manage. Requires stores.view.",
+        "description": "Requires stores.view. Requesters see their own requisitions. Department approvers and managers see non-drafts in scope. With purchase-orders enabled, eligible order preparers can also read approved requisitions in their current department.",
         "operationId": "storesListRequisitions",
         "security": [
           {
@@ -46977,7 +46977,7 @@
           "stores"
         ],
         "summary": "Get a requisition",
-        "description": "Visible to the requester and department approvers or managers; anyone else gets 404.",
+        "description": "Requires stores.view. Requesters see their own requisitions. Department approvers and managers see non-drafts in scope. With purchase-orders enabled, eligible order preparers can also read approved requisitions in their current department. Other requisitions return 404.",
         "operationId": "storesGetRequisition",
         "security": [
           {

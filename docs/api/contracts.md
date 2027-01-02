@@ -1717,9 +1717,10 @@ check is proposed in a GitHub issue.
   `OUTBOX_DEAD_WINDOW_HOURS` and `dead_last_hour` in the last hour. Both count exhausted
   or late mail, notification emails skipped after a failed try and each dead aviation
   notice event once. Aviation skips count at settlement even before a first try for
-  manual handoff, expiry, cancellation or replacement. A sent cancellation for that
-  warning or a sent amendment in its replacement chain clears the corresponding
-  cancellation or replacement loss for that recipient and organisation. Sent means
+  manual handoff, expiry, cancellation or replacement. A cancellation of that
+  warning, or an amendment in its replacement chain or that amendment's cancellation,
+  clears the corresponding loss for that recipient and organisation when it was sent
+  within 15 minutes of the first notice, the service's target for telling agencies. Sent means
   provider acceptance. Loss of eligibility never counts for aviation notices.
   Older ambiguous skips retain the failed-try rule. `lost_warnings` counts dead
   CAP emails, dead aviation notice events and lost aviation emails in the window.

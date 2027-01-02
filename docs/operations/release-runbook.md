@@ -900,25 +900,31 @@ SELECT
      AND (d.status = 'pending' OR (d.status = 'failed' AND d.next_retry_at IS NOT NULL))) AS emails;
 ```
 
-**Stopping the worker also stops public alert mail.** It runs both
-`drain_outbox` and `send_notification_emails`, as well as automatic warning
-expiry. Only at cutover, stop the Compose service `worker` on the Docker host.
+**Stopping the worker also stops public warnings.** It publishes them by email,
+push, WIS2 and webhook, and expires public and aviation warnings. Ask the duty team
+to hold public warnings too, and agree how an urgent one goes out by hand.
+Only at cutover, stop the Compose service `worker` on the Docker host.
 Use `grenmet-staging` for staging in place of the production project `grenmet`.
 
 ```sh
 workers=$(docker ps -q --filter label=com.docker.compose.project=grenmet --filter label=com.docker.compose.service=worker)
-docker stop --timeout 60 $workers
+docker stop -t 60 $workers
 ```
 
 Repeat the `docker ps` command and confirm no workers remain. Reconcile any
 interrupted sends with the provider and check both counts again.
-If both counts are zero, roll back immediately. Otherwise, with operator
-approval, settle the outstanding work below, retain the returned IDs securely
-and repeat the count. Once both counts are zero, roll back, confirm the worker
-and public alert mail have resumed and release the hold. Have the duty team
-notify affected people manually. Each settled event and email counts as a
-lost warning. Health reports a fault for `OUTBOX_DEAD_WINDOW_HOURS` (default 24)
-after settlement.
+If both counts are zero, roll back immediately. Otherwise, with operator approval:
+
+1. Settle the outstanding work below and keep the returned IDs securely. After a
+   rollback the older health check does not count this work, so they are the only record.
+2. Have the duty team tell the affected people right away.
+3. Repeat the count. At two zeros, roll back.
+4. Confirm that the worker runs and public warnings go out again, then release the hold.
+   The older version sends no notice of later changes to aviation warnings: the duty team
+   keeps telling people by hand.
+
+Until the rollback, each settled event and email counts as a lost warning and health
+reports a fault.
 
 ```sql
 BEGIN;

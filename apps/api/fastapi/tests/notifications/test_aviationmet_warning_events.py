@@ -1071,14 +1071,48 @@ async def test_missed_warning(
         await dispatch.process_due_deliveries(session=db_async, sender=Mock())
         assert await lost_mail.count(db_async, since=since) == 0
         assert await lost_mail.count_warnings(db_async, since=since) == 0
-        # A sent follow-up for someone else cannot cover this recipient.
-        followup = next(
-            n for n in await _notices(db_async) if n.id != delivery.notification_id
+        notices = await _notices(db_async)
+        first = next(n for n in notices if n.id == delivery.notification_id)
+        followup = next(n for n in notices if n.id != delivery.notification_id)
+        told = next(
+            d for d in await _emails(db_async) if d.notification_id == followup.id
         )
+        # In time at the limit; a second later the warning was missed.
+        limit = first.created_at + lost_mail.FOLLOW_UP_COVERS_WITHIN
+        for sent_at, lost in (
+            (limit, 0),
+            (limit + timedelta(seconds=1), 1),
+            (None, 1),
+            (limit, 0),
+        ):
+            told.sent_at = sent_at
+            await db_async.flush()
+            assert await lost_mail.count_warnings(db_async, since=since) == lost
+            assert await lost_mail.count(db_async, since=since) == lost
+        # A sent follow-up for someone else cannot cover this recipient.
         followup.recipient_user_id = world.checker.id
         await db_async.flush()
         assert await lost_mail.count_warnings(db_async, since=since) == 1
         assert await lost_mail.count(db_async, since=since) == 1
+
+
+@pytest.mark.usefixtures("chosen", "mail_enabled")
+async def test_the_cancellation_of_an_amendment_covers_the_first_warning(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, world: World
+) -> None:
+    since = utc_now()
+    original = await _issued(async_client, world)
+    await outbox.drain(db_async, only_topics=TOPICS)
+    amendment = (await _amend(async_client, world, original)).json()["id"]
+    response = await _check_and_issue(async_client, world, amendment)
+    assert response.status_code == 200
+    await outbox.drain(db_async, only_topics=TOPICS)
+    await _cancel(async_client, world, amendment)
+    await dispatch.process_due_deliveries(session=db_async, sender=Mock())
+    assert await lost_mail.count_warnings(db_async, since=since) == 2
+    await outbox.drain(db_async, only_topics=TOPICS)
+    await dispatch.process_due_deliveries(session=db_async, sender=Mock())
+    assert await lost_mail.count_warnings(db_async, since=since) == 0
 
 
 @pytest.mark.usefixtures("chosen", "mail_enabled")

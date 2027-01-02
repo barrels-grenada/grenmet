@@ -13,6 +13,8 @@ export interface EventsSession {
   readonly accessToken: string;
   readonly email: string;
   readonly fullName: string;
+  /** A date of birth is on record and says under 13: no individual analytics. */
+  readonly recordedUnder13: boolean;
   readonly userId: string;
 }
 
@@ -35,6 +37,7 @@ export const getSession = cache(async (): Promise<EventsSession | null> => {
       accessToken: result.access_token,
       email: result.user.email,
       fullName: result.user.full_name,
+      recordedUnder13: result.recorded_under_13 ?? false,
       userId: result.user.id,
     };
   } catch (error) {

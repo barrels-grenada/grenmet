@@ -241062,6 +241062,11 @@
           },
           "user": {
             "$ref": "#/components/schemas/SessionUserPublic"
+          },
+          "recorded_under_13": {
+            "type": "boolean",
+            "title": "Recorded Under 13",
+            "default": false
           }
         },
         "type": "object",

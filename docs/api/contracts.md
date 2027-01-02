@@ -871,6 +871,12 @@ The API supports two auth paths:
 | OAuth2 password grant | `POST /api/v1/auth/token`                                                   | Direct API consumers and tests              |
 | Web session           | `POST /api/v1/auth/sessions` then `POST /api/v1/auth/sessions/access-token` | Browser apps using an opaque session cookie |
 
+`POST /api/v1/auth/sessions/access-token` also answers `recorded_under_13`
+(boolean, default false, added 2 January 2027). It is true only for an Events
+session whose account has a date of birth on record that says under 13, and Events
+then sends no individual analytics for that member (ADR-0085). The date is never
+sent.
+
 Every auth route lives under `/api/v1/auth`. On 16 October 2026 the remaining
 outliers moved, with no aliases (operation IDs unchanged unless noted):
 

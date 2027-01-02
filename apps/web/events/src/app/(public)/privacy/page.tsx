@@ -61,11 +61,12 @@ export default function PrivacyPage() {
           on, Google Analytics and PostHog count which section of the site was
           opened and the version of the site. PostHog also receives a random
           visit id and tab id, and the time you leave the page. If you are
-          signed in when a page loads, none of this further analytics runs on
-          it, whatever you chose: your visit is only counted as described above,
-          and your account is not identified to either service. Neither service
-          receives your name, your email address or anything you type, and
-          member and organiser pages are left out.
+          signed in, PostHog counts you under your Barrels account number, an
+          internal number and not your name or email address. If your profile
+          has a date of birth that shows you are under 13, none of this further
+          analytics runs: your visit is only counted as described above. Neither
+          service receives your name, your email address or anything you type,
+          and member and organiser pages are left out.
         </p>
         <p className="text-body-base text-muted-foreground">
           Both services receive your IP address, because your browser contacts

@@ -27,7 +27,7 @@ const STAFF_APPS: ReadonlySet<string> = new Set([
 /** What a staff app needs on top of that, in the API's words (`join_requests._STAFF_EXTRA`). */
 const STAFF_EXTRA: Readonly<Record<string, string>> = {
   cap: "The warning desk also needs a warning role.",
-  ops: "The picture, log and incidents also need a role in the organisation.",
+  ops: "The picture, log and incidents also need a role in the organisation, given by its owner or administrator.",
 };
 
 /** The app a link names, or null: a key nobody knows is dropped, never shown. */

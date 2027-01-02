@@ -2,6 +2,7 @@ import { defineCollection, defineConfig } from "@content-collections/core";
 import { compileMDX } from "@content-collections/mdx";
 import remarkGfm from "remark-gfm";
 import { z } from "zod";
+import { writeCmsContent } from "./scripts/cms-content.mjs";
 
 const SECTIONS = [
   "weather-ready",
@@ -12,6 +13,9 @@ const SECTIONS = [
   "sport",
   "grenada-world",
 ] as const;
+
+// The CMS content, when SIGNAL_CMS_URL names one; src/lib/content.ts reads it.
+await writeCmsContent({ root: process.cwd(), sections: [...SECTIONS] });
 
 // `_meta.path` uses the OS separator (backslashes on Windows).
 const PATH_SEP = /[/\\]/u;

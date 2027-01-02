@@ -7,7 +7,7 @@ import type {
 import type { Metadata } from "next";
 import { KeptForm } from "@/components/kept-form";
 import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
-import { dayWindow, grenadaToday } from "@/lib/log-day";
+import { grenadaToday, isDay } from "@/lib/log-day";
 import { shortDay } from "@/lib/report-format";
 import type { ItemFilters } from "@/lib/requests/found";
 import { ITEMS_ON_PAGE, loadItems } from "@/lib/requests/found";
@@ -35,7 +35,7 @@ function filtersOf({ category, from, page, state }: Asked): ItemFilters {
       category && Object.hasOwn(CATEGORIES, category)
         ? (category as PropertyCategory)
         : undefined,
-    from: from && dayWindow(from) ? from : undefined,
+    from: from && isDay(from) ? from : undefined,
     page: page && PAGE_NUMBER.test(page) ? Number(page) : 1,
     state:
       state && Object.hasOwn(ITEM_STATES, state)

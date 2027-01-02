@@ -733,6 +733,12 @@ The newsletter form posts from the browser to FastAPI `POST /api/v1/subscription
 `signal.staging.barrels.gd` are already on the API's CORS lists; `*.pages.dev` previews are
 not, so sign-up fails there.
 
+`SIGNAL_CMS_URL` (a build variable, unset today) chooses where stories and briefs come
+from. Unset, the files in `apps/web/signal/content`. Set to an https CMS origin, only that CMS:
+the build reads `/api/public/signal`, copies the pictures into the site, and fails if both
+feeds are empty or either is incomplete or unreachable, so the site already published
+stays up. A publication in the CMS reaches the site at the next build.
+
 Headers live in `apps/web/signal/public/_headers`: the same security headers Traefik
 sends today (HSTS one year, `X-Frame-Options: DENY`, nosniff, referrer and permissions
 policy) and the shared report-only Content-Security-Policy (`app: "signal"`, still

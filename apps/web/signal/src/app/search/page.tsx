@@ -3,6 +3,7 @@ import { PageIntro } from "@/components/editorial";
 import { SearchReader } from "@/components/search-reader";
 import { getBriefs, getCurrentArticles } from "@/lib/content";
 import { getSection } from "@/lib/nav";
+import { IS_PREVIEW } from "@/lib/preview";
 export const metadata = {
   title: "Search",
   description:
@@ -18,7 +19,7 @@ export default function SearchPage() {
       label: getSection(article.section)?.label ?? article.section,
     })),
     ...getBriefs()
-      .filter((brief) => brief.reviewStatus === "editorial-preview")
+      .filter((brief) => brief.reviewStatus !== "sample")
       .map((brief) => ({
         href: `/today/${brief.date}` as Route,
         title: brief.title,
@@ -30,10 +31,12 @@ export default function SearchPage() {
     <div className="mx-auto max-w-3xl px-4 py-10 sm:px-8">
       <PageIntro eyebrow="Find your signal" title="What’s on your mind?">
         <p>
-          Search the sourced summaries and editions in this editorial preview.
+          {IS_PREVIEW
+            ? "Search the sourced summaries and editions in this editorial preview."
+            : "Search the stories and daily editions."}
         </p>
       </PageIntro>
-      <SearchReader entries={entries} />
+      <SearchReader entries={entries} preview={IS_PREVIEW} />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { MDXContent } from "@content-collections/mdx/react";
 
-const components = {
+export const components = {
   a: (props: React.ComponentProps<"a">) => (
     <a
       className="text-signal-green hover:text-signal-green-dark underline underline-offset-2"

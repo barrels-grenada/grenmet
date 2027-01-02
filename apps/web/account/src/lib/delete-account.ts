@@ -49,7 +49,7 @@ export function isDeleteConfirmed(typed: string): boolean {
 export function closingFacts(days: number): readonly string[] {
   return [
     "Your account closes at once and you are signed out on every device. Nobody can sign in to it, and other people no longer see your profile, photo or username.",
-    `For ${days} days you can bring it back, with your details as they were. We email you the final date and the way back, and we write again shortly before that date.`,
+    `For ${days} days you can bring it back, with your details as they were. You can also download your data until the final date. We email you that date and the way back, and we write again shortly before that date.`,
     "In that time you get no newsletters. Weather warnings by email keep coming until the final date, if you signed up for them. A business still writes to you about a booking you already made, so cancel first what you no longer want.",
     "Access that others gave you ends today and does not come back by itself: staff roles, app access and organisations that have another owner. Open reward redemption codes are cancelled.",
     "If you take bookings as a business that has no other owner, it stops taking new ones until you restore your account.",

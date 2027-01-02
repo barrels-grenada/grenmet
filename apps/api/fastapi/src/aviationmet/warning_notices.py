@@ -1,0 +1,95 @@
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.notifications import aviationmet_handlers
+from src.utils.datetime import utc_now
+
+from .approval_source import WARNING_PATH
+from .models import AviationWarning, WarningStatus
+
+
+def _reference(warning: AviationWarning) -> str:
+    return f"No. {warning.sequence} ({warning.issue_day:%d %b %Y} UTC)"
+
+
+async def _warning_details(
+    session: AsyncSession, organisation_id: str, warning_id: str, step: str
+) -> aviationmet_handlers.WarningDetails | None:
+    query = (
+        select(AviationWarning)
+        .where(
+            AviationWarning.id == warning_id,
+            AviationWarning.organisation_id == organisation_id,
+        )
+        .execution_options(populate_existing=True)
+    )
+    warning = await session.scalar(query)
+    if warning is None:
+        return None
+    now = utc_now()
+    cutoff = now - aviationmet_handlers.CANCELLATION_USEFUL_FOR
+    ended = warning.valid_to <= now
+    if step == "cancelled":
+        if (
+            warning.status != WarningStatus.CANCELLED.value
+            or warning.cancelled_at is None
+            or warning.cancelled_at <= cutoff
+        ):
+            return None
+    elif ended:
+        if (
+            step not in ("amended", "expired")
+            or not warning.supersedes_id
+            or warning.status
+            not in (WarningStatus.ISSUED.value, WarningStatus.EXPIRED.value)
+            or warning.valid_to <= cutoff
+        ):
+            return None
+    elif step == "expired" or warning.status != WarningStatus.ISSUED.value:
+        return None
+
+    previous: dict[str, str] = {}
+    prior_id = warning.supersedes_id
+    while prior_id and prior_id not in previous:
+        prior = await session.scalar(
+            select(AviationWarning).where(
+                AviationWarning.id == prior_id,
+                AviationWarning.organisation_id == organisation_id,
+            )
+        )
+        if prior is None:
+            break
+        previous[prior_id] = _reference(prior)
+        prior_id = prior.supersedes_id
+    conditions = warning.phenomenon.replace("_", " ")
+    if warning.runway:
+        conditions += f" on runway {warning.runway}"
+    if warning.wind_speed_kt is not None:
+        direction = (
+            f" from {warning.wind_direction_deg:03d}°"
+            if warning.wind_direction_deg is not None
+            else ""
+        )
+        conditions += f", wind {warning.wind_speed_kt} kt{direction}"
+    if warning.gust_kt is not None:
+        conditions += f", gusts {warning.gust_kt} kt"
+    description = "Observed" if warning.observed else "Forecast"
+    trend = warning.trend.replace("_", " ").capitalize()
+    if warning.remarks:
+        trend += f". Remarks: {warning.remarks.rstrip('. ')}"
+    return aviationmet_handlers.WarningDetails(
+        reference=_reference(warning),
+        conditions=f"{description} {conditions}. {trend}",
+        aerodrome=warning.aerodrome,
+        kind=warning.kind,
+        valid_from=warning.valid_from,
+        valid_to=warning.valid_to,
+        cancelled_at=warning.cancelled_at,
+        previous=previous,
+        ended=ended,
+        link_path=WARNING_PATH,
+    )
+
+
+def register() -> None:
+    aviationmet_handlers.set_warning_source(_warning_details)

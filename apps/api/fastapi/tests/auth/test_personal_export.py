@@ -13,6 +13,7 @@ import threading
 import uuid
 from datetime import timedelta
 from typing import Any, Literal
+from unittest.mock import AsyncMock
 
 import pytest
 from sqlalchemy import event, insert, select, text, update
@@ -23,7 +24,7 @@ from src.auth import personal_data, personal_export, service
 from src.auth.models import User
 from src.bookings.models import Booking
 from src.database import async_engine, async_session_factory
-from src.events.models import Message, Thread
+from src.events.models import Message, Order, Thread, Ticket
 from src.notifications.models import Notification
 from src.profile_images import personal_data as photo_data
 from src.utils.datetime import utc_now
@@ -263,6 +264,29 @@ async def test_the_staffing_list_of_a_business_is_not_in_the_file(
     assert "staff" in json.dumps(made["not_included"])
 
 
+async def test_ticket_counts_include_empty_orders(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first, _, _ = await _two_persons(db_async, monkeypatch)
+    ticket = (
+        await db_async.scalars(select(Ticket).where(Ticket.user_id == first.user_id))
+    ).one()
+    db_async.add(Order(listing_id=ticket.listing_id, user_id=first.user_id))
+    db_async.add(
+        Ticket(
+            order_id=ticket.order_id,
+            listing_id=ticket.listing_id,
+            tier_id=ticket.tier_id,
+            user_id=first.user_id,
+            code="second",
+        )
+    )
+    await db_async.flush()
+    made, _ = await _export_text(db_async, first)
+    orders = next(s["rows"] for s in made["sections"] if s["key"] == "event_orders")
+    assert sorted(row["tickets"] for row in orders) == [0, 2]
+
+
 async def test_an_event_order_has_no_money_and_a_ticket_has_no_code(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -495,7 +519,11 @@ async def test_a_deletion_that_ends_while_the_download_waits_gives_no_file(
     )
     with pytest.raises(personal_export.NoExportForDeletedAccountError):
         await personal_export.make_download(
-            db_async, user=stale, file_format="json", still_signed_in=_signed_in
+            db_async,
+            user=stale,
+            file_format="json",
+            still_authorized=_signed_in,
+            is_disconnected=AsyncMock(return_value=False),
         )
     rows = list(
         await db_async.scalars(
@@ -590,9 +618,14 @@ async def test_the_file_is_written_out_in_a_thread_after_the_account_is_let_go(
 
     monkeypatch.setattr(personal_export, "_written", watched)
     download = await personal_export.make_download(
-        db_async, user=user, file_format=file_format, still_signed_in=_signed_in
+        db_async,
+        user=user,
+        file_format=file_format,
+        still_authorized=_signed_in,
+        is_disconnected=AsyncMock(return_value=False),
     )
     assert seen == [(False, False)]
+    assert download is not None
     assert user.email.encode() in download.content
 
 

@@ -296,15 +296,13 @@ async def _tickets(session: AsyncSession, person: Person) -> list[Section]:
             Listing.title,
             Order.status,
             Order.created_at,
-            select(func.count(Ticket.id))
-            .where(Ticket.order_id == Order.id)
-            .correlate(Order)
-            .scalar_subquery()
-            .label("tickets"),
+            func.count(Ticket.id).label("tickets"),
         )
         .select_from(Order)
         .join(Listing, Listing.id == Order.listing_id)
+        .outerjoin(Ticket, Ticket.order_id == Order.id)
         .where(Order.user_id == uid)
+        .group_by(Order.id, Listing.title)
         .order_by(Order.created_at, Order.id),
     )
     tickets = await read_pages(

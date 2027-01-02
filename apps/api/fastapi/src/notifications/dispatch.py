@@ -54,8 +54,7 @@ logger = logging.getLogger(__name__)
 Sender = Callable[..., None]
 OUTBOUND_KEY_PREFIX = "outbound-email/"
 
-# A run of the notification drain stops after this many failures in a row: the provider
-# is down, and the mails not tried stay due and spend no attempt.
+# Pause each priority separately so ordinary failures cannot block a new warning.
 _STRIKES = 3
 # Covers rendering, the send-slot wait and the bounded provider call.
 _SEND_LEASE = timedelta(minutes=5)
@@ -538,30 +537,33 @@ async def process_due_deliveries(
     await _settle_too_late(
         session, NotificationDelivery, source=NOTIFICATION_DELIVERY, now=now
     )
+    urgent = retry.urgent_delivery().label("urgent")
     due = (
-        select(NotificationDelivery)
+        select(NotificationDelivery, urgent)
         .where(
             transitions.due(NotificationDelivery, now=now, max_attempts=attempt_limit),
             NotificationDelivery.created_at > now - usefulness.DEFAULT,
         )
-        .order_by(NotificationDelivery.created_at)
+        .order_by(urgent.desc(), NotificationDelivery.created_at)
         .limit(1)
         # Claim one row per transaction so a commit never releases rows another
         # worker could then send twice.
         .with_for_update(skip_locked=True)
         .execution_options(populate_existing=True)
     )
-    handled = strikes = 0
+    handled = 0
+    strikes = {True: 0, False: 0}
     while handled < limit:
-        delivery = await session.scalar(due)
-        if delivery is None:
+        row = (await session.execute(due)).first()
+        if row is None:
             break
+        delivery, is_urgent = row
         waits = await _deliver(session, delivery, send, max_attempts=max_attempts)
         await session.commit()
         handled += 1
-        strikes = strikes + 1 if waits else 0
-        if strikes >= _STRIKES:
-            break
+        strikes[is_urgent] = strikes[is_urgent] + 1 if waits else 0
+        if strikes[is_urgent] >= _STRIKES:
+            due = due.where(urgent != is_urgent)
     if handled:
         logger.info("Processed notification emails", extra={"count": handled})
     return handled

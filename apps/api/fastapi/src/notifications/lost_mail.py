@@ -21,8 +21,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.outbox import Outbox, OutboxStatus
 
-from . import dispatch, outbox_handlers, retry, service, transitions, usefulness
-from .models import NotificationDelivery, OutboundEmail
+from . import (
+    aviationmet_handlers,
+    dispatch,
+    outbox_handlers,
+    retry,
+    service,
+    transitions,
+    usefulness,
+)
+from .models import Notification, NotificationDelivery, OutboundEmail
 
 EMAIL_TOPICS = (outbox_handlers.EMAIL_SEND, service.EMAIL_DELIVER)
 _WARNING_TEMPLATE = "cap-alert"
@@ -33,6 +41,23 @@ def _dead_since(since: datetime) -> sa.ColumnElement[bool]:
         Outbox.topic.in_(EMAIL_TOPICS),
         Outbox.status == OutboxStatus.DEAD.value,
         Outbox.updated_at >= since,
+    )
+
+
+def _lost_delivery(since: datetime) -> sa.ColumnElement[bool]:
+    late = NotificationDelivery.last_error == dispatch.TOO_LATE_ERROR
+    return sa.and_(
+        transitions.gave_up(NotificationDelivery),
+        sa.or_(
+            sa.and_(
+                late, NotificationDelivery.created_at >= since - usefulness.DEFAULT
+            ),
+            sa.and_(
+                sa.not_(late),
+                NotificationDelivery.attempts >= retry.delivery_limit(),
+                NotificationDelivery.updated_at >= since,
+            ),
+        ),
     )
 
 
@@ -50,23 +75,10 @@ async def count(session: AsyncSession, *, since: datetime) -> int:
             sa.func.coalesce(Outbox.updated_at, OutboundEmail.created_at) >= since,
         )
     )
-    late = NotificationDelivery.last_error == dispatch.TOO_LATE_ERROR
     notifications = (
         sa.select(sa.func.count())
         .select_from(NotificationDelivery)
-        .where(
-            transitions.gave_up(NotificationDelivery),
-            sa.or_(
-                sa.and_(
-                    late, NotificationDelivery.created_at >= since - usefulness.DEFAULT
-                ),
-                sa.and_(
-                    sa.not_(late),
-                    NotificationDelivery.attempts >= retry.delivery_limit(),
-                    NotificationDelivery.updated_at >= since,
-                ),
-            ),
-        )
+        .where(_lost_delivery(since))
     )
     total = await session.scalar(
         sa.select(
@@ -79,9 +91,8 @@ async def count(session: AsyncSession, *, since: datetime) -> int:
 
 
 async def count_warnings(session: AsyncSession, *, since: datetime) -> int:
-    """Lost mails that carried a weather warning. A warning has no useful time of its
-    own, so only a dead message loses one; one that ended first is skipped, not lost."""
-    total = await session.scalar(
+    """Count dead CAP emails and lost aviation deliveries, excluding skips."""
+    cap = (
         sa.select(sa.func.count())
         .select_from(Outbox)
         .outerjoin(OutboundEmail, dispatch.deliver_message())
@@ -92,5 +103,20 @@ async def count_warnings(session: AsyncSession, *, since: datetime) -> int:
                 Outbox.payload["template"].astext == _WARNING_TEMPLATE,
             ),
         )
+    )
+    aviation = (
+        sa.select(sa.func.count())
+        .select_from(NotificationDelivery)
+        .where(
+            _lost_delivery(since),
+            NotificationDelivery.notification_id.in_(
+                sa.select(Notification.id).where(
+                    Notification.event_key == aviationmet_handlers.EVENT_KEY
+                )
+            ),
+        )
+    )
+    total = await session.scalar(
+        sa.select(cap.scalar_subquery() + aviation.scalar_subquery())
     )
     return int(total or 0)

@@ -27,6 +27,7 @@ DOMAIN = Domain(
             EventConsumer(
                 f"aviationmet.{kind}_warning_{step}",
                 "src.notifications.aviationmet_handlers:on_warning",
+                warning_priority=True,
             )
             for kind in ("aerodrome", "wind_shear")
             for step in ("issued", "amended", "cancelled", "expired")

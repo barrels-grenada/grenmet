@@ -24,8 +24,10 @@ Notification email retries last about 12 hours by default. Urgent events get 52 
 
 ## Aerodrome warning notices
 
-`aviationmet.warning_changed` goes to active members who hold a role chosen for it in Barrels HR (Setup, Notifications). Both channels are required for them, with the normal environment email rules, and the email carries no list-unsubscribe headers.
+`aviationmet.warning_changed` goes to active members who hold a role chosen for it in GAA Admin (HR Setup → Notifications, `/hr-setup`). There are no default roles. Both channels are required for them, with the normal environment email rules, and the email carries no list-unsubscribe headers.
 
-The worker checks the warning's state before it creates a notice, and the state and the recipient's eligibility again before the email. A five-minute delivery lease marks the email as being sent, so the database transaction is released while the email is rendered and sent.
+Notices link to `/wxproducts/warnings`. An expired, superseded or cancelled warning no longer triggers an issue or amendment email. The worker checks the warning's state before it creates a notice, and the state and the recipient's eligibility again before the email. A five-minute delivery lease marks the email as being sent, so the database transaction is released while the email is rendered and sent.
 
-Clearing the role list stops both channels. An urgent event with default roles still requires a nonempty list. A cancellation goes to everyone currently eligible, even if it overtook the issue notice. Earlier references come from each recipient's bell history across the amendment chain. If a replacement ends, the end notice goes only to eligible people told about an earlier warning who missed the replacement email. The delayed amendment and the expiry event share one deduplication key. Cancellation and end notices are useful for one day.
+Clearing the role list stops new issues, including queued issue emails. Amendments and cancellations also reach earlier bell recipients who remain active members of the issuing organisation with active accounts, even after a role change. An urgent event with default roles still requires a nonempty list.
+
+A cancellation goes to everyone currently eligible, even if it overtook the issue notice. Earlier references come from each recipient's bell history across the amendment chain. If a replacement ends, the end notice goes only to those active members told about an earlier warning who missed the replacement email. The delayed amendment and the expiry event share one deduplication key. Cancellation and end notices are useful for one day.

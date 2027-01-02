@@ -2067,15 +2067,16 @@ register staff who may record observations). The warning events are
 raised inside the CAP lifecycle transaction; the rest are swept every five minutes by the
 worker job `run_gms_notification_sweeps`, each item once (`dedupe_key`).
 
-**Aviation warnings.** `aviationmet.warning_changed` is an urgent bell and email event
-for issued, amended and cancelled aerodrome and wind-shear warnings. The issuing
-organisation's notification administrators choose the roles in the GAA Admin
-**HR Setup → Notifications** tab (`/hr-setup`). Active members with the selected
-organisation-wide roles receive both channels, subject to the environment's email
-recipient policy. The event has no default roles and no personal email opt-out.
-A delayed issue or amendment is skipped after expiry, replacement or cancellation.
-A cancellation names the original warning and is useful for one day after cancellation.
-Notices link to the aviation warning desk (`/wxproducts/warnings`).
+**Aviation warnings.** `aviationmet.warning_changed` prioritises aerodrome and wind-shear
+events and emails. Active members in roles chosen under **HR Setup → Notifications**
+receive an urgent bell and email. Earlier recipients who remain active members also
+receive amendments, cancellations and [end notices for missed amendments](notifications-reference.md#aerodrome-warning-notices)
+after losing the role. Workers recheck eligibility and warning state before sending.
+
+**Rollback.** Pause warning changes. Drain pending `event:notifications:aviationmet.*_warning_*`
+events, then their waiting `notification_delivery` emails and retries with current workers.
+Verify both queues are empty. Older workers ignore those events but can send queued
+emails without checking warning state or roles.
 
 | Endpoint                                                          | Access and purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

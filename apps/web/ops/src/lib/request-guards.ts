@@ -5,6 +5,7 @@ import { env } from "@/lib/env";
 import { fleetFormPage } from "@/lib/fleet/pages";
 import { airportQuery, securityFormPage } from "@/lib/guarding/pages";
 import { inspectionFormPage } from "@/lib/inspections/pages";
+import { maintenanceFormPage } from "@/lib/maintenance/pages";
 import { lostCookie, SIGNED_OUT_FLASH } from "@/lib/notice";
 import { passFormPage } from "@/lib/passes/pages";
 import { reportFormPage } from "@/lib/report-pages";
@@ -80,6 +81,7 @@ function formPage(pathname: string): string {
     tenancyFormPage(org, route) ??
     budgetFormPage(org, route) ??
     workFormPage(org, route) ??
+    maintenanceFormPage(org, route) ??
     requestFormPage(org, route) ??
     "/"
   );

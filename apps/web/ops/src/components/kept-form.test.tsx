@@ -692,12 +692,9 @@ describe("a form that comes back", () => {
       cleanup();
       open("ana", "3");
       expect(screen.getByRole("status")).toHaveTextContent(
-        "It was sent, but no answer came back. Look for it before sending again."
+        "No answer came back. Sending the same text again makes no second record."
       );
       expect(screen.getByRole("status")).not.toHaveTextContent(KEPT);
-      expect(
-        screen.getByText("Sending the same text again makes no second record.")
-      ).toBeVisible();
       fireEvent.click(screen.getByRole("button", { name: "Send" }));
       await waitFor(() => expect(goTo).toHaveBeenCalledOnce());
       const bodies = sent.mock.calls.map(([, init]) => JSON.parse(init.body));
@@ -849,7 +846,7 @@ describe("a form that comes back", () => {
     fireEvent.input(open("ana", "3"), { target: { value: "New words" } });
     cleanup();
     expect(open("ana", "4")).toHaveValue("New words");
-    expect(screen.getByRole("status")).toHaveTextContent("no answer came back");
+    expect(screen.getByRole("status")).toHaveTextContent("No answer came back");
     answer(422, { kind: "failed", message: "Choose a time." });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(

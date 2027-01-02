@@ -16,6 +16,23 @@ interface Page {
   data: WorkOrderPublic[];
 }
 
+function MaintenanceLinks({ base, me }: { base: string; me: WorkMe }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {me.assets ? (
+        <a className={LINK} href={`${base}/assets`}>
+          Assets
+        </a>
+      ) : null}
+      {me.schedules ? (
+        <a className={LINK} href={`${base}/schedules`}>
+          Maintenance schedules
+        </a>
+      ) : null}
+    </div>
+  );
+}
+
 function QuickStep({
   me,
   order,
@@ -202,6 +219,7 @@ export default async function WorkOrdersPage({
         {({ finished, free, me, mine }) => (
           <>
             {top}
+            <MaintenanceLinks base={`/${encodeURIComponent(org)}`} me={me} />
             <Group
               empty="You have no work orders now."
               me={me}
@@ -239,6 +257,7 @@ export default async function WorkOrdersPage({
       {({ me, orders }) => (
         <>
           {top}
+          <MaintenanceLinks base={`/${encodeURIComponent(org)}`} me={me} />
           {orders.count === 0 ? <p>There are none.</p> : null}
           <Orders me={me} orders={orders.data} org={org} />
           <Turn base={base} count={orders.count} page={page} show={show} />

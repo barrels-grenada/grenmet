@@ -16,6 +16,7 @@ import { env } from "@/lib/env";
 import { FLEET_PAGE } from "@/lib/fleet/pages";
 import { SECURITY_PAGE } from "@/lib/guarding/pages";
 import { INSPECTION_PAGE } from "@/lib/inspections/pages";
+import { MAINTENANCE_PAGE } from "@/lib/maintenance/pages";
 import {
   FLASH_COOKIE,
   HANDOVER_LIST_PATH,
@@ -141,6 +142,7 @@ function spendFlash(request: NextRequest, response: NextResponse) {
     TENANCY_PAGE,
     BUDGET_PAGE,
     WORK_PAGE,
+    MAINTENANCE_PAGE,
     REQUEST_PAGE,
     TICKET_PAGE,
   ];

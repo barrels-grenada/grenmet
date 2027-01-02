@@ -221,6 +221,8 @@ export function KeptForm({
   once,
   last = false,
   stay,
+  overtaken = stay?.overtaken,
+  unchanged,
 }: Readonly<{
   action: string;
   children: React.ReactNode;
@@ -239,6 +241,9 @@ export function KeptForm({
   /** For a form that ends or pauses the record: what still waits would be lost. */
   last?: boolean;
   stay?: Stay;
+  overtaken?: Stay["overtaken"];
+  /** Wording for a validated edit that already matches the record. */
+  unchanged?: (data: FormData) => string | undefined;
 }>) {
   const [said, setSaid] = useState<Said | null>(null);
   const [busy, setBusy] = useState(false);
@@ -356,8 +361,8 @@ export function KeptForm({
     data: FormData,
     form: HTMLFormElement
   ): Said {
-    if (answer?.again && stay?.overtaken) {
-      stay.overtaken(answer.again, data, form);
+    if (answer?.again && overtaken) {
+      overtaken(answer.again, data, form);
       return { text: answer.message ?? "" };
     }
     if (once && answer?.kind === "unsure") return { text: SEND_AGAIN };
@@ -414,13 +419,19 @@ export function KeptForm({
   async function send(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (sending.current || used.current || done) return;
+    const form = event.currentTarget;
+    const { submitter } = event.nativeEvent;
+    const data = new FormData(form, submitter);
+    const noChanges = unchanged?.(data);
+    if (noChanges) {
+      unsaved.delete(form);
+      setSaid({ good: true, text: noChanges });
+      return;
+    }
     sending.current = true;
     setBusy(true);
     setSaid(null);
-    const form = event.currentTarget;
-    const { submitter } = event.nativeEvent;
     const typed = () => JSON.stringify([...new FormData(form, submitter)]);
-    const data = new FormData(form, submitter);
     const before = typed();
     stay?.prepare(data);
     const settle = draft.begin(keep);
@@ -439,11 +450,7 @@ export function KeptForm({
       if (finish(form, data, answer, status, same)) return;
     } catch {
       settle();
-      setSaid(
-        once
-          ? { text: `${SEND_AGAIN} Look for it before sending again.` }
-          : NO_ANSWER
-      );
+      setSaid(once ? { text: SEND_AGAIN } : NO_ANSWER);
     }
     sending.current = false;
     setBusy(false);

@@ -14,7 +14,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { getPayload } from "payload";
 import type { StoryFile, StoryPhoto } from "../src/lib/signal-import";
-import { importSignal } from "../src/lib/signal-import";
+import { importSignal, requireMediaFolder } from "../src/lib/signal-import";
 import config from "../src/payload.config";
 
 const content = path.resolve(
@@ -46,10 +46,7 @@ for (const entry of await readdir(content, { recursive: true })) {
   });
 }
 
-// The pictures are written where this machine keeps media. Records that reach the
-// CMS's database without their files would stop Signal's build once published.
-if (!process.env.CMS_MEDIA_DIR)
-  throw new Error("Set CMS_MEDIA_DIR to the CMS's own media folder.");
+requireMediaFolder(process.env.CMS_MEDIA_DIR);
 
 const payload = await getPayload({ config });
 const { docs } = await payload.find({

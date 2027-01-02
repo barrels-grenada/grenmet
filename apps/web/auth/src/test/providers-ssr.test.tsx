@@ -9,7 +9,7 @@ vi.mock("next/navigation", () => ({
 
 it("includes the sign-in form in server HTML before analytics initializes", () => {
   const html = renderToString(
-    <Providers apiHost="https://example.test" apiKey="">
+    <Providers>
       <form>
         <input name="email" />
         <button type="submit">Sign in</button>
@@ -27,7 +27,7 @@ const THEME_SCRIPT_NONCE = /<script[^>]*nonce="bm9uY2UtMDE="/u;
 // inline theme script runs only with this request's nonce.
 it("puts the request nonce on the inline theme script", () => {
   const html = renderToString(
-    <Providers apiHost="https://example.test" apiKey="" nonce="bm9uY2UtMDE=">
+    <Providers nonce="bm9uY2UtMDE=">
       <p>page</p>
     </Providers>
   );
@@ -36,7 +36,7 @@ it("puts the request nonce on the inline theme script", () => {
 
 it("renders the theme script without a nonce when none is set (development)", () => {
   const html = renderToString(
-    <Providers apiHost="https://example.test" apiKey="">
+    <Providers>
       <p>page</p>
     </Providers>
   );

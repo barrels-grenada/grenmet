@@ -584,6 +584,19 @@ async def require_console_step_up(
 ConsoleStepUp = Annotated[None, Depends(require_console_step_up)]
 
 
+async def require_assignment_step_up(
+    current_user: CurrentUser, session: SessionDep, token: TokenDep
+) -> None:
+    """``require_console_step_up`` for giving, changing and ending one person's role,
+    which Barrels HR does too: a fresh code on its session counts here. A write that
+    touches a console role still needs the console's own (the handler checks it)."""
+    from src.auth import step_up
+
+    await step_up.require_step_up_on_console(
+        session, current_user, token, also=(step_up.HR_APP_KEY,)
+    )
+
+
 def require_global_permission(
     permission_key: str, *, superuser_mfa_session: bool = False
 ) -> Callable[..., Awaitable[User]]:

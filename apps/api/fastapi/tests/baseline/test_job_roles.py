@@ -566,7 +566,7 @@ async def test_a_code_in_barrels_hr_opens_no_other_role_write(
     actor = await make_admin(db_async, app_name="hr", stepped_up=True)
 
     response = await async_client.delete(
-        f"/api/v1/auth/role-assignments/{uuid.uuid4()}", headers=actor.headers
+        f"/api/v1/auth/roles/{uuid.uuid4()}", headers=actor.headers
     )
 
     assert response.status_code == 403, response.text

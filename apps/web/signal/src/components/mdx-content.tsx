@@ -5,12 +5,16 @@ export const components = {
   a: ({
     node: _node,
     ...props
-  }: React.ComponentProps<"a"> & { node?: unknown }) => (
-    <a
-      className="text-signal-green hover:text-signal-green-dark underline underline-offset-2"
-      {...props}
-    />
-  ),
+  }: React.ComponentProps<"a"> & { node?: unknown }) =>
+    // An address that was refused arrives empty: the words stay, as words.
+    props.href === "" ? (
+      props.children
+    ) : (
+      <a
+        className="text-signal-green hover:text-signal-green-dark underline underline-offset-2"
+        {...props}
+      />
+    ),
 };
 
 export function MdxContent({ code }: { code: string }) {

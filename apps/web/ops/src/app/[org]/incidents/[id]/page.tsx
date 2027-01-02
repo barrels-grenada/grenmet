@@ -119,7 +119,7 @@ function Notes({ notes }: { notes: IncidentNotePublic[] }) {
 function OpenForms({ api }: { api: string }) {
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      <KeptForm action={`${api}/action`} className={CARD} comesBack>
+      <KeptForm action={`${api}/action`} adds className={CARD} comesBack>
         <h2 className="font-semibold">Record an action</h2>
         <label className="block text-sm">
           What was done
@@ -133,7 +133,7 @@ function OpenForms({ api }: { api: string }) {
         </label>
         <IncidentSubmit>Record action</IncidentSubmit>
       </KeptForm>
-      <KeptForm action={`${api}/note`} className={CARD} comesBack>
+      <KeptForm action={`${api}/note`} adds className={CARD} comesBack>
         <h2 className="font-semibold">Add a note</h2>
         {/* Post privacy first so a truncated body cannot lose it after the text. */}
         <label className="flex min-h-11 items-center gap-2 text-sm">

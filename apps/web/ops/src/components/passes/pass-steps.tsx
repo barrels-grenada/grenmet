@@ -78,6 +78,7 @@ function Approve({
         Last day of the pass
         <input
           className={FIELD}
+          data-draft-start=""
           defaultValue={longest}
           max={longest}
           min={today}
@@ -158,6 +159,7 @@ function Issue({
         First day
         <input
           className={FIELD}
+          data-draft-start=""
           defaultValue={fits ? after : today}
           max={pass.valid_to ?? undefined}
           name="valid_from"

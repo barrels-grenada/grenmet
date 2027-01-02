@@ -108,13 +108,23 @@ it("starts PostHog after consent with the key the server supplies at run time", 
   );
 });
 
-it("loads nothing before the visitor accepts", async () => {
+it("only counts the page before the visitor accepts", async () => {
   serveRuntimeEnv({ NEXT_PUBLIC_POSTHOG_KEY: KEY });
   mount();
   // The prompt asks 0.6 s after the first interaction, inside the default wait.
   fireEvent.pointerDown(document.body);
   expect(await screen.findByRole("button", { name: "Accept" })).toBeTruthy();
-  expect(posthog.init).not.toHaveBeenCalled();
+  await waitFor(() =>
+    expect(posthog.capture).toHaveBeenCalledWith("$pageview", {
+      reviewed: { section: "home" },
+    })
+  );
+  expect(posthog.init).toHaveBeenCalledWith(
+    KEY,
+    expect.objectContaining({ cookieless_mode: "on_reject" })
+  );
+  expect(posthog.opt_in_capturing).not.toHaveBeenCalled();
+  expect(posthog.opt_out_capturing).toHaveBeenCalled();
   expect(document.getElementById("optional-google-analytics")).toBeNull();
 });
 

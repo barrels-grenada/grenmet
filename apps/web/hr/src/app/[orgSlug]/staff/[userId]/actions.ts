@@ -1,12 +1,22 @@
 "use server";
 
-import { employmentStatusSchema } from "@barrelsgd/api-client";
+import {
+  employmentStatusSchema,
+  employmentUpdateSchema,
+} from "@barrelsgd/api-client";
 import { revalidatePath } from "next/cache";
 import { writeFailureMessage } from "@/lib/hr-setup-write";
 import { loadOrganisationGrades, loadStaffRecord } from "@/lib/hr-staff";
-import { changeEmploymentStatus, moveStaff } from "@/lib/hr-staff-edit";
+import {
+  changeEmploymentStatus,
+  correctEmployment,
+  moveStaff,
+  readPosition,
+} from "@/lib/hr-staff-edit";
+import { formatRecordDate } from "@/lib/my-record-format";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
 import { requirePageSession } from "@/lib/page-session";
+import { todayInGrenada } from "@/lib/roster-format";
 import type { SetupFormState } from "@/lib/setup-form-state";
 
 const NO_ACCESS = "You cannot change staff records in this organisation.";
@@ -26,10 +36,12 @@ function text(data: FormData, key: string): string {
 /**
  * The slug is re-checked against the person's own organisations and the
  * record is read again from that organisation, so a foreign or unknown id is
- * refused here before anything is written. Nothing but the chosen value comes
- * from the form.
+ * refused here before anything is written. Both come as fields, not bound to the
+ * action, so that the forms also work with scripts off.
  */
-async function findRecord(orgSlug: string, userId: string, data: FormData) {
+async function findRecord(data: FormData) {
+  const orgSlug = text(data, "org_slug");
+  const userId = text(data, "user_id");
   const { refusal, session } = await requirePageSession(
     `/${orgSlug}/staff/${userId}`,
     data
@@ -56,18 +68,17 @@ async function findRecord(orgSlug: string, userId: string, data: FormData) {
     ok: true as const,
     accessToken: session.accessToken,
     organisationId: access.organisation.id,
+    orgSlug: access.organisation.slug,
     record: load.record,
   };
 }
 
 /** Change a person's employment status (its own key, `hr.employment.end`, checked by the API). */
 export async function changeStatusAction(
-  orgSlug: string,
-  userId: string,
   _previous: SetupFormState,
   data: FormData
 ): Promise<SetupFormState> {
-  const found = await findRecord(orgSlug, userId, data);
+  const found = await findRecord(data);
   if (!found.ok) {
     return found.state;
   }
@@ -84,7 +95,7 @@ export async function changeStatusAction(
     status.data
   );
   if (outcome.ok) {
-    revalidatePath(`/${orgSlug}/staff`, "layout");
+    revalidatePath(`/${found.orgSlug}/staff`, "layout");
     return { status: "done", message: outcome.value.message };
   }
   if (outcome.reason === "step-up") {
@@ -95,12 +106,10 @@ export async function changeStatusAction(
 
 /** Move a person to another department or grade (the grade chosen decides the department). */
 export async function moveStaffAction(
-  orgSlug: string,
-  userId: string,
   _previous: SetupFormState,
   data: FormData
 ): Promise<SetupFormState> {
-  const found = await findRecord(orgSlug, userId, data);
+  const found = await findRecord(data);
   if (!found.ok) {
     return found.state;
   }
@@ -131,11 +140,100 @@ export async function moveStaffAction(
     { departmentId: grade.department_id, gradeId: grade.id }
   );
   if (outcome.ok) {
-    revalidatePath(`/${orgSlug}/staff`, "layout");
+    revalidatePath(`/${found.orgSlug}/staff`, "layout");
     return { status: "done", message: outcome.value.message };
   }
   if (outcome.reason === "step-up") {
     return error(STEP_UP_MESSAGE);
   }
   return error(writeFailureMessage(outcome, "department and grade"));
+}
+
+function dayProblem(
+  day: string,
+  start: string | null | undefined,
+  confirmed: boolean
+) {
+  if (!(day && employmentUpdateSchema.safeParse({ end_date: day }).success))
+    return "Enter a complete last day of employment.";
+  if (start && day < start)
+    return `The last day cannot be before the start date (${formatRecordDate(start)}).`;
+  const today = todayInGrenada();
+  if (day > today || confirmed) return;
+  return day === today
+    ? "Confirm that roles and access end at midnight tonight."
+    : "Confirm that roles and access end immediately.";
+}
+
+async function correction(
+  found: Extract<Awaited<ReturnType<typeof findRecord>>, { ok: true }>,
+  data: FormData
+) {
+  const { record, organisationId, accessToken } = found;
+  if (data.has("position")) {
+    if (record.grade_id || record.grade_label)
+      return "Position comes from the grade. Change the grade instead.";
+    const current = await readPosition(
+      accessToken,
+      organisationId,
+      record.user_id
+    );
+    if (current === undefined)
+      return "We could not check this position. Check your permission and try again.";
+    if (data.get("previous") !== current)
+      return `Someone else changed the position. It is now ${current || "not set"}.`;
+    const position = text(data, "position");
+    if (!position || position.length > 150)
+      return "Enter a position of up to 150 characters.";
+    return { position };
+  }
+  if (data.get("previous") !== (record.end_date ?? "")) {
+    return `Someone else changed the last day. It is now ${record.end_date ? formatRecordDate(record.end_date) : "not set"}.`;
+  }
+  if (data.get("clear") === "yes") return { end_date: null };
+  const day = text(data, "day");
+  return (
+    dayProblem(day, record.start_date, data.get("confirm") === "yes") ?? {
+      end_date: day,
+    }
+  );
+}
+
+export async function correctEmploymentAction(
+  _previous: SetupFormState,
+  data: FormData
+): Promise<SetupFormState & { typed?: string }> {
+  const found = await findRecord(data);
+  const typed = String(
+    data.get(data.has("position") ? "position" : "day") ?? ""
+  );
+  if (!found.ok) return { ...found.state, typed };
+  const refuse = (message: string) => ({ ...error(message), typed });
+  const change = await correction(found, data);
+  if (typeof change === "string") {
+    revalidatePath(`/${found.orgSlug}/staff`, "layout");
+    return refuse(change);
+  }
+  const outcome = await correctEmployment(
+    found.accessToken,
+    found.record.user_id,
+    change
+  );
+  if (outcome.ok) {
+    revalidatePath(`/${found.orgSlug}/staff`, "layout");
+    return { status: "done", message: outcome.value.message };
+  }
+  if (outcome.reason === "step-up") return refuse(STEP_UP_MESSAGE);
+  if (outcome.reason === "refused") {
+    if (outcome.message.includes("organisation-wide roles"))
+      return refuse(
+        "This person holds organisation-wide roles. Ask an HR administrator for the whole organisation to change the last day."
+      );
+    if (
+      outcome.message.includes("Supervisors can update") ||
+      outcome.message.includes("Insufficient permission")
+    )
+      return refuse("You do not have permission to make this change.");
+  }
+  return refuse(writeFailureMessage(outcome, "employment"));
 }

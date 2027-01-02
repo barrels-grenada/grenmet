@@ -9,7 +9,12 @@ import {
   it,
   vi,
 } from "vitest";
-import { changeEmploymentStatus, moveStaff } from "@/lib/hr-staff-edit";
+import {
+  changeEmploymentStatus,
+  correctEmployment,
+  moveStaff,
+  readPosition,
+} from "@/lib/hr-staff-edit";
 import { reportError } from "@/lib/report-error";
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -165,4 +170,31 @@ describe("moveStaff", () => {
     ).toEqual({ ok: false, reason: "step-up" });
     expect(reportError).not.toHaveBeenCalled();
   });
+});
+
+it.each([
+  { end_date: "2030-05-06" },
+  { end_date: null },
+  { position: "Officer" },
+])("sends only the correction %j", async (change) => {
+  reply("patch", URL_PATCH, () => HttpResponse.json({}));
+  expect((await correctEmployment("token", USER, change)).ok).toBe(true);
+  expect(bodies).toEqual([{ employment: change }]);
+});
+
+it("reads the free position only for this organisation and user", async () => {
+  server.use(
+    http.get(URL_PATCH, () =>
+      HttpResponse.json({
+        organisation_id: ORG,
+        user_id: USER,
+        id: USER,
+        department_id: "ops",
+        status: "ACTIVE",
+        position: "Officer",
+      })
+    )
+  );
+  expect(await readPosition("token", ORG, USER)).toBe("Officer");
+  expect(await readPosition("token", "other", USER)).toBeUndefined();
 });

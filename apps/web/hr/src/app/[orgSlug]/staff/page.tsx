@@ -11,7 +11,7 @@ import {
 import { StaffList } from "@/components/staff-list";
 import { StaffRecordBody } from "@/components/staff-record";
 import { jobRolesOffered } from "@/lib/hr-job-roles";
-import { offersRoleAccess } from "@/lib/hr-role-access";
+import { employmentEdits, offersRoleAccess } from "@/lib/hr-role-access";
 import { loadSetupDepartments } from "@/lib/hr-setup";
 import {
   loadOrganisationGrades,
@@ -19,6 +19,7 @@ import {
   loadStaffRecord,
 } from "@/lib/hr-staff";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
+import { todayInGrenada } from "@/lib/roster-format";
 import { requireSession } from "@/lib/session";
 
 export const metadata: Metadata = {
@@ -133,7 +134,8 @@ export default async function OrganisationStaffPage({
     ]);
   const departments = departmentLoad.ok ? departmentLoad.departments : [];
   const grades = gradeLoad.ok ? gradeLoad.grades : [];
-  const today = new Date().toISOString().slice(0, 10);
+  const selectedMember = recordLoad?.ok ? recordLoad.record : undefined;
+  const today = todayInGrenada();
 
   return (
     <WideOrganisationPage account={session.userId}>
@@ -155,6 +157,15 @@ export default async function OrganisationStaffPage({
           recordLoad ? (
             <StaffRecordBody
               departments={departments}
+              edits={
+                selectedMember
+                  ? await employmentEdits(
+                      session.accessToken,
+                      organisation.id,
+                      selectedMember
+                    )
+                  : undefined
+              }
               grades={grades}
               jobRoles={jobRoles}
               load={recordLoad}

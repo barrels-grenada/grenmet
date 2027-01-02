@@ -36,6 +36,7 @@ vi.mock("@/lib/hr-staff", () => ({
 vi.mock("./actions", () => ({ addStaffAction: vi.fn() }));
 vi.mock("./[userId]/actions", () => ({
   changeStatusAction: vi.fn(),
+  correctEmploymentAction: vi.fn(),
   moveStaffAction: vi.fn(),
 }));
 

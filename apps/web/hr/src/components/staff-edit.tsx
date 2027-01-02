@@ -11,10 +11,12 @@ import { Pencil } from "lucide-react";
 import { useActionState, useId } from "react";
 import {
   changeStatusAction,
+  correctEmploymentAction,
   moveStaffAction,
 } from "@/app/[orgSlug]/staff/[userId]/actions";
 import { AccountForm } from "@/components/account-form";
-import { SetupMessage } from "@/components/setup-field";
+import { HiddenFields, SetupMessage } from "@/components/setup-field";
+import { formatRecordDate } from "@/lib/my-record-format";
 import type { SetupFormState } from "@/lib/setup-form-state";
 import { SETUP_FORM_IDLE } from "@/lib/setup-form-state";
 
@@ -27,40 +29,79 @@ const STATUS_OPTIONS = [
   { value: "TERMINATED", label: "Ended" },
 ] as const;
 
-/**
- * Edits on a staff record: status and department/grade. Plain forms with
- * Server Actions, so they work with scripts off. Each shows for every reader;
- * the API refuses a person without that action's own key and the refusal is
- * shown. Nothing here decides access.
- */
+export interface EmploymentEdits {
+  canEnd: boolean;
+  position?: string;
+}
+
+function useCorrection() {
+  return useActionState<SetupFormState & { typed?: string }, FormData>(
+    correctEmploymentAction,
+    SETUP_FORM_IDLE
+  );
+}
+
+/** What the API does with a last day, before it and after it. */
+function LastDayRules({ ended }: { ended: boolean }) {
+  if (ended)
+    return (
+      <p className="text-muted-foreground text-sm">
+        This day has passed, so roles and access here have ended. To bring the
+        person back, clear the day, set the status to Active, then give the
+        roles again.
+      </p>
+    );
+  return (
+    <ul className="text-muted-foreground list-disc space-y-1 pl-5 text-sm">
+      <li>Through the last day, the person can do everything as now.</li>
+      <li>Roles and access here end at midnight that night, Grenada time.</li>
+      <li>Change or clear the day before then and the person keeps them.</li>
+      <li>After that, roles must be given again. Records stay.</li>
+    </ul>
+  );
+}
+
+/** The API checks each permission over this person again on save. */
 export function StaffEdit({
   departments,
+  edits,
   grades,
   member,
   orgSlug,
+  today,
 }: {
   /** Names for the grade list; without them a grade shows its label alone, never an id. */
   departments: DepartmentSetup[];
+  edits?: EmploymentEdits;
   grades: GradeSetup[];
   member: StaffRecord;
   orgSlug: string;
+  today: string;
 }) {
   const id = useId();
   const [statusState, statusAction, statusPending] = useActionState<
     SetupFormState,
     FormData
-  >(changeStatusAction.bind(null, orgSlug, member.user_id), SETUP_FORM_IDLE);
+  >(changeStatusAction, SETUP_FORM_IDLE);
   const [moveState, moveAction, movePending] = useActionState<
     SetupFormState,
     FormData
-  >(moveStaffAction.bind(null, orgSlug, member.user_id), SETUP_FORM_IDLE);
+  >(moveStaffAction, SETUP_FORM_IDLE);
+  const [day, saveDay, savingDay] = useCorrection();
+  const [position, savePosition, savingPosition] = useCorrection();
+  const subject = { org_slug: orgSlug, user_id: member.user_id };
+  const saved = member.end_date ?? "";
   const active = grades.filter((grade) => grade.is_active);
   const departmentNames = new Map(
     departments.map((department) => [department.id, department.name])
   );
 
   return (
-    <details open={Boolean(statusState.message || moveState.message)}>
+    <details
+      open={[day, position, statusState, moveState].some((state) =>
+        Boolean(state.message)
+      )}
+    >
       <summary
         className={cn(
           buttonVariants({ variant: "outline" }),
@@ -79,6 +120,7 @@ export function StaffEdit({
           className="grid max-w-md min-w-0 gap-3"
           state={statusState}
         >
+          <HiddenFields values={subject} />
           <label htmlFor={`${id}-status`}>
             Employment status
             <select
@@ -108,12 +150,108 @@ export function StaffEdit({
           </div>
           <SetupMessage state={statusState} />
         </AccountForm>
+        {edits?.canEnd ? (
+          <AccountForm
+            action={saveDay}
+            className="grid max-w-md min-w-0 gap-3"
+            state={day}
+          >
+            <HiddenFields values={subject} />
+            <input name="previous" type="hidden" value={saved} />
+            <label htmlFor={`${id}-day`}>
+              Last day of employment
+              <input
+                className={SELECT_CLASS}
+                defaultValue={day.typed ?? saved}
+                id={`${id}-day`}
+                key={JSON.stringify([saved, day.typed])}
+                min={member.start_date ?? undefined}
+                name="day"
+                required
+                type="date"
+              />
+            </label>
+            <p>
+              {saved
+                ? `Saved last day is ${formatRecordDate(saved)}.`
+                : "No last day set."}
+            </p>
+            <LastDayRules ended={Boolean(saved) && saved < today} />
+            <label
+              className="flex min-h-11 cursor-pointer items-center gap-3"
+              htmlFor={`${id}-confirm`}
+            >
+              <input
+                className="size-5 shrink-0"
+                id={`${id}-confirm`}
+                name="confirm"
+                type="checkbox"
+                value="yes"
+              />
+              If I choose today, I confirm that roles and access end tonight at
+              midnight. For a past date, they end immediately.
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <Button disabled={savingDay} type="submit">
+                Save
+              </Button>
+              {saved ? (
+                <Button
+                  disabled={savingDay}
+                  formNoValidate
+                  name="clear"
+                  type="submit"
+                  value="yes"
+                  variant="outline"
+                >
+                  Clear
+                </Button>
+              ) : null}
+            </div>
+            <SetupMessage state={day} />
+          </AccountForm>
+        ) : null}
+        {edits?.position === undefined ? null : (
+          <AccountForm
+            action={savePosition}
+            className="grid max-w-md min-w-0 gap-3"
+            state={position}
+          >
+            <HiddenFields values={subject} />
+            <input name="previous" type="hidden" value={edits.position} />
+            <label htmlFor={`${id}-position`}>
+              Position
+              <input
+                className={SELECT_CLASS}
+                defaultValue={position.typed ?? edits.position}
+                id={`${id}-position`}
+                key={JSON.stringify([edits.position, position.typed])}
+                maxLength={150}
+                name="position"
+                required
+                type="text"
+              />
+            </label>
+            <div>
+              <Button disabled={savingPosition} type="submit">
+                Save position
+              </Button>
+            </div>
+            <SetupMessage state={position} />
+          </AccountForm>
+        )}
+        {edits && (member.grade_id || member.grade_label) ? (
+          <p className="text-muted-foreground text-sm">
+            Position comes from the grade. Change the grade to correct it.
+          </p>
+        ) : null}
         {active.length > 0 ? (
           <AccountForm
             action={moveAction}
             className="grid max-w-md min-w-0 gap-3"
             state={moveState}
           >
+            <HiddenFields values={subject} />
             <label htmlFor={`${id}-grade`}>
               Department and grade
               <select

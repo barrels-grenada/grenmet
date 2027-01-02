@@ -152,7 +152,7 @@ async def wipe_closed_account(
 @router.post(
     "/export",
     summary="Download your data while your account is closed",
-    description="Checks the proof without spending it. Shares the signed-in limit of five downloads in 24 hours.",
+    description="Checks the proof without spending it. Shares the signed-in limits of 20 requests an hour and five downloads in 24 hours.",
     response_class=Response,
     responses={
         **_SPENT,

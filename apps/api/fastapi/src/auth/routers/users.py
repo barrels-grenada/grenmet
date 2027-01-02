@@ -940,7 +940,7 @@ async def _restore_days(session: AsyncSession) -> int:
         },
         status.HTTP_429_TOO_MANY_REQUESTS: {
             "model": RateLimitedBody,
-            "description": "Five downloads in 24 hours are made; try again later",
+            "description": "20 requests in an hour or five downloads in 24 hours",
         },
     },
 )
@@ -963,6 +963,7 @@ async def download_my_data(
             locked, user, token, message=message, read_again=True
         )
 
+    await personal_export.start_download(current_user.id)
     download = await personal_export.make_download(
         session,
         user=current_user,

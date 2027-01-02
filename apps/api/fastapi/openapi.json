@@ -2293,7 +2293,7 @@
             }
           },
           "429": {
-            "description": "Five downloads in 24 hours are made; try again later",
+            "description": "20 requests in an hour or five downloads in 24 hours",
             "content": {
               "application/json": {
                 "schema": {
@@ -93849,7 +93849,7 @@
           "login"
         ],
         "summary": "Download your data while your account is closed",
-        "description": "Checks the proof without spending it. Shares the signed-in limit of five downloads in 24 hours.",
+        "description": "Checks the proof without spending it. Shares the signed-in limits of 20 requests an hour and five downloads in 24 hours.",
         "operationId": "authDownloadClosedAccountData",
         "requestBody": {
           "content": {

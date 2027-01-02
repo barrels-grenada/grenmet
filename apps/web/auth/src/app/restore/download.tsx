@@ -24,7 +24,7 @@ function refusal(response: Response) {
         undefined,
         { dateStyle: "medium", timeStyle: "medium" }
       );
-      return `You can make five downloads in 24 hours. Try again after ${when}.`;
+      return `You can make 20 requests an hour and five downloads in 24 hours. Try again after ${when}.`;
     }
     default:
       return FAILED;

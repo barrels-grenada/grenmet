@@ -62,8 +62,11 @@ export async function POST(request: Request) {
       },
     });
   } catch (error) {
-    if (isAuthApiError(error) && [400, 409, 429].includes(error.status))
-      return refusal(error.status, error.retryAfter);
+    if (isAuthApiError(error)) {
+      if (error.status === 404) return refusal(409);
+      if ([400, 409, 429].includes(error.status))
+        return refusal(error.status, error.retryAfter);
+    }
     reportError(
       new Error("Closed account download failed"),
       "auth-restore-export"

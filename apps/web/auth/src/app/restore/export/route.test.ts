@@ -124,3 +124,9 @@ it.each(["failure", "wrong type"])(
     expect(report).not.toContain("cookie-proof");
   }
 );
+
+it("returns the not-restorable response for an erased account", async () => {
+  api.mockRejectedValue(new AuthApiError(404, "Account deleted"));
+  expect((await post()).status).toBe(409);
+  expect(reportError).not.toHaveBeenCalled();
+});

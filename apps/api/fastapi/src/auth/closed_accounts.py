@@ -148,14 +148,22 @@ async def export(
         ):
             raise closures.NotRestorableError()
 
+    owner = await session.get(User, user_id)
+    if owner is None:
+        raise closures.NotRestorableError()
+    await check_owner(session, owner)
+    await personal_export.start_download(user_id)
     user = await grants.lock_user(session, user_id, refuse_deleted=False)
-    return await personal_export.make_download(
-        session,
-        user=user,
-        file_format=body.format,
-        still_authorized=check_owner,
-        is_disconnected=is_disconnected,
-    )
+    try:
+        return await personal_export.make_download(
+            session,
+            user=user,
+            file_format=body.format,
+            still_authorized=check_owner,
+            is_disconnected=is_disconnected,
+        )
+    except personal_export.NoExportForDeletedAccountError as exc:
+        raise closures.NotRestorableError() from exc
 
 
 async def restore(

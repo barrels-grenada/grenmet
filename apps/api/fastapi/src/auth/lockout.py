@@ -277,6 +277,13 @@ closed_account_ip_limit = LoginLockout(
     window_seconds=3600,
     prefix="closedip",
 )
+personal_export_start_limit = LoginLockout(
+    redis_url=redis_config.REDIS_URL,
+    max_attempts=20,
+    lockout_seconds=3600,
+    window_seconds=3600,
+    prefix="personalexportstart",
+)
 # Twenty code requests per client address per hour, across all mailboxes.
 email_code_ip_limit = LoginLockout(
     redis_url=redis_config.REDIS_URL,
@@ -357,5 +364,5 @@ def rate_limit_store_warning() -> str | None:
     return (
         "REDIS_URL is not set: the emailed-code send cap, code cooldown, per-IP code "
         "limit, password-setup and password-recovery link limits, test-email mailbox "
-        "cap and login lockouts are DISABLED (they fail open)."
+        "cap, download start limit and login lockouts are DISABLED (they fail open)."
     )

@@ -26,10 +26,12 @@ from src.auth.exceptions import (
     NoExportForDeletedAccountError,
     PersonalExportLimitError,
 )
+from src.auth.lockout import personal_export_start_limit
 from src.auth.models import User
 from src.auth.personal_data import Person, Section, utc_text
 from src.auth.placeholders import is_placeholder_email
 from src.db_io import end_transaction
+from src.exceptions import AppException
 from src.organisations import grants
 from src.utils.datetime import utc_now
 
@@ -90,7 +92,7 @@ NOT_INCLUDED: tuple[dict[str, str], ...] = (
     {
         "what": "Bookings and business records that are not linked to your account, such as a booking made as a guest, by phone or with another address, and a ticket bought at a sales point",
         "why": "This file finds them through the link to your account. Without it we cannot tell that they are yours.",
-        "ask": "Claim past bookings in My bookings in the Account app, then download again. For the rest, ask the business.",
+        "ask": "If your account is closed, restore it first. Claim past bookings in My bookings in the Account app, then download again. For the rest, ask the business.",
     },
     {
         "what": "Bookings and business records from before the business's record was linked to your account, unless you claimed them",
@@ -109,7 +111,7 @@ NOT_INCLUDED: tuple[dict[str, str], ...] = (
     },
     {
         "what": "An organisation's own records about its staff, members and helpers, such as invitations, who did what in its name and reviews of who has access, and its billing and financial records",
-        "why": "They belong to the organisation. Your own membership and role are in this file.",
+        "why": "They belong to the organisation. The file lists current roles. It leaves out staff roles that ended, including when you closed your account.",
         "ask": "Ask the organisation.",
     },
     {
@@ -120,12 +122,12 @@ NOT_INCLUDED: tuple[dict[str, str], ...] = (
     {
         "what": "Anything found only by your email address, such as mailing lists, when the address is not verified",
         "why": "An address you have not verified is not proof that it is yours, and the file must not give it to someone who only typed it in.",
-        "ask": "Verify your address in the Account app, then download again.",
+        "ask": "If your account is closed, restore it first. Verify your address in the Account app, then download again.",
     },
     {
         "what": "The words of a notice, and the codes on your tickets",
         "why": "A notice can be about other people, and a ticket code opens the door.",
-        "ask": "You can read your notices and show your tickets in the app.",
+        "ask": "If your account is closed, restore it first. You can read your notices and show your tickets in the app.",
     },
     {
         "what": "Security and audit records, such as the history of who did what, the days an account was closed or restored, the browsers we have seen you sign in from before, the log of mail we sent, addresses that mail could not reach, and the queue of mail waiting to be sent",
@@ -204,6 +206,16 @@ async def build_export(session: AsyncSession, *, user_id: uuid.UUID) -> dict[str
 #: audit lines, so the count survives a restart and needs no second store).
 DOWNLOADS_PER_WINDOW = 5
 DOWNLOAD_WINDOW = timedelta(hours=24)
+
+
+async def start_download(user_id: uuid.UUID) -> None:
+    """Count requests before taking the account lock, including unfinished ones."""
+    if not await personal_export_start_limit.allow(str(user_id)):
+        raise AppException(
+            "You have requested your data 20 times in the last hour. Try again later.",
+            429,
+            headers={"Retry-After": "3600"},
+        )
 
 
 async def require_download_allowed(session: AsyncSession, user: User) -> None:

@@ -2,15 +2,18 @@
 
 import asyncio
 from datetime import timedelta
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
+from fakeredis import FakeAsyncRedis
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
-from src.auth import app_service, personal_export
+from src.auth import app_service, lockout, personal_export
 from src.auth.closure_models import AccountClosure
+from src.auth.models import Session as AuthSession
 from src.auth.models import User
 from src.auth.modern_models import AuthChallenge
 from src.auth.modern_service import digest
@@ -21,6 +24,7 @@ from src.feature_flags.models import FeatureFlag
 from src.feature_flags.releases import ACCOUNT_RESTORE
 from src.main import app
 from src.notifications import dispatch
+from src.organisations import grants
 from src.subscriptions.constants import NEWSLETTER_LIST_KEY
 from src.utils.datetime import utc_now
 from tests.auth.closure_support import CLOSED, CODE, ME, close, headers_of, proof_of
@@ -99,7 +103,11 @@ async def test_only_the_owner_and_restore_still_works(
     ],
 )
 async def test_refuses_stale_proof(
-    async_client: httpx.AsyncClient, db_async: AsyncSession, case: str, expected: int
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    case: str,
+    expected: int,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     user = await make_user(db_async)
     await close(async_client, user)
@@ -137,8 +145,11 @@ async def test_refuses_stale_proof(
     else:
         user.is_active = True
     await db_async.commit()
+    count = AsyncMock(return_value=True)
+    monkeypatch.setattr(lockout.personal_export_start_limit, "allow", count)
     result = await async_client.post(EXPORT, json={"proof": proof})
     assert result.status_code == expected
+    count.assert_not_awaited()
 
 
 async def test_shared_limit(
@@ -213,7 +224,7 @@ async def test_no_delivery(
     else:
         response = await async_client.post(EXPORT, json=body)
         assert (
-            response.status_code == {"address": 409, "restore": 400, "wipe": 404}[case]
+            response.status_code == {"address": 409, "restore": 400, "wipe": 409}[case]
         )
         assert "content-disposition" not in response.headers
     assert not await _notices(db_async, email)
@@ -279,3 +290,97 @@ async def test_switch_off_keeps_an_existing_window_and_unverified_lists_private(
         assert (await async_client.post(f"{CLOSED}/wipe", json=body)).status_code == 200
     finally:
         feature_flag_service.clear_cache()
+
+
+@pytest.mark.parametrize("closed", [False, True])
+async def test_twenty_starts_per_hour(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    closed: bool,
+) -> None:
+    user = await make_user(db_async)
+    redis = FakeAsyncRedis(decode_responses=True)
+    limit = lockout.personal_export_start_limit
+    monkeypatch.setattr(limit, "_client", redis)
+    monkeypatch.setattr(limit, "_enabled", True)
+    if closed:
+        await close(async_client, user)
+        path, headers = EXPORT, {}
+        body = {"proof": await proof_of(async_client, user.email)}
+        invalid = await async_client.post(path, json={"proof": "x" * 40})
+        assert invalid.status_code == 400
+        assert await redis.dbsize() == 0
+    else:
+        path, headers = f"{ME}/export", await headers_of(async_client, user.email)
+        body = {}
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            personal_export,
+            "build_export",
+            AsyncMock(side_effect=RuntimeError("build failed")),
+        )
+        with pytest.raises(RuntimeError, match="build failed"):
+            await async_client.post(path, headers=headers, json=body)
+
+    key = limit._fail_key(str(user.id))
+    assert await redis.get(key) == "1"
+    assert 3590 <= await redis.ttl(key) <= 3600
+    assert not await _notices(db_async, user.email)
+    assert (
+        await db_async.scalar(
+            select(AuditEntry.id).where(AuditEntry.record_type == "personal_export")
+        )
+        is None
+    )
+    for _ in range(18):
+        assert await limit.allow(str(user.id))
+    assert (
+        await async_client.post(path, headers=headers, json=body)
+    ).status_code == 200
+    monkeypatch.setattr(
+        grants, "lock_user", AsyncMock(side_effect=AssertionError("account lock"))
+    )
+    monkeypatch.setattr(
+        personal_export,
+        "require_download_allowed",
+        AsyncMock(side_effect=AssertionError("row lock")),
+    )
+    response = await async_client.post(path, headers=headers, json=body)
+    assert response.status_code == 429
+    assert "20" in response.json()["detail"]
+    assert 0 < int(response.headers["retry-after"]) <= 3600
+
+
+async def test_session_ends_during_rendering(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    user = await make_user(db_async)
+    headers = await headers_of(async_client, user.email)
+    original = personal_export.run_in_threadpool
+
+    async def render(*args, **kwargs):
+        file = await original(*args, **kwargs)
+        await db_async.execute(
+            update(AuthSession)
+            .where(AuthSession.user_id == user.id)
+            .values(revoked_at=utc_now())
+        )
+        await db_async.commit()
+        return file
+
+    monkeypatch.setattr(personal_export, "run_in_threadpool", render)
+    response = await async_client.post(f"{ME}/export", headers=headers)
+    assert response.status_code == 403
+    assert response.json()["code"] == "recent_sign_in_required"
+    assert "content-disposition" not in response.headers
+    assert not await _notices(db_async, user.email)
+    assert (
+        await db_async.scalar(
+            select(AuditEntry.id).where(AuditEntry.record_type == "personal_export")
+        )
+        is None
+    )

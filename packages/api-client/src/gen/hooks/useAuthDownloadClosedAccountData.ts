@@ -66,7 +66,7 @@ export function authDownloadClosedAccountDataMutationOptions<
 
 /**
  * `POST /api/v1/auth/closed-account/export`
- * @description Checks the proof without spending it. Shares the signed-in limit of five downloads in 24 hours.
+ * @description Checks the proof without spending it. Shares the signed-in limits of 20 requests an hour and five downloads in 24 hours.
  * @summary Download your data while your account is closed
  */
 export function useAuthDownloadClosedAccountData<TContext>(

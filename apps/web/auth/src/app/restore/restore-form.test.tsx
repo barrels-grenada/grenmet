@@ -162,7 +162,7 @@ describe("RestoreForm", () => {
 it.each([
   [400, "new code"],
   [409, "no longer"],
-  [429, "Try again"],
+  [429, "20 requests an hour"],
   [500, "could not"],
 ] as const)(
   "explains download refusal %i on the choice step",

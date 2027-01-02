@@ -150,3 +150,13 @@ def test_the_page_names_everything_that_the_file_leaves_out() -> None:
         assert len(words) == 1, f"Say this on the page too: {item['what']}"
         assert words[0] in PAGE, words[0]
     assert len(ON_THE_PAGE) == len(NOT_INCLUDED)
+
+
+def test_closed_account_instructions() -> None:
+    for item in NOT_INCLUDED:
+        if "app" in item["ask"]:
+            assert "restore it first" in item["ask"]
+    for text in (PAGE, str(NOT_INCLUDED)):
+        assert "staff roles that ended" in text
+    # Only a signed-in person, whose account is open, reads the page.
+    assert "restore it first" not in PAGE

@@ -1,14 +1,21 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import type { ComponentProps, ReactElement } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import { AssetDetail, Assets, EditAsset, NewAsset } from "./assets";
+import { OpsApiError } from "@/lib/api";
+import {
+  SCHEDULE_RELOAD,
+  scheduleReadSchema,
+} from "@/lib/maintenance/schedule-state";
+import { shortDay } from "@/lib/report-format";
+import { EditAsset, NewAsset } from "./asset-form";
+import { AssetDetail, Assets } from "./assets";
 import { MaintenanceFrame, scheduleState } from "./parts";
-import { EditSchedule, NewSchedule, NewTemplate, Schedules } from "./schedules";
+import { EditSchedule, NewSchedule, NewTemplate } from "./schedule-edit";
+import { Schedules } from "./schedules";
 
 const load = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/maintenance/data", () => ({
   loadMaintenance: load,
-  allSchedules: () => Promise.resolve([]),
 }));
 vi.mock("@/components/report-frame", async (original) => ({
   ...(await original<typeof import("@/components/report-frame")>()),
@@ -20,6 +27,7 @@ const PUMP = /Pump/u;
 
 const asset = {
   id: "asset_1",
+  version: 1,
   name: "Pump",
   code: "PUMP-1",
   kind: "Pump",
@@ -30,6 +38,8 @@ const asset = {
 };
 const schedule = {
   id: "schedule_1",
+  version: 1,
+  ended: false,
   asset_id: asset.id,
   template_id: "template_1",
   place: asset.place,
@@ -83,6 +93,9 @@ it("retains the asset details and differentiates an unavailable related read", a
     edit: false,
     add: false,
   });
+  expect(
+    screen.getByRole("heading", { name: asset.name, level: 1 })
+  ).toBeInTheDocument();
   expect(screen.getByText(asset.note)).toBeInTheDocument();
   expect(
     screen.getByText("Could not read the work orders.")
@@ -106,12 +119,12 @@ it("offers a code on new assets and a retirement state on existing assets", asyn
 it("shows the next due date without write controls for a schedule reader", async () => {
   await show(Schedules(props), {
     list: list(schedule),
-    templates: [template],
-    assets: [asset],
+    templates: list(template),
+    assets: list(asset),
     add: false,
-    edit: false,
+    manage: false,
   });
-  expect(screen.getByText(schedule.next_due)).toHaveAttribute(
+  expect(screen.getByText(shortDay(schedule.next_due))).toHaveAttribute(
     "dateTime",
     schedule.next_due
   );
@@ -123,7 +136,8 @@ it("only offers a usable schedule form when assets and templates exist", async (
   await show(NewSchedule(props), {
     active: [asset],
     templates: [],
-    addAsset: false,
+    assetPages: 1,
+    templatePages: 1,
     addTemplate: true,
   });
   expect(
@@ -136,7 +150,8 @@ it("only offers a usable schedule form when assets and templates exist", async (
   await show(NewSchedule(props), {
     active: [asset],
     templates: [template],
-    addAsset: false,
+    assetPages: 1,
+    templatePages: 1,
     addTemplate: false,
   });
   expect(screen.getByRole("option", { name: PUMP })).toHaveValue(asset.id);
@@ -149,14 +164,31 @@ it("only offers a usable schedule form when assets and templates exist", async (
 });
 
 it("offers only the next supported state change", async () => {
-  await show(EditSchedule(props), { schedule, template });
+  await show(EditSchedule(props), {
+    schedule,
+    edit: true,
+    end: false,
+    choices: {
+      active: [asset],
+      templates: [template],
+      assetPages: 1,
+      templatePages: 1,
+    },
+  });
   expect(
     screen.getByRole("button", { name: "Pause schedule" })
   ).toBeInTheDocument();
   cleanup();
   await show(EditSchedule(props), {
     schedule: { ...schedule, active: false },
-    template,
+    edit: true,
+    end: false,
+    choices: {
+      active: [asset],
+      templates: [template],
+      assetPages: 1,
+      templatePages: 1,
+    },
   });
   expect(
     screen.getByRole("button", { name: "Resume schedule" })
@@ -180,8 +212,12 @@ it("marks overdue only for a running schedule past the Grenada day", () => {
     expect(scheduleState(schedule, true)).toBe("Due today");
     vi.setSystemTime(new Date("2027-01-03T04:00:00Z"));
     expect(scheduleState(schedule, true)).toBe("Overdue");
-    expect(scheduleState(schedule)).toBe(
-      "Past due date · asset state unavailable"
+    expect(scheduleState(schedule)).toBe("Overdue");
+    expect(scheduleState({ ...schedule, next_due: "2027-01-04" })).toBe(
+      "Due later"
+    );
+    expect(scheduleState({ ...schedule, ended: true, active: false })).toBe(
+      "Ended"
     );
     expect(scheduleState(schedule, false)).toBe("Asset retired");
     expect(scheduleState({ ...schedule, active: false }, true)).toBe("Paused");
@@ -189,3 +225,143 @@ it("marks overdue only for a running schedule past the Grenada day", () => {
     vi.useRealTimers();
   }
 });
+
+async function readPage(
+  page: Promise<ReactElement>,
+  permissions: string[],
+  reader: object
+) {
+  const element = await page;
+  const frame = MaintenanceFrame(
+    element.props as ComponentProps<typeof MaintenanceFrame>
+  );
+  load.mockImplementation((_token, _org, keys: string[], read) => {
+    const has = (key: string) => permissions.includes(key);
+    if (!keys.every(has)) throw new OpsApiError(403);
+    return read(reader, has);
+  });
+  return { data: await frame.props.load("test"), view: frame.props.children };
+}
+
+it.each([
+  { edit: false, end: false },
+  { edit: true, end: false },
+  { edit: false, end: true },
+  { edit: true, end: true },
+])(
+  "opens and checks schedule controls when update=$edit and end=$end",
+  async ({ edit, end }) => {
+    const keys = [
+      "schedules.read",
+      ...(edit ? ["schedules.update"] : []),
+      ...(end ? ["schedules.end"] : []),
+    ];
+    const reader = { schedule: vi.fn().mockResolvedValue(schedule) };
+    const read = readPage(EditSchedule(props), keys, reader);
+    if (!(edit || end)) {
+      await expect(read).rejects.toMatchObject({ status: 403 });
+      expect(reader.schedule).not.toHaveBeenCalled();
+      return;
+    }
+    const { data, view } = await read;
+    render(view(data));
+    expect(
+      Boolean(screen.queryByRole("button", { name: "Save schedule" }))
+    ).toBe(edit);
+    expect(
+      Boolean(screen.queryByRole("button", { name: "Pause schedule" }))
+    ).toBe(edit);
+    expect(Boolean(screen.queryByRole("link", { name: "End schedule" }))).toBe(
+      end
+    );
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    if (end) {
+      expect(
+        screen.getByRole("link", { name: "End schedule" })
+      ).toHaveAttribute("href", "/example/schedules/asset_1/edit?confirm=end");
+      cleanup();
+      const confirmation = await readPage(
+        EditSchedule({
+          ...props,
+          searchParams: Promise.resolve({ confirm: "end" }),
+        }),
+        keys,
+        reader
+      );
+      render(confirmation.view(confirmation.data));
+      expect(screen.getByRole("checkbox")).toBeRequired();
+      expect(
+        screen.queryByRole("button", { name: "Save schedule" })
+      ).not.toBeInTheDocument();
+    } else {
+      await expect(
+        readPage(
+          EditSchedule({
+            ...props,
+            searchParams: Promise.resolve({ confirm: "end" }),
+          }),
+          keys,
+          reader
+        )
+      ).rejects.toMatchObject({ status: 403 });
+    }
+  }
+);
+
+it("propagates a read failure for an asset deliberately selected by the link", async () => {
+  const reader = {
+    assets: vi.fn().mockResolvedValue({ data: [], total_pages: 2 }),
+    templates: vi.fn().mockResolvedValue(list(template)),
+    asset: vi.fn().mockRejectedValue(new OpsApiError(503)),
+  };
+  await expect(
+    readPage(
+      NewSchedule({
+        ...props,
+        searchParams: Promise.resolve({ asset: asset.id }),
+      }),
+      ["assets.read", "templates.read", "schedules.read", "schedules.create"],
+      reader
+    )
+  ).rejects.toMatchObject({ status: 503 });
+  expect(reader.asset).toHaveBeenCalledWith(asset.id);
+});
+
+it("states that the linked name is unavailable when it lies outside the first 1,000 assets", async () => {
+  await show(Schedules(props), {
+    list: list(schedule),
+    templates: list(template),
+    assets: { data: [], count: 1001, total_pages: 2 },
+  });
+  expect(screen.getByText("Asset name unavailable")).toBeInTheDocument();
+  expect(screen.queryByText("No asset")).not.toBeInTheDocument();
+});
+
+it.each(["version", "ended"] as const)(
+  "does not present the schedule as running without %s",
+  async (field) => {
+    const record = scheduleReadSchema.parse({
+      ...schedule,
+      [field]: undefined,
+    });
+    await show(EditSchedule(props), {
+      schedule: record,
+      edit: true,
+      end: true,
+    });
+    expect(screen.getByText(SCHEDULE_RELOAD)).toBeInTheDocument();
+    expect(screen.queryByText("Overdue")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Pause schedule" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "End schedule" })
+    ).not.toBeInTheDocument();
+    cleanup();
+    await show(Schedules(props), { list: list(record), manage: true });
+    expect(screen.getByText(SCHEDULE_RELOAD)).toBeInTheDocument();
+    expect(
+      screen.queryByText(shortDay(schedule.next_due))
+    ).not.toBeInTheDocument();
+  }
+);

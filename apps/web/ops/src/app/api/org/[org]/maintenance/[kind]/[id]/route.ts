@@ -1,4 +1,7 @@
-import type { ClientInstance } from "@barrelsgd/api-client";
+import type {
+  ClientInstance,
+  WorkOrderScheduleUpdate,
+} from "@barrelsgd/api-client";
 import {
   workOrderAssetPublicSchema,
   workOrderSchedulePublicSchema,
@@ -11,9 +14,10 @@ import {
 } from "@barrelsgd/api-client";
 import type { z } from "zod";
 import { handleAction } from "@/lib/action-route";
-import { orgRequest } from "@/lib/api";
+import { OpsApiError, orgRequest } from "@/lib/api";
 import { keptTextPage } from "@/lib/kept-text";
-import { requireWork } from "@/lib/maintenance/data";
+import { conflictSnapshot } from "@/lib/maintenance/conflict";
+import { maintenanceReader, requireWork } from "@/lib/maintenance/data";
 import {
   assetCreate,
   assetUpdate,
@@ -24,9 +28,12 @@ import {
 import {
   MAINTENANCE_SUBJECT,
   maintenanceFormPage,
+  SCHEDULE_END,
+  SCHEDULE_UPDATE,
   scheduleKeys,
   templateKeys,
 } from "@/lib/maintenance/pages";
+import { onceHeaders, SEND_AGAIN } from "@/lib/once";
 import { write } from "@/lib/org-calls";
 
 export async function POST(
@@ -41,7 +48,7 @@ export async function POST(
   function save<S extends z.ZodType>(
     input: S,
     form: keyof typeof MAINTENANCE_SUBJECT,
-    keys: string[],
+    keys: string[] | ((body: z.output<S>) => string[]),
     output: { parse: (data: unknown) => { id: string } },
     run: (client: ClientInstance, body: z.output<S>) => Promise<unknown>,
     to: (id: string) => string
@@ -53,16 +60,42 @@ export async function POST(
       form,
       (token, slug, body) =>
         write(token, slug, "This change could not be saved.", async (orgId) => {
-          await requireWork(token, orgId, keys);
-          const result = await orgRequest(token, orgId, output, (client) =>
-            run(client, body)
+          await requireWork(
+            token,
+            orgId,
+            typeof keys === "function" ? keys(body) : keys
           );
-          return {
-            kind: "ok",
-            message: MAINTENANCE_SUBJECT[form],
-            to: to(result.id),
-          };
-        }),
+          try {
+            const result = await orgRequest(token, orgId, output, (client) =>
+              run(client, body)
+            );
+            return {
+              kind: "ok",
+              message: MAINTENANCE_SUBJECT[form],
+              to: to(result.id),
+            };
+          } catch (error) {
+            if (
+              !(
+                error instanceof OpsApiError &&
+                error.status === 409 &&
+                id !== "new"
+              )
+            )
+              throw error;
+            return conflictSnapshot(
+              maintenanceReader(token, orgId),
+              kind,
+              id,
+              body,
+              error
+            );
+          }
+        }).then((result) =>
+          id === "new" && result.kind === "unsure"
+            ? { ...result, message: SEND_AGAIN }
+            : result
+        ),
       formPage,
       undefined,
       keptTextPage(formPage, (name) =>
@@ -81,7 +114,12 @@ export async function POST(
           "asset-save",
           ["assets.read", "assets.create"],
           workOrderAssetPublicSchema,
-          (client, body) => workordersCreateAsset({ client, body }).unwrap(),
+          (client, { request: key, ...body }) =>
+            workordersCreateAsset({
+              client,
+              body,
+              headers: onceHeaders(key),
+            }).unwrap(),
           asset
         )
       : save(
@@ -105,21 +143,29 @@ export async function POST(
           "schedule-save",
           scheduleKeys,
           workOrderSchedulePublicSchema,
-          (client, body) => workordersCreateSchedule({ client, body }).unwrap(),
+          (client, { request: key, ...body }) =>
+            workordersCreateSchedule({
+              client,
+              body,
+              headers: onceHeaders(key),
+            }).unwrap(),
           schedules
         )
       : save(
           scheduleUpdate,
           "schedule-save",
-          ["schedules.read", "schedules.update"],
+          ({ step }) => [
+            "schedules.read",
+            step === "end" ? SCHEDULE_END : SCHEDULE_UPDATE,
+          ],
           workOrderSchedulePublicSchema,
           (client, body) =>
             workordersUpdateSchedule({
               client,
-              body,
+              body: schedulePatch(body),
               path: { schedule_id: id },
             }).unwrap(),
-          schedules
+          () => formPage
         );
   }
   return save(
@@ -127,9 +173,23 @@ export async function POST(
     "template-save",
     templateKeys,
     workOrderTemplatePublicSchema,
-    (client, body) => workordersCreateTemplate({ client, body }).unwrap(),
+    (client, { request: key, ...body }) =>
+      workordersCreateTemplate({
+        client,
+        body,
+        headers: onceHeaders(key),
+      }).unwrap(),
     () => `${base}/schedules/new`
   );
+}
+
+function schedulePatch({
+  step,
+  ...body
+}: z.output<typeof scheduleUpdate>): WorkOrderScheduleUpdate {
+  if (step === "edit") return body;
+  if (step === "end") return { version: body.version, ended: true };
+  return { version: body.version, active: step === "resume" };
 }
 
 const LABELS: Record<string, string> = {

@@ -1,12 +1,26 @@
-import type { WorkOrderSchedulePublic } from "@barrelsgd/api-client";
 import { KeptForm } from "@/components/kept-form";
 import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
 import { grenadaToday } from "@/lib/log-day";
 import { loadMaintenance } from "@/lib/maintenance/data";
+import type { ScheduleRead } from "@/lib/maintenance/schedule-state";
+import {
+  hasScheduleState,
+  SCHEDULE_RELOAD,
+} from "@/lib/maintenance/schedule-state";
+import { shortDay } from "@/lib/report-format";
 
 export interface PageProps {
   params: Promise<{ org: string }>;
-  searchParams: Promise<{ page?: string; q?: string; asset?: string }>;
+  searchParams: Promise<{
+    page?: string;
+    q?: string;
+    asset?: string;
+    show?: string;
+    schedulePage?: string;
+    assetsPage?: string;
+    templatesPage?: string;
+    confirm?: string;
+  }>;
 }
 export interface RecordProps extends Omit<PageProps, "params"> {
   params: Promise<{ org: string; id: string }>;
@@ -23,7 +37,9 @@ export function MaintenanceFrame<T>({
   keys,
   read,
   children,
+  showHeading = true,
 }: {
+  showHeading?: boolean;
   org: string;
   path: string;
   title: string;
@@ -42,7 +58,9 @@ export function MaintenanceFrame<T>({
     >
       {(data) => (
         <>
-          <h1 className="text-2xl font-semibold">{title}</h1>
+          {showHeading ? (
+            <h1 className="text-2xl font-semibold wrap-anywhere">{title}</h1>
+          ) : null}
           {children(data)}
         </>
       )}
@@ -54,15 +72,22 @@ export function SaveForm({
   back,
   action,
   label,
+  once,
   children,
 }: {
   back: string;
   action: string;
   label: string;
+  once?: string;
   children: React.ReactNode;
 }) {
   return (
-    <KeptForm action={action} className="max-w-xl">
+    <KeptForm
+      action={action}
+      className="max-w-xl space-y-3"
+      comesBack={Boolean(once)}
+      once={once}
+    >
       {children}
       <div className="flex flex-wrap gap-2">
         <button className={BUTTON} type="submit">
@@ -83,6 +108,7 @@ export function TextField({
   value,
 }: {
   label: string;
+  once?: string;
   name: string;
   maxLength: number;
   value?: string;
@@ -105,32 +131,30 @@ export const assetState = (inService = true) =>
   inService ? "In service" : "Retired";
 
 export function scheduleState(
-  schedule: WorkOrderSchedulePublic,
+  schedule: ScheduleRead,
   inService?: boolean,
   today = grenadaToday()
 ) {
+  if (!hasScheduleState(schedule)) return SCHEDULE_RELOAD;
+  if (schedule.ended) return "Ended";
   if (!schedule.active) return "Paused";
   if (inService === false) return "Asset retired";
   if (schedule.next_due < today) {
-    return schedule.asset_id && inService === undefined
-      ? "Past due date · asset state unavailable"
-      : "Overdue";
+    return "Overdue";
   }
-  return schedule.next_due === today ? "Due today" : "Active";
+  return schedule.next_due === today ? "Due today" : "Due later";
 }
 
-export function ScheduleDates({
-  schedule,
-}: {
-  schedule: WorkOrderSchedulePublic;
-}) {
+export function ScheduleDates({ schedule }: { schedule: ScheduleRead }) {
+  if (!hasScheduleState(schedule)) return null;
   const interval =
     schedule.every === 1
       ? schedule.unit.slice(0, -1)
       : `${schedule.every} ${schedule.unit}`;
   return (
     <p>
-      Next due <time dateTime={schedule.next_due}>{schedule.next_due}</time> ·
+      {schedule.ended ? "Last due date" : "Next due"}{" "}
+      <time dateTime={schedule.next_due}>{shortDay(schedule.next_due)}</time> ·
       Every {interval}
     </p>
   );

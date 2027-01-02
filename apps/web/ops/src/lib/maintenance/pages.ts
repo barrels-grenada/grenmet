@@ -31,3 +31,6 @@ export const scheduleKeys = [
   "templates.read",
 ];
 export const templateKeys = [...scheduleKeys, "templates.create"];
+
+export const SCHEDULE_UPDATE = "schedules.update";
+export const SCHEDULE_END = "schedules.end";

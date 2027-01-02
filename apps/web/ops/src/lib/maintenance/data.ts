@@ -4,12 +4,12 @@ import type { ClientInstance } from "@barrelsgd/api-client";
 import {
   paginatedResponseWorkOrderAssetPublicSchema,
   paginatedResponseWorkOrderPublicSchema,
-  paginatedResponseWorkOrderSchedulePublicSchema,
   paginatedResponseWorkOrderTemplatePublicSchema,
   workOrderAssetPublicSchema,
   workOrderMeSchema,
   workordersGetAsset,
   workordersGetMe,
+  workordersGetSchedule,
   workordersListAssets,
   workordersListOrders,
   workordersListSchedules,
@@ -18,6 +18,10 @@ import {
 import { cache } from "react";
 import { OpsApiError, orgRequest, safeId } from "@/lib/api";
 import { PAGE_SIZE } from "@/lib/guarding/words";
+import {
+  scheduleListSchema,
+  scheduleReadSchema,
+} from "@/lib/maintenance/schedule-state";
 import { load } from "@/lib/org-calls";
 
 export const workRights = cache(async (token: string, orgId: string) => {
@@ -38,23 +42,7 @@ export async function requireWork(
 }
 
 type Operation = (client: ClientInstance) => Promise<unknown>;
-const BATCH = 100;
-
-async function all<T>(
-  read: (
-    page: number,
-    size: number
-  ) => Promise<{ data: T[]; total_pages: number }>
-) {
-  const first = await read(1, BATCH);
-  const rows = first.data;
-  for (let page = 2; page <= first.total_pages; page += 1) {
-    rows.push(...(await read(page, BATCH)).data);
-  }
-  return rows;
-}
-
-function reader(token: string, orgId: string) {
+export function maintenanceReader(token: string, orgId: string) {
   const read = <T>(schema: { parse: (raw: unknown) => T }, run: Operation) =>
     orgRequest(token, orgId, schema, run);
   return {
@@ -73,20 +61,34 @@ function reader(token: string, orgId: string) {
           query: { asset_id, page, size: PAGE_SIZE },
         }).unwrap()
       ),
-    schedules: (page: number, size = PAGE_SIZE) =>
-      read(paginatedResponseWorkOrderSchedulePublicSchema, (client) =>
-        workordersListSchedules({ client, query: { page, size } }).unwrap()
+    schedule: (id: string) =>
+      read(scheduleReadSchema, (client) =>
+        workordersGetSchedule({
+          client,
+          path: { schedule_id: safeId(id) },
+        }).unwrap()
       ),
-    templates: () =>
-      all((page, size) =>
-        read(paginatedResponseWorkOrderTemplatePublicSchema, (client) =>
-          workordersListTemplates({ client, query: { page, size } }).unwrap()
-        )
+    schedules: (
+      page: number,
+      filter: { asset_id?: string; active?: boolean } = {}
+    ) =>
+      read(scheduleListSchema, (client) =>
+        workordersListSchedules({
+          client,
+          query: { ...filter, page, size: PAGE_SIZE },
+        }).unwrap()
+      ),
+    templates: (page = 1) =>
+      read(paginatedResponseWorkOrderTemplatePublicSchema, (client) =>
+        workordersListTemplates({
+          client,
+          query: { page, size: 1000 },
+        }).unwrap()
       ),
   };
 }
 
-export type WorkReader = ReturnType<typeof reader>;
+export type WorkReader = ReturnType<typeof maintenanceReader>;
 export function loadMaintenance<T>(
   token: string,
   org: string,
@@ -94,9 +96,6 @@ export function loadMaintenance<T>(
   read: (api: WorkReader, has: (key: string) => boolean) => Promise<T>
 ) {
   return load(token, org, async (id) =>
-    read(reader(token, id), await requireWork(token, id, keys))
+    read(maintenanceReader(token, id), await requireWork(token, id, keys))
   );
 }
-
-export const allAssets = (api: WorkReader) => all(api.assets);
-export const allSchedules = (api: WorkReader) => all(api.schedules);

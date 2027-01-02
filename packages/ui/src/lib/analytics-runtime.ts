@@ -36,7 +36,7 @@ const USER_ID =
 let countOnly = false;
 
 /**
- * For a signed-in account we cannot show to be 13 or over (ADR-0085): no
+ * For a signed-in member recorded as under 13 (ADR-0085): no
  * identifier, no Google Analytics and no named actions, only the page count.
  */
 export function setCountOnly(value: boolean): void {

@@ -41,6 +41,7 @@ ON_THE_PAGE = {
     "The payments themselves": "What you paid for tickets or as a deposit",
     "Files you uploaded": "Files and records that belong to an organisation",
     "An organisation's own records": "Files and records that belong to an organisation",
+    "Visit records kept under your account number": "Visit records kept under your account number from your use of Events while signed in",
     "Sign-ins that have ended": "Sign-ins that have ended",
     "Anything found only by your email address": "an email address you have not verified",
     "The words of a notice": "The words of a notice",

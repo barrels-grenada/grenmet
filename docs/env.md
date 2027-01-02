@@ -1065,6 +1065,14 @@ credentials into staging.
   (their services receive both names; weather and MBIA wait for the owner's decision on a
   separate project per client); an unset host means the US cloud. See
   `docs/operations/analytics-monitoring.md`, "Consent-gated PostHog".
+- PostHog erasure on account deletion (ADR-0075, worker only): `POSTHOG_PERSONAL_API_KEY`
+  (secret; a PostHog personal API key with only the `person:write` scope) and
+  `POSTHOG_PROJECT_ID` (the project's numeric id) in `production`. `POSTHOG_API_HOST` is the
+  app's default, `https://us.posthog.com`, and is not deployed. `render-env.py` and the compose
+  file pass both names through; `deploy.yml` does not yet pass them to the render step, so the
+  job stays off until the owner adds them there. Until then deleted accounts wait in
+  `analytics.account_erasure` and are sent on the first run after both are set. Leave both unset
+  on staging.
 - Stripe app subscriptions (ADR-0065): `BILLING_STRIPE_SECRET_KEY`,
   `BILLING_STRIPE_WEBHOOK_SECRET` and `BILLING_STRIPE_PRICES` together (the deploy
   refuses a partial set or a malformed price map). `BILLING_STRIPE_PRICE_ID` and

@@ -242,7 +242,7 @@ export type ConsentPurpose = (typeof CONSENT_PURPOSES)[number];
 
 /**
  * Cloudflare `CF-IPCountry` codes where the popup starts denied: the EU, the
- * other EEA states (the same law applies there) and the UK.
+ * other EEA states (the same law applies there), the UK, Gibraltar and the Crown dependencies.
  */
 export const OPT_IN_COUNTRIES: ReadonlySet<string> = new Set([
   "AT",
@@ -285,7 +285,14 @@ export const OPT_IN_COUNTRIES: ReadonlySet<string> = new Set([
   "IS",
   "LI",
   "NO",
+  // Svalbard, part of Norway under its own code.
+  "SJ",
   "GB",
+  // Gibraltar and the three Crown dependencies.
+  "GI",
+  "GG",
+  "IM",
+  "JE",
 ]);
 
 const COUNTRY_CODE = /^[A-Z]{2}$/u;

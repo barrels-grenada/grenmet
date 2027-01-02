@@ -200,7 +200,7 @@ export function PostHogProvider({
   detectRegion?: boolean;
   /** The signed-in person's opaque Barrels user ID, never an email or name. Null or absent when signed out. */
   userId?: string | null;
-  /** Count the visit and nothing more, whatever the choice (a signed-in account of unknown age, ADR-0085). */
+  /** Count the visit and nothing more, whatever the choice (a signed-in member recorded as under 13, ADR-0085). */
   countOnly?: boolean;
   /** The app's privacy page, linked from the prompt when it has one. */
   privacyHref?: string;

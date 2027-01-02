@@ -7,7 +7,7 @@ const THIRTY = /deleted 7 days after the last confirmation email/u;
 const BOTH_SERVICES = /Google Analytics and PostHog/u;
 const COUNTED = /whether or not you accept\s+analytics/u;
 const REGIONS =
-  /Outside the European\s+Union, Iceland,\s+Liechtenstein, Norway and the United Kingdom it is on/u;
+  /Outside\s+the\s+European\s+Union,\s+Iceland,\s+Liechtenstein,\s+Norway,\s+the\s+United\s+Kingdom,\s+Gibraltar,\s+Jersey,\s+Guernsey\s+and\s+the\s+Isle\s+of\s+Man\s+it\s+is\s+on/u;
 const IP_ADDRESS = /receive your IP address/u;
 const IDENTIFIER = /stores an anonymous identifier there/u;
 

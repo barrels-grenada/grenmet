@@ -23,8 +23,23 @@ It refuses a port somebody else holds.
 Leave out `--as` for a public page. Use `/opt/node22/bin/node` or
 `/opt/node24/bin/node`.
 
-Cookie by app: `hr_session` (HR), `admin_session` (GMS Admin). For another app,
-read its `src/env.ts`.
+Cookie by app: `hr_session` (HR), `ops_session` (Ops), `admin_session` (GMS
+Admin). For another app, search its `src` for `SESSION_COOKIE_NAME`.
+
+## Press a button
+
+`--fill` and `--press` act once, before the first picture. The page is then
+loaded again, so the pictures show what was kept. `--see` must be on each.
+
+```bash
+bash .claude/skills/verify/cloud-stack.sh up ops
+node .claude/skills/verify/cloud-shots.mjs http://localhost:3044/gaa --as admin@example.com --password changethis --cookie ops_session --fill "What happened=Walk test entry" --press "Add entry"
+node .claude/skills/verify/cloud-shots.mjs http://localhost:3044/gaa/log --as admin@example.com --password changethis --cookie ops_session --see "Walk test entry"
+```
+
+Labels and button names are exact. The second command proves the save where the
+first page does not list what it saved. A press that needs a second step or an
+authenticator code still needs a script of its own.
 
 ## Accounts
 
@@ -45,11 +60,12 @@ above. A Barrels administrator needs `hr-admin` before HR opens at all.
   pictures.
 - In a full-page picture, a fixed bar such as the phone's bottom navigation sits
   part way down. That is the camera, not the page.
-- Pictures show a page at rest. Step 5 of SKILL.md (press, fail, go back, second
-  person) still needs a script for the screen in hand.
+- One press is not step 5 of SKILL.md. Failing requests, going back and a second
+  person still need a script for the screen in hand.
 - The API runs without its worker, so nothing queued is sent or processed.
 
 ## It worked when
 
 `up` ends with `cloud-stack: up`, each of the four lines names the screen you
-changed and says `no faults`, and the pictures show its real content.
+changed and says `no faults`, the pictures show its real content, and `down`
+leaves ports 8000 and the app's free.

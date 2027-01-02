@@ -76,6 +76,7 @@ export interface Config {
     discover: Discover;
     'signal-stories': SignalStory;
     'signal-briefs': SignalBrief;
+    'gaa-news': GaaNew;
     media: Media;
     tenants: Tenant;
     users: User;
@@ -95,6 +96,7 @@ export interface Config {
     discover: DiscoverSelect<false> | DiscoverSelect<true>;
     'signal-stories': SignalStoriesSelect<false> | SignalStoriesSelect<true>;
     'signal-briefs': SignalBriefsSelect<false> | SignalBriefsSelect<true>;
+    'gaa-news': GaaNewsSelect<false> | GaaNewsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     tenants: TenantsSelect<false> | TenantsSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
@@ -231,7 +233,7 @@ export interface LivePost {
   updatedAt: string;
 }
 /**
- * CMS access is managed by system administrators in GMS Admin → Users.
+ * GAA news roles are managed by the organisation owner. Weather and Signal access is managed in GMS Admin → Users.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users".
@@ -1071,6 +1073,64 @@ export interface SignalBrief {
   updatedAt: string;
 }
 /**
+ * The Grenada Airports Authority answers for every word. Use only text and pictures it has confirmed.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "gaa-news".
+ */
+export interface GaaNew {
+  id: number;
+  tenant?: (number | null) | Tenant;
+  title: string;
+  /**
+   * One or two sentences under the title.
+   */
+  summary: string;
+  /**
+   * YYYY-MM-DD. Leave empty if the real date is unknown.
+   */
+  articleDate?: string | null;
+  /**
+   * Choose a GAA image with alt text and a credit.
+   */
+  cover?: (number | null) | Media;
+  body: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  };
+  /**
+   * Built from the title. Fixed once published so links last.
+   */
+  slug: string;
+  /**
+   * Save as Ready for review. An editor with this section's permission publishes.
+   */
+  status: 'draft' | 'review' | 'published';
+  publishedAt?: string | null;
+  /**
+   * Optional. Published items show from this time. Leave empty to show as soon as it is published.
+   */
+  publishAt?: string | null;
+  /**
+   * Optional. The item leaves the site at this time and stays in the CMS.
+   */
+  unpublishAt?: string | null;
+  author: number | User;
+  createdAt: string;
+  updatedAt: string;
+}
+/**
  * Written automatically each time an item is published, taken down or scheduled. Editors can read it; nobody can change it.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1142,6 +1202,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'signal-briefs';
         value: number | SignalBrief;
+      } | null)
+    | ({
+        relationTo: 'gaa-news';
+        value: number | GaaNew;
       } | null)
     | ({
         relationTo: 'media';
@@ -1522,6 +1586,26 @@ export interface SignalBriefsSelect<T extends boolean = true> {
   dek?: T;
   date?: T;
   presenter?: T;
+  body?: T;
+  slug?: T;
+  status?: T;
+  publishedAt?: T;
+  publishAt?: T;
+  unpublishAt?: T;
+  author?: T;
+  createdAt?: T;
+  updatedAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "gaa-news_select".
+ */
+export interface GaaNewsSelect<T extends boolean = true> {
+  tenant?: T;
+  title?: T;
+  summary?: T;
+  articleDate?: T;
+  cover?: T;
   body?: T;
   slug?: T;
   status?: T;

@@ -33,6 +33,10 @@ _MAINTENANCE_OFFICER = frozenset(
 
 ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
     {
+        "gaanews-writer": frozenset({"gaanews.articles.write"}),
+        "gaanews-publisher": frozenset(
+            {"gaanews.articles.write", "gaanews.articles.publish"}
+        ),
         # Events (ADR-0044 decision 3). Refunds and team management are separate
         # roles so a manager can see settlement without issuing refunds.
         # Default for every Bookings member (#3424 B7): the private customer notes, which
@@ -682,6 +686,14 @@ DEFAULT_BUNDLES: MappingProxyType[str, str] = MappingProxyType(
 #: every screen that lists roles; a registry test requires an entry per bundle.
 BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
     {
+        "gaanews-writer": (
+            "GAA news writer",
+            "Write and submit your own articles for review.",
+        ),
+        "gaanews-publisher": (
+            "GAA news publisher",
+            "Edit, publish and take down any GAA article.",
+        ),
         "bookings-member": (
             "Customer notes and list",
             "See the customer list and read and write the private notes about customers. "

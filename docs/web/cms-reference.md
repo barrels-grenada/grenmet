@@ -23,9 +23,9 @@ Port **3006** (`docs/ports.md`), served by the DigitalOcean stack at `cms.barrel
 - Identity is **FastAPI's**: sign-in is the ADR-0017 single sign-on hand-off (`src/app/auth/{start,callback,logout,logout-all}`, styled page `src/app/(auth)/signin`, secret `CMS_SSO_CLIENT_SECRET`, cookie `cms_session`; `logout` (`src/lib/request-guards.ts`) and `logout-all` (`signOutOfAllAppsResponse`, `@barrelsgd/auth`) refuse a POST whose Origin is missing or not this host, #4365; the callers are the same-origin forms in `components/logout-button.tsx` and on `/signin`, whose `logout-all` form names the signed-in person in `account`, so nobody else's sessions end); `src/proxy.ts` sends a signed-out `/admin` visit straight on to `/auth/start`, back to the same page. With a cookie, the proxy passes the editor path and query to the page. If the session has ended, the page sends them through `/signin` and the local return check. Only editor addresses are kept; `/signin` stops only after a failed hand-off or for a signed-in account the editor does not admit; a request that another site makes with the editor's session is refused (`isFromAnotherSite`), except for a top-level visit to an editor page, including the return from Google's sign-in. This exception never admits an API request. An unconfirmed Sign out clears the editor cookie and opens the warning on the sign-in site. `src/lib/fastapi-strategy.ts` + `fastapi-identity.ts` authenticate explicitly granted accounts through a CMS-scoped session. Access rules in `src/access.ts` use FastAPI permission keys: `PUBLISH_KEYS` (`cms.publish.<collection>`) per section, plus `cms.article.create`, `cms.article.edit.all`, `cms.article.manage`. New keys are declared in `apps/api/fastapi/src/auth/register.py` (the CMS keys sit there; `permissions.py` only collects the module manifests). Staff rules ask for a weather key (`isWeatherStaff`, `src/lib/permissions.ts`, which lists the keys; add a new weather key there), never only for a sign-in (#2929).
 - Public feeds (anonymous, published only, no staff fields; shaped in `src/lib/public-feed.ts`): `GET /api/public/home` (every homepage part; each fails independently; `authorName` is the author's first and last name from the API's `shown_name`, or null when the saved value is not a first and last name (`src/lib/author-name.ts`); the saved field itself is staff-only and is never rewritten), `GET /api/public/articles?collection=&slug=`, `GET /api/public/questions?slug=&topic=` and `GET /api/public/quizzes?slug=` and `GET /api/public/newsletter` (ticked posts for the digest, above). Latest reports and imagery are FastAPI data (reports come from `/wxproducts/public/products`), never CMS fields. A signed-out request to a collection gets the posts that are public now, each with the fields listed in `READER_FIELDS` (`src/lib/reader-fields.ts`), and may filter only by those and sort only by the ones in `src/lib/reader-sort.ts`. A field that is not listed is for signed-in staff, so a new field stays with them until it is added to the list. Anything else a collection or global can do needs a signed-in user (`limitSignedOut`, `src/lib/signed-out.ts`, applied to the finished config in `src/payload.config.ts`). A feed reads with `feedRead()`, which adds the fields it shapes itself (body, author name, related posts, sharing picture, homepage and newsletter flags); send readers the shaped answer, never the post. Health: `/api/health`, `/api/ready`.
 - **One rule for when a post is public:** `publicWhere` (`src/lib/publication-window.ts`): published, inside the optional show-from and take-off times (`publishAt`, `unpublishAt`), and inside the dates some posts have of their own (a live post's `expiresAt`, a sky note's first and last day). The feeds ask with it, and the collections' read rule (`readPosts` in `src/access.ts`) holds every signed-out request and every linked post to it. Change the rule there, never in a feed. The times are checked when a reader asks; there is no job runner, and Payload's `schedulePublish` is not used (it needs `versions.drafts`, which these collections do not enable). `GET /api/public/preview?token=` serves one draft for a signed token (`lib/preview-link.ts`: two hours, key derived from `PAYLOAD_SECRET`, `noindex`, `no-store`). `GMS_PREVIEW_URL` turns on the admin Preview button. The weather site's page at that address (`apps/web/gms/src/app/(pages)/preview`, `noindex`, `no-store`) reads the token through this endpoint and renders articles (desk updates, stories, report write-ups) with the published article's own body. Forged or expired tokens get the endpoint's 404; questions and live posts are not previewed on the site yet.
-- Audit and checks: editorial and Signal items write `publication-log` records when their status, show-from time, take-off time or deletion changes what is public (clearing a take-off time still to come is not recorded; `lib/publication-log.ts`; each publication's editors read their own, nobody edits). Staff-only `GET /api/broken-links` (`lib/broken-links.ts`) lists related links whose product, warning or page is withdrawn or missing, using the same resolver the editor uses (`checkLink` in `lib/link-titles.ts`).
+- Audit and checks: items in all three publications write `publication-log` records when their status, show-from time, take-off time or deletion changes what is public (clearing a take-off time still to come is not recorded; `lib/publication-log.ts`; each publication's editors read their own, nobody edits). Staff-only `GET /api/broken-links` (`lib/broken-links.ts`) lists related links whose product, warning or page is withdrawn or missing, using the same resolver the editor uses (`checkLink` in `lib/link-titles.ts`).
 
-- **Card pictures** (global `card-pictures`, `globals/card-pictures.ts`; #1149): one picture, credit and optional show-from/show-until for each kind of homepage card (`CARD_PICTURE_KINDS` in `@barrelsgd/gms/card-pictures`: forecast, marine, outlook, climate bulletin, Plan your week). `cms.homepage.manage` sets them; a picture needs a credit and Alt text to be saved (`lib/card-pictures.ts`). The global is readable by signed-in staff only (that keeps the schedule private, not the files: media is public once uploaded); `/api/public/home` sends `cardPictures` with the ones showing now. Media edits follow the same rule as content edits (`lib/media-access.ts`), and the media list is for signed-in staff while files stay public. Saves of this global and of `homepage` write a `publication-log` record. The migration only adds its two tables, so until an editor adds a picture the feed sends `{}` and the site is unchanged.
+- **Card pictures** (global `card-pictures`, `globals/card-pictures.ts`; #1149): one picture, credit and optional show-from/show-until for each kind of homepage card (`CARD_PICTURE_KINDS` in `@barrelsgd/gms/card-pictures`: forecast, marine, outlook, climate bulletin, Plan your week). `cms.homepage.manage` sets them; a picture needs a credit and Alt text to be saved (`lib/card-pictures.ts`). The global is readable by signed-in staff only (that keeps the schedule private, not the files: weather media is public once uploaded); `/api/public/home` sends `cardPictures` with the ones showing now. Media edits follow the same rule as content edits (`lib/media-access.ts`), and the media list is for signed-in staff while weather and Signal files stay public. Saves of this global and of `homepage` write a `publication-log` record. The migration only adds its two tables, so until an editor adds a picture the feed sends `{}` and the site is unchanged.
 
 Editor-facing guide for desk posts (plain language): `docs/operations/cms-editor-guide.md`. Keep it in step when these fields change.
 
@@ -49,6 +49,44 @@ CMS_TEST_DATABASE_URL="$DATABASE_URL" pnpm --filter @barrelsgd/web-cms test   # 
 ```
 
 The editorial Postgres suite compares an already-read story with the stored-story query at the exact show-from and take-off times. It checks that the start is included and the end is excluded.
+
+## Grenada Airports Authority news (#4986)
+
+The site still builds from its own files. The CMS has a separate `gaa-news` collection
+and tenant `gaa`. The publication list in `src/lib/permissions.ts` supplies the keys,
+files and collection names for the tenant picker, media, locks and publication log.
+Unrecognised collection names confer no access. GraphQL is disabled. There is no
+GAA preview link. Deleting an account clears its mirrored keys and tenant list.
+
+Barrels enables the `gaanews` entitlement for the organisation that owns the existing
+`mbia` site. An owner with two-step sign-in grants the writer or publisher role to
+another active member. Neither account-level CMS grants nor superuser status open
+GAA. See [CMS access](../api/auth-reference.md) for the checks at sign-in and renewal.
+
+The release switch `cms-gaa-news` defaults off even locally. An explicit enabled
+row with the everyone audience opens the section. While off, admission gives no
+GAA keys and the feed answers 404, including for invalid pages. If the switch cannot
+be read the feed also answers 404. The CMS database migration adds the article and
+version tables and a lock relation. Rolling back removes those tables and the relation.
+
+`GET /api/public/gaa-news?page=1` returns `{ items, nextPage }` with 100 articles
+per page, pages 1 through 99999, and null after the last page. A bad page gets 400
+and a failed content read gets 503. Responses use `Cache-Control: no-store`.
+Only published articles whose show-from time has arrived and whose take-off time
+has yet to arrive appear. Either time may be empty. The newest real date comes
+first, then undated articles. Ties use ascending record id.
+
+| Item field | Value |
+| --- | --- |
+| `slug` | Address from the title, fixed after first publication even after takedown |
+| `title`, `summary` | Plain text |
+| `content` | Plain Markdown. Never compile this input as MDX |
+| `publishedAt` | Real date as YYYY-MM-DD or null. Omit the field for null when applying the site's optional date schema |
+| `cover` | Null or an object with `url`, `alt` and `credit`. Resolve the URL against the CMS origin |
+
+GAA covers come from GAA media. A signed-out request for the file requires both
+the switch and a published article in its window using it. GAA files cannot be
+cached. Weather and Signal keep their public file policy.
 
 ## Grenada Signal
 

@@ -1,6 +1,10 @@
 import type { Access, FieldAccess, Where } from "payload";
 import type { StaffUser } from "./lib/permissions";
-import { hasPermission, isWeatherStaff } from "./lib/permissions";
+import {
+  hasPermission,
+  isWeatherStaff,
+  tenantSlugsOf,
+} from "./lib/permissions";
 import { PUBLISHED } from "./lib/publication-status";
 import { publicWhere } from "./lib/publication-window";
 
@@ -37,8 +41,11 @@ export const staffOnly: Access = ({ req }) =>
 /** Weather staff read every post; anybody else reads the ones that are public now. */
 export const readPosts =
   (collection: string): Access =>
-  ({ req }) =>
-    isWeatherStaff(req.user) ? true : publicWhere(collection, new Date());
+  ({ req }) => {
+    if (isWeatherStaff(req.user)) return true;
+    if (tenantSlugsOf(req.user).includes("gaa")) return false;
+    return publicWhere(collection, new Date());
+  };
 export const editContent: Access = ({ req }) => {
   if (isEditor(req.user)) return true;
   if (!(req.user && isWeatherStaff(req.user))) return false;

@@ -66,7 +66,7 @@ def _declared() -> dict[str, FlagDefinition]:
     return {
         switch.key: FlagDefinition(
             key=switch.key,
-            enabled=known,
+            enabled=known and not switch.requires_row,
             exposed=True,
             audience=FeatureFlagAudience(
                 everyone=True, environments=switch.environments
@@ -122,6 +122,32 @@ def _on(
     )
 
 
+async def _requested(
+    session: AsyncSession, keys: list[str]
+) -> dict[str, FlagDefinition]:
+    """A switch controlling admission must reflect a revocation on another worker."""
+    live = {
+        key for key in keys if (switch := releases.find(key)) and switch.requires_row
+    }
+    if not live:
+        return await _definitions(session)
+    definitions = {} if live == set(keys) else dict(await _definitions(session))
+    for key in live:
+        row = await session.scalar(
+            select(FeatureFlag)
+            .where(FeatureFlag.key == key)
+            .execution_options(populate_existing=True)
+        )
+        definitions[key] = FlagDefinition(
+            key,
+            bool(row and row.enabled),
+            True,
+            FeatureFlagAudience.model_validate(row.audience if row else {}),
+            row.expires_at if row else None,
+        )
+    return definitions
+
+
 async def is_enabled(
     session: AsyncSession,
     key: str,
@@ -131,7 +157,7 @@ async def is_enabled(
 ) -> bool:
     """Whether ``key`` is on for the subject. An unknown flag is off; a release
     switch without a row is on only where ``releases.py`` says."""
-    definition = (await _definitions(session)).get(key)
+    definition = (await _requested(session, [key])).get(key)
     if definition is None:
         return False
     return _on(definition, organisation_id=organisation_id, user_id=user_id)
@@ -173,7 +199,7 @@ async def evaluate_public(session: AsyncSession, keys: list[str]) -> dict[str, b
     ``everyone`` audience can be true. Unknown and non-exposed keys are absent,
     so the response never reveals that an internal flag exists.
     """
-    definitions = await _definitions(session)
+    definitions = await _requested(session, keys)
     return {
         key: _on(definitions[key], organisation_id=None, user_id=None)
         for key in dict.fromkeys(keys)

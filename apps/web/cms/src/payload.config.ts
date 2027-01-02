@@ -6,6 +6,7 @@ import { lexicalEditor } from "@payloadcms/richtext-lexical";
 import { buildConfig } from "payload";
 import { DeskUpdates } from "./collections/desk-updates";
 import { Discover } from "./collections/discover";
+import { GaaNews } from "./collections/gaa-news";
 import { LivePosts } from "./collections/live-posts";
 import { Media } from "./collections/media";
 import { PublicationLog } from "./collections/publication-log";
@@ -67,6 +68,7 @@ export default buildConfig({
     Discover,
     SignalStories,
     SignalBriefs,
+    GaaNews,
     Media,
     Tenants,
     Users,

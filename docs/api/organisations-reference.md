@@ -65,6 +65,13 @@ through commit.
 
 ## Entitlements
 
+GAA news (#4986) uses the staff-enabled `gaanews` product for the organisation
+behind public site `mbia`. It offers no API-key scopes. The ordinary
+`gaanews.team.manage` key permits no editorial work. The grant-only roles
+`gaanews-writer` and `gaanews-publisher` both give `gaanews.articles.write`.
+Only the latter gives `gaanews.articles.publish`. An owner using a two-step
+account session can give these roles to another member.
+
 The `fleet` entitlement covers [key custody and vehicles](fleet-reference.md). Members receive the six role bundles through the team routes. Fleet has no organisation API key scopes.
 
 - **Entitlements (PF1, `entitlements.py`):** keys are registered apps (`src/auth/apps.py`) plus platform products (`PRODUCTS`: `bookings`, `rewards`, `contacts`, `payments`, `webhooks`). `require_org_app(key, minimum=MEMBER, *, session_app=None)` resolves `OrgContext`, checks the role, then requires an enabled `org.organisation_app` row (`OrganisationAppNotEntitledError`, 403, raised only after membership is proven). Bookings and rewards organisation routes use it; a new product adds its key to `PRODUCTS` and grants it in its seed or migration. Events organisation routes (`/events/org/*`) are gated through `require_org_permission`; `/events/manage/*` keeps the legacy organiser gate.

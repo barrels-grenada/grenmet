@@ -29,6 +29,8 @@ class ReleaseSwitch:
     staging: bool = False
     #: True when all of it happens in the browser, so no route or job has to ask.
     screen_only: bool = False
+    #: Admission switches need an explicit, live decision even locally.
+    requires_row: bool = False
 
     @property
     def environments(self) -> list[Environment]:
@@ -127,6 +129,10 @@ CMS_SIGNAL = ReleaseSwitch(
     staging=True,
 )
 
+CMS_GAA_NEWS = ReleaseSwitch(
+    key="cms-gaa-news", issue=4986, remove_by=date(2027, 3, 26), requires_row=True
+)
+
 #: Every switch of this file, one a line. Remove its constant with its line.
 RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (
     EREGISTER_KEEPS_TYPED,
@@ -139,6 +145,7 @@ RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (
     STAFF_TICKETS,
     OPS_BUDGET,
     CMS_SIGNAL,
+    CMS_GAA_NEWS,
 )
 
 

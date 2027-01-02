@@ -134,5 +134,34 @@ describe.skipIf(!testDatabaseUrl)(
       );
       expect(rows.map((row) => row.value)).toContain("note");
     });
+
+    it("adds and removes GAA news, versions and the lock column together", async () => {
+      const target = migrationNamed("20270102_064414_gaa_news");
+      const args = asArgs(client);
+      for (const migration of migrations.slice(
+        migrations.indexOf(migrationNamed(TARGET)) + 1,
+        migrations.indexOf(target)
+      ))
+        await migration.up(args);
+      const schema = async () =>
+        (
+          await client.query(`SELECT to_regclass('gaa_news') IS NOT NULL AS news,
+        to_regclass('_gaa_news_v') IS NOT NULL AS versions,
+        to_regclass('signal_stories') IS NOT NULL AS signal,
+        EXISTS(SELECT FROM information_schema.columns WHERE table_schema='public' AND table_name='payload_locked_documents_rels' AND column_name='gaa_news_id') AS locks`)
+        ).rows[0];
+      const present = { news: true, versions: true, signal: true, locks: true };
+      await target.up(args);
+      expect(await schema()).toEqual(present);
+      await target.down(args);
+      expect(await schema()).toEqual({
+        news: false,
+        versions: false,
+        signal: true,
+        locks: false,
+      });
+      await target.up(args);
+      expect(await schema()).toEqual(present);
+    });
   }
 );

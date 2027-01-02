@@ -1,17 +1,15 @@
 import type { Access, CollectionConfig } from "payload";
 import { isEditor } from "../access";
-import { hasPermission, SIGNAL_PUBLISH_KEY } from "../lib/permissions";
+import { hasPermission, TENANTS } from "../lib/permissions";
 import type { PUBLICATION_ACTIONS } from "../lib/publication-log";
 
-const SIGNAL_COLLECTIONS = ["signal-stories", "signal-briefs"];
-
-/** Each publication's editors read its own records; somebody in both, all. */
 const readLog: Access = ({ req }) => {
-  const weather = isEditor(req.user);
-  const signal = hasPermission(req.user, SIGNAL_PUBLISH_KEY);
-  if (weather && signal) return true;
-  if (weather) return { collection: { not_in: SIGNAL_COLLECTIONS } };
-  return signal ? { collection: { in: SIGNAL_COLLECTIONS } } : false;
+  const collections = TENANTS.flatMap((t) =>
+    (t.slug === "gms" ? isEditor(req.user) : hasPermission(req.user, t.manage))
+      ? [...t.collections]
+      : []
+  );
+  return collections.length ? { collection: { in: collections } } : false;
 };
 
 /**
@@ -22,7 +20,7 @@ export const PublicationLog: CollectionConfig = {
   slug: "publication-log",
   labels: { singular: "Publication record", plural: "Publication log" },
   admin: {
-    group: "GMS Content",
+    group: "Publishing",
     useAsTitle: "title",
     defaultColumns: ["createdAt", "action", "title", "actor"],
     description:

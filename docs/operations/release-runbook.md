@@ -774,6 +774,10 @@ existing release, dispatch **Deploy** with `image_tag=sha-<commit>`, the
 no digest list, `manual_redeploy`. A tree that never passed through dev has no
 fallback: merge it into dev first.
 
+**Rolling the CMS back below the GAA news section (#4986).** First switch
+`cms-gaa-news` off on that environment. The older CMS and API run on the newer
+tables, so leave the CMS migration in place: taking it back removes the articles.
+
 **Rolling staging back below the test recipient list (#3041).** Older images write to
 anybody. So take away what staging needs to send before they start, and give it back
 only when the rule is deployed again. In the GitHub environment `staging`:

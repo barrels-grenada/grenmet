@@ -501,9 +501,7 @@ person under 13 can be credited Points (slices 7 and 8).
   (#3425), one more piece of personal data with its own line in the data map,
   the privacy notice, the retention table and the account-deletion step.
 - Until a person adds a date of birth they get the kid-safe defaults. That is
-  every account on the day this ships: a generated alias on leaderboards, no
-  sending invites, no nudges and no individual analytics events. Referrals
-  therefore depend on people adding a date of birth,
+  every account on the day this ships: a generated alias on leaderboards, no sending invites and no nudges. Referrals therefore depend on people adding a date of birth,
   and the profile page has to say why it is worth adding.
 - Minors can hold something of value, so Barrels needs a way to link a parent
   to a child's account, which does not exist, and the lawyer's answer on

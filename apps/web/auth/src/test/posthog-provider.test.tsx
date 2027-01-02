@@ -672,7 +672,7 @@ it.each([
   }
 );
 
-it("only counts a signed-in account of unknown age, even after an Accept", async () => {
+it("only counts when told to count only, even after an Accept", async () => {
   state.pathname = "/";
   accept();
   render(

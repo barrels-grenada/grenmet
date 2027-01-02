@@ -43,5 +43,5 @@ export const sessionAccessTokenResponseSchema = z.object({
   /**
    * Recorded Under 13
    */
-  recorded_under_13: z.boolean().optional().default(false),
+  recorded_under_13: z.union([z.boolean(), z.null().nullable()]).optional(),
 });

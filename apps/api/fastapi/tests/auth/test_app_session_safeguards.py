@@ -13,7 +13,7 @@ definition for a ``dataclasses.replace`` copy, so the real registry is not chang
 """
 
 import dataclasses
-from datetime import timedelta
+from datetime import date, timedelta
 
 import pyotp
 import pytest
@@ -982,7 +982,7 @@ async def test_scanner_handoff_needs_pkce_and_an_authenticator_checked_at_sign_i
         ("events", 12, True),
         ("events", 30, False),
         # Only Events asks, so no other app is told.
-        (None, 12, False),
+        (None, 12, None),
     ],
 )
 async def test_token_exchange_tells_events_only_of_a_recorded_child(
@@ -1005,3 +1005,9 @@ async def test_token_exchange_tells_events_only_of_a_recorded_child(
 
     assert response.status_code == 200, response.text
     assert response.json()["recorded_under_13"] is told
+
+
+def test_recorded_under_13_ends_on_the_13th_birthday():
+    user = User(date_of_birth=date(2014, 3, 10))
+    assert dob.recorded_under_13(user, today=date(2027, 3, 9)) is True
+    assert dob.recorded_under_13(user, today=date(2027, 3, 10)) is False

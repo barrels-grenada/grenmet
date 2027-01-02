@@ -478,11 +478,10 @@ checks. Verify actual event receipt and usable stack traces per environment; SDK
 files, credentials and a successful upload do not establish delivery from every
 runtime. Operational tools need their own coverage review.
 
-The shared `PostHogProvider` is mounted in auth, docs, elections, events, gaa-admin,
+The shared `PostHogProvider` is mounted in docs, elections, events, gaa-admin,
 gms, mbia and signal. The catalogue holds no PostHog mapping; a site gets its key from
 its server at run time (#2637) and sends only where one is set
-([security](security.md#implemented-controls)). Auth mounts it without `app`, so it
-sends nothing. Autocapture and session recording are deliberately disabled, and only an
+([security](security.md#implemented-controls)). Autocapture and session recording are deliberately disabled, and only an
 accepted, signed-in account gets a person profile. Extending
 analytics requires an explicit measurement purpose and review of the event data.
 

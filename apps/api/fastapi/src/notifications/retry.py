@@ -48,18 +48,21 @@ def delivery_policy(*, urgent: bool, max_attempts: int | None) -> outbox.RetryPo
     )
 
 
+def urgent_delivery() -> sa.ColumnElement[bool]:
+    return sa.exists().where(
+        Notification.id == NotificationDelivery.notification_id,
+        Notification.event_key.in_([e.key for e in events.all_events() if e.urgent]),
+    )
+
+
 def delivery_limit(max_attempts: int | None = None) -> int | sa.ColumnElement[int]:
     """SQL counterpart for claims, old unfinished retries and the loss monitor."""
     ordinary = delivery_policy(urgent=False, max_attempts=max_attempts)
     priority = delivery_policy(urgent=True, max_attempts=max_attempts)
     if ordinary.max_attempts == priority.max_attempts:
         return ordinary.max_attempts
-    urgent = sa.exists().where(
-        Notification.id == NotificationDelivery.notification_id,
-        Notification.event_key.in_([e.key for e in events.all_events() if e.urgent]),
-    )
     return sa.case(
-        (urgent, priority.max_attempts),
+        (urgent_delivery(), priority.max_attempts),
         else_=ordinary.max_attempts,
     )
 

@@ -74,7 +74,8 @@ export function NotificationForm({
       </label>
       {warning && (
         <p className="text-muted-foreground text-sm" id={`${id}-roles-help`}>
-          If you leave this field empty, nobody will be notified.
+          Leave this blank to stop new warnings. Active members who got a
+          warning still hear when it changes or ends, even without the role.
         </p>
       )}
       <label htmlFor={`${id}-title`}>

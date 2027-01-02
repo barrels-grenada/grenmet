@@ -1713,10 +1713,10 @@ check is proposed in a GitHub issue.
   refresh the time, so a job that keeps failing still goes stale.
 - `email_outbox`: `pending` and `stale_pending` count `email.send` and `email.deliver`
   rows. Overdue means more than `OUTBOX_STALE_MINUTES` past the planned try, so a mail that
-  waits hours for its next try is only pending. `dead_last_window` counts the emails lost in
-  `OUTBOX_DEAD_WINDOW_HOURS`: every try failed, or their useful time ran out; notification
-  emails too. `dead_last_hour` counts those of the last hour and `lost_warnings` those of the
-  window that carried a weather warning. An address the provider refused is not counted.
+  waits hours for its next try is only pending. `dead_last_window` counts losses in
+  `OUTBOX_DEAD_WINDOW_HOURS` and `dead_last_hour` in the last hour. Both count exhausted
+  or late mail, notification emails skipped after a failed try and each dead aviation
+  notice event once. `lost_warnings` counts the warning subset of the window.
 - `healthy` is true only when every enabled feed is `fresh`, no alerting job is `stale`,
   `stale_pending` is at or under `OUTBOX_ALERT_THRESHOLD`, no warning email was lost, and
   fewer than 5 emails were lost in an hour and fewer than 10 in the window. `telemetry_available:
@@ -2073,15 +2073,13 @@ register staff who may record observations). The warning events are
 raised inside the CAP lifecycle transaction; the rest are swept every five minutes by the
 worker job `run_gms_notification_sweeps`, each item once (`dedupe_key`).
 
-**Aviation warnings.** `aviationmet.warning_changed` is an urgent bell and email event
-for issued, amended and cancelled aerodrome and wind-shear warnings. The issuing
-organisation's notification administrators choose the roles in the GAA Admin
-**HR Setup → Notifications** tab (`/hr-setup`). Active members with the selected
-organisation-wide roles receive both channels, subject to the environment's email
-recipient policy. The event has no default roles and no personal email opt-out.
-A delayed issue or amendment is skipped after expiry, replacement or cancellation.
-A cancellation names the original warning and is useful for one day after cancellation.
-Notices link to the aviation warning desk (`/wxproducts/warnings`).
+**Aviation warnings.** `aviationmet.warning_changed` prioritises aerodrome and wind-shear
+events and emails. Active members in roles chosen under **HR Setup → Notifications**
+receive an urgent bell and email. Earlier recipients who remain active members also
+receive amendments, cancellations and [end notices for missed amendments](notifications-reference.md#aerodrome-warning-notices)
+after losing the role. Workers recheck eligibility and warning state before sending.
+
+[Drain warning events and emails before rollback](../operations/release-runbook.md#aviation-warning-notices).
 
 | Endpoint                                                          | Access and purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

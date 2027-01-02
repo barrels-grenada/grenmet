@@ -47,7 +47,7 @@ it("shows fixed notification wording as read-only and other wording as editable"
   expect(message).not.toHaveAttribute("readonly");
 });
 
-it("explains how to stop warning notices by clearing the last role", () => {
+it("explains which warning notices continue after roles are cleared", () => {
   render(
     <NotificationForm
       orgSlug="sample"
@@ -62,6 +62,6 @@ it("explains how to stop warning notices by clearing the last role", () => {
   const roles = screen.getByLabelText("Recipient roles (comma-separated)");
   expect(roles).not.toBeRequired();
   expect(roles).toHaveAccessibleDescription(
-    "If you leave this field empty, nobody will be notified."
+    "Leave this blank to stop new warnings. Active members who got a warning still hear when it changes or ends, even without the role."
   );
 });

@@ -51,7 +51,7 @@ from importlib import import_module
 from typing import Any
 
 from pydantic import BaseModel as PydanticBaseModel
-from sqlalchemy import String
+from sqlalchemy import String, literal
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
@@ -117,6 +117,7 @@ class Route:
     consumer: str
     event: str
     handler: str
+    warning_priority: bool = False
 
     @property
     def topic(self) -> str:
@@ -180,7 +181,12 @@ class EventCatalogue:
                     raise EventCatalogueError(
                         f"{domain.name} consumes its own event {consumer.event!r}"
                     )
-                route = Route(domain.name, consumer.event, consumer.handler)
+                route = Route(
+                    domain.name,
+                    consumer.event,
+                    consumer.handler,
+                    consumer.warning_priority,
+                )
                 if any(existing.topic == route.topic for existing in routes):
                     raise EventCatalogueError(
                         f"{domain.name} consumes {consumer.event!r} twice"
@@ -281,7 +287,8 @@ def install(events: EventCatalogue | None = None) -> None:
         resolve_schema(declared.schema)
         resolve_function(route.handler)
         _INSTALLED[route.topic] = _Installed(route, declared.schema)
-        outbox.handler(route.topic)(_deliver)
+        priority = literal(outbox.WARNING) if route.warning_priority else None
+        outbox.handler(route.topic, priority=priority)(_deliver)
 
 
 async def _deliver(session: AsyncSession, message: outbox.OutboxMessage) -> None:

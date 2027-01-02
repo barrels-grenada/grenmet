@@ -66,12 +66,17 @@ async function list(fetchImpl, base, kind) {
 }
 
 /** A copy in the site itself, so that readers never depend on the CMS. */
-async function savePicture(fetchImpl, base, directory, picture) {
+async function savePicture(fetchImpl, base, directory, { slug, picture }) {
   if (!picture) return;
+  // The error would repeat what it was given, and the log is kept.
+  // So the story is named, never the address.
+  const refused = (why) => fail(`${slug ?? "an item"}: its picture ${why}`);
+  if (!URL.canParse(picture.url, base)) refused("address is unreadable");
   const url = new URL(picture.url, base);
   const extension = PICTURE.exec(url.pathname)?.[0].toLowerCase();
+  if (url.username || url.password) refused("address holds a sign-in");
   if (url.origin !== new URL(base).origin || !extension)
-    fail(`${picture.url} is not a picture on the CMS`);
+    refused("is not a picture on the CMS");
   const name = `${createHash("sha256").update(url.href).digest("hex").slice(0, 16)}${extension}`;
   const response = await get(fetchImpl, url);
   await writeFile(
@@ -170,19 +175,16 @@ export async function writeCmsContent({
   const content = { source: "files", stories: [], briefs: [] };
   if (base) {
     checkAddress(base);
+    // Only the origin is used, so nothing else in the setting can reach a message.
+    const { origin } = new URL(base);
     await mkdir(pictures, { recursive: true });
     const stories = [];
-    for (const item of await list(fetchImpl, base, "stories")) {
-      const picture = await savePicture(
-        fetchImpl,
-        base,
-        pictures,
-        item.picture
-      );
+    for (const item of await list(fetchImpl, origin, "stories")) {
+      const picture = await savePicture(fetchImpl, origin, pictures, item);
       // null, not left out: no file picture may stand in for one taken down.
       stories.push({ ...toStory(item, sections), picture: picture ?? null });
     }
-    const briefs = (await list(fetchImpl, base, "briefs")).map(toBrief);
+    const briefs = (await list(fetchImpl, origin, "briefs")).map(toBrief);
     // One list may be emptied by taking its last item down. Both empty is far
     // likelier the wrong CMS, or one nothing has been published to yet.
     if (stories.length + briefs.length === 0) fail("both feeds are empty");

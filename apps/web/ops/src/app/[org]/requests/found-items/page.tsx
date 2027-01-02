@@ -70,7 +70,11 @@ function Filters({
   request?: string;
 }) {
   return (
-    <form className="flex flex-wrap items-end gap-4" method="get">
+    <form
+      autoComplete="off"
+      className="flex flex-wrap items-end gap-4"
+      method="get"
+    >
       {request ? <input name="request" type="hidden" value={request} /> : null}
       <label className="block">
         State
@@ -122,6 +126,7 @@ function NewItemForm({
       <KeptForm
         action={api}
         className="mt-3 max-w-2xl space-y-4"
+        comesBack
         once={randomUUID()}
       >
         <input

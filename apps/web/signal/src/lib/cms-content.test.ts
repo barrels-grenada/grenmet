@@ -111,7 +111,7 @@ describe("Signal content from the CMS", () => {
       alt: "Swimmers",
       credit: "A. Photographer",
       caption: "File photo. Not the event.",
-      sourceUrl: "javascript:alert(1)",
+      sourceUrl: "https://name:word@example.test/a",
       licence: { label: "CC BY 4.0", url: "https://example.test/licence" },
     };
     const content = await write(cms([story({ picture })]));
@@ -167,6 +167,9 @@ describe("Signal content from the CMS", () => {
     await expect(
       write(cms([story()]), "http://cms.example.test")
     ).rejects.toThrow("not an https address");
+    await expect(
+      write(cms([story()]), "https://name:word@cms.example.test")
+    ).rejects.toThrow("must not hold a sign-in");
     await expect(write(cms([story({ bodyMarkdown: " " })]))).rejects.toThrow(
       "bodyMarkdown"
     );

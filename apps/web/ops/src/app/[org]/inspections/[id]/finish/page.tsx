@@ -149,6 +149,7 @@ function Sign({
         <input
           autoComplete="off"
           className={FIELD}
+          data-no-draft=""
           maxLength={120}
           name="signature_name"
           required

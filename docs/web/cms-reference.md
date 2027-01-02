@@ -84,9 +84,15 @@ Import those files as drafts (sourced stories and briefs only, safe to repeat), 
 `apps/web/cms`, after the person named has signed in to the CMS once:
 
 ```bash
-SIGNAL_IMPORT_AS=<their email> node --env-file-if-exists=.env.local \
+SIGNAL_IMPORT_AS=<their email> CMS_MEDIA_DIR=<the CMS's media folder> node --env-file-if-exists=.env.local \
   node_modules/payload/bin.js run scripts/import-signal.ts
 ```
+
+The import writes picture files as well as database records, so `CMS_MEDIA_DIR` must
+be the media folder of the CMS that uses that database (`media` in `apps/web/cms` on a
+developer's machine; on a server the `cms-media` volume, which the CMS image alone
+cannot import into because it has no Signal files). The script refuses to start without
+the variable; it cannot tell whether the folder is the right one.
 
 Each story brings the photo the site shows for its address, with its caption, source
 and licence (`apps/web/signal/src/lib/story-images.ts`); a photo is added once. An item

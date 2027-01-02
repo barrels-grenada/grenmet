@@ -116,7 +116,13 @@ export function Give({
     <>
       {mine ? null : (
         <Fold title={`${verb} to a colleague`}>
-          <KeptForm action={action} className={CARD} once={randomUUID()}>
+          <KeptForm
+            action={action}
+            className={CARD}
+            comesBack
+            draftKey="colleague"
+            once={randomUUID()}
+          >
             {out ? <Custody item={item} /> : null}
             <Colleague others={others} without={item.holder_user_id} />
             <DueAndNote item={item} />
@@ -127,7 +133,13 @@ export function Give({
         </Fold>
       )}
       <Fold title={`${verb} to another company`}>
-        <KeptForm action={action} className={CARD} once={randomUUID()}>
+        <KeptForm
+          action={action}
+          className={CARD}
+          comesBack
+          draftKey="company"
+          once={randomUUID()}
+        >
           {out ? <Custody item={item} /> : null}
           <Contractor />
           <DueAndNote item={item} />
@@ -162,7 +174,12 @@ export function BackIn({ api, item }: KeyForm) {
 export function Lost({ api, item }: KeyForm) {
   return (
     <Fold title="Report it lost">
-      <KeptForm action={`${api}/lost`} className={CARD} once={randomUUID()}>
+      <KeptForm
+        action={`${api}/lost`}
+        className={CARD}
+        comesBack
+        once={randomUUID()}
+      >
         <Custody item={item} />
         <label className="block">
           What happened
@@ -185,7 +202,7 @@ export function Lost({ api, item }: KeyForm) {
 export function RetireKey({ api }: Readonly<{ api: string }>) {
   return (
     <Fold title="Retire the key">
-      <KeptForm action={`${api}/retire`} className={CARD}>
+      <KeptForm action={`${api}/retire`} className={CARD} comesBack>
         <p>A retired key cannot come back, and its number stays taken.</p>
         <label className="block">
           Why it is retired
@@ -264,7 +281,12 @@ export function OfferKey({
 }: KeyForm & Readonly<{ others: Colleagues }>) {
   return (
     <Fold title="Pass it to a colleague">
-      <KeptForm action={`${api}/offer`} className={CARD} once={randomUUID()}>
+      <KeptForm
+        action={`${api}/offer`}
+        className={CARD}
+        comesBack
+        once={randomUUID()}
+      >
         <Custody item={item} />
         <Colleague others={others} without={item.holder_user_id} />
         <p>

@@ -101,7 +101,7 @@ function AssignForm({
   return (
     <details>
       <summary className={PRESSED}>Give it to somebody</summary>
-      <KeptForm action={api} className="mt-3 space-y-4">
+      <KeptForm action={api} className="mt-3 space-y-4" comesBack>
         <input name="change" type="hidden" value="assign" />
         <Seen request={request} />
         <label className="block">
@@ -161,7 +161,7 @@ function AskForm({ api, request }: FormProps) {
   return (
     <details>
       <summary className={PRESSED}>Ask the sender a question</summary>
-      <KeptForm action={api} className="mt-3 space-y-4">
+      <KeptForm action={api} className="mt-3 space-y-4" comesBack>
         <input name="change" type="hidden" value="wait" />
         <Seen request={request} />
         <TextBox
@@ -201,7 +201,7 @@ function CloseForm({ api, request }: FormProps) {
       <summary className={PRESSED}>
         {request.needs_approval ? "Decide" : "Answer and close"}
       </summary>
-      <KeptForm action={api} className="mt-3 space-y-4">
+      <KeptForm action={api} className="mt-3 space-y-4" comesBack>
         <Seen request={request} />
         <TextBox
           hint={
@@ -238,7 +238,12 @@ function NoteForm({ api }: { api: string }) {
   return (
     <details>
       <summary className={PRESSED}>Write an internal note</summary>
-      <KeptForm action={api} className="mt-3 space-y-4" once={randomUUID()}>
+      <KeptForm
+        action={api}
+        className="mt-3 space-y-4"
+        comesBack
+        once={randomUUID()}
+      >
         <input name="change" type="hidden" value="note" />
         <input
           name="opened_at"
@@ -263,7 +268,7 @@ function ReopenForm({ api, request }: FormProps) {
   return (
     <details>
       <summary className={PRESSED}>Open it again</summary>
-      <KeptForm action={api} className="mt-3 space-y-4">
+      <KeptForm action={api} className="mt-3 space-y-4" comesBack>
         <input name="change" type="hidden" value="reopen" />
         <Seen request={request} />
         <TextBox

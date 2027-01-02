@@ -7,6 +7,7 @@ export function Text({
   label,
   most,
   name,
+  noDraft = false,
   options,
   optional = false,
   required = !optional,
@@ -18,6 +19,7 @@ export function Text({
   label: string;
   most?: number;
   name: string;
+  noDraft?: boolean;
   /** Known values to pick from; another one can still be typed. */
   options?: string[];
   optional?: boolean;
@@ -36,6 +38,7 @@ export function Text({
         <input
           autoComplete="off"
           className={FIELD}
+          data-no-draft={noDraft ? "" : undefined}
           defaultValue={value}
           list={list}
           maxLength={most}

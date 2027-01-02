@@ -661,3 +661,206 @@ describe("once the sign-in has ended", () => {
     expect(screen.queryByLabelText("Your password")).toBeNull();
   });
 });
+
+describe("checking the sign-in on return", () => {
+  const veil = () => screen.getByText("Checking your sign-in…");
+  function visibility(hidden: boolean) {
+    vi.spyOn(document, "hidden", "get").mockReturnValue(hidden);
+    fireEvent(document, new Event("visibilitychange"));
+  }
+  function persisted() {
+    fireEvent(window, new PageTransitionEvent("pageshow", { persisted: true }));
+  }
+  beforeEach(() => api.mockImplementation(() => open(60 * MINUTE)));
+  afterEach(() => vi.restoreAllMocks());
+
+  it("shows the manual popover while hidden and keeps focus and words on return", async () => {
+    const showPopover = vi.fn();
+    const hidePopover = vi.fn();
+    await show(true);
+    Object.assign(veil(), { hidePopover, showPopover });
+    const remarks = screen.getByLabelText("Remarks");
+    remarks.focus();
+    visibility(true);
+    await wait(4);
+    expect(veil()).toHaveAttribute("hidden");
+    await wait(1);
+    expect(veil()).not.toHaveAttribute("hidden");
+    expect(veil()).toHaveAttribute("popover", "manual");
+    expect(showPopover).toHaveBeenCalledOnce();
+    api.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(() => resolve(open(60 * MINUTE)), 500);
+        })
+    );
+    visibility(false);
+    expect(veil()).not.toHaveAttribute("hidden");
+    await wait(0.5);
+    expect(veil()).toHaveAttribute("hidden");
+    expect(hidePopover).toHaveBeenCalledOnce();
+    expect(remarks).toHaveFocus();
+    expect(remarks).toHaveValue("typed words");
+  });
+
+  it("shows at return if the hidden timer has not run", async () => {
+    await show(true);
+    visibility(true);
+    vi.setSystemTime(Date.now() + 5000);
+    visibility(false);
+    expect(veil()).toBeVisible();
+    expect(veil()).not.toHaveAttribute("popover");
+    await wait(0);
+    expect(veil()).not.toBeVisible();
+  });
+
+  it("keeps the veil for a new absence while a previous check finishes", async () => {
+    await show(true);
+    api.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(() => resolve(open(60 * MINUTE)), 7000);
+        })
+    );
+    persisted();
+    visibility(true);
+    await wait(5);
+    expect(veil()).toBeVisible();
+    await wait(2);
+    expect(veil()).toBeVisible();
+    visibility(false);
+    await wait(0);
+    expect(veil()).not.toBeVisible();
+  });
+
+  it("holds Tab and Escape and leaves browser shortcuts available", async () => {
+    await show(true);
+    api.mockImplementationOnce(() => new Promise(() => undefined));
+    const field = screen.getByLabelText("Remarks");
+    const behind = vi.fn();
+    field.addEventListener("keydown", behind);
+    field.focus();
+    persisted();
+    expect(veil()).toBeVisible();
+    for (const init of [
+      { key: "Tab" },
+      { key: "Tab", shiftKey: true },
+      { key: "Escape" },
+      { key: "r" },
+    ]) {
+      expect(fireEvent.keyDown(field, init)).toBe(false);
+    }
+    for (const init of [
+      { key: "r", ctrlKey: true },
+      { key: "r", metaKey: true },
+      { key: "ArrowLeft", altKey: true },
+      { key: "F5" },
+    ]) {
+      expect(fireEvent.keyDown(field, init)).toBe(true);
+    }
+    expect(field).toHaveFocus();
+    expect(behind).not.toHaveBeenCalled();
+  });
+
+  it("keeps the checking cover in place until the modal opens", async () => {
+    await show(true);
+    const covers: boolean[] = [];
+    vi.spyOn(HTMLDialogElement.prototype, "showModal").mockImplementation(
+      function (this: HTMLDialogElement) {
+        covers.push(!veil().hasAttribute("hidden"));
+        this.open = true;
+      }
+    );
+    api.mockImplementationOnce(() => locked());
+    persisted();
+    await wait(0);
+    expect(covers).toEqual([true]);
+    expect(screen.getByRole("dialog", { name: "Locked" })).toBeVisible();
+    expect(veil()).not.toBeVisible();
+  });
+
+  it.each(["absent", "throws"])(
+    "shows the lock screen when the modal method is %s",
+    async (method) => {
+      await show(true);
+      if (method === "throws") {
+        vi.spyOn(HTMLDialogElement.prototype, "showModal").mockImplementation(
+          () => {
+            throw new Error("Dialog unavailable");
+          }
+        );
+      } else {
+        Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
+          value: undefined,
+          writable: true,
+          configurable: true,
+        });
+      }
+      api.mockImplementationOnce(() => locked());
+      persisted();
+      await wait(0);
+      const dialog = screen.getByRole("dialog", { name: "Locked" });
+      expect(dialog).toBeVisible();
+      expect(dialog).toContainElement(document.activeElement as HTMLElement);
+      expect(veil()).not.toBeVisible();
+    }
+  );
+
+  it("keeps a short look at another tab clear", async () => {
+    await show(true);
+    visibility(true);
+    await wait(4);
+    visibility(false);
+    expect(veil()).not.toBeVisible();
+    await wait(2);
+    expect(veil()).not.toBeVisible();
+  });
+
+  it("checks a restored document immediately, with a three-second limit", async () => {
+    await show(true);
+    api.mockImplementationOnce(() => new Promise(() => undefined));
+    persisted();
+    expect(veil()).toBeVisible();
+    fireEvent.focus(window);
+    await wait(2.999);
+    expect(veil()).toBeVisible();
+    await wait(0.001);
+    expect(veil()).not.toBeVisible();
+  });
+
+  it.each([
+    ["none", () => noLock(), null],
+    ["unknown", () => Response.error(), null],
+    [
+      "other",
+      () => new Response(null, { status: 409 }),
+      "Somebody else is signed in",
+    ],
+    ["ended", () => new Response(null, { status: 401 }), "Sign in again"],
+    ["locked", () => locked(), "Locked"],
+  ] as const)(
+    "uses the existing page state for %s",
+    async (_, response, heading) => {
+      await show(true);
+      api.mockImplementationOnce(response);
+      persisted();
+      expect(veil()).toBeVisible();
+      await wait(0);
+      expect(veil()).not.toBeVisible();
+      if (heading)
+        expect(screen.getByRole("dialog", { name: heading })).toBeVisible();
+      else expect(screen.queryByRole("dialog")).toBeNull();
+    }
+  );
+
+  it("uses the regular visibility check when the app handles account changes", async () => {
+    await show(false);
+    visibility(true);
+    await wait(6);
+    visibility(false);
+    persisted();
+    expect(screen.queryByText("Checking your sign-in…")).toBeNull();
+    expect(api).toHaveBeenCalledTimes(2);
+    await wait(0);
+  });
+});

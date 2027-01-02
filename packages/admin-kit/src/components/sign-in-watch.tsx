@@ -2,7 +2,14 @@
 
 import { Button, buttonVariants } from "@barrelsgd/ui/components/ui/button";
 import { cn } from "@barrelsgd/ui/lib/utils";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import type { LockAnswer } from "../lib/session-lock";
 import {
   askSession,
@@ -16,6 +23,8 @@ const MINUTE = 60_000;
 const LOCK_WARNING_MS = 5 * MINUTE;
 const END_WARNING_MS = 10 * MINUTE;
 const CHECK_EVERY_MS = 15_000;
+const AWAY_MS = 5000;
+const VEIL_MS = 3000;
 /** How often an API without a lock is asked whether it has one by now. */
 const ASK_AGAIN_MS = MINUTE;
 /** How long a page stays open when the server has never said when it locks. */
@@ -33,6 +42,7 @@ const CLOCK = new Intl.DateTimeFormat("en-US", {
 
 /** On the cover, to tell its forms from those behind it. */
 const COVER_MARK = "data-sign-in-cover";
+const FUNCTION_KEY = /^F(?:[1-9]|1[0-2])$/u;
 const isOnCover = (target: EventTarget | null) =>
   target instanceof Element && target.closest(`[${COVER_MARK}]`) !== null;
 
@@ -192,6 +202,13 @@ function useWatch(account: string, coverOthers: boolean) {
     why: string;
   } | null>(null);
   const latest = useRef(watched);
+  const veil = useRef<HTMLDivElement>(null);
+  const hideVeil = useCallback(() => {
+    const element = veil.current;
+    if (!element || element.hidden) return;
+    element.hidePopover?.();
+    element.hidden = true;
+  }, []);
   /** The last press or key; opening the page is the first. */
   const lastInput = useRef(Number.POSITIVE_INFINITY);
   const lastReport = useRef(0);
@@ -256,26 +273,88 @@ function useWatch(account: string, coverOthers: boolean) {
       if (!latest.current.noLock) event.preventDefault();
       ask(false);
     };
-    // Somebody comes back to the page: it may be another person by now.
-    const back = () => {
-      if (document.hidden) return;
-      coverIfDue();
-      ask(false);
-      cameBack.current = asked.current;
+    let hiddenAt = document.hidden ? Date.now() : undefined;
+    let showTimer: ReturnType<typeof setTimeout> | undefined;
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+    const element = veil.current;
+    const showVeil = () => {
+      if (!element?.hidden) return;
+      element.hidden = false;
+      if (element.showPopover) {
+        element.setAttribute("popover", "manual");
+        element.showPopover();
+      }
     };
+    const hide = () => {
+      clearTimeout(deadline);
+      deadline = undefined;
+      hideVeil();
+    };
+    const back = (event: Event) => {
+      if (document.hidden) return;
+      const persisted = event instanceof PageTransitionEvent && event.persisted;
+      const away = hiddenAt !== undefined && Date.now() - hiddenAt >= AWAY_MS;
+      hiddenAt = undefined;
+      clearTimeout(showTimer);
+      coverIfDue();
+      if (deadline !== undefined && !persisted) return;
+      const checking =
+        coverOthers && (away || persisted) && !latest.current.cover;
+      if (checking) {
+        showVeil();
+        deadline ??= setTimeout(() => {
+          deadline = undefined;
+          if (!latest.current.cover) hideVeil();
+        }, VEIL_MS);
+      } else if (!latest.current.cover) {
+        hide();
+      }
+      const answer = ask(false);
+      cameBack.current = asked.current;
+      const question = cameBack.current;
+      if (checking)
+        void answer.finally(() => {
+          if (question !== cameBack.current || document.hidden) return;
+          if (latest.current.cover) {
+            clearTimeout(deadline);
+            deadline = undefined;
+          } else hide();
+        });
+    };
+    const showWhileAway = () => {
+      if (!document.hidden) return;
+      hide();
+      hiddenAt = Date.now();
+      clearTimeout(showTimer);
+      if (coverOthers && !latest.current.cover) {
+        showTimer = setTimeout(showVeil, AWAY_MS);
+      }
+    };
+    const visibility = (event: Event) => {
+      if (document.hidden) showWhileAway();
+      else back(event);
+    };
+    const restored = (event: PageTransitionEvent) => {
+      if (coverOthers && event.persisted) back(event);
+    };
+    if (document.hidden) showWhileAway();
     const first = setTimeout(check, 0);
     const timer = setInterval(check, CHECK_EVERY_MS);
-    document.addEventListener("visibilitychange", back);
+    document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("pageshow", restored);
     window.addEventListener("focus", back);
     window.addEventListener(CHECK_SIGN_IN_EVENT, refused);
     return () => {
       clearTimeout(first);
       clearInterval(timer);
-      document.removeEventListener("visibilitychange", back);
+      clearTimeout(showTimer);
+      hide();
+      document.removeEventListener("visibilitychange", visibility);
+      window.removeEventListener("pageshow", restored);
       window.removeEventListener("focus", back);
       window.removeEventListener(CHECK_SIGN_IN_EVENT, refused);
     };
-  }, [ask, take]);
+  }, [ask, coverOthers, hideVeil, take]);
 
   useEffect(() => {
     const act = (event: Event) => {
@@ -312,6 +391,19 @@ function useWatch(account: string, coverOthers: boolean) {
     // While the page is covered no press reaches what is behind: the page could be left
     // for another, and what was typed with it.
     const stop = (event: Event) => {
+      if (veil.current?.hidden === false) {
+        event.stopImmediatePropagation();
+        // Tab keeps its place, Escape stays here, and the browser handles its shortcuts.
+        const shortcut =
+          event instanceof KeyboardEvent &&
+          event.key !== "Escape" &&
+          (event.ctrlKey ||
+            event.metaKey ||
+            event.altKey ||
+            FUNCTION_KEY.test(event.key));
+        if (!shortcut) event.preventDefault();
+        return;
+      }
       if (!latest.current.cover || isOnCover(event.target)) return;
       event.stopImmediatePropagation();
       // The browser's own keys, such as those for reloading, still work.
@@ -385,7 +477,7 @@ function useWatch(account: string, coverOthers: boolean) {
     return () => window.removeEventListener("submit", hold, { capture: true });
   }, [ask, take]);
 
-  return { ask, take, unsent, watched };
+  return { ask, hideVeil, take, unsent, veil, watched };
 }
 
 /** What is about to happen, or nothing. The end of the sign-in comes first. */
@@ -412,16 +504,37 @@ const TITLES = {
   other: "Somebody else is signed in",
 } as const;
 
-/** Covers the whole page. A native modal: nothing behind it can be reached. */
+function showLock(dialog: HTMLDialogElement) {
+  if (dialog.open) return;
+  try {
+    if (dialog.showModal) {
+      dialog.showModal();
+      return;
+    }
+  } catch {
+    // The dialog can also cover the viewport as an open panel.
+  }
+  dialog.setAttribute("data-inline-cover", "");
+  dialog.setAttribute("open", "");
+  dialog
+    .querySelector<HTMLElement>(
+      'input:not([hidden]):not([type="hidden"]), button:enabled, a[href]'
+    )
+    ?.focus();
+}
+
+/** Covers the whole page. A native modal keeps focus on the sign-in controls. */
 function LockScreen({
   account,
   cover,
   name,
   onAnswer,
+  onShown,
   signOut,
 }: SignInWatchProps & {
   readonly cover: Cover;
   readonly onAnswer: (answer: LockAnswer) => void;
+  readonly onShown: () => void;
 }) {
   const title = useId();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -432,22 +545,25 @@ function LockScreen({
     shown?.addEventListener("keydown", keep);
     return () => shown?.removeEventListener("keydown", keep);
   }, []);
-  useEffect(() => {
-    dialog.current?.showModal();
+  useLayoutEffect(() => {
+    if (dialog.current) showLock(dialog.current);
+    onShown();
     // Browsers print a page without its backdrop: what is behind stays off the paper.
     document.body.classList.add("print:invisible");
     return () => document.body.classList.remove("print:invisible");
-  }, []);
+  }, [onShown]);
   const canUnlock =
     cover.kind === "locked" && (cover.passkey || cover.password);
   return (
     <dialog
       aria-labelledby={title}
       // The width is forced: the shell's centred layout sets one on its children.
-      className="bg-background text-foreground pointer-events-auto m-auto w-full max-w-sm! space-y-4 rounded-xl border p-6 backdrop:bg-(--background) print:visible"
+      className="bg-background text-foreground pointer-events-auto m-auto w-full max-w-sm! space-y-4 rounded-xl border p-6 backdrop:bg-(--background) data-inline-cover:fixed data-inline-cover:inset-0 data-inline-cover:z-60 data-inline-cover:h-full data-inline-cover:max-w-none! print:visible"
       onCancel={(event) => event.preventDefault()}
       // A browser can close it on a second Escape all the same.
-      onClose={() => dialog.current?.showModal()}
+      onClose={() => {
+        if (dialog.current) showLock(dialog.current);
+      }}
       ref={dialog}
       {...{ [COVER_MARK]: "" }}
     >
@@ -515,12 +631,32 @@ function LockScreen({
  * whatever this shows.
  */
 export function SignInWatch(props: SignInWatchProps) {
-  const { ask, take, unsent, watched } = useWatch(
+  const { ask, hideVeil, take, unsent, veil, watched } = useWatch(
     props.account,
     props.coverOthers === true
   );
+  const checking = props.coverOthers ? (
+    <div
+      className="bg-background text-foreground fixed inset-0 z-60 m-0 size-full max-h-none max-w-none place-items-center border-0 text-sm print:hidden! [&:not([hidden])]:grid"
+      hidden
+      ref={veil}
+      role="status"
+    >
+      Checking your sign-in…
+    </div>
+  ) : null;
   if (watched.cover) {
-    return <LockScreen {...props} cover={watched.cover} onAnswer={take} />;
+    return (
+      <>
+        {checking}
+        <LockScreen
+          {...props}
+          cover={watched.cover}
+          onAnswer={take}
+          onShown={hideVeil}
+        />
+      </>
+    );
   }
   const warning = warningOf(watched);
   const notSent = unsent ? (
@@ -533,9 +669,16 @@ export function SignInWatch(props: SignInWatchProps) {
       {unsent.why}
     </p>
   ) : null;
-  if (!warning) return notSent;
+  if (!warning)
+    return (
+      <>
+        {checking}
+        {notSent}
+      </>
+    );
   return (
     <>
+      {checking}
       {notSent}
       <div
         className="border-warning bg-warning/10 text-foreground flex flex-wrap items-center gap-x-4 gap-y-2 border-b px-4 py-2 text-sm lg:px-6"

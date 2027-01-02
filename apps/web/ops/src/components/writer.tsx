@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { createContext, useContext, useEffect } from "react";
-import { keepFor } from "@/lib/kept-words";
+import { dropAllWords, keepFor } from "@/lib/kept-words";
 
 const Writer = createContext<string | undefined>(undefined);
 
@@ -11,7 +11,18 @@ const Writer = createContext<string | undefined>(undefined);
  * the words of the person before are gone by the time somebody goes back.
  */
 export function KeptWordsFor({ account }: Readonly<{ account: string }>) {
-  useEffect(() => keepFor(account), [account]);
+  useEffect(() => {
+    keepFor(account);
+    const signOut = (event: SubmitEvent) => {
+      if (
+        event.target instanceof HTMLFormElement &&
+        event.target.getAttribute("action") === "/auth/logout"
+      )
+        dropAllWords();
+    };
+    document.addEventListener("submit", signOut, true);
+    return () => document.removeEventListener("submit", signOut, true);
+  }, [account]);
   return null;
 }
 

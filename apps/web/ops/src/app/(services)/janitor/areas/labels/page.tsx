@@ -120,6 +120,7 @@ export default async function JanitorLabelsPage({
 
       <form
         aria-label="Choose labels"
+        autoComplete="off"
         className="flex flex-wrap items-end gap-3"
         method="get"
       >

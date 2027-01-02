@@ -31,7 +31,11 @@ export default async function NewKeyPage({
           </a>
           <h1 className="text-2xl font-semibold">Add a key</h1>
           {can.has("fleet.keys.write") ? (
-            <KeptForm action={`/api/org${base}`} className="max-w-xl space-y-4">
+            <KeptForm
+              action={`/api/org${base}`}
+              className="max-w-xl space-y-4"
+              comesBack
+            >
               <label className="block">
                 Number
                 <input

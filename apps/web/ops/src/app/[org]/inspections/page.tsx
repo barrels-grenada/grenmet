@@ -247,6 +247,7 @@ function StartUnplanned({
       <KeptForm
         action={api}
         className="bg-card mt-3 space-y-4 rounded-md border p-4"
+        comesBack
         once={randomUUID()}
       >
         <label className="block">

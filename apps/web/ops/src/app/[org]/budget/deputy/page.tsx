@@ -95,6 +95,7 @@ export default async function DeputyPage({
             <KeptForm
               action={`/api/org${base}/register/deputy`}
               className={`${CARD} max-w-xl`}
+              comesBack
             >
               <input
                 name="replaces"

@@ -115,7 +115,12 @@ function Part({
           <summary className="inline-flex min-h-12 cursor-pointer items-center underline underline-offset-2">
             Rename this part
           </summary>
-          <KeptForm action={`${api}/part`} className={FORM} once={randomUUID()}>
+          <KeptForm
+            action={`${api}/part`}
+            className={FORM}
+            comesBack
+            once={randomUUID()}
+          >
             <input name="key" type="hidden" value={key} />
             <input name="seen" type="hidden" value={print(title)} />
             <label className="block">
@@ -183,7 +188,12 @@ function Describe({
       <summary className={`${LINK} cursor-pointer`}>
         Change the name or description
       </summary>
-      <KeptForm action={`${api}/describe`} className={FORM} once={randomUUID()}>
+      <KeptForm
+        action={`${api}/describe`}
+        className={FORM}
+        comesBack
+        once={randomUUID()}
+      >
         <input name="seen" type="hidden" value={describedAs(checklist)} />
         <p className="text-muted-foreground">
           The new name shows at once everywhere: on the rounds that are planned,
@@ -270,6 +280,7 @@ function Publish({
           <label className="flex min-h-12 items-center gap-3">
             <input
               className="size-5"
+              data-no-draft=""
               name="approved"
               required
               type="checkbox"

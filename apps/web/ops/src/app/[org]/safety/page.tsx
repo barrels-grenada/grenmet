@@ -75,6 +75,7 @@ function Filters({
     <form
       action={base}
       aria-label="Filter the issues"
+      autoComplete="off"
       className="grid grid-cols-1 items-end gap-3 max-lg:**:data-[slot=native-select]:text-base sm:flex sm:flex-wrap"
       method="get"
     >

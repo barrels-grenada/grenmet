@@ -77,7 +77,11 @@ function Filter({
   }));
   const listed = !now || choices.some(({ value }) => value === now);
   return (
-    <form action={base} className="flex flex-wrap items-end gap-3">
+    <form
+      action={base}
+      autoComplete="off"
+      className="flex flex-wrap items-end gap-3"
+    >
       <label className="block max-w-full min-w-60">
         Place
         <select className={FIELD} defaultValue={now} key={now} name="place">
@@ -222,6 +226,7 @@ function Check({
       <KeptForm
         action={`/api/org${org}/inspections/findings/${encodeURIComponent(finding.id)}/${step}`}
         className="bg-card mt-3 space-y-4 rounded-md border p-4"
+        comesBack
         // Not kept by FastAPI; a second send is known by its note.
         once={randomUUID()}
       >

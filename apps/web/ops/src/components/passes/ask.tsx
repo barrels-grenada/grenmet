@@ -77,6 +77,7 @@ export function Ask({
     <form
       action={action}
       aria-busy={busy}
+      autoComplete="off"
       className="max-w-xl space-y-3"
       method="post"
       onSubmit={send}

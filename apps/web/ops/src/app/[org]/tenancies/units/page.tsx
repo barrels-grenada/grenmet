@@ -106,7 +106,7 @@ function Unit({
       </p>
       {can.has("tenancies.units.update") ? (
         <Fold title="Change it">
-          <KeptForm action={`${api}/unit-edit`} className={CARD}>
+          <KeptForm action={`${api}/unit-edit`} className={CARD} comesBack>
             <input name="record" type="hidden" value={unit.id} />
             <UnitFields unit={unit} units={units} />
             <button className={BUTTON} type="submit">
@@ -170,6 +170,7 @@ export default async function UnitsPage({
               <KeptForm
                 action={`${api}/unit-new`}
                 className={`${CARD} max-w-xl`}
+                comesBack
               >
                 <UnitFields units={page.data} />
                 <button className={BUTTON} type="submit">

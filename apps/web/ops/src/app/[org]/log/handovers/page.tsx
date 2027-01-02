@@ -3,8 +3,9 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { HandoverWarnings } from "@/components/handover-warnings";
+import { KeptForm } from "@/components/kept-form";
 import { Shell } from "@/components/shell";
-import { WriterField, WriterProvider } from "@/components/writer";
+import { WriterProvider } from "@/components/writer";
 import type { Draft } from "@/lib/draft";
 import { draftFor, draftLogAfterSignIn } from "@/lib/draft";
 import type { HandoverListLoad } from "@/lib/handover";
@@ -92,12 +93,11 @@ function HandoverForm({
     ? new Date(nextFrom)
     : new Date(now.getTime() - FIRST_SHIFT_MS);
   return (
-    <form
+    <KeptForm
       action={action}
       className="bg-card max-w-xl space-y-3 rounded-md border p-4"
-      method="post"
+      comesBack
     >
-      <WriterField />
       <h2 className="font-semibold">Hand over {logName}</h2>
       <p className="text-muted-foreground text-sm">
         Every open item is included, and the items closed during your shift.
@@ -143,7 +143,7 @@ function HandoverForm({
       <button className={BUTTON} type="submit">
         Make handover
       </button>
-    </form>
+    </KeptForm>
   );
 }
 
@@ -157,6 +157,7 @@ function LogPicker({
   return (
     <form
       action={action}
+      autoComplete="off"
       className="flex flex-wrap items-end gap-3"
       method="get"
     >

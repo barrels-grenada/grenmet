@@ -46,7 +46,7 @@ function CheckPoint({
         </KeptForm>
       ) : null}
       <Fold title="Problem">
-        <KeptForm action={action} className={CARD}>
+        <KeptForm action={action} className={CARD} comesBack>
           <input name="point" type="hidden" value={point.id} />
           <input name="result" type="hidden" value="problem" />
           <label className="block">
@@ -89,7 +89,7 @@ function Finish({
   }
   return (
     <Fold title={who ? `End the round of ${who}` : "Stop before the end"}>
-      <KeptForm action={action} className={CARD}>
+      <KeptForm action={action} className={CARD} comesBack>
         <label className="block">
           {who ? "Why it ends" : "Why you stop"}, with {count(left, "point")}{" "}
           not checked

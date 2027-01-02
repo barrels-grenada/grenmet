@@ -6,7 +6,7 @@
 
 `apps/web/ops/src/app/(services)/{bus,janitor,stores}` are the pages of GMS Admin (`/bus`, `/janitor`, `/salesbus`), copied, with `apps/web/ops/src/components/{bus,janitorial,salesbus}`, `apps/web/ops/src/lib/{transport,janitorial,salesbus}` and `apps/web/ops/src/hooks/salesbus`. Design: [docs/design/ops.md](../design/ops.md), "Airport services".
 
-- **Change both or neither:** `apps/web/ops/src/services-copy.test.ts` fails when a page differs from its original, until the originals are removed.
+- **Change both or neither:** `apps/web/ops/src/services-copy.test.ts` fails when a page differs from its original, until the originals are removed. One difference is allowed: the inline forms here set `autoComplete="off"` (`INLINE_FORM_COUNTS` in that test).
 - **Moving over (#5225):** while the release switch `ops-airport-services` is on, `apps/web/gaa-admin/src/lib/services-moved.ts` sends `/bus`, `/janitor` and `/salesbus` (to `/stores`) here and takes Janitor out of the GMS Admin menu. On at staging; on live the owner switches it on in Admin, Flags, and off again in the same place. A page that is open stays until its next load.
 - **Gate:** `apps/web/ops/src/components/services/service-frame.tsx` asks `GET /auth/staff/me`, as GMS Admin does. No organisation is needed. Rights are decided by the API on every call; `apps/web/ops/src/lib/service-rights.ts` only decides which links are shown.
 - **Server reads** (`apps/web/ops/src/db/*/queries.ts`) are generated operations with the bearer token of `serviceClient()` (`apps/web/ops/src/lib/server-session.ts`). Never send the API a cookie: it knows only GMS Admin's.

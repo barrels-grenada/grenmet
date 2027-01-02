@@ -10,6 +10,7 @@ import {
 } from "../lib/media-access";
 import { limitCmsReaderSort } from "../lib/reader-sort";
 import { fileTenantFromPage } from "../lib/tenants";
+import { isWebAddress } from "../lib/web-address";
 
 /**
  * Media files are public and rarely change, so browsers and any cache in front
@@ -24,13 +25,9 @@ export function mediaResponseHeaders({ headers }: { headers: Headers }) {
   return headers;
 }
 
-const WEB_ADDRESS = /^https?:\/\/\S+$/u;
-
 /** An empty link, or a full web address. */
 const webAddress = (value: unknown) =>
-  !value || (typeof value === "string" && WEB_ADDRESS.test(value))
-    ? true
-    : "Paste a full web address.";
+  !value || isWebAddress(value) ? true : "Paste a full web address.";
 
 export const Media: CollectionConfig = {
   slug: "media",
@@ -102,6 +99,14 @@ export const Media: CollectionConfig = {
       label: "Licence",
       type: "text",
       maxLength: 60,
+      validate: (
+        value: unknown,
+        { siblingData }: { siblingData: Partial<{ licenceUrl: string }> }
+      ) => {
+        if (siblingData.licenceUrl && !value)
+          return "Name the licence the link is for.";
+        return String(value ?? "").length <= 60 || "60 characters at most.";
+      },
       admin: {
         description: 'For example "CC BY 4.0". Needs the licence link.',
       },

@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { fileURLToPath } from "node:url";
+import { writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { deletedAccountsRequestSchema } from "@barrelsgd/api-client";
 import { postgresAdapter } from "@payloadcms/db-postgres";
 import { sql } from "@payloadcms/db-postgres/drizzle";
@@ -2137,13 +2139,20 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
         name,
         source,
       }));
+      // A one-pixel PNG of the test's own, not a file of the Signal app.
+      const picturePath = join(tmpdir(), "signal-import-photo.png");
+      await writeFile(
+        picturePath,
+        Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpXHwAAAABJRU5ErkJggg==",
+          "base64"
+        )
+      );
       const photo = {
         alt: "A market stall",
         caption: "File photo. Not the event.",
         credit: "A. Photographer",
-        filePath: fileURLToPath(
-          new URL("../../signal/public/images/books.webp", import.meta.url)
-        ),
+        filePath: picturePath,
         source: "https://example.test/original",
         license: { label: "CC BY 4.0", url: "https://example.test/licence" },
       };

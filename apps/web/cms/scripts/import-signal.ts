@@ -10,10 +10,9 @@
  */
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { getPayload } from "payload";
-import { STORY_IMAGES } from "../../signal/src/lib/story-images";
-import type { StoryFile } from "../src/lib/signal-import";
+import type { StoryFile, StoryPhoto } from "../src/lib/signal-import";
 import { importSignal } from "../src/lib/signal-import";
 import config from "../src/payload.config";
 
@@ -22,6 +21,13 @@ const content = path.resolve(
   "../../signal/content"
 );
 
+// Read by path: the CMS image builds without the Signal app, and this script is
+// type-checked with it.
+const { STORY_IMAGES } = (await import(
+  pathToFileURL(path.join(content, "../src/lib/story-images.ts")).href
+)) as {
+  STORY_IMAGES: Record<string, Omit<StoryPhoto, "filePath"> & { src: string }>;
+};
 const photos = Object.fromEntries(
   Object.entries(STORY_IMAGES).map(([address, { src, ...photo }]) => [
     address,

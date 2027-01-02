@@ -516,6 +516,9 @@ services:
       NON_PRODUCTION_RECIPIENTS: ${NON_PRODUCTION_RECIPIENTS:-}
       API_BASE_URL: https://api.${BASE_DOMAIN}
       SENTRY_RELEASE: ${SENTRY_RELEASE:-}
+      # Erasing deleted accounts from PostHog (ADR-0075). Off while either is empty.
+      POSTHOG_PERSONAL_API_KEY: ${POSTHOG_PERSONAL_API_KEY:-}
+      POSTHOG_PROJECT_ID: ${POSTHOG_PROJECT_ID:-}
       # Seat sync job (#2898): the same Stripe settings as the api, no values here.
       BILLING_STRIPE_SECRET_KEY: ${BILLING_STRIPE_SECRET_KEY:-}
       BILLING_STRIPE_PRICES: ${BILLING_STRIPE_PRICES:-}

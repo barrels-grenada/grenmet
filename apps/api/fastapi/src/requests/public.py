@@ -37,7 +37,7 @@ from .schemas import RequestFormsPublic, SenderRequestCreate
 logger = logging.getLogger(__name__)
 
 PRODUCT = "requests"
-#: Confirmations one address gets in a day: a stranger can type any address.
+#: Confirmations one address gets per queue in a day.
 MAX_CONFIRMATIONS_A_DAY = 5
 #: What the staff history says when a request got no confirmation.
 OVER_DAILY_LIMIT = (
@@ -46,7 +46,7 @@ OVER_DAILY_LIMIT = (
 )
 SUPPRESSED = "No confirmation was mailed: this address cannot get our mail."
 FLOOD_FULL = "No confirmation was mailed: too many requests came in at once."
-#: Requests one organisation gets in an hour before its mails slow down.
+#: Requests per organisation and queue in an hour before its mails slow down.
 BUSY_AN_HOUR = 30
 #: The longest a mail waits in a flood. A request past it is stored without mails, so a
 #: flood that lasts for days leaves no queue of days behind it.
@@ -143,8 +143,13 @@ async def require_sendable(
         await require_target(session, site, body)
 
 
+def _queue_key(request: SenderRequest) -> str:
+    prefix = "restricted:" if request.kind == RequestKind.FOOTAGE.value else ""
+    return f"{prefix}{request.organisation_id}"
+
+
 def _same_queue(request: SenderRequest) -> ColumnElement[bool]:
-    """Footage has its own hourly threshold and mail schedule."""
+    """Footage has its own daily and hourly limits and mail schedule."""
     footage = SenderRequest.kind == RequestKind.FOOTAGE.value
     return footage if request.kind == RequestKind.FOOTAGE.value else ~footage
 
@@ -155,11 +160,10 @@ async def _saved_since(
     where = [
         SenderRequest.organisation_id == request.organisation_id,
         SenderRequest.created_at > utc_now() - age,
+        _same_queue(request),
     ]
     if same_sender:
         where.append(SenderRequest.sender_hash == request.sender_hash)
-    else:
-        where.append(_same_queue(request))
     count = await session.scalar(
         select(func.count()).select_from(SenderRequest).where(*where)
     )
@@ -173,7 +177,7 @@ async def _why_unconfirmed(session: AsyncSession, request: SenderRequest) -> str
     taken under a lock. ``sender_hash`` counts spellings of one mailbox together."""
     assert request.email is not None
     await _lock(
-        session, f"requests-confirm:{request.organisation_id}:{request.sender_hash}"
+        session, f"requests-confirm:{_queue_key(request)}:{request.sender_hash}"
     )
     if await notification_service.is_suppressed(session=session, email=request.email):
         return SUPPRESSED
@@ -189,26 +193,23 @@ async def _ring(
         service.reader_keys(request.kind) if footage else frozenset({service.READ_KEY})
     )
     people = await service.readers(session, request.organisation_id, keys)
-    if not people:
-        logger.warning(
-            "No eligible reader for an incoming request",
-            extra={"organisation_id": request.organisation_id},
-        )
-        return
-    queue = "restricted:" if footage else ""
-    await notification_service.notify(
+    notified = await notification_service.notify(
         session,
         event_key=notifications.MANY_RECEIVED if flood_hour else notifications.RECEIVED,
         organisation_id=request.organisation_id,
         recipients=[person.id for person in people],
         context={"count": BUSY_AN_HOUR} if flood_hour else {},
         dedupe_key=(
-            f"requests-many:{queue}{request.organisation_id}:{flood_hour}"
-            if flood_hour
-            else None
+            f"requests-many:{_queue_key(request)}:{flood_hour}" if flood_hour else None
         ),
         recipients_only=True,
     )
+    # A repeat of the hourly notice can legitimately reach zero new readers.
+    if not people or (not flood_hour and not notified):
+        logger.warning(
+            "No reader notified for an incoming request",
+            extra={"organisation_id": request.organisation_id},
+        )
 
 
 async def _pace(
@@ -222,7 +223,7 @@ async def _pace(
     page and staff have the inbox and the notice. One lock covers the count, the
     minute taken and the notice: without it two requests at once would take the same
     minute, and the second notice would fail on its unique key and undo its request."""
-    await _lock(session, f"requests-pace:{request.organisation_id}")
+    await _lock(session, f"requests-pace:{_queue_key(request)}")
     now = utc_now()
     over = (
         await _saved_since(session, request, timedelta(hours=1), same_sender=False)

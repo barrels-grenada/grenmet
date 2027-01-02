@@ -221,6 +221,36 @@ describe("one request", () => {
     expect(screen.getByText("Refuse and mail it")).toBeInTheDocument();
     expect(document.querySelector("textarea")).toBeNull();
   });
+  it("shows the assignee at each step alongside the person who assigned it", async () => {
+    await one(
+      detail({
+        history: [
+          line(),
+          line({
+            action: "assigned",
+            actor_user_id: OFFICER,
+            actor_name: "Jo Example",
+            assignee_user_id: "33333333-3333-4333-8333-333333333333",
+            assignee_name: "Bo Example",
+          }),
+          line({
+            action: "assigned",
+            assignee_user_id: OFFICER,
+            assignee_name: null,
+          }),
+          line({ action: "assigned" }),
+        ],
+      })
+    );
+    expect(
+      screen.getByText("Assigned to Bo Example").closest("li")
+    ).toHaveTextContent("by Jo Example");
+    expect(
+      screen.getByText("Assigned to a colleague without a name")
+    ).toBeVisible();
+    expect(screen.getByText("Assignment changed")).toBeVisible();
+  });
+
   it("wraps a long team name in the request header", async () => {
     await one(detail({ team: LONG_TEAM }));
     expect(

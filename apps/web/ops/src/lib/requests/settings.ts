@@ -52,7 +52,8 @@ export async function saveSettings(
     );
     return { kind: "ok", message: "The settings are saved." };
   });
-  return result.kind === "conflict"
+  return result.kind === "conflict" &&
+    result.message === "The settings changed after they were read"
     ? { kind: "conflict", message: SETTINGS_CONFLICT }
     : result;
 }

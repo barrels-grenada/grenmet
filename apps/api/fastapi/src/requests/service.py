@@ -138,6 +138,16 @@ async def update_settings(
         _values(body),
     ):
         raise RequestConflictError("The settings changed after they were read")
+    footage = RequestKind.FOOTAGE.value
+    if (
+        footage in body.open_kinds
+        and footage not in row.open_kinds
+        and not await readers(session, organisation_id, reader_keys(footage))
+    ):
+        raise RequestConflictError(
+            "To open Camera footage, give an active staff member access to both "
+            "the requests inbox and camera footage requests."
+        )
     row.open_kinds = sorted({kind.value for kind in body.open_kinds})
     row.airports = list(body.airports)
     row.teams = list(body.teams)
@@ -273,7 +283,9 @@ async def detail(
     request = await find(session, context, request_id)
     events = await events_of(session, request.id)
     mails = await mail.states(session, request, events)
-    people = {request.assignee_user_id, *(event.actor_user_id for event in events)}
+    people = {request.assignee_user_id}
+    for event in events:
+        people.update((event.actor_user_id, event.assignee_user_id))
     names = await shown_names.names_of(session, {who for who in people if who})
     held = await grants.effective_keys(session, membership=context.membership)
     matched, collected = await _item_ids(session, request)
@@ -290,6 +302,8 @@ async def detail(
                     action=RequestAction(event.action),
                     actor_user_id=event.actor_user_id,
                     actor_name=_name(names, event.actor_user_id),
+                    assignee_user_id=event.assignee_user_id,
+                    assignee_name=_name(names, event.assignee_user_id),
                     text=event.text,
                     sent_to_sender=event.sent_to_sender,
                     mail=mails.get(event.id),
@@ -585,7 +599,8 @@ async def assign(
     is_new = body.assignee_user_id != request.assignee_user_id
     request.assignee_user_id = body.assignee_user_id
     request.team = body.team
-    _record(session, request, context, RequestAction.ASSIGNED)
+    event = _record(session, request, context, RequestAction.ASSIGNED)
+    event.assignee_user_id = body.assignee_user_id
     if is_new and body.assignee_user_id is not None:
         await notification_service.notify(
             session,

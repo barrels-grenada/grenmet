@@ -302,6 +302,14 @@ async def test_assignment_to_a_person_who_can_open_it_or_a_known_team(
     assert kept.status_code == 200, kept.text
     cleared = await put(url, {})
     assert cleared.json()["assignee_user_id"] is None
+    events = cleared.json()["history"]
+    assert [event["assignee_user_id"] for event in events] == [
+        None,
+        str(officer.id),
+        str(desk.owner.id),
+        None,
+    ]
+    assert all(event["text"] is None for event in events)
 
 
 async def test_a_disabled_account_is_not_offered_or_given_a_request(
@@ -322,6 +330,36 @@ async def test_a_disabled_account_is_not_offered_or_given_a_request(
         json={"assignee_user_id": str(officer.id)},
     )
     assert given.status_code == 422
+
+
+@pytest.mark.parametrize("access", ["none", "footage_only", "inactive", "both"])
+async def test_opening_footage_needs_an_active_reader(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, access: str
+) -> None:
+    desk = await open_desk(db_async, async_client, open_kinds=())
+    if access != "none":
+        reader = await make_user(db_async)
+        reader.is_active = access != "inactive"
+        roles = ["requests-footage"]
+        if access != "footage_only":
+            roles.append("requests-officer")
+        await desk.join(reader, *roles)
+    body = {
+        "open_kinds": ["footage"],
+        "airports": [],
+        "teams": [],
+        "retention_days": 90,
+    }
+    saved = await async_client.put(
+        f"{API}/org/settings", headers=desk.owner_headers, json=body
+    )
+    if access == "both":
+        assert saved.status_code == 200, saved.text
+    else:
+        assert saved.status_code == 409, saved.text
+        assert "active staff member" in saved.json()["detail"]
+    offered = await async_client.get(f"{API}/public/{desk.site_key}/forms")
+    assert offered.json()["kinds"] == (["footage"] if access == "both" else [])
 
 
 async def test_settings_open_the_forms(
@@ -926,6 +964,8 @@ async def test_footage_needs_a_named_grant_and_an_approver(
         )
     ).status_code == 422
     colleague = await make_user(db_async)
+    colleague.first_name = "Jo"
+    colleague.last_name = "Example"
     await desk.join(colleague, "requests-footage", "requests-approver")
     assert (
         await async_client.put(
@@ -942,6 +982,12 @@ async def test_footage_needs_a_named_grant_and_an_approver(
         f"{base}/{step}", decider, {"answer": "Example private link"}
     )
     assert reply.status_code == 200, reply.text
+    assignment = next(
+        line for line in reply.json()["history"] if line["action"] == "assigned"
+    )
+    assert assignment["assignee_user_id"] == str(colleague.id)
+    assert assignment["assignee_name"] == "Jo Example"
+    assert assignment["text"] is None
     assert "Example private link" not in reply.text
     status = await async_client.post(
         f"{API}/public/{desk.site_key}/status",

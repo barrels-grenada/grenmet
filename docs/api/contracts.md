@@ -348,7 +348,9 @@ member writes under `/{organisation_id}/admin/members` stay superuser-only; orga
   (`FoundItemUnmatch`) take an optional body with what the page showed; without one nothing is
   compared. The opt-in kinds `noise` and `footage` use the same routes. The inbox
   includes `visible_kinds` and excludes footage from rows and counts without
-  `requests.footage.read`. See the [requests reference](./requests-reference.md).
+  `requests.footage.read`. Opening footage in settings requires an active reader
+  with both keys (409 otherwise). History includes nullable `assignee_user_id` and
+  `assignee_name` for each assignment. See the [requests reference](./requests-reference.md).
   The export and erase routes need an account session with two-step sign-in. Both
   return `footage_included` from the operator's grant alone. When false, a granted
   operator must also perform the action for footage.

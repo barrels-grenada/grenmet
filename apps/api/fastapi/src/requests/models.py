@@ -235,6 +235,8 @@ class RequestEvent(Base):
     action: Mapped[str] = mapped_column(String(20))
     #: Null for the sender and for automatic removal.
     actor_user_id: Mapped[uuid.UUID | None]
+    #: Person selected at this assignment, retained alongside the actor.
+    assignee_user_id: Mapped[uuid.UUID | None]
     text: Mapped[str | None] = mapped_column(Text)
     #: True when ``text`` was mailed to the sender.
     sent_to_sender: Mapped[bool] = mapped_column(default=False)

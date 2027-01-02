@@ -151633,7 +151633,7 @@
           "requests"
         ],
         "summary": "Save the request settings",
-        "description": "Replaces every setting. A form is public once its kind is open. With `seen`, only while the settings are still those.",
+        "description": "Replaces every setting. A form is public once its kind is open. With `seen`, only while the settings are still those. Opening footage requires an active member who can read both the inbox and footage requests (409 otherwise).",
         "operationId": "requestsSaveRequestSettings",
         "security": [
           {
@@ -233133,6 +233133,29 @@
               }
             ],
             "title": "Actor Name"
+          },
+          "assignee_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee User Id"
+          },
+          "assignee_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Name"
           },
           "text": {
             "anyOf": [

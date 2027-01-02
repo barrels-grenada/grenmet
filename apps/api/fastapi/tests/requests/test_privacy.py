@@ -265,12 +265,33 @@ async def test_account_deletion_takes_requests_of_a_verified_address_only(
     desk = await open_desk(db_async, async_client)
     person = await make_user(db_async, verified=verified)
     request_id = await desk.request_id("feedback", email=person.email)
+    assigned = await async_client.put(
+        f"{API}/org/requests/{request_id}/assignment",
+        headers=desk.owner_headers,
+        json={"assignee_user_id": str(desk.owner.id)},
+    )
+    assert assigned.status_code == 200
     await auth_service.delete_user(session=db_async, user=person)
     await db_async.commit()
+    await _assert_assignment(db_async, request_id, desk.owner.id)
     if verified:
         await _assert_removed(db_async, request_id)
     else:
         assert (await _stored(db_async, request_id)).email is not None
+
+
+async def _assert_assignment(
+    db: AsyncSession, request_id: str, staff_id: uuid.UUID
+) -> None:
+    event = await db.scalar(
+        select(RequestEvent).where(
+            RequestEvent.request_id == request_id, RequestEvent.action == "assigned"
+        )
+    )
+    assert event is not None
+    assert event.actor_user_id == staff_id
+    assert event.assignee_user_id == staff_id
+    assert event.text is None
 
 
 async def test_the_lookup_stops_when_the_details_are_gone(
@@ -554,6 +575,7 @@ async def test_ordinary_request_audit_includes_steps_and_removal(
         later = request.closed_at + timedelta(days=181)
         assert await privacy.remove_expired_batch(db_async, later) == 1
         await db_async.commit()
+    await _assert_assignment(db_async, request_id, desk.owner.id)
     rows = (
         await db_async.scalars(
             select(AuditEntry)
@@ -664,16 +686,18 @@ async def test_footage_expires_even_while_open_and_recently_updated(
     assert row is not None
     assert row.promised_days == 90
     request_id = row.id
-    headers = await desk.member(
-        "requests-footage", "requests-officer", "requests-approver"
+    officer = await make_user(db_async)
+    await desk.join(
+        officer, "requests-footage", "requests-officer", "requests-approver"
     )
+    headers = headers_for(officer, desk.org_id)
     path = f"/requests/{request_id}"
     assert (await desk.post(f"{path}/start", headers, {})).status_code == 200
     assert (
         await async_client.put(
             f"{API}/org{path}/assignment",
             headers=headers,
-            json={"team": "Terminal desk"},
+            json={"team": "Terminal desk", "assignee_user_id": str(officer.id)},
         )
     ).status_code == 200
     row.created_at = utc_now() - timedelta(days=89)
@@ -684,6 +708,7 @@ async def test_footage_expires_even_while_open_and_recently_updated(
     await db_async.commit()
     assert await privacy.remove_expired_batch(db_async, utc_now()) == 0
     await db_async.commit()
+    await _assert_assignment(db_async, row.id, officer.id)
     await _assert_removed(db_async, row.id)
     assert not await db_async.scalar(
         select(OutboundEmail).where(OutboundEmail.to_email == address)

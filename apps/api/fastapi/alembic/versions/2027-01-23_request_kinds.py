@@ -24,6 +24,11 @@ OLD = "'lost_property', 'assistance', 'feedback', 'filming', 'late_opening', 'co
 
 def upgrade() -> None:
     op.execute("SET LOCAL lock_timeout = '5s'")
+    op.add_column(
+        "request_event",
+        sa.Column("assignee_user_id", sa.Uuid(), nullable=True),
+        schema="requests",
+    )
     op.drop_constraint(
         op.f("request_kind_check"), "request", schema="requests", type_="check"
     )
@@ -64,3 +69,4 @@ def downgrade() -> None:
         f"kind IN ({OLD})",
         schema="requests",
     )
+    op.drop_column("request_event", "assignee_user_id", schema="requests")

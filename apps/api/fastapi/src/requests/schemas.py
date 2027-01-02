@@ -166,6 +166,8 @@ class RequestHistoryEntry(BaseModel):
     actor_user_id: uuid.UUID | None
     #: Null when no member of staff did it, or the account has no name of its own.
     actor_name: str | None
+    assignee_user_id: uuid.UUID | None = None
+    assignee_name: str | None = None
     text: str | None
     #: The text went into a mail. ``mail`` says whether that mail left.
     sent_to_sender: bool

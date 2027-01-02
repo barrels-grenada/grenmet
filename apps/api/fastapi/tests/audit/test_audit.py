@@ -1,5 +1,6 @@
 """Change history: flush capture, actor attribution, scoped reads, sensitive masking."""
 
+from dataclasses import replace
 from datetime import UTC, date, datetime
 
 import httpx
@@ -55,13 +56,25 @@ async def _entries(db: AsyncSession, record_id) -> list[AuditEntry]:
     return list(rows.scalars().all())
 
 
+@pytest.mark.parametrize("skip", [None, False, True])
 async def test_create_update_delete_are_recorded_with_actor(
     db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    skip: bool | None,
 ) -> None:
     dept = await make_department(db_async, "dept_audit_crud")
     manager = await make_user(db_async)
     employee = await make_user(db_async)
     audit_service.set_actor(db_async, manager.id)
+    spec = registry.tracked(TrainingRecord)
+    assert spec is not None
+    assert spec.skip is None
+    if skip is not None:
+        monkeypatch.setitem(
+            registry._models,
+            TrainingRecord,
+            replace(spec, skip=lambda row: bool(skip) and row.user_id == employee.id),
+        )
 
     record = await _training(
         db_async, user_id=employee.id, department_id=dept.id, created_by=manager.id
@@ -73,6 +86,9 @@ async def test_create_update_delete_are_recorded_with_actor(
     await db_async.commit()
 
     entries = await _entries(db_async, record.id)
+    if skip:
+        assert entries == []
+        return
     assert [entry.action for entry in entries] == ["create", "update", "delete"]
     assert all(entry.actor_user_id == manager.id for entry in entries)
     assert entries[0].entity_type == "training_record"
@@ -90,6 +106,33 @@ async def test_create_update_delete_are_recorded_with_actor(
         "sensitive": False,
     }
     assert updated["notes"]["sensitive"] is True
+
+
+async def test_skip_error_rolls_back_the_write(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dept = await make_department(db_async, "dept_audit_skip")
+    employee = await make_user(db_async)
+    record = await _training(
+        db_async, user_id=employee.id, department_id=dept.id, created_by=employee.id
+    )
+    record_id = record.id
+
+    def unavailable(_row: TrainingRecord) -> bool:
+        raise RuntimeError("History rule unavailable")
+
+    spec = registry.tracked(TrainingRecord)
+    assert spec is not None
+    monkeypatch.setitem(
+        registry._models, TrainingRecord, replace(spec, skip=unavailable)
+    )
+    record.provider = "Another provider"
+    with pytest.raises(RuntimeError, match="History rule unavailable"):
+        await db_async.commit()
+    await db_async.rollback()
+    saved = await db_async.get_one(TrainingRecord, record_id)
+    assert saved.provider == "Red Cross"
+    assert [entry.action for entry in await _entries(db_async, record_id)] == ["create"]
 
 
 async def test_unchanged_flush_records_nothing(db_async: AsyncSession) -> None:

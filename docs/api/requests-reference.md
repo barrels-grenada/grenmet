@@ -54,8 +54,11 @@ its sender that has not left yet, so a withdrawn approval cannot arrive after th
 The write waits at most 5 seconds for each lock. After that the answer is 503, nothing is
 stored and the same request, with the same `request_key`, may be sent again.
 
-One mailbox gets at most 5 confirmations a day from an organisation, counted across dots
-and `+` tags. A suppressed address gets none, also when it is suppressed while the mail waits.
+Each queue allows up to 5 confirmations per mailbox per organisation in 24 hours,
+counting dots and `+` tags together. Daily counts, the reason on the received step,
+mailbox locks and pacing locks are local to that queue. Visitor limits, Turnstile,
+the site and request key used for retries, and address suppression apply across forms.
+A suppressed address gets no mail, including mail still waiting.
 
 `details` in the request body is typed by `details.kind`. `airport` is needed when the
 forms route lists airports and refused when it lists none.
@@ -111,8 +114,14 @@ whose request it is. A found item has its own `steps` (`edit`, `match`, `unmatch
 offers those; each route still decides. `assignee_name` and
 `actor_name` are names only, never an address, and null for an account without a name.
 
-Footage arrivals alert only active readers with both keys through the bell. If nobody
-qualifies, the service logs a neutral warning with the organisation ID. The site inbox
+An assignment step records the chosen person's `assignee_user_id` separately from the
+actor. The history resolves `assignee_name` when read. The ID is null for other steps,
+team-only assignments, clearing a person and older entries without a recorded assignee.
+Both staff IDs remain when sender details are removed. Neither goes in the step text.
+
+Footage arrivals alert only active readers with both keys. If nobody receives the
+arrival notice, including when the organisation or all readers switch it off, the
+service logs one neutral warning with the organisation ID. The site inbox
 receives notices for other kinds, with the kind and reference omitted. Assignment
 notices go only to the selected eligible reader.
 
@@ -156,6 +165,10 @@ An owner with two-step sign-in grants each separately to another member.
 A job template cannot suggest either role. Pair the latter with `requests-approver` for a member who decides footage requests.
 
 ## Settings
+
+Opening camera footage requires an active member with both `requests.requests.read`
+and `requests.footage.read`. Otherwise the save returns 409 with the reason.
+This check runs when the form changes from closed to open.
 
 `open_kinds`, `airports`, `teams`, `retention_days` (90 to 730, default 180). With no
 settings saved, no form is open. A request keeps the period its form showed, or

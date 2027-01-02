@@ -2,7 +2,7 @@ import type { RequestKind, RequestSettingsPublic } from "@barrelsgd/api-client";
 import type { Metadata } from "next";
 import { KeptForm } from "@/components/kept-form";
 import { BUTTON, FIELD, LINK, ReportFrame } from "@/components/report-frame";
-import { loadSettings, SETTINGS_CONFLICT } from "@/lib/requests/settings";
+import { loadSettings } from "@/lib/requests/settings";
 import {
   MAX_DAYS,
   MIN_DAYS,
@@ -18,7 +18,8 @@ export const metadata: Metadata = { title: "Request settings" };
 /** For a plain post, whose notice carries no sentence of its own. */
 const WORDS = {
   "request-settings": {
-    conflict: SETTINGS_CONFLICT,
+    conflict:
+      "Nothing was saved. Review the current settings. To open Camera footage, check that an active staff member has both permissions shown beside the form.",
     failed:
       "Nothing was saved. If you opened a form, also tick that somebody reads its requests. If not, try again.",
   },
@@ -27,26 +28,36 @@ const WORDS = {
 function Tick({
   checked = false,
   children,
+  hint,
   name,
   noDraft = false,
 }: {
   checked?: boolean;
   children: React.ReactNode;
+  hint?: string;
   name: string;
   noDraft?: boolean;
 }) {
   return (
-    <label className="flex min-h-12 items-center gap-3">
-      <input
-        className="size-5 shrink-0"
-        data-no-draft={noDraft ? "" : undefined}
-        defaultChecked={checked}
-        name={name}
-        type="checkbox"
-        value="1"
-      />
-      {children}
-    </label>
+    <div>
+      <label className="flex min-h-12 items-center gap-3">
+        <input
+          aria-describedby={hint ? `${name}-hint` : undefined}
+          className="size-5 shrink-0"
+          data-no-draft={noDraft ? "" : undefined}
+          defaultChecked={checked}
+          name={name}
+          type="checkbox"
+          value="1"
+        />
+        {children}
+      </label>
+      {hint ? (
+        <p className="text-muted-foreground ms-8 text-sm" id={`${name}-hint`}>
+          {hint}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -91,12 +102,16 @@ function SettingsForm({
         </legend>
         <p className="text-muted-foreground">
           A ticked form takes requests from the public as soon as you save.
-          Closing one keeps the requests that came in. Camera footage requests
-          need a named reader who can also make decisions.
+          Closing one keeps the requests that came in.
         </p>
         {(Object.keys(KINDS) as RequestKind[]).map((kind) => (
           <Tick
             checked={settings.open_kinds.includes(kind)}
+            hint={
+              kind === "footage"
+                ? "To open this form, give an active staff member access to both the requests inbox and camera footage requests. Make sure someone with that access can also make decisions."
+                : undefined
+            }
             key={kind}
             name={tickOf(kind)}
           >

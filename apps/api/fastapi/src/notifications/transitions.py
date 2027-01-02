@@ -140,6 +140,10 @@ def retrying(table: MailTable) -> sa.ColumnElement[bool]:
     return sa.and_(table.status == _FAILED, table.next_retry_at.is_not(None))
 
 
+def skipped(table: MailTable) -> sa.ColumnElement[bool]:
+    return table.status == _SKIPPED
+
+
 def gave_up(table: MailTable) -> sa.ColumnElement[bool]:
     return sa.and_(table.status == _FAILED, table.next_retry_at.is_(None))
 
@@ -153,11 +157,14 @@ def final(table: MailTable) -> sa.ColumnElement[bool]:
 
 
 def due(
-    table: MailTable, *, now: datetime, max_attempts: int
+    table: MailTable, *, now: datetime, max_attempts: int | sa.ColumnElement[int]
 ) -> sa.ColumnElement[bool]:
     """What a 30 second drain may claim: queued, or a retry whose time has come."""
     return sa.or_(
-        table.status == _PENDING,
+        sa.and_(
+            table.status == _PENDING,
+            sa.or_(table.next_retry_at.is_(None), table.next_retry_at <= now),
+        ),
         sa.and_(
             retrying(table),
             table.attempts < max_attempts,
@@ -166,7 +173,9 @@ def due(
     )
 
 
-def used_up(table: MailTable, *, max_attempts: int) -> sa.ColumnElement[bool]:
+def used_up(
+    table: MailTable, *, max_attempts: int | sa.ColumnElement[int]
+) -> sa.ColumnElement[bool]:
     """RETRYING with no attempt left: nothing claims it, so it has to be given up.
 
     Rows written before this table, or by an older server during a deploy."""

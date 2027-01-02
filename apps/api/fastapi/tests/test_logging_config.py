@@ -172,6 +172,10 @@ def test_sensitive_fields_are_never_written() -> None:
             "reset_code": 998877,
             "gate_pin": 4321,
             "mapping": "kept",
+            "footprint": 3,
+            "verification_code": "123",
+            "error_code": "E1",
+            "passphrase": "abc",
             "status_code": 404,
             "credentials": "abc",
             "api-key": "abc",
@@ -184,7 +188,15 @@ def test_sensitive_fields_are_never_written() -> None:
     assert line["detail"] == {"payload": "[redacted]", "count": 2}
     assert line["booking_tokens"] == 3
     assert line["error_type"] == "ValueError"
-    for key in ("reset_code", "gate_pin", "credentials", "api-key"):
+    assert (line["footprint"], line["error_code"]) == (3, "E1")
+    for key in (
+        "reset_code",
+        "verification_code",
+        "passphrase",
+        "gate_pin",
+        "credentials",
+        "api-key",
+    ):
         assert line[key] == "[redacted]", key
     assert (line["mapping"], line["status_code"]) == ("kept", 404)
     assert line["items"] == [{"token": "[redacted]"}]

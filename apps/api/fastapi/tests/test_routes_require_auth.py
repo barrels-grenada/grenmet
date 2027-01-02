@@ -100,6 +100,10 @@ ALLOWED: dict[tuple[str, str], str] = {
     ): "carries its own proof: the emailed code and the authenticator",
     (
         "POST",
+        "/auth/closed-account/export",
+    ): "requires the ten-minute proof from the closed account check, without spending it",
+    (
+        "POST",
         "/auth/closed-account/restore",
     ): "carries its own proof: a one-use token from the check",
     (

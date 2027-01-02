@@ -14,6 +14,7 @@ from src import recipients
 from src.auth.config import auth_settings
 from src.auth.models import Role, RoleAssignmentScope, User
 from src.config import settings
+from src.db_io import assert_no_open_transaction
 from src.email_config import email_settings
 from src.exceptions import AppException
 from src.feature_flags import service as flag_service
@@ -616,9 +617,11 @@ async def test_dispatch_sends_escaped_email_with_link(db_async: AsyncSession) ->
     delivery = await _queued(db_async, user)
     sent: list[dict[str, str]] = []
 
-    handled = await dispatch.process_due_deliveries(
-        session=db_async, sender=lambda **kwargs: sent.append(kwargs)
-    )
+    def send(**kwargs: str) -> None:
+        assert_no_open_transaction(db_async)
+        sent.append(kwargs)
+
+    handled = await dispatch.process_due_deliveries(session=db_async, sender=send)
 
     assert handled == 1
     assert sent[0]["email_to"] == user.email

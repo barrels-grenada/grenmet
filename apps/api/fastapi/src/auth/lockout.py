@@ -10,6 +10,7 @@ tests, simple dev) it is a no-op, so the login flow is unchanged.
 from __future__ import annotations
 
 import logging
+from math import ceil
 
 from redis.asyncio import Redis
 
@@ -117,26 +118,41 @@ class LoginLockout:
         One INCR decides, so concurrent requests cannot all pass a check made
         before any of them counted. Fails open like the rest of this class.
         """
+        attempt = await self._count_attempt(identifier, read_ttl=False)
+        return attempt is None or attempt[0] <= self._max
+
+    async def retry_after_for_attempt(self, identifier: str) -> int:
+        """Count one attempt. Return zero if allowed, or seconds until the window ends."""
+        attempt = await self._count_attempt(identifier, read_ttl=True)
+        if attempt is None or attempt[0] <= self._max:
+            return 0
+        return max(1, ceil(attempt[1] / 1000))
+
+    async def _count_attempt(
+        self, identifier: str, *, read_ttl: bool
+    ) -> tuple[int, int] | None:
         if not self._enabled:
-            return True
+            return None
         try:
             client = await self._get_client()
             if client is None:
-                return True
+                return None
             key = self._fail_key(identifier)
             # One MULTI transaction: the key is created with its TTL (SET NX EX)
             # and counted (INCR) together, so it can never exist without a TTL.
             async with client.pipeline(transaction=True) as pipe:
                 pipe.set(key, 0, nx=True, ex=self._window)
                 pipe.incr(key)
-                _, count = await pipe.execute()
+                if read_ttl:
+                    pipe.pttl(key)
+                _, count, *ttl = await pipe.execute()
         except Exception as exc:
             # Fail open: a broken store must not block requests.
             _log_store_failure("Rate limit check failed; allowing request", exc)
             report_store_unavailable(STORE_SOURCE)
-            return True
+            return None
         store_recovered(STORE_SOURCE)
-        return bool(int(count) <= self._max)
+        return int(count), int(ttl[0]) if ttl else 0
 
     async def reset(self, identifier: str) -> None:
         if not self._enabled:
@@ -277,6 +293,13 @@ closed_account_ip_limit = LoginLockout(
     window_seconds=3600,
     prefix="closedip",
 )
+personal_export_start_limit = LoginLockout(
+    redis_url=redis_config.REDIS_URL,
+    max_attempts=20,
+    lockout_seconds=3600,
+    window_seconds=3600,
+    prefix="personalexportstart",
+)
 # Twenty code requests per client address per hour, across all mailboxes.
 email_code_ip_limit = LoginLockout(
     redis_url=redis_config.REDIS_URL,
@@ -357,5 +380,5 @@ def rate_limit_store_warning() -> str | None:
     return (
         "REDIS_URL is not set: the emailed-code send cap, code cooldown, per-IP code "
         "limit, password-setup and password-recovery link limits, test-email mailbox "
-        "cap and login lockouts are DISABLED (they fail open)."
+        "cap, download start limit and login lockouts are DISABLED (they fail open)."
     )

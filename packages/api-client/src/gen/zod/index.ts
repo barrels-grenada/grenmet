@@ -21481,6 +21481,7 @@ export {
 export {
   workordersCreateAssetBodySchema,
   workordersCreateAssetErrorSchema,
+  workordersCreateAssetHeaderIdempotencyKeySchema,
   workordersCreateAssetHeadersSchema,
   workordersCreateAssetHeaderXBarrelsOrganisationSchema,
   workordersCreateAssetResponseSchema,
@@ -21561,6 +21562,7 @@ export {
 export {
   workordersCreateScheduleBodySchema,
   workordersCreateScheduleErrorSchema,
+  workordersCreateScheduleHeaderIdempotencyKeySchema,
   workordersCreateScheduleHeadersSchema,
   workordersCreateScheduleHeaderXBarrelsOrganisationSchema,
   workordersCreateScheduleResponseSchema,
@@ -21575,6 +21577,7 @@ export {
 export {
   workordersCreateTemplateBodySchema,
   workordersCreateTemplateErrorSchema,
+  workordersCreateTemplateHeaderIdempotencyKeySchema,
   workordersCreateTemplateHeadersSchema,
   workordersCreateTemplateHeaderXBarrelsOrganisationSchema,
   workordersCreateTemplateResponseSchema,
@@ -21656,6 +21659,20 @@ export {
   workordersGetOrderStatus404Schema,
   workordersGetOrderStatus422Schema,
 } from "./workordersGetOrderSchema.js";
+export {
+  workordersGetScheduleErrorSchema,
+  workordersGetScheduleHeadersSchema,
+  workordersGetScheduleHeaderXBarrelsOrganisationSchema,
+  workordersGetSchedulePathScheduleIdSchema,
+  workordersGetSchedulePathSchema,
+  workordersGetScheduleResponseSchema,
+  workordersGetScheduleStatus200Schema,
+  workordersGetScheduleStatus400Schema,
+  workordersGetScheduleStatus401Schema,
+  workordersGetScheduleStatus403Schema,
+  workordersGetScheduleStatus404Schema,
+  workordersGetScheduleStatus422Schema,
+} from "./workordersGetScheduleSchema.js";
 export {
   workordersGetSummaryErrorSchema,
   workordersGetSummaryHeadersSchema,
@@ -21752,6 +21769,8 @@ export {
   workordersListSchedulesErrorSchema,
   workordersListSchedulesHeadersSchema,
   workordersListSchedulesHeaderXBarrelsOrganisationSchema,
+  workordersListSchedulesQueryActiveSchema,
+  workordersListSchedulesQueryAssetIdSchema,
   workordersListSchedulesQueryPageSchema,
   workordersListSchedulesQuerySchema,
   workordersListSchedulesQuerySizeSchema,

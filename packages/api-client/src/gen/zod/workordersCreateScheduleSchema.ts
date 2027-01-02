@@ -18,6 +18,14 @@ export const workordersCreateScheduleHeaderXBarrelsOrganisationSchema = z
   .optional();
 
 /**
+ * Idempotency-Key
+ * Client-chosen key that makes a retried request safe.
+ */
+export const workordersCreateScheduleHeaderIdempotencyKeySchema = z
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
+
+/**
  * WorkOrderSchedulePublic
  */
 export const workordersCreateScheduleStatus201Schema =
@@ -80,4 +88,5 @@ export const workordersCreateScheduleBodySchema = workOrderScheduleCreateSchema;
 export const workordersCreateScheduleHeadersSchema = z.object({
   "X-Barrels-Organisation":
     workordersCreateScheduleHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": workordersCreateScheduleHeaderIdempotencyKeySchema,
 });

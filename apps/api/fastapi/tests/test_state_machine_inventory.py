@@ -295,6 +295,7 @@ INVENTORY: dict[str, Decision] = {
 
 #: Lifecycles with a table but no ORM status column of their own.
 UNSTORED: dict[str, str] = {
+    "workorders schedule (derived from active and ended)": "src/workorders/transitions.py",
     "eRegister observation (register_observations.state, written by SQL)": (
         "src/eregister/transitions.py"
     ),

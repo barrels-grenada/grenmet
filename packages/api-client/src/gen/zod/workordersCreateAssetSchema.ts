@@ -18,6 +18,14 @@ export const workordersCreateAssetHeaderXBarrelsOrganisationSchema = z
   .optional();
 
 /**
+ * Idempotency-Key
+ * Client-chosen key that makes a retried request safe.
+ */
+export const workordersCreateAssetHeaderIdempotencyKeySchema = z
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
+
+/**
  * WorkOrderAssetPublic
  */
 export const workordersCreateAssetStatus201Schema = workOrderAssetPublicSchema;
@@ -79,4 +87,5 @@ export const workordersCreateAssetBodySchema = workOrderAssetCreateSchema;
 export const workordersCreateAssetHeadersSchema = z.object({
   "X-Barrels-Organisation":
     workordersCreateAssetHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": workordersCreateAssetHeaderIdempotencyKeySchema,
 });

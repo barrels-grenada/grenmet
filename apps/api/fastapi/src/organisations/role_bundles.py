@@ -199,6 +199,7 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "workorders.templates.create",
                 "workorders.schedules.create",
                 "workorders.schedules.update",
+                "workorders.schedules.end",
             }
         ),
         # The daily report, its projects and the action list (#1873). Its own role, given

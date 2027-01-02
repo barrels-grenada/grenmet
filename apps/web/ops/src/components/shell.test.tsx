@@ -95,6 +95,8 @@ describe("ops shell", () => {
     ["Tenants", "tenancies"],
     ["Budget", "budget"],
     ["Work orders", "work"],
+    ["Assets", "assets"],
+    ["Maintenance schedules", "schedules"],
   ])("shows %s only to a person who may read them", async (name, part) => {
     for (const may of [true, false]) {
       fieldMenu.mockResolvedValueOnce({ [part]: may });

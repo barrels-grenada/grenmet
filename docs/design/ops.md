@@ -289,6 +289,35 @@ it waits for text that is not saved yet.
    list. The order offers them "close it" or "send it back" with a reason, never to the
    person who did the work; FastAPI refuses that too.
 
+   **Assets and maintenance.** From Work orders or the organisation menu, Assets
+   lists in-service and retired equipment. Search by name, label code or place.
+   Open an asset for its details, work history and maintenance schedules, where
+   the corresponding read permissions allow them. The code stays fixed.
+   Retiring an asset stops new work and preventive generation and keeps the history.
+
+   Maintenance schedules come in next-due order. Choose Active, Paused or All
+   to include ended schedules. Each row names its state, including overdue, due
+   today and due later, on the Grenada calendar. The asset page asks the API for
+   that asset's schedules, and the change page reads the schedule by id.
+
+   The change page can set the asset, template, place, first date and interval.
+   Changing the calendar picks the first occurrence on or after today in Grenada
+   that is later than every occurrence already issued. Pausing and resuming keep
+   the next due date. Ending needs the separate `workorders.schedules.end`
+   permission and a full-page confirmation. Edit, pause and resume use
+   `workorders.schedules.update`.
+   Existing work orders stay available. Each edit carries its opened version.
+   A stale save keeps the form and shows the current values before another edit.
+
+   A schedule without its version or ended flag asks to be loaded again.
+   A linked asset whose name could not be loaded is identified as unavailable.
+   Stale asset and schedule edits show the current values and let the person
+   reapply just their changes. A schedule's place is required on edits.
+
+   Asset, work template and schedule creation use a retry key. Send the same
+   values again after an unanswered save to get the same record. See the
+   [work orders API reference](../api/workorders-reference.md#assets-and-prevention).
+
 13. **Requests (`/<org>/requests`, `.../<id>`):** what the public sent with the website
    forms. The list opens on "New", with a link for each state, a choice of kind and
    "Only what is assigned to me". A row without a person or team says "Nobody has it

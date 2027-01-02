@@ -10,13 +10,11 @@ import {
   paginatedResponseWorkOrderAssigneePublicSchema,
   paginatedResponseWorkOrderPublicSchema,
   workOrderEventPublicSchema,
-  workOrderMeSchema,
   workordersAssignOrder,
   workordersCloseOrder,
   workordersCompleteOrder,
   workordersCreateComment,
   workordersCreatePhoto,
-  workordersGetMe,
   workordersGetOrder,
   workordersListAssignees,
   workordersListOrders,
@@ -29,6 +27,7 @@ import {
 import { z } from "zod";
 import type { ActionResult } from "@/lib/actions";
 import { OpsApiError, orgRequest, safeId } from "@/lib/api";
+import { workRights } from "@/lib/maintenance/data";
 import { onceHeaders } from "@/lib/once";
 import { load, write } from "@/lib/org-calls";
 import type { WorkInput, WorkStep } from "@/lib/work/inputs";
@@ -65,14 +64,10 @@ export type WorkOrder = z.infer<typeof workOrderDetailSchema>;
 
 /** Who asks, and the steps they may take; FastAPI checks each again. */
 async function meOf(token: string, orgId: string) {
-  const { can, user_id } = await orgRequest(
-    token,
-    orgId,
-    workOrderMeSchema,
-    (client) => workordersGetMe({ client }).unwrap()
-  );
-  const has = (key: string) => can.includes(`workorders.${key}`);
+  const { has, user_id } = await workRights(token, orgId);
   return {
+    assets: has("assets.read"),
+    schedules: has("schedules.read"),
     assign: has("orders.assign"),
     close: has("orders.close"),
     complete: has("orders.complete"),

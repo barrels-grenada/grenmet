@@ -153,14 +153,11 @@ export function KeptWordsNotice({
         What you filled in was kept.{" "}
         {draft.sendState === "sending"
           ? "It is still being sent."
-          : sendWords(unanswered)}
+          : sendWords(unanswered, draft.hasRequest)}
         {recordChanged && !conflicts.length
           ? " The record has changed since you started editing."
           : ""}
       </p>
-      {unanswered && draft.hasRequest ? (
-        <p>Sending the same text again makes no second record.</p>
-      ) : null}
       {unavailable.length ? (
         <>
           <p>The form no longer offers these fields or choices. You had:</p>
@@ -200,10 +197,11 @@ export function KeptWordsNotice({
   );
 }
 
-function sendWords(unanswered: boolean) {
-  return unanswered
-    ? "It was sent, but no answer came back. Look for it before sending again."
-    : "It is not sent yet.";
+function sendWords(unanswered: boolean, hasRequest: boolean) {
+  if (!unanswered) return "It is not sent yet.";
+  return hasRequest
+    ? "No answer came back. Sending the same text again makes no second record."
+    : "It was sent, but no answer came back. Look for it before sending again.";
 }
 
 function FieldWords({

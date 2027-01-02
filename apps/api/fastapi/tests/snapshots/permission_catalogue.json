@@ -4840,6 +4840,14 @@
       "audit_reads": false,
       "description": "Create preventive schedules"
     },
+    "workorders.schedules.end": {
+      "binding": "organisation",
+      "entitlement": "workorders",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "End preventive schedules"
+    },
     "workorders.schedules.read": {
       "binding": "organisation",
       "entitlement": "workorders",
@@ -4854,7 +4862,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Pause or resume preventive schedules"
+      "description": "Edit, pause or resume preventive schedules"
     },
     "workorders.team.manage": {
       "binding": "organisation",

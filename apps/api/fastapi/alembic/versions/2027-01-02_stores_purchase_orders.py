@@ -1,7 +1,7 @@
 """stores purchase orders
 
 Revision ID: storepo20270102
-Revises: outboxrequestid20270123
+Revises: woschedulestate20270123
 Create Date: 2027-01-02 02:58:19.547742
 
 """
@@ -13,7 +13,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision = "storepo20270102"
-down_revision = "outboxrequestid20270123"
+down_revision = "woschedulestate20270123"
 branch_labels = None
 depends_on = None
 

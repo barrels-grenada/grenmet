@@ -1484,6 +1484,7 @@ export { workordersGetAsset } from "./clients/workordersGetAsset.js";
 export { workordersGetAssetByCode } from "./clients/workordersGetAssetByCode.js";
 export { workordersGetMe } from "./clients/workordersGetMe.js";
 export { workordersGetOrder } from "./clients/workordersGetOrder.js";
+export { workordersGetSchedule } from "./clients/workordersGetSchedule.js";
 export { workordersGetSummary } from "./clients/workordersGetSummary.js";
 export { workordersHideLine } from "./clients/workordersHideLine.js";
 export { workordersListAssets } from "./clients/workordersListAssets.js";
@@ -9504,6 +9505,12 @@ export {
   workordersGetOrderQueryKey,
   workordersGetOrderQueryOptions,
 } from "./hooks/useWorkordersGetOrder.js";
+export type { WorkordersGetScheduleQueryKey } from "./hooks/useWorkordersGetSchedule.js";
+export {
+  useWorkordersGetSchedule,
+  workordersGetScheduleQueryKey,
+  workordersGetScheduleQueryOptions,
+} from "./hooks/useWorkordersGetSchedule.js";
 export type { WorkordersGetSummaryQueryKey } from "./hooks/useWorkordersGetSummary.js";
 export {
   useWorkordersGetSummary,
@@ -34286,6 +34293,7 @@ export {
 export {
   workordersCreateAssetBodySchema,
   workordersCreateAssetErrorSchema,
+  workordersCreateAssetHeaderIdempotencyKeySchema,
   workordersCreateAssetHeadersSchema,
   workordersCreateAssetHeaderXBarrelsOrganisationSchema,
   workordersCreateAssetResponseSchema,
@@ -34366,6 +34374,7 @@ export {
 export {
   workordersCreateScheduleBodySchema,
   workordersCreateScheduleErrorSchema,
+  workordersCreateScheduleHeaderIdempotencyKeySchema,
   workordersCreateScheduleHeadersSchema,
   workordersCreateScheduleHeaderXBarrelsOrganisationSchema,
   workordersCreateScheduleResponseSchema,
@@ -34380,6 +34389,7 @@ export {
 export {
   workordersCreateTemplateBodySchema,
   workordersCreateTemplateErrorSchema,
+  workordersCreateTemplateHeaderIdempotencyKeySchema,
   workordersCreateTemplateHeadersSchema,
   workordersCreateTemplateHeaderXBarrelsOrganisationSchema,
   workordersCreateTemplateResponseSchema,
@@ -34461,6 +34471,20 @@ export {
   workordersGetOrderStatus404Schema,
   workordersGetOrderStatus422Schema,
 } from "./zod/workordersGetOrderSchema.js";
+export {
+  workordersGetScheduleErrorSchema,
+  workordersGetScheduleHeadersSchema,
+  workordersGetScheduleHeaderXBarrelsOrganisationSchema,
+  workordersGetSchedulePathScheduleIdSchema,
+  workordersGetSchedulePathSchema,
+  workordersGetScheduleResponseSchema,
+  workordersGetScheduleStatus200Schema,
+  workordersGetScheduleStatus400Schema,
+  workordersGetScheduleStatus401Schema,
+  workordersGetScheduleStatus403Schema,
+  workordersGetScheduleStatus404Schema,
+  workordersGetScheduleStatus422Schema,
+} from "./zod/workordersGetScheduleSchema.js";
 export {
   workordersGetSummaryErrorSchema,
   workordersGetSummaryHeadersSchema,
@@ -34557,6 +34581,8 @@ export {
   workordersListSchedulesErrorSchema,
   workordersListSchedulesHeadersSchema,
   workordersListSchedulesHeaderXBarrelsOrganisationSchema,
+  workordersListSchedulesQueryActiveSchema,
+  workordersListSchedulesQueryAssetIdSchema,
   workordersListSchedulesQueryPageSchema,
   workordersListSchedulesQuerySchema,
   workordersListSchedulesQuerySizeSchema,

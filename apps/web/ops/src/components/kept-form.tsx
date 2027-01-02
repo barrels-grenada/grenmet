@@ -221,6 +221,7 @@ export function KeptForm({
   once,
   last = false,
   stay,
+  overtaken = stay?.overtaken,
 }: Readonly<{
   action: string;
   children: React.ReactNode;
@@ -239,6 +240,7 @@ export function KeptForm({
   /** For a form that ends or pauses the record: what still waits would be lost. */
   last?: boolean;
   stay?: Stay;
+  overtaken?: Stay["overtaken"];
 }>) {
   const [said, setSaid] = useState<Said | null>(null);
   const [busy, setBusy] = useState(false);
@@ -356,8 +358,8 @@ export function KeptForm({
     data: FormData,
     form: HTMLFormElement
   ): Said {
-    if (answer?.again && stay?.overtaken) {
-      stay.overtaken(answer.again, data, form);
+    if (answer?.again && overtaken) {
+      overtaken(answer.again, data, form);
       return { text: answer.message ?? "" };
     }
     if (once && answer?.kind === "unsure") return { text: SEND_AGAIN };
@@ -439,11 +441,7 @@ export function KeptForm({
       if (finish(form, data, answer, status, same)) return;
     } catch {
       settle();
-      setSaid(
-        once
-          ? { text: `${SEND_AGAIN} Look for it before sending again.` }
-          : NO_ANSWER
-      );
+      setSaid(once ? { text: SEND_AGAIN } : NO_ANSWER);
     }
     sending.current = false;
     setBusy(false);

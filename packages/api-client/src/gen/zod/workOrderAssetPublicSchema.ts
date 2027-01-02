@@ -8,7 +8,7 @@ import * as z from "zod";
 /**
  * WorkOrderAssetPublic
  */
-export const workOrderAssetPublicSchema = z.strictObject({
+export const workOrderAssetPublicSchema = z.object({
   /**
    * Name
    */
@@ -37,6 +37,10 @@ export const workOrderAssetPublicSchema = z.strictObject({
    * Note
    */
   note: z.union([z.string().max(2000), z.null().nullable()]).optional(),
+  /**
+   * Version
+   */
+  version: z.int(),
   /**
    * Id
    */

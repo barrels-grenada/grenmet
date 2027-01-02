@@ -139,6 +139,29 @@ describe("Signal content from the CMS", () => {
     });
   });
 
+  it("reads every page, and refuses a list with no clear next one", async () => {
+    const paged = (next: (page: number) => unknown) => (url: URL) => {
+      if (url.pathname.startsWith("/api/media/"))
+        return Promise.resolve(new Response("picture"));
+      const page = Number(url.searchParams.get("page"));
+      return Promise.resolve(
+        url.searchParams.get("kind") === "stories"
+          ? Response.json({
+              items: [story({ slug: `sport/page-${page}` })],
+              nextPage: next(page),
+            })
+          : Response.json({ items: [brief], nextPage: null })
+      );
+    };
+    await expect(
+      write(paged((page) => (page < 3 ? page + 1 : null)))
+    ).resolves.toMatchObject({
+      stories: [{ slug: "page-1" }, { slug: "page-2" }, { slug: "page-3" }],
+    });
+    for (const next of [() => 1, () => undefined, () => 5])
+      await expect(write(paged(next))).rejects.toThrow("which page is next");
+  });
+
   it("fails the build rather than publish less than everything", async () => {
     await expect(write(cms([], []))).rejects.toThrow("both feeds are empty");
     await expect(

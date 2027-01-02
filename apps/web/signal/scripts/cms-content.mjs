@@ -53,6 +53,9 @@ async function list(fetchImpl, base, kind) {
     const body = await (await get(fetchImpl, url)).json();
     if (!Array.isArray(body?.items)) fail(`the ${kind} feed has no items`);
     items.push(...body.items);
+    // Anything else would loop, or publish part of the list as if it were all.
+    if (body.nextPage !== null && body.nextPage !== page + 1)
+      fail(`the ${kind} feed does not say which page is next`);
     page = body.nextPage;
   }
   return items;

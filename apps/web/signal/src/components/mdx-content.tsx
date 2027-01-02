@@ -1,7 +1,11 @@
 import { MDXContent } from "@content-collections/mdx/react";
 
 export const components = {
-  a: (props: React.ComponentProps<"a">) => (
+  // `node` is the Markdown renderer's own, not an attribute of the link.
+  a: ({
+    node: _node,
+    ...props
+  }: React.ComponentProps<"a"> & { node?: unknown }) => (
     <a
       className="text-signal-green hover:text-signal-green-dark underline underline-offset-2"
       {...props}

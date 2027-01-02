@@ -80,6 +80,10 @@ library the publication is the one picked. The picture fields of weather posts
 and pages take only the weather service's files. Pictures placed inside body
 text are not limited this way.
 
+Every save checks every field. An item or picture saved earlier with a link or licence
+that the CMS does not accept needs it corrected or cleared before any other change,
+including taking the item down. The form names the field.
+
 Import those files as drafts (sourced stories and briefs only, safe to repeat), in
 `apps/web/cms`, after the person named has signed in to the CMS once:
 
@@ -90,9 +94,28 @@ SIGNAL_IMPORT_AS=<their email> CMS_MEDIA_DIR=<the CMS's media folder> node --env
 
 The import writes picture files as well as database records, so `CMS_MEDIA_DIR` must
 be the media folder of the CMS that uses that database (`media` in `apps/web/cms` on a
-developer's machine; on a server the `cms-media` volume, which the CMS image alone
-cannot import into because it has no Signal files). The script refuses to start without
-the variable; it cannot tell whether the folder is the right one.
+developer's machine). The script refuses to start without the variable; it cannot
+tell whether the folder is the right one.
+
+On a server, run it once from the CMS migration image, which carries Signal's stories
+and photos. The command takes the running CMS's image tag, settings, network and
+media volume, so nothing has to be rendered or copied. Use `grenmet-staging` for
+staging and `grenmet` for live, after the person named has signed in to that CMS
+with a Signal role:
+
+```bash
+cms=$(docker ps -q --filter label=com.docker.compose.project=grenmet-staging \
+  --filter label=com.docker.compose.service=web-cms | head -n 1)
+image=$(docker inspect --format '{{.Config.Image}}' "$cms" | sed 's/web-cms:/web-cms-migrate:/')
+docker run --rm --user 1001:1001 --volumes-from "$cms" --network "container:$cms" \
+  --env-file <(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$cms") \
+  -e NODE_OPTIONS=--max-old-space-size=384 -e SIGNAL_IMPORT_AS=<their email> \
+  "$image" node node_modules/payload/bin.js run scripts/import-signal.ts
+```
+
+`--user 1001:1001` is the user the CMS runs as, which owns the media folder. When the
+stories are in live's CMS, remove the Signal lines from `apps/web/cms/Dockerfile` and
+this command.
 
 Each story brings the photo the site shows for its address, with its caption, source
 and licence (`apps/web/signal/src/lib/story-images.ts`); a photo is added once. An item

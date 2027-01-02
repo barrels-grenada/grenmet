@@ -3,10 +3,11 @@
  * the site shows for it. Idempotent: an address that is already there is skipped,
  * and one photo is added once. Nothing is published.
  *
- *   SIGNAL_IMPORT_AS=you@example.com node --env-file-if-exists=.env.local \
+ *   SIGNAL_IMPORT_AS=you@example.com CMS_MEDIA_DIR=media node --env-file-if-exists=.env.local \
  *     node_modules/payload/bin.js run scripts/import-signal.ts   (in apps/web/cms)
  *
  * The person named must have signed in to the CMS once; they become the author.
+ * On a server: docs/web/cms-reference.md.
  */
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";

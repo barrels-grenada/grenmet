@@ -9,7 +9,7 @@ import { workOrderPeriodSchema } from "./workOrderPeriodSchema.js";
 /**
  * WorkOrderSchedulePublic
  */
-export const workOrderSchedulePublicSchema = z.strictObject({
+export const workOrderSchedulePublicSchema = z.object({
   /**
    * Template Id
    */
@@ -36,6 +36,14 @@ export const workOrderSchedulePublicSchema = z.strictObject({
    * First Due
    */
   first_due: z.iso.date(),
+  /**
+   * Version
+   */
+  version: z.int(),
+  /**
+   * Ended
+   */
+  ended: z.boolean(),
   /**
    * Id
    */

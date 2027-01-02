@@ -9,6 +9,20 @@ import { paginatedResponseWorkOrderSchedulePublicSchema } from "./paginatedRespo
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
 
 /**
+ * Asset Id
+ */
+export const workordersListSchedulesQueryAssetIdSchema = z
+  .union([z.string().min(1).max(100), z.null().nullable()])
+  .optional();
+
+/**
+ * Active
+ */
+export const workordersListSchedulesQueryActiveSchema = z
+  .union([z.boolean(), z.null().nullable()])
+  .optional();
+
+/**
  * Page
  * Page number (1-indexed)
  */
@@ -87,6 +101,8 @@ export const workordersListSchedulesErrorSchema = z.union([
 ]);
 
 export const workordersListSchedulesQuerySchema = z.object({
+  asset_id: workordersListSchedulesQueryAssetIdSchema,
+  active: workordersListSchedulesQueryActiveSchema,
   page: workordersListSchedulesQueryPageSchema,
   size: workordersListSchedulesQuerySizeSchema,
 });

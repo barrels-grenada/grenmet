@@ -7,8 +7,29 @@ from pydantic import BaseModel, ValidationError
 from src.utils.datetime import utc_now
 from src.workorders import schemas, service
 from src.workorders.exceptions import WorkOrderConflictError
-from src.workorders.models import WorkOrder, WorkOrderEvent, WorkOrderStatus
-from src.workorders.transitions import move_order
+from src.workorders.models import (
+    WorkOrder,
+    WorkOrderEvent,
+    WorkOrderSchedule,
+    WorkOrderStatus,
+)
+from src.workorders.transitions import move_order, move_schedule
+
+
+@pytest.mark.parametrize("start", ["active", "paused", "ended"])
+@pytest.mark.parametrize("target", ["active", "paused", "ended", "unchanged"])
+def test_schedule_moves(start: str, target: str) -> None:
+    row = WorkOrderSchedule(active=start == "active", ended=start == "ended")
+    active = target == "active" if target in ("active", "paused") else None
+    if start == "ended":
+        with pytest.raises(WorkOrderConflictError):
+            move_schedule(row, active=active, ended=target == "ended")
+        expected = start
+    else:
+        move_schedule(row, active=active, ended=target == "ended")
+        expected = start if target == "unchanged" else target
+    assert row.active == (expected == "active")
+    assert row.ended == (expected == "ended")
 
 
 @pytest.mark.parametrize("start", list(WorkOrderStatus))

@@ -120706,6 +120706,25 @@
               "title": "X-Barrels-Organisation"
             },
             "description": "Id of the organisation the request acts for. The caller must be an active member."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -120946,6 +120965,25 @@
               "title": "X-Barrels-Organisation"
             },
             "description": "Id of the organisation the request acts for. The caller must be an active member."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -121038,7 +121076,7 @@
           "workorders"
         ],
         "summary": "List maintenance schedules",
-        "description": "Includes paused schedules and their next due dates.",
+        "description": "Earliest next due date first, then id. Filter by asset or active (false for paused). Omit active to include ended schedules.",
         "operationId": "workordersListSchedules",
         "security": [
           {
@@ -121046,6 +121084,40 @@
           }
         ],
         "parameters": [
+          {
+            "name": "asset_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Asset Id"
+            }
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Active"
+            }
+          },
           {
             "name": "page",
             "in": "query",
@@ -121186,6 +121258,25 @@
               "title": "X-Barrels-Organisation"
             },
             "description": "Id of the organisation the request acts for. The caller must be an active member."
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Client-chosen key that makes a retried request safe.",
+              "title": "Idempotency-Key"
+            },
+            "description": "Client-chosen key that makes a retried request safe."
           }
         ],
         "requestBody": {
@@ -121609,12 +121700,116 @@
       }
     },
     "/api/v1/workorders/org/schedules/{schedule_id}": {
+      "get": {
+        "tags": [
+          "workorders"
+        ],
+        "summary": "Read a preventive schedule",
+        "description": "Read one schedule and its current version, including after it ends.",
+        "operationId": "workordersGetSchedule",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "schedule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Schedule Id"
+            }
+          },
+          {
+            "name": "X-Barrels-Organisation",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Id of the organisation the request acts for. The caller must be an active member.",
+              "title": "X-Barrels-Organisation"
+            },
+            "description": "Id of the organisation the request acts for. The caller must be an active member."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkOrderSchedulePublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account not permitted: inactive, not yet approved, or lacking the required permission",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      },
       "patch": {
         "tags": [
           "workorders"
         ],
-        "summary": "Pause or resume a schedule",
-        "description": "Keep the original calendar anchor and next due date.",
+        "summary": "Edit, pause, resume or end a schedule",
+        "description": "Send version to reject stale edits. Changing first_due, every or unit selects the first occurrence from today in Grenada after all issued dates. Pause and resume keep the due date. Set ended to true to stop permanently with workorders.schedules.end. Other edits require workorders.schedules.update.",
         "operationId": "workordersUpdateSchedule",
         "security": [
           {
@@ -267511,6 +267706,10 @@
             ],
             "title": "Note"
           },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
           "id": {
             "type": "string",
             "title": "Id"
@@ -267521,13 +267720,13 @@
             "title": "Created At"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
           "code",
           "kind",
           "place",
+          "version",
           "id",
           "created_at"
         ],
@@ -267535,6 +267734,19 @@
       },
       "WorkOrderAssetUpdate": {
         "properties": {
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
           "name": {
             "anyOf": [
               {
@@ -269478,6 +269690,14 @@
             "format": "date",
             "title": "First Due"
           },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "ended": {
+            "type": "boolean",
+            "title": "Ended"
+          },
           "id": {
             "type": "string",
             "title": "Id"
@@ -269497,13 +269717,14 @@
             "title": "Created At"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "template_id",
           "every",
           "unit",
           "first_due",
+          "version",
+          "ended",
           "id",
           "next_due",
           "active",
@@ -269513,16 +269734,119 @@
       },
       "WorkOrderScheduleUpdate": {
         "properties": {
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
           "active": {
-            "type": "boolean",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Active"
+          },
+          "ended": {
+            "anyOf": [
+              {
+                "type": "boolean",
+                "const": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended"
+          },
+          "template_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Id"
+          },
+          "asset_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place"
+          },
+          "every": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 1000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Every"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkOrderPeriod"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "first_due": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Due"
           }
         },
         "additionalProperties": false,
         "type": "object",
-        "required": [
-          "active"
-        ],
         "title": "WorkOrderScheduleUpdate"
       },
       "WorkOrderSort": {

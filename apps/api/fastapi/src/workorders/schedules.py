@@ -1,8 +1,9 @@
 """Preventive work is due on the organisation's Grenada calendar."""
 
-from datetime import date
+from collections.abc import Sequence
+from datetime import date, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.exceptions import AppValidationError
@@ -11,9 +12,11 @@ from src.organisations.models import (
     OrganisationStatus,
     PlatformOrganisation,
 )
+from src.pagination import PaginationParams
+from src.utils import timezones
 
-from . import dates, schemas, service
-from .models import WorkOrderAsset, WorkOrderSchedule, WorkOrderTemplate
+from . import dates, schemas, service, transitions
+from .models import WorkOrder, WorkOrderAsset, WorkOrderSchedule, WorkOrderTemplate
 
 
 async def create(
@@ -41,13 +44,79 @@ async def create(
     return schedule
 
 
-async def set_active(
-    session: AsyncSession, org: str, schedule_id: str, active: bool
+async def list_schedules(
+    session: AsyncSession,
+    org: str,
+    pagination: PaginationParams,
+    asset_id: str | None,
+    active: bool | None,
+) -> tuple[Sequence[WorkOrderSchedule], int]:
+    query = select(WorkOrderSchedule).where(WorkOrderSchedule.organisation_id == org)
+    if asset_id is not None:
+        query = query.where(WorkOrderSchedule.asset_id == asset_id)
+    if active is not None:
+        query = query.where(
+            WorkOrderSchedule.active.is_(active), WorkOrderSchedule.ended.is_(False)
+        )
+    return await service.page(
+        session,
+        query,
+        WorkOrderSchedule,
+        pagination,
+        (WorkOrderSchedule.next_due.asc(),),
+        newest_first=False,
+    )
+
+
+async def _next_due(session: AsyncSession, schedule: WorkOrderSchedule) -> date:
+    """While holding the schedule lock, include today unless already issued."""
+    last = await session.scalar(
+        select(func.max(WorkOrder.scheduled_for)).where(
+            WorkOrder.organisation_id == schedule.organisation_id,
+            WorkOrder.schedule_id == schedule.id,
+        )
+    )
+    yesterday = timezones.local_today() - timedelta(days=1)
+    return dates.next_date(
+        schedule.first_due,
+        max(yesterday, last or yesterday),
+        schedule.every,
+        dates.WorkOrderPeriod(schedule.unit),
+    )
+
+
+async def update(
+    session: AsyncSession,
+    org: str,
+    schedule_id: str,
+    body: schemas.WorkOrderScheduleUpdate,
 ) -> WorkOrderSchedule:
     schedule = await service.by_id(
         session, WorkOrderSchedule, org, schedule_id, lock=True
     )
-    schedule.active = active
+    service.check_version(schedule, body.version)
+    changes = body.model_dump(exclude_unset=True, exclude={"version"})
+    if all(getattr(schedule, field) == value for field, value in changes.items()):
+        return schedule
+    transitions.move_schedule(schedule, active=body.active, ended=bool(body.ended))
+    if body.template_id is not None and body.template_id != schedule.template_id:
+        await service.by_id(session, WorkOrderTemplate, org, body.template_id)
+        schedule.template_id = body.template_id
+    if "asset_id" in body.model_fields_set and body.asset_id != schedule.asset_id:
+        if body.asset_id is not None:
+            asset = await service.active_asset(session, org, body.asset_id)
+            schedule.place = asset.place
+        schedule.asset_id = body.asset_id
+    if body.place is not None:
+        schedule.place = body.place
+
+    first = body.first_due or schedule.first_due
+    every = body.every or schedule.every
+    unit = body.unit.value if body.unit else schedule.unit
+    if (first, every, unit) != (schedule.first_due, schedule.every, schedule.unit):
+        schedule.first_due, schedule.every, schedule.unit = first, every, unit
+        schedule.next_due = await _next_due(session, schedule)
+    schedule.version += 1
     await session.flush()
     return schedule
 
@@ -69,6 +138,7 @@ async def generate_due(session: AsyncSession, *, today: date) -> int:
             OrganisationApp.enabled.is_(True),
             PlatformOrganisation.status == OrganisationStatus.ACTIVE.value,
             WorkOrderSchedule.active.is_(True),
+            WorkOrderSchedule.ended.is_(False),
             WorkOrderSchedule.next_due <= today,
         )
         .order_by(WorkOrderSchedule.organisation_id, WorkOrderSchedule.id)
@@ -112,6 +182,7 @@ async def generate_due(session: AsyncSession, *, today: date) -> int:
             schedule.every,
             dates.WorkOrderPeriod(schedule.unit),
         )
+        schedule.version += 1
         created += 1
     await session.flush()
     return created

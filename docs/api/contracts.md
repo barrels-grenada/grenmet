@@ -4750,6 +4750,12 @@ Another organisation's records are 404.
 `/api/v1/workorders/org`, maintenance roles, private photos, asset labels, preventive
 schedules, the `workorders.open` outbox message and the `workorders.order_changed`
 integration event.
+Asset, template and schedule creation accept an optional `Idempotency-Key`.
+Asset and schedule edits accept the last seen `version` and return 409 on a
+mismatch. Read a single schedule at `GET /schedules/{schedule_id}` and PATCH
+the same path to edit, pause or resume it with `workorders.schedules.update`.
+Ending it permanently with `ended=true` requires `workorders.schedules.end`.
+
 Every POST on an order needs an `Idempotency-Key`. Status moves also need the order
 `version`; comments, lines, photos and ticks do not. The person who completed the work cannot
 close it. Nothing of this product was released before these rules.

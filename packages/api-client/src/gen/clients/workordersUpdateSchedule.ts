@@ -27,8 +27,8 @@ type WorkordersUpdateScheduleResponses = {
 
 /**
  * `PATCH /api/v1/workorders/org/schedules/{schedule_id}`
- * @description Keep the original calendar anchor and next due date.
- * @summary Pause or resume a schedule
+ * @description Send version to reject stale edits. Changing first_due, every or unit selects the first occurrence from today in Grenada after all issued dates. Pause and resume keep the due date. Set ended to true to stop permanently with workorders.schedules.end. Other edits require workorders.schedules.update.
+ * @summary Edit, pause, resume or end a schedule
  */
 export function workordersUpdateSchedule<ThrowOnError extends boolean = true>(
   options: Options<

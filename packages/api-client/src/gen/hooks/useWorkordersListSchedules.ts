@@ -21,6 +21,8 @@ type WorkordersListSchedulesOptions = {
   body?: never;
   path?: never;
   query?: {
+    asset_id?: string | null;
+    active?: boolean | null;
     page?: number;
     size?: number;
   };
@@ -77,7 +79,7 @@ export function workordersListSchedulesQueryOptions(
 
 /**
  * `GET /api/v1/workorders/org/schedules`
- * @description Includes paused schedules and their next due dates.
+ * @description Earliest next due date first, then id. Filter by asset or active (false for paused). Omit active to include ended schedules.
  * @summary List maintenance schedules
  */
 export function useWorkordersListSchedules<

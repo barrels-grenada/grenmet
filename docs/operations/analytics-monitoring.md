@@ -120,7 +120,7 @@ and free quota can be verified; replay/profiling/log ingestion remain disabled.
 The shared provider serves Elections, GMS, Docs, Signal, MBIA and public Events discovery. It imports the
 existing PostHog SDK on Events and Signal when a key is set, and loads GA4 only when analytics is accepted.
 
-Accepted means a saved Accept or, with no saved choice, a visitor outside the EU and UK (ADR-0075
+Accepted means a saved Accept or, with no saved choice, a visitor outside `OPT_IN_COUNTRIES` (the EEA, the UK, Gibraltar and the Crown dependencies) (ADR-0075
 decision 12). Events reads `CF-IPCountry` on the server; the static Signal site asks Cloudflare's
 `/cdn-cgi/trace` from the browser. Anything unknown counts as declined. Everyone else on Events and
 Signal is counted by page view only, with `cookieless_mode`: no cookie, no stored id, no identify, no
@@ -152,7 +152,7 @@ What the choice controls today, per app:
   and nothing else. The stored choice is there for the later slices that gate signed-in product
   analytics on it.
 
-Storage: the choice lasts 183 days. On the Next.js apps under `*.barrels.gd` it is a first-party cookie
+Storage: an Accept lasts 183 days; a Decline does not lapse (its cookie asks for 400 days). On the Next.js apps under `*.barrels.gd` it is a first-party cookie
 (`barrels_consent` on `.barrels.gd`; staging sites share `barrels_consent_staging` on
 `.staging.barrels.gd`; any other host keeps a host-only cookie) plus the site's local key as a fallback.
 The cookie holds the version, the choice and the time it was made, nothing else. The rules are
@@ -250,6 +250,14 @@ prefix (for example a personal API key set by mistake) is never served in
 `/runtime-env.js` and switches PostHog off. After Accept PostHog receives the
 visitor's IP address; the owner can turn on "Discard client IP data" in the
 PostHog project settings.
+
+### Erasing a deleted account
+
+Account deletion queues the account id, and an hourly worker job asks PostHog to
+delete that person and their events. The job is off until `POSTHOG_PERSONAL_API_KEY`
+and `POSTHOG_PROJECT_ID` are set (`docs/env.md`); requests wait in the queue
+meanwhile. Until then, delete by hand: in PostHog open People, search the account
+id, and delete the person together with their events.
 
 ## Signed-in funnels (cookieless PostHog)
 

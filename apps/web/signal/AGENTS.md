@@ -42,7 +42,7 @@ international audience. Light mode; readers subscribe to the newsletter (no sign
 
 ## Analytics, privacy and crawlers
 
-- `PostHogProvider app="signal"` in `src/app/layout.tsx`: PostHog runs only after the visitor's stored privacy choice (one shared prompt, `@barrelsgd/ui`); policy at `/privacy`. Never send search queries or form values to analytics.
+- `PostHogProvider app="signal"` in `src/app/layout.tsx`: PostHog counts every visit without cookies or an id; Google Analytics and identified PostHog follow the privacy choice (one shared prompt, `@barrelsgd/ui`), on until declined outside the countries in `OPT_IN_COUNTRIES` (ADR-0075); policy at `/privacy`. Never send search queries or form values to analytics.
 - `src/app/llms.txt` (built by `src/lib/llms-txt.ts`), `robots.ts` and `sitemap.ts` serve crawlers. `src/lib/zod-jitless.ts` stops Zod's eval probe under the CSP (#2163).
 
 ## Verification

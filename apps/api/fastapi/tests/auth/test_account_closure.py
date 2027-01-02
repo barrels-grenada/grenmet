@@ -393,6 +393,10 @@ async def test_the_authenticator_is_asked_for_and_the_code_survives_it(
         f"{CLOSED}/check", json={**body, "totp_code": pyotp.TOTP(secret).now()}
     )
     assert right.status_code == 200, right.text
+    download = await async_client.post(
+        f"{CLOSED}/export", json={"proof": right.json()["proof"]}
+    )
+    assert download.status_code == 200
 
 
 async def test_a_proof_works_once_and_only_for_its_closure(

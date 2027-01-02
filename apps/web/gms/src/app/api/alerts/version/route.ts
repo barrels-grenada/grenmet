@@ -1,6 +1,16 @@
 import { NextResponse } from "next/server";
 import { fetchActiveAlerts } from "@/lib/cap";
 import { warningVersion } from "@/lib/cap-alerts";
+import { nextRead } from "@/lib/next-read";
+import { isCloudflareWorker } from "@/lib/runtime";
+
+async function readVersion(): Promise<string | null> {
+  const alerts = await fetchActiveAlerts();
+  return alerts.status === "ok" ? warningVersion(alerts) : null;
+}
+
+// Every open page asks this, so under load one read answers all who wait for it.
+const sharedVersion = nextRead(readVersion, (version) => version === null);
 
 /**
  * Which warnings are in effect, as one short text. Every open page asks this a few
@@ -11,8 +21,11 @@ import { warningVersion } from "@/lib/cap-alerts";
  */
 export async function GET() {
   const headers = { "Cache-Control": "no-store" };
-  const alerts = await fetchActiveAlerts();
-  return alerts.status === "ok"
-    ? NextResponse.json({ version: warningVersion(alerts) }, { headers })
-    : NextResponse.json({ version: null }, { headers, status: 503 });
+  const version = await (isCloudflareWorker()
+    ? readVersion()
+    : sharedVersion());
+  return NextResponse.json(
+    { version },
+    { headers, status: version === null ? 503 : 200 }
+  );
 }

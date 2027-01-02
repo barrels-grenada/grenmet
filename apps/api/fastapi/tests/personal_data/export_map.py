@@ -140,6 +140,8 @@ NAMED_IN_THE_FILE: dict[str, tuple[str, ...]] = {
     "usernames that were given back": ("held_username",),
     "Security and audit records": (
         "account_closure",
+        # A deleted account's id, until PostHog has been asked to erase it.
+        "analytics.account_erasure",
         "audit_entry",
         "baseline_audit",
         "events.activity",

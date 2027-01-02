@@ -361,7 +361,8 @@ it("asks before a remark is lost, and is empty again once it is signed", async (
   expect(asks()).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: ACCEPT }));
   await waitFor(() => expect(remark.value).toBe(""));
-  expect(asks()).toBe(false);
+  // The hook drops its listener in an effect, which can run after the text.
+  await waitFor(() => expect(asks()).toBe(false));
 });
 
 it("tells a reader without the shift role that they cannot sign", async () => {

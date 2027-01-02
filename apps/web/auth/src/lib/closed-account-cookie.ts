@@ -6,8 +6,8 @@ import { env } from "./env";
 import { hostCookieDeletion, hostCookieName } from "./host-cookie";
 
 /**
- * What the API gave for a right code: good once, for ten minutes, to restore or wipe
- * one closed account. It stays in a cookie that no script can read, so it is never in
+ * What the API gave for a right code: good for ten minutes to download data, restore or wipe
+ * one closed account. Only restore or wipe spends it. It stays in a cookie that no script can read, so it is never in
  * the page, its address or its history.
  */
 const PROOF_COOKIE = "closed_account_proof";

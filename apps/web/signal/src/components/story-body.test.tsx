@@ -55,3 +55,19 @@ it("leaves out a link that has a sign-in in it", () => {
   expect(container.textContent).toContain("One");
   expect(container.querySelector("a")).toBeNull();
 });
+
+it("makes links only of the addresses the CMS does", () => {
+  const { container } = render(
+    <StoryBody
+      text={{
+        body: "",
+        markdown:
+          "[a](//elsewhere.example.test/) [b](irc://example.test/) [c](xmpp:a@example.test) [d](http://[) [e](mailto:news@example.test) [f](#dates)",
+      }}
+    />
+  );
+  expect(
+    [...container.querySelectorAll("a")].map((a) => a.getAttribute("href"))
+  ).toEqual(["mailto:news@example.test", "#dates"]);
+  expect(container.textContent).toContain("a b c d e f");
+});

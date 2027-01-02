@@ -27,6 +27,9 @@ import { SEND_AGAIN } from "@/lib/once";
 import { KeptForm } from "./kept-form";
 import { WriterProvider } from "./writer";
 
+const STILL_SENDING_NOTE = /It is still being sent\./u;
+const NO_ANSWER_NOTE = /no answer came back/u;
+
 afterEach(() => {
   cleanup();
   dropAllWords();
@@ -570,10 +573,10 @@ describe("a form that comes back", () => {
     const fetchMock = answer(201, { kind: "ok", message: "Done." });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     await waitFor(() => expect(goTo).toHaveBeenCalled());
-    // The page's version is new; the form's id and its time are the first try's.
+    // The form's id is the first one. Nothing was sent, so the time is the page's.
     expect(sent(fetchMock)).toMatchObject({
       kind: "other",
-      opened_at: "1",
+      opened_at: "2",
       request: "1",
       version: "2",
       what: "No light",
@@ -806,19 +809,35 @@ describe("a form that comes back", () => {
       finish[0]?.(Response.json({ kind: "ok" }, { status: 201 }))
     );
     open("ana", "3");
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "It is still being sent."
-    );
+    expect(screen.getByText("The first send was saved.")).toBeVisible();
+    expect(screen.getByText(STILL_SENDING_NOTE)).toBeVisible();
   });
 
-  it("gives an emptied form the page's own opening time", () => {
+  it("keeps the opening time of a sent form until it is emptied", () => {
+    answer(502, { kind: "failed" });
     fill(open("ana", "1"));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
     cleanup();
     const what = open("ana", "2");
     const opened = () => new FormData(what.form ?? undefined).get("opened_at");
     expect(opened()).toBe("1");
     fireEvent.click(screen.getByRole("button", { name: "Clear the form" }));
     expect(opened()).toBe("2");
+  });
+
+  it("keeps the number as sent when its form is emptied by hand", () => {
+    answer(502, { kind: "failed" });
+    fireEvent.input(open("ana", "1"), { target: { value: "Words" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    cleanup();
+    const what = open("ana", "2");
+    fireEvent.input(what, { target: { value: "" } });
+    fireEvent.input(what, { target: { value: "Written again" } });
+    cleanup();
+    const back = open("ana", "3");
+    const sent = new FormData(back.form ?? undefined);
+    expect(sent.get("opened_at")).toBe("1");
+    expect(sent.get("request")).toBe("1");
   });
 
   it("keeps the send notice through editing and a refused retry", async () => {
@@ -1233,6 +1252,21 @@ describe("page drafts", () => {
     }
   );
 
+  it("keeps a choice of Private made before any text", () => {
+    open("one", false, "on");
+    fireEvent.click(screen.getByLabelText("Private"));
+    cleanup();
+    open("one", false, "on");
+    expect(screen.getByLabelText("Private")).toBeChecked();
+    cleanup();
+    open("one", false, "on");
+    expect(screen.getByLabelText("Private")).toBeChecked();
+    fireEvent.click(screen.getByLabelText("Private"));
+    cleanup();
+    open("one", false, "on");
+    expect(screen.getByLabelText("Private")).not.toBeChecked();
+  });
+
   function sendPrivateNote() {
     let finish!: (response: Response) => void;
     const fetchMock = vi
@@ -1373,7 +1407,8 @@ describe("page drafts", () => {
     cleanup();
     open("one", false, "on");
     expect(screen.getByLabelText("Note")).toHaveValue("");
-    expect(screen.getByLabelText("Private")).not.toBeChecked();
+    // The screen showed it ticked, so the next note starts that way too.
+    expect(screen.getByLabelText("Private")).toBeChecked();
   });
 
   it("clears drafts on sign-out", () => {
@@ -1474,5 +1509,170 @@ describe("a late save on a form that shows a record", () => {
     ).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(fetchMock).toHaveBeenCalledOnce();
+  });
+});
+
+describe("late answers to a page that was left", () => {
+  function page(ui: React.ReactNode) {
+    return render(<WriterProvider id="ana">{ui}</WriterProvider>);
+  }
+  const ask = () => {
+    const finish: ((response: Response) => void)[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((done) => {
+            finish.push(done);
+          })
+      )
+    );
+    return (at: number, body: object, status: number) =>
+      act(async () => finish[at]?.(Response.json(body, { status })));
+  };
+  const note = (value = "") =>
+    page(
+      <KeptForm action="/api/late" comesBack>
+        <input aria-label="Words" defaultValue={value} name="words" />
+        <button type="submit">Send</button>
+      </KeptForm>
+    );
+  const words = () => screen.getByLabelText<HTMLInputElement>("Words");
+  const write = (value: string) =>
+    fireEvent.input(words(), { target: { value } });
+  const press = () =>
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+  it("says on return what a part save said", async () => {
+    const answerNow = ask();
+    note();
+    write("One");
+    press();
+    cleanup();
+    await answerNow(0, { kind: "partial", message: "Only a draft." }, 207);
+    note();
+    expect(screen.getByRole("status")).toHaveTextContent("Only a draft.");
+    expect(words()).toHaveValue("");
+  });
+
+  it("closes an older send with no answer when a later one is saved", async () => {
+    const answerNow = ask();
+    note();
+    write("One");
+    press();
+    await answerNow(0, { kind: "failed" }, 502);
+    write("Two");
+    press();
+    cleanup();
+    await answerNow(1, { kind: "ok" }, 201);
+    note();
+    expect(screen.queryByText(NO_ANSWER_NOTE)).toBeNull();
+  });
+
+  it("keeps the mark of a later send with other words", async () => {
+    const answerNow = ask();
+    note();
+    write("One");
+    press();
+    cleanup();
+    note();
+    write("Two");
+    press();
+    cleanup();
+    await answerNow(1, { kind: "failed" }, 502);
+    await answerNow(0, { kind: "ok" }, 201);
+    note();
+    expect(screen.getByText(NO_ANSWER_NOTE)).toBeVisible();
+  });
+});
+
+describe("a late part save on a form that shows a record", () => {
+  it.each([
+    ["New", 2],
+    ["Other", 1],
+  ])(
+    "asks which text to use only when the page shows other text (%s)",
+    async (shown, sends) => {
+      let finish!: (response: Response) => void;
+      const fetchMock = vi.fn(
+        () =>
+          new Promise<Response>((done) => {
+            finish = done;
+          })
+      );
+      vi.stubGlobal("fetch", fetchMock);
+      const open = (shown: string) =>
+        render(
+          <WriterProvider id="ana">
+            <KeptForm action="/api/part" comesBack keep="reason">
+              <input aria-label="Notes" defaultValue={shown} name="notes" />
+              <input aria-label="Reason" name="reason" />
+              <button type="submit">Send</button>
+            </KeptForm>
+          </WriterProvider>
+        );
+      const type = (label: string, value: string) =>
+        fireEvent.input(screen.getByLabelText(label), { target: { value } });
+      open("Old");
+      type("Notes", "New");
+      type("Reason", "Because");
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+      cleanup();
+      // Read after the save, the page shows what was sent, or a colleague's text.
+      open(shown);
+      await act(async () =>
+        finish(
+          Response.json(
+            { kind: "partial", message: "Only part was saved." },
+            { status: 207 }
+          )
+        )
+      );
+      expect(screen.getByLabelText("Notes")).toHaveValue("New");
+      fireEvent.click(screen.getByRole("button", { name: "Send" }));
+      expect(fetchMock).toHaveBeenCalledTimes(sends);
+    }
+  );
+});
+
+describe("a late answer while another form is in use", () => {
+  it("does not take the focus", async () => {
+    let finish!: (response: Response) => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((done) => {
+            finish = done;
+          })
+      )
+    );
+    const open = () =>
+      render(
+        <WriterProvider id="ana">
+          <KeptForm action="/api/record" comesBack>
+            <input aria-label="Name" name="name" />
+            <button type="submit">Send</button>
+          </KeptForm>
+          <KeptForm action="/api/other">
+            <input aria-label="Other" name="other" />
+          </KeptForm>
+        </WriterProvider>
+      );
+    open();
+    fireEvent.input(screen.getByLabelText("Name"), {
+      target: { value: "New" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    cleanup();
+    open();
+    screen.getByLabelText("Other").focus();
+    await act(async () =>
+      finish(Response.json({ kind: "ok" }, { status: 201 }))
+    );
+    expect(
+      screen.getByRole("button", { name: "Read the page again" })
+    ).toBeVisible();
+    expect(screen.getByLabelText("Other")).toHaveFocus();
   });
 });

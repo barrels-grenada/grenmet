@@ -2,7 +2,14 @@
 
 import pytest
 
-from src.auth import app_service, closed_accounts, devices, modern, modern_service
+from src.auth import (
+    app_service,
+    closed_accounts,
+    devices,
+    lockout,
+    modern,
+    modern_service,
+)
 from src.auth.code_risk import CodeRequestRisk
 from src.auth.lockout import LoginLockout
 from src.auth.routers import login, twofa, users
@@ -41,6 +48,7 @@ def no_shared_rate_limits(monkeypatch: pytest.MonkeyPatch) -> None:
         "closed_account_ip_limit",
     ):
         monkeypatch.setattr(closed_accounts, name, disabled())
+    monkeypatch.setattr(lockout.personal_export_start_limit, "_enabled", False)
     # No Redis: the sign-in check is always required, so these tests never share
     # the live counters. A test of the risk rule patches in a fake Redis.
     monkeypatch.setattr(modern, "code_request_risk", CodeRequestRisk(redis_url=None))

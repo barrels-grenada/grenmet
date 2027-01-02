@@ -106,6 +106,10 @@ accept.addEventListener("click", () =>
 document
   .getElementById("analytics-decline")
   .addEventListener("click", () => choose("declined"));
+// From store.mjs. Counted only for a person who accepted.
+window.addEventListener("barrels:search-empty", () => {
+  if (active) captureGoogleEvent(config, "search_found_nothing", {});
+});
 window.addEventListener("storage", sync);
 window.addEventListener("focus", sync);
 window.setInterval(sync, 60_000);

@@ -381,23 +381,12 @@ async def test_urgent_event_cannot_be_turned_off(
     assert response.json()["code"] == "urgent_event_not_snoozable"
 
 
-async def test_urgent_event_cannot_lose_every_recipient_role(
+async def test_urgent_event_with_defaults_cannot_lose_every_recipient_role(
     async_client: httpx.AsyncClient,
     superuser_token_headers_async: dict[str, str],
-    db_async: AsyncSession,
 ) -> None:
-    db_async.add(
-        NotificationSetting(
-            organisation_id="gaa",
-            event_key=URGENT,
-            enabled=True,
-            email_enabled=True,
-            recipient_roles=["forecaster"],
-        )
-    )
-    await db_async.commit()
     response = await async_client.put(
-        SETTING,
+        "/api/v1/notifications/settings/wxwatch.receiver_stalled?organisation_id=gaa",
         json=_setting_body(recipient_roles=[]),
         headers=superuser_token_headers_async,
     )

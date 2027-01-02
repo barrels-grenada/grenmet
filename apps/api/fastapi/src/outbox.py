@@ -459,8 +459,16 @@ async def drain(
         .order_by(Outbox.next_attempt_at, Outbox.created_at)
     )
     queues: list[deque[_Candidate]] = [deque(), deque(), deque()]
+    # Keep due order within each group, but create notices before sending mail.
+    warning_mail: deque[_Candidate] = deque()
     for row_id, topic, rank in candidates:
-        queues[rank].append((row_id, topic))
+        queue = (
+            warning_mail
+            if rank == WARNING and topic.startswith("email.")
+            else queues[rank]
+        )
+        queue.append((row_id, topic))
+    queues[WARNING].extend(warning_mail)
     mail_strikes = 0
     finished = attempts = regular = 0
     run = object()
@@ -587,10 +595,10 @@ def _forget_message(session: AsyncSession, run_info: dict[Any, Any]) -> None:
 
 
 def _failure_log(error: Exception, **fields: Any) -> dict[str, Any]:
-    """Email errors are logged by class. Provider and database errors can quote mail."""
+    """Log by class where provider or database errors can quote a message."""
     extra = {**fields, "error_type": type(error).__name__}
     if fields.get("topic", "").startswith(
-        "email."
+        ("email.", "event:notifications:aviationmet.")
     ) or email_module.is_mail_provider_error(error):
         return {"extra": extra}
     return {"extra": extra, "exc_info": error}

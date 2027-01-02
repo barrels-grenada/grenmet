@@ -92,6 +92,7 @@ ASKS_THE_RULE = {
 }
 # These write to nobody: they read a source, check a proof or hand work to a service.
 WRITES_TO_NOBODY = {
+    "analytics/erasure.py",  # asks PostHog to delete a deleted account's record
     "auth/app_service.py",
     "auth/breached_passwords.py",
     "auth/modern_service.py",
@@ -164,6 +165,7 @@ WRITING = {
     "webpush",
 }
 WRITES = {
+    "analytics/erasure.py": 1,  # the deletion request to PostHog
     "auth/modern_service.py": 1,  # Google checks a sign-in
     "bookings/email_code.py": 2,  # our own store of codes
     "cap/publish/publishers.py": 1,

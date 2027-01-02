@@ -1,4 +1,6 @@
 import { PostHogProvider } from "@barrelsgd/ui/components/posthog-provider";
+import { defaultConsentForCountry } from "@barrelsgd/ui/lib/consent";
+import { headers } from "next/headers";
 import { BUY_BAR_SPACE_CLASS } from "@/components/discovery/buy-bar-space";
 import {
   SiteBottomNav,
@@ -17,6 +19,10 @@ export default async function PublicLayout({
   const analytics = {
     privacyHref: "/privacy",
     userId: session?.userId ?? null,
+    // On until declined outside the EU and UK (ADR-0075 decision 12).
+    regionDefault: defaultConsentForCountry(
+      (await headers()).get("cf-ipcountry")
+    ),
   };
 
   return (

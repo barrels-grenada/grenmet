@@ -18,12 +18,17 @@ remediation, Discord integration or application deployment was added in this pas
 | --- | --- | --- |
 | Cloudflare Web Analytics | every visit, without cookies | every site behind the `barrels.gd`, `eugine.me` and `babydollbeautybar.com` zones, staging and our own checks included (filter by host) |
 | Google Analytics | visitors who accept | one property for each public production site |
-| PostHog Web analytics | visitors who accept | public pages of Events and Signal only |
+| PostHog Web analytics | every visit: without cookies or an id unless the visitor accepts | public pages of Events and Signal only |
 
 PostHog Web analytics reads only `$pageview` and `$pageleave`. Until 1 January
 2027 the code sent neither, so its weekly digest showed zero. Countries,
 devices and referrers stay empty there by design. Weather and MBIA wait for a
 separate PostHog project for each client (ADR-0033, #2672).
+
+A visit without acceptance is sent in PostHog's cookieless mode. It needs
+**cookieless tracking** switched on in the PostHog project (Settings, Web
+analytics); until then PostHog drops those events and nothing else changes.
+Their visitor numbers are unique within one day only: the hash changes daily.
 
 ### Check public website coverage
 
@@ -113,7 +118,13 @@ and free quota can be verified; replay/profiling/log ingestion remain disabled.
 ## Public collection
 
 The shared provider serves Elections, GMS, Docs, Signal, MBIA and public Events discovery. It imports the
-existing PostHog SDK only after consent, and loads GA4 only after consent.
+existing PostHog SDK on Events and Signal when a key is set, and loads GA4 only when analytics is accepted.
+
+Accepted means a saved Accept or, with no saved choice, a visitor outside the EU and UK (ADR-0075
+decision 12). Events reads `CF-IPCountry` on the server; the static Signal site asks Cloudflare's
+`/cdn-cgi/trace` from the browser. Anything unknown counts as declined. Everyone else on Events and
+Signal is counted by page view only, with `cookieless_mode`: no cookie, no stored id, no identify, no
+named actions and no GA4.
 
 The question is one shared prompt (#2703, `packages/ui/src/components/consent-prompt.tsx`): one line,
 Accept and Decline at the same size, a Details link, no dialog and no second layer. It is shown after the
@@ -130,7 +141,7 @@ What the choice controls today, per app:
 
 - Elections, GMS, Docs, Signal, MBIA and the public Events discovery routes: Accept starts GA4 on
   approved production origins, and PostHog on Events and Signal when the run-time key is set (#2637); Decline, withdrawal or a browser signal
-  stops them and removes their identifiers. A Decline made in another tab or on another Next.js Barrels
+  stops them and removes their identifiers, leaving only the cookieless page count on Events and Signal. A Decline made in another tab or on another Next.js Barrels
   site is picked up on the storage event, on window focus, or within 60 seconds.
 - Bookings, Account and sign-in (auth) show the prompt and store the choice, but neither Accept nor
   Decline changes what they send today. Bookings and Account (and Events, beside its GA4) send the

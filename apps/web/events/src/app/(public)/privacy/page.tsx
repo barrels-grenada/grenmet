@@ -40,24 +40,36 @@ export default function PrivacyPage() {
       <section className="space-y-2">
         <h2 className="text-body-base font-semibold">Analytics and cookies</h2>
         <p className="text-body-base text-muted-foreground">
-          We ask whether you accept analytics. Nothing in this paragraph runs
-          unless you choose &ldquo;Accept&rdquo;, and then only on the home page
-          and the event and group pages. If you accept, Google Analytics and
-          PostHog count which section of the site was opened and the version of
-          the site. PostHog also receives a random visit id and tab id, and the
-          time you leave the page. Neither receives your name, your email
-          address or anything you type, and member and organiser pages are left
-          out.
+          We count every visit to the home page and the event and group pages
+          with PostHog, whether or not you accept analytics, and also when your
+          browser sends Do Not Track or Global Privacy Control. Without your
+          acceptance this uses no cookie and no identifier: PostHog receives
+          your IP address and browser type, turns them into a code that changes
+          every day so that one person is not counted twice in a day, and then
+          discards both. With it we keep only the section opened and the site
+          version. The only thing kept in your browser is your choice.
+        </p>
+        <p className="text-body-base text-muted-foreground">
+          Further analytics is yours to accept or decline. Outside the European
+          Union and the United Kingdom it is on until you decline; inside them,
+          or where we cannot tell, it is off until you accept. It runs only on
+          the home page and the event and group pages. While it is on, Google
+          Analytics and PostHog count which section of the site was opened and
+          the version of the site. PostHog also receives a random visit id and
+          tab id, and the time you leave the page. If you are signed in, PostHog
+          counts you under your Barrels account number, an internal number and
+          not your name or email address. Neither service receives your name,
+          your email address or anything you type, and member and organiser
+          pages are left out.
         </p>
         <p className="text-body-base text-muted-foreground">
           Both services receive your IP address, because your browser contacts
-          them directly. PostHog uses it to deliver the request; we have
-          switched off its location lookup. Google Analytics sets cookies in
-          your browser, and PostHog stores an anonymous identifier in your
-          browser, until you withdraw your consent. There is no advertising and
-          no recording of your screen. You can change your choice at any time
-          with &ldquo;Privacy choices&rdquo; at the bottom of the page;
-          withdrawing removes those cookies and the identifier.
+          them directly. PostHog&rsquo;s location lookup is switched off. While
+          analytics is on, Google Analytics sets cookies in your browser and
+          PostHog stores an identifier there. There is no advertising and no
+          recording of your screen. You can change your choice at any time with
+          &ldquo;Privacy choices&rdquo; at the bottom of the page; declining
+          removes those cookies and the identifier.
         </p>
         <p className="text-body-base text-muted-foreground">
           Separately, event pages, ticket checkout and order confirmation send

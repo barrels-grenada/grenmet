@@ -65,7 +65,7 @@ export default function RootLayout({
     >
       <body className="bg-background text-foreground min-h-screen font-sans antialiased">
         <PublicEnvScript />
-        <PostHogProvider app="signal" privacyHref="/privacy">
+        <PostHogProvider app="signal" detectRegion privacyHref="/privacy">
           <SkipLink />
           {IS_PREVIEW ? (
             <p className="bg-signal-gold text-signal-ink px-4 py-2 text-center text-sm font-semibold sm:px-8">

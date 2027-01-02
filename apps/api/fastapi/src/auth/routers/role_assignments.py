@@ -18,7 +18,7 @@ from src.dependencies import (
     SessionDep,
     StepUpTokenDep,
     get_current_role_assigner,
-    require_console_step_up,
+    require_assignment_step_up,
 )
 from src.exceptions import NotFoundError
 from src.models import ApiError
@@ -102,7 +102,7 @@ async def read_role_assignment(
 
 @router.post(
     "",
-    dependencies=[Depends(require_console_step_up)],
+    dependencies=[Depends(require_assignment_step_up)],
     response_model=UserRoleAssignmentPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Create role assignment",
@@ -138,7 +138,7 @@ async def create_role_assignment(
 
 @router.patch(
     "/{assignment_id}",
-    dependencies=[Depends(require_console_step_up)],
+    dependencies=[Depends(require_assignment_step_up)],
     response_model=UserRoleAssignmentPublic,
     summary="Update role assignment",
     description="Update a user-role assignment (within active user.roles.assign scope).",
@@ -185,7 +185,7 @@ async def update_role_assignment(
 
 @router.delete(
     "/{assignment_id}",
-    dependencies=[Depends(require_console_step_up)],
+    dependencies=[Depends(require_assignment_step_up)],
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Revoke role assignment",
     description="Superusers revoke any assignment. Scoped managers revoke ordinary staff grants within active management scope. Revoking authority immediately disables grants issued through it.",

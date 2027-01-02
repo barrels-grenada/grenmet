@@ -3,8 +3,8 @@
 # Run from your own machine, so nothing is copied to the server:
 #   ssh -t deploy@<host> "$(cat scripts/ops/server-check.sh)" | tee check.txt
 # The output describes a live server: keep it out of this public repository.
-# Prints names, counts and sizes. Never prints environment values or file contents. The only log
-# text shown is certificate errors, and database and system error messages with values blanked.
+# Prints names, counts and sizes. Never prints environment values or file contents. Error messages
+# can carry secrets, so they are only counted; the one log text shown is proxy certificate errors.
 export LC_ALL=C TERM=dumb
 # Ask for the sudo password once (some checks need it). Skipping it is fine.
 sudo -n true 2>/dev/null || sudo -v -p 'sudo password (Enter 3 times to skip): ' || true
@@ -70,9 +70,9 @@ main() {
       c=$(timeout 40 $D logs --since 24h "$n" 2>&1 | grep -ciE '\berror\b|exception|traceback|critical|fatal')
       [ "$c" = 0 ] || printf '%s=%s ' "$n" "$c"
     done; echo
-    echo "-- database error messages 24h (values blanked)"
+    echo "-- database error lines 24h (counts only)"
     n=$(d ps --filter label=com.docker.compose.service=db --format '{{.Names}}' | head -1)
-    [ -z "$n" ] || timeout 40 $D logs --since 24h "$n" 2>&1 | grep -oE '(ERROR|FATAL|PANIC): .*' | sed -E "s/\"[^\"]*\"/\"?\"/g; s/'[^']*'/'?'/g; s/\([^)]*\)/(?)/g; s/[0-9]+/N/g" | cut -c1-150 | sort | uniq -c | sort -rn | head -6
+    [ -z "$n" ] || echo "$(timeout 40 $D logs --since 24h "$n" 2>&1 | grep -oE '(ERROR|FATAL|PANIC):' | tr -d ':' | sort | uniq -c | awk '{printf "%s=%s ",$2,$1}')"
     echo "-- docker disk"
     d system df --format '{{.Type}}: total={{.TotalCount}} size={{.Size}} reclaimable={{.Reclaimable}}'
   fi
@@ -135,8 +135,6 @@ main() {
   h "ERRORS, 24h and 7d"
   echo "system err lines 24h: $(s journalctl -p err --since -24h -q --no-pager | wc -l)"
   echo "by source: $(s journalctl -p err --since -24h -q -o json --output-fields=SYSLOG_IDENTIFIER | grep -oE '"SYSLOG_IDENTIFIER":"[^"]*"' | cut -d'"' -f4 | sort | uniq -c | sort -rn | head -6 | awk '{printf "%s=%s ",$2,$1}')"
-  echo "top system error messages 24h:"
-  s journalctl -p err --since -24h -q -o cat | sed -E 's/[0-9]+/N/g' | cut -c1-110 | sort | uniq -c | sort -rn | head -4
   echo "kernel out-of-memory kills 7d: $(s journalctl -k --since -7d -q | grep -ciE 'out of memory|oom-kill')"
   echo "sudo used: $(sudo -n true 2>/dev/null && echo yes || echo 'NO, some lines above are empty')"
   echo "== END =="

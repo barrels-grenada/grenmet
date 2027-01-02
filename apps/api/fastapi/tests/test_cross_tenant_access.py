@@ -60,6 +60,7 @@ from src.events.models import ScanJob
 from src.events.service import scan_jobs, scan_volunteers
 from src.feature_flags import service as flags
 from src.feature_flags.models import FeatureFlag
+from src.feature_flags.releases import PURCHASE_ORDERS
 from src.hr.documents import service as hr_documents_service
 from src.hr.documents.models import DocumentCategory, EmployeeDocument
 from src.hr.models import Organisation
@@ -92,9 +93,11 @@ from src.rewards_social import service as social
 from src.rewards_social.models import Challenge, ChallengeMetric, Gift
 from src.storage import service as storage
 from src.storage.models import OrgUpload, UploadStatus
+from src.stores import models as stores
 from src.ticketing.models import TicketingScanExport
 from src.utils.datetime import utc_now
 from src.webhooks_out import delivery, ssrf
+from src.workorders.models import WorkOrderAsset
 from tests.aviationmet.test_warning_routes import _grant as grant_role
 from tests.bookings.test_bookings_api import _booking, _configure
 from tests.events import conftest as events_conftest
@@ -110,6 +113,7 @@ from tests.factories import make_user as make_db_user
 from tests.hr import payroll_setup
 from tests.organisations.support import headers_for, make_org
 from tests.profile_images.test_profile_images import FakeStore, _jpeg
+from tests.stores import test_purchase_orders as purchasing
 from tests.tenancies import support as property_support
 from tests.ticketing import org_support as ticketing_support
 from tests.ticketing.support import make_event, make_pairing, make_ticket
@@ -161,6 +165,7 @@ STATE_TABLES: dict[str, tuple[Table, ...]] = {
     "fleet": _tables("fleet"),
     "incidents": _tables("incidents"),
     "workorders": _tables("workorders"),
+    "stores": _tables("stores"),
     "inspections": _tables("inspections"),
     "tenancies": _tables("tenancies"),
     "passes": _tables("passes"),
@@ -1512,6 +1517,139 @@ def work_at(*actions: str) -> Factory:
     return make
 
 
+PURCHASES = "/stores/org/purchase-orders"
+PO = PURCHASES + "/{order_id}"
+FIRST_VOTE = {"version": 2, "round": 1, "step": 1}
+
+
+def purchase_terms(params: Params, prefix: str = "") -> dict[str, Any]:
+    return {
+        "asset_id": params[prefix + "asset_id"],
+        "requisition_id": params[prefix + "requisition_id"],
+        "supplier": "Example workshop",
+        "budget_reference": "MOON",
+        "budget_year": 2038,
+        "currency": "XCD",
+        "lines": [{"source_line_id": params[prefix + "line_id"], "amount_minor": 500}],
+    }
+
+
+async def _purchase(
+    w: World, tenant: Tenant, state: stores.PurchaseStatus, *, signing: bool
+) -> Params:
+    """A real order at this desk, with an independent policy setter and signer."""
+    org = tenant.org_id
+    department = f"dept_{org}"
+    w.db.add(Organisation(id=org, code=org, name="Example workshop"))
+    await org_service.set_app_enabled(
+        w.db, organisation_id=org, app_key="purchasing", enabled=True
+    )
+    await w.db.commit()
+    maker = await purchasing.member(
+        w.db,
+        "purchasing-preparer",
+        "workorders-auditor",
+        department=department,
+        org=org,
+    )
+    role, _ = await make_role_with_permission(w.db, "stores.view")
+    await assign_role(
+        w.db,
+        user=maker.user,
+        role=role,
+        scope=RoleAssignmentScope.ALL,
+        organisation_id=org,
+    )
+    signer = await purchasing.member(
+        w.db, "purchasing-signer", department=department, org=org
+    )
+    manager = await purchasing.member(
+        w.db, "purchasing-policy", department=department, org=org
+    )
+    policy = await w.client.put(
+        f"{API}{PURCHASES}/settings",
+        headers=manager.headers,
+        json={
+            "version": 0,
+            "currency": "XCD",
+            "levels": [
+                {"name": "First", "minimum_minor": 0, "signers": [str(signer.user.id)]}
+            ],
+        },
+    )
+    assert policy.status_code == 200, policy.text
+
+    asset = WorkOrderAsset(
+        organisation_id=org, code="L1", name="Lamp", kind="Light", place="Workshop"
+    )
+    item = stores.StoreItem(
+        organisation_id=org, sku="S1", name="Switch", category="Parts", unit="piece"
+    )
+    w.db.add_all([asset, item])
+    await w.db.flush()
+    line = stores.RequisitionLine(
+        item_id=item.id, requested_quantity=1, approved_quantity=1
+    )
+    source = stores.Requisition(
+        organisation_id=org,
+        department_id=department,
+        requester_user_id=tenant.person.id,
+        status=stores.RequisitionStatus.APPROVED,
+        lines=[line],
+    )
+    w.db.add(source)
+    await w.db.commit()
+    params = {
+        "asset_id": asset.id,
+        "requisition_id": str(source.id),
+        "line_id": str(line.id),
+    }
+    tenant.app_headers = maker.headers
+    draft = await w.client.post(
+        f"{API}{PURCHASES}",
+        headers=_headers(tenant, "app-org"),
+        json=purchase_terms(params),
+    )
+    assert draft.status_code == 200, draft.text
+    assert draft.json()["can_submit"]
+    params["order_id"] = draft.json()["id"]
+    path = f"{API}{PURCHASES}/{params['order_id']}"
+    if state != stores.PurchaseStatus.DRAFT:
+        submitted = await w.client.post(
+            f"{path}/submit", headers=_headers(tenant, "app-org"), json={"version": 1}
+        )
+        assert submitted.status_code == 200, submitted.text
+        assert submitted.json()["status"] == "waiting"
+    if signing or state == stores.PurchaseStatus.APPROVED:
+        tenant.app_headers = signer.headers
+    if state == stores.PurchaseStatus.APPROVED:
+        approved = await w.client.post(
+            f"{path}/approve", headers=_headers(tenant, "app-org"), json=FIRST_VOTE
+        )
+        assert approved.status_code == 200, approved.text
+        assert approved.json()["can_print"]
+    return params
+
+
+def purchase_at(state: stores.PurchaseStatus, *, signing: bool = False) -> Factory:
+    async def make(w: World) -> Params:
+        await _flags_on(w, PURCHASE_ORDERS.key)
+        w.monkeypatch.setattr(
+            auth_settings, "AUTH_TOTP_ENCRYPTION_KEYS", [Fernet.generate_key().decode()]
+        )
+        a = await _purchase(w, w.a, state, signing=signing)
+        b = await _purchase(w, w.b, state, signing=signing)
+        return {**a, **{f"b_{key}": value for key, value in b.items()}}
+
+    return make
+
+
+purchase_draft = purchase_at(stores.PurchaseStatus.DRAFT)
+purchase_waiting = purchase_at(stores.PurchaseStatus.WAITING)
+purchase_vote = purchase_at(stores.PurchaseStatus.WAITING, signing=True)
+purchase_approved = purchase_at(stores.PurchaseStatus.APPROVED)
+
+
 CARPARK = "/carpark/org/car-parks"
 CARPARK_INPUT = {"name": "Main", "place": "By the terminal"}
 
@@ -2748,6 +2886,38 @@ CASES: list[Case] = [
         {"version": 4, "reason": "Loose"},
     ),
     Case("POST", f"{WO}/reopen", work_at("start", "complete", "close"), {"version": 5}),
+    # Purchase orders. The two desks use separate live Operations sessions.
+    Case("GET", PO, purchase_waiting, auth="app-org"),
+    Case("GET", f"{PO}/print", purchase_approved, auth="app-org"),
+    Case(
+        "PUT",
+        PO,
+        purchase_draft,
+        lambda p: {**purchase_terms(p), "version": 1, "supplier": "Another workshop"},
+        auth="app-org",
+        other_body=lambda p: {
+            **purchase_terms(p, "b_"),
+            "version": 1,
+            "supplier": "Another workshop",
+        },
+    ),
+    Case("POST", f"{PO}/submit", purchase_draft, {"version": 1}, auth="app-org"),
+    Case("POST", f"{PO}/withdraw", purchase_waiting, {"version": 2}, auth="app-org"),
+    Case("POST", f"{PO}/approve", purchase_vote, FIRST_VOTE, auth="app-org"),
+    Case(
+        "POST",
+        f"{PO}/reject",
+        purchase_vote,
+        {**FIRST_VOTE, "reason": "No longer needed"},
+        auth="app-org",
+    ),
+    Case(
+        "POST",
+        f"{PO}/return",
+        purchase_vote,
+        {**FIRST_VOTE, "reason": "Revise quote"},
+        auth="app-org",
+    ),
     # carpark
     Case(
         "PUT",
@@ -3391,7 +3561,14 @@ async def _state(case: Case) -> dict[str, list[str]]:
 
 
 @pytest.mark.parametrize(
-    "case", CASES, ids=[f"{case.method} {case.path}" for case in CASES]
+    "case",
+    [
+        pytest.param(case, marks=pytest.mark.real_step_up)
+        if case.path.startswith(PO)
+        else case
+        for case in CASES
+    ],
+    ids=[f"{case.method} {case.path}" for case in CASES],
 )
 async def test_another_tenant_is_refused(
     case: Case,
@@ -3431,9 +3608,22 @@ async def test_another_tenant_is_refused(
             f"LEAK? {case.method} {case.path} {label}: "
             f"{response.status_code} {response.text[:300]}"
         )
+        if case.path.startswith(PO) and label == "as B":
+            assert response.status_code == 404
+            assert response.json()["detail"] == "Purchase order not found"
     assert await _state(case) == before, (
         f"LEAK? a refused {case.method} {case.path} changed stored rows"
     )
+
+    if case.path.startswith(PO):
+        # The same caller and body must work when only the order ID changes.
+        control = await async_client.request(
+            case.method,
+            _url(case, {**params, "order_id": params["b_order_id"]}),
+            headers=_headers(world.b, case.auth),
+            json=own_body,
+        )
+        assert control.status_code == 200, control.text[:300]
 
     own = await async_client.request(
         case.method,

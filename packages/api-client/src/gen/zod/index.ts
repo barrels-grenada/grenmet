@@ -321,6 +321,20 @@ export {
   authAdminActivateAccountStatus422Schema,
 } from "./authAdminActivateAccountSchema.js";
 export {
+  authAdminAppointFirstHrAdminBodySchema,
+  authAdminAppointFirstHrAdminErrorSchema,
+  authAdminAppointFirstHrAdminPathOrganisationIdSchema,
+  authAdminAppointFirstHrAdminPathSchema,
+  authAdminAppointFirstHrAdminResponseSchema,
+  authAdminAppointFirstHrAdminStatus201Schema,
+  authAdminAppointFirstHrAdminStatus400Schema,
+  authAdminAppointFirstHrAdminStatus401Schema,
+  authAdminAppointFirstHrAdminStatus403Schema,
+  authAdminAppointFirstHrAdminStatus404Schema,
+  authAdminAppointFirstHrAdminStatus409Schema,
+  authAdminAppointFirstHrAdminStatus422Schema,
+} from "./authAdminAppointFirstHrAdminSchema.js";
+export {
   authAdminChangeUsernameBodySchema,
   authAdminChangeUsernameErrorSchema,
   authAdminChangeUsernamePathSchema,
@@ -8468,6 +8482,7 @@ export { findingSolveSchema } from "./findingSolveSchema.js";
 export { findingStatusSchema } from "./findingStatusSchema.js";
 export { findingUpdateSchema } from "./findingUpdateSchema.js";
 export { finishInspectionSchema } from "./finishInspectionSchema.js";
+export { firstHrAdminSchema } from "./firstHrAdminSchema.js";
 export { flagPublicSchema } from "./flagPublicSchema.js";
 export { flagReasonSchema } from "./flagReasonSchema.js";
 export { flagResolveSchema } from "./flagResolveSchema.js";

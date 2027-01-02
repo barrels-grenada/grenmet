@@ -100,7 +100,7 @@ function PersonRoleRow({
         Revoke it in Organisation roles
       </span>
     );
-  } else if (held !== undefined) {
+  } else if (held !== undefined && (held || role.name !== "hr-admin")) {
     change = (
       <form action={setPersonRoleAction} className="inline">
         <input name="user_id" type="hidden" value={userId} />

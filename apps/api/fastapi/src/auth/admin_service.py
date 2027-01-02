@@ -46,6 +46,7 @@ from src.auth.constants import (
 from src.auth.email_verification import require_verified_or_admin_activated
 from src.auth.models import (
     Role,
+    RoleAssignmentScope,
     User,
     UserRoleAssignment,
     UserRoleLink,
@@ -65,7 +66,12 @@ from src.auth.schemas import (
 from src.exceptions import AppException, AuthorizationError, NotFoundError
 from src.feature_flags import service as flag_service
 from src.feature_flags.keys import ADMIN_CONSOLE_ROLES
-from src.organisations.models import Membership, MembershipStatus, PlatformOrganisation
+from src.organisations.models import (
+    Membership,
+    MembershipStatus,
+    OrganisationStatus,
+    PlatformOrganisation,
+)
 from src.utils.datetime import utc_now
 
 PEOPLE_READ_PERMISSION = "user.read.all"
@@ -425,6 +431,10 @@ async def grant_role_link(
     """Idempotent plain ``user_role`` link: no employment record or organisation
     needed (ADR-0070 section 1)."""
     target, role = await _user_and_role(session, user_id, role_id)
+    if role.name == "hr-admin":
+        raise AuthorizationError(
+            "Use First HR administrator or give roles in Barrels HR."
+        )
     if not target.is_active:
         raise AppException("The account is inactive", 400)
     await require_verified_or_admin_activated(session, target, "receive a console role")
@@ -458,14 +468,117 @@ async def revoke_role_link(
         await session.commit()
 
 
+async def _hr_admins(session: AsyncSession, org_ids: list[str]) -> set[str]:
+    from src.auth.delegation import valid_delegated_assignments
+
+    now = utc_now()
+    rows = await session.scalars(
+        select(UserRoleAssignment).where(
+            UserRoleAssignment.organisation_id.in_(org_ids),
+            UserRoleAssignment.role_id.in_(
+                select(Role.id).where(Role.name == "hr-admin")
+            ),
+            UserRoleAssignment.effective_from <= now,
+            UserRoleAssignment.effective_to.is_(None)
+            | (UserRoleAssignment.effective_to > now),
+            assignment_in_effect_clause(),
+        )
+    )
+    return {
+        a.organisation_id
+        for a in await valid_delegated_assignments(session, list(rows))
+    }
+
+
+async def appoint_first_hr_admin(
+    session: AsyncSession, actor: User, organisation_id: str, user_id: uuid.UUID
+) -> UserRoleAssignment:
+    from src.auth.eligibility import is_staff_eligible
+    from src.auth.email_verification import EmailNotVerifiedError
+    from src.staff.models import Organisation
+
+    if actor.id == user_id:
+        raise AuthorizationError("You cannot appoint yourself.")
+    # Serialize appointments before reading holders. NO KEY UPDATE leaves
+    # foreign key checks by ordinary role writers free to take KEY SHARE.
+    org = await session.get(
+        PlatformOrganisation,
+        organisation_id,
+        with_for_update={"key_share": True},
+        populate_existing=True,
+    )
+    if org is None:
+        raise NotFoundError("Organisation not found")
+    if org.status != OrganisationStatus.ACTIVE:
+        raise AppException("This organisation is inactive.", 400)
+    if await session.get(Organisation, organisation_id) is None:
+        raise AppException("This organisation does not have HR.", 400)
+    if await _hr_admins(session, [organisation_id]):
+        conflict = AppException(
+            "This organisation already has an HR administrator. Give roles in Barrels HR.",
+            409,
+        )
+        conflict.extra = {"code": "hr_admin_exists"}
+        raise conflict
+    target = await session.get(User, user_id)
+    if target is None:
+        raise NotFoundError(ERROR_USER_NOT_FOUND)
+    if not target.is_active:
+        raise AppException("This account is closed or inactive.", 400)
+    try:
+        await require_verified_or_admin_activated(
+            session, target, "receive a staff role"
+        )
+    except EmailNotVerifiedError as exc:
+        exc.extra = {"code": exc.code}
+        raise
+    if not is_staff_eligible(target):
+        raise AuthorizationError("This account is not ready for staff sign-in.")
+    role_id = await session.scalar(select(Role.id).where(Role.name == "hr-admin"))
+    if role_id is None:
+        raise NotFoundError(ERROR_ROLE_NOT_FOUND)
+    return await grant_assignment(
+        session,
+        actor,
+        UserRoleAssignmentCreate(
+            user_id=user_id,
+            role_id=role_id,
+            organisation_id=organisation_id,
+            scope=RoleAssignmentScope.ALL,
+        ),
+        first=True,
+    )
+
+
 async def grant_assignment(
-    session: AsyncSession, actor: User, assignment_in: UserRoleAssignmentCreate
+    session: AsyncSession,
+    actor: User,
+    assignment_in: UserRoleAssignmentCreate,
+    *,
+    first: bool = False,
 ) -> UserRoleAssignment:
     """Organisation assignment in any organisation, with its audit row, in one
     transaction (the service call only flushes)."""
+    if (
+        not first
+        and await session.scalar(
+            select(Role.name).where(Role.id == assignment_in.role_id)
+        )
+        == "hr-admin"
+    ):
+        raise AuthorizationError(
+            "Use First HR administrator or give roles in Barrels HR."
+        )
+    audit_service.set_actor(session, actor.id)
     assignment = await assignments.create_user_role_assignment(
         session=session, assignment_in=assignment_in, current_user=None, commit=False
     )
+    if first and assignment.id not in await active_assignment_ids(
+        session, [assignment.user_id]
+    ):
+        raise AppException(
+            "This person's employment has ended in this organisation.", 400
+        )
     await _audit(
         session,
         actor,
@@ -814,7 +927,12 @@ async def list_role_holders(
 
 
 async def list_organisation_options(
-    session: AsyncSession, *, search: str | None, skip: int, limit: int
+    session: AsyncSession,
+    *,
+    search: str | None,
+    skip: int,
+    limit: int,
+    appointment: bool = False,
 ) -> tuple[list[AdminOrganisationOption], int]:
     """Organisation id and name for the grant picker, filtered and paged in SQL.
     Only organisations that have an HR employer row can take an assignment."""
@@ -823,6 +941,10 @@ async def list_organisation_options(
     statement = select(PlatformOrganisation.id, PlatformOrganisation.name).where(
         PlatformOrganisation.id.in_(select(HrOrganisation.id))
     )
+    if appointment:
+        statement = statement.where(
+            PlatformOrganisation.status == OrganisationStatus.ACTIVE
+        )
     if search:
         pattern = f"%{_escape_like(search.strip().lower())}%"
         statement = statement.where(
@@ -836,4 +958,10 @@ async def list_organisation_options(
             .limit(limit)
         )
     ).all()
-    return [AdminOrganisationOption(id=i, name=n) for i, n in rows], total or 0
+    held = await _hr_admins(session, [i for i, _ in rows]) if appointment else None
+    return [
+        AdminOrganisationOption(
+            id=i, name=n, has_hr_admin=i in held if held is not None else None
+        )
+        for i, n in rows
+    ], total or 0

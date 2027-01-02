@@ -985,7 +985,7 @@ async def test_organisation_picker(
     resp = await async_client.get(f"{BASE}/organisations", headers=headers)
     assert resp.status_code == 200
     data = resp.json()["data"]
-    assert all(set(o) == {"id", "name"} for o in data)
+    assert all(set(o) == {"id", "name", "has_hr_admin"} for o in data)
     assert hr_id in {o["id"] for o in data}
     found = await async_client.get(
         f"{BASE}/organisations?search={hr_name[:4].upper()}&size=1", headers=headers

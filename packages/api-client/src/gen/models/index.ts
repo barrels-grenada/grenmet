@@ -892,6 +892,7 @@ export type { FindingStatus } from "./FindingStatus.js";
 export { findingStatus } from "./FindingStatus.js";
 export type { FindingUpdate } from "./FindingUpdate.js";
 export type { FinishInspection } from "./FinishInspection.js";
+export type { FirstHrAdmin } from "./FirstHrAdmin.js";
 export type { FlagPublic } from "./FlagPublic.js";
 export type { FlagReason } from "./FlagReason.js";
 export { flagReason } from "./FlagReason.js";

@@ -822,6 +822,7 @@ services:
       AUTH_API_V1_STR: /api/v1
       # Listing review links each business to its public booking page.
       BOOKINGS_APP_URL: https://bookings.${BASE_DOMAIN}
+      HR_APP_URL: https://hr.${BASE_DOMAIN}
       BARRELS_ADMIN_SSO_CLIENT_SECRET: ${BARRELS_ADMIN_SSO_CLIENT_SECRET:-}
     labels:
       - "traefik.enable=true"

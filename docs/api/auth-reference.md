@@ -75,6 +75,12 @@ again, a sign-in link, a deletion) does not. A held verification link is told to
 
 ### Usernames, superusers, permissions and scoped grants
 
+- **First HR administrator.** In Barrels Admin a stepped-up superuser may appoint
+  another active, approved account with verified email or recorded activation.
+  The organisation must be active and have an HR employer. Employment is optional.
+  The appointment and actor audit commit together. Once the last effective
+  assignment ends, appointment is available again. Further grants use Barrels HR.
+
 - **Usernames:** writes only through `usernames.py`; `update_user` refuses a rename.
 - **Superuser status:** only by invitation (ADR-0059), never by `POST`/`PATCH /auth/users` (403); superuser-only actions are enforced in routes, not by a key. **CMS access** (`User.cms_access` for weather content, `User.cms_signal_access` for Grenada Signal) is superuser-managed.
 - **Permissions:** each module declares its keys in its manifest (`Domain.permissions`); `permissions.py` collects `PERMISSIONS` and `DEFAULT_ROLES`. Every key passed to `require_permission` must be declared (`tests/test_permission_manifests.py`, `tests/auth/test_permission_registry.py`); `test_permission_catalogue_snapshot.py` freezes keys and grants (`PERMISSION_CATALOGUE_UPDATE=1` rewrites). Key names `<entitlement>.<resource>.<action>` (`test_permission_key_naming.py`); a key whose `risk` is not `standard` is two-step (`test_two_step_keys.py`). `policy.can` is the one decision function (ADR-0080 S1). Match on `Permission.key` only. Keys with `binding="organisation"` are denied by `has_permission` and resolve through `organisations.grants` (API-key scope aliases resolve through API-key scopes, ADR-0029).

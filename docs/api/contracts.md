@@ -4959,9 +4959,15 @@ is no longer checked by any route, bundles still hold it).
 - `GET /auth/admin/people/{user_id}`: same admission as the people list
   (superuser while `admin-console-roles` is off, `user.read.all` while on). Adds
   `role_links` and live `assignments` to the list fields; unknown id is 404.
+- `POST /auth/admin/organisations/{organisation_id}/first-hr-admin` accepts
+  only `user_id`. A superuser with fresh Barrels Admin step-up appoints another
+  staff-eligible account. Returns 201 with the organisation-wide assignment,
+  or 409 `hr_admin_exists` while an effective administrator remains.
+  General Admin grants and plain links refuse `hr-admin`.
 - `GET /auth/admin/organisations?search=`: `id` and `name` of
   organisations that have an HR employer row (the only ones an assignment can
-  name), for the grant picker.
+  name), for the grant picker. Superusers see active employers with
+  `has_hr_admin`. Other readers receive null for that field.
 - The holder, role assignment and person reads, and `GET /auth/access-reviews`, write a
   `people_read` audit row (ids and counts, never search text). The organisation picker reads no personal data and is not
   audited.

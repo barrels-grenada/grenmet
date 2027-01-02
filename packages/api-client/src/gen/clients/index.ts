@@ -13,6 +13,7 @@ export { authAccountEmailCodeStart } from "./authAccountEmailCodeStart.js";
 export { authAccountEmailCodeVerify } from "./authAccountEmailCodeVerify.js";
 export { authAddPasswordMe } from "./authAddPasswordMe.js";
 export { authAdminActivateAccount } from "./authAdminActivateAccount.js";
+export { authAdminAppointFirstHrAdmin } from "./authAdminAppointFirstHrAdmin.js";
 export { authAdminChangeUsername } from "./authAdminChangeUsername.js";
 export { authAdminCreateRole } from "./authAdminCreateRole.js";
 export { authAdminDeleteRole } from "./authAdminDeleteRole.js";

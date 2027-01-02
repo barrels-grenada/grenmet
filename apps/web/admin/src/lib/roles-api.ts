@@ -1,12 +1,19 @@
 import "server-only";
-import type { RoleCreate, RoleUpdate } from "@barrelsgd/api-client";
+import type {
+  AdminOrganisationOption,
+  RoleCreate,
+  RoleUpdate,
+} from "@barrelsgd/api-client";
 import {
+  adminPersonDetailSchema,
   adminRoleHolderGrantSchema,
   adminRolePublicSchema,
   authUpdateUser,
+  paginatedResponseAdminOrganisationOptionSchema,
   paginatedResponseAdminPersonPublicSchema,
   paginatedResponseAdminRolePublicSchema,
   userPublicSchema,
+  userRoleAssignmentPublicSchema,
   userRoleAssignmentsPublicSchema,
 } from "@barrelsgd/api-client";
 import {
@@ -181,5 +188,41 @@ export async function revokeRoleAssignment(
     getAuthConfig(),
     `/auth/admin/role-assignments/${encodeURIComponent(assignmentId)}`,
     { accessToken, method: "DELETE" }
+  );
+}
+
+export function readAdminPerson(accessToken: string, userId: string) {
+  return authApiFetch(
+    getAuthConfig(),
+    `/auth/admin/people/${encodeURIComponent(userId)}`,
+    adminPersonDetailSchema,
+    { accessToken }
+  );
+}
+
+export async function listHrEmployers(accessToken: string) {
+  const employers: AdminOrganisationOption[] = [];
+  for (let page = 1; ; page++) {
+    const read = await authApiFetch(
+      getAuthConfig(),
+      `/auth/admin/organisations?page=${page}&size=100`,
+      paginatedResponseAdminOrganisationOptionSchema,
+      { accessToken }
+    );
+    employers.push(...read.data);
+    if (!read.data.length || employers.length >= read.count) return employers;
+  }
+}
+
+export function appointFirstHrAdmin(
+  accessToken: string,
+  org: string,
+  userId: string
+) {
+  return authApiFetch(
+    getAuthConfig(),
+    `/auth/admin/organisations/${encodeURIComponent(org)}/first-hr-admin`,
+    userRoleAssignmentPublicSchema,
+    { accessToken, method: "POST", body: { user_id: userId } }
   );
 }

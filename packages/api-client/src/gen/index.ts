@@ -26,6 +26,7 @@ export { authAccountEmailCodeStart } from "./clients/authAccountEmailCodeStart.j
 export { authAccountEmailCodeVerify } from "./clients/authAccountEmailCodeVerify.js";
 export { authAddPasswordMe } from "./clients/authAddPasswordMe.js";
 export { authAdminActivateAccount } from "./clients/authAdminActivateAccount.js";
+export { authAdminAppointFirstHrAdmin } from "./clients/authAdminAppointFirstHrAdmin.js";
 export { authAdminChangeUsername } from "./clients/authAdminChangeUsername.js";
 export { authAdminCreateRole } from "./clients/authAdminCreateRole.js";
 export { authAdminDeleteRole } from "./clients/authAdminDeleteRole.js";
@@ -1616,6 +1617,11 @@ export {
   authAdminActivateAccountMutationOptions,
   useAuthAdminActivateAccount,
 } from "./hooks/useAuthAdminActivateAccount.js";
+export {
+  authAdminAppointFirstHrAdminMutationKey,
+  authAdminAppointFirstHrAdminMutationOptions,
+  useAuthAdminAppointFirstHrAdmin,
+} from "./hooks/useAuthAdminAppointFirstHrAdmin.js";
 export {
   authAdminChangeUsernameMutationKey,
   authAdminChangeUsernameMutationOptions,
@@ -10669,6 +10675,7 @@ export type { FindingStatus } from "./models/FindingStatus.js";
 export { findingStatus } from "./models/FindingStatus.js";
 export type { FindingUpdate } from "./models/FindingUpdate.js";
 export type { FinishInspection } from "./models/FinishInspection.js";
+export type { FirstHrAdmin } from "./models/FirstHrAdmin.js";
 export type { FlagPublic } from "./models/FlagPublic.js";
 export type { FlagReason } from "./models/FlagReason.js";
 export { flagReason } from "./models/FlagReason.js";
@@ -13028,6 +13035,20 @@ export {
   authAdminActivateAccountStatus409Schema,
   authAdminActivateAccountStatus422Schema,
 } from "./zod/authAdminActivateAccountSchema.js";
+export {
+  authAdminAppointFirstHrAdminBodySchema,
+  authAdminAppointFirstHrAdminErrorSchema,
+  authAdminAppointFirstHrAdminPathOrganisationIdSchema,
+  authAdminAppointFirstHrAdminPathSchema,
+  authAdminAppointFirstHrAdminResponseSchema,
+  authAdminAppointFirstHrAdminStatus201Schema,
+  authAdminAppointFirstHrAdminStatus400Schema,
+  authAdminAppointFirstHrAdminStatus401Schema,
+  authAdminAppointFirstHrAdminStatus403Schema,
+  authAdminAppointFirstHrAdminStatus404Schema,
+  authAdminAppointFirstHrAdminStatus409Schema,
+  authAdminAppointFirstHrAdminStatus422Schema,
+} from "./zod/authAdminAppointFirstHrAdminSchema.js";
 export {
   authAdminChangeUsernameBodySchema,
   authAdminChangeUsernameErrorSchema,
@@ -21176,6 +21197,7 @@ export { findingSolveSchema } from "./zod/findingSolveSchema.js";
 export { findingStatusSchema } from "./zod/findingStatusSchema.js";
 export { findingUpdateSchema } from "./zod/findingUpdateSchema.js";
 export { finishInspectionSchema } from "./zod/finishInspectionSchema.js";
+export { firstHrAdminSchema } from "./zod/firstHrAdminSchema.js";
 export { flagPublicSchema } from "./zod/flagPublicSchema.js";
 export { flagReasonSchema } from "./zod/flagReasonSchema.js";
 export { flagResolveSchema } from "./zod/flagResolveSchema.js";

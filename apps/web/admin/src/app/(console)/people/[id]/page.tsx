@@ -1,6 +1,6 @@
 import type { AdminPersonOrganisation } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
@@ -161,6 +161,32 @@ function ClosedAccount({
   );
 }
 
+function FirstHrAdministrator({
+  user,
+  viewer,
+}: {
+  user: Awaited<ReturnType<typeof getUser>>;
+  viewer: string;
+}) {
+  const appointmentProblem =
+    viewer === user.id ? "You cannot appoint yourself." : undefined;
+  return (
+    <section className="space-y-2">
+      <h2 className="font-semibold">First HR administrator</h2>
+      {appointmentProblem || !user.is_active ? (
+        <p>{appointmentProblem ?? "This account is closed or inactive."}</p>
+      ) : (
+        <Link
+          className="inline-flex min-h-11 items-center underline"
+          href={`/people/${user.id}/first-hr-admin` as Route}
+        >
+          Choose an organisation
+        </Link>
+      )}
+    </section>
+  );
+}
+
 export default async function PersonPage({
   params,
   searchParams,
@@ -241,6 +267,9 @@ export default async function PersonPage({
       ) : null}
 
       <ClosedAccount canRestore={gate.isSuperuser} user={user} />
+      {gate.isSuperuser ? (
+        <FirstHrAdministrator user={user} viewer={gate.userId} />
+      ) : null}
 
       <PersonSection id="orgs-heading" part={listing} title="Organisations">
         {(person) => (

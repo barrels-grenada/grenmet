@@ -4,9 +4,10 @@
  */
 
 /**
- * @description Id and name only, for the organisation picker.
+ * @description Only superusers see whether an appointment is available.
  */
 export type AdminOrganisationOption = {
   id: string;
   name: string;
+  has_hr_admin?: boolean | null;
 };

@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
   getUser: vi.fn(),
+  listHrEmployers: vi.fn(),
+  readAdminPerson: vi.fn(),
   listPeople: vi.fn(),
   listRoleAssignments: vi.fn(),
   listRoles: vi.fn(),
@@ -305,5 +307,103 @@ describe("person page", () => {
       "NEXT_NOT_FOUND"
     );
     expect(api.getUser).not.toHaveBeenCalled();
+  });
+});
+
+describe("first HR administrator", () => {
+  beforeEach(() => {
+    gate.requireGate.mockResolvedValue({ ...STAFF, userId: ROLE_ID });
+    api.readAdminPerson.mockResolvedValue({ ...USER, status: "active" });
+    api.listHrEmployers.mockResolvedValue([
+      { id: "one", name: "Example", has_hr_admin: false },
+    ]);
+  });
+  async function show(notice = "", org = "one") {
+    const { default: Page } = await import("./first-hr-admin/page");
+    render(
+      await Page({
+        ...params(ID),
+        searchParams: Promise.resolve({ notice, org }),
+      })
+    );
+  }
+  it("links from the person", async () => {
+    api.listRoles.mockResolvedValue({
+      data: [{ id: ROLE_ID, name: "hr-admin" }],
+    });
+    api.listRoleAssignments.mockResolvedValue({ data: [] });
+    api.listPeople.mockResolvedValue({
+      data: [{ ...USER, organisations: [], role_names: [] }],
+    });
+    render(await PersonPage(params(ID)));
+    expect(screen.getByText("First HR administrator")).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Choose an organisation" })
+    ).toHaveAttribute("href", `/people/${ID}/first-hr-admin`);
+    expect(screen.queryByText("Grant hr-admin")).toBeNull();
+  });
+  it("asks for a code for the chosen organisation", async () => {
+    await show();
+    expect(screen.getByLabelText("Authenticator code")).toBeRequired();
+    expect(
+      screen.getByRole("button", { name: "Confirm appointment" })
+    ).toBeVisible();
+  });
+  it("refuses self", async () => {
+    gate.requireGate.mockResolvedValue({ ...STAFF, userId: ID });
+    await show();
+    expect(screen.getByText("You cannot appoint yourself.")).toBeVisible();
+  });
+  it("refuses closed accounts", async () => {
+    api.readAdminPerson.mockResolvedValue({ ...USER, status: "inactive" });
+    await show();
+    expect(
+      screen.getByText("This account is closed or inactive.")
+    ).toBeVisible();
+  });
+  it("handles an empty list", async () => {
+    api.listHrEmployers.mockResolvedValue([]);
+    await show();
+    expect(screen.getByText("No active organisations have HR.")).toBeVisible();
+  });
+  it("disables occupied organisations", async () => {
+    api.listHrEmployers.mockResolvedValue([
+      { id: "one", name: "Example", has_hr_admin: true },
+    ]);
+    await show();
+    expect(screen.getByRole("radio")).toBeDisabled();
+    expect(screen.getByRole("link", { name: "Barrels HR" })).toBeVisible();
+  });
+  it.each([
+    ["verify", "This person needs to verify their email first."],
+    ["code", "Enter a fresh authenticator code and confirm again."],
+    [
+      "taken",
+      "This organisation already has an HR administrator. Give roles in Barrels HR.",
+    ],
+  ])("shows %s", async (notice, message) => {
+    await show(notice);
+    expect(screen.getByText(message)).toBeVisible();
+  });
+  it("does not confirm an appointment from the address alone", async () => {
+    await show("appointed");
+    expect(screen.getByRole("alert")).toHaveTextContent("We could not confirm");
+  });
+  it("confirms the person and organisation", async () => {
+    api.readAdminPerson.mockResolvedValue({
+      ...USER,
+      status: "active",
+      assignments: [
+        {
+          role_name: "hr-admin",
+          organisation_id: "one",
+          organisation_name: "Example",
+        },
+      ],
+    });
+    await show("appointed");
+    expect(
+      screen.getByText("Ada Lovelace is now HR administrator of Example.")
+    ).toBeVisible();
   });
 });

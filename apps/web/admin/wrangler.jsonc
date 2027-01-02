@@ -39,7 +39,8 @@
     "AUTH_API_URL": "https://api.barrels.gd",
     "AUTH_API_V1_STR": "/api/v1",
     "AUTH_APP_URL": "https://auth.barrels.gd",
-    "BOOKINGS_APP_URL": "https://bookings.barrels.gd"
+    "BOOKINGS_APP_URL": "https://bookings.barrels.gd",
+    "HR_APP_URL": "https://hr.barrels.gd"
   },
   // Secrets (never in this file): BARRELS_ADMIN_SSO_CLIENT_SECRET, TRUSTED_WEB_SECRET.
   "env": {
@@ -69,7 +70,8 @@
         "AUTH_API_URL": "https://api.staging.barrels.gd",
         "AUTH_API_V1_STR": "/api/v1",
         "AUTH_APP_URL": "https://auth.staging.barrels.gd",
-        "BOOKINGS_APP_URL": "https://bookings.staging.barrels.gd"
+        "BOOKINGS_APP_URL": "https://bookings.staging.barrels.gd",
+        "HR_APP_URL": "https://hr.staging.barrels.gd"
       }
     }
   }

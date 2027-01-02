@@ -81,6 +81,11 @@ export {
   useAuthAdminActivateAccount,
 } from "./useAuthAdminActivateAccount.js";
 export {
+  authAdminAppointFirstHrAdminMutationKey,
+  authAdminAppointFirstHrAdminMutationOptions,
+  useAuthAdminAppointFirstHrAdmin,
+} from "./useAuthAdminAppointFirstHrAdmin.js";
+export {
   authAdminChangeUsernameMutationKey,
   authAdminChangeUsernameMutationOptions,
   useAuthAdminChangeUsername,

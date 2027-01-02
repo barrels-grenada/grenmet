@@ -1237,6 +1237,21 @@ describe("page drafts", () => {
     }
   );
 
+  it("keeps a choice of Private made before any text", () => {
+    open("one", false, "on");
+    fireEvent.click(screen.getByLabelText("Private"));
+    cleanup();
+    open("one", false, "on");
+    expect(screen.getByLabelText("Private")).toBeChecked();
+    cleanup();
+    open("one", false, "on");
+    expect(screen.getByLabelText("Private")).toBeChecked();
+    fireEvent.click(screen.getByLabelText("Private"));
+    cleanup();
+    open("one", false, "on");
+    expect(screen.getByLabelText("Private")).not.toBeChecked();
+  });
+
   function sendPrivateNote() {
     let finish!: (response: Response) => void;
     const fetchMock = vi
@@ -1377,7 +1392,8 @@ describe("page drafts", () => {
     cleanup();
     open("one", false, "on");
     expect(screen.getByLabelText("Note")).toHaveValue("");
-    expect(screen.getByLabelText("Private")).not.toBeChecked();
+    // The screen showed it ticked, so the next note starts that way too.
+    expect(screen.getByLabelText("Private")).toBeChecked();
   });
 
   it("clears drafts on sign-out", () => {
@@ -1581,5 +1597,47 @@ describe("a late part save on a form that shows a record", () => {
     expect(screen.getByLabelText("Notes")).toHaveValue("New");
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("a late answer while another form is in use", () => {
+  it("does not take the focus", async () => {
+    let finish!: (response: Response) => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((done) => {
+            finish = done;
+          })
+      )
+    );
+    const open = () =>
+      render(
+        <WriterProvider id="ana">
+          <KeptForm action="/api/record" comesBack>
+            <input aria-label="Name" name="name" />
+            <button type="submit">Send</button>
+          </KeptForm>
+          <KeptForm action="/api/other">
+            <input aria-label="Other" name="other" />
+          </KeptForm>
+        </WriterProvider>
+      );
+    open();
+    fireEvent.input(screen.getByLabelText("Name"), {
+      target: { value: "New" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    cleanup();
+    open();
+    screen.getByLabelText("Other").focus();
+    await act(async () =>
+      finish(Response.json({ kind: "ok" }, { status: 201 }))
+    );
+    expect(
+      screen.getByRole("button", { name: "Read the page again" })
+    ).toBeVisible();
+    expect(screen.getByLabelText("Other")).toHaveFocus();
   });
 });

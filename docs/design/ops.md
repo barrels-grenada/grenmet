@@ -154,7 +154,7 @@ goes back to its default under the newer text.
 Reading a daily report again after saving it can carry the reason for change.
 Text entered during a save remains in the draft when the form stays open for
 further work, as on Now. Signatures, confirmations, codes and attachments are
-entered afresh. A private note returns with its privacy choice. After a refusal
+entered afresh. A private note returns with its privacy choice, also when no text is written yet. After a refusal
 that clears the note, the form asks the person to write it again and keeps its
 choices. A late "saved" never puts the opened values back into a form that shows
 a record: it keeps what was sent and asks for the page to be read again. An answer that

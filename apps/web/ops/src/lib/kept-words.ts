@@ -337,6 +337,8 @@ export function openWords(form: HTMLFormElement, writer: string) {
     privacy?.matches(
       'input[type="checkbox"]:enabled[name="private"][value="true"]'
     );
+  /** A choice of Private is kept on its own, before any text. */
+  const ticked = () => Boolean(privacy?.checked && !privacy.defaultChecked);
   const kept = words.get(key);
   const canRestore = kept && (kept.privacy === undefined || canKeepPrivacy());
   const { conflicts, restored, unavailable } = restoreFields(
@@ -367,7 +369,9 @@ export function openWords(form: HTMLFormElement, writer: string) {
         })),
       }
     : undefined;
-  if (kept && !returned) words.delete(key);
+  const late = kept?.late;
+  if (kept) kept.late = undefined;
+  if (kept && !returned && !(canRestore && ticked())) words.delete(key);
   // The API counts its day for a repeated send from this time. A number never
   // sent under takes the page's own, so that an old draft can still be sent.
   if (returned && kept?.tried && opening && kept.opened)
@@ -415,7 +419,7 @@ export function openWords(form: HTMLFormElement, writer: string) {
         fields.set(name, { before, start, value, ...currentField(group) });
       }
     }
-    if (![...fields.values()].some(edited)) {
+    if (!(ticked() || [...fields.values()].some(edited))) {
       discard();
       return;
     }
@@ -552,7 +556,10 @@ export function openWords(form: HTMLFormElement, writer: string) {
         settleSaved(clear ? groups.keys() : saved, holds);
         if (request) ownOpening();
         // The private tick is left as it is.
-        if (clear) discard();
+        if (clear) {
+          discard();
+          if (ticked()) keep();
+        }
         settled(clear, saved, answer, request);
       };
       listeners.set(key, active);
@@ -561,7 +568,7 @@ export function openWords(form: HTMLFormElement, writer: string) {
       };
     },
     returned,
-    late: kept?.late,
+    late,
     request: returned ? kept?.request : null,
     get needsChoice() {
       return conflicts.size > 0;

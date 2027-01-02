@@ -36,6 +36,10 @@ class Proxy:
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
     ) -> None:
         if self.down:
+            # Take the first words and hang up, so the failure lands while the
+            # client is setting the connection up.
+            with contextlib.suppress(ConnectionError):
+                await reader.read(65536)
             writer.close()
             return
         there_reader, there_writer = await asyncio.open_connection(*self.target)
@@ -161,4 +165,51 @@ async def test_setting_up_a_connection_gives_up_in_the_end(
 def test_both_workers_set_up_connections_with_retry() -> None:
     assert WorkerSettings.on_startup is startup
     assert NhcWorkerSettings.on_startup is startup
-    assert "keep_connecting" in startup.__code__.co_names
+
+
+async def _restore_soon(proxy: Proxy) -> None:
+    await asyncio.sleep(1.5)
+    proxy.restore()
+
+
+@pytest.mark.parametrize("settings", SETTINGS, ids=["worker", "nhc"])
+async def test_a_start_while_redis_is_briefly_away_succeeds(
+    proxy: Proxy, settings: RedisSettings
+) -> None:
+    proxy.cut()
+    restoring = asyncio.create_task(_restore_soon(proxy))
+    pool = await asyncio.wait_for(create_pool(proxy.through(settings)), 20)
+    try:
+        assert await pool.ping()
+    finally:
+        await restoring
+        await pool.aclose()
+
+
+async def test_a_connection_that_fails_to_set_up_is_tried_until_it_works(
+    proxy: Proxy, caplog: pytest.LogCaptureFixture
+) -> None:
+    pool = await create_pool(proxy.through(SETTINGS[0]))
+    try:
+        redis_settings.keep_connecting(pool)
+        proxy.cut()
+        # No open connection is left, so the next command has to set one up.
+        await pool.connection_pool.disconnect()
+        restoring = asyncio.create_task(_restore_soon(proxy))
+        assert await asyncio.wait_for(pool.ping(), 20)
+        await restoring
+    finally:
+        await pool.aclose()
+    warnings = [r for r in caplog.records if r.name == redis_settings.__name__]
+    assert len(warnings) == 1, warnings
+    assert "127.0.0.1" not in warnings[0].getMessage()
+
+
+async def test_the_start_of_a_worker_wraps_its_connection(proxy: Proxy) -> None:
+    pool = await create_pool(proxy.through(SETTINGS[0]))
+    try:
+        before = pool.connection_pool.get_connection
+        await startup({"redis": pool})
+        assert pool.connection_pool.get_connection is not before
+    finally:
+        await pool.aclose()

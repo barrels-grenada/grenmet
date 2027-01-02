@@ -9,8 +9,10 @@ worker process. Two things try again with growing pauses:
   out of its own retry.
 
 When Redis stays away the error is raised, the process exits and the container
-restarts it: after under a minute when no connection can be opened, and after a
-few minutes at most when it drops in the middle of a command.
+restarts it. A running worker gives up after about 35 seconds when connections
+are refused and 70 to 80 seconds when they time out. A drop in the middle of a
+command can take a few minutes. At start-up arq's own five further tries apply on
+top, so that can take several minutes.
 
 A command whose answer was lost runs again. A job picked up at that moment can
 count one try too many and be skipped; the next scheduled run does the work. A
@@ -19,6 +21,7 @@ client cannot repeat those.
 """
 
 import asyncio
+import logging
 from dataclasses import replace
 from time import monotonic
 from typing import Any
@@ -29,6 +32,8 @@ from redis.backoff import ExponentialBackoff
 from redis.exceptions import ConnectionError, TimeoutError
 
 from src.redis_config import redis_config
+
+logger = logging.getLogger(__name__)
 
 RETRIES = 6
 MAX_PAUSE_SECONDS = 10
@@ -42,8 +47,6 @@ def worker_redis_settings() -> RedisSettings:
     return replace(
         RedisSettings.from_dsn(redis_config.redis_dsn),
         conn_timeout=CONNECT_TIMEOUT_SECONDS,
-        # The retry below is the only limit, at start-up too.
-        conn_retries=0,
         retry=Retry(
             ExponentialBackoff(cap=MAX_PAUSE_SECONDS, base=PAUSE_BASE_SECONDS),
             RETRIES,
@@ -65,11 +68,17 @@ def keep_connecting(redis: ArqRedis) -> None:
         while True:
             try:
                 return await get_connection(*args, **kwargs)
-            except ConnectionError, TimeoutError:
+            except (ConnectionError, TimeoutError) as error:
                 # By time, not by count: each try has retries of its own.
                 if monotonic() >= give_up_at:
                     raise
                 failures += 1
+                if failures == 1:
+                    # The class only: the message carries the server's address.
+                    logger.warning(
+                        "Redis is not answering (%s); trying again",
+                        type(error).__name__,
+                    )
                 await asyncio.sleep(backoff.compute(failures))
 
     pool.get_connection = get_connection_again

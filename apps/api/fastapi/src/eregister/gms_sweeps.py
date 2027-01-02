@@ -347,9 +347,10 @@ async def _was_due(
 ) -> bool:
     """Whether the acceptance should have queued its sends, and still may.
 
-    Record only now is never reported. Otherwise the switch and the first hour as
-    they were at the acceptance decide, so a later pause or switch-on changes
-    nothing.
+    Record only now is never reported, so a later pause delays the notice until
+    sending resumes, if that is within the look-back. Otherwise the switch and the
+    first hour as they were at the acceptance decide, so a later switch-on or a
+    moved first hour changes nothing.
     """
     if await stations.record_only(register, station_id, observed_at):
         return False
@@ -375,8 +376,8 @@ async def hand_off_missing(
     so ``send_failed`` has nothing to find. This only tells; a person sends.
 
     A queued or sent row counts for any approval of the observation, because the
-    hand-off refuses to repeat it. Any other row counts only for the approval it
-    was made after. One run newly reports at most ``MAX_ROWS`` hours,
+    hand-off refuses to repeat it; any other row counts only for the approval it
+    was made after. An unsent email stopped by a rejection never counts. One run newly reports at most ``MAX_ROWS`` hours,
     newest first; hours already told do not count.
     """
     moment = gms_sweeps.utc_moment(now)
@@ -404,13 +405,18 @@ async def hand_off_missing(
             ERegisterSend.target,
             ERegisterSend.status,
             ERegisterSend.updated_at,
+            ERegisterSend.detail["rejected"].as_boolean(),
         ).where(ERegisterSend.observation_id.in_(list(approved)))
     )
     queued = {
         (observation_id, target)
-        for observation_id, target, status, updated_at in sends_made
-        if status in (STATUS_QUEUED, STATUS_SENT)
-        or updated_at >= approved[observation_id]
+        for observation_id, target, status, updated_at, rejected in sends_made
+        # An unsent email of a rejected entry says nothing about a later approval.
+        if status == STATUS_SENT
+        or (
+            not rejected
+            and (status == STATUS_QUEUED or updated_at >= approved[observation_id])
+        )
     }
     reported = told = 0
     recipients = None

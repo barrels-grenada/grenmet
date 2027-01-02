@@ -10,7 +10,7 @@ from typing import Any
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
@@ -268,8 +268,9 @@ async def test_an_hour_before_the_first_hour_at_its_approval_is_not_reported(
     await _switch(client, on=True, first_hour=later)
     await _accept(client)
     if pause_and_move:
+        # Paused, then on again with an earlier first hour.
         await _switch(client, on=False)
-        await _switch(client, on=True)
+        await _switch(client, on=True, first_hour=FIRST_HOUR)
     await _sweep()
     assert await _told(db_async, duty) == []
 
@@ -425,3 +426,29 @@ async def test_a_second_approval_that_is_lost_is_told_again(
         assert done.status_code == 200, done.text
     await _sweep()
     assert len(await _not_queued(db_async, duty)) > len(first)
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
+async def test_the_email_of_a_rejected_approval_does_not_count_as_queued(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    duty: User,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _ = send_client
+    observation = await _accept(client)
+    # Only the email: a queued WIS2 file would refuse the reopen.
+    await db_async.execute(delete(ERegisterSend).where(ERegisterSend.target != "email"))
+    await db_async.commit()
+    for action in ("reopen", "reject", "reopen"):
+        done = await client.post(
+            send_tests.qc_url(observation, action), json={"reason": "check again"}
+        )
+        assert done.status_code == 200, f"{action}: {done.text}"
+    monkeypatch.setattr(sends, "dispatch_after_acceptance", _stopped)
+    again = await client.post(send_tests.qc_url(observation, "accept"), json={})
+    assert again.status_code == 200, again.text
+    await _sweep()
+    notices = await _not_queued(db_async, duty)
+    assert len(notices) == 1, notices
+    assert "observation email" in notices[0]

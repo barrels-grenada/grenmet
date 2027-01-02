@@ -103,11 +103,11 @@ async def test_the_worker_keeps_running_through_a_short_dropout(
     )
     running = asyncio.create_task(worker.main())
     try:
-        await asyncio.sleep(0.5)
+        await asyncio.sleep(0.5)  # sleep-ok: let the worker start polling
         proxy.cut()
-        await asyncio.sleep(1.5)
+        await asyncio.sleep(1.5)  # sleep-ok: how long the dropout lasts
         proxy.restore()
-        await asyncio.sleep(3)
+        await asyncio.sleep(3)  # sleep-ok: time for the worker to come back, or to end
         if running.done():
             running.result()
         job = await worker.pool.enqueue_job("dropout_probe", _queue_name="test:dropout")
@@ -168,7 +168,7 @@ def test_both_workers_set_up_connections_with_retry() -> None:
 
 
 async def _restore_soon(proxy: Proxy) -> None:
-    await asyncio.sleep(1.5)
+    await asyncio.sleep(1.5)  # sleep-ok: how long Redis stays away
     proxy.restore()
 
 

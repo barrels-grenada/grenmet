@@ -9,17 +9,30 @@ interface Change {
 }
 interface Words {
   fields: [string, Change][];
+  late?: string;
   privacy?: boolean;
   request: string | null;
-  sending?: symbol;
+  sends?: Map<symbol, boolean>;
   versions: string;
 }
 
 const words = new Map<string, Words>();
-const listeners = new Map<
-  string,
-  (clear: boolean, saved: Set<string>) => void
->();
+interface Answer {
+  forbidden?: boolean;
+  kind: "saved" | "partial" | "refused";
+  message?: string;
+}
+export type SettleSend = (answer?: Answer) => void;
+export const PRIVATE_NOTE_REFUSED =
+  "The private note was not kept. Write it again.";
+
+type Listener = (
+  clear: boolean,
+  saved: Set<string>,
+  answer?: Answer,
+  request?: string
+) => void;
+const listeners = new Map<string, Listener>();
 
 let owner: string | undefined;
 
@@ -36,7 +49,7 @@ const START = "[data-draft-start]";
 const startsHere = (fields: Field[]) =>
   fields.some((field) => field.matches(START));
 const EXCLUDED =
-  '[data-no-draft], :disabled, input:is([type="hidden"], [type="file"], [type="password"], [type="submit"], [type="reset"], [type="button"], [type="image"])';
+  '[data-no-draft], [data-draft-privacy], :disabled, input:is([type="hidden"], [type="file"], [type="password"], [type="submit"], [type="reset"], [type="button"], [type="image"])';
 
 function fieldsOf(form: HTMLFormElement) {
   return [...form.elements].filter(
@@ -221,6 +234,22 @@ function restoreFields(
   return { conflicts, restored, unavailable };
 }
 
+function removeSavedFields(
+  current: Words,
+  sent: Words,
+  saved: Set<string>,
+  keepField?: string
+) {
+  const sentFields = new Map(sent.fields);
+  current.fields = current.fields.filter(([name, { value }]) => {
+    const sentValue = sentFields.get(name)?.value;
+    if (name === keepField || !sentValue || !equal(sentValue, value))
+      return true;
+    saved.add(name);
+    return false;
+  });
+}
+
 /** Capture what this render showed, then overlay only the person's edits. */
 export function openWords(form: HTMLFormElement, writer: string) {
   keepFor(writer);
@@ -261,11 +290,12 @@ export function openWords(form: HTMLFormElement, writer: string) {
           ...current,
         })),
         recordChanged: firstVersions !== pageVersions,
-        unanswered: Boolean(kept?.sending),
         unavailable: [...unavailable].map(([name, { label, text }]) => ({
           name,
           label,
           text,
+          offered:
+            groups.get(name) && currentField(groups.get(name) ?? []).text,
         })),
       }
     : undefined;
@@ -311,41 +341,98 @@ export function openWords(form: HTMLFormElement, writer: string) {
       fields: [...fields],
       privacy: privacy?.checked,
       request: nextRequest ?? request?.value ?? null,
-      sending: words.get(key)?.sending,
+      sends: words.get(key)?.sends,
       versions: firstVersions,
     });
   }
 
+  function tellPrivateRefusal(
+    current: Words,
+    clear: boolean,
+    savedFields: Set<string>
+  ) {
+    const notify = listeners.get(key);
+    if (notify) {
+      if (clear) words.delete(key);
+      notify(clear, savedFields, {
+        kind: "refused",
+        message: PRIVATE_NOTE_REFUSED,
+      });
+      return;
+    }
+    if (clear) {
+      current.privacy = undefined;
+      current.fields = [];
+    }
+    current.late = PRIVATE_NOTE_REFUSED;
+  }
+
+  function answerAfterLeaving(
+    current: Words,
+    sent: Words,
+    savedFields: Set<string>,
+    answer?: Answer,
+    keepField?: string
+  ) {
+    const privateRefused = answer?.forbidden && sent.privacy;
+    const saved = answer?.kind === "saved" || answer?.kind === "partial";
+    if (saved || privateRefused)
+      removeSavedFields(
+        current,
+        sent,
+        savedFields,
+        answer?.kind === "partial" ? keepField : undefined
+      );
+    const request =
+      answer?.kind === "saved" && current.request
+        ? crypto.randomUUID()
+        : undefined;
+    if (request) current.request = request;
+    const clear = Boolean(
+      (saved || privateRefused) &&
+        !current.fields.some(([, change]) => edited(change))
+    );
+    if (privateRefused) {
+      tellPrivateRefusal(current, clear, savedFields);
+      return;
+    }
+    if (clear) words.delete(key);
+    listeners.get(key)?.(clear, savedFields, answer, request);
+  }
+
   return {
-    begin() {
+    get sendState() {
+      const sends = words.get(key)?.sends;
+      if ([...(sends?.values() ?? [])].includes(true)) return "sending";
+      return sends?.size ? "unanswered" : undefined;
+    },
+    begin(keepField?: string): SettleSend | undefined {
       keep();
       const sent = words.get(key);
       if (!sent || owner !== writer) return;
+      sent.sends ??= new Map();
+      const { sends } = sent;
       const sending = Symbol("form send");
-      sent.sending = sending;
-      return (saved: boolean) => {
+      sends.set(sending, true);
+      return (answer) => {
         const current = words.get(key);
-        if (owner !== writer || current?.sending !== sending) return;
-        current.sending = undefined;
-        if (form.isConnected) return;
-        const sentFields = new Map(sent.fields);
+        if (owner !== writer || current?.sends !== sends || !sends.has(sending))
+          return;
+        if (!answer) sends.set(sending, false);
+        else if (answer.kind === "refused") sends.delete(sending);
+        else sends.clear();
+
+        const notify = listeners.get(key);
         const savedFields = new Set<string>();
-        if (saved) {
-          current.fields = current.fields.filter(([name, { value }]) => {
-            const sentValue = sentFields.get(name)?.value;
-            if (!(sentValue && equal(sentValue, value))) return true;
-            savedFields.add(name);
-            return false;
-          });
+        if (form.isConnected) {
+          notify?.(false, savedFields);
+          return;
         }
-        const clear =
-          saved && !current.fields.some(([, change]) => edited(change));
-        if (clear) words.delete(key);
-        listeners.get(key)?.(clear, savedFields);
+        answerAfterLeaving(current, sent, savedFields, answer, keepField);
       };
     },
-    listen(settled: (clear: boolean, saved: Set<string>) => void) {
-      const active = (clear: boolean, saved: Set<string>) => {
+    listen(settled: Listener) {
+      const active: typeof settled = (clear, saved, answer, request) => {
         for (const name of clear ? groups.keys() : saved) {
           restored.delete(name);
           conflicts.delete(name);
@@ -358,7 +445,7 @@ export function openWords(form: HTMLFormElement, writer: string) {
           if (privacy) privacy.checked = privacy.defaultChecked;
           drop();
         }
-        settled(clear, saved);
+        settled(clear, saved, answer, request);
       };
       listeners.set(key, active);
       return () => {
@@ -366,6 +453,7 @@ export function openWords(form: HTMLFormElement, writer: string) {
       };
     },
     returned,
+    late: canRestore ? kept.late : undefined,
     request: returned ? kept?.request : null,
     get needsChoice() {
       return conflicts.size > 0;
@@ -400,19 +488,37 @@ export function openWords(form: HTMLFormElement, writer: string) {
 /** A readable answer settles what the draft says about its send. */
 export async function readFormAnswer<
   Answer extends { kind?: string; message?: string },
->(response: Response, settle: (saved: boolean) => void): Promise<Answer> {
+>(response: Response, settle: SettleSend): Promise<Answer> {
   const { status } = response;
-  const answer = (status === 401 ? {} : await response.json()) as Answer;
+  const refused = status >= 400 && status < 500;
+  const answer = (
+    status === 401 ? {} : await response.json().catch(() => null)
+  ) as Answer | null;
   const kind = answer?.kind;
-  if (kind === "unsure") return answer;
+  if (refused) {
+    const message =
+      answer?.message ??
+      (status === 413 ? "The form is too large." : "The form was refused.");
+    settle({ kind: "refused", forbidden: status === 403, message });
+    return { ...answer, message } as Answer;
+  }
+  if (answer?.kind === "unsure") {
+    settle();
+    return answer;
+  }
   if (
     !answer ||
     typeof answer !== "object" ||
     Array.isArray(answer) ||
-    !(kind || answer.message || [201, 401, 403, 413].includes(status))
+    (status >= 500 && kind === "failed") ||
+    !(kind || answer.message || status === 201)
   ) {
     throw new Error("No form answer");
   }
-  settle(status === 201 || kind === "ok" || kind === "partial");
+  const outcome = status === 201 || kind === "ok" ? "saved" : "refused";
+  settle({
+    kind: kind === "partial" ? "partial" : outcome,
+    message: answer.message,
+  });
   return answer;
 }

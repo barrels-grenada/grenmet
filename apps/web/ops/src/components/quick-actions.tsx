@@ -112,6 +112,7 @@ export function QuickActions({
       setStatus(outcome);
       if (good || result.kind === "partial") saved(form, data, draft, outcome);
     } catch {
+      settle();
       setStatus({
         good: false,
         text: "No answer came back. Look for it before sending again.",

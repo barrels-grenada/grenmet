@@ -10,7 +10,11 @@ export function useKeptWords(
   action: string,
   enabled: boolean,
   onReturn: (form: HTMLFormElement, request?: string | null) => void,
-  onSavedAfterLeaving?: (form: HTMLFormElement) => void
+  onSavedAfterLeaving?: (
+    form: HTMLFormElement,
+    clear: boolean,
+    id?: string
+  ) => void
 ) {
   const writer = useWriter();
   const draft = useRef<ReturnType<typeof openWords>>(undefined);
@@ -18,9 +22,12 @@ export function useKeptWords(
   const notice = useRef<HTMLDivElement>(null);
   const [returned, setReturned] =
     useState<NonNullable<ReturnType<typeof openWords>>["returned"]>();
+  const [sendState, setSendState] = useState<"sending" | "unanswered">();
+  const [late, setLate] = useState("");
   const restore = useEffectEvent(onReturn);
-  const savedAfterLeaving = useEffectEvent((own: HTMLFormElement) =>
-    onSavedAfterLeaving?.(own)
+  const savedAfterLeaving = useEffectEvent(
+    (own: HTMLFormElement, clear: boolean, id?: string) =>
+      onSavedAfterLeaving?.(own, clear, id)
   );
   useEffect(() => {
     const own = form.current;
@@ -35,7 +42,9 @@ export function useKeptWords(
       draft.current = openWords(own, writer);
       const kept = draft.current;
       setReturned(kept?.returned);
-      if (kept?.returned) {
+      setSendState(kept?.sendState);
+      setLate(kept?.late ?? "");
+      if (kept?.returned || kept?.late) {
         for (
           let fold = own.closest("details");
           fold;
@@ -43,11 +52,18 @@ export function useKeptWords(
         ) {
           fold.open = true;
         }
-        restore(own, kept.request);
+        if (kept.returned) restore(own, kept.request);
       }
     }
-    return draft.current?.listen((clear, saved) => {
-      if (clear) savedAfterLeaving(own);
+    return draft.current?.listen((clear, saved, answer, request) => {
+      setSendState(draft.current?.sendState);
+      if (!answer) return;
+      if (clear || request) savedAfterLeaving(own, clear, request);
+      setLate(
+        answer.kind === "saved"
+          ? "The first send was saved."
+          : (answer.message ?? "The form was refused.")
+      );
       setReturned((notice) =>
         clear || !notice
           ? undefined
@@ -56,7 +72,6 @@ export function useKeptWords(
               conflicts: notice.conflicts.filter(
                 ({ name }) => !saved.has(name)
               ),
-              unanswered: false,
               unavailable: notice.unavailable.filter(
                 ({ name }) => !saved.has(name)
               ),
@@ -67,6 +82,8 @@ export function useKeptWords(
 
   return {
     returned,
+    sendState,
+    late,
     notice,
     hasRequest: Boolean(draft.current?.request),
     needsChoice: Boolean(returned?.conflicts.length),
@@ -75,14 +92,11 @@ export function useKeptWords(
       notice.current?.focus();
       return false;
     },
-    begin() {
-      const settle = draft.current?.begin();
-      if (settle)
-        setReturned((notice) => notice && { ...notice, unanswered: true });
-      return (saved: boolean) => {
-        settle?.(saved);
-        setReturned((notice) => notice && { ...notice, unanswered: false });
-      };
+    begin(keepField?: string) {
+      const settle = draft.current?.begin(keepField);
+      setSendState(draft.current?.sendState);
+      setLate("");
+      return settle ?? (() => undefined);
     },
     choose(useCurrent: boolean) {
       draft.current?.choose(useCurrent);
@@ -122,19 +136,22 @@ export function KeptWordsNotice({
   draft: ReturnType<typeof useKeptWords>;
   onClear?: () => void;
 }) {
-  if (!draft.returned) return null;
-  const { conflicts, recordChanged, unanswered, unavailable } = draft.returned;
+  const late = draft.late ? <p role="status">{draft.late}</p> : null;
+  if (!draft.returned) return late;
+  const { conflicts, recordChanged, unavailable } = draft.returned;
+  const unanswered = draft.sendState === "unanswered";
   return (
     <div
       className="scroll-my-24 space-y-2 text-sm"
       ref={draft.notice}
       tabIndex={-1}
     >
+      {late}
       <p role="status">
         What you filled in was kept.{" "}
-        {unanswered
-          ? "It was sent, but no answer came back. Look for it before sending again."
-          : "It is not sent yet."}
+        {draft.sendState === "sending"
+          ? "It is still being sent."
+          : sendWords(unanswered)}
         {recordChanged && !conflicts.length
           ? " The record has changed since you started editing."
           : ""}
@@ -181,17 +198,26 @@ export function KeptWordsNotice({
   );
 }
 
+function sendWords(unanswered: boolean) {
+  return unanswered
+    ? "It was sent, but no answer came back. Look for it before sending again."
+    : "It is not sent yet.";
+}
+
 function FieldWords({
   fields,
 }: {
-  fields: { name: string; label: string; text: string }[];
+  fields: { name: string; label: string; text: string; offered?: string }[];
 }) {
   return (
     <dl className="space-y-2">
-      {fields.map(({ name, label, text }) => (
+      {fields.map(({ name, label, text, offered }) => (
         <div key={name}>
           <dt className="font-semibold">{label}</dt>
           <dd className="wrap-anywhere whitespace-pre-wrap">{text}</dd>
+          {offered ? (
+            <dd className="wrap-anywhere">Offered now {offered}</dd>
+          ) : null}
         </div>
       ))}
     </dl>

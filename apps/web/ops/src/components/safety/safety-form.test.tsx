@@ -10,7 +10,7 @@ import { SafetyForm, SafetySubmit } from "@/components/safety/safety-form";
 import { WriterProvider } from "@/components/writer";
 import { dropAllWords } from "@/lib/kept-words";
 
-const NO_REPLY = /no answer came back/u;
+const SENDING = /still being sent/u;
 const KEPT_NOTICE = /What you filled in was kept/u;
 const SAVED_NOTICE = /Saved\. Another form/u;
 
@@ -135,11 +135,38 @@ it("shows a send awaiting an answer and clears the text when it is saved", async
   fireEvent.click(screen.getByRole("button", { name: "Save first" }));
   cleanup();
   open("second");
-  expect(screen.getByText(NO_REPLY)).toBeVisible();
+  expect(screen.getByText(SENDING)).toBeVisible();
   expect(screen.getByLabelText("First note")).toHaveValue("An observation");
   resolve(Response.json({ to: "/example" }, { status: 201 }));
   await waitFor(() =>
     expect(screen.getByLabelText("First note")).toHaveValue("")
   );
   expect(screen.queryByText(KEPT_NOTICE)).toBeNull();
+});
+
+it("keeps the text and leave warning after a part save", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValue(
+        Response.json(
+          { kind: "partial", message: "The note was recorded." },
+          { status: 207 }
+        )
+      )
+  );
+  open("first");
+  type("First note", "An observation");
+  fireEvent.click(screen.getByRole("button", { name: "Save first" }));
+  await screen.findByText("The note was recorded.");
+  expect(
+    window.dispatchEvent(new Event("beforeunload", { cancelable: true }))
+  ).toBe(false);
+  type("First note", "A later observation");
+  cleanup();
+  open("second");
+  expect(screen.getByLabelText("First note")).toHaveValue(
+    "A later observation"
+  );
 });

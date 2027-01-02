@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 const KEPT_NOTICE = /What you filled in was kept/u;
-const NO_REPLY = /no answer came back/u;
+const SENDING = /still being sent/u;
 const WHAT_HAPPENED = /What happened/u;
 
 const props = {
@@ -212,13 +212,11 @@ describe("Now drafts", () => {
     show([{ id: "desk", name: "Desk log" }]);
     type(WHAT_HAPPENED, "Example entry");
     cleanup();
-    show([
-      { id: "tower", name: "Tower log" },
-      { id: "apron", name: "Apron log" },
-    ]);
-    expect(screen.getByLabelText("Log")).toHaveValue("tower");
+    show([{ id: "tower", name: "Tower log" }]);
+    expect(screen.getByLabelText(WHAT_HAPPENED)).toHaveValue("Example entry");
     expect(screen.getByRole("term")).toHaveTextContent("Log");
-    expect(screen.getByRole("definition")).toHaveTextContent("Desk log");
+    expect(screen.getByText("Desk log")).toBeVisible();
+    expect(screen.getByText("Offered now Tower log")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Keep my text" })).toBeNull();
   });
 
@@ -274,7 +272,7 @@ describe("Now drafts", () => {
       fireEvent.click(screen.getByRole("button", { name: button }));
       cleanup();
       show();
-      expect(screen.getByText(NO_REPLY)).toBeVisible();
+      expect(screen.getByText(SENDING)).toBeVisible();
       expect(screen.getByLabelText(field)).toHaveValue("Example text");
       resolve(Response.json({ kind: "ok" }, { status: 201 }));
       await waitFor(() => expect(screen.getByLabelText(field)).toHaveValue(""));

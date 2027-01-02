@@ -95,9 +95,9 @@ export function SafetyForm({
       if (id) setRequest(id);
       unsaved.add(own);
     },
-    (own) => {
-      unsaved.delete(own);
-      setRequest(once);
+    (own, clear, id) => {
+      if (clear) unsaved.delete(own);
+      if (id) setRequest(id);
     }
   );
   // With `seen` a second send is compared with the issue first, so look instead.
@@ -128,11 +128,7 @@ export function SafetyForm({
     else if (state.kind !== "idle") progress.current?.focus();
   }, [state]);
 
-  function refused(
-    own: HTMLFormElement,
-    { again, kind, message }: Answer,
-    status: number
-  ) {
+  function refused({ again, kind, message }: Answer, status: number) {
     if (status === 401) {
       const checking = checkSignIn();
       setState({
@@ -143,10 +139,6 @@ export function SafetyForm({
           : "Your session ended, so this was not saved. Your text is still here.",
       });
       return;
-    }
-    if (kind === "partial") {
-      draft.saved();
-      unsaved.delete(own);
     }
     if (again?.grid) setGrid(again.grid);
     if (again?.seen) setShown(again.seen);
@@ -191,8 +183,9 @@ export function SafetyForm({
       const answer = await readFormAnswer<Answer>(response, settle);
       if (!own.isConnected) return;
       if (response.status === 201 && answer.to) saved(own, answer.to);
-      else refused(own, answer, response.status);
+      else refused(answer, response.status);
     } catch {
+      settle();
       setState({ kind: "kept", text: unsure });
     }
   }

@@ -6,7 +6,12 @@ import { KeptWordsNotice, useKeptWords } from "@/components/use-kept-words";
 import { holdUnsaved, useUnsavedText } from "@/components/use-unsent-photo";
 import { WriterField } from "@/components/writer";
 import type { Again } from "@/lib/actions";
-import { dropAllWords, readFormAnswer } from "@/lib/kept-words";
+import type { SettleSend } from "@/lib/kept-words";
+import {
+  dropAllWords,
+  PRIVATE_NOTE_REFUSED,
+  readFormAnswer,
+} from "@/lib/kept-words";
 import { goTo, leaveFor, nextPage, readAgain } from "@/lib/next-page";
 import { SEND_AGAIN } from "@/lib/once";
 import { underWay, unsaved, unsentPhotos } from "@/lib/unsaved";
@@ -94,7 +99,7 @@ async function ask(
   data: FormData,
   bounded: boolean,
   last: boolean,
-  settle: (saved: boolean) => void
+  settle: SettleSend
 ) {
   underWay.set(form, last);
   try {
@@ -245,9 +250,9 @@ export function KeptForm({
       if (id) setRequest(id);
       holdUnsaved(form);
     },
-    (form) => {
-      unsaved.delete(form);
-      setRequest(once);
+    (form, clear, id) => {
+      if (clear) unsaved.delete(form);
+      if (id) setRequest(id);
     }
   );
 
@@ -359,14 +364,11 @@ export function KeptForm({
       }
       return false;
     }
-    if (answer?.kind === "partial") {
-      if (same) unsaved.delete(form);
-      else used.current = true;
-    }
+    if (answer?.kind === "partial" && !same) used.current = true;
     if (status === 403 && data.get("private") === "true") {
       form.reset();
       unsaved.delete(form);
-      setSaid({ text: "The private note was not kept. Write it again." });
+      setSaid({ text: PRIVATE_NOTE_REFUSED });
       return false;
     }
     setSaid(notSaved(status, answer, data, form));
@@ -395,7 +397,7 @@ export function KeptForm({
     const data = new FormData(form, submitter);
     const before = typed();
     stay?.prepare(data);
-    const settle = draft.begin();
+    const settle = draft.begin(keep);
     try {
       const { answer, status } = await ask(
         form,
@@ -407,11 +409,15 @@ export function KeptForm({
       );
       if (!form.isConnected) return;
       const same = typed() === before;
-      if (answer.kind === "ok" || answer.kind === "partial")
-        keepAfterSave(form, answer, same);
+      if (answer.kind === "ok") keepAfterSave(form, answer, same);
       if (finish(form, data, answer, status, same)) return;
     } catch {
-      setSaid(once ? { text: SEND_AGAIN } : NO_ANSWER);
+      settle();
+      setSaid(
+        once
+          ? { text: `${SEND_AGAIN} Look for it before sending again.` }
+          : NO_ANSWER
+      );
     }
     sending.current = false;
     setBusy(false);

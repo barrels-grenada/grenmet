@@ -301,4 +301,58 @@ describe("Now drafts", () => {
     expect(screen.getByLabelText(WHAT_HAPPENED)).toHaveValue("");
     expect(screen.getByLabelText("Title")).toHaveValue("Example incident");
   });
+
+  it("keeps the other choices when newer words meet a late save", async () => {
+    let resolve!: (response: Response) => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((done) => {
+            resolve = done;
+          })
+      )
+    );
+    const two = [...props.logs, { id: "l2", name: "Second log" }];
+    const open = () =>
+      render(
+        <WriterProvider id="ana">
+          <QuickActions {...props} logs={two} />
+        </WriterProvider>
+      );
+    for (const [button, field, choice, check] of [
+      [
+        "Add entry",
+        WHAT_HAPPENED,
+        () =>
+          fireEvent.input(screen.getByLabelText("Log"), {
+            target: { value: "l2" },
+          }),
+        () => expect(screen.getByLabelText("Log")).toHaveValue("l2"),
+      ],
+      [
+        "Open incident",
+        "Title",
+        () => fireEvent.click(screen.getByLabelText("This is an exercise")),
+        () =>
+          expect(screen.getByLabelText("This is an exercise")).toBeChecked(),
+      ],
+    ] as const) {
+      const first = open();
+      choice();
+      type(field, "Sent words");
+      fireEvent.click(screen.getByRole("button", { name: button }));
+      first.unmount();
+      open();
+      type(field, "Newer words");
+      resolve(Response.json({ kind: "ok" }, { status: 201 }));
+      expect(
+        await screen.findByText("The first send was saved.")
+      ).toBeVisible();
+      expect(screen.getByLabelText(field)).toHaveValue("Newer words");
+      check();
+      cleanup();
+      dropAllWords();
+    }
+  });
 });

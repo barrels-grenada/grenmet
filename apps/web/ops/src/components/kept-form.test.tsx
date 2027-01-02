@@ -570,10 +570,10 @@ describe("a form that comes back", () => {
     const fetchMock = answer(201, { kind: "ok", message: "Done." });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     await waitFor(() => expect(goTo).toHaveBeenCalled());
-    // The page's own field is new; the form's id is the one of the first try.
+    // The page's version is new; the form's id and its time are the first try's.
     expect(sent(fetchMock)).toMatchObject({
       kind: "other",
-      opened_at: "2",
+      opened_at: "1",
       request: "1",
       version: "2",
       what: "No light",
@@ -700,7 +700,6 @@ describe("a form that comes back", () => {
       const bodies = sent.mock.calls.map(([, init]) => JSON.parse(init.body));
       expect(bodies[1]).toEqual({
         ...bodies[0],
-        opened_at: "3",
         version: "3",
         request: "1",
       });
@@ -749,7 +748,7 @@ describe("a form that comes back", () => {
     }
   );
 
-  it("keeps only the new edits when the saved answer comes back to the open form", async () => {
+  it("leaves the whole form when the saved answer finds newer words", async () => {
     let resolve!: (response: Response) => void;
     vi.stubGlobal(
       "fetch",
@@ -765,9 +764,10 @@ describe("a form that comes back", () => {
     cleanup();
     fireEvent.input(open("ana", "3"), { target: { value: "Later words" } });
     resolve(Response.json({ kind: "ok" }, { status: 201 }));
-    await waitFor(() =>
-      expect(screen.getByLabelText("Other")).not.toBeChecked()
-    );
+    await screen.findByText("The first send was saved.");
+    // Unchanged choices stay too.
+    expect(screen.getByLabelText("Other")).toBeChecked();
+    expect(screen.getByLabelText("Who")).toHaveValue("ben");
     const what = screen.getByLabelText<HTMLTextAreaElement>("What");
     expect(what).toHaveValue("Later words");
     expect(screen.getByText("The first send was saved.")).toHaveAttribute(
@@ -780,7 +780,45 @@ describe("a form that comes back", () => {
     const returned = open("ana", "4");
     expect(returned).toHaveValue("Later words");
     expect(new FormData(returned.form ?? undefined).get("request")).toBe(id);
-    expect(screen.getByLabelText("Other")).not.toBeChecked();
+    // A new number, so the page's own time again.
+    expect(new FormData(returned.form ?? undefined).get("opened_at")).toBe("4");
+    expect(screen.getByLabelText("Other")).toBeChecked();
+  });
+
+  it("keeps a newer send under way when the first one is answered", async () => {
+    const finish: ((response: Response) => void)[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((done) => {
+            finish.push(done);
+          })
+      )
+    );
+    fill(open("ana", "1"));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    cleanup();
+    fireEvent.input(open("ana", "2"), { target: { value: "Later words" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    cleanup();
+    await act(async () =>
+      finish[0]?.(Response.json({ kind: "ok" }, { status: 201 }))
+    );
+    open("ana", "3");
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "It is still being sent."
+    );
+  });
+
+  it("gives an emptied form the page's own opening time", () => {
+    fill(open("ana", "1"));
+    cleanup();
+    const what = open("ana", "2");
+    const opened = () => new FormData(what.form ?? undefined).get("opened_at");
+    expect(opened()).toBe("1");
+    fireEvent.click(screen.getByRole("button", { name: "Clear the form" }));
+    expect(opened()).toBe("2");
   });
 
   it("keeps the send notice through editing and a refused retry", async () => {
@@ -1279,7 +1317,8 @@ describe("page drafts", () => {
         "The private note was not kept. Write it again."
       );
       expect(screen.getByLabelText("Note")).toHaveValue("");
-      expect(screen.getByLabelText("Private")).not.toBeChecked();
+      // The choice stays for the note written again.
+      expect(screen.getByLabelText("Private")).toBeChecked();
     }
   );
 

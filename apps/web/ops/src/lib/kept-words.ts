@@ -10,6 +10,8 @@ interface Change {
 interface Words {
   fields: [string, Change][];
   late?: string;
+  /** When the page that gave the request number was opened. */
+  opened?: string;
   privacy?: boolean;
   request: string | null;
   sends?: Map<symbol, boolean>;
@@ -234,6 +236,37 @@ function restoreFields(
   return { conflicts, restored, unavailable };
 }
 
+const OPENED = 'input[type="hidden"][name="opened_at"]';
+
+/** Whether two drafts hold the same text and choices. */
+function sameWords(a: Words, b: Words) {
+  const held = ({ fields, privacy }: Words) =>
+    JSON.stringify([
+      privacy,
+      fields
+        .map(([name, { value }]) => [name, value])
+        .sort(([one], [other]) => String(one).localeCompare(String(other))),
+    ]);
+  return held(a) === held(b);
+}
+
+/** An answer closes its own send and those that got none; others still wait. */
+function settleSends(
+  sends: Map<symbol, boolean>,
+  sending: symbol,
+  answer?: Answer
+) {
+  if (!answer) {
+    sends.set(sending, false);
+    return;
+  }
+  sends.delete(sending);
+  if (answer.kind === "refused") return;
+  for (const [other, underWay] of sends) {
+    if (!underWay) sends.delete(other);
+  }
+}
+
 function removeSavedFields(
   current: Words,
   sent: Words,
@@ -263,6 +296,8 @@ export function openWords(form: HTMLFormElement, writer: string) {
     return;
   const groups = groupFields(form);
   let baseline = snapshot(groups);
+  const opening = form.querySelector<HTMLInputElement>(OPENED);
+  const pageOpened = opening?.value;
   const pageVersions = versionsOf(form);
   const privacy = form.querySelector<HTMLInputElement>("[data-draft-privacy]");
   const canKeepPrivacy = () =>
@@ -279,6 +314,8 @@ export function openWords(form: HTMLFormElement, writer: string) {
   if (canRestore && privacy && kept.privacy !== undefined) {
     privacy.checked = kept.privacy;
   }
+  // The API counts its day for a repeated send from this time.
+  if (canRestore && opening && kept.opened) opening.value = kept.opened;
   const hasWords = restored.size > 0 || unavailable.size > 0;
   let firstVersions = hasWords
     ? (kept?.versions ?? pageVersions)
@@ -301,7 +338,12 @@ export function openWords(form: HTMLFormElement, writer: string) {
     : undefined;
   if (kept && !returned) words.delete(key);
 
-  function drop() {
+  /** For a form that gets a new request number: the page's own opening time. */
+  function ownOpening() {
+    if (opening && pageOpened !== undefined) opening.value = pageOpened;
+  }
+
+  function discard() {
     if (owner !== writer) return;
     words.delete(key);
     restored.clear();
@@ -310,10 +352,17 @@ export function openWords(form: HTMLFormElement, writer: string) {
     firstVersions = versionsOf(form);
   }
 
+  /** The opening time stays with its request number. */
+  function openedFor(nextRequest?: string) {
+    const held = nextRequest ? undefined : words.get(key)?.opened;
+    if (opening && held) opening.value = held;
+    return opening?.value;
+  }
+
   function keep(nextRequest?: string) {
     if (owner !== writer) return;
     if (privacy && !canKeepPrivacy()) {
-      drop();
+      discard();
       return;
     }
     const fields = new Map(unavailable);
@@ -331,7 +380,7 @@ export function openWords(form: HTMLFormElement, writer: string) {
       }
     }
     if (![...fields.values()].some(edited)) {
-      drop();
+      discard();
       return;
     }
     const request = form.querySelector<HTMLInputElement>(
@@ -339,6 +388,7 @@ export function openWords(form: HTMLFormElement, writer: string) {
     );
     words.set(key, {
       fields: [...fields],
+      opened: openedFor(nextRequest),
       privacy: privacy?.checked,
       request: nextRequest ?? request?.value ?? null,
       sends: words.get(key)?.sends,
@@ -360,8 +410,8 @@ export function openWords(form: HTMLFormElement, writer: string) {
       });
       return;
     }
+    // The tick stays for the note written again.
     if (clear) {
-      current.privacy = undefined;
       current.fields = [];
     }
     current.late = PRIVATE_NOTE_REFUSED;
@@ -376,7 +426,10 @@ export function openWords(form: HTMLFormElement, writer: string) {
   ) {
     const privateRefused = answer?.forbidden && sent.privacy;
     const saved = answer?.kind === "saved" || answer?.kind === "partial";
-    if (saved || privateRefused)
+    // With anything changed since the send, a saved answer leaves the whole
+    // form, so that no choice goes back to its default under newer text.
+    const unchanged = sameWords(current, sent);
+    if ((saved && unchanged) || privateRefused)
       removeSavedFields(
         current,
         sent,
@@ -387,7 +440,10 @@ export function openWords(form: HTMLFormElement, writer: string) {
       answer?.kind === "saved" && current.request
         ? crypto.randomUUID()
         : undefined;
-    if (request) current.request = request;
+    if (request) {
+      current.request = request;
+      current.opened = undefined;
+    }
     const clear = Boolean(
       (saved || privateRefused) &&
         !current.fields.some(([, change]) => edited(change))
@@ -418,9 +474,7 @@ export function openWords(form: HTMLFormElement, writer: string) {
         const current = words.get(key);
         if (owner !== writer || current?.sends !== sends || !sends.has(sending))
           return;
-        if (!answer) sends.set(sending, false);
-        else if (answer.kind === "refused") sends.delete(sending);
-        else sends.clear();
+        settleSends(sends, sending, answer);
 
         const notify = listeners.get(key);
         const savedFields = new Set<string>();
@@ -441,10 +495,9 @@ export function openWords(form: HTMLFormElement, writer: string) {
             fillField(field, baseline.get(name) ?? []);
           }
         }
-        if (clear) {
-          if (privacy) privacy.checked = privacy.defaultChecked;
-          drop();
-        }
+        if (request) ownOpening();
+        // The private tick is left as it is.
+        if (clear) discard();
         settled(clear, saved, answer, request);
       };
       listeners.set(key, active);
@@ -453,7 +506,7 @@ export function openWords(form: HTMLFormElement, writer: string) {
       };
     },
     returned,
-    late: canRestore ? kept.late : undefined,
+    late: kept?.late,
     request: returned ? kept?.request : null,
     get needsChoice() {
       return conflicts.size > 0;
@@ -475,13 +528,20 @@ export function openWords(form: HTMLFormElement, writer: string) {
       firstVersions = versionsOf(form);
       keep();
     },
-    drop,
+    drop() {
+      discard();
+      ownOpening();
+    },
     restart() {
       if (owner !== writer) return;
-      drop();
+      discard();
+      ownOpening();
       baseline = snapshot(groupFields(form));
     },
-    keep,
+    keep(nextRequest?: string) {
+      if (nextRequest) ownOpening();
+      keep(nextRequest);
+    },
   };
 }
 

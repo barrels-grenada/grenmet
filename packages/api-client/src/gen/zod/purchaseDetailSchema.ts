@@ -96,6 +96,10 @@ export const purchaseDetailSchema = z.object({
    */
   rounds: z.array(purchaseRoundPublicSchema),
   /**
+   * People
+   */
+  people: z.array(purchasePersonSchema),
+  /**
    * Eligible
    */
   eligible: z.array(purchasePersonSchema),

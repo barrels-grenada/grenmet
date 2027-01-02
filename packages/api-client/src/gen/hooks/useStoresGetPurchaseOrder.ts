@@ -80,7 +80,7 @@ export function storesGetPurchaseOrderQueryOptions(
 
 /**
  * `GET /api/v1/stores/org/purchase-orders/{order_id}`
- * @description Includes frozen rounds, eligible signers and actions available to this person.
+ * @description Includes frozen rounds, live names, eligible signers and actions available to this person.
  * @summary Read a purchase order
  */
 export function useStoresGetPurchaseOrder<

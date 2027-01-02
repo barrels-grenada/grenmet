@@ -3849,7 +3849,7 @@ See [roles](auth-reference.md#purchase-orders) and [approval rules](stores-refer
 | Method and suffix | Result or input |
 | --- | --- |
 | GET collection | Newest first, `can_create`, `can_manage_settings`, `page`, `size`, optional `status`, `mine` (preparer), `waiting_for_me` (includes backups), `requisition_id`, `asset_id`, `budget_year` |
-| GET /{id} | Terms, lines, version, rounds with levels and decisions, current one-based step, eligible people, blocked state and remedy, personal action flags |
+| GET /{id} | Terms, lines, version, rounds with levels and decisions, a `people` list, current one-based step, eligible people, blocked state and remedy, personal action flags |
 | GET /{id}/print | After approval only, frozen supplier copy with number, issue year and approval timestamp |
 | POST collection | Draft with requisition ID, supplier, asset ID, budget reference and year, currency and one line with source line ID and full `amount_minor` |
 | PUT /{id} | Replace draft terms for the same requisition with the version read |
@@ -3858,6 +3858,12 @@ See [roles](auth-reference.md#purchase-orders) and [approval rules](stores-refer
 | GET /signers | Department signer directory for setup |
 | GET /settings?currency=… | Current settings or null |
 | PUT /settings | Currency, ordered levels and current version (zero for first save), returns the new version and settings |
+
+Use `people` to resolve the requester, preparer, frozen signers and backups,
+and decision actors by account ID. Names are resolved live for readers of the
+order, including past signers who moved departments. Erased accounts display
+“Former staff member”. A name can be null. The collection and supplier print
+copy carry no staff names.
 
 Order writes require `Idempotency-Key` and return detail (200). Retry the same
 request with the same key after a lost answer. Replay returns current detail

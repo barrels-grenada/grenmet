@@ -146,6 +146,7 @@ class PurchasePerson(BaseModel):
 class PurchaseDetail(PurchaseSummary):
     lines: list[PurchaseLinePublic]
     rounds: list[PurchaseRoundPublic]
+    people: list[PurchasePerson]
     eligible: list[PurchasePerson]
     blocked: bool
     remedy: str | None

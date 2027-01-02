@@ -94,6 +94,9 @@ it from the branch, `CF_PAGES_BRANCH=main` is `https://api.barrels.gd`, every ot
 | `SENTRY_PROJECT` | `grenmet-production` | `grenmet-production` | `grenmet-production` |
 | `SENTRY_AUTH_TOKEN` (secret, Production environment only) | optional, source-map upload | optional | optional |
 
+Signal also has `SIGNAL_CMS_URL`, unset today; set it only as `docs/deployment.md`
+describes.
+
 The values are public and already on the live sites: open `https://signal.barrels.gd/runtime-env.js`
 and copy the Sentry address, the Turnstile key and the PostHog key (all three sites use the same
 Sentry address and Turnstile key). Copy them before the switch. `NEXT_PUBLIC_POSTHOG_HOST` is

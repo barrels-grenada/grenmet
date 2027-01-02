@@ -57,3 +57,52 @@ it("shows selected lead photography with context while keeping its story link", 
     screen.getByRole("link", { name: "Water claim checked" })
   ).toHaveAttribute("href", "/check-d-ting/water-shutdown-rumour");
 });
+
+const captioned = (picture: object) => ({
+  section: "sport",
+  slug: "swim",
+  picture: {
+    src: "/cms/swim.webp",
+    alt: "Swimmers",
+    caption: null,
+    credit: null,
+    ...picture,
+  },
+});
+
+it("shows a CMS picture's caption, credit and licence as links", () => {
+  render(
+    <StoryImage
+      article={captioned({
+        caption: "File photo.",
+        credit: "A. Photographer",
+        source: "https://example.test/original",
+        license: { label: "CC BY 4.0", url: "https://example.test/licence" },
+      })}
+    />
+  );
+  expect(screen.getByText(FILE_CAPTION)).toBeTruthy();
+  expect(screen.getByRole("link", { name: "A. Photographer" })).toHaveAttribute(
+    "href",
+    "https://example.test/original"
+  );
+  expect(screen.getByRole("link", { name: "CC BY 4.0" })).toHaveAttribute(
+    "href",
+    "https://example.test/licence"
+  );
+});
+
+it("names a source link that has no credit", () => {
+  render(
+    <StoryImage
+      article={captioned({
+        caption: "File photo.",
+        source: "https://example.test/original",
+      })}
+    />
+  );
+  expect(screen.getByRole("link", { name: "Source" })).toHaveAttribute(
+    "href",
+    "https://example.test/original"
+  );
+});

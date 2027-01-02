@@ -33,6 +33,16 @@ export function parseStory(source: string) {
   return { fields, body: body.trim() };
 }
 
+/** The archive photo the site shows at an address (apps/web/signal). */
+export interface StoryPhoto {
+  alt: string;
+  caption: string;
+  credit: string;
+  filePath: string;
+  license?: { label: string; url: string };
+  source: string;
+}
+
 export interface StoryFile {
   /** The section folder, or "briefs". */
   folder: string;
@@ -44,11 +54,53 @@ export interface StoryFile {
 /** Noon, so that the day stays the same in Grenada. */
 const noon = (day: unknown) => `${String(day)}T12:00:00.000Z`;
 
-/** Adds what is not there yet; samples are left out. Returns the new addresses. */
+/** The media item for a photo, added once however many stories use it. */
+async function photoId(
+  payload: Payload,
+  user: User,
+  tenant: number,
+  photo: StoryPhoto
+): Promise<number> {
+  const { docs } = await payload.find({
+    collection: "media",
+    depth: 0,
+    limit: 1,
+    overrideAccess: true,
+    where: {
+      and: [
+        { tenant: { equals: tenant } },
+        { sourceUrl: { equals: photo.source } },
+      ],
+    },
+  });
+  if (docs[0]) return Number(docs[0].id);
+  const created = await payload.create({
+    collection: "media",
+    filePath: photo.filePath,
+    overrideAccess: true,
+    user: { ...user, collection: "users" },
+    data: {
+      tenant,
+      alt: photo.alt,
+      caption: photo.caption,
+      credit: photo.credit,
+      sourceUrl: photo.source,
+      licenceName: photo.license?.label,
+      licenceUrl: photo.license?.url,
+    },
+  });
+  return Number(created.id);
+}
+
+/**
+ * Adds what is not there yet; samples are left out. A story already there is not
+ * touched, so a picture an editor removed stays removed. Returns the new addresses.
+ */
 export async function importSignal(
   payload: Payload,
   user: User,
-  files: StoryFile[]
+  files: StoryFile[],
+  photos: Record<string, StoryPhoto> = {}
 ): Promise<string[]> {
   const editorConfig = await editorConfigFactory.default({
     config: payload.config,
@@ -68,6 +120,8 @@ export async function importSignal(
       where: { slug: { equals: address } },
     });
     if (found.totalDocs > 0) continue;
+    const photo = brief ? undefined : photos[address];
+    const heroImage = photo && (await photoId(payload, user, tenant, photo));
     await payload.create({
       collection,
       context: { address },
@@ -88,6 +142,7 @@ export async function importSignal(
               publishedAt: noon(fields.publishedAt),
               sources: fields.sources ?? [],
               tags: fields.tags ?? [],
+              heroImage,
             }),
       } as never,
     });

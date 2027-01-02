@@ -46,6 +46,7 @@ function NewVisitor({
       <KeptForm
         action={api}
         className="max-w-xl space-y-4"
+        comesBack
         once={crypto.randomUUID()}
       >
         <Field label="Name of the visitor" name="visitor" />

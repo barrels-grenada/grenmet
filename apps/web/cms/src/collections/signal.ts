@@ -26,6 +26,7 @@ import { publishedWhere } from "../lib/publication-window";
 import { isFeedRead } from "../lib/reader-fields";
 import { limitCmsReaderSort } from "../lib/reader-sort";
 import { signalTenant, tenantIds } from "../lib/tenants";
+import { isWebAddress } from "../lib/web-address";
 
 /** The sections of signal.barrels.gd, as its addresses name them. */
 export const SIGNAL_SECTIONS = [
@@ -37,8 +38,6 @@ export const SIGNAL_SECTIONS = [
   { label: "Sport", value: "sport" },
   { label: "Grenada and the world", value: "grenada-world" },
 ] as const;
-
-const WEB_ADDRESS = /^https?:\/\/\S+$/u;
 
 const signalStaff: Access = ({ req }) => isSignalStaff(req.user);
 /** Staff read everything; the public feed reads only what is on the site. */
@@ -222,9 +221,7 @@ export const SignalStories = signalCollection({
           required: true,
           maxLength: 2000,
           validate: (value: unknown) =>
-            typeof value === "string" && WEB_ADDRESS.test(value)
-              ? true
-              : "Paste a full web address.",
+            isWebAddress(value) ? true : "Paste a full web address.",
         },
       ],
     },

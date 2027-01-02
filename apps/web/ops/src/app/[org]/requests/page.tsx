@@ -63,7 +63,11 @@ function Filters({ filters }: { filters: InboxFilters }) {
           </a>
         ))}
       </nav>
-      <form className="flex flex-wrap items-end gap-4" method="get">
+      <form
+        autoComplete="off"
+        className="flex flex-wrap items-end gap-4"
+        method="get"
+      >
         <input name="state" type="hidden" value={filters.state} />
         <label className="block">
           Kind of request

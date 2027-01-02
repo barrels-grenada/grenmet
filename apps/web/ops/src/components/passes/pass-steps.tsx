@@ -25,7 +25,7 @@ function Reason({
 }>) {
   return (
     <Fold title={title}>
-      <KeptForm action={api} className={CARD}>
+      <KeptForm action={api} className={CARD} comesBack>
         {version ? (
           <input name="version" type="hidden" value={version} />
         ) : null}
@@ -71,7 +71,7 @@ function Approve({
   const today = grenadaToday();
   const longest = lastDay(today, level.max_months ?? MOST_MONTHS);
   return (
-    <KeptForm action={`${api}/approve`} className={CARD}>
+    <KeptForm action={`${api}/approve`} className={CARD} comesBack>
       <h2 className="text-lg font-semibold">Approve</h2>
       <input name="version" type="hidden" value={pass.version} />
       <label className="block">
@@ -142,7 +142,7 @@ function Issue({
   // A first day after the approved last day would be refused.
   const fits = after !== "" && pass.valid_to !== null && after <= pass.valid_to;
   return (
-    <KeptForm action={`${api}/issue`} className={CARD}>
+    <KeptForm action={`${api}/issue`} className={CARD} comesBack>
       <h2 className="text-lg font-semibold">Issue the card</h2>
       <label className="block">
         Number on the card

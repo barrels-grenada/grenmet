@@ -29,7 +29,7 @@ export function CheckForm({
   check,
 }: Readonly<{ api: string; check: TenancyHandoverPublic }>) {
   return (
-    <KeptForm action={`${api}/check-save`} className="max-w-xl">
+    <KeptForm action={`${api}/check-save`} className="max-w-xl" comesBack>
       <input name="check_id" type="hidden" value={check.id} />
       <input name="revision" type="hidden" value={check.revision} />
       <datalist id="conditions">
@@ -128,6 +128,7 @@ export function Confirm({
         label="Officer"
         most={120}
         name="officer"
+        noDraft
         value={name ?? ""}
       />
       <Text
@@ -135,6 +136,7 @@ export function Confirm({
         label="For the company"
         most={120}
         name="representative"
+        noDraft
         options={people}
       />
       <button className={BUTTON} type="submit">

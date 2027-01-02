@@ -15,23 +15,25 @@ from socket import gethostname
 from typing import Any
 
 from arq import cron
-from arq.connections import RedisSettings
 
 from src import operational_metrics
 from src.domains import installed, job_schedule, worker_jobs, worker_modules
 from src.logging_config import configure_logging
-from src.redis_config import redis_config
 from src.telemetry import sentry_options
 from src.worker.closed_accounts import sweep_closed_accounts
 from src.worker.config import worker_settings
 from src.worker.cron_monitor import monitored
+from src.worker.redis_settings import keep_connecting, worker_redis_settings
 
 logger = logging.getLogger(__name__)
 
 configure_logging()
 
 
-async def startup(ctx: dict[str, Any]) -> None:  # noqa: ARG001 - arq passes ctx
+async def startup(ctx: dict[str, Any]) -> None:
+    # arq always passes its connection; callers that only load modules do not.
+    if "redis" in ctx:
+        keep_connecting(ctx["redis"])
     # Imported here, not at module level: the health CLI loads this module and
     # must not pull in SQLAlchemy through db_timeouts.
     from src import db_timeouts
@@ -624,7 +626,7 @@ class WorkerSettings:
     # Bound heartbeat staleness and prevent another worker masking this one.
     health_check_interval = 30
     health_check_key = f"grenmet:worker:{gethostname()}:health"
-    redis_settings = RedisSettings.from_dsn(redis_config.redis_dsn)
+    redis_settings = worker_redis_settings()
     on_startup = startup
     functions = [
         send_notification_emails,

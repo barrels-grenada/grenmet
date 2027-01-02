@@ -39,6 +39,7 @@ export function LeavePost({
       <KeptForm
         action={`${api}/duties/${encodeURIComponent(dutyId)}/leave`}
         className={CARD}
+        comesBack
       >
         <Airport airport={airport} />
         <Note label="What the next person has to know" />
@@ -66,7 +67,7 @@ function Relieve({
         officers.length === 1 ? `Relieve ${nameOf(only)}` : "Relieve somebody"
       }
     >
-      <KeptForm action={action} className={CARD}>
+      <KeptForm action={action} className={CARD} comesBack>
         <Airport airport={airport} />
         {officers.length === 1 ? (
           <input name="relieves" type="hidden" value={only?.duty_id} />
@@ -99,7 +100,7 @@ function Place({
 }: Readonly<{ action: string; airport: string; people: GuardPerson[] }>) {
   return (
     <Fold title="Place somebody here">
-      <KeptForm action={action} className={CARD}>
+      <KeptForm action={action} className={CARD} comesBack>
         <Airport airport={airport} />
         <label className="block">
           Person

@@ -32,6 +32,7 @@ function AddCorrection({
       <KeptForm
         action={action}
         className="bg-card space-y-4 rounded-md border p-4"
+        comesBack
         once={once}
       >
         <p>

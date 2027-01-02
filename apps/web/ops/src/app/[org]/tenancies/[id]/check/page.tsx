@@ -31,7 +31,7 @@ function Start({ api, data }: Readonly<{ api: string; data: Data }>) {
     return lists.length === 0 ? (
       <p>There is no check list yet. A colleague has to make one first.</p>
     ) : (
-      <KeptForm action={`${api}/check-start`} className="max-w-xl">
+      <KeptForm action={`${api}/check-start`} className="max-w-xl" comesBack>
         <input name="kind" type="hidden" value="move-in" />
         <Choice
           hint={

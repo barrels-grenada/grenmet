@@ -40,7 +40,6 @@ function fill(
 }
 
 function Text({
-  autoComplete,
   filled: { from, value },
   label,
   max,
@@ -48,7 +47,6 @@ function Text({
   name,
   type = "text",
 }: Readonly<{
-  autoComplete: string;
   filled: Filled;
   label: string;
   max: number;
@@ -60,7 +58,7 @@ function Text({
     <label className="block">
       {label}
       <input
-        autoComplete={autoComplete}
+        autoComplete="off"
         className={FIELD}
         defaultValue={value}
         maxLength={max}
@@ -175,6 +173,7 @@ export function ApplicationForm({
     <KeptForm
       action={api}
       className="max-w-xl space-y-4"
+      comesBack
       once={version === undefined ? crypto.randomUUID() : undefined}
     >
       <p>
@@ -186,7 +185,6 @@ export function ApplicationForm({
       )}
       <input name="previous_id" type="hidden" value={previous ?? ""} />
       <Text
-        autoComplete="name"
         filled={filled.name}
         label="Your name, as on your identity card"
         max={160}
@@ -194,7 +192,6 @@ export function ApplicationForm({
         name="applicant_name"
       />
       <Text
-        autoComplete="organization"
         filled={filled.company}
         label="Company"
         max={160}
@@ -202,7 +199,6 @@ export function ApplicationForm({
         name="company"
       />
       <Text
-        autoComplete="tel"
         filled={filled.phone}
         label="Phone"
         max={30}
@@ -243,6 +239,7 @@ export function ApplicationForm({
       <label className="flex min-h-12 items-center gap-3 rounded-md border px-4 py-2">
         <input
           className="size-5 shrink-0"
+          data-no-draft=""
           name="agreed"
           required
           type="checkbox"

@@ -204390,6 +204390,28 @@
             ],
             "title": "App Label"
           },
+          "staff_setup_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Staff Setup Note"
+          },
+          "staff_setup_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Staff Setup Url"
+          },
           "already_member": {
             "type": "boolean",
             "title": "Already Member"
@@ -204504,6 +204526,28 @@
               }
             ],
             "title": "App Label"
+          },
+          "staff_setup_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Staff Setup Note"
+          },
+          "staff_setup_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Staff Setup Url"
           },
           "already_member": {
             "type": "boolean",

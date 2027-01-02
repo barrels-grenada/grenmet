@@ -105,6 +105,28 @@ describe("Signal content from the CMS", () => {
     ]);
   });
 
+  it("keeps a picture's caption, source and licence, and only web links", async () => {
+    const picture = {
+      url: "/api/media/file/swim.webp",
+      alt: "Swimmers",
+      credit: "A. Photographer",
+      caption: "File photo. Not the event.",
+      sourceUrl: "https://name:word@example.test/a",
+      licence: { label: "CC BY 4.0", url: "https://example.test/licence" },
+    };
+    const content = await write(cms([story({ picture })]));
+    expect(content.stories).toMatchObject([
+      {
+        picture: {
+          caption: "File photo. Not the event.",
+          license: { label: "CC BY 4.0" },
+        },
+      },
+    ]);
+    const [first] = content.stories as { picture: { source?: string } }[];
+    expect(first?.picture.source).toBeUndefined();
+  });
+
   it("says a story has no picture, so that no file photo stands in", async () => {
     const content = await write(cms([story({ picture: null })]));
     expect(content.stories).toMatchObject([{ picture: null }]);
@@ -117,11 +139,37 @@ describe("Signal content from the CMS", () => {
     });
   });
 
+  it("reads every page, and refuses a list with no clear next one", async () => {
+    const paged = (next: (page: number) => unknown) => (url: URL) => {
+      if (url.pathname.startsWith("/api/media/"))
+        return Promise.resolve(new Response("picture"));
+      const page = Number(url.searchParams.get("page"));
+      return Promise.resolve(
+        url.searchParams.get("kind") === "stories"
+          ? Response.json({
+              items: [story({ slug: `sport/page-${page}` })],
+              nextPage: next(page),
+            })
+          : Response.json({ items: [brief], nextPage: null })
+      );
+    };
+    await expect(
+      write(paged((page) => (page < 3 ? page + 1 : null)))
+    ).resolves.toMatchObject({
+      stories: [{ slug: "page-1" }, { slug: "page-2" }, { slug: "page-3" }],
+    });
+    for (const next of [() => 1, () => undefined, () => 5])
+      await expect(write(paged(next))).rejects.toThrow("which page is next");
+  });
+
   it("fails the build rather than publish less than everything", async () => {
     await expect(write(cms([], []))).rejects.toThrow("both feeds are empty");
     await expect(
       write(cms([story()]), "http://cms.example.test")
     ).rejects.toThrow("not an https address");
+    await expect(
+      write(cms([story()]), "https://name:word@cms.example.test")
+    ).rejects.toThrow("must not hold a sign-in");
     await expect(write(cms([story({ bodyMarkdown: " " })]))).rejects.toThrow(
       "bodyMarkdown"
     );

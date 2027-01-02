@@ -153,6 +153,7 @@ export function DraftEditor({
         <Card className="gap-3 p-4">
           <h2 className="font-semibold">Draft details</h2>
           <form
+            autoComplete="off"
             className="flex flex-wrap items-end gap-3"
             onSubmit={(event) => {
               event.preventDefault();

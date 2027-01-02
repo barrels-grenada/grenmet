@@ -737,7 +737,9 @@ not, so sign-up fails there.
 from. Unset, the files in `apps/web/signal/content`. Set to an https CMS origin, only that CMS:
 the build reads `/api/public/signal`, copies the pictures into the site, and fails if both
 feeds are empty or either is incomplete or unreachable, so the site already published
-stays up. A publication in the CMS reaches the site at the next build.
+stays up. A publication, a removal or a take-off time in the CMS reaches the site at the
+next build, and nothing starts one by itself. Unsetting the variable brings back the
+files, including a story since taken down in the CMS.
 
 Headers live in `apps/web/signal/public/_headers`: the same security headers Traefik
 sends today (HSTS one year, `X-Frame-Options: DENY`, nosniff, referrer and permissions

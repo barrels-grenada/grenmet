@@ -13,11 +13,10 @@ from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from arq import cron
-from arq.connections import RedisSettings
 
 from src import provider_health
-from src.redis_config import redis_config
 from src.worker.main import startup
+from src.worker.redis_settings import worker_redis_settings
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -326,7 +325,7 @@ class NhcWorkerSettings:
         )
     ]
     queue_name = "grenmet:nhc"
-    redis_settings = RedisSettings.from_dsn(redis_config.redis_dsn)
+    redis_settings = worker_redis_settings()
     on_startup = startup
     max_jobs = 1
     job_timeout = 3300

@@ -139,6 +139,7 @@ export default async function KeyPage({
                 <KeptForm
                   action={`${api}/edit`}
                   className="bg-card mt-3 max-w-xl space-y-4 rounded-md border p-4"
+                  comesBack
                 >
                   <KeyFields
                     item={item}

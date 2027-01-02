@@ -48,6 +48,7 @@ export function CodeForm({ onVerified }: { readonly onVerified: () => void }) {
   return (
     <form
       aria-label="Confirm it's you"
+      autoComplete="off"
       className="grid max-w-md gap-2 text-sm"
       method="post"
       noValidate
@@ -56,7 +57,8 @@ export function CodeForm({ onVerified }: { readonly onVerified: () => void }) {
       <label className="grid gap-1" htmlFor={inputId}>
         Authenticator code
         <Input
-          autoComplete="one-time-code"
+          autoComplete="off"
+          data-no-draft=""
           id={inputId}
           inputMode="numeric"
           name="code"

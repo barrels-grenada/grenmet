@@ -19,7 +19,7 @@ function EditForm({ api, item }: FormProps) {
   return (
     <details>
       <summary className={PRESSED}>Correct it or move it</summary>
-      <KeptForm action={api} className="mt-3 max-w-2xl space-y-4">
+      <KeptForm action={api} className="mt-3 max-w-2xl space-y-4" comesBack>
         <input name="change" type="hidden" value="edit" />
         {fields.map(({ label, max, name }) => (
           <label className="block" key={name}>
@@ -81,7 +81,7 @@ function HandOverForm({ api, item }: FormProps) {
   return (
     <details>
       <summary className={PRESSED}>Hand it over</summary>
-      <KeptForm action={api} className="mt-3 max-w-2xl space-y-4">
+      <KeptForm action={api} className="mt-3 max-w-2xl space-y-4" comesBack>
         <input name="change" type="hidden" value="hand_over" />
         <ShownMatch item={item} />
         <label className="block">
@@ -98,6 +98,7 @@ function HandOverForm({ api, item }: FormProps) {
         <label className="flex min-h-12 items-center gap-3">
           <input
             className="size-5 shrink-0"
+            data-no-draft=""
             name="identity_checked"
             required
             type="checkbox"
@@ -118,7 +119,7 @@ function DisposeForm({ api }: { api: string }) {
   return (
     <details>
       <summary className={PRESSED}>Dispose of it</summary>
-      <KeptForm action={api} className="mt-3 max-w-2xl space-y-4">
+      <KeptForm action={api} className="mt-3 max-w-2xl space-y-4" comesBack>
         <input name="change" type="hidden" value="dispose" />
         <label className="block">
           What was done with it

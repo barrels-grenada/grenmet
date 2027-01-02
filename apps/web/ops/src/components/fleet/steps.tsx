@@ -13,7 +13,12 @@ export function ReportFault({ api }: Readonly<{ api: string }>) {
   return (
     <details>
       <summary className={SUMMARY}>Report a fault</summary>
-      <KeptForm action={`${api}/fault`} className={CARD} once={randomUUID()}>
+      <KeptForm
+        action={`${api}/fault`}
+        className={CARD}
+        comesBack
+        once={randomUUID()}
+      >
         <label className="block">
           What is wrong
           <textarea
@@ -60,7 +65,12 @@ export function Block({ api }: Readonly<{ api: string }>) {
   return (
     <details>
       <summary className={SUMMARY}>Block the vehicle</summary>
-      <KeptForm action={`${api}/block`} className={CARD} once={randomUUID()}>
+      <KeptForm
+        action={`${api}/block`}
+        className={CARD}
+        comesBack
+        once={randomUUID()}
+      >
         <label className="block">
           Why nobody may drive it
           <textarea
@@ -83,7 +93,7 @@ export function Retire({ api }: Readonly<{ api: string }>) {
   return (
     <details>
       <summary className={SUMMARY}>Retire the vehicle</summary>
-      <KeptForm action={`${api}/retire`} className={CARD}>
+      <KeptForm action={`${api}/retire`} className={CARD} comesBack>
         <p>
           A retired vehicle cannot come back, and its number stays taken. Its
           history can still be read.
@@ -113,7 +123,7 @@ export function Repair({
   return (
     <details>
       <summary className={SUMMARY}>Record the repair</summary>
-      <KeptForm action={`${api}/repair`} className={CARD}>
+      <KeptForm action={`${api}/repair`} className={CARD} comesBack>
         <input name="fault" type="hidden" value={fault} />
         <label className="block">
           What was repaired

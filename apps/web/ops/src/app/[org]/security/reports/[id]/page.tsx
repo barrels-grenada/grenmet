@@ -83,7 +83,12 @@ function Notes({
       </ul>
       {mayWrite ? (
         <Fold title="Add a note">
-          <KeptForm action={action} className={CARD} once={randomUUID()}>
+          <KeptForm
+            action={action}
+            className={CARD}
+            comesBack
+            once={randomUUID()}
+          >
             <label className="block">
               Note
               <textarea
@@ -158,7 +163,7 @@ function Incident({
         </nav>
       ) : null}
       {data.length > 0 ? (
-        <KeptForm action={action} className={CARD}>
+        <KeptForm action={action} className={CARD} comesBack>
           <label className="block">
             Open incidents
             <select
@@ -193,7 +198,7 @@ function Incident({
 function Close({ action, own }: Readonly<{ action: string; own: boolean }>) {
   return (
     <Fold title="Close this report">
-      <KeptForm action={action} className={CARD}>
+      <KeptForm action={action} className={CARD} comesBack>
         <label className="block">
           How it ended
           <textarea

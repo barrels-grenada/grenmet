@@ -57,7 +57,11 @@ function Row({
 
 function Search({ base, q }: { base: string; q: string }) {
   return (
-    <form action={base} className="flex flex-wrap items-end gap-3">
+    <form
+      action={base}
+      autoComplete="off"
+      className="flex flex-wrap items-end gap-3"
+    >
       <label className="block min-w-0 grow sm:max-w-sm">
         Find by number, name or registration
         <input

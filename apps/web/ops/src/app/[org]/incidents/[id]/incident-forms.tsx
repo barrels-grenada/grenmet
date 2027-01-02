@@ -4,6 +4,9 @@ import { Button } from "@barrelsgd/ui/components/ui/button";
 import type { ReactNode } from "react";
 import { createContext, useContext, useEffect, useState } from "react";
 
+import { KeptFormBusy } from "@/components/kept-form";
+import { underWay } from "@/lib/unsaved";
+
 const Pending = createContext(false);
 /** A stopped post raises no event, so the lock cannot last for ever. */
 const RELEASE_AFTER = 30_000;
@@ -31,8 +34,17 @@ export function IncidentForms({ children }: { children: ReactNode }) {
       <div
         className="space-y-6"
         onSubmit={(event) => {
-          if (pending) event.preventDefault();
-          else setPending(true);
+          if (!event.defaultPrevented) setPending(true);
+        }}
+        onSubmitCapture={(event) => {
+          const { currentTarget } = event;
+          const sending = [...underWay.keys()].some(
+            (form) => form instanceof Node && currentTarget.contains(form)
+          );
+          if (pending || sending) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
         }}
       >
         {children}
@@ -49,10 +61,11 @@ export function IncidentSubmit({
   outline?: boolean;
 }) {
   const pending = useContext(Pending);
+  const saving = useContext(KeptFormBusy);
   return (
     <Button
       className="min-h-11"
-      disabled={pending}
+      disabled={pending || saving}
       type="submit"
       variant={outline ? "outline" : "default"}
     >

@@ -40,6 +40,7 @@ from src.auth.schemas import SessionLoginResponse, SessionPublic, SessionUserPub
 from src.auth.superuser_mfa import require_superuser_mfa
 from src.auth.utils import get_password_hash_async
 from src.config import settings
+from src.email_colour import DEFAULT_ACCENT
 from src.email_config import email_settings
 from src.exceptions import AppException
 from src.notifications import service as notification_service
@@ -166,6 +167,7 @@ def _notice(session: AsyncSession, admin: User, title: str, body: str) -> None:
         template=NOTICE_TEMPLATE,
         props={
             "projectName": email_settings.PROJECT_NAME,
+            "accent": DEFAULT_ACCENT,
             "project_name": email_settings.PROJECT_NAME,
             "title": title,
             "body": body,

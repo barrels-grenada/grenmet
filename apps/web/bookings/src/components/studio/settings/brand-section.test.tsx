@@ -12,6 +12,7 @@ vi.mock("@/lib/client-error-monitor", () => ({
   reportClientError: reportError,
 }));
 
+import { DEFAULT_ACCENT } from "@/lib/brand-colour";
 import { SAVED_REMOVAL_NOTE } from "@/lib/gallery-photo";
 import { BrandColour, BrandLogo, BrandSection } from "./brand-section";
 import { ProfileForm } from "./profile-form";
@@ -28,7 +29,6 @@ const REMOVE = /Remove logo/u;
 const CONTRAST_TEXT =
   /Contrast with white text is \d+\.\d:1\. Emails use this colour\./u;
 const PALE_TEXT = /too pale for white text/u;
-const NAVY_TEXT = /Emails will use the Barrels navy \(#0b132b\)/u;
 const INVALID_TEXT = /Use a colour like/u;
 const EMPTY_TEXT = /No colour set/u;
 const SVG_TEXT = /Export the logo as a PNG/u;
@@ -59,10 +59,10 @@ beforeEach(() => {
 });
 
 describe("accent colour", () => {
-  it("says no colour is set, so emails use navy, and clear is off", () => {
+  it("says no colour is set, so emails use Barrels blue, and clear is off", () => {
     render(<BrandColour initial="" />);
     expect(text("profile-brandColour-message")).toBe(
-      "No colour set. Emails use the Barrels navy."
+      "No colour set. Emails use the Barrels blue."
     );
     expect(screen.getByRole("button", { name: CLEAR })).toBeDisabled();
   });
@@ -74,14 +74,16 @@ describe("accent colour", () => {
     expect(screen.getByLabelText(PICKER)).toHaveValue("#0b63ee");
   });
 
-  it("falls back to navy for a pale colour and says so plainly", () => {
+  it("falls back to blue for a pale colour and says so plainly", () => {
     render(<BrandColour initial="" />);
     fireEvent.change(screen.getByLabelText(COLOUR_INPUT), {
       target: { value: "#ffff00" },
     });
     const message = text("profile-brandColour-message") ?? "";
     expect(message).toMatch(PALE_TEXT);
-    expect(message).toMatch(NAVY_TEXT);
+    expect(message).toContain(
+      `Emails will use the Barrels blue (${DEFAULT_ACCENT})`
+    );
   });
 
   it("flags text that is not a colour and does not change the picker", () => {
@@ -94,7 +96,7 @@ describe("accent colour", () => {
       "true"
     );
     expect(text("profile-brandColour-message")).toMatch(INVALID_TEXT);
-    expect(screen.getByLabelText(PICKER)).toHaveValue("#0b132b");
+    expect(screen.getByLabelText(PICKER)).toHaveValue(DEFAULT_ACCENT);
   });
 
   it("keeps the native picker and the text in step", () => {

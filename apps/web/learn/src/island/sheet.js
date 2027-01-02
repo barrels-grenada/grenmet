@@ -91,5 +91,6 @@ export function evaluate(cells, id, seen = []) {
   const v = cmp();
   if (i < t.length) throw oops(`Check the part near "${t[i]}"`);
   if (Array.isArray(v)) throw oops("A range needs a function, such as SUM");
+  if (typeof v === "number" && !Number.isFinite(v)) throw oops("This formula has no number as its answer, or the answer is too large", "#NUM!");
   return v;
 }

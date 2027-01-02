@@ -38,6 +38,23 @@ describe("newsArticleJsonLd", () => {
   });
 });
 
+describe("a story with a file photo chosen for its address", () => {
+  const imported = {
+    ...article,
+    section: "grenada-world",
+    slug: "caribbean-food-security-2026",
+  };
+
+  it("names that photo for a file story", () => {
+    expect(newsArticleJsonLd(SITE, imported)).toHaveProperty("image");
+  });
+
+  it("names none once the CMS says the story has no picture", () => {
+    const data = newsArticleJsonLd(SITE, { ...imported, picture: null });
+    expect(data).not.toHaveProperty("image");
+  });
+});
+
 describe("articleImageUrl", () => {
   it("returns nothing for an article without an image on this site", () => {
     expect(articleImageUrl(SITE, "sport", "not-a-real-story")).toBeUndefined();

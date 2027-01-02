@@ -6,12 +6,14 @@ so the two cannot drift apart silently.
 
 A brand colour is stored as six-digit hex. It is used as the email accent only when it
 reaches 4.5:1 against white (the text on the buttons and chips); otherwise the Barrels
-navy is used instead.
+blue is used instead.
 """
 
 import re
 
-NAVY = "#0b132b"
+# The light action copy is maintained by design-system-sync.mjs.
+DEFAULT_ACCENT = "#0a66ff"
+CLIENT_ACCENT = "#0b132b"
 MIN_CONTRAST = 4.5
 _HEX = re.compile(r"#[0-9a-fA-F]{6}")
 
@@ -48,7 +50,7 @@ def contrast_with_white(colour: str) -> float:
 
 
 def safe_accent(value: str | None) -> str:
-    """The accent to print: a six-digit hex that clears 4.5:1 against white, else navy."""
+    """The accent to print: a six-digit hex that clears 4.5:1 against white, else the default."""
     if value and _HEX.fullmatch(value) and contrast_with_white(value) >= MIN_CONTRAST:
         return value.lower()
-    return NAVY
+    return DEFAULT_ACCENT

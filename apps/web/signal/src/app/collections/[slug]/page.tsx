@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { EmptyState, PageIntro, StoryCard } from "@/components/editorial";
 import { getPublishedArticles } from "@/lib/content";
 import { COLLECTIONS, selectStories } from "@/lib/discovery";
+import { collectionText } from "@/lib/preview";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -16,8 +17,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 export default async function CollectionPage({ params }: Props) {
   const { slug } = await params;
-  const collection = COLLECTIONS.find((item) => item.slug === slug);
-  if (!collection) notFound();
+  const found = COLLECTIONS.find((item) => item.slug === slug);
+  if (!found) notFound();
+  const collection = collectionText(found);
   const articles = selectStories(getPublishedArticles(), collection.paths);
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-8">

@@ -733,6 +733,12 @@ The newsletter form posts from the browser to FastAPI `POST /api/v1/subscription
 `signal.staging.barrels.gd` are already on the API's CORS lists; `*.pages.dev` previews are
 not, so sign-up fails there.
 
+`SIGNAL_CMS_URL` (a build variable, unset today) chooses where stories and briefs come
+from. Unset, the files in `apps/web/signal/content`. Set to an https CMS origin, only that CMS:
+the build reads `/api/public/signal`, copies the pictures into the site, and fails if both
+feeds are empty or either is incomplete or unreachable, so the site already published
+stays up. A publication in the CMS reaches the site at the next build.
+
 Headers live in `apps/web/signal/public/_headers`: the same security headers Traefik
 sends today (HSTS one year, `X-Frame-Options: DENY`, nosniff, referrer and permissions
 policy) and the shared report-only Content-Security-Policy (`app: "signal"`, still
@@ -1243,6 +1249,8 @@ those files (the test pins the list). Re-run the script only under the condition
   Only this host was added, by hand.
 - **Learn (27 Dec 2026).** `learn.staging.barrels.gd` is on the list and in the live rule
   (Pages project `barrels-learn-staging`, behind Cloudflare Access). `learn.barrels.gd` (`barrels-learn`, builds `main`) joined both on 30 Dec 2026.
+  Keep branch previews off on both Learn projects: any branch but `main` counts as a test copy and
+  builds the 3D game.
 - **Parking (30 Dec 2026).** `park.barrels.gd` (`barrels-park`, builds `main`) is on the list and in the live
   rule. Visitors get the sign-in page. A release tag without `learn` and `park` on production would
   remove both from the live rule on `--apply`.

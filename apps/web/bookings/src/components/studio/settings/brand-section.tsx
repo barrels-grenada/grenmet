@@ -10,7 +10,11 @@ import {
   startLogoUploadAction,
 } from "@/app/studio/[orgSlug]/settings/actions";
 import type { BrandColourCheck } from "@/lib/brand-colour";
-import { checkBrandColour, MIN_CONTRAST, NAVY } from "@/lib/brand-colour";
+import {
+  checkBrandColour,
+  DEFAULT_ACCENT,
+  MIN_CONTRAST,
+} from "@/lib/brand-colour";
 import {
   LOGO_ACCEPT,
   LOGO_MAX_LABEL,
@@ -70,13 +74,13 @@ function uploadLabel(busy: boolean, fileId: string | null): string {
 function colourMessage(check: BrandColourCheck): string {
   switch (check.kind) {
     case "empty":
-      return "No colour set. Emails use the Barrels navy.";
+      return "No colour set. Emails use the Barrels blue.";
     case "invalid":
       return "Use a colour like #0b63ee: a # and six hex digits (0 to 9, a to f).";
     case "pass":
       return `Contrast with white text is ${check.ratio}:1. Emails use this colour.`;
     default:
-      return `This colour is too pale for white text (${check.ratio}:1; ${MIN_CONTRAST}:1 is needed). Emails will use the Barrels navy (${NAVY}) instead.`;
+      return `This colour is too pale for white text (${check.ratio}:1; ${MIN_CONTRAST}:1 is needed). Emails will use the Barrels blue (${DEFAULT_ACCENT}) instead.`;
   }
 }
 
@@ -84,10 +88,12 @@ export function BrandColour({ initial }: { initial: string }) {
   const [text, setText] = useState(initial);
   const check = checkBrandColour(text);
   const message = colourMessage(check);
-  // The native picker only takes a six-digit colour; show the navy it would fall
+  // The native picker only takes a six-digit colour; show the blue it would fall
   // back to while the text is empty or incomplete.
   const pickerValue =
-    check.kind === "pass" || check.kind === "fallback" ? check.hex : NAVY;
+    check.kind === "pass" || check.kind === "fallback"
+      ? check.hex
+      : DEFAULT_ACCENT;
   return (
     <div className="space-y-2">
       <Label className="font-medium" htmlFor="profile-brandColour">

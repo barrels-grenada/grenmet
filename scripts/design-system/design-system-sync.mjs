@@ -6,6 +6,23 @@ import { fileURLToPath } from "node:url";
 
 const rootDir = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const foundationPath = join(rootDir, "packages/ui/src/styles/globals.css");
+const barrelsPath = join(rootDir, "packages/ui/src/styles/barrels.css");
+const lightRootPattern = /:root\s*\{([^{}]*)\}/u;
+const lightActionPattern = /--barrels-color-action:\s*(#[\da-f]{6});/u;
+const accentTargets = [
+  [
+    "packages/email-templates/src/components/palette.ts",
+    [/^ {2}(?:accentDefault|letterAction): "([^"]+)"/gmu, 2],
+  ],
+  [
+    "apps/api/fastapi/src/email_colour.py",
+    [/^DEFAULT_ACCENT = "([^"]+)"/gmu, 1],
+  ],
+  [
+    "apps/web/bookings/src/lib/brand-colour.ts",
+    [/^export const DEFAULT_ACCENT = "([^"]+)"/gmu, 1],
+  ],
+];
 // signal is intentionally absent: it consumes the foundation via
 // `@import "@barrelsgd/ui/styles/globals"` (import-based) instead of inlining the
 // generated block, so it is always in sync by construction.
@@ -53,6 +70,39 @@ async function readFoundationBlock() {
   }
 
   return match[0].replace(/\r\n/gu, "\n");
+}
+
+async function syncLightAction(mode, changed, failures) {
+  const css = await readFile(barrelsPath, "utf8");
+  const action = css
+    .match(lightRootPattern)?.[1]
+    .match(lightActionPattern)?.[1];
+  if (!action) {
+    throw new Error(
+      "Expected a hex light --barrels-color-action in barrels.css."
+    );
+  }
+
+  for (const [path, [pattern, count]] of accentTargets) {
+    const target = join(rootDir, path);
+    const original = await readFile(target, "utf8");
+    if ([...original.matchAll(pattern)].length !== count) {
+      failures.push(`${path}: expected ${count} light action copies`);
+      continue;
+    }
+    const next = original.replace(pattern, (declaration, value) =>
+      declaration.replace(`"${value}"`, `"${action}"`)
+    );
+    if (next === original) {
+      continue;
+    }
+    if (mode === "write") {
+      await writeFile(target, next, "utf8");
+      changed.push(path);
+    } else {
+      failures.push(`${path}: light Barrels action colour is out of sync`);
+    }
+  }
 }
 
 function stripGeneratedBlock(text) {
@@ -181,13 +231,15 @@ async function run() {
     }
   }
 
-  if (mode === "write") {
+  await syncLightAction(mode, changed, failures);
+
+  if (mode === "write" && failures.length === 0) {
     if (changed.length === 0) {
-      console.log("Barrels design-system blocks are already in sync.");
+      console.log("Barrels design-system copies are already in sync.");
       return;
     }
 
-    console.log("Synced Barrels design-system blocks:");
+    console.log("Synced Barrels design-system copies:");
     for (const path of changed) {
       console.log(`- ${path}`);
     }
@@ -199,11 +251,11 @@ async function run() {
     for (const failure of failures) {
       console.error(`- ${failure}`);
     }
-    console.error("Run `pnpm design-system:sync` to update generated blocks.");
+    console.error("Run `pnpm design-system:sync` to update generated copies.");
     process.exit(1);
   }
 
-  console.log("Barrels design-system blocks are in sync.");
+  console.log("Barrels design-system copies are in sync.");
 }
 
 run().catch((error) => {

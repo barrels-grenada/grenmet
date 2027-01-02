@@ -1,17 +1,22 @@
 from dataclasses import dataclass
 
+from src.email_colour import CLIENT_ACCENT, DEFAULT_ACCENT
+
 
 @dataclass(frozen=True)
 class MailingList:
     key: str
     name: str
+    accent: str = CLIENT_ACCENT
 
 
 # A product reuses this domain by adding its list here and its origin to
 # SUBSCRIPTIONS_SITE_URLS.
 MAILING_LISTS: dict[str, MailingList] = {
-    "signal": MailingList(key="signal", name="Grenada Signal"),
-    "barrels": MailingList(key="barrels", name="Barrels Grenada"),
+    "signal": MailingList(key="signal", name="Grenada Signal", accent=DEFAULT_ACCENT),
+    "barrels": MailingList(
+        key="barrels", name="Barrels Grenada", accent=DEFAULT_ACCENT
+    ),
     # Fan-out target for published CAP alerts (src/cap/publish/email_channel.py).
     "gms-alerts": MailingList(key="gms-alerts", name="GMS weather alerts"),
     # Daily climate digest (src/worker/newsletter_digest.py, 07:30 Grenada time).

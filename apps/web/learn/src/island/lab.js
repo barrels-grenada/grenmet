@@ -8,6 +8,11 @@ export function createLab({ $, esc, tell, show, say, mix, state, save, record, q
   const page = (html) => { show(html, { lab: true }); stage = getStage(); if (stage) { stage.onpick = stage.ontick = null; stage.tag([]); } };
   const still = (key, alt) => (stage ? "" : stills[key] ? `<img class="still3d" alt="${esc(alt)}" src="${stills[key]}">` : "");
 
+  // "board>" puts the label on the right; "head|Head" gives it a shorter name.
+  const tagOf = (l, x) => { const [, id, right, short] = x.match(/^(\w+)(>?)(?:\|(.*))?$/); return { id, right: !!right, name: short || l.parts[id][0] }; };
+  /** The 2D pictures carry their labels inside the image, so the text alternative lists them. */
+  const parts = (l, tags) => (tags?.length ? `. Parts shown: ${tags.map((x) => tagOf(l, x).name).join(", ")}` : "");
+
   function menu() {
     page(`<h1>Computer lab</h1><p>Five machines, taken apart so that you can see them work. Pick one.</p><ul class="missions">${LESSONS.map((l, i) => `<li><button data-i="${i}"><i style="background:var(--sea)"></i><b>${l.name}</b><em>${state.done["lab-" + l.id] ? "Done" : ""}</em><span>${l.blurb}</span></button></li>`).join("")}</ul><button class="quiet" id="out">Back to the island</button>`);
     $(".missions").onclick = (e) => { const b = e.target.closest("button"); if (b) guess(LESSONS[b.dataset.i]); }; $("#out").onclick = home;
@@ -32,12 +37,11 @@ export function createLab({ $, esc, tell, show, say, mix, state, save, record, q
     const s = () => l.steps[i], text = () => (s().after && !waiting ? s().after(ctx) : (!stage && s().flat) || s().p);
     const words = () => {
       const variant = l.id === "memory" && i > 2 && ctx.saved ? "-saved" : "";
-      $("#step").innerHTML = `<p class="small">Step ${i + 1} of ${n}</p><h2>${s().t}</h2>${still(`${l.id}-${i}${variant}`, `Picture of this step: ${s().t}`)}<p>${waiting ? s().ask : text()}</p>${s().again && !waiting ? `<button class="quiet" id="other">Try it ${ctx.saved ? "without saving" : "with saving"}</button>` : ""}${i === n - 1 && l.note ? `<p class="small">${l.note}</p>` : ""}`;
+      $("#step").innerHTML = `<p class="small">Step ${i + 1} of ${n}</p><h2>${s().t}</h2>${still(`${l.id}-${i}${variant}`, `Picture of this step: ${s().t}${parts(l, s().tags)}`)}<p>${waiting ? s().ask : text()}</p>${s().again && !waiting ? `<button class="quiet" id="other">Try it ${ctx.saved ? "without saving" : "with saving"}</button>` : ""}${i === n - 1 && l.note ? `<p class="small">${l.note}</p>` : ""}`;
       const o = $("#other"); if (o) o.onclick = () => { ctx.saved = !ctx.saved; open(3, true); };
       $("#next").textContent = i === n - 1 ? "Finish" : "Next"; $("#next").hidden = $("#play").hidden = waiting || !stage; $("#next").hidden = waiting; $("#prev").disabled = !i;
     };
-    // "board>" puts the label on the right; "head|Head" gives it a shorter name.
-    const labels = () => stage?.tag(s().tags.map((x) => { const [, id, right, short] = x.match(/^(\w+)(>?)(?:\|(.*))?$/); return { id, right: !!right, html: esc(short || l.parts[id][0]) }; }));
+    const labels = () => stage?.tag(s().tags.map((x) => { const { name: label, ...tag } = tagOf(l, x); return { ...tag, html: esc(label) }; }));
     const button = () => { const b = $("#play"), over = t >= i + 1; b.textContent = playing && !over ? "Pause" : over ? "Play again" : "Play"; };
     function open(k, chosen) {
       i = k; t = k; hold = 0; waiting = !!s().need && !chosen && (!!stage || s().need === "save"); // the 2D pictures show one word and one file

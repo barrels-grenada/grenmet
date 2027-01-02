@@ -52,7 +52,7 @@ class BookingEmail:
     #: The business's own contact details, shown in the footer when set.
     business_email: str | None = None
     business_phone: str | None = None
-    #: The business's brand: accent (falls back to navy when too pale) and logo.
+    #: The business's brand: accent (falls back to Barrels blue when too pale) and logo.
     accent: str | None = None
     logo: layout.Logo | None = None
     #: "Deposit paid XCD x, remaining XCD y at the salon." once a deposit is paid.

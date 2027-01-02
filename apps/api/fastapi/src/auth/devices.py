@@ -26,6 +26,7 @@ from src.email import (
     run_send,
     send_email,
 )
+from src.email_colour import DEFAULT_ACCENT
 from src.email_config import email_settings
 
 logger = logging.getLogger(__name__)
@@ -109,6 +110,7 @@ async def _new_sign_in_email(
                 "notification",
                 {
                     "projectName": settings.PROJECT_NAME,
+                    "accent": DEFAULT_ACCENT,
                     "title": title,
                     "body": body,
                     "linkUrl": sessions_url,

@@ -33,7 +33,10 @@ are omitted, never shown blank.
 
 - Set email colours in `packages/email-templates/src/components/palette.ts`. Templates write the values inline. The palette check covers the fallback copies.
 - Page `#f3f8fc`, card `#ffffff` (8px radius), ink `#0b132b`, body `#374151`, muted `#6b7280`.
-- The default accent is `#0b132b` for chips, primary buttons and accent links.
+- The default accent for chips, primary buttons and accent links is Barrels blue.
+  Run `pnpm design-system:sync` after changing the light action token in `barrels.css`.
+  Client and weather mail that uses the shared layout keeps its navy accent
+  (`clientAccent`). Official warnings and the weather digest use their own roles.
   A caller accent must be six-digit hex and reach 4.5:1 against white (`#ffffff`).
 - Buttons and chips set the background on the table cell (`bgcolor` and
   `background-color`), so dark-mode clients and Outlook keep them.

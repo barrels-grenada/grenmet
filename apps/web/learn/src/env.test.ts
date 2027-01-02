@@ -24,6 +24,7 @@ describe("learn env", () => {
       {},
       { CF_PAGES_BRANCH: "main", NODE_ENV: "production" },
       { CF_PAGES_BRANCH: "main", LEARN_SHOW_ISLAND: "yes" },
+      { CF_PAGES_BRANCH: "main", NODE_ENV: "development" },
     ]) {
       expect(parseEnv(source).SHOW_ISLAND, JSON.stringify(source)).toBe(false);
     }

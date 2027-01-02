@@ -263,6 +263,10 @@ const plainDark = ruleBody(plain, [
   "@media (prefers-color-scheme: dark)",
   ":root",
 ]);
+const kitTheme = ruleBody(
+  read("packages/pwa-kit/src/styles/base.css").replace(cssComment, ""),
+  ["@theme"]
+);
 const pageTone = "--color-pwa-background";
 const phoneConsumers = consumers.filter(({ base }) => base === "apps/pwa");
 const phoneLightTone = resolve(
@@ -273,6 +277,42 @@ const phoneDarkTone = resolve(
   new Map(properties(sourceLight + sourceDark + plainTheme + plainDark)),
   pageTone
 );
+
+function luminance(hex) {
+  const [red, green, blue] = [1, 3, 5].map((index) => {
+    const channel = Number.parseInt(hex.slice(index, index + 2), 16) / 255;
+    return channel <= 0.040_45
+      ? channel / 12.92
+      : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+test("Parking's shared accent meets text and border contrast in both themes", () => {
+  for (const [mode, dark] of [
+    ["light", ""],
+    ["dark", sourceDark],
+  ]) {
+    const tokens = new Map(
+      properties(
+        kitTheme + sourceLight + dark + plainTheme + (dark ? plainDark : "")
+      )
+    );
+    for (const [first, second, minimum] of [
+      ["accent", "background", 4.5],
+      ["on-accent", "accent", 4.5],
+      // The grey surface uses normal text. The action can still be a border.
+      ["accent", "surface", 3],
+    ]) {
+      const colours = [first, second].map((role) =>
+        luminance(resolve(tokens, `--color-pwa-${role}`))
+      );
+      const ratio =
+        (Math.max(...colours) + 0.05) / (Math.min(...colours) + 0.05);
+      assert.ok(ratio >= minimum, `${mode} ${first} / ${second}: ${ratio}:1`);
+    }
+  }
+});
 
 for (const { app, base } of phoneConsumers) {
   const dir = `${base}/${app}/src/app`;
@@ -285,10 +325,6 @@ for (const { app, base } of phoneConsumers) {
     literals: [phoneLightTone],
   };
 }
-exceptions["apps/pwa/carpark/src/styles/app.css"] = {
-  reason: "Parking retains its own light action colour.",
-  literals: ["--color-pwa-accent: #1d4ed8"],
-};
 
 function checkPhoneAliases(dir, { baseLight }) {
   const css = read(`${dir}/src/styles/app.css`).replace(cssComment, "");
@@ -305,10 +341,7 @@ function checkPhoneAliases(dir, { baseLight }) {
   const overrides = properties(css).filter(([name]) =>
     name.startsWith("--color-pwa-")
   );
-  assert.deepEqual(
-    overrides.map(([name]) => name),
-    baseLight ? ["--color-pwa-accent"] : []
-  );
+  assert.deepEqual(overrides, []);
 
   const shared = properties(sourceLight);
   const light = properties(plainTheme + (baseLight ? "" : plainLight));
@@ -316,9 +349,8 @@ function checkPhoneAliases(dir, { baseLight }) {
   const aliases = {
     background: "background",
     "on-accent": "on-action",
-    ...(baseLight
-      ? {}
-      : { accent: "action", "on-bad": "paper", text: "foreground" }),
+    accent: "action",
+    ...(baseLight ? {} : { "on-bad": "paper", text: "foreground" }),
   };
   for (const [role, barrelsRole] of Object.entries(aliases)) {
     const local = `--color-pwa-${role}`;
@@ -349,6 +381,16 @@ function checkPhoneAliases(dir, { baseLight }) {
     ...properties(changed),
   ]);
   assert.equal(resolve(darkEdit, pageTone), edited);
+  for (const [role, sharedRole] of [
+    ["accent", "action"],
+    ["on-accent", "on-action"],
+  ]) {
+    const local = `--color-pwa-${role}`;
+    const canonical = `--barrels-color-${sharedRole}`;
+    assert.equal(darkEdit.get(local), `var(${canonical})`);
+    darkEdit.set(canonical, edited);
+    assert.equal(resolve(darkEdit, local), edited);
+  }
 }
 
 test("phone viewport and manifest colours follow their CSS page tones", () => {

@@ -14,6 +14,8 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from src.email_colour import CLIENT_ACCENT
+
 from .constants import MAILING_LISTS, MailingList
 from .models import ListSubscription
 
@@ -49,10 +51,10 @@ def _add[T](hooks: list[T], hook: T) -> None:
         hooks.append(hook)
 
 
-def add_mailing_lists(lists: dict[str, str]) -> None:
-    """Add list key -> display name pairs to ``MAILING_LISTS``."""
+def add_mailing_lists(lists: dict[str, str], *, accent: str = CLIENT_ACCENT) -> None:
+    """Register list names and their confirmation email accent."""
     for key, name in lists.items():
-        MAILING_LISTS[key] = MailingList(key=key, name=name)
+        MAILING_LISTS[key] = MailingList(key=key, name=name, accent=accent)
 
 
 def register_site_key_for(hook: SiteKeyFor) -> None:

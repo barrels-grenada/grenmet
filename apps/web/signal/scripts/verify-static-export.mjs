@@ -48,8 +48,17 @@ function articlePages() {
     .map((rel) => rel.replace(".mdx", ".html"));
 }
 
+/** With the CMS as the source, one page per story it gave this build. */
+function cmsPages() {
+  const file = path.join(root, "src/generated/cms.json");
+  const { source, stories } = JSON.parse(readFileSync(file, "utf8"));
+  return source === "cms"
+    ? stories.map(({ section, slug }) => `${section}/${slug}.html`)
+    : null;
+}
+
 function expectedPages() {
-  return [...REQUIRED_PAGES, ...articlePages()];
+  return [...REQUIRED_PAGES, ...(cmsPages() ?? articlePages())];
 }
 
 if (existsSync(out) && statSync(out).isDirectory()) {

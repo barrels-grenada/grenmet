@@ -267,7 +267,7 @@ function paymentAtBooking(formData: FormData): BookingPaymentMode {
 
 /**
  * The brand colour: empty clears it, else six-digit hex saved in lower case. The
- * API keeps any valid colour; mail falls back to navy when it is too pale.
+ * API keeps any valid colour; mail falls back to blue when it is too pale.
  */
 function brandColourField(text: string): string | null | undefined {
   const value = text.trim();

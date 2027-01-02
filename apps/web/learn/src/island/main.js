@@ -175,7 +175,7 @@ function sheet(go) {
   const enter = () => { if (START[sel]) return; const t = tidy($("#fx").value); if (t) cells[sel] = t; else delete cells[sel]; draw(); };
   $(".sheet").onclick = (e) => { const b = e.target.closest("[data-id]"); if (!b) return; if ($("#fx").value.trim() !== (cells[sel] || "")) enter(); sel = b.dataset.id; draw(); if (!START[sel]) $("#fx").focus({ preventScroll: true }); };
   $(".fx").onsubmit = (e) => { e.preventDefault(); enter(); try { v(cells, sel); $(".fb").innerHTML = ""; } catch (x) { $(".fb").innerHTML = say(false, `${sel} has a mistake`, esc(x.message) + "."); } };
-  $("#copy").onclick = () => { enter(); const c = sel[0], r = +sel[1]; for (let k = r + 1; k <= 5; k++) cells[c + k] = cells[sel][0] === "=" ? shift(cells[sel], k - r) : cells[sel]; draw(); tell("Copied down to row 5"); };
+  $("#copy").onclick = () => { enter(); if (!cells[sel]) return; const c = sel[0], r = +sel[1]; for (let k = r + 1; k <= 5; k++) cells[c + k] = cells[sel][0] === "=" ? shift(cells[sel], k - r) : cells[sel]; draw(); tell("Copied down to row 5"); };
   $("#hint").onclick = () => { first = false; $(".fb").innerHTML = `<div class="say">${esc(TASKS[n].hint)}</div>`; };
   $("#check").onclick = () => {
     enter(); const bad = check(cells, TASKS[n]);

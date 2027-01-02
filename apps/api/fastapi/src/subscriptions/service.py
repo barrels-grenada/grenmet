@@ -269,6 +269,7 @@ async def subscribe(
         props={
             "projectName": email_settings.PROJECT_NAME,
             "listName": mailing_list.name,
+            "accent": mailing_list.accent,
             "confirmLink": _action_link(
                 "confirm",
                 _make_token(

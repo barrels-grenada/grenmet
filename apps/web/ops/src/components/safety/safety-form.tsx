@@ -97,6 +97,12 @@ export function SafetyForm({
     },
     (own, clear, id) => {
       if (clear) unsaved.delete(own);
+      // It may show a record, which the late save has made old.
+      if (clear && !once)
+        setState({
+          kind: "kept",
+          text: "Read the page again before you change this.",
+        });
       if (id) setRequest(id);
     }
   );

@@ -328,6 +328,7 @@ export function KeptForm({
     form.reset();
     unsaved.delete(form);
     draft.drop();
+    draft.ownOpening();
     // The page's own id may be used already, and what comes now is a new record.
     if (once) setRequest(crypto.randomUUID());
     // The pressed button goes away: the focus goes on to the first field.

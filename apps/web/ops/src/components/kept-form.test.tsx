@@ -27,6 +27,9 @@ import { SEND_AGAIN } from "@/lib/once";
 import { KeptForm } from "./kept-form";
 import { WriterProvider } from "./writer";
 
+const STILL_SENDING_NOTE = /It is still being sent\./u;
+const NO_ANSWER_NOTE = /no answer came back/u;
+
 afterEach(() => {
   cleanup();
   dropAllWords();
@@ -570,10 +573,10 @@ describe("a form that comes back", () => {
     const fetchMock = answer(201, { kind: "ok", message: "Done." });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     await waitFor(() => expect(goTo).toHaveBeenCalled());
-    // The page's version is new; the form's id and its time are the first try's.
+    // The form's id is the first one. Nothing was sent, so the time is the page's.
     expect(sent(fetchMock)).toMatchObject({
       kind: "other",
-      opened_at: "1",
+      opened_at: "2",
       request: "1",
       version: "2",
       what: "No light",
@@ -806,13 +809,14 @@ describe("a form that comes back", () => {
       finish[0]?.(Response.json({ kind: "ok" }, { status: 201 }))
     );
     open("ana", "3");
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "It is still being sent."
-    );
+    expect(screen.getByText("The first send was saved.")).toBeVisible();
+    expect(screen.getByText(STILL_SENDING_NOTE)).toBeVisible();
   });
 
-  it("gives an emptied form the page's own opening time", () => {
+  it("keeps the opening time of a sent form until it is emptied", () => {
+    answer(502, { kind: "failed" });
     fill(open("ana", "1"));
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
     cleanup();
     const what = open("ana", "2");
     const opened = () => new FormData(what.form ?? undefined).get("opened_at");
@@ -1474,5 +1478,108 @@ describe("a late save on a form that shows a record", () => {
     ).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(fetchMock).toHaveBeenCalledOnce();
+  });
+});
+
+describe("late answers to a page that was left", () => {
+  function page(ui: React.ReactNode) {
+    return render(<WriterProvider id="ana">{ui}</WriterProvider>);
+  }
+  const ask = () => {
+    const finish: ((response: Response) => void)[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((done) => {
+            finish.push(done);
+          })
+      )
+    );
+    return (at: number, body: object, status: number) =>
+      act(async () => finish[at]?.(Response.json(body, { status })));
+  };
+  const note = (value = "") =>
+    page(
+      <KeptForm action="/api/late" comesBack>
+        <input aria-label="Words" defaultValue={value} name="words" />
+        <button type="submit">Send</button>
+      </KeptForm>
+    );
+  const words = () => screen.getByLabelText<HTMLInputElement>("Words");
+  const write = (value: string) =>
+    fireEvent.input(words(), { target: { value } });
+  const press = () =>
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+
+  it("says on return what a part save said", async () => {
+    const answerNow = ask();
+    note();
+    write("One");
+    press();
+    cleanup();
+    await answerNow(0, { kind: "partial", message: "Only a draft." }, 207);
+    note();
+    expect(screen.getByRole("status")).toHaveTextContent("Only a draft.");
+    expect(words()).toHaveValue("");
+  });
+
+  it("keeps the mark of a later send with other words", async () => {
+    const answerNow = ask();
+    note();
+    write("One");
+    press();
+    cleanup();
+    note();
+    write("Two");
+    press();
+    cleanup();
+    await answerNow(1, { kind: "failed" }, 502);
+    await answerNow(0, { kind: "ok" }, 201);
+    note();
+    expect(screen.getByText(NO_ANSWER_NOTE)).toBeVisible();
+  });
+});
+
+describe("a late part save on a form that shows a record", () => {
+  it("does not leave the form waiting for a choice it no longer shows", async () => {
+    let finish!: (response: Response) => void;
+    const fetchMock = vi.fn(
+      () =>
+        new Promise<Response>((done) => {
+          finish = done;
+        })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const open = (shown: string) =>
+      render(
+        <WriterProvider id="ana">
+          <KeptForm action="/api/part" comesBack keep="reason">
+            <input aria-label="Notes" defaultValue={shown} name="notes" />
+            <input aria-label="Reason" name="reason" />
+            <button type="submit">Send</button>
+          </KeptForm>
+        </WriterProvider>
+      );
+    const type = (label: string, value: string) =>
+      fireEvent.input(screen.getByLabelText(label), { target: { value } });
+    open("Old");
+    type("Notes", "New");
+    type("Reason", "Because");
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    cleanup();
+    // The record moved on, so the draft asks which text to use.
+    open("Other");
+    await act(async () =>
+      finish(
+        Response.json(
+          { kind: "partial", message: "Only part was saved." },
+          { status: 207 }
+        )
+      )
+    );
+    expect(screen.getByLabelText("Notes")).toHaveValue("New");
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

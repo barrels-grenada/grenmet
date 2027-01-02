@@ -1,3 +1,5 @@
+import type { WorkOrderAssetPublic } from "@barrelsgd/api-client";
+
 const ID = "[A-Za-z0-9_-]{1,100}";
 const POST = new RegExp(
   `^maintenance/(?:(assets|schedules)/(new|${ID})|templates/new)$`,
@@ -23,6 +25,18 @@ export const MAINTENANCE_SUBJECT = {
   "schedule-save": "The schedule is saved.",
   "template-save": "The template is saved.",
 } as const;
+
+export const NO_CHANGES = "Nothing was changed.";
+export const TEMPLATE_UNAVAILABLE = "Template name unavailable";
+
+export function scheduleAssetName(
+  id: string | null | undefined,
+  asset?: WorkOrderAssetPublic
+) {
+  if (!id) return "No asset";
+  if (!asset) return "Asset state unknown";
+  return asset.in_service ? asset.name : `${asset.name} (Retired)`;
+}
 
 export const scheduleKeys = [
   "schedules.read",

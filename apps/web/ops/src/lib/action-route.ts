@@ -36,6 +36,7 @@ const FLASH_ON_SUCCESS = new Set<FormKind>([
 
 const STATUS: Record<ActionResult["kind"], number> = {
   ok: 201,
+  unchanged: 200,
   partial: 207,
   "signed-out": 401,
   "not-found": 404,
@@ -261,7 +262,12 @@ export async function handleAction<S extends z.ZodType>(
     );
   }
   const { invalid, own, result, status } = outcome;
-  if (answerRefused && result.kind !== "ok" && result.kind !== "signed-out") {
+  if (
+    answerRefused &&
+    result.kind !== "ok" &&
+    result.kind !== "signed-out" &&
+    result.kind !== "unchanged"
+  ) {
     return answerRefused({
       message: sentence(NOT_SHOWN[result.kind] ?? messageOf(result)),
       now: nowOf(result),

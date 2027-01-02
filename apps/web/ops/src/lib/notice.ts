@@ -8,7 +8,7 @@ import { FLEET_SUBJECT } from "@/lib/fleet/pages";
 import { SECURITY_SUBJECT } from "@/lib/guarding/pages";
 import { INSPECTION_SUBJECT, INSPECTION_TYPED } from "@/lib/inspections/pages";
 import { LOG_START_WORDS } from "@/lib/log-start-words";
-import { MAINTENANCE_SUBJECT } from "@/lib/maintenance/pages";
+import { MAINTENANCE_SUBJECT, NO_CHANGES } from "@/lib/maintenance/pages";
 import { PASS_SUBJECT } from "@/lib/passes/pages";
 import { REPORT_SUBJECT, REPORT_TYPED } from "@/lib/report-pages";
 import { REQUEST_SUBJECT, REQUEST_TYPED } from "@/lib/requests/pages";
@@ -44,6 +44,7 @@ export function flashOn(
 /** The outcome of a no-script form post, worded here so the cookie carries only codes. */
 const WORDS: Record<string, string> = {
   ok: "Done.",
+  unchanged: NO_CHANGES,
   opened: LOG_START_WORDS.opened,
   partial:
     "Saved as a draft but could not be opened. Open it from the incident list.",
@@ -159,7 +160,7 @@ export function noticeFrom(
     (TYPED.has(form) && REFUSED.has(result)) ||
     (EMPTIED.has(form) && result !== "ok");
   return {
-    good: result === "ok" || result === "opened",
+    good: result === "ok" || result === "opened" || result === "unchanged",
     text: lost ? `${text}${NOT_KEPT}` : text,
   };
 }

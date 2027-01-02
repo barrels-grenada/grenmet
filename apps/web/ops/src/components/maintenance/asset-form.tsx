@@ -1,5 +1,6 @@
 import type { WorkOrderAssetPublic } from "@barrelsgd/api-client";
 import { FIELD } from "@/components/report-frame";
+import { assetFormValues } from "@/lib/maintenance/inputs";
 import type { PageProps, RecordProps } from "./parts";
 import { assetState, MaintenanceFrame, SaveForm, TextField } from "./parts";
 import { VersionedSave } from "./versioned-save";
@@ -76,18 +77,9 @@ function AssetForm({
       action={action}
       back={`${path}/edit`}
       label="Save asset"
+      original={assetFormValues(asset)}
       version={asset.version}
     >
-      <input
-        name="original"
-        type="hidden"
-        value={JSON.stringify({
-          name: asset.name,
-          kind: asset.kind,
-          place: asset.place,
-          note: asset.note ?? "",
-        })}
-      />
       {fields}
     </VersionedSave>
   ) : (

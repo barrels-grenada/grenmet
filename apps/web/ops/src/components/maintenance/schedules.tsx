@@ -1,9 +1,12 @@
+import type { WorkOrderAssetPublic } from "@barrelsgd/api-client";
 import { Pager } from "@/components/guarding/pager";
 import { FIELD, LINK } from "@/components/report-frame";
 import {
   SCHEDULE_END,
   SCHEDULE_UPDATE,
+  scheduleAssetName,
   scheduleKeys,
+  TEMPLATE_UNAVAILABLE,
 } from "@/lib/maintenance/pages";
 import { hasScheduleState } from "@/lib/maintenance/schedule-state";
 import { shortDay } from "@/lib/report-format";
@@ -12,6 +15,7 @@ import {
   MaintenanceFrame,
   pageNumber,
   ScheduleDates,
+  ScheduleOrderNote,
   scheduleState,
 } from "./parts";
 
@@ -39,17 +43,32 @@ export async function Schedules({ params, searchParams }: PageProps) {
             ? api.assets(1, 1000).catch(() => null)
             : undefined,
         ]);
+        const linked = new Map(assets?.data.map((asset) => [asset.id, asset]));
+        if (assets) {
+          const missing = new Set(
+            list.data.flatMap(({ asset_id }) =>
+              asset_id && !linked.has(asset_id) ? [asset_id] : []
+            )
+          );
+          await Promise.all(
+            [...missing].map(async (id) => {
+              const asset = await api.asset(id).catch(() => null);
+              if (asset) linked.set(id, asset);
+            })
+          );
+        }
         return {
           list,
           templates,
           assets,
+          linked,
           add: scheduleKeys.every(has),
           manage: has(SCHEDULE_UPDATE) || has(SCHEDULE_END),
         };
       }}
       title="Maintenance schedules"
     >
-      {({ list, templates, assets, add, manage }) => (
+      {({ list, templates, assets, linked, add, manage }) => (
         <>
           <form
             action={base}
@@ -74,6 +93,7 @@ export async function Schedules({ params, searchParams }: PageProps) {
             ) : null}
           </form>
           <p>Dates are in Grenada time.</p>
+          {list.data.length > 0 ? <ScheduleOrderNote /> : null}
           {templates === null ? (
             <p role="status">Could not read template names.</p>
           ) : null}
@@ -88,11 +108,10 @@ export async function Schedules({ params, searchParams }: PageProps) {
               const template = templates?.data.find(
                 (item) => item.id === schedule.template_id
               );
-              const asset = assets?.data.find(
-                (item) => item.id === schedule.asset_id
-              );
-              const title =
-                template?.title ?? schedule.place ?? "Maintenance schedule";
+              const asset: WorkOrderAssetPublic | undefined = schedule.asset_id
+                ? linked.get(schedule.asset_id)
+                : undefined;
+              const title = template?.title ?? TEMPLATE_UNAVAILABLE;
               return (
                 <li
                   className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4"
@@ -101,14 +120,9 @@ export async function Schedules({ params, searchParams }: PageProps) {
                   <div className="min-w-0 space-y-1 wrap-anywhere">
                     <h2 className="text-lg font-semibold">{title}</h2>
                     <p className="text-muted-foreground">
-                      {asset?.name ??
-                        (schedule.asset_id
-                          ? "Asset name unavailable"
-                          : "No asset")}
+                      {scheduleAssetName(schedule.asset_id, asset)}
                     </p>
-                    {schedule.place && schedule.place !== title ? (
-                      <p>{schedule.place}</p>
-                    ) : null}
+                    {schedule.place ? <p>{schedule.place}</p> : null}
                     <ScheduleDates schedule={schedule} />
                     <p>{scheduleState(schedule, asset?.in_service)}</p>
                   </div>

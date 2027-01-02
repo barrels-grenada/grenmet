@@ -3,6 +3,12 @@ import "server-only";
 import type { ActionResult } from "@/lib/actions";
 import type { OpsApiError } from "@/lib/api";
 import type { WorkReader } from "@/lib/maintenance/data";
+import { assetFormValues, scheduleFormValues } from "@/lib/maintenance/inputs";
+import {
+  scheduleAssetName,
+  TEMPLATE_UNAVAILABLE,
+} from "@/lib/maintenance/pages";
+import type { ScheduleRead } from "@/lib/maintenance/schedule-state";
 import {
   hasScheduleState,
   SCHEDULE_RELOAD,
@@ -12,12 +18,33 @@ import { shortDay } from "@/lib/report-format";
 
 const current = (label: string, text: string) => ({ label, text });
 
+async function scheduleNames(
+  api: WorkReader,
+  schedule: ScheduleRead,
+  has: (key: string) => boolean
+) {
+  const [asset, templates] = await Promise.all([
+    schedule.asset_id && has("assets.read")
+      ? api.asset(schedule.asset_id).catch(() => undefined)
+      : undefined,
+    has("templates.read") ? api.templates().catch(() => undefined) : undefined,
+  ]);
+  const template = templates?.data.find(
+    ({ id }) => id === schedule.template_id
+  );
+  return [
+    current("Asset", scheduleAssetName(schedule.asset_id, asset)),
+    current("Template", template?.title ?? TEMPLATE_UNAVAILABLE),
+  ];
+}
+
 export async function conflictSnapshot(
   api: WorkReader,
   kind: string,
   id: string,
   body: unknown,
-  error: OpsApiError
+  error: OpsApiError,
+  has: (key: string) => boolean
 ): Promise<ActionResult> {
   const { version, step } = body as { version: number; step?: string };
   try {
@@ -31,6 +58,7 @@ export async function conflictSnapshot(
           "The asset changed after you opened it. Compare the current values with your edit.",
         again: {
           seen: String(asset.version),
+          fields: assetFormValues(asset),
           now: [
             current("Name", asset.name),
             current("Kind", asset.kind),
@@ -47,23 +75,28 @@ export async function conflictSnapshot(
     if (schedule.version === version && !schedule.ended)
       return refusal(error, "The schedule could not be changed.");
     const state = schedule.active ? "Active" : "Paused";
+    const editable = step === "edit" && !schedule.ended;
     return {
       kind: "conflict",
       message: schedule.ended
         ? "This schedule has ended. Your changes were kept on this page."
         : "The schedule changed after you opened it. Read the current values before continuing.",
       again: {
-        seen:
-          step === "edit" && !schedule.ended
-            ? String(schedule.version)
-            : undefined,
+        ...(editable
+          ? {
+              seen: String(schedule.version),
+              fields: scheduleFormValues(schedule),
+            }
+          : {}),
         now: [
-          current("Asset", schedule.asset_id ?? "No asset"),
-          current("Template", schedule.template_id),
+          ...(await scheduleNames(api, schedule, has)),
           current("Place", schedule.place ?? "No place"),
           current("First due", shortDay(schedule.first_due)),
           current("Repeat every", `${schedule.every} ${schedule.unit}`),
-          current("Next due", shortDay(schedule.next_due)),
+          current(
+            schedule.ended ? "Next due when it ended" : "Next due",
+            shortDay(schedule.next_due)
+          ),
           current("State", schedule.ended ? "Ended" : state),
         ],
       },

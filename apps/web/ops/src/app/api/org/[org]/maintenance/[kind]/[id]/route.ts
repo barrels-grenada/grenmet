@@ -24,10 +24,12 @@ import {
   scheduleCreate,
   scheduleUpdate,
   templateCreate,
+  unchangedPatch,
 } from "@/lib/maintenance/inputs";
 import {
   MAINTENANCE_SUBJECT,
   maintenanceFormPage,
+  NO_CHANGES,
   SCHEDULE_END,
   SCHEDULE_UPDATE,
   scheduleKeys,
@@ -51,7 +53,8 @@ export async function POST(
     keys: string[] | ((body: z.output<S>) => string[]),
     output: { parse: (data: unknown) => { id: string } },
     run: (client: ClientInstance, body: z.output<S>) => Promise<unknown>,
-    to: (id: string) => string
+    to: (id: string) => string,
+    unchanged?: (body: z.output<S>) => boolean
   ) {
     return handleAction(
       request,
@@ -60,11 +63,13 @@ export async function POST(
       form,
       (token, slug, body) =>
         write(token, slug, "This change could not be saved.", async (orgId) => {
-          await requireWork(
+          const has = await requireWork(
             token,
             orgId,
             typeof keys === "function" ? keys(body) : keys
           );
+          if (unchanged?.(body))
+            return { kind: "unchanged", message: NO_CHANGES };
           try {
             const result = await orgRequest(token, orgId, output, (client) =>
               run(client, body)
@@ -88,7 +93,8 @@ export async function POST(
               kind,
               id,
               body,
-              error
+              error,
+              has
             );
           }
         }).then((result) =>
@@ -133,7 +139,8 @@ export async function POST(
               body,
               path: { asset_id: id },
             }).unwrap(),
-          asset
+          asset,
+          unchangedPatch
         );
   }
   if (kind === "schedules") {
@@ -165,7 +172,8 @@ export async function POST(
               body: schedulePatch(body),
               path: { schedule_id: id },
             }).unwrap(),
-          () => formPage
+          () => formPage,
+          unchangedPatch
         );
   }
   return save(
@@ -193,7 +201,6 @@ function schedulePatch({
 }
 
 const LABELS: Record<string, string> = {
-  asset_id: "Asset",
   code: "Code",
   description: "Description",
   every: "Repeat every",
@@ -203,7 +210,6 @@ const LABELS: Record<string, string> = {
   name: "Name",
   note: "Note",
   place: "Place",
-  template_id: "Template",
   title: "Title",
   unit: "Interval unit",
 };

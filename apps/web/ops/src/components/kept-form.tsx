@@ -222,6 +222,7 @@ export function KeptForm({
   last = false,
   stay,
   overtaken = stay?.overtaken,
+  unchanged,
 }: Readonly<{
   action: string;
   children: React.ReactNode;
@@ -241,6 +242,8 @@ export function KeptForm({
   last?: boolean;
   stay?: Stay;
   overtaken?: Stay["overtaken"];
+  /** Wording for a validated edit that already matches the record. */
+  unchanged?: (data: FormData) => string | undefined;
 }>) {
   const [said, setSaid] = useState<Said | null>(null);
   const [busy, setBusy] = useState(false);
@@ -416,13 +419,19 @@ export function KeptForm({
   async function send(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (sending.current || used.current || done) return;
+    const form = event.currentTarget;
+    const { submitter } = event.nativeEvent;
+    const data = new FormData(form, submitter);
+    const noChanges = unchanged?.(data);
+    if (noChanges) {
+      unsaved.delete(form);
+      setSaid({ good: true, text: noChanges });
+      return;
+    }
     sending.current = true;
     setBusy(true);
     setSaid(null);
-    const form = event.currentTarget;
-    const { submitter } = event.nativeEvent;
     const typed = () => JSON.stringify([...new FormData(form, submitter)]);
-    const data = new FormData(form, submitter);
     const before = typed();
     stay?.prepare(data);
     const settle = draft.begin(keep);

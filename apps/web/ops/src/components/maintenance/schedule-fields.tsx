@@ -1,7 +1,15 @@
-import type { WorkOrderSchedulePublic } from "@barrelsgd/api-client";
+import type {
+  WorkOrderAssetPublic,
+  WorkOrderSchedulePublic,
+} from "@barrelsgd/api-client";
 import { FIELD, FIELDS, LINK } from "@/components/controls";
 import { grenadaToday } from "@/lib/log-day";
 import type { WorkReader } from "@/lib/maintenance/data";
+import { scheduleFormValues } from "@/lib/maintenance/inputs";
+import {
+  scheduleAssetName,
+  TEMPLATE_UNAVAILABLE,
+} from "@/lib/maintenance/pages";
 import type { PageProps } from "./parts";
 import { pageNumber } from "./parts";
 
@@ -15,13 +23,15 @@ export function catalogPages(asked: Awaited<PageProps["searchParams"]>) {
 export async function catalogs(
   api: WorkReader,
   has: (key: string) => boolean,
-  pages: ReturnType<typeof catalogPages>
+  pages: ReturnType<typeof catalogPages>,
+  linkedId?: string | null
 ) {
   const [assets, templates] = await Promise.all([
     has("assets.read") ? api.assets(pages.assetsPage, 1000) : undefined,
     has("templates.read") ? api.templates(pages.templatesPage) : undefined,
   ]);
   return {
+    linked: assets?.data.find((item) => item.id === linkedId),
     active: assets?.data.filter((item) => item.in_service) ?? [],
     templates: templates?.data ?? [],
     assetPages: assets?.total_pages ?? 1,
@@ -67,25 +77,26 @@ export function ScheduleFields({
   choices,
   schedule,
   asset,
+  linkedAsset,
 }: {
   choices: Pick<Awaited<ReturnType<typeof catalogs>>, "active" | "templates">;
   schedule?: WorkOrderSchedulePublic;
   asset?: string;
+  linkedAsset?: WorkOrderAssetPublic;
 }) {
   const { active, templates } = choices;
-  const initial = {
-    asset_id: schedule?.asset_id ?? "",
-    template_id: schedule?.template_id ?? "",
-    place: schedule?.place ?? "",
-    first_due: schedule?.first_due ?? grenadaToday(),
-    every: schedule?.every ?? "",
-    unit: schedule?.unit ?? "months",
-  };
+  const initial = schedule
+    ? scheduleFormValues(schedule)
+    : {
+        asset_id: "",
+        template_id: "",
+        place: "",
+        first_due: grenadaToday(),
+        every: "",
+        unit: "months",
+      };
   return (
     <>
-      {schedule ? (
-        <input name="original" type="hidden" value={JSON.stringify(initial)} />
-      ) : null}
       <label className="block">
         Asset
         <select
@@ -100,7 +111,9 @@ export function ScheduleFields({
           <option value="">No asset</option>
           {initial.asset_id &&
           !active.some((row) => row.id === initial.asset_id) ? (
-            <option value={initial.asset_id}>Keep current asset</option>
+            <option value={initial.asset_id}>
+              {scheduleAssetName(initial.asset_id, linkedAsset)}
+            </option>
           ) : null}
           {active.map((row) => (
             <option key={row.id} value={row.id}>
@@ -120,7 +133,7 @@ export function ScheduleFields({
           <option value="">Choose a template</option>
           {initial.template_id &&
           !templates.some((row) => row.id === initial.template_id) ? (
-            <option value={initial.template_id}>Keep current template</option>
+            <option value={initial.template_id}>{TEMPLATE_UNAVAILABLE}</option>
           ) : null}
           {templates.map((row) => (
             <option key={row.id} value={row.id}>

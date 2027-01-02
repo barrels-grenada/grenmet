@@ -1,9 +1,13 @@
+import type { WorkOrderAssetPublic } from "@barrelsgd/api-client";
 import { FIELD, LINK } from "@/components/report-frame";
 import { OpsApiError } from "@/lib/api";
+import { scheduleFormValues } from "@/lib/maintenance/inputs";
 import {
   SCHEDULE_END,
   SCHEDULE_UPDATE,
+  scheduleAssetName,
   scheduleKeys,
+  TEMPLATE_UNAVAILABLE,
   templateKeys,
 } from "@/lib/maintenance/pages";
 import type { ScheduleRead } from "@/lib/maintenance/schedule-state";
@@ -14,6 +18,7 @@ import {
   MaintenanceFrame,
   SaveForm,
   ScheduleDates,
+  ScheduleOrderNote,
   scheduleState,
   TextField,
 } from "./parts";
@@ -108,25 +113,49 @@ export async function EditSchedule({ params, searchParams }: RecordProps) {
         const end = has(SCHEDULE_END);
         if (!(edit || end) || (confirming && !end)) throw new OpsApiError(403);
         const schedule = await api.schedule(id);
-        const choices =
-          edit && !confirming && hasScheduleState(schedule) && !schedule.ended
-            ? await catalogs(api, has, pages)
-            : undefined;
-        const templates =
-          schedule.ended && has("templates.read")
-            ? await api.templates().catch(() => null)
-            : null;
-        const endedTemplateTitle = templates?.data.find(
+        const editing =
+          edit && !confirming && hasScheduleState(schedule) && !schedule.ended;
+        const choices = editing
+          ? await catalogs(api, has, pages, schedule.asset_id).catch(() => null)
+          : undefined;
+        const [asset, templates] = await Promise.all([
+          choices?.linked ??
+            (schedule.asset_id && has("assets.read")
+              ? api.asset(schedule.asset_id).catch(() => undefined)
+              : undefined),
+          !editing && has("templates.read")
+            ? api.templates().catch(() => null)
+            : null,
+        ]);
+        const templateTitle = (choices?.templates ?? templates?.data)?.find(
           ({ id: templateId }) => templateId === schedule.template_id
         )?.title;
-        return { schedule, choices, end, endedTemplateTitle };
+        return {
+          schedule,
+          asset,
+          choices,
+          edit,
+          end,
+          templateTitle,
+        };
       }}
       title={confirming ? "End schedule" : "Maintenance schedule"}
     >
-      {({ schedule, choices, end, endedTemplateTitle }) => (
+      {({ schedule, asset, choices, edit, end, templateTitle }) => (
         <ScheduleDetails
-          {...{ schedule, choices, action, path, base, pages, confirming, end }}
-          endedTemplateTitle={endedTemplateTitle}
+          {...{
+            schedule,
+            asset,
+            choices,
+            action,
+            path,
+            base,
+            pages,
+            confirming,
+            edit,
+            end,
+            templateTitle,
+          }}
         />
       )}
     </MaintenanceFrame>
@@ -135,34 +164,43 @@ export async function EditSchedule({ params, searchParams }: RecordProps) {
 
 function ScheduleDetails({
   schedule,
+  asset,
   choices,
   action,
   path,
   base,
   pages,
   confirming,
+  edit,
   end,
-  endedTemplateTitle,
+  templateTitle,
 }: {
   schedule: ScheduleRead;
-  choices?: Awaited<ReturnType<typeof catalogs>>;
+  asset?: WorkOrderAssetPublic;
+  choices?: Awaited<ReturnType<typeof catalogs>> | null;
   action: string;
   path: string;
   base: string;
   pages: ReturnType<typeof catalogPages>;
   confirming: boolean;
+  edit: boolean;
   end: boolean;
-  endedTemplateTitle?: string;
+  templateTitle?: string;
 }) {
-  const names = Object.fromEntries([
-    ...(choices?.active ?? []).map((row) => [row.id, row.name]),
-    ...(choices?.templates ?? []).map((row) => [row.id, row.title]),
-  ]);
   return (
     <>
       <p className="font-semibold wrap-anywhere">
-        {names[schedule.template_id] ?? endedTemplateTitle ?? schedule.place}
+        {templateTitle ?? TEMPLATE_UNAVAILABLE}
       </p>
+      <p className="wrap-anywhere">
+        {scheduleAssetName(schedule.asset_id, asset)}
+      </p>
+      {schedule.place ? (
+        <p className="wrap-anywhere">{schedule.place}</p>
+      ) : null}
+      {asset?.in_service === false ? (
+        <p>No new orders are made for a retired asset.</p>
+      ) : null}
       <p>
         First due{" "}
         <time dateTime={schedule.first_due}>
@@ -170,9 +208,20 @@ function ScheduleDetails({
         </time>
       </p>
       <ScheduleDates schedule={schedule} />
-      <p>{scheduleState(schedule)}</p>
+      <p>{scheduleState(schedule, asset?.in_service)}</p>
+      <ScheduleOrderNote />
       <ScheduleActions
-        {...{ schedule, choices, action, path, pages, confirming, end, names }}
+        {...{
+          schedule,
+          asset,
+          choices,
+          action,
+          path,
+          pages,
+          confirming,
+          edit,
+          end,
+        }}
       />
       <div>
         <a className={LINK} href={confirming ? path : base}>
@@ -185,27 +234,29 @@ function ScheduleDetails({
 
 function ScheduleActions({
   schedule,
+  asset,
   choices,
   action,
   path,
   pages,
   confirming,
+  edit,
   end,
-  names,
 }: {
   schedule: ScheduleRead;
-  choices?: Awaited<ReturnType<typeof catalogs>>;
+  asset?: WorkOrderAssetPublic;
+  choices?: Awaited<ReturnType<typeof catalogs>> | null;
   action: string;
   path: string;
   pages: ReturnType<typeof catalogPages>;
   confirming: boolean;
+  edit: boolean;
   end: boolean;
-  names: Record<string, string>;
 }) {
   if (!hasScheduleState(schedule)) return null;
   if (schedule.ended)
     return <p>This schedule has ended. Its work orders remain available.</p>;
-  const form = { action, back: path, version: schedule.version, names };
+  const form = { action, back: path, version: schedule.version };
   if (confirming) {
     return end ? (
       <VersionedSave {...form} label="End schedule permanently">
@@ -226,30 +277,43 @@ function ScheduleActions({
       {choices ? (
         <>
           <CatalogLinks choices={choices} pages={pages} path={path} />
-          <VersionedSave {...form} label="Save schedule">
+          <VersionedSave
+            {...form}
+            label="Save schedule"
+            original={scheduleFormValues(schedule)}
+          >
             <input name="step" type="hidden" value="edit" />
-            <ScheduleFields choices={choices} schedule={schedule} />
+            <ScheduleFields
+              choices={choices}
+              linkedAsset={asset}
+              schedule={schedule}
+            />
             <p>
               Changing the first date or interval sets the next due date to the
               first occurrence on or after today in Grenada that comes after all
               dates already issued.
             </p>
           </VersionedSave>
-          <section className="space-y-3 border-t pt-4">
-            <h2 className="text-lg font-semibold">Schedule state</h2>
-            <p>Pausing stops new orders. Resuming keeps the next due date.</p>
-            <VersionedSave
-              {...form}
-              label={schedule.active ? "Pause schedule" : "Resume schedule"}
-            >
-              <input
-                name="step"
-                type="hidden"
-                value={schedule.active ? "pause" : "resume"}
-              />
-            </VersionedSave>
-          </section>
         </>
+      ) : null}
+      {choices === null ? (
+        <p role="status">Could not read asset or template choices.</p>
+      ) : null}
+      {edit ? (
+        <section className="space-y-3 border-t pt-4">
+          <h2 className="text-lg font-semibold">Schedule state</h2>
+          <p>Pausing stops new orders. Resuming keeps the next due date.</p>
+          <VersionedSave
+            {...form}
+            label={schedule.active ? "Pause schedule" : "Resume schedule"}
+          >
+            <input
+              name="step"
+              type="hidden"
+              value={schedule.active ? "pause" : "resume"}
+            />
+          </VersionedSave>
+        </section>
       ) : null}
       {end ? (
         <div>

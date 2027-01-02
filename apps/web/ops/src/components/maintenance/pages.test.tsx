@@ -121,6 +121,7 @@ it("shows the next due date without write controls for a schedule reader", async
     list: list(schedule),
     templates: list(template),
     assets: list(asset),
+    linked: new Map([[asset.id, asset]]),
     add: false,
     manage: false,
   });
@@ -128,6 +129,9 @@ it("shows the next due date without write controls for a schedule reader", async
     "dateTime",
     schedule.next_due
   );
+  expect(
+    screen.getByText("Orders already created are listed under Work orders.")
+  ).toBeInTheDocument();
   expect(screen.queryByText("Add schedule")).not.toBeInTheDocument();
   expect(screen.queryByText("Change schedule")).not.toBeInTheDocument();
 });
@@ -209,12 +213,12 @@ it("marks overdue only for a running schedule past the Grenada day", () => {
   vi.useFakeTimers();
   try {
     vi.setSystemTime(new Date("2027-01-03T03:59:59Z"));
-    expect(scheduleState(schedule, true)).toBe("Due today");
+    expect(scheduleState(schedule, true)).toBe("Next order due today");
     vi.setSystemTime(new Date("2027-01-03T04:00:00Z"));
-    expect(scheduleState(schedule, true)).toBe("Overdue");
-    expect(scheduleState(schedule)).toBe("Overdue");
+    expect(scheduleState(schedule, true)).toBe("Next order overdue");
+    expect(scheduleState(schedule)).toBe("Next order overdue");
     expect(scheduleState({ ...schedule, next_due: "2027-01-04" })).toBe(
-      "Due later"
+      "Next order due later"
     );
     expect(scheduleState({ ...schedule, ended: true, active: false })).toBe(
       "Ended"
@@ -349,20 +353,32 @@ it.each([true, false])(
 
     expect(reader.templates).toHaveBeenCalledTimes(canRead ? 1 : 0);
     expect(
-      screen.getByText(canRead ? template.title : schedule.place)
+      screen.getByText(canRead ? template.title : "Template name unavailable")
     ).toBeInTheDocument();
     expect(screen.getByText("Ended")).toBeInTheDocument();
+    expect(
+      screen.getByText("Next due when it ended", { exact: false })
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save schedule" })).toBeNull();
   }
 );
 
-it("states that the linked name is unavailable when it lies outside the first 1,000 assets", async () => {
-  await show(Schedules(props), {
-    list: list(schedule),
-    templates: list(template),
-    assets: { data: [], count: 1001, total_pages: 2 },
-  });
-  expect(screen.getByText("Asset name unavailable")).toBeInTheDocument();
+it("shows the asset state as unknown when its lookup fails", async () => {
+  const reader = {
+    schedules: vi.fn().mockResolvedValue(list(schedule)),
+    assets: vi
+      .fn()
+      .mockResolvedValue({ data: [], count: 1001, total_pages: 2 }),
+    asset: vi.fn().mockRejectedValue(new OpsApiError(503)),
+  };
+  const { data, view } = await readPage(
+    Schedules(props),
+    ["schedules.read", "assets.read"],
+    reader
+  );
+  render(view(data));
+  expect(reader.asset).toHaveBeenCalledWith(asset.id);
+  expect(screen.getByText("Asset state unknown")).toBeInTheDocument();
   expect(screen.queryByText("No asset")).not.toBeInTheDocument();
 });
 
@@ -379,7 +395,7 @@ it.each(["version", "ended"] as const)(
       end: true,
     });
     expect(screen.getByText(SCHEDULE_RELOAD)).toBeInTheDocument();
-    expect(screen.queryByText("Overdue")).not.toBeInTheDocument();
+    expect(screen.queryByText("Next order overdue")).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Pause schedule" })
     ).not.toBeInTheDocument();
@@ -387,10 +403,138 @@ it.each(["version", "ended"] as const)(
       screen.queryByRole("link", { name: "End schedule" })
     ).not.toBeInTheDocument();
     cleanup();
-    await show(Schedules(props), { list: list(record), manage: true });
+    await show(Schedules(props), {
+      list: list(record),
+      linked: new Map(),
+      manage: true,
+    });
     expect(screen.getByText(SCHEDULE_RELOAD)).toBeInTheDocument();
     expect(
       screen.queryByText(shortDay(schedule.next_due))
     ).not.toBeInTheDocument();
   }
 );
+
+it("distinguishes the next order from orders already late on the asset", async () => {
+  const due_at = "2000-01-01T00:00:00Z";
+  await show(AssetDetail(props), {
+    asset,
+    orders: {
+      count: 2,
+      data: [
+        {
+          id: "open",
+          title: "Open pump check",
+          number: "W-1",
+          status: "open",
+          due_at,
+        },
+        {
+          id: "done",
+          title: "Finished pump check",
+          number: "W-2",
+          status: "done",
+          due_at,
+        },
+      ],
+    },
+    schedules: list({ ...schedule, next_due: "9900-01-01" }),
+  });
+  expect(screen.getByText("Next order due later")).toBeInTheDocument();
+  expect(
+    screen.getByText("Orders already created are listed under Work orders.")
+  ).toBeInTheDocument();
+  expect(screen.getByText("Late").closest("li")).toHaveTextContent(
+    "Open pump check"
+  );
+  expect(screen.getAllByText("Late")).toHaveLength(1);
+});
+
+it.each([true, false])(
+  "avoids an empty work history when orders cannot be read (permission=%s)",
+  async (allowed) => {
+    const orders = vi.fn().mockRejectedValue(new OpsApiError(503));
+    const { data, view } = await readPage(
+      AssetDetail(props),
+      ["assets.read", "schedules.read", ...(allowed ? ["orders.read"] : [])],
+      {
+        asset: vi.fn().mockResolvedValue(asset),
+        schedules: vi
+          .fn()
+          .mockResolvedValue(list({ ...schedule, next_due: "9900-01-01" })),
+        orders,
+      }
+    );
+    render(view(data));
+    expect(orders).toHaveBeenCalledTimes(allowed ? 1 : 0);
+    expect(screen.getByText("Next order due later")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        allowed
+          ? "Could not read the work orders."
+          : "You do not have access to work orders."
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText("No work orders on this page.")).toBeNull();
+  }
+);
+
+it("shows the retired asset in the schedule list and change form", async () => {
+  const retired = { ...asset, in_service: false };
+  const { data, view } = await readPage(
+    Schedules(props),
+    ["schedules.read", "assets.read"],
+    {
+      schedules: vi.fn().mockResolvedValue(list(schedule)),
+      assets: vi.fn().mockResolvedValue(list(retired)),
+    }
+  );
+  render(view(data));
+  expect(screen.getByText("Pump (Retired)")).toBeInTheDocument();
+  expect(screen.getByText("Asset retired")).toBeInTheDocument();
+  cleanup();
+  const detail = await readPage(
+    EditSchedule(props),
+    ["schedules.read", "schedules.update", "assets.read", "templates.read"],
+    {
+      schedule: vi.fn().mockResolvedValue(schedule),
+      assets: vi.fn().mockResolvedValue(list(retired)),
+      templates: vi.fn().mockResolvedValue(list(template)),
+    }
+  );
+  render(detail.view(detail.data));
+  expect(
+    screen.getByText("Pump (Retired)", { selector: "p" })
+  ).toBeInTheDocument();
+  expect(screen.getByRole("option", { name: "Pump (Retired)" })).toHaveValue(
+    asset.id
+  );
+  expect(screen.getByText("Asset retired")).toBeInTheDocument();
+  expect(
+    screen.getByText("No new orders are made for a retired asset.")
+  ).toBeInTheDocument();
+});
+
+it("distinguishes missing names and a paginated schedule list from empty records", async () => {
+  await show(Schedules(props), {
+    list: list(schedule),
+    linked: new Map(),
+  });
+  expect(screen.getByText("Template name unavailable")).toBeInTheDocument();
+  expect(screen.getByText("Asset state unknown")).toBeInTheDocument();
+  expect(screen.getByText(schedule.place)).toBeInTheDocument();
+  cleanup();
+  await show(
+    AssetDetail({
+      ...props,
+      searchParams: Promise.resolve({ schedulePage: "2" }),
+    }),
+    { asset, schedules: { data: [], count: 1 } }
+  );
+  expect(
+    screen.getByText("No maintenance schedules on this page.")
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("heading", { name: "Work orders" })
+  ).not.toBeInTheDocument();
+});

@@ -9,13 +9,14 @@ import {
 } from "@/lib/maintenance/pages";
 import { hasScheduleState } from "@/lib/maintenance/schedule-state";
 import { shortDay } from "@/lib/report-format";
-import { STATUS_WORDS } from "@/lib/work/words";
+import { isLate, STATUS_WORDS } from "@/lib/work/words";
 import type { PageProps, RecordProps } from "./parts";
 import {
   assetState,
   MaintenanceFrame,
   pageNumber,
   ScheduleDates,
+  ScheduleOrderNote,
   scheduleState,
 } from "./parts";
 
@@ -180,6 +181,9 @@ export async function AssetDetail({ params, searchParams }: RecordProps) {
             path={`${path}?schedulePage=${schedulePage}`}
             root={root}
           />
+          {orders === undefined && schedules?.data.length ? (
+            <p>You do not have access to work orders.</p>
+          ) : null}
           <AssetSchedules
             asset={asset}
             edit={changeSchedule}
@@ -206,6 +210,7 @@ function AssetOrders({
   root: string;
 }) {
   if (orders === undefined) return null;
+  const now = Date.now();
   return (
     <section className="space-y-2">
       <h2 className="text-lg font-semibold">Work orders</h2>
@@ -225,7 +230,8 @@ function AssetOrders({
                 >
                   {order.number} {order.title}
                 </a>{" "}
-                <span>{STATUS_WORDS[order.status]}</span>
+                <span>{STATUS_WORDS[order.status]}</span>{" "}
+                {isLate(order, now) ? <strong>Late</strong> : null}
               </li>
             ))}
           </ul>
@@ -259,8 +265,13 @@ function AssetSchedules({
         <p role="status">Could not read the maintenance schedules.</p>
       ) : (
         <>
+          {schedules.data.length > 0 ? <ScheduleOrderNote /> : null}
           {schedules.data.length === 0 ? (
-            <p>No maintenance schedules.</p>
+            <p>
+              {page > 1
+                ? "No maintenance schedules on this page."
+                : "No maintenance schedules."}
+            </p>
           ) : null}
           <ul className="divide-y">
             {schedules.data.map((schedule) => (

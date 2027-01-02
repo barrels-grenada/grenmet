@@ -1,3 +1,7 @@
+import type {
+  WorkOrderAssetPublic,
+  WorkOrderSchedulePublic,
+} from "@barrelsgd/api-client";
 import {
   workOrderAssetCreateSchema,
   workOrderScheduleCreateSchema,
@@ -11,6 +15,23 @@ const trim = (value: unknown) =>
 const active = z.enum(["yes", "no"]).transform((value) => value === "yes");
 const version = z.coerce.number().int().min(1).max(2_147_483_647);
 const request = requestId.unwrap();
+
+export const assetFormValues = (asset: WorkOrderAssetPublic) => ({
+  name: asset.name,
+  kind: asset.kind,
+  place: asset.place,
+  note: asset.note ?? "",
+  in_service: asset.in_service ? "yes" : "no",
+});
+
+export const scheduleFormValues = (schedule: WorkOrderSchedulePublic) => ({
+  asset_id: schedule.asset_id ?? "",
+  template_id: schedule.template_id,
+  place: schedule.place ?? "",
+  first_due: schedule.first_due,
+  every: String(schedule.every),
+  unit: schedule.unit,
+});
 const original = z.string().transform((text, ctx): unknown => {
   try {
     return JSON.parse(text);
@@ -47,12 +68,14 @@ export const assetCreate = assetFields.extend({
 export const assetUpdate = assetFields
   .extend({
     in_service: z.union([active, z.literal("keep").transform(() => undefined)]),
-    original: original.pipe(assetFields),
+    original: original.pipe(
+      assetFields.extend({ in_service: active.optional() })
+    ),
     version,
   })
   .transform(({ original: before, version: seen, in_service, ...changes }) => ({
     ...changedFields(changes, before),
-    in_service,
+    in_service: in_service === before.in_service ? undefined : in_service,
     version: seen,
   }));
 const fields = workOrderScheduleCreateSchema.strip().extend({
@@ -113,3 +136,24 @@ export const templateCreate = z.object({
   ),
   request,
 });
+
+export function unchangedPatch({
+  version: _version,
+  step,
+  ...fields
+}: {
+  version: number;
+  step?: string;
+}) {
+  return (
+    (step === undefined || step === "edit") &&
+    Object.values(fields).every((value) => value === undefined)
+  );
+}
+
+export function unchangedEdit(data: FormData) {
+  if (!data.has("original")) return false;
+  const input = data.has("in_service") ? assetUpdate : scheduleUpdate;
+  const parsed = input.safeParse(Object.fromEntries(data));
+  return parsed.success && unchangedPatch(parsed.data);
+}

@@ -130,6 +130,10 @@ export function TextField({
 export const assetState = (inService = true) =>
   inService ? "In service" : "Retired";
 
+export function ScheduleOrderNote() {
+  return <p>Orders already created are listed under Work orders.</p>;
+}
+
 export function scheduleState(
   schedule: ScheduleRead,
   inService?: boolean,
@@ -140,9 +144,11 @@ export function scheduleState(
   if (!schedule.active) return "Paused";
   if (inService === false) return "Asset retired";
   if (schedule.next_due < today) {
-    return "Overdue";
+    return "Next order overdue";
   }
-  return schedule.next_due === today ? "Due today" : "Due later";
+  return schedule.next_due === today
+    ? "Next order due today"
+    : "Next order due later";
 }
 
 export function ScheduleDates({ schedule }: { schedule: ScheduleRead }) {
@@ -153,7 +159,7 @@ export function ScheduleDates({ schedule }: { schedule: ScheduleRead }) {
       : `${schedule.every} ${schedule.unit}`;
   return (
     <p>
-      {schedule.ended ? "Last due date" : "Next due"}{" "}
+      {schedule.ended ? "Next due when it ended" : "Next due"}{" "}
       <time dateTime={schedule.next_due}>{shortDay(schedule.next_due)}</time> ·
       Every {interval}
     </p>

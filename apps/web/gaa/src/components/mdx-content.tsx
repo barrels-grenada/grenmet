@@ -15,10 +15,18 @@ const components = {
 };
 
 /** Text from `content/`, in the site's reading style. */
-export function MdxContent({ code }: { readonly code: string }) {
+export function Prose({ children }: Readonly<ComponentProps<"div">>) {
   return (
     <div className="prose prose-headings:font-display prose-headings:font-extrabold prose-headings:tracking-[-0.03em] prose-a:underline-offset-4 max-w-[70ch] break-words">
-      <MDXContent code={code} components={components} />
+      {children}
     </div>
+  );
+}
+
+export function MdxContent({ code }: { readonly code: string }) {
+  return (
+    <Prose>
+      <MDXContent code={code} components={components} />
+    </Prose>
   );
 }

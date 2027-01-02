@@ -1,3 +1,5 @@
+export const CMS_SNAPSHOT = ".content-collections/gaa-news.json";
+
 /** Newest first. Articles without a known date come last, in title order. */
 export function newestNewsFirst<
   T extends {

@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 const script = fileURLToPath(new URL("finish-export.mjs", import.meta.url));
 const NOINDEX = '<meta name="robots" content="noindex, nofollow"/>';
 const LAST_STEP = /&& next build && node scripts\/finish-export\.mjs$/u;
+const NO_SNAPSHOT = /GAA CMS news snapshot is missing/u;
 
 /** A small finished build in a folder of its own, with the given files on top. */
 function site(files = {}) {
@@ -102,6 +103,25 @@ test("news stays hidden while there is no article", () => {
   });
   assert.equal(finish(one, { GAA_SHOW_NEWS: "true" }).failed, false);
   assert.ok(has(one, "news"));
+});
+
+test("the CMS snapshot supplies the article count when news reads the feed", () => {
+  const settings = {
+    GAA_SHOW_NEWS: "true",
+    GAA_CMS_URL: "http://127.0.0.1:9123",
+  };
+  const file = ".content-collections/gaa-news.json";
+  const cms = site({ [file]: '[{"slug":"example"}]' });
+  assert.equal(finish(cms, settings).failed, false);
+  assert.ok(has(cms, "news"));
+  const empty = site({
+    [file]: "[]",
+    ".content-collections/generated/index.js": "export const allNews = [{}];",
+  });
+  assert.equal(finish(empty, settings).failed, false);
+  assert.ok(!has(empty, "news"));
+  const failed = site({ [file]: "null" });
+  assert.match(finish(failed, settings).message, NO_SNAPSHOT);
 });
 
 test("a page that links to a hidden one stops the build", () => {

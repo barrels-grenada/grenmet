@@ -51,9 +51,9 @@ phone menu, the footer and beside the round photos on the home page.
 | Staff tools | GMS Admin and Ops | any public site |
 | Articles and photos that editors write | `apps/web/cms` (`cms.barrels.gd`), the one CMS for every site | a second editor or database here |
 
-The first release has no CMS: its text is MDX in this app, and only news needs
-an editor. When news comes from the CMS, the build reads it and the site stays
-static. The CMS editor groups GAA news under Grenada Airports Authority. It uses
+The site's text comes from MDX in this app, with a [build-time CMS source for
+news](../../apps/web/gaa/README.md#build-with-cms-news). The site stays static.
+The CMS editor groups GAA news under Grenada Airports Authority. It uses
 the same review controls as Signal and a separate optional original date. The
 show-from time never supplies a missing date. The editor names the Authority as
 responsible for the text. The [build feed](../web/cms-reference.md#grenada-airports-authority-news-4986)

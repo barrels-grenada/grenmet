@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { MdxContent } from "@/components/mdx-content";
+import { NewsBody } from "@/components/news-body";
 import { NewsDate } from "@/components/news-list";
 import { PageHeader } from "@/components/page-header";
 import { getArticle, getNews } from "@/lib/content";
@@ -45,12 +45,12 @@ export default async function NewsArticlePage({ params }: Props) {
   return (
     <article>
       <PageHeader back={{ href: "/news", label: "News" }} title={article.title}>
-        <p className="text-gaa-muted mt-5">
+        <p className="mt-5">
           <NewsDate date={article.publishedAt} />
         </p>
       </PageHeader>
       <div className="mx-auto max-w-[85rem] px-5 py-10 lg:py-16">
-        <MdxContent code={article.body} />
+        <NewsBody article={article} />
       </div>
     </article>
   );

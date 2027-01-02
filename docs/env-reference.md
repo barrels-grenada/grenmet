@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-416 variables.
+417 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -182,6 +182,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `FRONTEND_HOST` | api: settings | no | no | unset |
 | `GAA_ADMIN_APP_URL` | api: auth; web: hr | no | no | `"http://localhost:3001"` |
 | `GAA_ADMIN_SSO_CLIENT_SECRET` | api: auth; web: gaa-admin | yes | outside local (API start); deploy (render-env.py) | hidden (secret) |
+| `GAA_CMS_URL` | web: gaa | no | no | see `apps/web/gaa/src/env.ts` |
 | `GAA_LAUNCHED` | web: gaa | no | no | see `apps/web/gaa/src/env.ts` |
 | `GAA_SHOW_CAREERS` | web: gaa | no | no | see `apps/web/gaa/src/env.ts` |
 | `GAA_SHOW_NEWS` | web: gaa | no | no | see `apps/web/gaa/src/env.ts` |

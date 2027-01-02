@@ -44,6 +44,9 @@ services stay there, and this site links to it.
   another branch than `main` ignores it.
 - `GAA_SHOW_CAREERS`, `GAA_SHOW_NEWS` (also needs an article) and
   `GAA_SHOW_TENDERS` (also `public/documents/`) publish those pages and links.
+- `GAA_CMS_URL` supplies the published news at build time when news is on.
+  When empty, news still comes from `content/news/`. Use the direct Pages build
+  command for a fresh feed on every build. See [README.md](./README.md).
 - `GAA_SITE_URL`: the public address, http or https.
 
 Only the word `true` turns a switch on (`docs/env.md`). `src/lib/sections.ts` is
@@ -52,12 +55,12 @@ the one section list and the one rule for what is shown; pages ask
 deletes what is hidden from `out/` and fails when a page still links to it or was
 built with another launch setting. It loads the settings files with the loader of
 Next.js (`scripts/load-env.mjs`). A new setting also goes into `turbo.json`. Read
-settings in server components only: in the browser they are empty.
+settings in server components and build scripts only.
 
 ## Code
 
-- Static only: no sign-in, forms, cookies, analytics, API calls, route handlers
-  or server actions, and nothing loaded from another host.
+- Static only: no sign-in, forms, cookies, analytics, reader-side API calls,
+  route handlers or server actions, and nothing loaded from another host by a reader.
   Changing any of these also changes `content/pages/privacy.mdx`.
 - `src/env.ts` is the only place that reads the settings. Sections:
   `src/lib/sections.ts`. Contact details and the airport website's address:

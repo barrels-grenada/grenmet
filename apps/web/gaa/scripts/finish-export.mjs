@@ -23,6 +23,7 @@ import {
 } from "../../../../packages/ui/src/lib/staging-address.ts";
 import { withCspReporting } from "../../../../scripts/ops/csp-report-headers.mjs";
 import { DEFAULT_SITE_URL, parseEnv } from "../src/env.ts";
+import { CMS_SNAPSHOT } from "../src/lib/news.ts";
 import { shownSections } from "../src/lib/sections.ts";
 import {
   agreesOnIndexing,
@@ -102,7 +103,15 @@ if (import.meta.main) {
     pathToFileURL(path.join(root, ".content-collections/generated/index.js"))
       .href
   );
-  finishExport(root, parseEnv(process.env), allNews.length);
+  const settings = parseEnv(process.env);
+  let articles = allNews.length;
+  if (settings.GAA_SHOW_NEWS && settings.GAA_CMS_URL) {
+    const cms = JSON.parse(readFileSync(path.join(root, CMS_SNAPSHOT), "utf8"));
+    if (!Array.isArray(cms))
+      throw new Error("GAA CMS news snapshot is missing");
+    articles = cms.length;
+  }
+  finishExport(root, settings, articles);
   if (isTestCopy(process.env.CF_PAGES_BRANCH)) {
     linkToStaging(path.join(root, "out"));
   }

@@ -1,3 +1,5 @@
+import { mkdir, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import type { Context } from "@content-collections/core";
 import { defineCollection, defineConfig } from "@content-collections/core";
 import { compileMDX } from "@content-collections/mdx";
@@ -9,6 +11,14 @@ import {
   pageFrontMatter,
   projectFrontMatter,
 } from "./src/lib/content-schema";
+import { CMS_SNAPSHOT } from "./src/lib/news";
+
+// Supply the module on a clean checkout. A test or type check that runs during
+// a production build must not overwrite its snapshot.
+await mkdir(dirname(CMS_SNAPSHOT), { recursive: true });
+await writeFile(CMS_SNAPSHOT, "null", { flag: "wx" }).catch((error) => {
+  if (error.code !== "EEXIST") throw error;
+});
 
 type MdxDocument = Parameters<typeof compileMDX>[1];
 

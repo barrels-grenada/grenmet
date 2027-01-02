@@ -24,6 +24,8 @@ const isLiveBranch = (branch: string | undefined) =>
   !branch || branch === "main";
 
 export interface GaaEnv {
+  /** CMS address for the build, when news is on. Validated by the importer. */
+  readonly GAA_CMS_URL: string | undefined;
   /** Search engines may list the site. Never on Pages from another branch than main. Off: noindex on every page, no sitemap. */
   readonly GAA_LAUNCHED: boolean;
   /** The careers page and every link to it. */
@@ -42,6 +44,7 @@ export function parseEnv(source: Record<string, string | undefined>): GaaEnv {
       isOn(source.GAA_LAUNCHED) && isLiveBranch(source.CF_PAGES_BRANCH),
     GAA_SHOW_CAREERS: isOn(source.GAA_SHOW_CAREERS),
     GAA_SHOW_NEWS: isOn(source.GAA_SHOW_NEWS),
+    GAA_CMS_URL: source.GAA_CMS_URL?.trim() || undefined,
     GAA_SHOW_TENDERS: isOn(source.GAA_SHOW_TENDERS),
     GAA_SITE_URL: originOf(source.GAA_SITE_URL, DEFAULT_SITE_URL),
   };
@@ -52,6 +55,7 @@ export const env = parseEnv({
   GAA_LAUNCHED: process.env.GAA_LAUNCHED,
   GAA_SHOW_CAREERS: process.env.GAA_SHOW_CAREERS,
   GAA_SHOW_NEWS: process.env.GAA_SHOW_NEWS,
+  GAA_CMS_URL: process.env.GAA_CMS_URL,
   GAA_SHOW_TENDERS: process.env.GAA_SHOW_TENDERS,
   GAA_SITE_URL: process.env.GAA_SITE_URL,
 });

@@ -327,6 +327,35 @@ it("propagates a read failure for an asset deliberately selected by the link", a
   expect(reader.asset).toHaveBeenCalledWith(asset.id);
 });
 
+it.each([true, false])(
+  "names an ended schedule with template access=%s",
+  async (canRead) => {
+    const reader = {
+      schedule: vi
+        .fn()
+        .mockResolvedValue({ ...schedule, active: false, ended: true }),
+      templates: vi.fn().mockResolvedValue(list(template)),
+    };
+    const { data, view } = await readPage(
+      EditSchedule(props),
+      [
+        "schedules.read",
+        "schedules.update",
+        ...(canRead ? ["templates.read"] : []),
+      ],
+      reader
+    );
+    render(view(data));
+
+    expect(reader.templates).toHaveBeenCalledTimes(canRead ? 1 : 0);
+    expect(
+      screen.getByText(canRead ? template.title : schedule.place)
+    ).toBeInTheDocument();
+    expect(screen.getByText("Ended")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save schedule" })).toBeNull();
+  }
+);
+
 it("states that the linked name is unavailable when it lies outside the first 1,000 assets", async () => {
   await show(Schedules(props), {
     list: list(schedule),

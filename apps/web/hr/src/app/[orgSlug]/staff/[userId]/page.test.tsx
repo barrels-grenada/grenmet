@@ -1,8 +1,11 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { loadMyPermissionKeys } from "@/lib/hr-access";
 import { loadMyOrganisations } from "@/lib/hr-organisations";
 import { loadSetupDepartments } from "@/lib/hr-setup";
 import { loadOrganisationGrades, loadStaffRecord } from "@/lib/hr-staff";
+import { readPosition } from "@/lib/hr-staff-edit";
+import { correctEmploymentAction } from "./actions";
 import StaffRecordPage from "./page";
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -29,6 +32,7 @@ vi.mock("@/lib/hr-staff", () => ({
 }));
 vi.mock("@/app/[orgSlug]/staff/[userId]/actions", () => ({
   changeStatusAction: vi.fn(),
+  correctEmploymentAction: vi.fn(),
   moveStaffAction: vi.fn(),
 }));
 
@@ -75,6 +79,8 @@ const ADA = {
   employment_status: "ACTIVE" as const,
 };
 
+const OWN_ID = "22222222-2222-4222-8222-222222222222";
+const WHAT_STAYS = /Sign-in, their own HR pages/u;
 const NOT_ADMIN_NOTICE = /Staff records are for HR administrators/u;
 const UNAVAILABLE = /We could not load this staff record just now/u;
 
@@ -404,5 +410,130 @@ describe("staff record (/<orgSlug>/staff/<userId>)", () => {
     render(await StaffRecordPage(params("gaa", ADA_ID)));
     expect(screen.getByLabelText("Employment status")).toBeInTheDocument();
     expect(screen.queryByLabelText("Department and grade")).toBeNull();
+  });
+});
+
+vi.mock("@/lib/hr-access", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/hr-access")>()),
+  loadMyPermissionKeys: vi.fn(async () => ({ ok: false })),
+}));
+vi.mock("@/lib/hr-staff-edit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/hr-staff-edit")>()),
+  readPosition: vi.fn(async () => "Clerk"),
+}));
+
+describe("employment fields", () => {
+  beforeEach(() => {
+    givenOrganisations();
+  });
+  it("shows the upcoming day outside Edit and directs graded staff to grade changes", async () => {
+    vi.mocked(loadMyPermissionKeys).mockResolvedValue({
+      ok: true,
+      keys: new Set(["hr.employment.manage", "hr.employment.end"]),
+    });
+    vi.mocked(loadStaffRecord).mockResolvedValue({
+      ok: true,
+      record: { ...ADA, end_date: "2099-03-04" },
+    });
+    render(await StaffRecordPage(params("gaa", ADA_ID)));
+    expect(
+      screen.getByText("Last day of employment is 4 March 2099.")
+    ).toBeVisible();
+    fireEvent.click(screen.getByText("Edit"));
+    expect(screen.getByLabelText("Last day of employment")).toHaveAttribute(
+      "min",
+      ADA.start_date
+    );
+    expect(screen.getByRole("button", { name: "Clear" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Position")).toBeNull();
+    expect(
+      screen.getByText(
+        "Position comes from the grade. Change the grade to correct it."
+      )
+    ).toBeVisible();
+  });
+  it.each([
+    ["2099-03-04", "ACTIVE", "is 4 March 2099", "and the person keeps them"],
+    ["2026-01-05", "ACTIVE", "was 5 January 2026", "work again at once"],
+    ["2026-01-05", "TERMINATED", "was 5 January 2026", "status to Active"],
+  ] as const)(
+    "explains what a last day of %s (%s) means",
+    async (day, status, words, rule) => {
+      vi.mocked(loadMyPermissionKeys).mockResolvedValue({
+        ok: true,
+        keys: new Set(["hr.employment.manage", "hr.employment.end"]),
+      });
+      vi.mocked(loadStaffRecord).mockResolvedValue({
+        ok: true,
+        record: { ...ADA, employment_status: status, end_date: day },
+      });
+      render(await StaffRecordPage(params("gaa", ADA_ID)));
+      expect(
+        screen.getByText(`Last day of employment ${words}.`)
+      ).toBeVisible();
+      fireEvent.click(screen.getByText("Edit"));
+      expect(screen.getByText(new RegExp(rule, "u"))).toBeVisible();
+      expect(screen.getByText(WHAT_STAYS)).toBeVisible();
+      expect(
+        screen.getByRole("link", { name: "End staff access" })
+      ).toHaveAttribute("href", `/gaa/staff/${ADA_ID}/manage`);
+    }
+  );
+  it("does not offer the last day on one's own record", async () => {
+    vi.mocked(loadMyPermissionKeys).mockResolvedValue({
+      ok: true,
+      keys: new Set(["hr.employment.manage", "hr.employment.end"]),
+    });
+    vi.mocked(loadStaffRecord).mockResolvedValue({
+      ok: true,
+      record: { ...ADA, user_id: OWN_ID },
+    });
+    render(await StaffRecordPage(params("gaa", OWN_ID)));
+    fireEvent.click(screen.getByText("Edit"));
+    expect(screen.getByLabelText("Employment status")).toBeVisible();
+    expect(screen.queryByLabelText("Last day of employment")).toBeNull();
+  });
+  it("keeps the entered day visible when the save is refused", async () => {
+    vi.mocked(loadMyPermissionKeys).mockResolvedValue({
+      ok: true,
+      superuser: true,
+      keys: new Set(),
+    });
+    vi.mocked(loadStaffRecord).mockResolvedValue({ ok: true, record: ADA });
+    vi.mocked(correctEmploymentAction).mockResolvedValue({
+      status: "error",
+      typed: "2099-01-02",
+      message: "Permission refused.",
+    });
+    render(await StaffRecordPage(params("gaa", ADA_ID)));
+    fireEvent.click(screen.getByText("Edit"));
+    const field = screen.getByLabelText("Last day of employment");
+    expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
+    fireEvent.change(field, { target: { value: "2099-01-02" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Permission refused.")).toBeVisible();
+    expect(screen.getByLabelText("Last day of employment")).toHaveValue(
+      "2099-01-02"
+    );
+  });
+  it("offers only position without the end key", async () => {
+    vi.mocked(loadMyPermissionKeys).mockResolvedValue({
+      ok: true,
+      keys: new Set(["hr.employment.manage"]),
+    });
+    vi.mocked(loadStaffRecord).mockResolvedValue({
+      ok: true,
+      record: { ...ADA, grade_id: "", grade_label: null },
+    });
+    render(await StaffRecordPage(params("gaa", ADA_ID)));
+    fireEvent.click(screen.getByText("Edit"));
+    expect(readPosition).toHaveBeenCalledWith("tok-1", GAA.id, ADA_ID);
+    expect(screen.getByLabelText("Position")).toHaveAttribute(
+      "maxlength",
+      "150"
+    );
+    expect(screen.getByLabelText("Position")).toHaveValue("Clerk");
+    expect(screen.queryByLabelText("Last day of employment")).toBeNull();
   });
 });

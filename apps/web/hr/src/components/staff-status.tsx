@@ -67,7 +67,7 @@ export function employmentNotActive(
     : member.status === "draft" && hasHrDetails(member);
 }
 
-/** One status, in priority order. The date is the server's UTC calendar day. */
+/** One status, in priority order. The date is today in Grenada. */
 export function getStaffStatus(
   member: StaffStatusMember,
   today: string

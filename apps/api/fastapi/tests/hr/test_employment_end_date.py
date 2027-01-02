@@ -4,7 +4,7 @@ Access and status effects of the date live in tests/auth/test_employment_end_dat
 the daily job in tests/worker/test_employment_end_job.py.
 """
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from sqlalchemy import select
@@ -17,6 +17,7 @@ from src.auth.policy import _active_assignments
 from src.baseline.console_guard import TRUSTED
 from src.exceptions import AppException, AuthorizationError
 from src.hr import service
+from src.hr.exceptions import HRValidationError
 from src.hr.models import EmploymentRecord, EmploymentStatus
 from src.hr.schemas import EmploymentUpdate
 from src.hr.workflow.service import _named_actor_in_organisation
@@ -271,6 +272,25 @@ async def _set_end(db: AsyncSession, actor, user, end: date | None):
         employment_update=EmploymentUpdate.model_validate({"end_date": end}),
         console_guard=TRUSTED,
     )
+
+
+@pytest.mark.parametrize("new_end", [None, FUTURE + timedelta(days=1)])
+async def test_nobody_changes_their_own_last_day(
+    db_async: AsyncSession, new_end: date | None
+) -> None:
+    """The same rule as for one's own status; other fields stay open."""
+    department = await make_department(db_async, "end_date_own")
+    admin = await make_user(db_async, superuser=True)
+    record = await make_employee(db_async, user=admin, department_id=department.id)
+    record.end_date = FUTURE
+    await db_async.commit()
+
+    with pytest.raises(HRValidationError, match="your own last day"):
+        await _set_end(db_async, admin, admin, new_end)
+
+    await db_async.refresh(record)
+    assert record.end_date == FUTURE
+    await _set_end(db_async, admin, admin, FUTURE)
 
 
 async def test_department_admin_cannot_set_end_date_on_someone_with_organisation_wide_roles(

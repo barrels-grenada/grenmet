@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src import operational_metrics
 from src.audit.models import AuditEntry
 from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
-from src.auth.policy import STAFF_ROLE
+from src.auth.policy import STAFF_ROLE, _active_assignments
 from src.baseline import employment_status
 from src.baseline.console_guard import TRUSTED
 from src.hr.models import EmploymentRecord, EmploymentStatus
@@ -91,6 +91,48 @@ async def test_last_day_reached_terminates_and_ends_roles_with_audit(
         )
     ).all()
     assert grant.id not in live
+
+
+@pytest.mark.parametrize("new_day", [None, date(2026, 10, 31)])
+async def test_a_last_day_changed_in_time_keeps_roles_and_later_does_not(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, new_day: date | None
+) -> None:
+    monkeypatch.setattr(
+        timezones, "utc_now", lambda: datetime(2026, 10, 30, 14, 0, tzinfo=UTC)
+    )
+    department = await make_department(db_async, "end_job_dept_change")
+    user, record, grant = await _ended_candidate(db_async, department.id, TODAY)
+    late_user, late, late_grant = await _ended_candidate(
+        db_async, department.id, ENDED_ON
+    )
+    record.end_date = new_day
+    await db_async.commit()
+    # Tonight's job: the first person's day was moved or withdrawn in time.
+    await employment_status.end_due_employments(db_async, today=date(2026, 10, 31))
+    await db_async.refresh(late)
+    assert late.status == EmploymentStatus.TERMINATED
+    late.end_date = new_day
+    await employment_status.set_employment_status(
+        session=db_async,
+        employment=late,
+        status=EmploymentStatus.ACTIVE,
+        organisation_wide=True,
+        console_guard=TRUSTED,
+    )
+    await db_async.commit()
+
+    await db_async.refresh(record)
+    await db_async.refresh(late)
+    assert record.status == EmploymentStatus.ACTIVE
+    assert late.status == EmploymentStatus.ACTIVE
+    live = {
+        person: {
+            a.id for a in await _active_assignments(session=db_async, user_id=person)
+        }
+        for person in (user.id, late_user.id)
+    }
+    assert grant.id in live[user.id]
+    assert late_grant.id not in live[late_user.id]
 
 
 async def test_baseline_staff_role_survives_the_job(db_async: AsyncSession) -> None:

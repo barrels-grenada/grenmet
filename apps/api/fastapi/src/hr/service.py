@@ -954,6 +954,12 @@ async def update_employment_for_user(
             and employment_update.status != employment.status
         ):
             raise HRValidationError("You cannot change your own employment status")
+        end_date_changed = (
+            "end_date" in employment_update.model_fields_set
+            and employment_update.end_date != employment.end_date
+        )
+        if target_user_id == current_user.id and end_date_changed:
+            raise HRValidationError("You cannot change your own last day of employment")
         # Any change of status ends the person's roles there, INACTIVE to
         # TERMINATED included (#796), via set_employment_status below.
         status_changed = (
@@ -996,10 +1002,6 @@ async def update_employment_for_user(
         transfer = (
             employment_update.department_id is not None
             and employment_update.department_id != employment.department_id
-        )
-        end_date_changed = (
-            "end_date" in employment_update.model_fields_set
-            and employment_update.end_date != employment.end_date
         )
         if transfer:
             await _require_employment_action_key(

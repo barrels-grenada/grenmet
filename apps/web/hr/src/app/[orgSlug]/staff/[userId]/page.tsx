@@ -8,10 +8,11 @@ import {
 } from "@/components/organisation-page";
 import { StaffRecordBody } from "@/components/staff-record";
 import { jobRolesOffered } from "@/lib/hr-job-roles";
-import { offersRoleAccess } from "@/lib/hr-role-access";
+import { employmentEdits, offersRoleAccess } from "@/lib/hr-role-access";
 import { loadSetupDepartments } from "@/lib/hr-setup";
 import { loadOrganisationGrades, loadStaffRecord } from "@/lib/hr-staff";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
+import { todayInGrenada } from "@/lib/roster-format";
 import { requireSession } from "@/lib/session";
 
 export const metadata: Metadata = {
@@ -100,13 +101,23 @@ export default async function StaffRecordPage({ params }: StaffRecordProps) {
         )}
         <StaffRecordBody
           departments={departments?.ok ? departments.departments : []}
+          edits={
+            member
+              ? await employmentEdits(
+                  session.accessToken,
+                  organisation.id,
+                  member,
+                  session.userId
+                )
+              : undefined
+          }
           grades={grades?.ok ? grades.grades : []}
           jobRoles={jobRoles}
           load={load}
           orgSlug={organisation.slug}
           roleAccess={mine === true}
           standalone
-          today={new Date().toISOString().slice(0, 10)}
+          today={todayInGrenada()}
         />
       </div>
     </OrganisationPage>

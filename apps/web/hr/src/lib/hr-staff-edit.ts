@@ -2,12 +2,14 @@ import "server-only";
 import type { EmploymentStatus, StaffRecord } from "@barrelsgd/api-client";
 import {
   employmentAdminUpdateSchema,
+  employmentRecordPublicSchema,
   hrUpdateStaffSetupStatus200Schema,
   staffInputSchema,
 } from "@barrelsgd/api-client";
 import { isAuthApiError } from "@barrelsgd/auth";
 import { authApiFetch } from "@barrelsgd/auth/server";
 import { getAuthConfig } from "@/lib/auth-config";
+import { readHr } from "@/lib/hr-load";
 import type { WriteOutcome } from "@/lib/hr-setup-write";
 import { runWrite } from "@/lib/hr-setup-write";
 
@@ -56,15 +58,61 @@ export function changeEmploymentStatus(
   userId: string,
   status: EmploymentStatus
 ): Promise<StaffEditOutcome> {
-  const parsed = employmentAdminUpdateSchema.safeParse({
-    employment: { status },
-  });
+  return patchEmployment(
+    accessToken,
+    userId,
+    { status },
+    "Employment status saved."
+  );
+}
+
+export async function readPosition(
+  accessToken: string,
+  organisationId: string,
+  userId: string
+) {
+  const load = await readHr(
+    "hr-staff-position",
+    `/hr/employment/${encodeURIComponent(userId)}`,
+    {},
+    (payload) => employmentRecordPublicSchema.parse(payload),
+    accessToken
+  );
+  if (
+    !load.ok ||
+    load.value.organisation_id !== organisationId ||
+    load.value.user_id !== userId
+  )
+    return;
+  return load.value.position ?? "";
+}
+
+type Correction = { end_date: string | null } | { position: string };
+
+export function correctEmployment(
+  accessToken: string,
+  userId: string,
+  change: Correction
+) {
+  let message = "Position saved.";
+  if ("end_date" in change)
+    message = change.end_date ? "Last day saved." : "Last day cleared.";
+  return patchEmployment(accessToken, userId, change, message);
+}
+
+function patchEmployment(
+  accessToken: string,
+  userId: string,
+  employment: Correction | { status: EmploymentStatus },
+  message: string
+): Promise<StaffEditOutcome> {
+  const parsed = employmentAdminUpdateSchema.safeParse({ employment });
   if (!parsed.success) {
     return Promise.resolve({ ok: false, reason: "invalid" });
   }
   const body = parsed.data;
   return guarded(
-    "hr-staff-status-change",
+    "status" in employment ? "hr-staff-status-change" : "hr-staff-employment",
     () =>
       authApiFetch(
         getAuthConfig(),
@@ -75,7 +123,7 @@ export function changeEmploymentStatus(
         },
         { accessToken, method: "PATCH", body }
       ),
-    "Employment status saved."
+    message
   );
 }
 

@@ -5,6 +5,7 @@ import type {
 } from "@barrelsgd/api-client";
 import type { Route } from "next";
 import Link from "next/link";
+import type { EmploymentEdits } from "@/components/staff-edit";
 import { StaffEdit } from "@/components/staff-edit";
 import {
   getStaffStatus,
@@ -20,6 +21,7 @@ import {
 
 interface StaffRecordDetails {
   departments: DepartmentSetup[];
+  edits?: EmploymentEdits;
   grades: GradeSetup[];
   /** Offer the roles of the person's job (`jobRolesOffered`). */
   jobRoles?: boolean;
@@ -94,6 +96,7 @@ export function StaffRecordProblem({
 function RecordDetails({
   departments,
   grades,
+  edits,
   jobRoles,
   member,
   orgSlug,
@@ -125,11 +128,14 @@ function RecordDetails({
             <p className="text-muted-foreground wrap-anywhere">{subtitle}</p>
           ) : null}
         </header>
+        <LastDay day={member.end_date} today={today} />
         <StaffEdit
           departments={departments}
+          edits={edits}
           grades={grades}
           member={member}
           orgSlug={orgSlug}
+          today={today}
         />
       </div>
       <StaffStatusNotice status={getStaffStatus(member, today)} />
@@ -268,4 +274,20 @@ function employmentStatusLabel(
 function supervisorValue(member: StaffRecord): string {
   if (!member.supervisor_id) return NOT_SET;
   return member.supervisor_name ?? "set (not on this staff list)";
+}
+
+function LastDay({
+  day,
+  today,
+}: {
+  day: StaffRecord["end_date"];
+  today: string;
+}) {
+  if (!day) return null;
+  return (
+    <p className="mt-2 font-semibold">
+      Last day of employment {day < today ? "was" : "is"}{" "}
+      {formatRecordDate(day)}.
+    </p>
+  );
 }

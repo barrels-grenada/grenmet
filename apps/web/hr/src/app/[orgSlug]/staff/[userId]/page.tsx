@@ -7,6 +7,7 @@ import {
   OrganisationPage,
 } from "@/components/organisation-page";
 import { StaffRecordBody } from "@/components/staff-record";
+import { loadMyPermissionKeys } from "@/lib/hr-access";
 import { jobRolesOffered } from "@/lib/hr-job-roles";
 import { loadSetupDepartments } from "@/lib/hr-setup";
 import { loadOrganisationGrades, loadStaffRecord } from "@/lib/hr-staff";
@@ -71,12 +72,13 @@ export default async function StaffRecordPage({ params }: StaffRecordProps) {
   );
   const member = load.ok ? load.record : undefined;
   // Grades feed the move form only; a failed read leaves that form out.
-  const [grades, departments, jobRoles] = member
+  const [grades, departments, jobRoles, mine] = member
     ? await Promise.all([
         loadOrganisationGrades(session.accessToken, organisation.id),
         // Names for the grade list; a failed read leaves the grade labels alone.
         loadSetupDepartments(session.accessToken, organisation.id),
         jobRolesOffered(session.accessToken),
+        loadMyPermissionKeys(session.accessToken),
       ])
     : [];
 
@@ -102,6 +104,7 @@ export default async function StaffRecordPage({ params }: StaffRecordProps) {
           jobRoles={jobRoles}
           load={load}
           orgSlug={organisation.slug}
+          roleAccess={mine?.ok === true && mine.superuser === true}
           standalone
           today={new Date().toISOString().slice(0, 10)}
         />

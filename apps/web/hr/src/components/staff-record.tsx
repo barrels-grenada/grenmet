@@ -24,6 +24,8 @@ interface StaffRecordDetails {
   /** Offer the roles of the person's job (`jobRolesOffered`). */
   jobRoles?: boolean;
   orgSlug: string;
+  /** Offer the person's roles and access page (superusers). */
+  roleAccess?: boolean;
   standalone?: boolean;
   today: string;
 }
@@ -95,6 +97,7 @@ function RecordDetails({
   jobRoles,
   member,
   orgSlug,
+  roleAccess,
   standalone,
   today,
 }: StaffRecordDetails & { member: StaffRecord }) {
@@ -158,6 +161,15 @@ function RecordDetails({
             ? "Approve staff access"
             : "Supervisor and staff access"}
         </Link>
+        {roleAccess && !member.registration_pending ? (
+          <Link
+            className="me-6 inline-flex min-h-11 items-center font-medium underline underline-offset-4"
+            href={`/${orgSlug}/staff/${member.user_id}/access` as Route}
+            prefetch={false}
+          >
+            Roles and access
+          </Link>
+        ) : null}
         {jobRoles && !member.registration_pending ? (
           <Link
             className="inline-flex min-h-11 items-center font-medium underline underline-offset-4"

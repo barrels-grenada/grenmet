@@ -10,6 +10,7 @@ import {
 } from "@/components/organisation-page";
 import { StaffList } from "@/components/staff-list";
 import { StaffRecordBody } from "@/components/staff-record";
+import { loadMyPermissionKeys } from "@/lib/hr-access";
 import { jobRolesOffered } from "@/lib/hr-job-roles";
 import { loadSetupDepartments } from "@/lib/hr-setup";
 import {
@@ -116,14 +117,20 @@ export default async function OrganisationStaffPage({
   const requested = (await searchParams)?.record;
   // Reading a record is logged, so only the one named in the address is read.
   const selected = load.staff.find(({ user_id }) => user_id === requested);
-  const [gradeLoad, departmentLoad, recordLoad, jobRoles] = await Promise.all([
-    loadOrganisationGrades(session.accessToken, organisation.id),
-    loadSetupDepartments(session.accessToken, organisation.id),
-    selected
-      ? loadStaffRecord(session.accessToken, organisation.id, selected.user_id)
-      : null,
-    jobRolesOffered(session.accessToken),
-  ]);
+  const [gradeLoad, departmentLoad, recordLoad, jobRoles, mine] =
+    await Promise.all([
+      loadOrganisationGrades(session.accessToken, organisation.id),
+      loadSetupDepartments(session.accessToken, organisation.id),
+      selected
+        ? loadStaffRecord(
+            session.accessToken,
+            organisation.id,
+            selected.user_id
+          )
+        : null,
+      jobRolesOffered(session.accessToken),
+      selected ? loadMyPermissionKeys(session.accessToken) : null,
+    ]);
   const departments = departmentLoad.ok ? departmentLoad.departments : [];
   const grades = gradeLoad.ok ? gradeLoad.grades : [];
   const today = new Date().toISOString().slice(0, 10);
@@ -152,6 +159,7 @@ export default async function OrganisationStaffPage({
               jobRoles={jobRoles}
               load={recordLoad}
               orgSlug={organisation.slug}
+              roleAccess={mine?.ok === true && mine.superuser === true}
               today={today}
             />
           ) : null

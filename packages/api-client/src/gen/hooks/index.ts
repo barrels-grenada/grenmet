@@ -7896,6 +7896,12 @@ export {
   workordersGetOrderQueryKey,
   workordersGetOrderQueryOptions,
 } from "./useWorkordersGetOrder.js";
+export type { WorkordersGetScheduleQueryKey } from "./useWorkordersGetSchedule.js";
+export {
+  useWorkordersGetSchedule,
+  workordersGetScheduleQueryKey,
+  workordersGetScheduleQueryOptions,
+} from "./useWorkordersGetSchedule.js";
 export type { WorkordersGetSummaryQueryKey } from "./useWorkordersGetSummary.js";
 export {
   useWorkordersGetSummary,

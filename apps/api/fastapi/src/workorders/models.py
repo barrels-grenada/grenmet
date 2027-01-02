@@ -84,6 +84,7 @@ class WorkOrderAsset(WorkOrderRow, Base):
     code: Mapped[str] = mapped_column(sa.String(24))
     kind: Mapped[str] = mapped_column(sa.String(100))
     place: Mapped[str] = mapped_column(sa.String(200))
+    version: Mapped[int] = mapped_column(server_default="1")
     in_service: Mapped[bool] = mapped_column(default=True)
     note: Mapped[str | None] = mapped_column(sa.Text)
 
@@ -108,6 +109,15 @@ class WorkOrderSchedule(WorkOrderRow, Base):
             "every > 0 AND unit IN ('days','weeks','months')", name="period"
         ),
         sa.Index("wo_schedule_due_idx", "next_due", "organisation_id"),
+        sa.Index("wo_schedule_org_due_idx", "organisation_id", "next_due", "id"),
+        sa.Index(
+            "wo_schedule_state_due_idx",
+            "organisation_id",
+            "active",
+            "next_due",
+            "id",
+            postgresql_where=sa.text("ended IS FALSE"),
+        ),
         sa.Index("wo_schedule_org_idx", "organisation_id"),
         sa.Index("wo_schedule_asset_idx", "asset_id"),
         sa.Index("wo_schedule_template_idx", "template_id"),
@@ -120,6 +130,8 @@ class WorkOrderSchedule(WorkOrderRow, Base):
     unit: Mapped[str] = mapped_column(sa.String(10))
     first_due: Mapped[date]
     next_due: Mapped[date]
+    version: Mapped[int] = mapped_column(server_default="1")
+    ended: Mapped[bool] = mapped_column(server_default=sa.false())
     active: Mapped[bool] = mapped_column(default=True)
 
 

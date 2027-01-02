@@ -2710,6 +2710,7 @@ CASES: list[Case] = [
         {"words": "Morning", "reason": "mistake"},
     ),
     # work orders
+    Case("GET", "/workorders/org/schedules/{schedule_id}", maintenance),
     Case("GET", "/workorders/org/assets/{asset_id}", maintenance),
     Case("GET", "/workorders/org/assets/by-code/{code}", maintenance),
     Case(

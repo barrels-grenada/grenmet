@@ -1460,6 +1460,7 @@ export { workordersGetAsset } from "./workordersGetAsset.js";
 export { workordersGetAssetByCode } from "./workordersGetAssetByCode.js";
 export { workordersGetMe } from "./workordersGetMe.js";
 export { workordersGetOrder } from "./workordersGetOrder.js";
+export { workordersGetSchedule } from "./workordersGetSchedule.js";
 export { workordersGetSummary } from "./workordersGetSummary.js";
 export { workordersHideLine } from "./workordersHideLine.js";
 export { workordersListAssets } from "./workordersListAssets.js";

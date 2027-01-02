@@ -18,6 +18,14 @@ export const workordersCreateTemplateHeaderXBarrelsOrganisationSchema = z
   .optional();
 
 /**
+ * Idempotency-Key
+ * Client-chosen key that makes a retried request safe.
+ */
+export const workordersCreateTemplateHeaderIdempotencyKeySchema = z
+  .union([z.string().max(255), z.null().nullable()])
+  .optional();
+
+/**
  * WorkOrderTemplatePublic
  */
 export const workordersCreateTemplateStatus201Schema =
@@ -80,4 +88,5 @@ export const workordersCreateTemplateBodySchema = workOrderTemplateCreateSchema;
 export const workordersCreateTemplateHeadersSchema = z.object({
   "X-Barrels-Organisation":
     workordersCreateTemplateHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": workordersCreateTemplateHeaderIdempotencyKeySchema,
 });

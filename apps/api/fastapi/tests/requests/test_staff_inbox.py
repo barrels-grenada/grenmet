@@ -76,11 +76,15 @@ async def test_lists_and_people_routes_show_one_organisation_only(
     exported = await theirs.post(
         "/people/export", await theirs.keeper(), {"email": address}
     )
-    assert exported.json() == {"requests": [], "assistance_left_out": 0}
+    assert exported.json() == {
+        "requests": [],
+        "assistance_left_out": 0,
+        "footage_included": False,
+    }
     erased = await theirs.post(
         "/people/erase", await theirs.keeper(), {"email": address}
     )
-    assert erased.json() == {"requests": 0}
+    assert erased.json() == {"requests": 0, "footage_included": False}
     kept = await ours.post("/people/export", await ours.keeper(), {"email": address})
     assert len(kept.json()["requests"]) == 1
     await async_client.put(
@@ -951,9 +955,7 @@ async def test_footage_needs_a_named_grant_and_an_approver(
     inbox = (await site_of(db_async, desk.site_key)).contact_recipient
     assert inbox
     staff = await _texts(db_async, desk, inbox)
-    assert staff
-    assert "footage" not in staff[0].lower()
-    assert reference not in staff[0]
+    assert staff == []
     rows = (
         await db_async.scalars(
             select(AuditEntry).where(
@@ -962,10 +964,7 @@ async def test_footage_needs_a_named_grant_and_an_approver(
             )
         )
     ).all()
-    assert rows
-    changes = json.dumps([row.changes for row in rows])
-    for hidden_field in ("footage", "promised_days", "Example Square", address):
-        assert hidden_field not in changes
+    assert rows == []
 
 
 async def test_officer_can_answer_noise_but_cannot_approve_it(

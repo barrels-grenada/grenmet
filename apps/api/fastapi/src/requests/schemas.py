@@ -367,10 +367,12 @@ class RequestPersonRecord(BaseModel):
 
 
 class RequestPersonExport(BaseModel):
+    footage_included: bool
     requests: list[RequestPersonRecord]
     #: Assistance requests of this person that the reader may not see.
     assistance_left_out: int
 
 
 class RequestPersonErased(BaseModel):
+    footage_included: bool
     requests: int

@@ -15,6 +15,7 @@ from sqlalchemy import String, cast, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import turnstile
+from src.audit.models import AuditEntry
 from src.contact_forms import service as contact_service
 from src.db_io import assert_no_open_transaction
 from src.email_config import email_settings
@@ -506,6 +507,92 @@ async def test_outside_production_only_listed_addresses_get_request_mail(
     known = {received, f"request-notice:{request_id}"}
     answers = [state for key, state in (await states()).items() if key not in known]
     assert answers == [by_list]
+
+
+async def test_footage_arrival_and_flood_reach_only_named_readers(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(public, "BUSY_AN_HOUR", 1)
+    desk = await open_desk(db_async, async_client)
+    reader = await make_user(db_async)
+    await desk.join(reader, "requests-officer", "requests-footage")
+    await desk.member("requests-officer")
+    await desk.member("requests-footage")
+    inbox = (await site_of(db_async, desk.site_key)).contact_recipient
+    assert inbox
+    payload = form("footage")
+    url = f"{API}/public/{desk.site_key}/requests"
+    sent = await async_client.post(url, json=payload)
+    assert sent.status_code == 201, sent.text
+    retry = await async_client.post(url, json=payload)
+    assert retry.json()["reference"] == sent.json()["reference"]
+    for _ in range(2):
+        assert (await desk.send("footage")).status_code == 201
+    assert await _mails_to(db_async, desk, inbox) == 0
+    assert await _mails_to(db_async, desk, payload["email"]) == 1
+    ordinary = await desk.request_id("feedback")
+    assert (await db_async.get_one(SenderRequest, ordinary)).mails_at is None
+    assert await _mails_to(db_async, desk, inbox) == 1
+    notices = (
+        await db_async.scalars(
+            select(Notification).where(Notification.organisation_id == desk.org_id)
+        )
+    ).all()
+    assert sorted(row.event_key for row in notices) == [
+        "requests.many_received",
+        "requests.received",
+    ]
+    for row in notices:
+        assert row.recipient_user_id == reader.id
+        assert row.in_bell
+        words = row.title + row.body
+        assert "footage" not in words.lower()
+        assert sent.json()["reference"] not in words
+        assert payload["email"] not in words
+    assert (await desk.send("feedback")).status_code == 201
+    assert await db_async.scalar(
+        select(Notification).where(
+            Notification.event_key == "requests.many_received",
+            Notification.recipient_user_id == desk.owner.id,
+        )
+    )
+    receipts = (
+        await db_async.scalars(
+            select(AuditEntry).where(
+                AuditEntry.organisation_id == desk.org_id,
+                AuditEntry.record_type == "request",
+            )
+        )
+    ).all()
+    assert [row.action for row in receipts] == ["create", "create"]
+    assert all(
+        change["field"] != "mails_at" for row in receipts for change in row.changes
+    )
+
+
+async def test_no_eligible_reader_logs_one_neutral_warning(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    messages: list[tuple[str, dict[str, Any]]] = []
+    monkeypatch.setattr(
+        public.logger, "warning", lambda message, **kw: messages.append((message, kw))
+    )
+    sent = await desk.send("footage")
+    assert sent.status_code == 201
+    assert messages == [
+        (
+            "No eligible reader for an incoming request",
+            {"extra": {"organisation_id": desk.org_id}},
+        )
+    ]
+    assert not await db_async.scalar(
+        select(Notification).where(Notification.organisation_id == desk.org_id)
+    )
 
 
 async def test_a_flood_slows_the_mails_rings_staff_once_and_closes_nothing(

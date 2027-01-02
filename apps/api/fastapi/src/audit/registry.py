@@ -34,6 +34,7 @@ class TrackedModel:
     #: Fields whose value is never stored in the trail: a present value is written
     #: as the redaction word, so the history says that it changed, not what it said.
     without_values: frozenset[str] = frozenset()
+    skip: Callable[[Any], bool] | None = None
 
 
 _models: dict[type, TrackedModel] = {}
@@ -57,8 +58,12 @@ def track(
     record_create: bool = True,
     organisation_of: OrganisationOf | None = None,
     without_values: tuple[str, ...] = (),
+    skip: Callable[[Any], bool] | None = None,
 ) -> None:
     """Audit every insert/update/delete of ``model``.
+
+    ``skip(row)`` omits the entire entry when true. Use a stable row attribute
+    available during flush, such as an immutable kind.
 
     ``without_values`` names fields (health data, for example) whose values must not
     outlive the record: the trail stores the redaction word in place of each value
@@ -80,6 +85,7 @@ def track(
         record_create=record_create,
         organisation_of=organisation_of,
         without_values=frozenset(without_values),
+        skip=skip,
     )
     _labels[record_type] = label or record_type.replace("_", " ").capitalize()
     _rebuild_sensitive_index()

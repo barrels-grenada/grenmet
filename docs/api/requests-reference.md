@@ -43,10 +43,11 @@ answers passes.
 
 Sending works in this order: size, fields, the limit a minute, the site and form, the bot
 check with no transaction open, the limit an hour, the site and form again, the write. The
-number of saved requests never closes a form. Past 30 an hour in one organisation its mails
-go out one request a minute, each after the last one waiting, and inbox readers get one notice an hour.
-When the next free minute is more than 4 hours away the request is stored without its two
-mails; the sender has the reference from the answer. A confirmation that still waits when
+number of saved requests never closes a form. Each organisation has separate hourly
+counts and mail schedules for footage and for all other requests. Past 30 an hour,
+each queue sends one request's mail a minute and alerts its readers once per clock hour.
+When the next free minute is more than 4 hours away the page gives the sender the
+stored reference and the service skips the mails. A confirmation that still waits when
 staff answer is not sent. Closing or reopening a request also drops every earlier mail to
 its sender that has not left yet, so a withdrawn approval cannot arrive after the refusal.
 
@@ -110,12 +111,15 @@ whose request it is. A found item has its own `steps` (`edit`, `match`, `unmatch
 offers those; each route still decides. `assignee_name` and
 `actor_name` are names only, never an address, and null for an account without a name.
 
-Notices to staff (the site's inbox, the bell) leave out the kind. The site's inbox also
-gets no reference. The organisation audit records a generic receipt for each kind. State,
-assignment, mail scheduling and removal timing can identify a protected kind and stay in
-the access-checked request record or its history. The shared audit records who ran a
-person export or erasure and leaves out the count. A reader who can see a receipt or a
-notice and finds nothing new in the inbox may infer that a restricted request arrived.
+Footage arrivals alert only active readers with both keys through the bell. If nobody
+qualifies, the service logs a neutral warning with the organisation ID. The site inbox
+receives notices for other kinds, with the kind and reference omitted. Assignment
+notices go only to the selected eligible reader.
+
+Footage steps and their actors appear only in the permission-checked request history.
+The shared organisation audit tracks other requests including assignment, state,
+closing and removal. It excludes mail scheduling. Person export and erasure entries
+record the operator and the count of non-footage requests handled.
 
 A step on a request (assign, `start`, `wait`, the four that close it, `reopen`) takes `seen`: the
 number of `history` lines, `found_item_ids` and `collected_item_ids` that were shown. It is
@@ -165,13 +169,14 @@ open. The normal reference, kind, state and dates remain.
 
 The export holds everything stored under the address, internal notes and requests other
 people sent with it included. Without `requests.assistance.read` it leaves assistance
-requests out and gives their number in `assistance_left_out`. Without the footage
-grant, footage is absent from the export and all counts, including the erasure
-response. Erasure still clears the person's footage requests. `collected_by` can name
+requests out and gives their number in `assistance_left_out`. Export and erasure
+include footage only with `requests.footage.read`. Both responses return
+`footage_included` based solely on this grant, even for an empty result. When
+false, have an operator with the grant perform the action too. `collected_by` can name
 somebody else, who came for the item: decide on that name before you pass the export on.
 A matched item that is still held is left out, and so is the log of the mail sent to the
 person about these requests.
 
-Erasing covers every kind and the mail to the sender of the erased requests; the
+Erasing covers assistance and the mail to the sender of the erased requests. The
 organisation's other mail stays, and so does a request that arrives at the same moment,
 with its confirmation.

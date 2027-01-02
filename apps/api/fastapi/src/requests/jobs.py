@@ -25,7 +25,7 @@ async def remove_expired_request_contacts(_ctx: dict[str, Any]) -> int:
     now = utc_now()
     total = 0
     async with async_session_factory() as session:
-        while removed := await privacy.remove_expired_batch(session, now):
+        while (removed := await privacy.remove_expired_batch(session, now)) is not None:
             await session.commit()
             total += removed
     logger.info("Request contact removal finished: %s", total)

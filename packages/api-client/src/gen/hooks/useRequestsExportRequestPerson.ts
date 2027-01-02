@@ -59,7 +59,7 @@ export function requestsExportRequestPersonMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/requests/org/people/export`
- * @description Every request sent with the email in the body, internal notes included. Without `requests.assistance.read` it leaves assistance requests out and says how many. Footage is omitted without its named grant, with no count. Anybody can type an address, so requests others sent with it are in it too. Check that the person asking owns the address first. `collected_by` can name somebody else, who came for the item: decide on that name before you pass the export on. It is audited and needs an account session with two-step sign-in.
+ * @description Every request sent with the email in the body, internal notes included. Without `requests.assistance.read` it leaves assistance requests out and says how many. If footage_included is false, a person with the footage grant must also run this export. The flag reflects only the operator's access. Anybody can type an address, so requests others sent with it are in it too. Check that the person asking owns the address first. `collected_by` can name somebody else, who came for the item: decide on that name before you pass the export on. It is audited and needs an account session with two-step sign-in.
  * @summary Export what is held about a sender
  */
 export function useRequestsExportRequestPerson<TContext>(

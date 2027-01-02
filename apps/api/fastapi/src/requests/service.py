@@ -508,7 +508,7 @@ async def write_note(
     await session.flush()
 
 
-def _reader_keys(kind: str) -> frozenset[str]:
+def reader_keys(kind: str) -> frozenset[str]:
     extra = _EXTRA_KEYS.get(kind)
     return frozenset({READ_KEY, extra} if extra else {READ_KEY})
 
@@ -536,7 +536,7 @@ async def assignees(
 ) -> RequestAssignees:
     request = await find(session, context, request_id)
     settings = await get_settings(session, context.organisation_id)
-    people = await readers(session, context.organisation_id, _reader_keys(request.kind))
+    people = await readers(session, context.organisation_id, reader_keys(request.kind))
     return RequestAssignees(
         data=[
             RequestAssignee(user_id=person.id, name=shown_names.name_of(person))
@@ -560,7 +560,7 @@ async def _require_reader(
             User.is_active,
         )
     )
-    if membership is None or not _reader_keys(
+    if membership is None or not reader_keys(
         request.kind
     ) <= await grants.effective_keys(session, membership=membership):
         raise AppValidationError("This person cannot open the request")

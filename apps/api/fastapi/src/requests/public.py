@@ -7,7 +7,7 @@ the delivery log. Functions flush; the router commits.
 import logging
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select, text
+from sqlalchemy import ColumnElement, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.contact_forms import service as contact_service
@@ -143,6 +143,12 @@ async def require_sendable(
         await require_target(session, site, body)
 
 
+def _same_queue(request: SenderRequest) -> ColumnElement[bool]:
+    """Footage has its own hourly threshold and mail schedule."""
+    footage = SenderRequest.kind == RequestKind.FOOTAGE.value
+    return footage if request.kind == RequestKind.FOOTAGE.value else ~footage
+
+
 async def _saved_since(
     session: AsyncSession, request: SenderRequest, age: timedelta, *, same_sender: bool
 ) -> int:
@@ -152,6 +158,8 @@ async def _saved_since(
     ]
     if same_sender:
         where.append(SenderRequest.sender_hash == request.sender_hash)
+    else:
+        where.append(_same_queue(request))
     count = await session.scalar(
         select(func.count()).select_from(SenderRequest).where(*where)
     )
@@ -173,6 +181,36 @@ async def _why_unconfirmed(session: AsyncSession, request: SenderRequest) -> str
     return OVER_DAILY_LIMIT if today > MAX_CONFIRMATIONS_A_DAY else None
 
 
+async def _ring(
+    session: AsyncSession, request: SenderRequest, *, flood_hour: str | None = None
+) -> None:
+    footage = request.kind == RequestKind.FOOTAGE.value
+    keys = (
+        service.reader_keys(request.kind) if footage else frozenset({service.READ_KEY})
+    )
+    people = await service.readers(session, request.organisation_id, keys)
+    if not people:
+        logger.warning(
+            "No eligible reader for an incoming request",
+            extra={"organisation_id": request.organisation_id},
+        )
+        return
+    queue = "restricted:" if footage else ""
+    await notification_service.notify(
+        session,
+        event_key=notifications.MANY_RECEIVED if flood_hour else notifications.RECEIVED,
+        organisation_id=request.organisation_id,
+        recipients=[person.id for person in people],
+        context={"count": BUSY_AN_HOUR} if flood_hour else {},
+        dedupe_key=(
+            f"requests-many:{queue}{request.organisation_id}:{flood_hour}"
+            if flood_hour
+            else None
+        ),
+        recipients_only=True,
+    )
+
+
 async def _pace(
     session: AsyncSession, request: SenderRequest
 ) -> tuple[bool, datetime | None]:
@@ -191,22 +229,14 @@ async def _pace(
         - BUSY_AN_HOUR
     )
     if over <= 0:
+        if request.kind == RequestKind.FOOTAGE.value:
+            await _ring(session, request)
         return True, None
-    people = await service.readers(
-        session, request.organisation_id, frozenset({service.READ_KEY})
-    )
-    await notification_service.notify(
-        session,
-        event_key=notifications.MANY_RECEIVED,
-        organisation_id=request.organisation_id,
-        recipients=[person.id for person in people],
-        context={"count": BUSY_AN_HOUR},
-        dedupe_key=f"requests-many:{request.organisation_id}:{now:%Y%m%d%H}",
-        recipients_only=True,
-    )
+    await _ring(session, request, flood_hour=f"{now:%Y%m%d%H}")
     last = await session.scalar(
         select(func.max(SenderRequest.mails_at)).where(
-            SenderRequest.organisation_id == request.organisation_id
+            SenderRequest.organisation_id == request.organisation_id,
+            _same_queue(request),
         )
     )
     due = max(now, last or now) + timedelta(minutes=1)
@@ -219,7 +249,7 @@ async def _pace(
 async def submit(
     session: AsyncSession, site: ResolvedSite, body: SenderRequestCreate
 ) -> SenderRequest:
-    """Store the request, tell the site's inbox and confirm to the sender.
+    """Store the request, alert its readers and confirm to the sender.
 
     Raises the driver's ``lock_not_available`` after ``LOCK_WAIT``; the router answers it."""
     await session.execute(
@@ -255,19 +285,25 @@ async def submit(
         action=RequestAction.RECEIVED.value,
     )
     session.add(received)
-    logger.info(
-        "Public request received",
-        extra={"organisation_id": site.organisation_id, "subject_id": request.id},
-    )
-    mailed, run_at = await _pace(session, request)
-    if not mailed:
-        logger.warning(
-            "Public request stored without mails: the queue of a flood is full",
+    footage = request.kind == RequestKind.FOOTAGE.value
+    if not footage:
+        logger.info(
+            "Public request received",
             extra={"organisation_id": site.organisation_id, "subject_id": request.id},
         )
+    mailed, run_at = await _pace(session, request)
+    if not mailed:
+        if not footage:
+            logger.warning(
+                "Public request stored without mails: the queue of a flood is full",
+                extra={
+                    "organisation_id": site.organisation_id,
+                    "subject_id": request.id,
+                },
+            )
         received.text = FLOOD_FULL
         return request
-    inbox = contact_service.site_recipient(site.key, site)
+    inbox = None if footage else contact_service.site_recipient(site.key, site)
     if inbox:
         mail.tell_staff(
             session,
@@ -276,7 +312,7 @@ async def submit(
             card=email_cards.for_staff(),
             run_at=run_at,
         )
-    else:
+    elif not footage:
         logger.warning(
             "Public request received, but the site has no inbox to tell",
             extra={"organisation_id": site.organisation_id, "subject_id": request.id},

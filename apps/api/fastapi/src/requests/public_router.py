@@ -138,7 +138,8 @@ async def read_request_forms(
     status_code=status.HTTP_201_CREATED,
     summary="Send a request to a site",
     description=(
-        "Stores the request, tells the site's inbox and mails the sender the "
+        "Stores the request, alerts eligible readers for footage or the site's "
+        "inbox for other kinds, and mails the sender the "
         "reference. Applies the site's Turnstile policy. The same request again with "
         "the same `request_key` answers the first reference; other answers with that "
         "key are a 409. 404 when the site takes no requests or this kind is not open; a "

@@ -349,7 +349,9 @@ member writes under `/{organisation_id}/admin/members` stay superuser-only; orga
   compared. The opt-in kinds `noise` and `footage` use the same routes. The inbox
   includes `visible_kinds` and excludes footage from rows and counts without
   `requests.footage.read`. See the [requests reference](./requests-reference.md).
-  The export and erase routes need an account session with two-step sign-in.
+  The export and erase routes need an account session with two-step sign-in. Both
+  return `footage_included` from the operator's grant alone. When false, a granted
+  operator must also perform the action for footage.
   No route of this group was released before `request_key` and `retention_days` became
   required and a found item's `description` could be null, so no caller has to change.
 

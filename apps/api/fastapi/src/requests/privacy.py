@@ -34,7 +34,7 @@ from .models import (
     RequestSettings,
     SenderRequest,
 )
-from .schemas import RequestPersonExport, RequestPersonRecord
+from .schemas import RequestPersonErased, RequestPersonExport, RequestPersonRecord
 
 logger = logging.getLogger(__name__)
 
@@ -45,7 +45,11 @@ AUDIT_SUBJECT = "platform_organisation"
 
 
 async def _remove(
-    session: AsyncSession, requests: Sequence[SenderRequest], now: datetime
+    session: AsyncSession,
+    requests: Sequence[SenderRequest],
+    now: datetime,
+    *,
+    actor_id: uuid.UUID | None = None,
 ) -> int:
     ids = [request.id for request in requests]
     if not ids:
@@ -70,6 +74,7 @@ async def _remove(
             request_id=request.id,
             organisation_id=request.organisation_id,
             action=RequestAction.CONTACT_REMOVED.value,
+            actor_user_id=actor_id,
         )
         for request in requests
     )
@@ -134,7 +139,9 @@ async def export_person(
             )
         )
     return RequestPersonExport(
-        requests=records, assistance_left_out=len(rows) - len(shown)
+        requests=records,
+        assistance_left_out=len(rows) - len(shown),
+        footage_included=RequestKind.FOOTAGE.value in kinds,
     )
 
 
@@ -144,8 +151,9 @@ def record_privacy_action(
     organisation_id: str,
     actor_id: uuid.UUID,
     action: str,
+    requests: int,
 ) -> None:
-    """Record who exported or erased data without exposing a protected count."""
+    """The shared count covers only requests in the organisation history."""
     audit_service.stage_entry(
         session,
         entity_type=AUDIT_SUBJECT,
@@ -155,30 +163,43 @@ def record_privacy_action(
         action=action,
         organisation_id=organisation_id,
         actor_user_id=actor_id,
-        changes=[],
+        changes=[
+            {"field": "requests", "old": None, "new": requests, "sensitive": False}
+        ],
     )
 
 
 async def _requests_of(
-    session: AsyncSession, email: str, organisation_id: str | None = None
+    session: AsyncSession,
+    email: str,
+    organisation_id: str | None = None,
+    *,
+    include_footage: bool = True,
 ) -> Sequence[SenderRequest]:
     statement = select(SenderRequest).where(
         SenderRequest.email == normalise_email(email)
     )
     if organisation_id is not None:
         statement = statement.where(SenderRequest.organisation_id == organisation_id)
+    if not include_footage:
+        statement = statement.where(SenderRequest.kind != RequestKind.FOOTAGE.value)
     return (
         await session.scalars(statement.order_by(SenderRequest.id).with_for_update())
     ).all()
 
 
-async def erase_person(session: AsyncSession, context: OrgContext, email: str) -> int:
+async def erase_person(
+    session: AsyncSession, context: OrgContext, email: str
+) -> RequestPersonErased:
     """Remove one person's details and the mail this organisation sent them about those
     requests. A request that arrives meanwhile stays, and so does its confirmation."""
     organisation_id = context.organisation_id
     kinds = await service.visible_kinds(session, context.membership)
-    requests = await _requests_of(session, email, organisation_id)
-    removed = await _remove(session, requests, utc_now())
+    include_footage = RequestKind.FOOTAGE.value in kinds
+    requests = await _requests_of(
+        session, email, organisation_id, include_footage=include_footage
+    )
+    removed = await _remove(session, requests, utc_now(), actor_id=context.user.id)
     if removed:
         await address_log.clear_contact_mail(
             session,
@@ -186,10 +207,14 @@ async def erase_person(session: AsyncSession, context: OrgContext, email: str) -
             email=email,
             key_prefixes=[mail.sender_prefix(request) for request in requests],
         )
-    # Erasure always covers all kinds, even when the caller cannot see them.
-    return sum(
-        row.kind != RequestKind.FOOTAGE.value or row.kind in kinds for row in requests
+    record_privacy_action(
+        session,
+        organisation_id=organisation_id,
+        actor_id=context.user.id,
+        action="erase",
+        requests=sum(row.kind != RequestKind.FOOTAGE.value for row in requests),
     )
+    return RequestPersonErased(requests=removed, footage_included=include_footage)
 
 
 async def on_account_deleted(session: AsyncSession, deletion: AccountDeletion) -> None:
@@ -210,8 +235,8 @@ async def on_account_deleted(session: AsyncSession, deletion: AccountDeletion) -
     await _remove(session, await _requests_of(session, row.email), deletion.now)
 
 
-async def remove_expired_batch(session: AsyncSession, now: datetime) -> int:
-    """One batch past its retention period; 0 when none is left.
+async def remove_expired_batch(session: AsyncSession, now: datetime) -> int | None:
+    """Return the count for shared reporting, or None when the batch is empty.
 
     A request keeps the period its form promised, or today's setting if shorter."""
     setting = func.coalesce(RequestSettings.retention_days, DEFAULT_RETENTION_DAYS)
@@ -278,4 +303,6 @@ async def remove_expired_batch(session: AsyncSession, now: datetime) -> int:
         item.disposal_note = None
         item.handed_over_to = None
     await session.flush()
-    return removed + len(items)
+    if not removed and not items:
+        return None
+    return len(items) + sum(row.kind != RequestKind.FOOTAGE.value for row in requests)

@@ -151304,7 +151304,7 @@
           "requests"
         ],
         "summary": "Send a request to a site",
-        "description": "Stores the request, tells the site's inbox and mails the sender the reference. Applies the site's Turnstile policy. The same request again with the same `request_key` answers the first reference; other answers with that key are a 409. 404 when the site takes no requests or this kind is not open; a request stored before the form closed still answers its reference. At most 10 a minute, and 60 an hour that passed the bot check, per visitor. 503 when many people send at once and this one waited too long: nothing is stored, and the same request may be sent again.",
+        "description": "Stores the request, alerts eligible readers for footage or the site's inbox for other kinds, and mails the sender the reference. Applies the site's Turnstile policy. The same request again with the same `request_key` answers the first reference; other answers with that key are a 409. 404 when the site takes no requests or this kind is not open; a request stored before the form closed still answers its reference. At most 10 a minute, and 60 an hour that passed the bot check, per visitor. 503 when many people send at once and this one waited too long: nothing is stored, and the same request may be sent again.",
         "operationId": "requestsSendRequest",
         "parameters": [
           {
@@ -154345,7 +154345,7 @@
           "requests"
         ],
         "summary": "Export what is held about a sender",
-        "description": "Every request sent with the email in the body, internal notes included. Without `requests.assistance.read` it leaves assistance requests out and says how many. Footage is omitted without its named grant, with no count. Anybody can type an address, so requests others sent with it are in it too. Check that the person asking owns the address first. `collected_by` can name somebody else, who came for the item: decide on that name before you pass the export on. It is audited and needs an account session with two-step sign-in.",
+        "description": "Every request sent with the email in the body, internal notes included. Without `requests.assistance.read` it leaves assistance requests out and says how many. If footage_included is false, a person with the footage grant must also run this export. The flag reflects only the operator's access. Anybody can type an address, so requests others sent with it are in it too. Check that the person asking owns the address first. `collected_by` can name somebody else, who came for the item: decide on that name before you pass the export on. It is audited and needs an account session with two-step sign-in.",
         "operationId": "requestsExportRequestPerson",
         "security": [
           {
@@ -154442,7 +154442,7 @@
           "requests"
         ],
         "summary": "Erase a sender's details",
-        "description": "Removes the contact details, answers and texts of every request sent with the email in the body, including restricted kinds, and the request mail sent to it. Footage counts only with its named grant. Irreversible. Needs an account session with two-step sign-in.",
+        "description": "Removes the contact details, answers and texts of every request sent with the email in the body, including assistance, and the associated sender mail. Footage requires its named grant. If footage_included is false, a person with the grant must also run this erasure. The flag reflects only access. Irreversible. Needs an account session with two-step sign-in.",
         "operationId": "requestsEraseRequestPerson",
         "security": [
           {
@@ -233233,6 +233233,10 @@
       },
       "RequestPersonErased": {
         "properties": {
+          "footage_included": {
+            "type": "boolean",
+            "title": "Footage Included"
+          },
           "requests": {
             "type": "integer",
             "title": "Requests"
@@ -233240,12 +233244,17 @@
         },
         "type": "object",
         "required": [
+          "footage_included",
           "requests"
         ],
         "title": "RequestPersonErased"
       },
       "RequestPersonExport": {
         "properties": {
+          "footage_included": {
+            "type": "boolean",
+            "title": "Footage Included"
+          },
           "requests": {
             "items": {
               "$ref": "#/components/schemas/RequestPersonRecord"
@@ -233260,6 +233269,7 @@
         },
         "type": "object",
         "required": [
+          "footage_included",
           "requests",
           "assistance_left_out"
         ],

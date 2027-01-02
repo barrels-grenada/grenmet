@@ -5,10 +5,25 @@ from src.notifications import events
 from src.notifications.events import EventDef
 
 ASSIGNED = "requests.assigned"
+RECEIVED = "requests.received"
 MANY_RECEIVED = "requests.many_received"
 
 
 def register() -> None:
+    events.register(
+        EventDef(
+            key=RECEIVED,
+            label="Request received",
+            description="A website request is ready to read.",
+            audience="People who can read the request",
+            title="Request received",
+            body="Check the requests inbox.",
+            variables=(),
+            receivers=events.ORGANISATION_MEMBERS,
+            default_email=False,
+            fixed_text=True,
+        )
+    )
     events.register(
         EventDef(
             key=ASSIGNED,

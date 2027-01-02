@@ -157,6 +157,7 @@ def test_closed_account_instructions() -> None:
         if "app" in item["ask"]:
             assert "restore it first" in item["ask"]
     for text in (PAGE, str(NOT_INCLUDED)):
-        assert "staff roles that ended" in text
+        assert "Ended roles show their end date." in text
+        assert "Removed staff roles without dates are missing." in text
     # Only a signed-in person, whose account is open, reads the page.
     assert "restore it first" not in PAGE

@@ -13,11 +13,12 @@ function refusal(response: Response) {
   switch (response.status) {
     case 400:
       return "This check has ended. Ask for a new code to download your data.";
+    case 404:
+      return "This download is no longer available.";
     case 409:
       return "This account can no longer be restored with this code. The download is unavailable.";
     case 429: {
       const seconds = Number(response.headers.get("Retry-After"));
-      // A minute or less is the limit on requests, not the one on downloads.
       if (!Number.isFinite(seconds) || seconds <= 60)
         return "Too many requests. Try again in a minute.";
       const when = new Date(Date.now() + seconds * 1000).toLocaleString(

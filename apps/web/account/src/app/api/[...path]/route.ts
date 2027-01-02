@@ -25,6 +25,7 @@ const MAX_REQUEST_BYTES = 6 * 1024 * 1024;
 
 /** The only API zone the browser may reach through this app. */
 const API_PREFIX = "/api/v1/";
+const PERSONAL_EXPORT_PATH = "/api/v1/auth/users/me/export";
 
 const HOP_BY_HOP_RESPONSE_HEADERS = new Set([
   "connection",
@@ -126,6 +127,20 @@ function buildProxyResponse(upstreamResponse: Response): NextResponse {
   });
 }
 
+function exportWasAborted(
+  signal: AbortSignal | undefined,
+  error: unknown,
+  readingBody: boolean
+): boolean {
+  if (!signal?.aborted) return false;
+  return (
+    error === signal.reason ||
+    (error instanceof Error &&
+      (error.name === "AbortError" ||
+        (readingBody && "code" in error && error.code === "ECONNRESET")))
+  );
+}
+
 async function handleProxy(request: NextRequest): Promise<NextResponse> {
   const config = getAuthConfig();
   const { pathname, search } = request.nextUrl;
@@ -197,27 +212,36 @@ async function handleProxy(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const bounded = await readBoundedBody(request);
-  if (bounded.status === "too-large") {
-    return NextResponse.json(
-      { detail: "The request is too large." },
-      { status: 413 }
-    );
-  }
+  const signal = pathname === PERSONAL_EXPORT_PATH ? request.signal : undefined;
+  let bounded: BoundedBody | undefined;
+  try {
+    bounded = await readBoundedBody(request);
+    if (bounded.status === "too-large") {
+      return NextResponse.json(
+        { detail: "The request is too large." },
+        { status: 413 }
+      );
+    }
+    const upstreamResponse = await fetch(upstreamUrl, {
+      body: bounded.body,
+      cache: "no-store",
+      headers: buildUpstreamHeaders(request, accessToken),
+      method: request.method,
+      redirect: "manual",
+      ...(signal ? { signal } : {}),
+    });
 
-  const upstreamResponse = await fetch(upstreamUrl, {
-    body: bounded.body,
-    cache: "no-store",
-    headers: buildUpstreamHeaders(request, accessToken),
-    method: request.method,
-    redirect: "manual",
-  });
-
-  const response = buildProxyResponse(upstreamResponse);
-  if (upstreamResponse.status === 401) {
-    clearSessionCookieOnResponse(config, response);
+    const response = buildProxyResponse(upstreamResponse);
+    if (upstreamResponse.status === 401) {
+      clearSessionCookieOnResponse(config, response);
+    }
+    return response;
+  } catch (error) {
+    if (exportWasAborted(signal, error, bounded === undefined)) {
+      return new NextResponse(null, { status: 499 });
+    }
+    throw error;
   }
-  return response;
 }
 
 export {

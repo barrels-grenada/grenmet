@@ -21,18 +21,19 @@ function refusal(status: number, retryAfter?: string) {
 
 export async function POST(request: Request) {
   if (!isSameOrigin(request.headers)) return refusal(403);
-  const raw = await readCapped(request, 4096);
-  if (raw === null) return refusal(413);
-  let body: unknown;
+  let raw: string | null | undefined;
   try {
-    body = JSON.parse(raw);
-  } catch {
-    return refusal(422);
-  }
-  const input = choice.safeParse(body);
-  if (!input.success) return refusal(422);
-  const { email, restorableUntil, format } = input.data;
-  try {
+    raw = await readCapped(request, 4096);
+    if (raw === null) return refusal(413);
+    let body: unknown;
+    try {
+      body = JSON.parse(raw);
+    } catch {
+      return refusal(422);
+    }
+    const input = choice.safeParse(body);
+    if (!input.success) return refusal(422);
+    const { email, restorableUntil, format } = input.data;
     const proof = await readProof({ email, restorableUntil });
     if (!proof) return refusal(400);
     const file = await authApiFetchResponse(
@@ -41,6 +42,7 @@ export async function POST(request: Request) {
       {
         method: "POST",
         redirect: "error",
+        signal: request.signal,
         body: { proof, format } satisfies PersonalExportWithProof,
       }
     );
@@ -52,7 +54,7 @@ export async function POST(request: Request) {
       reportError(new Error("Invalid attachment"), "auth-restore-export");
       return refusal(502);
     }
-    // Read whole first: the time limit must not cut off a slow phone's download.
+    // Buffer the API response so its time limit does not apply to delivery.
     return new Response(await file.arrayBuffer(), {
       headers: {
         "Cache-Control": "no-store",
@@ -62,10 +64,20 @@ export async function POST(request: Request) {
       },
     });
   } catch (error) {
-    if (isAuthApiError(error)) {
-      if (error.status === 404) return refusal(409);
-      if ([400, 409, 429].includes(error.status))
-        return refusal(error.status, error.retryAfter);
+    // Node can report a reset from the incoming body stream separately.
+    if (
+      request.signal.aborted &&
+      (error === request.signal.reason ||
+        (error instanceof Error &&
+          (error.name === "AbortError" ||
+            (raw === undefined &&
+              "code" in error &&
+              error.code === "ECONNRESET"))))
+    ) {
+      return refusal(499);
+    }
+    if (isAuthApiError(error) && [400, 404, 409, 429].includes(error.status)) {
+      return refusal(error.status, error.retryAfter);
     }
     reportError(
       new Error("Closed account download failed"),

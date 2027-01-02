@@ -145,8 +145,10 @@ async def test_refuses_stale_proof(
     else:
         user.is_active = True
     await db_async.commit()
-    count = AsyncMock(return_value=True)
-    monkeypatch.setattr(lockout.personal_export_start_limit, "allow", count)
+    count = AsyncMock(return_value=0)
+    monkeypatch.setattr(
+        lockout.personal_export_start_limit, "retry_after_for_attempt", count
+    )
     result = await async_client.post(EXPORT, json={"proof": proof})
     assert result.status_code == expected
     count.assert_not_awaited()
@@ -215,12 +217,20 @@ async def test_no_delivery(
         with pytest.raises(RuntimeError, match="render failed"):
             await async_client.post(EXPORT, json=body)
     elif case == "gone":
-        async with httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=disconnected), base_url="http://test"
-        ) as client:
+        async with (
+            FakeAsyncRedis(decode_responses=True) as redis,
+            httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=disconnected), base_url="http://test"
+            ) as client,
+        ):
+            limit = lockout.personal_export_start_limit
+            monkeypatch.setattr(limit, "_client", redis)
+            monkeypatch.setattr(limit, "_enabled", True)
+            monkeypatch.setattr(limit, "_max", 1)
             response = await client.post(EXPORT, json=body)
             assert response.status_code == 499
             assert not response.content
+            assert (await async_client.post(EXPORT, json=body)).status_code == 429
     else:
         response = await async_client.post(EXPORT, json=body)
         assert (
@@ -327,6 +337,7 @@ async def test_twenty_starts_per_hour(
     key = limit._fail_key(str(user.id))
     assert await redis.get(key) == "1"
     assert 3590 <= await redis.ttl(key) <= 3600
+    assert await redis.pexpire(key, 120_000)
     assert not await _notices(db_async, user.email)
     assert (
         await db_async.scalar(
@@ -350,7 +361,7 @@ async def test_twenty_starts_per_hour(
     response = await async_client.post(path, headers=headers, json=body)
     assert response.status_code == 429
     assert "20" in response.json()["detail"]
-    assert 0 < int(response.headers["retry-after"]) <= 3600
+    assert 110 <= int(response.headers["retry-after"]) <= 120
 
 
 async def test_session_ends_during_rendering(

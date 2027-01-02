@@ -86,7 +86,11 @@ describe("API proxy route: the download of your data", () => {
   const ANN = "11111111-1111-4111-8111-111111111111";
   const BEN = "22222222-2222-4222-8222-222222222222";
 
-  function download(pageAccount: string | null, path = "export") {
+  function download(
+    pageAccount: string | null,
+    path = "export",
+    format = "json"
+  ) {
     const upstream = vi.fn().mockResolvedValue(Response.json({ sections: [] }));
     readSessionCookie.mockResolvedValue("session-token");
     exchangeSessionForAccessToken.mockResolvedValue({
@@ -99,14 +103,11 @@ describe("API proxy route: the download of your data", () => {
       origin: "https://account.test",
     });
     if (pageAccount !== null) headers.set("x-page-account", pageAccount);
-    const response = POST(
-      new NextRequest(`https://account.test/api/v1/auth/users/me/${path}`, {
-        body: '{"format":"json"}',
-        headers,
-        method: "POST",
-      })
+    const incoming = new NextRequest(
+      `https://account.test/api/v1/auth/users/me/${path}`,
+      { body: JSON.stringify({ format }), headers, method: "POST" }
     );
-    return { response, upstream };
+    return { response: POST(incoming), signal: incoming.signal, upstream };
   }
 
   it("is made for the account the page was opened for", async () => {
@@ -117,6 +118,19 @@ describe("API proxy route: the download of your data", () => {
     expect(upstream.mock.calls[0]?.[1].headers.has("x-page-account")).toBe(
       false
     );
+  });
+
+  it("only forwards cancellation for the exact export path", async () => {
+    for (const format of ["json", "html"]) {
+      const { response, upstream, signal } = download(ANN, "export", format);
+      expect((await response).status).toBe(200);
+      expect(upstream.mock.calls[0]?.[1].signal).toBe(signal);
+    }
+    for (const path of ["profile", "export/other"]) {
+      const { response, upstream } = download(ANN, path);
+      expect((await response).status).toBe(200);
+      expect(upstream.mock.calls[0]?.[1].signal).toBeUndefined();
+    }
   });
 
   it.each([

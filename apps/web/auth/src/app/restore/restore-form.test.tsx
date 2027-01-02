@@ -161,6 +161,7 @@ describe("RestoreForm", () => {
 
 it.each([
   [400, "new code"],
+  [404, "This download is no longer available."],
   [409, "no longer"],
   [429, "20 requests an hour"],
   [500, "could not"],

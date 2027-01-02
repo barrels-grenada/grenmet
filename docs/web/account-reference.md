@@ -285,14 +285,15 @@ jsdom file bodies. Run `pnpm exec tsc --noEmit -p apps/web/account` for types.
   reads no data itself: the copy lists are static text that follows the API's
   `NOT_INCLUDED` and the sections of `personal_data` (change both together;
   `tests/auth/test_personal_export_map.py` in the API compares them).
+  Ended roles show their end date. Removed staff roles without dates are missing.
 - The buttons POST `/api/v1/auth/users/me/export` with `{format}` through the
   same-origin proxy, which adds the token; the browser never sees it and no GET
   address makes a file. The answer keeps the API's `Content-Disposition`,
   `Cache-Control: no-store` and `nosniff`; the browser saves the blob and lets go
   of it after ten seconds. Nothing of the body is logged, reported or kept.
 - 403 `recent_sign_in_required`: the inline "Confirm it's you" (`ConfirmItsYou`,
-  the same as deleting the account) and then the file that was asked for. 429:
-  "You can make five downloads a day. The next one is possible in about 3 hours."
+  the same as deleting the account) and then the file that was asked for. A 429
+  explains both limits (20 requests an hour and five downloads a day) and when to try again
   (from `Retry-After`). A staff account that needs two-step sign-in (the API's
   two sentences about it) gets a sentence and, for a sign-in that skipped the authenticator, the sign-in-again form on this page (`SignInAgainForm`, back to `/your-data`, one of `REAUTH_RETURN_PATHS`), or a link to the setup in Security when there is no authenticator; nothing is reported. A
   sign-in that ended, also during the lookup below, is named as that. Any other

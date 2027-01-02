@@ -111,7 +111,7 @@ NOT_INCLUDED: tuple[dict[str, str], ...] = (
     },
     {
         "what": "An organisation's own records about its staff, members and helpers, such as invitations, who did what in its name and reviews of who has access, and its billing and financial records",
-        "why": "They belong to the organisation. The file lists current roles. It leaves out staff roles that ended, including when you closed your account.",
+        "why": "They belong to the organisation. Ended roles show their end date. Removed staff roles without dates are missing.",
         "ask": "Ask the organisation.",
     },
     {
@@ -210,11 +210,14 @@ DOWNLOAD_WINDOW = timedelta(hours=24)
 
 async def start_download(user_id: uuid.UUID) -> None:
     """Count requests before taking the account lock, including unfinished ones."""
-    if not await personal_export_start_limit.allow(str(user_id)):
+    retry_after = await personal_export_start_limit.retry_after_for_attempt(
+        str(user_id)
+    )
+    if retry_after:
         raise AppException(
             "You have requested your data 20 times in the last hour. Try again later.",
             429,
-            headers={"Retry-After": "3600"},
+            headers={"Retry-After": str(retry_after)},
         )
 
 

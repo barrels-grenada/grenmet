@@ -19,18 +19,20 @@ const closing = {
   restorableUntil: "2027-01-31T02:30:00Z",
 };
 const origin = "https://auth.example.com";
+function request(from = origin, signal?: AbortSignal) {
+  return new Request(`${origin}/restore/export`, {
+    method: "POST",
+    headers: {
+      origin: from,
+      host: "auth.example.com",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({ ...closing, format: "html", proof: "ignored" }),
+    signal,
+  });
+}
 function post(from = origin) {
-  return POST(
-    new Request(`${origin}/restore/export`, {
-      method: "POST",
-      headers: {
-        origin: from,
-        host: "auth.example.com",
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ ...closing, format: "html", proof: "ignored" }),
-    })
-  );
+  return POST(request(from));
 }
 beforeEach(() => {
   vi.resetAllMocks();
@@ -55,7 +57,8 @@ it("sends only the attachment for the closing shown", async () => {
       },
     })
   );
-  const result = await post();
+  const incoming = request();
+  const result = await POST(incoming);
   expect(readProof).toHaveBeenCalledWith(closing);
   expect(api).toHaveBeenCalledWith(
     {},
@@ -65,11 +68,75 @@ it("sends only the attachment for the closing shown", async () => {
       method: "POST",
     })
   );
+  expect(api.mock.calls[0]?.[2].signal).toBe(incoming.signal);
   expect(result.headers.get("cache-control")).toBe("no-store");
   expect(result.headers.get("content-disposition")).toContain("attachment");
   expect(result.headers.get("x-content-type-options")).toBe("nosniff");
   expect(result.headers.has("set-cookie")).toBe(false);
   expect(await result.text()).toBe("page");
+});
+it.each(["request body", "upstream request", "attachment"])(
+  "does not report a browser abort during the %s",
+  async (stage) => {
+    const controller = new AbortController();
+    let incoming = request(origin, controller.signal);
+    const abort = () => {
+      controller.abort(new Error("Browser disconnected"));
+      return incoming.signal.reason;
+    };
+    if (stage === "request body") {
+      const init = {
+        body: new ReadableStream({
+          pull(stream) {
+            abort();
+            stream.error(
+              Object.assign(new Error("aborted"), { code: "ECONNRESET" })
+            );
+          },
+        }),
+        duplex: "half",
+        headers: incoming.headers,
+        method: "POST",
+        signal: controller.signal,
+      };
+      incoming = new Request(incoming.url, init);
+    } else if (stage === "upstream request") {
+      api.mockImplementation(() => Promise.reject(abort()));
+    } else {
+      api.mockResolvedValue(
+        new Response(
+          new ReadableStream({
+            pull(stream) {
+              stream.error(abort());
+            },
+          }),
+          {
+            headers: {
+              "content-type": "text/html",
+              "content-disposition": "attachment; filename=page.html",
+            },
+          }
+        )
+      );
+    }
+
+    expect((await POST(incoming)).status).toBe(499);
+    expect(reportError).not.toHaveBeenCalled();
+  }
+);
+
+it("reports an upstream timeout even if the browser has also left", async () => {
+  const controller = new AbortController();
+  const incoming = request(origin, controller.signal);
+  api.mockImplementation(() => {
+    controller.abort();
+    return Promise.reject(
+      new DOMException("The operation timed out.", "TimeoutError")
+    );
+  });
+
+  expect((await POST(incoming)).status).toBe(502);
+  expect(reportError).toHaveBeenCalledOnce();
 });
 it("keeps the wait but drops the error body", async () => {
   api.mockRejectedValue(
@@ -103,7 +170,7 @@ it.each([4096, 4097])(
   }
 );
 
-it.each([400, 409, 429])("does not report refusal %i", async (status) => {
+it.each([400, 404, 409, 429])("passes through refusal %i", async (status) => {
   api.mockRejectedValue(new AuthApiError(status, "private"));
   expect((await post()).status).toBe(status);
   expect(reportError).not.toHaveBeenCalled();
@@ -124,9 +191,3 @@ it.each(["failure", "wrong type"])(
     expect(report).not.toContain("cookie-proof");
   }
 );
-
-it("returns the not-restorable response for an erased account", async () => {
-  api.mockRejectedValue(new AuthApiError(404, "Account deleted"));
-  expect((await post()).status).toBe(409);
-  expect(reportError).not.toHaveBeenCalled();
-});

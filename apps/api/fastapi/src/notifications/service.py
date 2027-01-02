@@ -177,7 +177,7 @@ async def is_snoozed(
     only that entity. An urgent event is never snoozed: a snooze stored before
     #4207 is ignored.
     """
-    if _is_urgent(event_key):
+    if is_urgent(event_key):
         return False
     statement = select(NotificationSnooze.id).where(
         NotificationSnooze.event_key == event_key,
@@ -213,7 +213,7 @@ async def snoozed_entity_ids(
 
     For a sweep that must leave snoozed items out before it applies a limit.
     """
-    if not entity_ids or _is_urgent(event_key):
+    if not entity_ids or is_urgent(event_key):
         return set()
     rows = await session.execute(
         select(NotificationSnooze.entity_type, NotificationSnooze.entity_id).where(
@@ -1041,7 +1041,7 @@ async def update_setting(
             NotificationSetting.event_key == event_key,
         )
     )
-    if event.urgent and not payload.recipient_roles and _effective(event, row).roles:
+    if event.urgent and not payload.recipient_roles and event.default_roles:
         raise SnoozeRefused(
             f"'{event.label}' is urgent and must keep at least one recipient role",
             SNOOZE_URGENT,
@@ -1141,7 +1141,7 @@ async def create_snooze(
     return NotificationSnoozePublic.model_validate(row, from_attributes=True)
 
 
-def _is_urgent(event_key: str) -> bool:
+def is_urgent(event_key: str) -> bool:
     try:
         return events.get(event_key).urgent
     except KeyError:
@@ -1172,7 +1172,7 @@ async def list_snoozes(
     return [
         NotificationSnoozePublic.model_validate(row, from_attributes=True)
         for row in rows
-        if not _is_urgent(row.event_key)
+        if not is_urgent(row.event_key)
     ]
 
 

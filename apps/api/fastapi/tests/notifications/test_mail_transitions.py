@@ -26,6 +26,7 @@ from src.email_config import email_settings
 from src.monitoring import service as monitoring
 from src.notifications import (
     dispatch,
+    lost_mail,
     outbox_handlers,
     retry,
     service,
@@ -273,10 +274,12 @@ async def test_a_mail_that_used_all_attempts_is_settled_and_not_sent(
     assert left == {one_left.id}
 
 
-async def _notification_mail(db: AsyncSession, **values: Any) -> NotificationDelivery:
+async def _notification_mail(
+    db: AsyncSession, *, event_key: str = "hr.test", **values: Any
+) -> NotificationDelivery:
     user = await make_user(db)
     notice = Notification(
-        recipient_user_id=user.id, event_key="hr.test", title="T", body="B"
+        recipient_user_id=user.id, event_key=event_key, title="T", body="B"
     )
     db.add(notice)
     await db.flush()
@@ -284,6 +287,56 @@ async def _notification_mail(db: AsyncSession, **values: Any) -> NotificationDel
     db.add(delivery)
     await db.commit()
     return delivery
+
+
+@pytest.mark.usefixtures("email_on")
+@pytest.mark.parametrize(
+    ("key", "limit", "recover"),
+    [
+        ("gms.warning_changed", 52, True),
+        ("gms.warning_changed", 52, False),
+        ("hr.test", 11, False),
+    ],
+)
+async def test_notification_outage(
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    key: str,
+    limit: int,
+    recover: bool,
+) -> None:
+    delivery = await _notification_mail(db_async, event_key=key)
+    start = now = delivery.created_at
+    monkeypatch.setattr(dispatch, "utc_now", lambda: now)
+    provider = _Provider()
+    for attempt in range(1, limit + 1):
+        back = recover and now >= start + timedelta(hours=11)
+        await dispatch.process_due_deliveries(
+            session=db_async, sender=provider if back else _down
+        )
+        assert delivery.attempts == attempt
+        if delivery.next_retry_at is None:
+            break
+        assert await lost_mail.count(db_async, since=start) == 0
+        pause = delivery.next_retry_at - now
+        assert timedelta(0) < pause <= timedelta(minutes=15 if limit == 52 else 240)
+        now = delivery.next_retry_at
+
+    assert await dispatch.process_due_deliveries(session=db_async, sender=_down) == 0
+    errors = [r for r in caplog.records if r.levelno >= logging.ERROR]
+    assert (
+        len(errors) == await lost_mail.count(db_async, since=start) == int(not recover)
+    )
+    if recover:
+        assert len(provider.calls) == 1
+        assert transitions.state_of(delivery) is MailState.SENT
+        assert now == start + timedelta(hours=11)
+    else:
+        assert delivery.attempts == limit
+        assert transitions.state_of(delivery) is MailState.GAVE_UP
+        assert errors[0].msg == dispatch.GAVE_UP_MESSAGE
+        assert timedelta(hours=12) <= now - start < timedelta(hours=12, minutes=30)
 
 
 @pytest.mark.usefixtures("email_on")
@@ -966,3 +1019,58 @@ async def test_a_mail_waiting_for_its_planned_try_is_not_overdue(
     assert max(pauses) == timedelta(hours=4)
     await db_async.refresh(row)
     assert transitions.state_of(row) is MailState.GAVE_UP
+
+
+@pytest.mark.usefixtures("email_on")
+async def test_notification_limits_in_one_batch(
+    db_async: AsyncSession, caplog: pytest.LogCaptureFixture
+) -> None:
+    since = utc_now()
+    urgent = "gms.warning_changed"
+    due = {"status": "failed", "next_retry_at": since}
+    ordinary = await _notification_mail(db_async, attempts=11, **due)
+    waiting = await _notification_mail(db_async, event_key=urgent, attempts=11, **due)
+    exhausted = await _notification_mail(db_async, event_key=urgent, attempts=52, **due)
+    # A permanent refusal before the last urgent try is not a lost mail.
+    await _notification_mail(
+        db_async, event_key=urgent, status="failed", attempts=11, last_error="Refused"
+    )
+    provider = _Provider()
+    assert await dispatch.process_due_deliveries(session=db_async, sender=provider) == 1
+    assert provider.calls == [f"notification-delivery/{waiting.id}"]
+    assert transitions.state_of(ordinary) is MailState.GAVE_UP
+    assert transitions.state_of(exhausted) is MailState.GAVE_UP
+    assert await lost_mail.count(db_async, since=since) == 2
+    [settled] = [r for r in caplog.records if r.msg == dispatch.SETTLED_MESSAGE]
+    assert settled.args == (2, dispatch.NOTIFICATION_DELIVERY)
+
+
+@pytest.mark.usefixtures("email_on")
+@pytest.mark.parametrize("key", ["hr.test", "gms.warning_changed"])
+async def test_notification_stops_at_one_day(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, key: str
+) -> None:
+    delivery = await _notification_mail(db_async, event_key=key)
+    end = delivery.created_at + timedelta(days=1)
+    monkeypatch.setattr(dispatch, "utc_now", lambda: end)
+    provider = _Provider()
+    await dispatch.process_due_deliveries(session=db_async, sender=provider)
+    assert not provider.calls
+    assert delivery.last_error == dispatch.TOO_LATE_ERROR
+
+
+@pytest.mark.usefixtures("email_on")
+async def test_explicit_notification_attempt_limit_overrides_both_policies(
+    db_async: AsyncSession,
+) -> None:
+    urgent = await _notification_mail(db_async, event_key="gms.warning_changed")
+    ordinary = await _notification_mail(db_async)
+    assert (
+        await dispatch.process_due_deliveries(
+            session=db_async, sender=_down, max_attempts=1
+        )
+        == 2
+    )
+    for delivery in (urgent, ordinary):
+        assert delivery.attempts == 1
+        assert transitions.state_of(delivery) is MailState.GAVE_UP

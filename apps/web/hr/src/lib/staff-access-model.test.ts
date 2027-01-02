@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseAccessForm } from "@/lib/staff-access-form";
-import { roleTitle, staffAccess } from "@/lib/staff-access-model";
+import { roleTitle, staffAccess, staffGrants } from "@/lib/staff-access-model";
 
 const role = (id: string, name: string) => ({ id, name, description: name });
 const ROLES = [
@@ -108,5 +108,21 @@ describe("parseAccessForm", () => {
         ])
       )
     ).toBeNull();
+  });
+});
+
+describe("staffGrants", () => {
+  it("lets a role that is no longer in the catalogue be ended", () => {
+    const access = staffGrants(
+      [{ role_key: "locked", grantable: false, product: "passes" }] as never,
+      [
+        { id: "g-old", role_key: "retired" },
+        { id: "g-locked", role_key: "locked" },
+      ] as never
+    );
+    expect(access.held.map((item) => [item.assignmentId, item.fixed])).toEqual([
+      ["g-old", null],
+      ["g-locked", "You cannot change this one"],
+    ]);
   });
 });

@@ -11,6 +11,7 @@ import { endGrant, giveGrant } from "@/lib/hr-staff-grants";
 import type { JobRolesState } from "@/lib/job-roles-state";
 import { writeWithCode } from "@/lib/job-roles-write";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
+import { formText } from "@/lib/organisation-action";
 import { requirePageSession } from "@/lib/page-session";
 import type { AccessChanges } from "@/lib/staff-access-form";
 import { MOST_CHANGES, parseAccessForm } from "@/lib/staff-access-form";
@@ -20,8 +21,24 @@ const OWN = "This is your own account. Another administrator must change it.";
 const UNAVAILABLE = "We could not check this just now. Try again.";
 const NOTHING = "Choose at least one role to give or take away.";
 const TOO_MANY = `Change at most ${MOST_CHANGES} roles at a time.`;
+const PENDING =
+  "This person is waiting for approval. Approve their staff access first.";
+const MOVED =
+  "This person's department has changed since the page was opened. Check it and choose again.";
 const CHANGED =
   "This person's roles have changed since the page was opened. Check them and choose again.";
+
+/** Whether a department role is chosen for another department than the one shown. */
+function departmentMoved(
+  { give }: AccessChanges,
+  data: FormData,
+  departmentId: string | null
+): boolean {
+  return (
+    give.some((gift) => gift.scope === "DEPARTMENT") &&
+    (departmentId === null || formText(data, "department") !== departmentId)
+  );
+}
 
 /** Whether every ticked change is still one the page would offer. */
 function stillOffered(
@@ -50,7 +67,12 @@ function stillOffered(
 function writesFor(
   accessToken: string,
   { give, grant, take, ungrant }: AccessChanges,
-  person: { membershipId: string; organisationId: string; userId: string },
+  person: {
+    departmentId: string | null;
+    membershipId: string;
+    organisationId: string;
+    userId: string;
+  },
   ended: (others: number) => void
 ): (() => Promise<JobRolesOutcome<unknown>>)[] {
   const { membershipId, organisationId } = person;
@@ -65,7 +87,15 @@ function writesFor(
     }),
     ...give.map(
       (gift) => () =>
-        giveRole(accessToken, { organisationId, userId: person.userId }, gift)
+        giveRole(
+          accessToken,
+          {
+            departmentId: person.departmentId,
+            organisationId,
+            userId: person.userId,
+          },
+          gift
+        )
     ),
     ...grant.map(
       (gift) => () =>
@@ -83,6 +113,7 @@ async function openPerson(
   | { refusal: string }
   | {
       accessToken: string;
+      departmentId: string | null;
       organisationId: string;
       superuser: boolean;
       userId: string;
@@ -111,8 +142,12 @@ async function openPerson(
   if (record.record.user_id === session.userId) {
     return { refusal: OWN };
   }
+  if (record.record.registration_pending) {
+    return { refusal: PENDING };
+  }
   return {
     accessToken,
+    departmentId: record.record.department_id ?? null,
     organisationId,
     superuser: mine.superuser === true,
     userId: record.record.user_id,
@@ -153,6 +188,11 @@ export async function changeAccessAction(
   if (count > MOST_CHANGES) {
     return answer("error", TOO_MANY);
   }
+  // The form names the department it showed: nothing is written for another one.
+  if (departmentMoved(changes, data, opened.departmentId)) {
+    revalidatePath(`/${orgSlug}/staff`, "layout");
+    return answer("error", MOVED);
+  }
   const load = await loadPersonAccess(accessToken, {
     organisationId,
     superuser,
@@ -174,6 +214,7 @@ export async function changeAccessAction(
       // Only used for a grant, which `stillOffered` allows with a membership alone.
       membershipId: load.membershipId ?? "",
       organisationId,
+      departmentId: opened.departmentId,
       userId: opened.userId,
     },
     (ended) => {

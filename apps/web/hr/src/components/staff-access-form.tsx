@@ -194,12 +194,14 @@ function chosen(form: HTMLFormElement): string[] {
 export function StaffAccessForm({
   access,
   department,
+  departmentId,
   orgSlug,
   userId,
 }: {
   access: StaffAccess;
   /** The person's department, or null. */
   department: string | null;
+  departmentId: string | null;
   orgSlug: string;
   userId: string;
 }) {
@@ -225,6 +227,7 @@ export function StaffAccessForm({
       onReset={() => setChanges([])}
       state={state}
     >
+      <input name="department" type="hidden" value={departmentId ?? ""} />
       <section aria-labelledby={`${id}-has`} className="grid gap-2">
         <h2 className="font-semibold" id={`${id}-has`}>
           Has now

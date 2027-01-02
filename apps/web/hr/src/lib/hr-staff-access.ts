@@ -60,32 +60,49 @@ export function loadRolesOfPerson(
   });
 }
 
+/**
+ * `sendHr`, with three answers told apart: a code is needed; the page is older than
+ * what is stored (404, 409); and the API's own sentence for a 422, such as a last
+ * day it does not take.
+ */
 export async function sendAccess<T>(
   scope: string,
   accessToken: string,
   write: (client: ClientInstance) => Promise<T>
 ): Promise<JobRolesOutcome<T>> {
-  let needsCode = false;
+  let told: JobRolesOutcome<T> | undefined;
   const outcome = await sendHr(scope, accessToken, async (client) => {
     try {
       return await write(client);
     } catch (error) {
-      needsCode =
-        isAuthApiError(error) &&
-        error.status === 403 &&
-        error.code === "step_up_required";
+      if (isAuthApiError(error)) {
+        const { code, detail: message, status } = error;
+        if (status === 403 && code === "step_up_required") {
+          told = { ok: false, reason: "step-up" };
+        } else if (status === 404 || status === 409) {
+          told = { ok: false, reason: "stale", message };
+        } else if (status === 422) {
+          told = { ok: false, reason: "refused", message };
+        }
+      }
       throw error;
     }
   });
-  return needsCode ? { ok: false, reason: "step-up" } : outcome;
+  return told ?? outcome;
 }
 
 export async function giveRole(
   accessToken: string,
-  person: { organisationId: string; userId: string },
+  person: {
+    /** The department the page showed, for a role of one department. */
+    departmentId?: string | null;
+    organisationId: string;
+    userId: string;
+  },
   { roleId, scope, until }: RoleGift
 ): Promise<JobRolesOutcome<unknown>> {
   const body = userRoleAssignmentCreateSchema.safeParse({
+    ...(scope === "DEPARTMENT" && { department_id: person.departmentId }),
     effective_to: until,
     organisation_id: person.organisationId,
     role_id: roleId,

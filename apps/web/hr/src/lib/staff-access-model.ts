@@ -178,7 +178,8 @@ export function staffGrants(
     return {
       assignmentId: grant.id,
       description: bundle?.description ?? "",
-      fixed: bundle?.grantable ? null : "You cannot change this one",
+      // A role no longer in the catalogue can still be ended: the API says by whom.
+      fixed: bundle && !bundle.grantable ? "You cannot change this one" : null,
       kind: "grant" as const,
       reach: "Whole organisation",
       title: bundle?.label ?? grant.role_key,

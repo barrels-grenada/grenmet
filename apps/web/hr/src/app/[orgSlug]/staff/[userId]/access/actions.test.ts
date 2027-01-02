@@ -117,7 +117,7 @@ it("ends roles before it gives them, after checking the code", async () => {
   expect(answer).toMatchObject({ status: "done", message: "Saved 2 changes." });
   expect(giveRole).toHaveBeenCalledWith(
     "tok-1",
-    { organisationId: "org-1", userId: "ada" },
+    { departmentId: null, organisationId: "org-1", userId: "ada" },
     { roleId: "r-new", scope: "SELF", until: null }
   );
   const order = (write: typeof endRole | typeof giveRole) =>
@@ -198,4 +198,32 @@ it.each([
   expect(answer.status).toBe("error");
   expect(giveGrant).not.toHaveBeenCalled();
   expect(endGrant).not.toHaveBeenCalled();
+});
+
+it("changes nothing for a person still waiting for approval", async () => {
+  vi.mocked(loadStaffRecord).mockResolvedValue({
+    ok: true,
+    record: { registration_pending: true, user_id: "ada" } as never,
+  });
+  await refusedWithoutWriting([["give", "r-new"]]);
+});
+
+it("gives a department role in the shown department, and in no other", async () => {
+  vi.mocked(loadStaffRecord).mockResolvedValue({
+    ok: true,
+    record: { department_id: "ops", user_id: "ada" } as never,
+  });
+  const choose = (shown: string): [string, string][] => [
+    ["give", "r-new"],
+    ["scope:r-new", "DEPARTMENT"],
+    ["take", "a-1"],
+    ["department", shown],
+  ];
+  await refusedWithoutWriting(choose("finance"));
+  expect((await save(choose("ops"))).status).toBe("done");
+  expect(giveRole).toHaveBeenCalledWith(
+    "tok-1",
+    { departmentId: "ops", organisationId: "org-1", userId: "ada" },
+    { roleId: "r-new", scope: "DEPARTMENT", until: null }
+  );
 });

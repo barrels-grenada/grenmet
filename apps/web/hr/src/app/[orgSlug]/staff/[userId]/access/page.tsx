@@ -94,6 +94,7 @@ async function RolesOfStaff({
         department={
           person.department_id ? (person.department_name ?? null) : null
         }
+        departmentId={person.department_id ?? null}
         key={person.user_id}
         orgSlug={organisation.slug}
         userId={person.user_id}

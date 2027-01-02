@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { expect, it, vi } from "vitest";
 import { WriterField } from "@/components/writer";
@@ -53,4 +53,16 @@ it("tells the forms of the Now view who opened the page", async () => {
   );
   expect(document.querySelector('[name="writer"]')).toHaveValue("user-a");
   expect(menuFor).toHaveBeenCalledWith("tok", "gaa");
+});
+
+it("heads the page with one level 1 heading", async () => {
+  render(
+    await NowPage({
+      params: Promise.resolve({ org: "gaa" }),
+      searchParams: Promise.resolve({}),
+    })
+  );
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+    "Airport, now"
+  );
 });

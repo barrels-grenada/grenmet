@@ -56,6 +56,8 @@ const REASONS: Record<string, string> = {
   "Only the latest residual assessment can be accepted":
     "The risk was assessed again. Open the issue again and read the new assessment first.",
   "This risk is already accepted": "This risk is already accepted.",
+  "The time it happened cannot be in the future":
+    "The time it happened cannot be in the future. Correct it, or leave it blank.",
   "A risk is accepted by someone other than the person who assessed it":
     "You assessed this risk, so somebody else must accept it.",
   "The owner must be an active member":

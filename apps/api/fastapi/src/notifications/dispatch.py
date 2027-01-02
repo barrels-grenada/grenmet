@@ -479,7 +479,7 @@ async def _deliver(
         return False
     delivery = current
     if deferred and not stopped:
-        # The drain's due cutoff was fixed before this claim.
+        # The same drain will not claim this delivery again.
         delivery.next_retry_at = utc_now()
         return False
 
@@ -540,10 +540,6 @@ async def process_due_deliveries(
     urgent = retry.urgent_delivery().label("urgent")
     due = (
         select(NotificationDelivery, urgent)
-        .where(
-            transitions.due(NotificationDelivery, now=now, max_attempts=attempt_limit),
-            NotificationDelivery.created_at > now - usefulness.DEFAULT,
-        )
         .order_by(urgent.desc(), NotificationDelivery.created_at)
         .limit(1)
         # Claim one row per transaction so a commit never releases rows another
@@ -551,22 +547,29 @@ async def process_due_deliveries(
         .with_for_update(skip_locked=True)
         .execution_options(populate_existing=True)
     )
-    handled = 0
+    handled: set[UUID] = set()
     strikes = {True: 0, False: 0}
-    while handled < limit:
-        row = (await session.execute(due)).first()
+    while len(handled) < limit:
+        # A warning retry can become due while ordinary mail is failing.
+        now = utc_now()
+        claim = due.where(
+            transitions.due(NotificationDelivery, now=now, max_attempts=attempt_limit),
+            NotificationDelivery.created_at > now - usefulness.DEFAULT,
+            NotificationDelivery.id.not_in(handled),
+        )
+        row = (await session.execute(claim)).first()
         if row is None:
             break
         delivery, is_urgent = row
+        handled.add(delivery.id)
         waits = await _deliver(session, delivery, send, max_attempts=max_attempts)
         await session.commit()
-        handled += 1
         strikes[is_urgent] = strikes[is_urgent] + 1 if waits else 0
         if strikes[is_urgent] >= _STRIKES:
             due = due.where(urgent != is_urgent)
     if handled:
-        logger.info("Processed notification emails", extra={"count": handled})
-    return handled
+        logger.info("Processed notification emails", extra={"count": len(handled)})
+    return len(handled)
 
 
 # ── Public-flow outbox (subscriptions, contact messages) ─────────────────────

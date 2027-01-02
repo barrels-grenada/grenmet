@@ -140,6 +140,10 @@ def retrying(table: MailTable) -> sa.ColumnElement[bool]:
     return sa.and_(table.status == _FAILED, table.next_retry_at.is_not(None))
 
 
+def skipped(table: MailTable) -> sa.ColumnElement[bool]:
+    return table.status == _SKIPPED
+
+
 def gave_up(table: MailTable) -> sa.ColumnElement[bool]:
     return sa.and_(table.status == _FAILED, table.next_retry_at.is_(None))
 

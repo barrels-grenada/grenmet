@@ -58,8 +58,8 @@ def register() -> None:
         events.EventDef(
             key=EVENT_KEY,
             label="Aerodrome and wind-shear warnings",
-            description="An aerodrome or wind-shear warning was issued, amended or cancelled.",
-            audience="Your organisation's notification administrators choose which roles receive this.",
+            description="An aerodrome or wind-shear warning was issued, changed, cancelled or ended.",
+            audience="People with the chosen roles get new warnings. Active members who got a warning still hear when it changes or ends, even without the role.",
             title="{{ title }}",
             body="{{ summary }}",
             variables=("title", "summary"),
@@ -76,26 +76,31 @@ async def _recipients(
     organisation_id: str,
     warning_id: str,
     details: WarningDetails,
+    recipient_id: uuid.UUID | None = None,
 ) -> tuple[set[uuid.UUID], dict[uuid.UUID, set[str]]]:
     known: dict[uuid.UUID, set[str]] = defaultdict(set)
     ids = set(details.previous)
     if details.cancelled_at is not None:
         ids.add(warning_id)
     if ids:
-        rows = await session.execute(
-            select(Notification.recipient_user_id, Notification.entity_id).where(
-                Notification.organisation_id == organisation_id,
-                Notification.event_key == EVENT_KEY,
-                Notification.entity_type == _WARNING,
-                Notification.entity_id.in_(ids),
-                Notification.in_bell.is_(True),
-            )
+        history = select(Notification.recipient_user_id, Notification.entity_id).where(
+            Notification.organisation_id == organisation_id,
+            Notification.event_key == EVENT_KEY,
+            Notification.entity_type == _WARNING,
+            Notification.entity_id.in_(ids),
+            Notification.in_bell.is_(True),
         )
-        for user_id, prior_id in rows:
+        if recipient_id is not None:
+            history = history.where(Notification.recipient_user_id == recipient_id)
+        for user_id, prior_id in await session.execute(history):
             if prior_id:
                 known[user_id].add(prior_id)
     holders = await service.effective_recipients(
-        session, event_key=EVENT_KEY, organisation_id=organisation_id, recipients=known
+        session,
+        event_key=EVENT_KEY,
+        organisation_id=organisation_id,
+        recipients=known,
+        among=(recipient_id,) if recipient_id is not None else None,
     )
     if not holders:
         return set(), known
@@ -201,6 +206,10 @@ async def email_still_wanted(session: AsyncSession, notice: Notification) -> boo
     if details is None:
         return False
     recipients, _ = await _recipients(
-        session, notice.organisation_id, notice.entity_id, details
+        session,
+        notice.organisation_id,
+        notice.entity_id,
+        details,
+        notice.recipient_user_id,
     )
     return notice.recipient_user_id in recipients

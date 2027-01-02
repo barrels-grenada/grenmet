@@ -15,10 +15,11 @@ export default async function PublicLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   const viewer = await getViewer();
   const session = await getSession();
-  // The opaque Barrels user ID only (#3999); null when signed out.
   const analytics = {
     privacyHref: "/privacy",
-    userId: session?.userId ?? null,
+    // Events cannot yet tell whether a member is 13 or over, so a signed-in
+    // visit is counted and the account is not identified (ADR-0085).
+    countOnly: session !== null,
     // On until declined outside the EU and UK (ADR-0075 decision 12).
     regionDefault: defaultConsentForCountry(
       (await headers()).get("cf-ipcountry")

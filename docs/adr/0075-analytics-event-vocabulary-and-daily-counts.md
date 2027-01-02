@@ -117,6 +117,10 @@ decision.
 Built 1 January 2027 for the Events and Signal public pages. A visitor who has
 not accepted sends page views only (`$pageview`, `$pageleave`, `page_viewed`),
 with the browser type, host and time zone PostHog needs for its one-day hash.
+A Decline does not lapse (an Accept does, after six months), and the EU list
+includes the territories Cloudflare reports under their own codes (2 January
+2027). A signed-in Events member is only counted, until Events can tell who is
+13 or over (ADR-0085).
 
 PostHog's Web analytics screen counts only its own `$pageview` and
 `$pageleave` events, so the consent provider sends them too (1 January 2027).

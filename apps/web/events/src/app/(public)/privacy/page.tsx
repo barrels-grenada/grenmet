@@ -47,8 +47,10 @@ export default function PrivacyPage() {
           your IP address and browser type, turns them into a code that changes
           every day so that one person is not counted twice in a day, and then
           discards both. With it we keep the section opened, the site version,
-          the time, your time zone and which page views belonged to the same
-          visit. The only thing kept in your browser is your choice.
+          the time you opened and left the page, your time zone and which page
+          views belonged to the same visit. The only things kept in your browser
+          are your own choice, if you make one, and PostHog&rsquo;s note that it
+          must not follow this browser, with the time it was written.
         </p>
         <p className="text-body-base text-muted-foreground">
           Further analytics is yours to accept or decline. Outside the European
@@ -57,11 +59,11 @@ export default function PrivacyPage() {
           the home page and the event and group pages. While it is on, Google
           Analytics and PostHog count which section of the site was opened and
           the version of the site. PostHog also receives a random visit id and
-          tab id, and the time you leave the page. If you are signed in, PostHog
-          counts you under your Barrels account number, an internal number and
-          not your name or email address. Neither service receives your name,
-          your email address or anything you type, and member and organiser
-          pages are left out.
+          tab id, and the time you leave the page. If you are signed in, none of
+          this further analytics runs, whatever you chose: your visit is only
+          counted as described above, and your account is not identified to
+          either service. Neither service receives your name, your email address
+          or anything you type, and member and organiser pages are left out.
         </p>
         <p className="text-body-base text-muted-foreground">
           Both services receive your IP address, because your browser contacts
@@ -70,7 +72,8 @@ export default function PrivacyPage() {
           PostHog stores an identifier there. There is no advertising and no
           recording of your screen. You can change your choice at any time with
           &ldquo;Privacy choices&rdquo; at the bottom of the page; declining
-          removes those cookies and the identifier.
+          removes those cookies and the identifier. A Decline is kept until you
+          change it.
         </p>
         <p className="text-body-base text-muted-foreground">
           Separately, event pages, ticket checkout and order confirmation send

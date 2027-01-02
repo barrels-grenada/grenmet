@@ -31,9 +31,11 @@ export default function PrivacyPage() {
           identifier: PostHog receives your IP address and browser type, turns
           them into a code that changes every day so that one person is not
           counted twice in a day, and then discards both. With it we keep the
-          section opened, the site version, the time, your time zone and which
-          page views belonged to the same visit. The only thing kept in your
-          browser is your choice.
+          section opened, the site version, the time you opened and left the
+          page, your time zone and which page views belonged to the same visit.
+          The only things kept in your browser are your own choice, if you make
+          one, and PostHog&rsquo;s note that it must not follow this browser,
+          with the time it was written.
         </p>
         <p>
           Further analytics is yours to accept or decline. Outside the European
@@ -52,7 +54,8 @@ export default function PrivacyPage() {
           them directly. PostHog&rsquo;s location lookup is switched off. While
           analytics is on, Google Analytics sets cookies in your browser and
           PostHog stores an anonymous identifier there. There is no advertising
-          and no recording of your screen. We ask again after six months.
+          and no recording of your screen. If you accept, we ask again after six
+          months. A Decline is kept until you change it.
         </p>
         <p>
           You can change your choice at any time; declining removes those

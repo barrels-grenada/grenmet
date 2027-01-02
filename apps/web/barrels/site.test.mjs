@@ -2938,8 +2938,9 @@ test("Decline writes the shared cookie with the shared attributes", async () => 
     const maxAge = Number(
       attributes.find((a) => a.startsWith("Max-Age=")).slice(8)
     );
-    const sixMonths = 183 * 24 * 60 * 60;
-    assert.ok(maxAge > sixMonths - 5 && maxAge <= sixMonths, "six months");
+    // A Decline does not lapse, so its cookie asks for a browser's longest.
+    const longest = 400 * 24 * 60 * 60;
+    assert.ok(maxAge > longest - 5 && maxAge <= longest, "400 days");
     for (const attribute of [
       "Path=/",
       "SameSite=Lax",

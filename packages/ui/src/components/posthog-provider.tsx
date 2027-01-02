@@ -13,6 +13,7 @@ import {
   capturePage,
   identifyUser,
   resetIdentity,
+  setCountOnly,
   startAnalytics,
   startCounting,
   stopAnalytics,
@@ -21,6 +22,7 @@ import type { ConsentChoice } from "../lib/consent";
 import { defaultConsentForCountry } from "../lib/consent";
 import {
   analyticsAllowed,
+  browserOptOut,
   onConsentChange,
   readSavedConsent,
 } from "../lib/consent-store";
@@ -80,9 +82,11 @@ async function countryDefault(): Promise<ConsentChoice> {
 function PublicAnalytics({
   app,
   userId,
+  countOnly,
 }: {
   app: PublicApp;
   userId?: string | null;
+  countOnly: boolean;
 }) {
   const pathname = usePathname();
   // Null until the choice is read, so a visit is never counted both ways.
@@ -103,7 +107,8 @@ function PublicAnalytics({
     let active = true;
     const config = configForBrowser(app);
     if (preference !== null && config) {
-      const begin = preference ? startAnalytics : startCounting;
+      setCountOnly(countOnly);
+      const begin = preference && !countOnly ? startAnalytics : startCounting;
       // Neither rejects: provider failures are swallowed.
       void begin(config).then(() => {
         if (!active) return;
@@ -118,7 +123,7 @@ function PublicAnalytics({
     return () => {
       active = false;
     };
-  }, [app, preference, pathname, userId]);
+  }, [app, preference, pathname, userId, countOnly]);
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
       const link =
@@ -133,18 +138,39 @@ function PublicAnalytics({
   return null;
 }
 
+/**
+ * On a route that collects nothing, a Decline still clears what an earlier
+ * page stored. Only an explicit Decline or a browser signal: before the
+ * country is known, "not accepted" says nothing about the person.
+ */
+function ForgetOnDecline() {
+  useEffect(() => {
+    const forget = () => {
+      if (readSavedConsent() === "declined" || browserOptOut()) stopAnalytics();
+    };
+    forget();
+    return onConsentChange(forget);
+  }, []);
+  return null;
+}
+
 /** Collection is limited to an app's public routes; the prompt is not. */
 function AnalyticsForRoute({
   app,
   userId,
+  countOnly,
 }: {
   app: PublicApp;
   userId?: string | null;
+  countOnly: boolean;
 }) {
   const pathname = usePathname();
-  return pathname && analyticsAllowedOnPath(app, pathname) ? (
-    <PublicAnalytics app={app} userId={userId} />
-  ) : null;
+  if (!pathname) return null;
+  return analyticsAllowedOnPath(app, pathname) ? (
+    <PublicAnalytics app={app} countOnly={countOnly} userId={userId} />
+  ) : (
+    <ForgetOnDecline />
+  );
 }
 
 /**
@@ -159,6 +185,7 @@ export function PostHogProvider({
   app,
   privacyHref,
   userId,
+  countOnly = false,
   regionDefault,
   detectRegion = false,
 }: {
@@ -173,6 +200,8 @@ export function PostHogProvider({
   detectRegion?: boolean;
   /** The signed-in person's opaque Barrels user ID, never an email or name. Null or absent when signed out. */
   userId?: string | null;
+  /** Count the visit and nothing more, whatever the choice (a signed-in account of unknown age, ADR-0085). */
+  countOnly?: boolean;
   /** The app's privacy page, linked from the prompt when it has one. */
   privacyHref?: string;
   apiKey?: string;
@@ -205,7 +234,11 @@ export function PostHogProvider({
         <>
           {detected === undefined ? null : (
             <Suspense fallback={null}>
-              <AnalyticsForRoute app={app} userId={userId} />
+              <AnalyticsForRoute
+                app={app}
+                countOnly={countOnly}
+                userId={userId}
+              />
             </Suspense>
           )}
           <ConsentPrompt

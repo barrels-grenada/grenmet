@@ -7,8 +7,8 @@ import { writeBrowserCookie } from "./browser-cookie";
 import type { ConsentChoice, ConsentPurpose, ConsentRecord } from "./consent";
 import {
   CONSENT_LOCAL_KEY,
-  CONSENT_MAX_AGE_MS,
   consentCookie,
+  consentCurrent,
   effectiveConsent,
   purposeAllowed,
   resolveConsent,
@@ -71,11 +71,10 @@ export function readSavedConsent(now = Date.now()): ConsentChoice | null {
     },
     now
   );
-  // A Decline made here stands for its six months unless a later choice was
-  // stored after it.
+  // A Decline made here stands unless a later choice was stored after it.
   if (
     declinedHere &&
-    now < declinedHere.decidedAt + CONSENT_MAX_AGE_MS &&
+    consentCurrent(declinedHere, now) &&
     !(stored && stored.decidedAt > declinedHere.decidedAt)
   )
     return "declined";

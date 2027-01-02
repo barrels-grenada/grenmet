@@ -32,8 +32,23 @@ let countedPage: string | null = null;
 const USER_ID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
+/** True while this visitor may only be counted, whatever they chose. */
+let countOnly = false;
+
+/**
+ * For a signed-in account we cannot show to be 13 or over (ADR-0085): no
+ * identifier, no Google Analytics and no named actions, only the page count.
+ */
+export function setCountOnly(value: boolean): void {
+  countOnly = value;
+}
+
+function allowed() {
+  return !countOnly && analyticsAllowed();
+}
+
 function enabled() {
-  return config !== null && analyticsAllowed();
+  return config !== null && allowed();
 }
 
 /** The provider adds many automatic fields. Rebuild the payload from reviewed fields. */
@@ -225,13 +240,22 @@ export function captureEvent<E extends AnalyticsEvent>(
   event: E,
   properties: EventProperties<E>
 ): void {
+  send(event, properties, true);
+}
+
+/** `toPostHog` is false when PostHog already has this page; Google has not. */
+function send<E extends AnalyticsEvent>(
+  event: E,
+  properties: EventProperties<E>,
+  toPostHog: boolean
+): void {
   const counted = mode === "counting" && event === "page_viewed";
   if (!(config && (counted || enabled()))) return;
   const safe = sanitizeEvent(config.app, event, properties);
   if (!safe) return;
   try {
     if (!counted) captureGoogleEvent(config, event, safe);
-    client?.capture(event, { reviewed: safe });
+    if (toPostHog) client?.capture(event, { reviewed: safe });
   } catch {
     /* Analytics cannot affect navigation or business operations. */
   }
@@ -263,11 +287,15 @@ export function capturePage(pathname: string, section: string) {
     });
   if (config?.app === "elections" && pathname === "/forecast")
     captureEvent("forecast_viewed", {});
-  captureEvent("page_viewed", {
-    section: section as EventProperties<"page_viewed">["section"],
-  });
+  // A changed choice on the same page must not count it a second time.
+  const counted = countedPage === pathname;
+  send(
+    "page_viewed",
+    { section: section as EventProperties<"page_viewed">["section"] },
+    !counted
+  );
   lastSection = section;
-  if (countedPage === pathname) return;
+  if (counted) return;
   try {
     if (client) countedPage = pathname;
     client?.capture("$pageview", { reviewed: { section } });
@@ -276,7 +304,7 @@ export function capturePage(pathname: string, section: string) {
   }
 }
 export async function startAnalytics(next: AnalyticsConfig): Promise<void> {
-  if (!analyticsAllowed()) return;
+  if (!allowed()) return;
   return await start(next, "consented");
 }
 
@@ -286,7 +314,7 @@ export async function startAnalytics(next: AnalyticsConfig): Promise<void> {
  * cookies or an id. Nothing but PostHog runs, and only where an app has a key.
  */
 export async function startCounting(next: AnalyticsConfig): Promise<void> {
-  if (analyticsAllowed()) return;
+  if (allowed()) return;
   // The choice was withdrawn while the page was open: clean up first, once.
   if (mode !== "counting") halt(true);
   if (next.posthog) return await start(next, "counting");
@@ -353,7 +381,7 @@ async function start(
  * their stored id and no other open tab is opted out.
  */
 export function stopAnalytics(): void {
-  halt(!analyticsAllowed());
+  halt(!allowed());
   countedPage = null;
 }
 

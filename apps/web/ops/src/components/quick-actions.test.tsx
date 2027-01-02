@@ -18,6 +18,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const KEPT_NOTICE = /What you filled in was kept/u;
+const NO_REPLY = /no answer came back/u;
 const WHAT_HAPPENED = /What happened/u;
 
 const props = {
@@ -187,31 +189,37 @@ describe("Now drafts", () => {
   const type = (label: string | RegExp, value: string) =>
     fireEvent.input(screen.getByLabelText(label), { target: { value } });
 
-  it("shows the current log before sending the restored entry", async () => {
+  it("keeps the log offered when the entry was written", async () => {
     const desk = { id: "desk", name: "Desk log" };
     const tower = { id: "tower", name: "Tower log" };
-    const apron = { id: "apron", name: "Apron log" };
-    show([desk, tower, apron]);
-    type("Log", "apron");
+    show([desk, tower]);
     type(WHAT_HAPPENED, "Example entry");
     cleanup();
-    show([tower, desk, apron]);
-    expect(screen.getByRole("term")).toHaveTextContent("Log");
-    expect(screen.getByRole("definition")).toHaveTextContent("Tower log");
+    show([tower, desk]);
+    expect(screen.getByLabelText("Log")).toHaveValue("desk");
+    expect(screen.queryByRole("term")).toBeNull();
     const sent = vi.fn().mockResolvedValue(Response.json({}, { status: 201 }));
     vi.stubGlobal("fetch", sent);
-    const save = screen.getByRole("button", { name: "Add entry" });
-    fireEvent.click(save);
-    expect(sent).not.toHaveBeenCalled();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Use the current text" })
-    );
-    fireEvent.click(save);
+    fireEvent.click(screen.getByRole("button", { name: "Add entry" }));
     await screen.findByText("Entry added.");
     expect(JSON.parse(sent.mock.calls[0]?.[1].body)).toMatchObject({
-      logId: "tower",
+      logId: "desk",
       text: "Example entry",
     });
+  });
+
+  it("names a kept log that the page no longer offers", () => {
+    show([{ id: "desk", name: "Desk log" }]);
+    type(WHAT_HAPPENED, "Example entry");
+    cleanup();
+    show([
+      { id: "tower", name: "Tower log" },
+      { id: "apron", name: "Apron log" },
+    ]);
+    expect(screen.getByLabelText("Log")).toHaveValue("tower");
+    expect(screen.getByRole("term")).toHaveTextContent("Log");
+    expect(screen.getByRole("definition")).toHaveTextContent("Desk log");
+    expect(screen.queryByRole("button", { name: "Keep my text" })).toBeNull();
   });
 
   it.each([
@@ -242,6 +250,35 @@ describe("Now drafts", () => {
       cleanup();
       show();
       expect(screen.getByLabelText(field)).toHaveValue("Later words");
+    }
+  );
+
+  it.each([
+    [WHAT_HAPPENED, "Add entry"],
+    ["Title", "Open incident"],
+  ])(
+    "shows the unanswered send for %s until it is saved",
+    async (field, button) => {
+      let resolve!: (response: Response) => void;
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(
+          () =>
+            new Promise<Response>((done) => {
+              resolve = done;
+            })
+        )
+      );
+      show();
+      type(field, "Example text");
+      fireEvent.click(screen.getByRole("button", { name: button }));
+      cleanup();
+      show();
+      expect(screen.getByText(NO_REPLY)).toBeVisible();
+      expect(screen.getByLabelText(field)).toHaveValue("Example text");
+      resolve(Response.json({ kind: "ok" }, { status: 201 }));
+      await waitFor(() => expect(screen.getByLabelText(field)).toHaveValue(""));
+      expect(screen.queryByText(KEPT_NOTICE)).toBeNull();
     }
   );
 

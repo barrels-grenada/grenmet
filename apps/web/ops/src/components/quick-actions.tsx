@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { COMPACT_FIELD } from "@/components/controls";
 import { KeptWordsNotice, useKeptWords } from "@/components/use-kept-words";
 import { WriterField } from "@/components/writer";
+import { readFormAnswer } from "@/lib/kept-words";
 
 interface Choice {
   id: string;
@@ -59,18 +60,17 @@ export function QuickActions({
   function saved(
     form: HTMLFormElement,
     data: FormData,
-    path: string,
-    success: string
+    draft: typeof log,
+    result: NonNullable<Status>
   ) {
-    const draft = path === "log-entry" ? log : incident;
     const same =
       JSON.stringify([...data]) === JSON.stringify([...new FormData(form)]);
     if (same) {
       form.reset();
     } else {
       setStatus({
-        good: true,
-        text: `${success} What you typed afterward is still here.`,
+        ...result,
+        text: `${result.text} What you typed afterward is still here.`,
       });
     }
     draft.savedInPlace(same);
@@ -80,35 +80,42 @@ export function QuickActions({
   async function submit(
     event: FormEvent<HTMLFormElement>,
     path: string,
+    draft: typeof log,
     success: string
   ) {
     event.preventDefault();
-    if (!(path === "log-entry" ? log : incident).allowsSubmit()) return;
+    if (!draft.allowsSubmit()) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     setBusy(true);
     setStatus(null);
+    const settle = draft.begin();
     try {
       const response = await fetch(`${base}/${path}`, {
         body: JSON.stringify(Object.fromEntries(data)),
         headers: { "content-type": "application/json" },
         method: "POST",
       });
+      const result = await readFormAnswer(response, settle);
+      if (!form.isConnected) return;
       if (response.status === 401) {
         // The page's own watch covers it, and what was typed stays.
         if (!checkSignIn()) window.location.assign("/signin");
         setStatus({ good: false, text: "Not saved yet. Send it again." });
         return;
       }
-      const result = (await response.json()) as { message?: string };
       const good = response.status === 201;
-      setStatus({
+      const outcome = {
         good,
         text: good ? success : (result.message ?? "That did not go through."),
-      });
-      if (good) saved(form, data, path, success);
+      };
+      setStatus(outcome);
+      if (good || result.kind === "partial") saved(form, data, draft, outcome);
     } catch {
-      setStatus({ good: false, text: "That did not go through. Try again." });
+      setStatus({
+        good: false,
+        text: "No answer came back. Look for it before sending again.",
+      });
     } finally {
       setBusy(false);
     }
@@ -137,7 +144,7 @@ export function QuickActions({
           method="post"
           noValidate={log.needsChoice}
           onInput={log.keep}
-          onSubmit={(e) => submit(e, "log-entry", "Entry added.")}
+          onSubmit={(e) => submit(e, "log-entry", log, "Entry added.")}
           ref={logForm}
         >
           <WriterField />
@@ -146,7 +153,7 @@ export function QuickActions({
           {logs.length > 1 ? (
             <label className="block text-sm">
               Log
-              <select className={FIELD} name="logId">
+              <select className={FIELD} data-draft-start="" name="logId">
                 {logs.map((l) => (
                   <option key={l.id} value={l.id}>
                     {l.name}
@@ -154,6 +161,15 @@ export function QuickActions({
                 ))}
               </select>
             </label>
+          ) : null}
+          {logs.length === 1 && logs[0] ? (
+            <input
+              aria-label="Log"
+              data-draft-start={logs[0].name}
+              name="logId"
+              type="hidden"
+              value={logs[0].id}
+            />
           ) : null}
           <label className="block text-sm">
             What happened
@@ -181,7 +197,7 @@ export function QuickActions({
           method="post"
           noValidate={incident.needsChoice}
           onInput={incident.keep}
-          onSubmit={(e) => submit(e, "incident", "Incident opened.")}
+          onSubmit={(e) => submit(e, "incident", incident, "Incident opened.")}
           ref={incidentForm}
         >
           <WriterField />

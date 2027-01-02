@@ -2,16 +2,25 @@
 type Values = string[];
 interface Change {
   before: Values;
+  label: string;
+  start?: boolean;
+  text: string;
   value: Values;
 }
 interface Words {
   fields: [string, Change][];
   privacy?: boolean;
   request: string | null;
+  sending?: symbol;
   versions: string;
 }
 
 const words = new Map<string, Words>();
+const listeners = new Map<
+  string,
+  (clear: boolean, saved: Set<string>) => void
+>();
+
 let owner: string | undefined;
 
 export function keepFor(writer: string) {
@@ -23,6 +32,9 @@ export const dropAllWords = () => words.clear();
 
 type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 const CHOICE = 'input[type="checkbox"], input[type="radio"]';
+const START = "[data-draft-start]";
+const startsHere = (fields: Field[]) =>
+  fields.some((field) => field.matches(START));
 const EXCLUDED =
   '[data-no-draft], :disabled, input:is([type="hidden"], [type="file"], [type="password"], [type="submit"], [type="reset"], [type="button"], [type="image"])';
 
@@ -33,7 +45,10 @@ function fieldsOf(form: HTMLFormElement) {
         field instanceof HTMLSelectElement ||
         field instanceof HTMLTextAreaElement) &&
       Boolean(field.name) &&
-      !field.matches(EXCLUDED)
+      (!field.matches(EXCLUDED) ||
+        field.matches(
+          'input[type="hidden"][data-draft-start]:not([data-no-draft]):enabled'
+        ))
   );
 }
 
@@ -65,6 +80,8 @@ function snapshot(groups: Map<string, Field[]>) {
 }
 
 const equal = (a: Values, b: Values) => JSON.stringify(a) === JSON.stringify(b);
+const edited = ({ before, start, value }: Change) =>
+  !(start && equal(before, value));
 
 function fillField(field: Field, value: Values) {
   if (field instanceof HTMLSelectElement) {
@@ -79,6 +96,9 @@ function fillField(field: Field, value: Values) {
 }
 
 function canFill(field: Field, value: Values) {
+  if (field instanceof HTMLInputElement && field.type === "hidden") {
+    return equal(fieldValues(field), value);
+  }
   if (!(field instanceof HTMLSelectElement)) return true;
   const available = [...field.options].filter(
     (option) => !option.matches(":disabled")
@@ -104,7 +124,7 @@ function versionsOf(form: HTMLFormElement) {
 }
 
 const PAGE_STATE =
-  /^(?:writer|request|version|revision|round|seen(?:_key)?|was_.*|shown(?:\..*)?|state_key|latest|replaces|items|conditions_version|list_version|page)$/u;
+  /^(?:writer|request|version|revision|round|seen(?:_key)?|was_.*|shown(?:\..*)?|state_key|latest|replaces|items|conditions_version|list_version|opened_at|page)$/u;
 
 function formKey(form: HTMLFormElement) {
   const identity = [...form.elements].flatMap((field) => {
@@ -114,14 +134,14 @@ function formKey(form: HTMLFormElement) {
       return [];
     const { name, type, value } = field;
     return name &&
-      !field.hasAttribute("data-no-draft") &&
+      !field.matches("[data-no-draft], [data-draft-start]") &&
       (type === "submit" || (type === "hidden" && !PAGE_STATE.test(name)))
       ? [[name, value]]
       : [];
   });
   return JSON.stringify([
     window.location.pathname,
-    form.getAttribute("action"),
+    form.getAttribute("action")?.split("?", 1)[0],
     form.dataset.draftKey,
     identity.sort(),
   ]);
@@ -157,7 +177,7 @@ function currentText(field: Field) {
   if (field.matches(CHOICE)) {
     return fieldValues(field).map(() => fieldLabel(field));
   }
-  return [field.value || "empty"];
+  return [field.dataset.draftStart || field.value || "empty"];
 }
 
 function currentField(fields: Field[]) {
@@ -179,16 +199,26 @@ function restoreFields(
 ) {
   const restored = new Map<string, Values>();
   const conflicts = new Map<string, ReturnType<typeof currentField>>();
-  for (const [name, { before, value }] of edits) {
+  const unavailable = new Map<string, Change>();
+  for (const [name, change] of edits) {
+    const { before, start, value } = change;
     const fields = groups.get(name);
     const shown = baseline.get(name);
-    if (!(fields && shown && fields.every((field) => canFill(field, value))))
+    const hasChoices = fields?.every((field) => field.matches(CHOICE));
+    if (
+      !(fields && shown && fields.every((field) => canFill(field, value))) ||
+      (hasChoices &&
+        !value.every((item) => fields.some((field) => field.value === item)))
+    ) {
+      unavailable.set(name, change);
       continue;
+    }
     restored.set(name, before);
-    if (!equal(shown, before)) conflicts.set(name, currentField(fields));
+    if (!(start || equal(shown, before)))
+      conflicts.set(name, currentField(fields));
     for (const field of fields) fillField(field, value);
   }
-  return { conflicts, restored };
+  return { conflicts, restored, unavailable };
 }
 
 /** Capture what this render showed, then overlay only the person's edits. */
@@ -212,7 +242,7 @@ export function openWords(form: HTMLFormElement, writer: string) {
     );
   const kept = words.get(key);
   const canRestore = kept && (kept.privacy === undefined || canKeepPrivacy());
-  const { conflicts, restored } = restoreFields(
+  const { conflicts, restored, unavailable } = restoreFields(
     canRestore ? kept.fields : [],
     groups,
     baseline
@@ -220,16 +250,23 @@ export function openWords(form: HTMLFormElement, writer: string) {
   if (canRestore && privacy && kept.privacy !== undefined) {
     privacy.checked = kept.privacy;
   }
-  let firstVersions = restored.size
+  const hasWords = restored.size > 0 || unavailable.size > 0;
+  let firstVersions = hasWords
     ? (kept?.versions ?? pageVersions)
     : pageVersions;
-  const returned = restored.size
+  const returned = hasWords
     ? {
         conflicts: [...conflicts].map(([name, current]) => ({
           name,
           ...current,
         })),
         recordChanged: firstVersions !== pageVersions,
+        unanswered: Boolean(kept?.sending),
+        unavailable: [...unavailable].map(([name, { label, text }]) => ({
+          name,
+          label,
+          text,
+        })),
       }
     : undefined;
   if (kept && !returned) words.delete(key);
@@ -239,6 +276,7 @@ export function openWords(form: HTMLFormElement, writer: string) {
     words.delete(key);
     restored.clear();
     conflicts.clear();
+    unavailable.clear();
     firstVersions = versionsOf(form);
   }
 
@@ -248,15 +286,21 @@ export function openWords(form: HTMLFormElement, writer: string) {
       drop();
       return;
     }
-    const fields: Words["fields"] = [];
+    const fields = new Map(unavailable);
     for (const [name, group] of groupFields(form)) {
       const before = restored.get(name) ?? baseline.get(name);
       const value = group.flatMap(fieldValues);
-      if (before && (conflicts.has(name) || !equal(value, before))) {
-        fields.push([name, { before, value }]);
+      const start = startsHere(group);
+      if (!before) continue;
+      if (
+        conflicts.has(name) ||
+        !equal(value, before) ||
+        (start && !fields.has(name))
+      ) {
+        fields.set(name, { before, start, value, ...currentField(group) });
       }
     }
-    if (fields.length === 0) {
+    if (![...fields.values()].some(edited)) {
       drop();
       return;
     }
@@ -264,14 +308,63 @@ export function openWords(form: HTMLFormElement, writer: string) {
       'input[type="hidden"][name="request"]'
     );
     words.set(key, {
-      fields,
+      fields: [...fields],
       privacy: privacy?.checked,
       request: nextRequest ?? request?.value ?? null,
+      sending: words.get(key)?.sending,
       versions: firstVersions,
     });
   }
 
   return {
+    begin() {
+      keep();
+      const sent = words.get(key);
+      if (!sent || owner !== writer) return;
+      const sending = Symbol("form send");
+      sent.sending = sending;
+      return (saved: boolean) => {
+        const current = words.get(key);
+        if (owner !== writer || current?.sending !== sending) return;
+        current.sending = undefined;
+        if (form.isConnected) return;
+        const sentFields = new Map(sent.fields);
+        const savedFields = new Set<string>();
+        if (saved) {
+          current.fields = current.fields.filter(([name, { value }]) => {
+            const sentValue = sentFields.get(name)?.value;
+            if (!(sentValue && equal(sentValue, value))) return true;
+            savedFields.add(name);
+            return false;
+          });
+        }
+        const clear =
+          saved && !current.fields.some(([, change]) => edited(change));
+        if (clear) words.delete(key);
+        listeners.get(key)?.(clear, savedFields);
+      };
+    },
+    listen(settled: (clear: boolean, saved: Set<string>) => void) {
+      const active = (clear: boolean, saved: Set<string>) => {
+        for (const name of clear ? groups.keys() : saved) {
+          restored.delete(name);
+          conflicts.delete(name);
+          unavailable.delete(name);
+          for (const field of groups.get(name) ?? []) {
+            fillField(field, baseline.get(name) ?? []);
+          }
+        }
+        if (clear) {
+          if (privacy) privacy.checked = privacy.defaultChecked;
+          drop();
+        }
+        settled(clear, saved);
+      };
+      listeners.set(key, active);
+      return () => {
+        if (listeners.get(key) === active) listeners.delete(key);
+      };
+    },
     returned,
     request: returned ? kept?.request : null,
     get needsChoice() {
@@ -281,12 +374,17 @@ export function openWords(form: HTMLFormElement, writer: string) {
       if (owner !== writer) return;
       if (useCurrent) {
         for (const name of conflicts.keys()) {
-          const value = baseline.get(name);
-          if (!value) continue;
+          const value = baseline.get(name) ?? [];
           for (const field of groups.get(name) ?? []) fillField(field, value);
         }
       }
-      drop();
+      for (const [name, fields] of groups) {
+        if (!startsHere(fields)) {
+          restored.delete(name);
+        }
+      }
+      conflicts.clear();
+      firstVersions = versionsOf(form);
       keep();
     },
     drop,
@@ -297,4 +395,24 @@ export function openWords(form: HTMLFormElement, writer: string) {
     },
     keep,
   };
+}
+
+/** A readable answer settles what the draft says about its send. */
+export async function readFormAnswer<
+  Answer extends { kind?: string; message?: string },
+>(response: Response, settle: (saved: boolean) => void): Promise<Answer> {
+  const { status } = response;
+  const answer = (status === 401 ? {} : await response.json()) as Answer;
+  const kind = answer?.kind;
+  if (kind === "unsure") return answer;
+  if (
+    !answer ||
+    typeof answer !== "object" ||
+    Array.isArray(answer) ||
+    !(kind || answer.message || [201, 401, 403, 413].includes(status))
+  ) {
+    throw new Error("No form answer");
+  }
+  settle(status === 201 || kind === "ok" || kind === "partial");
+  return answer;
 }

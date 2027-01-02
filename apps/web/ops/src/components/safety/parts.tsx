@@ -150,6 +150,7 @@ export function DateField({
 }
 
 export function SelectField({
+  draftStart,
   id,
   label,
   name,
@@ -157,6 +158,7 @@ export function SelectField({
   required,
   value,
 }: {
+  draftStart?: boolean;
   id: string;
   label: string;
   name: string;
@@ -171,6 +173,7 @@ export function SelectField({
       </label>
       <NativeSelect
         className="w-full **:data-[slot=native-select]:h-11 sm:min-w-44"
+        data-draft-start={draftStart ? "" : undefined}
         defaultValue={value ?? ""}
         id={id}
         name={name}

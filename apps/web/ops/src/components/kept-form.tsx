@@ -6,7 +6,7 @@ import { KeptWordsNotice, useKeptWords } from "@/components/use-kept-words";
 import { holdUnsaved, useUnsavedText } from "@/components/use-unsent-photo";
 import { WriterField } from "@/components/writer";
 import type { Again } from "@/lib/actions";
-import { dropAllWords } from "@/lib/kept-words";
+import { dropAllWords, readFormAnswer } from "@/lib/kept-words";
 import { goTo, leaveFor, nextPage, readAgain } from "@/lib/next-page";
 import { SEND_AGAIN } from "@/lib/once";
 import { underWay, unsaved, unsentPhotos } from "@/lib/unsaved";
@@ -18,6 +18,7 @@ export const KeptFormBusy = createContext(false);
 
 interface Said {
   good?: boolean;
+  keepField?: boolean;
   /** What helps now: this page in a new tab, or read again in this one. */
   next?: "look" | "reload";
   text: string;
@@ -92,12 +93,13 @@ async function ask(
   action: string,
   data: FormData,
   bounded: boolean,
-  last: boolean
+  last: boolean,
+  settle: (saved: boolean) => void
 ) {
   underWay.set(form, last);
   try {
     const response = await post(action, data, bounded);
-    const answer = (await response.json().catch(() => null)) as Answer | null;
+    const answer = await readFormAnswer<Answer>(response, settle);
     return { answer, status: response.status };
   } finally {
     underWay.delete(form);
@@ -126,7 +128,8 @@ function refused(status: number, answer: Answer | null): Said {
     return { text: "Your session ended. Copy your text, then sign in again." };
   }
   const text = answer?.message ?? "That did not go through. Try again.";
-  if (answer?.kind === "partial") return { next: "reload", text };
+  if (answer?.kind === "partial")
+    return { keepField: true, next: "reload", text };
   return LOOK_FIRST.has(answer?.kind) ? { next: "look", text } : { text };
 }
 
@@ -234,10 +237,19 @@ export function KeptForm({
   const own = useRef<HTMLFormElement>(null);
   const words = useRef<HTMLParagraphElement>(null);
   const [request, setRequest] = useState(once);
-  const draft = useKeptWords(own, action, comesBack, (form, id) => {
-    if (id) setRequest(id);
-    holdUnsaved(form);
-  });
+  const draft = useKeptWords(
+    own,
+    action,
+    comesBack,
+    (form, id) => {
+      if (id) setRequest(id);
+      holdUnsaved(form);
+    },
+    (form) => {
+      unsaved.delete(form);
+      setRequest(once);
+    }
+  );
 
   useEffect(() => {
     const form = own.current;
@@ -343,7 +355,7 @@ export function KeptForm({
       } else {
         used.current = true;
         sent.current = comesBack;
-        setSaid(TYPED_SINCE);
+        setSaid({ ...TYPED_SINCE, keepField: data.get("intent") === "save" });
       }
       return false;
     }
@@ -383,19 +395,21 @@ export function KeptForm({
     const data = new FormData(form, submitter);
     const before = typed();
     stay?.prepare(data);
+    const settle = draft.begin();
     try {
       const { answer, status } = await ask(
         form,
         action,
         data,
         stay !== undefined,
-        last
+        last,
+        settle
       );
+      if (!form.isConnected) return;
       const same = typed() === before;
-      if (answer?.kind === "ok" || answer?.kind === "partial") {
+      if (answer.kind === "ok" || answer.kind === "partial")
         keepAfterSave(form, answer, same);
-      }
-      if (form.isConnected && finish(form, data, answer, status, same)) return;
+      if (finish(form, data, answer, status, same)) return;
     } catch {
       setSaid(once ? { text: SEND_AGAIN } : NO_ANSWER);
     }
@@ -462,7 +476,7 @@ export function KeptForm({
           <Way
             next={said.next}
             onReload={() => {
-              if (keep && own.current && !used.current)
+              if (keep && own.current && (!used.current || said.keepField))
                 holdField(own.current, action, keep);
             }}
           />

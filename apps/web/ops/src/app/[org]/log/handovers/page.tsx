@@ -108,6 +108,7 @@ function HandoverForm({
           Shift started
           <input
             className={FIELD}
+            data-draft-start=""
             defaultValue={draft?.fields.from ?? toLocalInput(start)}
             name="from"
             required
@@ -118,6 +119,7 @@ function HandoverForm({
           Shift ended
           <input
             className={FIELD}
+            data-draft-start=""
             defaultValue={draft?.fields.to ?? toLocalInput(now, true)}
             name="to"
             required

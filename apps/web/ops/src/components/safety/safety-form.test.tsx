@@ -1,9 +1,16 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { SafetyForm, SafetySubmit } from "@/components/safety/safety-form";
 import { WriterProvider } from "@/components/writer";
 import { dropAllWords } from "@/lib/kept-words";
 
+const NO_REPLY = /no answer came back/u;
 const KEPT_NOTICE = /What you filled in was kept/u;
 const SAVED_NOTICE = /Saved\. Another form/u;
 
@@ -110,4 +117,29 @@ it("asks which safety note to send and uses the current seen value", async () =>
     note: "My safety note",
     seen: "page-two",
   });
+});
+
+it("shows a send awaiting an answer and clears the text when it is saved", async () => {
+  let resolve!: (response: Response) => void;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      () =>
+        new Promise<Response>((done) => {
+          resolve = done;
+        })
+    )
+  );
+  open("first");
+  type("First note", "An observation");
+  fireEvent.click(screen.getByRole("button", { name: "Save first" }));
+  cleanup();
+  open("second");
+  expect(screen.getByText(NO_REPLY)).toBeVisible();
+  expect(screen.getByLabelText("First note")).toHaveValue("An observation");
+  resolve(Response.json({ to: "/example" }, { status: 201 }));
+  await waitFor(() =>
+    expect(screen.getByLabelText("First note")).toHaveValue("")
+  );
+  expect(screen.queryByText(KEPT_NOTICE)).toBeNull();
 });

@@ -3050,5 +3050,33 @@
   "o": "1.6",
   "b": 0,
   "c": "Barrels original"
+ },
+ {
+  "id": "BAR-219",
+  "q": "A shop's sheet lists every sale with its parish and amount. Which tool totals the sales for each parish without a separate formula for each one?",
+  "a": "Pivot table",
+  "w": [
+   "Filter",
+   "Sort",
+   "Mail merge"
+  ],
+  "y": "A pivot table groups the rows by a field and summarises each group.",
+  "o": "5.7",
+  "b": 0,
+  "c": "Barrels original"
+ },
+ {
+  "id": "BAR-220",
+  "q": "A pivot table of a student list has Form in the rows, Gender in the columns and a count of students in the values. What does it show?",
+  "a": "The number of students of each gender in each form",
+  "w": [
+   "The average mark of the students in each form",
+   "The name of every student, sorted by gender",
+   "The total of all the marks for each gender"
+  ],
+  "y": "Rows and columns choose the groups, and values chooses what is worked out. Using two fields makes a two-dimensional pivot table.",
+  "o": "5.7",
+  "b": 0,
+  "c": "Barrels original"
  }
 ]

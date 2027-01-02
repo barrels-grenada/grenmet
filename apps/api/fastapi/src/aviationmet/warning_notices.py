@@ -21,8 +21,14 @@ async def _warning_details(
         AviationWarning.status
         == (WarningStatus.CANCELLED.value if cancelled else WarningStatus.ISSUED.value),
     )
-    if not cancelled:
-        query = query.where(AviationWarning.valid_to > utc_now())
+    now = utc_now()
+    if cancelled:
+        query = query.where(
+            AviationWarning.cancelled_at
+            > now - aviationmet_handlers.CANCELLATION_USEFUL_FOR
+        )
+    else:
+        query = query.where(AviationWarning.valid_to > now)
     warning = await session.scalar(query)
     if warning is None:
         return None
@@ -50,6 +56,11 @@ async def _warning_details(
     return aviationmet_handlers.WarningDetails(
         reference=_reference(warning),
         conditions=f"{description} {conditions}",
+        aerodrome=warning.aerodrome,
+        kind=warning.kind,
+        valid_from=warning.valid_from,
+        valid_to=warning.valid_to,
+        cancelled_at=warning.cancelled_at,
         replaces=_reference(prior) if prior is not None else None,
         link_path=WARNING_PATH,
     )

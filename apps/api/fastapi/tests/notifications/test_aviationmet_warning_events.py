@@ -3,13 +3,14 @@ from unittest.mock import Mock
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src import integration_events, outbox
+from src import integration_events, outbox, recipients
 from src.auth.models import Role, RoleAssignmentScope, User
 from src.aviationmet import warning_notices
 from src.aviationmet.models import AviationWarning
+from src.db_io import assert_no_open_transaction
 from src.email_config import email_settings
 from src.notifications import dispatch
 from src.notifications import service as notification_service
@@ -21,7 +22,7 @@ from src.notifications.models import (
     NotificationPreference,
     NotificationSnooze,
 )
-from src.organisations.models import MembershipRole
+from src.organisations.models import Membership, MembershipRole, MembershipStatus
 from src.staff.models import Organisation
 from src.utils.datetime import utc_now
 from tests.aviationmet.test_amend import _amend, _check_and_issue, _issued
@@ -72,16 +73,28 @@ async def chosen(
     async_client: httpx.AsyncClient,
     world: World,
     role: Role,
-    superuser_token_headers_async: dict[str, str],
+    db_async: AsyncSession,
 ) -> None:
+    manager, _ = await make_role_with_permission(
+        db_async, "notifications.manage", role_name="notification-manager"
+    )
+    await _assign(db_async, world.owner, manager, world.org_id)
     response = await async_client.put(
         f"{BASE}/settings/{EVENT}",
         params={"organisation_id": world.org_id},
-        headers=superuser_token_headers_async,
+        headers=world.h(world.owner),
         json={"enabled": True, "email_enabled": True, "recipient_roles": [role.name]},
     )
     assert response.status_code == 200, response.text
     assert response.json()["recipient_roles"] == [role.name]
+    read_back = await async_client.get(
+        f"{BASE}/settings",
+        params={"organisation_id": world.org_id},
+        headers=world.h(world.owner),
+    )
+    assert read_back.status_code == 200, read_back.text
+    (event,) = [row for row in read_back.json()["events"] if row["event_key"] == EVENT]
+    assert event["recipient_roles"] == [role.name]
 
 
 @pytest.fixture
@@ -150,9 +163,9 @@ async def test_chosen_roles_are_told_when_a_warning_is_issued(
     for moment in (warning.valid_from, warning.valid_to):
         assert f"{moment:%d %b %Y %H:%M} UTC" in notice.body
         local = moment - timedelta(hours=4)
-        assert f"{local:%d %b %H:%M} Grenada" in notice.body
+        assert f"{local:%d %b %Y %H:%M} Grenada" in notice.body
     assert notice.link_path == "/wxproducts/warnings"
-    sender = Mock()
+    sender = Mock(side_effect=lambda **_: assert_no_open_transaction(db_async))
     assert await dispatch.process_due_deliveries(session=db_async, sender=sender) == 1
     sender.assert_called_once()
     assert sender.call_args.kwargs["email_to"] == world.plain.email
@@ -181,7 +194,8 @@ async def test_nobody_is_told_until_roles_are_chosen(
         setting["audience"]
         == "Your organisation's notification administrators choose which roles receive this."
     )
-    assert setting["snoozable"] is False
+    assert setting["label"] == "Aerodrome and wind-shear warnings"
+    assert setting["snoozable"] is setting["email_mutable"] is False
     await _issued(async_client, world)
     assert await outbox.drain(db_async, only_topics=TOPICS) == 1
     assert await _notices(db_async) == await _emails(db_async) == []
@@ -206,7 +220,10 @@ async def test_the_warning_reaches_the_bell_and_cannot_be_snoozed(
     db_async.add_all(
         [
             NotificationPreference(
-                user_id=world.plain.id, event_key=EVENT, bell_enabled=False
+                user_id=world.plain.id,
+                event_key=EVENT,
+                bell_enabled=False,
+                email_enabled=False,
             ),
             NotificationSnooze(
                 organisation_id=world.org_id, event_key=EVENT, until=until
@@ -218,6 +235,7 @@ async def test_the_warning_reaches_the_bell_and_cannot_be_snoozed(
     assert await outbox.drain(db_async, only_topics=TOPICS) == 1
     (notice,) = await _notices(db_async)
     assert notice.in_bell
+    assert len(await _emails(db_async)) == 1
 
 
 @pytest.mark.usefixtures("chosen")
@@ -288,7 +306,17 @@ async def test_a_cancellation_names_the_warning_that_ended(
     (notice,) = await _notices(db_async)
     assert notice.entity_id == warning_id
     assert notice.title.startswith("Cancelled: TGPY Aerodrome warning No. 1")
+    warning = await db_async.get(AviationWarning, warning_id)
+    assert warning is not None
+    assert warning.cancelled_at is not None
+    cancelled = warning.cancelled_at
+    local = cancelled - timedelta(hours=4)
+    assert notice.body.startswith(
+        f"This warning was cancelled at {cancelled:%d %b %Y %H:%M} UTC "
+        f"({local:%d %b %Y %H:%M} Grenada)."
+    )
     assert "Original validity" in notice.body
+    assert "Observed" not in notice.body
     assert "all clear" not in f"{notice.title} {notice.body}".lower()
     assert len(await _emails(db_async)) == 1
 
@@ -321,6 +349,30 @@ async def test_a_queued_issue_email_is_skipped_after_cancellation(
     sender.assert_not_called()
     (delivery,) = await _emails(db_async)
     assert delivery.status == DeliveryStatus.SKIPPED.value
+
+
+@pytest.mark.usefixtures("chosen", "mail_enabled")
+async def test_removing_membership_stops_a_queued_warning_email(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    world: World,
+) -> None:
+    await _issued(async_client, world)
+    assert await outbox.drain(db_async, only_topics=TOPICS) == 1
+    await db_async.execute(
+        update(Membership)
+        .where(
+            Membership.organisation_id == world.org_id,
+            Membership.user_id == world.plain.id,
+        )
+        .values(status=MembershipStatus.REMOVED.value)
+    )
+    await db_async.commit()
+    sender = Mock()
+    assert await dispatch.process_due_deliveries(session=db_async, sender=sender) == 1
+    sender.assert_not_called()
+    (delivery,) = await _emails(db_async)
+    assert delivery.status == DeliveryStatus.SKIPPED
 
 
 @pytest.mark.usefixtures("chosen")
@@ -377,3 +429,55 @@ async def test_notification_failure_leaves_the_warning_issued(
         await outbox.drain(db_async, only_topics=TOPICS, now=row.next_attempt_at) == 1
     )
     assert len(await _notices(db_async)) == len(await _emails(db_async)) == 1
+
+
+@pytest.mark.usefixtures("chosen", "mail_enabled")
+@pytest.mark.parametrize("listed", [False, True])
+async def test_staging_warning_email_uses_the_test_address_list(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    world: World,
+    monkeypatch: pytest.MonkeyPatch,
+    listed: bool,
+) -> None:
+    monkeypatch.setattr(recipients.settings, "ENVIRONMENT", "staging")
+    monkeypatch.setattr(
+        email_settings,
+        "NON_PRODUCTION_RECIPIENTS",
+        world.plain.email if listed else world.plain.email.split("@")[1],
+    )
+    await _issued(async_client, world)
+    assert await outbox.drain(db_async, only_topics=TOPICS) == 1
+    assert len(await _notices(db_async)) == 1
+    sender = Mock()
+    assert await dispatch.process_due_deliveries(
+        session=db_async, sender=sender
+    ) == int(listed)
+    assert sender.call_count == int(listed)
+    (delivery,) = await _emails(db_async)
+    assert delivery.status == (
+        DeliveryStatus.SENT if listed else DeliveryStatus.SKIPPED
+    )
+    assert delivery.last_error == (None if listed else recipients.HELD)
+
+
+@pytest.mark.usefixtures("chosen", "mail_enabled")
+async def test_warning_email_retry_reuses_provider_key(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    world: World,
+) -> None:
+    await _issued(async_client, world)
+    assert await outbox.drain(db_async, only_topics=TOPICS) == 1
+    sender = Mock(side_effect=TimeoutError("private provider response"))
+    assert await dispatch.process_due_deliveries(session=db_async, sender=sender) == 1
+    (delivery,) = await _emails(db_async)
+    assert delivery.last_error == "Delivery failed: TimeoutError"
+    assert delivery.next_retry_at is not None
+    delivery.next_retry_at = utc_now()
+    await db_async.commit()
+    sender.side_effect = lambda **_: assert_no_open_transaction(db_async)
+    assert await dispatch.process_due_deliveries(session=db_async, sender=sender) == 1
+    assert sender.call_count == 2
+    assert sender.call_args_list[0].kwargs == sender.call_args_list[1].kwargs
+    assert delivery.status == DeliveryStatus.SENT

@@ -1,7 +1,7 @@
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,6 +14,7 @@ from . import events, service
 from .models import Notification
 
 EVENT_KEY = "aviationmet.warning_changed"
+CANCELLATION_USEFUL_FOR = timedelta(days=1)
 _WARNING = "aviation_warning"
 _CANCELLATION = "aviation_warning_cancellation"
 _KINDS = {"aerodrome": "Aerodrome warning", "wind_shear": "Wind-shear warning"}
@@ -24,6 +25,11 @@ _PREFIXES = {"issued": "", "amended": "Amended: ", "cancelled": "Cancelled: "}
 class WarningDetails:
     reference: str
     conditions: str
+    aerodrome: str
+    kind: str
+    valid_from: datetime
+    valid_to: datetime
+    cancelled_at: datetime | None
     replaces: str | None
     link_path: str
 
@@ -43,14 +49,16 @@ def register() -> None:
     events.register(
         events.EventDef(
             key=EVENT_KEY,
-            label="Aviation warning changed",
+            label="Aerodrome and wind-shear warnings",
             description="An aerodrome or wind-shear warning was issued, amended or cancelled.",
             audience="Your organisation's notification administrators choose which roles receive this.",
-            title="{{ heading }}",
+            title="{{ title }}",
             body="{{ summary }}",
-            variables=("heading", "summary"),
+            variables=("title", "summary"),
             receivers=events.ORGANISATION_MEMBERS,
             urgent=True,
+            email_mutable=False,
+            fixed_text=True,
         )
     )
 
@@ -77,16 +85,15 @@ def _time(moment: datetime) -> str:
         moment = moment.replace(tzinfo=UTC)
     utc = moment.astimezone(UTC)
     local = moment.astimezone(GRENADA)
-    return f"{utc:%d %b %Y %H:%M} UTC ({local:%d %b %H:%M} Grenada)"
+    return f"{utc:%d %b %Y %H:%M} UTC ({local:%d %b %Y %H:%M} Grenada)"
 
 
 async def on_warning(session: AsyncSession, event: IntegrationEvent) -> None:
-    data = event.data.model_dump()
     organisation_id = event.organisation_id
     if not organisation_id or _source is None:
         return
     step = event.name.rsplit("_", 1)[-1]
-    warning_id = data["warning_id"]
+    warning_id = event.data.model_dump()["warning_id"]
     cancelled = step == "cancelled"
     details = await _source(session, organisation_id, warning_id, cancelled)
     if details is None:
@@ -94,10 +101,15 @@ async def on_warning(session: AsyncSession, event: IntegrationEvent) -> None:
     recipients = await _recipients(session, organisation_id)
     if not recipients:
         return
-    label = f"{data['aerodrome']} {_KINDS[data['kind']]} {details.reference}"
-    validity = f"{_time(data['valid_from'])} to {_time(data['valid_to'])}"
-    window = "Original validity" if cancelled else "Valid"
-    summary = f"{details.conditions}. {window} {validity}."
+    label = f"{details.aerodrome} {_KINDS[details.kind]} {details.reference}"
+    validity = f"{_time(details.valid_from)} to {_time(details.valid_to)}"
+    if details.cancelled_at is not None:
+        summary = (
+            f"This warning was cancelled at {_time(details.cancelled_at)}. "
+            f"Original validity {validity}."
+        )
+    else:
+        summary = f"{details.conditions}. Valid {validity}."
     if step == "amended" and details.replaces:
         summary = f"Replaces warning {details.replaces}. {summary}"
     await service.notify(
@@ -106,7 +118,7 @@ async def on_warning(session: AsyncSession, event: IntegrationEvent) -> None:
         organisation_id=organisation_id,
         recipients=recipients,
         recipients_only=True,
-        context={"heading": f"{_PREFIXES[step]}{label}", "summary": summary},
+        context={"title": f"{_PREFIXES[step]}{label}", "summary": summary},
         link_path=details.link_path,
         entity_type=_CANCELLATION if cancelled else _WARNING,
         entity_id=warning_id,

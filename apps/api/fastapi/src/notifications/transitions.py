@@ -157,7 +157,10 @@ def due(
 ) -> sa.ColumnElement[bool]:
     """What a 30 second drain may claim: queued, or a retry whose time has come."""
     return sa.or_(
-        table.status == _PENDING,
+        sa.and_(
+            table.status == _PENDING,
+            sa.or_(table.next_retry_at.is_(None), table.next_retry_at <= now),
+        ),
         sa.and_(
             retrying(table),
             table.attempts < max_attempts,

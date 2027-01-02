@@ -9,7 +9,7 @@ when the render service is unavailable. Delivery itself goes through
 import logging
 from collections.abc import Awaitable, Callable, Collection
 from dataclasses import replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -24,6 +24,7 @@ from src import email as email_module
 from src import email_layout, operational_metrics, recipients
 from src.auth import apps, placeholders
 from src.auth.models import User
+from src.db_io import end_transaction
 from src.email_colour import CLIENT_ACCENT, DEFAULT_ACCENT
 from src.email_config import email_settings
 from src.organisations import service as organisations
@@ -56,6 +57,8 @@ OUTBOUND_KEY_PREFIX = "outbound-email/"
 # A run of the notification drain stops after this many failures in a row: the provider
 # is down, and the mails not tried stay due and spend no attempt.
 _STRIKES = 3
+# Covers rendering, the send-slot wait and the bounded provider call.
+_WARNING_SEND_LEASE = timedelta(minutes=5)
 
 _templates = Environment(
     loader=FileSystemLoader(
@@ -365,10 +368,9 @@ async def _deliver(
     sender: Sender,
     *,
     max_attempts: int,
-) -> None:
+) -> bool:
+    """Handle a due row and report whether it needs a retry."""
     transitions.require_waiting(delivery)
-    delivery.attempts += 1
-    delivery.updated_at = utc_now()
     notification = await session.get(Notification, delivery.notification_id)
     user = (
         await session.get(User, notification.recipient_user_id)
@@ -395,56 +397,114 @@ async def _deliver(
     elif not email_settings.emails_enabled:
         skip_reason = "Email is not configured"
     if skip_reason:
+        delivery.attempts += 1
+        delivery.updated_at = utc_now()
         transitions.mark_skipped(delivery, skip_reason)
-        return
+        return False
     assert notification is not None
     assert user is not None
 
-    async def warning_still_wanted() -> bool:
-        if await aviationmet_handlers.email_still_wanted(session, notification):
-            return True
-        transitions.mark_skipped(delivery, "Warning or recipient no longer current")
-        return False
+    address = user.email
+    delivery_id = delivery.id
+    warning = notification.event_key == aviationmet_handlers.EVENT_KEY
+    lease = None
+    if warning:
+        # Keep the row unavailable after releasing its lock. A crashed worker
+        # leaves the same provider key for the next attempt.
+        lease = utc_now() + _WARNING_SEND_LEASE
+        delivery.next_retry_at = lease
+        await end_transaction(session)
 
+    stopped = False
+
+    async def warning_still_wanted() -> bool:
+        nonlocal stopped
+        current_address = await session.scalar(
+            select(User.email).where(
+                User.id == notification.recipient_user_id, User.is_active.is_(True)
+            )
+        )
+        active_lease = await session.scalar(
+            select(NotificationDelivery.id).where(
+                NotificationDelivery.id == delivery_id,
+                NotificationDelivery.next_retry_at == lease,
+                NotificationDelivery.next_retry_at > utc_now(),
+                transitions.waiting(NotificationDelivery),
+            )
+        )
+        stopped = (
+            active_lease is None
+            or current_address != address
+            or recipients.held(kind, email=address)
+            or not notification_settings.email_allowed(address)
+            or not await aviationmet_handlers.email_still_wanted(session, notification)
+        )
+        await end_transaction(session)
+        return not stopped
+
+    error = None
     try:
         subject, html = await render_email(notification)
         await email_module.run_send(
             sender,
-            before_send=(
-                warning_still_wanted
-                if notification.event_key == aviationmet_handlers.EVENT_KEY
-                else None
-            ),
-            email_to=user.email,
+            before_send=warning_still_wanted if warning else None,
+            email_to=address,
             kind=kind,
             subject=subject,
             html_content=html,
-            idempotency_key=f"notification-delivery/{delivery.id}",
+            idempotency_key=f"notification-delivery/{delivery_id}",
         )
     except Exception as exc:
-        if is_refused(exc):
-            transitions.mark_failed(delivery, failure_reason(exc), retry_at=None)
+        error = exc
+        if warning:
+            await session.rollback()
+
+    if lease is not None:
+        current = await session.get(
+            NotificationDelivery,
+            delivery_id,
+            populate_existing=True,
+            with_for_update=True,
+        )
+        if (
+            current is None
+            or current.next_retry_at != lease
+            or not transitions.is_waiting(current)
+        ):
+            return False
+        delivery = current
+
+    delivery.attempts += 1
+    delivery.updated_at = utc_now()
+    if stopped:
+        transitions.mark_skipped(delivery, "Warning or recipient no longer current")
+        return False
+    if error is not None:
+        if is_refused(error):
+            transitions.mark_failed(delivery, failure_reason(error), retry_at=None)
             await _report_refused(
-                exc, source=NOTIFICATION_DELIVERY, delivery_id=str(delivery.id)
+                error, source=NOTIFICATION_DELIVERY, delivery_id=str(delivery.id)
             )
-            return
+            return False
         retry_at = _next_try(delivery, max_attempts)
         # Attempts are left but no useful time: the monitor (``lost_mail``) counts it.
         out_of_time = retry_at is None and delivery.attempts < max_attempts
-        reason = TOO_LATE_ERROR if out_of_time else failure_reason(exc)
+        reason = TOO_LATE_ERROR if out_of_time else failure_reason(error)
         transitions.mark_failed(delivery, reason, retry_at=retry_at)
         if retry_at is None:
             _log_gave_up(
-                exc,
+                error,
                 source=NOTIFICATION_DELIVERY,
                 attempts=delivery.attempts,
                 delivery_id=str(delivery.id),
             )
         else:
-            _log_failed("Notification email failed", exc, delivery_id=str(delivery.id))
-        return
-    if transitions.is_waiting(delivery):
-        transitions.mark_sent(delivery)
+            _log_failed(
+                "Notification email failed", error, delivery_id=str(delivery.id)
+            )
+        return retry_at is not None
+    transitions.mark_sent(delivery)
+    return False
 
 
 async def process_due_deliveries(
@@ -479,14 +539,14 @@ async def process_due_deliveries(
         # Claim one row per transaction so a commit never releases rows another
         # worker could then send twice.
         .with_for_update(skip_locked=True)
+        .execution_options(populate_existing=True)
     )
     handled = strikes = 0
     while handled < limit:
         delivery = await session.scalar(due)
         if delivery is None:
             break
-        await _deliver(session, delivery, send, max_attempts=max_attempts)
-        waits = transitions.is_waiting(delivery)
+        waits = await _deliver(session, delivery, send, max_attempts=max_attempts)
         await session.commit()
         handled += 1
         strikes = strikes + 1 if waits else 0

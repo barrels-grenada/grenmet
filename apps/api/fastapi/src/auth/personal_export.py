@@ -115,6 +115,11 @@ NOT_INCLUDED: tuple[dict[str, str], ...] = (
         "ask": "Ask the organisation.",
     },
     {
+        "what": "Visit records kept under your account number from your use of Events while signed in, such as the pages you opened",
+        "why": "PostHog, the service we use to count visits, keeps them for us. This download does not read them.",
+        "ask": "Ask Barrels Grenada.",
+    },
+    {
         "what": "Sign-ins that have ended, and usernames that were given back",
         "why": "Only the places you are signed in now are listed, and a name that was given back is no longer yours.",
         "ask": "Nothing to ask.",

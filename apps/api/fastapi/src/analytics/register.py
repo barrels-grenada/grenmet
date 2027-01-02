@@ -16,7 +16,10 @@ DOMAIN = Domain(
             "src.analytics.jobs:rollup_daily_counts",
             cron={"hour": {5}, "minute": {10}},
         ),
+        # Deleted accounts' PostHog records, once a key is set.
+        WorkerJob("src.analytics.jobs:erase_posthog_records", cron={"minute": {25}}),
     ),
+    account_deletion=("src.analytics.erasure:on_account_deleted",),
     permissions=(
         # Organisation key (ADR-0044); owners and admins hold it.
         PermissionDef(

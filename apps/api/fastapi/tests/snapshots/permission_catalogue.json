@@ -1904,6 +1904,30 @@
       "audit_reads": false,
       "description": "Forecast verification: read the daily scores and summary of published forecasts against approved MBIA observations, and the scores of the organisation's TAFs"
     },
+    "gaanews.articles.publish": {
+      "binding": "organisation",
+      "entitlement": "gaanews",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Publish and take down GAA news"
+    },
+    "gaanews.articles.write": {
+      "binding": "organisation",
+      "entitlement": "gaanews",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Write GAA news in the CMS"
+    },
+    "gaanews.team.manage": {
+      "binding": "organisation",
+      "entitlement": "gaanews",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Manage GAA news roles as an owner with two-step sign-in"
+    },
     "gmsdash.access.review": {
       "binding": "global",
       "entitlement": "gmsdash",

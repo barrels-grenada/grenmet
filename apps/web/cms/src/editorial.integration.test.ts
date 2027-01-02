@@ -16,6 +16,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { DeskUpdates } from "./collections/desk-updates";
 import { Discover } from "./collections/discover";
+import { GaaNews } from "./collections/gaa-news";
 import { LivePosts } from "./collections/live-posts";
 import { Media } from "./collections/media";
 import { PublicationLog } from "./collections/publication-log";
@@ -32,9 +33,12 @@ import { WeatherNow } from "./globals/weather-now";
 import { forgetDeletedAccounts } from "./lib/deleted-accounts";
 import { readFastApiIdentity } from "./lib/fastapi-identity";
 import { lockingFormState } from "./lib/form-state";
+import { findGaaNews } from "./lib/gaa-feed";
+import { gaaNewsOpen } from "./lib/gaa-switch";
 import { grenadaToday } from "./lib/grenada-day";
 import { limitLockedDocuments } from "./lib/locked-documents";
 import { findNewsletterItems } from "./lib/newsletter-feed";
+import { isPreviewCollection } from "./lib/preview-link";
 import {
   findArticles,
   findDiscover,
@@ -52,6 +56,7 @@ import { limitSignedOut } from "./lib/signed-out";
 import { fillFilePublications, tenantIds, tenantsPlugin } from "./lib/tenants";
 import type { DeskUpdate, User } from "./payload-types";
 
+vi.mock("./lib/gaa-switch", () => ({ gaaNewsOpen: vi.fn() }));
 vi.mock("./lib/fastapi-identity", () => ({ readFastApiIdentity: vi.fn() }));
 
 function body(text: string): NonNullable<DeskUpdate["body"]> {
@@ -121,6 +126,7 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
         ReportNotes,
         SignalStories,
         SignalBriefs,
+        GaaNews,
         Media,
         Tenants,
         Users,
@@ -2477,6 +2483,303 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
       ).rejects.toThrow();
     });
 
+    describe("GAA news", () => {
+      const write = "gaanews.articles.write";
+      const manage = "gaanews.articles.publish";
+      const collection = "gaa-news" as const;
+      let journalist: User;
+      let chief: User;
+      const draft = (user: User, title: string, extra: object = {}) =>
+        payload.create({
+          collection,
+          data: {
+            title,
+            summary: "Fixture summary",
+            body: body("Fixture body"),
+            ...extra,
+          } as never,
+          ...as(user),
+        });
+      const change = (user: User, id: number, data: object) =>
+        payload.update({ collection, id, data, ...as(user) });
+      beforeAll(async () => {
+        journalist = await person("gaa-writer", [write]);
+        chief = await person("gaa-publisher", [write, manage]);
+      });
+
+      it("clears GAA membership with a deleted account", async () => {
+        const leaver = await payload.create({
+          collection: "users",
+          draft: true,
+          data: {
+            username: "former",
+            email: "former@example.test",
+            role: "author",
+            fastapiUserId: randomUUID(),
+            permissionKeys: [write, manage],
+          },
+        });
+        const article = await draft(leaver, "Fixture retained");
+        vi.stubEnv(
+          "CMS_SSO_CLIENT_SECRET",
+          "integration-test-only-client-secret-32"
+        );
+        vi.stubGlobal("fetch", () =>
+          Promise.resolve(Response.json({ deleted: [leaver.fastapiUserId] }))
+        );
+        try {
+          expect(await forgetDeletedAccounts(payload)).toBe(1);
+          expect(await slugsOf(leaver)).toEqual([]);
+          expect(
+            await payload.findByID({ collection, id: article.id, ...as(chief) })
+          ).toMatchObject({ title: "Fixture retained" });
+        } finally {
+          vi.unstubAllGlobals();
+        }
+      });
+      it("requires review and a publisher, and preserves an address after takedown", async () => {
+        const article = await draft(journalist, "Fixture one");
+        expect(article.tenant).toMatchObject({ slug: "gaa" });
+        const other = await person("second-gaa-writer", [write]);
+        await expect(
+          change(other, article.id, { title: "Changed" })
+        ).rejects.toThrow();
+        await expect(
+          change(chief, article.id, { status: "published" })
+        ).rejects.toThrow();
+        const review = await change(journalist, article.id, {
+          title: "Fixture two",
+          status: "review",
+        });
+        expect(review.slug).toBe("fixture-two");
+        await expect(
+          change(journalist, article.id, { status: "published" })
+        ).rejects.toThrow();
+        await change(chief, article.id, { status: "published" });
+        await expect(
+          change(journalist, article.id, { status: "draft" })
+        ).rejects.toThrow();
+        await expect(
+          payload.delete({ collection, id: article.id, ...as(journalist) })
+        ).rejects.toThrow();
+        await change(chief, article.id, { status: "draft", publishedAt: null });
+        expect(
+          (
+            await change(chief, article.id, {
+              title: "Fixture three",
+              slug: "new",
+            })
+          ).slug
+        ).toBe("fixture-two");
+        const log = (user: User) =>
+          payload.find({
+            collection: "publication-log",
+            where: {
+              documentId: { equals: String(article.id) },
+              collection: { equals: collection },
+            },
+            ...as(user),
+          });
+        expect((await log(chief)).docs.map((row) => row.action).sort()).toEqual(
+          ["published", "unpublished"]
+        );
+        await expect(log(journalist)).rejects.toThrow();
+        for (const user of [publisher, editor])
+          expect((await log(user)).docs).toEqual([]);
+      });
+
+      it("separates drafts, ids, versions, locks, files and tenant choices in all directions", async () => {
+        const news = await draft(journalist, "Fixture four");
+        const weather = await payload.create({
+          collection: "desk-updates",
+          data: {
+            title: "Fixture",
+            summary: "Fixture",
+            body: body("Fixture"),
+          } as never,
+          ...as(editor),
+        });
+        const signal = await story(writer, "Fixture five");
+        const sides = [
+          [chief, collection, news.id, "gaa"],
+          [editor, "desk-updates", weather.id, "gms"],
+          [publisher, "signal-stories", signal.id, "signal"],
+        ] as const;
+        const lock = (user: User, target: string, id: number) =>
+          payload.create({
+            collection: "payload-locked-documents",
+            data: {
+              document: { relationTo: target, value: id },
+              user: { relationTo: "users", value: user.id },
+            } as never,
+            ...as(user),
+          });
+        for (const [owner, target, id, slug] of sides) {
+          const file = await upload(owner, `fixture-${slug}`);
+          const held = await lock(owner, target, id);
+          const choices = await payload.find({
+            collection: "tenants",
+            ...as(owner),
+          });
+          expect(choices.docs.map((t) => t.slug)).toEqual([slug]);
+          for (const [user] of sides) {
+            if (user === owner) continue;
+            const ask = { collection: target, ...as(user) };
+            await expect(payload.findByID({ ...ask, id })).rejects.toThrow();
+            await expect(payload.findVersions(ask)).rejects.toThrow();
+            await expect(
+              payload.update({ ...ask, id, data: { title: "Changed" } })
+            ).rejects.toThrow();
+            await expect(
+              payload.findByID({
+                collection: "media",
+                id: file.id,
+                ...as(user),
+              })
+            ).rejects.toThrow();
+            await expect(
+              payload.update({
+                collection: "media",
+                id: file.id,
+                data: { alt: "Changed" },
+                ...as(user),
+              })
+            ).rejects.toThrow();
+            await expect(lock(user, target, id)).rejects.toThrow();
+            await expect(
+              payload.findByID({
+                collection: "payload-locked-documents",
+                id: held.id,
+                ...as(user),
+              })
+            ).rejects.toThrow();
+            await expect(
+              payload.delete({
+                collection: "payload-locked-documents",
+                id: held.id,
+                ...as(user),
+              })
+            ).rejects.toThrow();
+          }
+          await payload.delete({
+            collection: "payload-locked-documents",
+            id: held.id,
+            ...as(owner),
+          });
+        }
+        for (const user of [
+          editor,
+          publisher,
+          { ...editor, isSuperuser: true },
+        ]) {
+          await expect(
+            payload.find({ collection, ...as(user) })
+          ).rejects.toThrow();
+          await expect(draft(user, "Fixture six")).rejects.toThrow();
+          await expect(
+            payload.delete({ collection, id: news.id, ...as(user) })
+          ).rejects.toThrow();
+        }
+        expect(isPreviewCollection(collection)).toBe(false);
+        expect((await config).graphQL.disable).toBe(true);
+      });
+
+      it("checks even a dual editor's cover and gives the build only live, dated or explicitly undated items", async () => {
+        const both = await person("dual-editor", [
+          write,
+          manage,
+          "cms.article.create",
+          "cms.signal.write",
+        ]);
+        for (const user of [editor, writer]) {
+          const file = await upload(user, `foreign-${user.id}`);
+          await payload.update({
+            collection: "media",
+            id: file.id,
+            data: { credit: "Example" },
+          });
+          await expect(
+            draft(both, "Wrong cover", { cover: file.id })
+          ).rejects.toThrow();
+        }
+        // Nothing says whose file this is, and it could not be moved afterwards.
+        await expect(upload(both, "nobody-picked")).rejects.toThrow();
+        const ours = await upload(journalist, "fixture-cover");
+        const ids = await tenantIds(payload);
+        await expect(
+          payload.update({
+            collection: "media",
+            id: ours.id,
+            data: { tenant: ids.gms },
+            ...as(both),
+          })
+        ).rejects.toThrow();
+        const rawFile = () => signedOut(`/media/file/${ours.filename}`);
+        vi.mocked(gaaNewsOpen).mockResolvedValue(true);
+        expect((await rawFile()).status).toBe(404);
+        expect((await signedOut(`/media/${ours.id}`)).status).toBe(404);
+        await expect(
+          draft(chief, "No credit", { cover: ours.id })
+        ).rejects.toThrow();
+        await payload.update({
+          collection: "media",
+          id: ours.id,
+          data: { credit: "Example" },
+          ...as(journalist),
+        });
+        await expect(
+          draft(chief, "Bad date", { articleDate: "2026-02-29" })
+        ).rejects.toThrow();
+        const live = async (title: string, extra: object = {}) => {
+          const item = await draft(journalist, title, {
+            ...extra,
+            status: "review",
+          });
+          await change(chief, item.id, { status: "published" });
+        };
+        await live("Undated");
+        await live("Earlier", { articleDate: "2000-02-29" });
+        await live("Later", { articleDate: "2001-02-28", cover: ours.id });
+        await live("Future", { publishAt: "2099-01-01T00:00:00Z" });
+        await live("Ended", { unpublishAt: "2001-01-01T00:00:00Z" });
+        await expect(
+          payload.find({ collection, overrideAccess: false })
+        ).rejects.toThrow();
+        const visible = await rawFile();
+        expect(visible.status).toBe(200);
+        expect(visible.headers.get("cache-control")).toContain("no-store");
+        vi.mocked(gaaNewsOpen).mockResolvedValue(false);
+        expect((await rawFile()).status).toBe(404);
+        const result = await findGaaNews(payload);
+        expect(result.items.map((i) => i.publishedAt)).toEqual([
+          "2001-02-28",
+          "2000-02-29",
+          null,
+        ]);
+        expect(result.items[0]).toEqual({
+          slug: "later",
+          title: "Later",
+          summary: "Fixture summary",
+          content: "Fixture body",
+          publishedAt: "2001-02-28",
+          cover: {
+            alt: "fixture-cover",
+            credit: "Example",
+            url: expect.any(String),
+          },
+        });
+        expect(result.items[2]?.cover).toBeNull();
+        expect(result.nextPage).toBeNull();
+        await expect(
+          payload.update({
+            collection: "media",
+            id: ours.id,
+            data: { alt: "Other" },
+            ...as(journalist),
+          })
+        ).rejects.toThrow();
+      });
+    });
     it("puts an account's publications right at its next sign-in", async () => {
       const ids = await tenantIds(payload);
       // A save recomputes them from the keys, so write the wrong one beneath it.

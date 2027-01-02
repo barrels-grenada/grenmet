@@ -6,11 +6,15 @@ import type {
   PayloadRequest,
   Where,
 } from "payload";
-import type { StaffUser } from "./permissions";
-import { hasPermission, isCmsStaff, SIGNAL_PUBLISH_KEY } from "./permissions";
+import {
+  hasPermission,
+  isCmsStaff,
+  TENANTS,
+  weatherFiles,
+} from "./permissions";
 import { PUBLISHED } from "./publication-status";
-import type { TenantSlug } from "./tenants";
-import { TENANTS, tenantIds, weatherFiles } from "./tenants";
+
+import { tenantIds } from "./tenants";
 
 /** The paths of every field that holds a media item, in one collection or global. */
 export function mediaPaths(fields: FlattenedField[], prefix = ""): string[] {
@@ -73,24 +77,14 @@ export async function isUsedOnSite(
   return false;
 }
 
-/** What lets a person add a file, and change any file, in each publication. */
-const MEDIA_KEYS: Record<TenantSlug, { add: string; manage: string }> = {
-  gms: { add: "cms.article.create", manage: "cms.article.manage" },
-  signal: { add: "cms.signal.write", manage: SIGNAL_PUBLISH_KEY },
-};
-
-const managedTenants = (user: StaffUser): TenantSlug[] =>
-  TENANTS.map((tenant) => tenant.slug).filter((slug) =>
-    hasPermission(user, MEDIA_KEYS[slug].manage)
-  );
-
 export const createMedia: Access = ({ req }) =>
-  TENANTS.some(({ slug }) => hasPermission(req.user, MEDIA_KEYS[slug].add));
+  TENANTS.some((t) => hasPermission(req.user, t.add));
 
 /** A publication's own managers delete its files. */
 export const deleteMedia: Access = async ({ req }) => {
-  if (req.user?.isSuperuser === true) return true;
-  const managed = managedTenants(req.user);
+  const managed = TENANTS.filter((t) => hasPermission(req.user, t.manage)).map(
+    (t) => t.slug
+  );
   if (managed.length === 0) return false;
   const ids = await tenantIds(req.payload, req);
   return { tenant: { in: managed.map((slug) => ids[slug]) } };
@@ -103,7 +97,6 @@ export const deleteMedia: Access = async ({ req }) => {
  */
 export const editMedia: Access = async (args) => {
   const { req, id } = args;
-  if (req.user?.isSuperuser === true) return true;
   if (!(req.user && id)) return deleteMedia(args);
   const media = (await req.payload.findByID({
     collection: "media",
@@ -113,10 +106,10 @@ export const editMedia: Access = async (args) => {
     overrideAccess: true,
     req,
   })) as { uploadedBy?: unknown; tenant?: { slug?: string } | null } | null;
-  const slug = TENANTS.find((t) => t.slug === media?.tenant?.slug)?.slug;
-  if (!(media && slug)) return false;
-  if (hasPermission(req.user, MEDIA_KEYS[slug].manage)) return true;
-  if (!hasPermission(req.user, MEDIA_KEYS[slug].add)) return false;
+  const tenant = TENANTS.find((t) => t.slug === media?.tenant?.slug);
+  if (!(media && tenant)) return false;
+  if (hasPermission(req.user, tenant.manage)) return true;
+  if (!hasPermission(req.user, tenant.add)) return false;
   const uploader =
     media.uploadedBy && typeof media.uploadedBy === "object"
       ? (media.uploadedBy as { id?: unknown }).id

@@ -11,7 +11,7 @@ export const Users: CollectionConfig = {
   admin: {
     useAsTitle: "username",
     description:
-      "CMS access is managed by system administrators in GMS Admin → Users.",
+      "GAA news roles are managed by the organisation owner. Weather and Signal access is managed in GMS Admin → Users.",
   },
   hooks: { beforeChange: [tenantsFromKeys] },
   access: {

@@ -288,6 +288,26 @@ DOMAIN = Domain(
         PermissionDef("cms.article.unpublish", "Unpublish CMS articles"),
         PermissionDef("cms.article.social.manage", "Manage CMS social publishing"),
         PermissionDef("cms.article.manage", "Manage CMS editorial settings"),
+        PermissionDef(
+            "gaanews.team.manage",
+            "Manage GAA news roles as an owner with two-step sign-in",
+            binding="organisation",
+            entitlement="gaanews",
+        ),
+        PermissionDef(
+            "gaanews.articles.write",
+            "Write GAA news in the CMS",
+            binding="organisation",
+            entitlement="gaanews",
+            grant_only=True,
+        ),
+        PermissionDef(
+            "gaanews.articles.publish",
+            "Publish and take down GAA news",
+            binding="organisation",
+            entitlement="gaanews",
+            grant_only=True,
+        ),
         PermissionDef("cms.signal.write", "Write Grenada Signal content in the CMS"),
         PermissionDef(
             "cms.signal.publish", "Publish and take down Grenada Signal content"

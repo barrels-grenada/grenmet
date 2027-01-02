@@ -32,6 +32,7 @@ PRODUCTS: dict[str, str] = {
     "aviationmet": "Barrels Aviation Met",
     "opspicture": "Barrels Operations Picture",
     "analytics": "Barrels Analytics",
+    "gaanews": "GAA news",
     "carpark": "Barrels Parking",
 }
 
@@ -55,6 +56,7 @@ NO_API_KEY_PRODUCTS: frozenset[str] = frozenset(
         "guarding",
         "fleet",
         "requests",
+        "gaanews",
         "carpark",
     }
 )

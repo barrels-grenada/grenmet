@@ -1,6 +1,6 @@
 """Explicit CMS grants, independent of employment and general role assignments.
 
-Two offices write in the one CMS, and each has a grant of its own on the account:
+GAA's editors have grant-only organisation roles. Two other offices have account grants:
 ``cms_access`` for the weather content of the Met Office and ``cms_signal_access`` for
 Grenada Signal. Neither grant gives a key of the other office. Every key is listed here
 by name, so a new ``cms.`` key reaches nobody but superusers until it is added to a list.
@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from src.auth.models import User
 from src.auth.permissions import PERMISSIONS
 from src.feature_flags import service as feature_flags
-from src.feature_flags.releases import CMS_SIGNAL
+from src.feature_flags.releases import CMS_GAA_NEWS, CMS_SIGNAL
 
 #: The account columns that hold the grants, one for each office.
 GRANT_FIELDS = frozenset({"cms_access", "cms_signal_access"})
@@ -54,11 +54,31 @@ async def is_signal_open(session: AsyncSession) -> bool:
     return await feature_flags.is_enabled(session, CMS_SIGNAL.key)
 
 
+async def _gaa_keys(session: AsyncSession, user: User) -> frozenset[str]:
+    """Only the active owner of the existing airport site can staff GAA news."""
+    from src.organisations import grants, role_bundles, service, sites
+
+    if not await feature_flags.is_enabled(session, CMS_GAA_NEWS.key):
+        return frozenset()
+    site = await sites.resolve_public_site(session, "mbia")
+    if not site:
+        return frozenset()
+    member = await service.find_membership(
+        session, user_id=user.id, organisation_id=site.organisation_id
+    )
+    if not member:
+        return frozenset()
+    held = await grants.effective_keys(session, membership=member.membership)
+    return held & role_bundles.ROLE_BUNDLES["gaanews-publisher"]
+
+
 async def has_grant(session: AsyncSession, user: User) -> bool:
-    """Whether the account may sign in to the CMS, for either office."""
+    """Whether the account may sign in to the CMS, for any publication."""
     if user.cms_access in GRANTED:
         return True
-    return user.cms_signal_access in GRANTED and await is_signal_open(session)
+    if user.cms_signal_access in GRANTED and await is_signal_open(session):
+        return True
+    return bool(await _gaa_keys(session, user))
 
 
 async def permission_keys(session: AsyncSession, user: User) -> list[str]:
@@ -70,4 +90,4 @@ async def permission_keys(session: AsyncSession, user: User) -> list[str]:
         )
     if keys & SIGNAL_PUBLISHER_KEYS and not await is_signal_open(session):
         keys = keys - SIGNAL_PUBLISHER_KEYS
-    return sorted(keys)
+    return sorted(keys | await _gaa_keys(session, user))

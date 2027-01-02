@@ -1,9 +1,17 @@
 import type { Access, PayloadRequest, SanitizedConfig, Where } from "payload";
 import type { StaffUser } from "./permissions";
-import { isCmsStaff, isSignalStaff, isWeatherStaff } from "./permissions";
-import { tenantSlugsOf } from "./tenants";
+import {
+  isCmsStaff,
+  isWeatherStaff,
+  publicationOf,
+  staffOf,
+  tenantSlugsOf,
+} from "./permissions";
 
-const SIGNAL_COLLECTIONS = ["signal-briefs", "signal-stories"];
+const coversCollection = (user: StaffUser, slug: string) => {
+  const tenant = publicationOf(slug);
+  return Boolean(tenant && staffOf(user, tenant));
+};
 
 interface Lock {
   document?: { relationTo?: string; value?: unknown } | null;
@@ -29,10 +37,6 @@ const isHolder = (holder: unknown, user: NonNullable<StaffUser>): boolean => {
  * with the locks on its own records and files.
  */
 export function limitLockedDocuments(config: SanitizedConfig): SanitizedConfig {
-  const weatherCollections = config.collections
-    .map(({ slug }) => String(slug))
-    .filter((slug) => slug !== "media" && !SIGNAL_COLLECTIONS.includes(slug));
-
   /** The publications of these files, by id; a file without one is weather's. */
   const filesOf = async (req: PayloadRequest, ids: unknown[]) => {
     if (ids.length === 0) return new Map<string, string>();
@@ -63,15 +67,13 @@ export function limitLockedDocuments(config: SanitizedConfig): SanitizedConfig {
       const file = files.get(String(idOf(lock.document?.value)));
       return tenantSlugsOf(user).some((own) => own === file);
     }
-    if (SIGNAL_COLLECTIONS.includes(target)) return isSignalStaff(user);
-    return weatherCollections.includes(target) && isWeatherStaff(user);
+    return coversCollection(user, target);
   };
 
   // By id: a query cannot filter on which collection a lock's record is in, and
   // there are only as many locks as records being edited.
   const theirs = async (req: PayloadRequest): Promise<boolean | Where> => {
     const user = req.user as StaffUser;
-    if (user?.isSuperuser === true) return true;
     if (!(user && isCmsStaff(user))) return false;
     const { docs } = await req.payload.find({
       collection: "payload-locked-documents",
@@ -108,9 +110,7 @@ export function limitLockedDocuments(config: SanitizedConfig): SanitizedConfig {
       );
     const target: unknown = document?.relationTo;
     if (typeof target !== "string") return false;
-    if (SIGNAL_COLLECTIONS.includes(target)) return isSignalStaff(user);
-    if (weatherCollections.includes(target)) return isWeatherStaff(user);
-    if (target !== "media") return false;
+    if (target !== "media") return coversCollection(user, target);
     const file = (await filesOf(req, [idOf(document?.value)])).get(
       String(idOf(document?.value))
     );

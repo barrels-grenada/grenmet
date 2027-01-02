@@ -1,8 +1,23 @@
-# CMS editor guide: From the Desk posts
+# CMS editor guide
 
 **Status:** Active  
 **Owner:** Barrels Grenada engineering  
 **Last updated:** 2026-12-22
+
+## Grenada Airports Authority news
+
+The Authority answers for every word. Use only confirmed text and pictures.
+This section is switched off until release. Publishing here does not yet change
+the corporate website.
+
+1. Ask an organisation owner for the **GAA news writer** or **GAA news publisher** role. Choose **Grenada Airports Authority** and open **GAA news**.
+2. Add the title, a short summary and the body. Enter the original date as YYYY-MM-DD only when you know it. Leave it blank otherwise.
+3. For a cover, choose a GAA image with alt text and a credit. Add missing details in Media first.
+4. Save as **Draft** to keep working or **Ready for review** to submit it. A writer can change their own unpublished articles.
+5. A publisher can edit any GAA article and change a reviewed article to **Published**. The address follows the title until first publication, then stays fixed.
+6. Leave the two scheduling fields empty to show it immediately and keep it up. To take it down, change its status to **Draft** and save. Publishers can check the publication log.
+
+## From the Desk posts
 
 For Grenada Meteorological Service (GMS) staff who write "From the Desk" posts in the
 CMS (the content editor behind the weather site). It describes what the CMS does

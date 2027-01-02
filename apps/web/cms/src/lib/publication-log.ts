@@ -6,6 +6,7 @@ import type {
   PayloadRequest,
 } from "payload";
 import { APIError } from "payload";
+import type { ArticleSlug } from "./permissions";
 import { isLive } from "./publication-status";
 import { isOnSite, time } from "./publication-window";
 import type { EditorialSlug } from "./reader-fields";
@@ -96,7 +97,7 @@ export function publicationEvents(
  */
 const savedRow = async (
   req: PayloadRequest,
-  collection: EditorialSlug | "signal-briefs" | "signal-stories",
+  collection: EditorialSlug | ArticleSlug,
   id: number | string
 ) =>
   (await req.payload.findByID({
@@ -135,7 +136,7 @@ async function record(
  * in the same transaction, naming the signed-in editor who made the change.
  */
 export function recordPublication(
-  collection: EditorialSlug | "signal-briefs" | "signal-stories",
+  collection: EditorialSlug | ArticleSlug,
   titleField: string
 ): CollectionAfterChangeHook {
   return async ({ doc, previousDoc, req }) => {
@@ -150,7 +151,7 @@ export function recordPublication(
 
 /** Before a delete: removing a published item takes it down, or calls it off. */
 export function recordRemoval(
-  collection: "signal-briefs" | "signal-stories" | EditorialSlug,
+  collection: ArticleSlug | EditorialSlug,
   titleField: string
 ): CollectionBeforeDeleteHook {
   return async ({ id, req }) => {

@@ -18,6 +18,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const KEPT_NOTICE = /What you filled in was kept/u;
+const SENDING = /still being sent/u;
 const WHAT_HAPPENED = /What happened/u;
 
 const props = {
@@ -187,31 +189,35 @@ describe("Now drafts", () => {
   const type = (label: string | RegExp, value: string) =>
     fireEvent.input(screen.getByLabelText(label), { target: { value } });
 
-  it("shows the current log before sending the restored entry", async () => {
+  it("keeps the log offered when the entry was written", async () => {
     const desk = { id: "desk", name: "Desk log" };
     const tower = { id: "tower", name: "Tower log" };
-    const apron = { id: "apron", name: "Apron log" };
-    show([desk, tower, apron]);
-    type("Log", "apron");
+    show([desk, tower]);
     type(WHAT_HAPPENED, "Example entry");
     cleanup();
-    show([tower, desk, apron]);
-    expect(screen.getByRole("term")).toHaveTextContent("Log");
-    expect(screen.getByRole("definition")).toHaveTextContent("Tower log");
+    show([tower, desk]);
+    expect(screen.getByLabelText("Log")).toHaveValue("desk");
+    expect(screen.queryByRole("term")).toBeNull();
     const sent = vi.fn().mockResolvedValue(Response.json({}, { status: 201 }));
     vi.stubGlobal("fetch", sent);
-    const save = screen.getByRole("button", { name: "Add entry" });
-    fireEvent.click(save);
-    expect(sent).not.toHaveBeenCalled();
-    fireEvent.click(
-      screen.getByRole("button", { name: "Use the current text" })
-    );
-    fireEvent.click(save);
+    fireEvent.click(screen.getByRole("button", { name: "Add entry" }));
     await screen.findByText("Entry added.");
     expect(JSON.parse(sent.mock.calls[0]?.[1].body)).toMatchObject({
-      logId: "tower",
+      logId: "desk",
       text: "Example entry",
     });
+  });
+
+  it("names a kept log that the page no longer offers", () => {
+    show([{ id: "desk", name: "Desk log" }]);
+    type(WHAT_HAPPENED, "Example entry");
+    cleanup();
+    show([{ id: "tower", name: "Tower log" }]);
+    expect(screen.getByLabelText(WHAT_HAPPENED)).toHaveValue("Example entry");
+    expect(screen.getByRole("term")).toHaveTextContent("Log");
+    expect(screen.getByText("Desk log")).toBeVisible();
+    expect(screen.getByText("Offered now Tower log")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Keep my text" })).toBeNull();
   });
 
   it.each([
@@ -245,6 +251,35 @@ describe("Now drafts", () => {
     }
   );
 
+  it.each([
+    [WHAT_HAPPENED, "Add entry"],
+    ["Title", "Open incident"],
+  ])(
+    "shows the unanswered send for %s until it is saved",
+    async (field, button) => {
+      let resolve!: (response: Response) => void;
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(
+          () =>
+            new Promise<Response>((done) => {
+              resolve = done;
+            })
+        )
+      );
+      show();
+      type(field, "Example text");
+      fireEvent.click(screen.getByRole("button", { name: button }));
+      cleanup();
+      show();
+      expect(screen.getByText(SENDING)).toBeVisible();
+      expect(screen.getByLabelText(field)).toHaveValue("Example text");
+      resolve(Response.json({ kind: "ok" }, { status: 201 }));
+      await waitFor(() => expect(screen.getByLabelText(field)).toHaveValue(""));
+      expect(screen.queryByText(KEPT_NOTICE)).toBeNull();
+    }
+  );
+
   it("restores both entries independently and clears only the saved one", async () => {
     const initial = show();
     type(WHAT_HAPPENED, "Example entry");
@@ -265,5 +300,59 @@ describe("Now drafts", () => {
     show();
     expect(screen.getByLabelText(WHAT_HAPPENED)).toHaveValue("");
     expect(screen.getByLabelText("Title")).toHaveValue("Example incident");
+  });
+
+  it("keeps the other choices when newer words meet a late save", async () => {
+    let resolve!: (response: Response) => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        () =>
+          new Promise<Response>((done) => {
+            resolve = done;
+          })
+      )
+    );
+    const two = [...props.logs, { id: "l2", name: "Second log" }];
+    const open = () =>
+      render(
+        <WriterProvider id="ana">
+          <QuickActions {...props} logs={two} />
+        </WriterProvider>
+      );
+    for (const [button, field, choice, check] of [
+      [
+        "Add entry",
+        WHAT_HAPPENED,
+        () =>
+          fireEvent.input(screen.getByLabelText("Log"), {
+            target: { value: "l2" },
+          }),
+        () => expect(screen.getByLabelText("Log")).toHaveValue("l2"),
+      ],
+      [
+        "Open incident",
+        "Title",
+        () => fireEvent.click(screen.getByLabelText("This is an exercise")),
+        () =>
+          expect(screen.getByLabelText("This is an exercise")).toBeChecked(),
+      ],
+    ] as const) {
+      const first = open();
+      choice();
+      type(field, "Sent words");
+      fireEvent.click(screen.getByRole("button", { name: button }));
+      first.unmount();
+      open();
+      type(field, "Newer words");
+      resolve(Response.json({ kind: "ok" }, { status: 201 }));
+      expect(
+        await screen.findByText("The first send was saved.")
+      ).toBeVisible();
+      expect(screen.getByLabelText(field)).toHaveValue("Newer words");
+      check();
+      cleanup();
+      dropAllWords();
+    }
   });
 });

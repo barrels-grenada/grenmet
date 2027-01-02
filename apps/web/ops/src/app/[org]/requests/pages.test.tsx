@@ -1,10 +1,16 @@
 import type { SenderRequestDetail } from "@barrelsgd/api-client";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { dropAllWords } from "@/lib/kept-words";
 import { detail, line, OFFICER, summary } from "@/test/request-fixtures";
 
-const loads = vi.hoisted(() => ({ loadInbox: vi.fn(), loadRequest: vi.fn() }));
+const STAFFED = /Somebody reads the requests/u;
+const loads = vi.hoisted(() => ({
+  loadInbox: vi.fn(),
+  loadRequest: vi.fn(),
+  loadSettings: vi.fn(),
+}));
 
 vi.mock("next/headers", () => ({
   cookies: () => Promise.resolve({ get: vi.fn() }),
@@ -25,11 +31,16 @@ vi.mock("@/lib/session", () => ({
     }),
 }));
 vi.mock("@/lib/requests/load", () => ({ ...loads, REQUESTS_ON_PAGE: 25 }));
+vi.mock("@/lib/requests/settings", () => ({
+  loadSettings: loads.loadSettings,
+  SETTINGS_CONFLICT: "Read the current settings.",
+}));
 
 import { ReportFrame } from "@/components/report-frame";
 import type { Choices } from "@/lib/requests/load";
 import RequestPage from "./[id]/page";
 import RequestsPage from "./page";
+import SettingsPage from "./settings/page";
 
 const JANE = /REQ-7K4Q-X9MD-3HTP, Jane Reader/u;
 const REMOVED = /contact details and answers were removed/u;
@@ -67,7 +78,31 @@ function one(request: SenderRequestDetail, choices = nobody) {
 }
 
 beforeEach(() => vi.clearAllMocks());
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  dropAllWords();
+});
+
+it("asks for a fresh confirmation when returning to request settings", async () => {
+  loads.loadSettings.mockResolvedValue(
+    ok({
+      airports: [],
+      can_change: true,
+      open_kinds: [],
+      retention_days: 30,
+      teams: [],
+    })
+  );
+  const open = () => show(SettingsPage({ params: Promise.resolve({ org }) }));
+  const tick = () => screen.getByRole("checkbox", { name: STAFFED });
+  await open();
+  fireEvent.click(tick());
+  fireEvent.input(screen.getByRole("spinbutton"), { target: { value: "45" } });
+  cleanup();
+  await open();
+  expect(screen.getByRole("spinbutton")).toHaveValue(45);
+  expect(tick()).not.toBeChecked();
+});
 
 describe("the inbox", () => {
   it("wraps a long team name in the inbox", async () => {

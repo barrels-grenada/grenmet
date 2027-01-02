@@ -15,6 +15,7 @@ import {
 import { KeptWordsNotice, useKeptWords } from "@/components/use-kept-words";
 import { WriterField } from "@/components/writer";
 
+import { readFormAnswer } from "@/lib/kept-words";
 import { goTo, readAgain } from "@/lib/next-page";
 import { SEND_AGAIN } from "@/lib/once";
 
@@ -86,10 +87,19 @@ export function SafetyForm({
   // After a refusal that showed what the issue says now, that is what was seen.
   const [shown, setShown] = useState(seen);
   const [request, setRequest] = useState(once);
-  const draft = useKeptWords(form, action, comesBack, (own, id) => {
-    if (id) setRequest(id);
-    unsaved.add(own);
-  });
+  const draft = useKeptWords(
+    form,
+    action,
+    comesBack,
+    (own, id) => {
+      if (id) setRequest(id);
+      unsaved.add(own);
+    },
+    (own, clear, id) => {
+      if (clear) unsaved.delete(own);
+      if (id) setRequest(id);
+    }
+  );
   // With `seen` a second send is compared with the issue first, so look instead.
   const unsure = once && !seen ? SEND_AGAIN : UNSURE;
 
@@ -119,6 +129,17 @@ export function SafetyForm({
   }, [state]);
 
   function refused({ again, kind, message }: Answer, status: number) {
+    if (status === 401) {
+      const checking = checkSignIn();
+      setState({
+        kind: "kept",
+        next: checking ? undefined : "sign-in",
+        text: checking
+          ? "Not saved yet. Your text is still here. Send it again."
+          : "Your session ended, so this was not saved. Your text is still here.",
+      });
+      return;
+    }
     if (again?.grid) setGrid(again.grid);
     if (again?.seen) setShown(again.seen);
     setState({
@@ -152,33 +173,20 @@ export function SafetyForm({
     const { submitter } = event.nativeEvent as SubmitEvent;
     const body = Object.fromEntries(new FormData(own, submitter));
     setState({ kind: "busy" });
-    const keep = (text: string, next?: "sign-in") =>
-      setState({ kind: "kept", next, text });
+    const settle = draft.begin();
     try {
       const response = await fetch(action, {
         body: JSON.stringify(body),
         headers: { "content-type": "application/json" },
         method: "POST",
       });
-      if (response.status === 401) {
-        if (checkSignIn()) {
-          keep("Not saved yet. Your text is still here. Send it again.");
-          return;
-        }
-        keep(
-          "Your session ended, so this was not saved. Your text is still here.",
-          "sign-in"
-        );
-        return;
-      }
-      const answer = (await response.json()) as Answer;
-      if (!(response.status === 201 && answer.to)) {
-        refused(answer, response.status);
-        return;
-      }
-      saved(own, answer.to);
+      const answer = await readFormAnswer<Answer>(response, settle);
+      if (!own.isConnected) return;
+      if (response.status === 201 && answer.to) saved(own, answer.to);
+      else refused(answer, response.status);
     } catch {
-      keep(unsure);
+      settle();
+      setState({ kind: "kept", text: unsure });
     }
   }
 
@@ -189,6 +197,7 @@ export function SafetyForm({
       aria-describedby={state.kind === "kept" ? problemId : undefined}
       aria-label={label}
       autoComplete="off"
+      data-draft-holds={once ? undefined : ""}
       data-keeps-words={comesBack ? "" : undefined}
       method="post"
       noValidate={draft.needsChoice}

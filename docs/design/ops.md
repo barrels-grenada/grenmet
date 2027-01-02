@@ -130,6 +130,11 @@ report, action, project and safety pages also use the others where they apply.
 Forms on the page set `autoComplete="off"`, including GET filters and the
 contact fields on pass applications. Fields entered afresh carry `data-no-draft`.
 A draft restores the edits for that account and form on return within the app.
+A new tenancy or check list started from another one keeps its draft with the
+source. A field marked `data-draft-start` keeps the value it showed when the
+draft began, such as a time or a log. It does not count as a changed field.
+If the form no longer offers a field or choice, the notice names it and shows
+what the person had.
 When the record has new values for edited fields, the notice lists those fields
 and what each says now. Choose **Use the current text** to update those fields
 and keep the other edits, or **Keep my text** to keep all edits. Sending before
@@ -138,10 +143,20 @@ values across visits until the person chooses, saves or clears the form. A chang
 to just the version fields shows a general notice and the form can send. Forms
 send the version shown on the current page.
 
+A draft whose send is awaiting an answer asks the person to look for the record
+before sending again. An answer settles the draft even after the person has
+left the page. A form with a request ID keeps that ID, and the time its page was
+opened, for a repeat send. If anything changed after the send, a late "saved"
+leaves the whole form as it is and gives it a new ID, so that no tick or choice
+goes back to its default under the newer text.
+Reading a daily report again after saving it can carry the reason for change.
 Text entered during a save remains in the draft when the form stays open for
 further work, as on Now. Signatures, confirmations, codes and attachments are
 entered afresh. A private note returns with its privacy choice. After a refusal
-that clears the note, the form asks the person to write it again.
+that clears the note, the form asks the person to write it again and keeps its
+choices. A late "saved" never puts the opened values back into a form that shows
+a record: it keeps what was sent and asks for the page to be read again. An answer that
+empties a note after the person left and returned does not untick Private.
 
 On return to the page, the checking cover holds focus in place. Escape stays
 with the cover and browser shortcuts remain available. If the sign-in needs a
@@ -294,7 +309,7 @@ it waits for text that is not saved yet.
 15. **Request settings (`/<org>/requests/settings`):** one form: which forms are open on
    the website, the airports, the teams and the days until details are removed. The text
    above the ticks says that a ticked form is public as soon as it is saved, and opening
-   one needs a second tick that somebody reads its requests every working day. A person
+   one needs a fresh tick that somebody reads its requests every working day. A person
    who may only read the settings gets them as text.
 
 Inspections and work orders follow the room that is left beside the menu, not the

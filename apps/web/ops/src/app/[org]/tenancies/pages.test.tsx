@@ -1,7 +1,8 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const END_DATE = /^End date/u;
 const loads = vi.hoisted(() => ({
   loadChecks: vi.fn(),
   loadDraft: vi.fn(),
@@ -29,6 +30,7 @@ vi.mock("@/lib/session", () => ({
 vi.mock("@/lib/tenancies/data", () => loads);
 
 import { ReportFrame } from "@/components/report-frame";
+import { dropAllWords } from "@/lib/kept-words";
 import ChecksPage from "./[id]/check/page";
 import TenancyPage from "./[id]/page";
 import ListsPage from "./lists/page";
@@ -106,6 +108,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  dropAllWords();
   vi.useRealTimers();
 });
 
@@ -380,4 +383,46 @@ it("marks a near end and a missing insurance in the list", async () => {
   expect(late).not.toContain("insurance");
   const ended = { end_date: days(20), insured: false, status: "ended" };
   expect(await listed(ended)).not.toContain("insurance");
+});
+
+it("keeps a tenancy draft with the tenancy it starts from", async () => {
+  const open = async (id: string) => {
+    loads.loadDraft.mockResolvedValue(
+      ok({
+        before: { ...lease, id },
+        can: can("leases.create"),
+        companies: [],
+        units: [],
+      })
+    );
+    await show(
+      DraftPage({ params, searchParams: Promise.resolve({ after: id }) })
+    );
+    return screen.getByLabelText(END_DATE);
+  };
+  fireEvent.input(await open("l-1"), { target: { value: "2028-01-01" } });
+  cleanup();
+  expect(await open("l-2")).toHaveValue("");
+  cleanup();
+  expect(await open("l-1")).toHaveValue("2028-01-01");
+});
+
+it("keeps a check list draft with the list it starts from", async () => {
+  loads.loadLists.mockResolvedValue(
+    ok({
+      can: can("templates.create"),
+      lists: ["t-1", "t-2"].map((id) => ({ id, name: id, lines: [] })),
+    })
+  );
+  const open = async (id: string) => {
+    await show(
+      ListsPage({ params, searchParams: Promise.resolve({ from: id }) })
+    );
+    return screen.getByLabelText("Name of the list");
+  };
+  fireEvent.input(await open("t-1"), { target: { value: "Doors" } });
+  cleanup();
+  expect(await open("t-2")).toHaveValue("");
+  cleanup();
+  expect(await open("t-1")).toHaveValue("Doors");
 });

@@ -73,6 +73,7 @@ export default async function ListsPage({
                   action={`/api/org${base}/register/list`}
                   className="max-w-xl"
                   comesBack
+                  draftKey={source?.id}
                   key={source?.id ?? ""}
                 >
                   <Text label="Name of the list" most={120} name="name" />

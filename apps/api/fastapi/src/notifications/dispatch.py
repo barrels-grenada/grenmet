@@ -411,15 +411,16 @@ async def _deliver(
         )
     if notification is None or user is None or not user.is_active:
         skip_reason = "Recipient no longer active"
-    elif browser and recipients.held("push"):
-        skip_reason = recipients.HELD
+    elif browser:
+        # An address that mail cannot use does not silence a browser.
+        skip_reason = recipients.HELD if recipients.held("push") else None
     elif not user.email:
         skip_reason = "No email address"
     elif recipients.held(kind, email=user.email):
         skip_reason = recipients.HELD
     elif not notification_settings.email_allowed(user.email):
         skip_reason = "Email domain not allowed in this environment"
-    elif not browser and not email_settings.emails_enabled:
+    elif not email_settings.emails_enabled:
         skip_reason = "Email is not configured"
     if skip_reason:
         delivery.attempts += 1
@@ -458,16 +459,20 @@ async def _deliver(
         )
         stopped = (
             active_lease is None
-            or current_address != address
-            or recipients.held(kind, email=address)
-            or not notification_settings.email_allowed(address)
+            or current_address is None
+            or (
+                recipients.held("push")
+                if browser
+                else current_address != address
+                or recipients.held(kind, email=address)
+                or not notification_settings.email_allowed(address)
+            )
             or (
                 warning
                 and not await aviationmet_handlers.email_still_wanted(
                     session, notification
                 )
             )
-            or (browser and recipients.held("push"))
         )
         await end_transaction(session)
         return not stopped

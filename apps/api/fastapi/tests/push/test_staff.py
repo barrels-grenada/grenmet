@@ -93,6 +93,36 @@ async def test_no_send(stop, async_client, db_async, monkeypatch):
     send.assert_not_awaited()
 
 
+@pytest.mark.parametrize("address", ["not allowed", "changed in the send"])
+async def test_email_rules_do_not_silence_a_browser(
+    address, async_client, db_async, monkeypatch
+):
+    user = await make_user(db_async)
+    _, headers = await login(db_async, user)
+    await subscribe(async_client, headers, _body())
+    await _prefer(
+        db_async, user, CALM, bell_enabled=True, email_enabled=False, push_enabled=True
+    )
+    await notify(db_async, user, CALM)
+    if address == "not allowed":
+        monkeypatch.setattr(
+            type(dispatch.notification_settings), "email_allowed", lambda *_: False
+        )
+    else:
+        find = dispatch._browser_target
+
+        async def changed(session, notice, delivery):
+            user.email = f"new-{user.email}"
+            await session.commit()
+            return await find(session, notice, delivery)
+
+        monkeypatch.setattr(dispatch, "_browser_target", changed)
+    send = AsyncMock(return_value=push.SendOutcome(ok=True))
+    monkeypatch.setattr(push, "send", send)
+    await dispatch.process_due_deliveries(session=db_async, sender=Mock())
+    send.assert_awaited_once()
+
+
 async def test_retry_only_failed_device(async_client, db_async, monkeypatch):
     user = await make_user(db_async)
     for _ in range(2):

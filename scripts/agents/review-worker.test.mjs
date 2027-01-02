@@ -1846,14 +1846,17 @@ test("a small pull request gets every guide and no list of missing ones", () => 
 test("extra files elsewhere cannot push out a guide the pull request changes", () => {
   const root = fileURLToPath(new URL("../..", import.meta.url));
   const guide = "apps/api/fastapi/src/cap/AGENTS.md";
-  const padding = [
-    "apps/pwa/janitor",
-    "packages/pwa-kit",
-    "apps/web/ops",
-    "apps/web/account",
-    "apps/web/cap",
-    "apps/web/mbia",
-  ].flatMap((folder) => [`${folder}/a.ts`, `${folder}/b.ts`]);
+  // Every other folder with a guide, so no single page's size decides this test.
+  const padding = execFileSync("git", ["ls-files", "*/AGENTS.md"], {
+    cwd: root,
+    encoding: "utf8",
+  })
+    .trim()
+    .split("\n")
+    .filter((other) => other !== guide)
+    .flatMap((other) =>
+      ["a.ts", "b.ts"].map((file) => other.replace("AGENTS.md", file))
+    );
   const text = trustedReviewInstructions(root, "security-reviewer", [
     ...padding,
     guide,

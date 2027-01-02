@@ -3,9 +3,14 @@ from typing import Annotated
 from fastapi import Depends, Header
 
 from src.dependencies import CurrentUser, SessionDep
-from src.organisations.dependencies import ORGANISATION_HEADER
+from src.organisations.dependencies import (
+    ORGANISATION_HEADER,
+    OrgContext,
+    require_org_any_permission,
+    require_org_permission,
+)
 
-from . import access
+from . import access, purchases
 
 
 async def get_context(session: SessionDep, current_user: CurrentUser) -> access.Context:
@@ -30,3 +35,23 @@ async def get_budget_context(
 
 
 BudgetContext = Annotated[access.Context, Depends(get_budget_context)]
+
+
+PurchaseReader = Annotated[OrgContext, Depends(require_org_permission(purchases.READ))]
+PurchaseWriter = Annotated[OrgContext, Depends(require_org_permission(purchases.WRITE))]
+PurchaseSender = Annotated[
+    OrgContext, Depends(require_org_permission(purchases.SUBMIT))
+]
+PurchaseWithdrawer = Annotated[
+    OrgContext, Depends(require_org_permission(purchases.WITHDRAW))
+]
+PurchaseSigner = Annotated[
+    OrgContext, Depends(require_org_permission(purchases.DECIDE))
+]
+PurchaseReturner = Annotated[
+    OrgContext,
+    Depends(require_org_any_permission((purchases.DECIDE, purchases.RECOVER))),
+]
+PurchaseManager = Annotated[
+    OrgContext, Depends(require_org_permission(purchases.CONFIGURE))
+]

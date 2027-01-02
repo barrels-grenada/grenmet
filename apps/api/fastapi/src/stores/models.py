@@ -10,6 +10,7 @@ from enum import Enum
 
 import sqlalchemy as sa
 from sqlalchemy import ForeignKey, String
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from src.orm import Base
@@ -464,3 +465,176 @@ class BudgetDeputy(Base):
     #: What the last check found, so that a change is told once.
     can_sign: Mapped[bool] = mapped_column(default=True, server_default=sa.true())
     can_sign_changed_at: Mapped[datetime | None]
+
+
+class PurchaseStatus(str, Enum):
+    DRAFT = "draft"
+    WAITING = "waiting"
+    APPROVED = "approved"
+    WITHDRAWN = "withdrawn"
+    REJECTED = "rejected"
+
+
+LIVE_PURCHASE_STATUSES = (
+    PurchaseStatus.DRAFT,
+    PurchaseStatus.WAITING,
+    PurchaseStatus.APPROVED,
+)
+
+
+class PurchaseAction(str, Enum):
+    SUBMIT = "submit"
+    APPROVE = "approve"
+    RETURN = "return"
+    REJECT = "reject"
+    WITHDRAW = "withdraw"
+
+
+class PurchasePolicy(Base):
+    __tablename__ = "purchase_policy"
+    __table_args__ = (
+        sa.UniqueConstraint(
+            "organisation_id",
+            "department_id",
+            "currency",
+            "version",
+            name="purchase_policy_version",
+        ),
+        {"schema": "stores"},
+    )
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    organisation_id: Mapped[str]
+    department_id: Mapped[str]
+    currency: Mapped[str] = mapped_column(String(3))
+    version: Mapped[int]
+    levels: Mapped[list[dict[str, object]]] = mapped_column(JSONB)
+    set_by: Mapped[uuid.UUID]
+    set_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class PurchaseOrder(Base):
+    __tablename__ = "purchase_order"
+    __table_args__ = (
+        sa.UniqueConstraint(
+            "organisation_id", "issue_year", "number", name="purchase_number"
+        ),
+        sa.CheckConstraint("total_minor > 0", name="total"),
+        sa.CheckConstraint(f"status IN ({_values(PurchaseStatus)})", name="status"),
+        sa.CheckConstraint(
+            "(status = 'approved' AND number IS NOT NULL AND issue_year IS NOT NULL) OR (status <> 'approved' AND number IS NULL AND issue_year IS NULL)",
+            name="issued",
+        ),
+        sa.Index(
+            "purchase_live_requisition",
+            "requisition_id",
+            unique=True,
+            postgresql_where=sa.column("status", String).in_(LIVE_PURCHASE_STATUSES),
+        ),
+        sa.Index(
+            "purchase_waiting",
+            "organisation_id",
+            "department_id",
+            "created_at",
+            "id",
+            postgresql_where=sa.text("status = 'waiting'"),
+        ),
+        sa.Index(
+            "purchase_department_page",
+            "organisation_id",
+            "department_id",
+            "created_at",
+            "id",
+        ),
+        {"schema": "stores"},
+    )
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    organisation_id: Mapped[str]
+    department_id: Mapped[str]
+    requisition_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("stores.requisition.id"), index=True
+    )
+    requester_id: Mapped[uuid.UUID]
+    preparer_id: Mapped[uuid.UUID]
+    supplier: Mapped[str]
+    budget_reference: Mapped[str]
+    budget_year: Mapped[int]
+    asset_id: Mapped[str]
+    currency: Mapped[str] = mapped_column(String(3))
+    total_minor: Mapped[int] = mapped_column(sa.BigInteger)
+    status: Mapped[PurchaseStatus] = mapped_column(
+        _stored_values(PurchaseStatus), default=PurchaseStatus.DRAFT
+    )
+    version: Mapped[int] = mapped_column(default=1)
+    round: Mapped[int] = mapped_column(default=0)
+    step: Mapped[int | None]
+    # Current assignment, excluding conflicted and earlier signers. Grants stay live.
+    candidates: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(sa.Uuid), default=list)
+    issue_year: Mapped[int | None]
+    number: Mapped[int | None]
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    lines: Mapped[list[PurchaseLine]] = relationship(
+        order_by="PurchaseLine.id", lazy="selectin"
+    )
+
+
+class PurchaseLine(Base):
+    __tablename__ = "purchase_line"
+    __table_args__ = (
+        sa.UniqueConstraint("order_id", "source_line_id", name="purchase_line_source"),
+        sa.CheckConstraint("quantity > 0 AND amount_minor > 0", name="positive"),
+        {"schema": "stores"},
+    )
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    order_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("stores.purchase_order.id"))
+    source_line_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("stores.requisition_line.id"), index=True
+    )
+    item: Mapped[str]
+    unit: Mapped[str]
+    quantity: Mapped[int]
+    amount_minor: Mapped[int] = mapped_column(sa.BigInteger)
+    currency: Mapped[str] = mapped_column(String(3))
+
+
+class PurchaseRound(Base):
+    """One immutable copy of all terms and levels, including those above the total."""
+
+    __tablename__ = "purchase_round"
+    __table_args__ = {"schema": "stores"}
+    order_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("stores.purchase_order.id"), primary_key=True
+    )
+    round: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    content: Mapped[dict[str, object]] = mapped_column(JSONB)
+    policy_version: Mapped[int]
+    levels: Mapped[list[dict[str, object]]] = mapped_column(JSONB)
+    submitted_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class PurchaseDecision(Base):
+    __tablename__ = "purchase_decision"
+    __table_args__ = (
+        sa.ForeignKeyConstraint(
+            ["order_id", "round"],
+            ["stores.purchase_round.order_id", "stores.purchase_round.round"],
+        ),
+        sa.UniqueConstraint(
+            "order_id", "round", "actor_id", name="purchase_one_signature"
+        ),
+        {"schema": "stores"},
+    )
+    order_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    round: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    step: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    actor_id: Mapped[uuid.UUID]
+    action: Mapped[PurchaseAction] = mapped_column(_stored_values(PurchaseAction))
+    reason: Mapped[str | None]
+    decided_at: Mapped[datetime] = mapped_column(default=utc_now)
+
+
+class PurchaseCounter(Base):
+    __tablename__ = "purchase_counter"
+    __table_args__ = {"schema": "stores"}
+    organisation_id: Mapped[str] = mapped_column(primary_key=True)
+    year: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    last_number: Mapped[int]

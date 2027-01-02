@@ -24,6 +24,7 @@ from pydantic import SecretStr
 from src.bookings.config import bookings_settings
 from src.config import settings
 from src.content_distribution.config import content_distribution_settings
+from src.feature_flags import releases
 from src.main import app
 from src.monitoring.config import monitoring_settings
 from src.rate_limit import limiter
@@ -379,7 +380,7 @@ def _dummy(route: APIRoute, name: str) -> str:
 
 def _cases(application: FastAPI) -> list[tuple[str, str, str]]:
     """(method, path template, URL with dummy parameters) for every guarded route."""
-    cases = []
+    cases: list[tuple[str, str, str]] = []
     for context in iter_route_contexts(application.routes):
         route = context.original_route
         path = context.path_format
@@ -387,7 +388,11 @@ def _cases(application: FastAPI) -> list[tuple[str, str, str]]:
             continue
         if _is_public_zone(path):
             continue
-        url = PARAMETER.sub(lambda match, r=route: _dummy(r, match.group(1)), path)
+
+        def substitute(match: re.Match[str], r: APIRoute = route) -> str:
+            return _dummy(r, match.group(1))
+
+        url = PARAMETER.sub(substitute, path)
         cases.extend(
             (method, path, url)
             for method in sorted(context.methods or set())
@@ -420,6 +425,7 @@ def test_allowlist_names_only_existing_routes() -> None:
         (method, context.path_format)
         for context in iter_route_contexts(app.routes)
         if isinstance(context.original_route, APIRoute)
+        and context.path_format is not None
         for method in (context.methods or set())
     }
     relative = {(method, path.removeprefix(API)) for method, path in templates}
@@ -435,6 +441,18 @@ def configured(monkeypatch: pytest.MonkeyPatch) -> None:
     Machine routes answer 503 or 404 while their shared secret is unset, and business
     self sign-up answers 404 while it is switched off.
     """
+    from dataclasses import replace
+
+    monkeypatch.setattr(
+        releases,
+        "RELEASE_SWITCHES",
+        tuple(
+            replace(switch, local=True)
+            if switch == releases.PURCHASE_ORDERS
+            else switch
+            for switch in releases.RELEASE_SWITCHES
+        ),
+    )
     secret = SecretStr("route-guard-test-secret-" + "x" * 32)
     monkeypatch.setattr(limiter, "enabled", False)
     monkeypatch.setattr(wxwatch_settings, "INGEST_TOKEN", secret)

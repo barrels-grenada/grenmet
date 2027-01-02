@@ -19,6 +19,40 @@ DOMAIN = Domain(
         ),
     ),
     permissions=(
+        # Owners need this control-plane key to give the first role. It opens no orders.
+        PermissionDef(
+            "purchasing.team.manage",
+            "Manage purchasing roles",
+            binding="organisation",
+            entitlement="purchasing",
+        ),
+        *(
+            PermissionDef(
+                key,
+                description,
+                binding="organisation",
+                entitlement="purchasing",
+                grant_only=True,
+            )
+            for key, description in (
+                ("purchasing.orders.read", "Read department purchase orders"),
+                ("purchasing.orders.write", "Prepare a department purchase order"),
+                ("purchasing.orders.submit", "Submit a purchase order for approval"),
+                ("purchasing.orders.withdraw", "Withdraw a purchase order"),
+                (
+                    "purchasing.orders.decide",
+                    "Sign, reject or return an assigned purchase order",
+                ),
+                (
+                    "purchasing.orders.recover",
+                    "Return a blocked purchase order for revision",
+                ),
+                (
+                    "purchasing.settings.manage",
+                    "Set purchase approval levels and deputies",
+                ),
+            )
+        ),
         # Stores — internal supplies requisition
         PermissionDef(
             "stores.view",

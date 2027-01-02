@@ -223,3 +223,20 @@ async def check_invitation(
     ``role``. Called when an invitation is issued and again when it is accepted."""
     for guard in _invitation_guards.values():
         await guard(session, organisation_id, role)
+
+
+AssetCheck = Callable[[AsyncSession, str, str], Awaitable[bool]]
+_asset_check: AssetCheck | None = None
+
+
+def register_asset_check(check: AssetCheck) -> None:
+    global _asset_check
+    _asset_check = check
+
+
+async def active_asset_exists(
+    session: AsyncSession, organisation_id: str, asset_id: str
+) -> bool:
+    return _asset_check is not None and await _asset_check(
+        session, organisation_id, asset_id
+    )

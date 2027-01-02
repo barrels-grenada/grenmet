@@ -17,6 +17,11 @@ from .models import (
     BudgetDeputy,
     BudgetRequest,
     BudgetRequestDecision,
+    PurchaseDecision,
+    PurchaseLine,
+    PurchaseOrder,
+    PurchasePolicy,
+    PurchaseRound,
     Requisition,
     RequisitionLine,
     StockLevel,
@@ -99,7 +104,49 @@ async def _budget_request(session: AsyncSession, actor: User, entity_id: str) ->
     return await budget.read_visibility(session, actor, record_id)
 
 
+async def _purchase(
+    session: AsyncSession, actor: User, entity_id: str, *, policy: bool = False
+) -> bool:
+    from src.feature_flags.releases import PURCHASE_ORDERS
+    from src.feature_flags.service import is_enabled
+
+    from . import purchases
+
+    record_id = parse_uuid(entity_id)
+    return (
+        record_id is not None
+        and await is_enabled(session, PURCHASE_ORDERS.key)
+        and await purchases.history_visible(session, actor, record_id, policy=policy)
+    )
+
+
+async def _policy(session: AsyncSession, actor: User, entity_id: str) -> bool:
+    return await _purchase(session, actor, entity_id, policy=True)
+
+
 def register() -> None:
+    registry.register_entity("stores_purchase", _purchase)
+    registry.register_entity("stores_purchase_policy", _policy)
+    registry.track(
+        PurchasePolicy, record_type="stores_purchase_policy", sensitive=("levels",)
+    )
+    registry.track(
+        PurchaseOrder,
+        record_type="stores_purchase",
+        sensitive=("supplier", "budget_reference", "total_minor", "candidates"),
+    )
+    for model, kind, fields in (
+        (PurchaseLine, "line", ("amount_minor",)),
+        (PurchaseRound, "round", ("content", "levels")),
+        (PurchaseDecision, "decision", ("reason",)),
+    ):
+        registry.track(
+            model,
+            record_type=f"stores_purchase_{kind}",
+            entity_type="stores_purchase",
+            entity_id_attr="order_id",
+            sensitive=fields,
+        )
     registry.register_entity("stores_budget_request", _budget_request)
     registry.track(
         BudgetRequest,

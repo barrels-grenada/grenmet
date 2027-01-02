@@ -3320,6 +3320,70 @@
       "audit_reads": false,
       "description": "Read platform logs in the admin console"
     },
+    "purchasing.orders.decide": {
+      "binding": "organisation",
+      "entitlement": "purchasing",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Sign, reject or return an assigned purchase order"
+    },
+    "purchasing.orders.read": {
+      "binding": "organisation",
+      "entitlement": "purchasing",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Read department purchase orders"
+    },
+    "purchasing.orders.recover": {
+      "binding": "organisation",
+      "entitlement": "purchasing",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Return a blocked purchase order for revision"
+    },
+    "purchasing.orders.submit": {
+      "binding": "organisation",
+      "entitlement": "purchasing",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Submit a purchase order for approval"
+    },
+    "purchasing.orders.withdraw": {
+      "binding": "organisation",
+      "entitlement": "purchasing",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Withdraw a purchase order"
+    },
+    "purchasing.orders.write": {
+      "binding": "organisation",
+      "entitlement": "purchasing",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Prepare a department purchase order"
+    },
+    "purchasing.settings.manage": {
+      "binding": "organisation",
+      "entitlement": "purchasing",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Set purchase approval levels and deputies"
+    },
+    "purchasing.team.manage": {
+      "binding": "organisation",
+      "entitlement": "purchasing",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Manage purchasing roles"
+    },
     "requests.assistance.read": {
       "binding": "organisation",
       "entitlement": "requests",

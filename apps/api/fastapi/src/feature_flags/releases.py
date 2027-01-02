@@ -2,9 +2,9 @@
 
 How to use one: ``docs/agents/landing-switched-off.md``. A release switch is a
 feature flag that needs no database row to be on where the work is tried out. It is
-on in ``local``, on staging once ``staging`` is true, and never in production: there
-only a row that the owner creates in admin can switch it on. A row decides wherever
-there is one, so it can also switch the work off on staging.
+on in ``local`` unless ``local=False``, and on staging once ``staging`` is true.
+In production only a row that the owner creates in admin can switch it on.
+A row takes precedence wherever it exists, including on staging.
 
 For a switch that stays (a paid feature, a pilot), use ``keys.py``. Who may use a
 finished product is an entitlement (``src/organisations/entitlements.py``).
@@ -29,10 +29,14 @@ class ReleaseSwitch:
     staging: bool = False
     #: True when all of it happens in the browser, so no route or job has to ask.
     screen_only: bool = False
+    local: bool = True
 
     @property
     def environments(self) -> list[Environment]:
-        return ["local", "staging"] if self.staging else ["local"]
+        environments: list[Environment] = ["local"] if self.local else []
+        if self.staging:
+            environments.append("staging")
+        return environments
 
 
 #: The eRegister keeps what an observer typed in the browser until it is saved.
@@ -111,6 +115,10 @@ STAFF_TICKETS = ReleaseSwitch(
     remove_by=date(2027, 3, 26),
 )
 
+PURCHASE_ORDERS = ReleaseSwitch(
+    key="purchase-orders", issue=1894, remove_by=date(2027, 3, 26), local=False
+)
+
 OPS_BUDGET = ReleaseSwitch(
     key="ops-budget",
     issue=1873,
@@ -137,6 +145,7 @@ RELEASE_SWITCHES: tuple[ReleaseSwitch, ...] = (
     ACCOUNT_RESTORE,
     OPS_AIRPORT_SERVICES,
     STAFF_TICKETS,
+    PURCHASE_ORDERS,
     OPS_BUDGET,
     CMS_SIGNAL,
 )

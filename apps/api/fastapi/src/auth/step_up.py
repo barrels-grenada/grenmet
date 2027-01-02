@@ -46,7 +46,7 @@ STEP_UP_APP_KEY = "barrels-admin"
 #: is them where they read it (#3934). Every console check still asks for
 #: ``barrels-admin`` by name, so a stamp here never opens the console.
 STEP_UP_APP_KEYS = (STEP_UP_APP_KEY, "hr", "gaa-admin")
-#: Operations sessions take a code too, for the Janitor access writes alone (#5225).
+#: Operations accepts codes for Janitor access (#5225) and purchasing (#1894).
 #: Every other check refuses their stamp unless it passes ``include_ops=True``.
 OPS_APP_KEY = "ops"
 #: What a step-up stamp can approve (#4247). Every registered passkey action other than

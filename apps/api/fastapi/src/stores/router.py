@@ -17,7 +17,7 @@ from src.openapi_responses import (
 )
 from src.pagination import PaginationDep
 
-from . import access, budget, service
+from . import access, budget, purchase_router, service
 from .dependencies import BudgetContext, BudgetPageOrganisation, StoresContext
 from .models import BudgetRequestStatus, RequisitionStatus, StoreItem, StoreLocation
 from .schemas import (
@@ -57,6 +57,7 @@ from .schemas import (
 )
 
 router = APIRouter(prefix="/stores", tags=["stores"])
+router.include_router(purchase_router.router)
 
 ERRORS = {**AUTHENTICATED, **NOT_FOUND, **CONFLICT, **BAD_REQUEST}
 

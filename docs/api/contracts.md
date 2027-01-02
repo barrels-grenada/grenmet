@@ -3830,6 +3830,32 @@ answer with `Idempotency-Replayed: true` after the current access check. Reusing
 the key for a different request in the same organisation and route scope returns
 409. A refused booking leaves the key available for a corrected request.
 
+### Stores purchase orders
+
+Under `/api/v1/stores/org/purchase-orders` (#1894), send the bearer token and
+`X-Barrels-Organisation`. All routes return 404 while `purchase-orders` is off.
+See [roles](auth-reference.md#purchase-orders) and [approval rules](stores-reference.md#purchase-orders-1894).
+
+| Method and suffix | Result or input |
+| --- | --- |
+| GET collection | Newest first, `can_create`, `can_manage_settings`, `page`, `size`, optional `status`, `mine` (preparer), `waiting_for_me` (includes backups), `requisition_id`, `asset_id`, `budget_year` |
+| GET /{id} | Terms, lines, version, rounds with levels and decisions, current one-based step, eligible people, blocked state and remedy, personal action flags |
+| GET /{id}/print | After approval only, frozen supplier copy with number, issue year and approval timestamp |
+| POST collection | Draft with requisition ID, supplier, asset ID, budget reference and year, currency and one line with source line ID and full `amount_minor` |
+| PUT /{id} | Replace draft terms for the same requisition with the version read |
+| POST /{id}/submit or /withdraw | Send the version read |
+| POST /{id}/approve, /return or /reject | Send version, round and step as read, plus a reason for return or rejection |
+| GET /signers | Department signer directory for setup |
+| GET /settings?currency=… | Current settings or null |
+| PUT /settings | Currency, ordered levels and current version (zero for first save), returns the new version and settings |
+
+Order writes require `Idempotency-Key` and return detail (200). Retry the same
+request with the same key after a lost answer. Replay returns current detail
+under current access with `Idempotency-Replayed: true`. A changed payload under
+the same key or a stale version returns 409. Refresh before acting again.
+Invalid terms return 422. Missing authority returns 403 and orders outside
+the reader's scope return 404. Settings use version checks alone.
+
 ### Stores budget requests
 
 A department asks to spend from its budget on one item (#1894; pages in Ops at `/<org>/budget`). Same

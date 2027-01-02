@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-23
+**Last updated:** 2027-01-02
 
 Public request forms and the staff inbox behind them (#1892). Domain rules:
 `apps/api/fastapi/src/requests/AGENTS.md`. Every route starts with `/api/v1/requests`.
@@ -11,8 +11,14 @@ Public request forms and the staff inbox behind them (#1892). Domain rules:
 
 | Kind | Ends with |
 | --- | --- |
-| `lost_property`, `assistance`, `feedback` | `complete` or `decline` |
-| `filming`, `late_opening`, `cold_storage` | `approve` or `reject` (key `requests.requests.approve`) |
+| `lost_property`, `assistance`, `feedback`, `noise` | `complete` or `decline` |
+| `filming`, `late_opening`, `cold_storage`, `footage` | `approve` or `reject` (key `requests.requests.approve`) |
+
+Noise complaints record the day, Grenada time, place in words, sound and frequency.
+The system makes no attribution. Camera footage requests record one place in public
+words, a reason, whether the sender appears (yes, no or unsure) and an optional police
+or insurance reference. Both use a past occurrence within 365 days. Footage takes one
+interval of 1 to 60 minutes on that day, ending no later than now in Grenada.
 
 States: `new`, `in_progress`, `waiting_for_sender`, `done`, `declined`.
 
@@ -37,18 +43,22 @@ answers passes.
 
 Sending works in this order: size, fields, the limit a minute, the site and form, the bot
 check with no transaction open, the limit an hour, the site and form again, the write. The
-number of saved requests never closes a form. Past 30 an hour in one organisation its mails
-go out one request a minute, each after the last one waiting, and inbox readers get one notice an hour.
-When the next free minute is more than 4 hours away the request is stored without its two
-mails; the sender has the reference from the answer. A confirmation that still waits when
+number of saved requests never closes a form. Each organisation has separate hourly
+counts and mail schedules for footage and for all other requests. Past 30 an hour,
+each queue sends one request's mail a minute and alerts its readers once per clock hour.
+When the next free minute is more than 4 hours away the page gives the sender the
+stored reference and the service skips the mails. A confirmation that still waits when
 staff answer is not sent. Closing or reopening a request also drops every earlier mail to
 its sender that has not left yet, so a withdrawn approval cannot arrive after the refusal.
 
 The write waits at most 5 seconds for each lock. After that the answer is 503, nothing is
 stored and the same request, with the same `request_key`, may be sent again.
 
-One mailbox gets at most 5 confirmations a day from an organisation, counted across dots
-and `+` tags. A suppressed address gets none, also when it is suppressed while the mail waits.
+Each queue allows up to 5 confirmations per mailbox per organisation in 24 hours,
+counting dots and `+` tags together. Daily counts, the reason on the received step,
+mailbox locks and pacing locks are local to that queue. Visitor limits, Turnstile,
+the site and request key used for retries, and address suppression apply across forms.
+A suppressed address gets no mail, including mail still waiting.
 
 `details` in the request body is typed by `details.kind`. `airport` is needed when the
 forms route lists airports and refused when it lists none.
@@ -75,8 +85,18 @@ organisation is 404.
 | `GET /org/settings`, `PUT /org/settings` | `requests.settings.read`, `.manage` |
 | `POST /org/people/export`, `/org/people/erase` (email in the body, audited, account session with two-step sign-in) | `requests.people.export`, `.erase` |
 
+The inbox returns `visible_kinds` for its filter. Every footage read and action
+also needs `requests.footage.read`. Without it, inbox rows and totals omit footage
+even with a kind filter, and a direct lookup returns 404. Only readers with both
+keys can be assigned. Opening a public form grants no access to submissions.
+
+Footage requires `approve` or `reject` and refuses `wait` (409). Both decisions
+use fixed instructions to call the airport with the reference. The API substitutes
+those instructions for any supplied answer, including the required field on refusal.
+There is no upload or delivery of footage.
+
 A move the state refuses is 409. Answers of `wait`, `complete`, `decline`, `approve`
-and `reject` are mailed to the sender, and the subject names the decision. `reopen` mails
+and `reject` for the other kinds are mailed to the sender, and the subject names the decision. `reopen` mails
 that the request is looked at again, without the reason. After the contact details are
 removed a request can still be closed: nothing is mailed and the text is not stored.
 Nobody decides on a request sent from their own address (409). A request of an approval kind
@@ -94,10 +114,21 @@ whose request it is. A found item has its own `steps` (`edit`, `match`, `unmatch
 offers those; each route still decides. `assignee_name` and
 `actor_name` are names only, never an address, and null for an account without a name.
 
-Notices to staff (the site's inbox, the bell) and the organisation's history never name the
-kind, because their readers may not have `requests.assistance.read`. The mail to the site's
-inbox leaves the reference out for the same reason. A reader who finds nothing new after such a
-mail can still guess that it was about assistance: accepted, because staff have to be told.
+An assignment step records the chosen person's `assignee_user_id` separately from the
+actor. The history resolves `assignee_name` when read. The ID is null for other steps,
+team-only assignments, clearing a person and older entries without a recorded assignee.
+Both staff IDs remain when sender details are removed. Neither goes in the step text.
+
+Footage arrivals alert only active readers with both keys. If nobody receives the
+arrival notice, including when the organisation or all readers switch it off, the
+service logs one neutral warning with the organisation ID. The site inbox
+receives notices for other kinds, with the kind and reference omitted. Assignment
+notices go only to the selected eligible reader.
+
+Footage steps and their actors appear only in the permission-checked request history.
+The shared organisation audit tracks other requests including assignment, state,
+closing and removal. It excludes mail scheduling. Person export and erasure entries
+record the operator and the count of non-footage requests handled.
 
 A step on a request (assign, `start`, `wait`, the four that close it, `reopen`) takes `seen`: the
 number of `history` lines, `found_item_ids` and `collected_item_ids` that were shown. It is
@@ -127,27 +158,38 @@ again, also when that request's contact details were removed: whoever collects i
 recorded, and that name goes with the retention period.
 
 Bundles: `requests-officer`, `requests-assistance`, `requests-approver`,
-`requests-manager`, `requests-privacy`, `requests-team`. Members get nothing without
-one. Organisation owners and admins hold every key except `requests.people.export` and
-`requests.people.erase`: those two need the role `requests-privacy`, which an owner with
-two-step sign-in gives by name.
+`requests-manager`, `requests-privacy`, `requests-footage`, `requests-team`. Members get
+nothing without one. Even owners and admins need named grants for
+`requests-privacy` (export and erase) and `requests-footage` (footage access only).
+An owner with two-step sign-in grants each separately to another member.
+A job template cannot suggest either role. Pair the latter with `requests-approver` for a member who decides footage requests.
 
 ## Settings
+
+Opening camera footage requires an active member with both `requests.requests.read`
+and `requests.footage.read`. Otherwise the save returns 409 with the reason.
+This check runs when the form changes from closed to open.
 
 `open_kinds`, `airports`, `teams`, `retention_days` (90 to 730, default 180). With no
 settings saved, no form is open. A request keeps the period its form showed, or
 today's setting if that is shorter. The page sends the period it showed as `retention_days`,
 so a setting raised while somebody fills in the form does not lengthen it.
+For footage the server caps the promise at 90 days. The daily job clears contact
+details, answers, history text and sender mail 90 days from receipt, even while
+open. The normal reference, kind, state and dates remain.
 
 ## One person's data
 
 The export holds everything stored under the address, internal notes and requests other
 people sent with it included. Without `requests.assistance.read` it leaves assistance
-requests out and gives their number in `assistance_left_out`. `collected_by` can name
+requests out and gives their number in `assistance_left_out`. Export and erasure
+include footage only with `requests.footage.read`. Both responses return
+`footage_included` based solely on this grant, even for an empty result. When
+false, have an operator with the grant perform the action too. `collected_by` can name
 somebody else, who came for the item: decide on that name before you pass the export on.
 A matched item that is still held is left out, and so is the log of the mail sent to the
 person about these requests.
 
-Erasing covers every kind and the mail to the sender of the erased requests; the
+Erasing covers assistance and the mail to the sender of the erased requests. The
 organisation's other mail stays, and so does a request that arrives at the same moment,
 with its confirmation.

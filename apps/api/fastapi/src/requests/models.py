@@ -31,6 +31,8 @@ class RequestKind(str, Enum):
     LOST_PROPERTY = "lost_property"
     ASSISTANCE = "assistance"
     FEEDBACK = "feedback"
+    NOISE = "noise"
+    FOOTAGE = "footage"
     FILMING = "filming"
     LATE_OPENING = "late_opening"
     COLD_STORAGE = "cold_storage"
@@ -38,7 +40,12 @@ class RequestKind(str, Enum):
 
 #: Kinds that end with a decision, which needs ``requests.requests.approve``.
 APPROVAL_KINDS = frozenset(
-    {RequestKind.FILMING, RequestKind.LATE_OPENING, RequestKind.COLD_STORAGE}
+    {
+        RequestKind.FILMING,
+        RequestKind.LATE_OPENING,
+        RequestKind.COLD_STORAGE,
+        RequestKind.FOOTAGE,
+    }
 )
 
 
@@ -228,6 +235,8 @@ class RequestEvent(Base):
     action: Mapped[str] = mapped_column(String(20))
     #: Null for the sender and for automatic removal.
     actor_user_id: Mapped[uuid.UUID | None]
+    #: Person selected at this assignment, retained alongside the actor.
+    assignee_user_id: Mapped[uuid.UUID | None]
     text: Mapped[str | None] = mapped_column(Text)
     #: True when ``text`` was mailed to the sender.
     sent_to_sender: Mapped[bool] = mapped_column(default=False)

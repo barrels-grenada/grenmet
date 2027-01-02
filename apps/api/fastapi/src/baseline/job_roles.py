@@ -82,9 +82,10 @@ NEVER_SUGGESTED_KEYS = frozenset(
     }
 )
 #: The same for the organisation's member roles: who sent an anonymous report, and the
-#: export or erasure of what is held about one person.
+#: handling of footage requests or one person’s data.
 NEVER_SUGGESTED_MEMBERSHIP_ROLES = frozenset(
     {
+        "requests-footage",
         "requests-privacy",
         "safety-report-contacts",
         "safety-report-remover",

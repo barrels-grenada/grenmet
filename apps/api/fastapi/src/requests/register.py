@@ -33,8 +33,14 @@ DOMAIN = Domain(
     account_deletion=("src.requests.privacy:on_account_deleted",),
     # Organisation keys, one per action (ADR-0067). No API key reaches requests.
     permissions=(
-        _key("requests.requests.read", "read the inbox (not assistance requests)"),
+        _key(
+            "requests.requests.read",
+            "read the inbox except separately protected requests",
+        ),
         _key("requests.assistance.read", "also see passenger assistance requests"),
+        _key(
+            "requests.footage.read", "also see camera footage requests", grant_only=True
+        ),
         _key("requests.requests.progress", "start a request or ask the sender"),
         _key("requests.requests.assign", "assign a request to a person or team"),
         _key("requests.requests.complete", "complete a request with an answer"),

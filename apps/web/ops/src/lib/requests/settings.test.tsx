@@ -38,6 +38,7 @@ import { OFFICER } from "@/test/request-fixtures";
 import { SETTINGS_CONFLICT, saveSettings } from "./settings";
 import { saveSettingsSchema } from "./settings-inputs";
 
+const BOTH_KEYS = /both the requests inbox and camera footage requests/u;
 const NOW: RequestSettingsPublic = {
   open_kinds: ["feedback"],
   airports: ["North"],
@@ -65,6 +66,38 @@ beforeEach(() => orgRequest.mockReset());
 afterEach(cleanup);
 
 describe("the settings of the requests", () => {
+  it("leaves both new forms closed until selected", async () => {
+    await show(NOW);
+    for (const name of ["Noise complaint", "Camera footage request"]) {
+      expect(screen.getByRole("checkbox", { name })).not.toBeChecked();
+    }
+    expect(
+      saveSettingsSchema.parse({
+        ...posted(),
+        open_noise: "1",
+        open_footage: "1",
+        staffed: "1",
+      }).body.open_kinds
+    ).toEqual(["feedback", "noise", "footage"]);
+  });
+
+  it("explains the two permissions at the footage switch and keeps the API refusal", async () => {
+    await show(NOW);
+    expect(
+      screen.getByRole("checkbox", { name: "Camera footage request" })
+    ).toHaveAccessibleDescription(BOTH_KEYS);
+    const message =
+      "To open Camera footage, give an active staff member access to both the requests inbox and camera footage requests.";
+    orgRequest.mockResolvedValueOnce(NOW);
+    orgRequest.mockRejectedValueOnce(new OpsApiError(409, message));
+    expect(
+      await save({ ...posted(), open_footage: "1", staffed: "1" })
+    ).toEqual({
+      kind: "conflict",
+      message,
+    });
+  });
+
   it("goes back unchanged when nothing was touched", async () => {
     await show(NOW);
     const { can_change: _can, ...rest } = NOW;

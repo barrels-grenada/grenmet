@@ -85,8 +85,10 @@ export default function PrivacyPage() {
             <li>
               Requests: your contact details, your answers and our messages are
               removed a set number of days after the request is closed. Each
-              form shows the number. A request that stays untouched for two
-              years is cleared as well.
+              form shows the number. For camera footage requests, we remove
+              these details 90 days after we receive the request, even if it is
+              still open. A request that stays untouched for two years is
+              cleared as well.
             </li>
             <li>Page feedback comments are deleted after 24 months.</li>
           </ul>
@@ -103,10 +105,10 @@ export default function PrivacyPage() {
             and describe the message. Do not include passwords.
           </p>
           <p className="mt-2">
-            A copy of your requests holds everything stored under your email
-            address: what you sent, our answers and the internal notes of staff.
-            We do not check who types an address into a form, so the copy can
-            also hold requests that somebody else sent with yours.
+            A copy of your requests includes what staff are allowed to see under
+            your email address: what you sent, our answers and the internal
+            notes of staff. We do not check who types an address into a form, so
+            the copy can also hold requests that somebody else sent with yours.
           </p>
         </section>
       </div>

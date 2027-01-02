@@ -1,8 +1,8 @@
 """The staff inbox: settings, reading, assignment and the way to an answer (#1892).
 
 Functions flush; the router commits. Every read and write is limited to the caller's
-organisation and to the kinds the caller may see (``visible_kinds``): an assistance
-request can say something about a person's health, so it needs a key of its own.
+organisation and to the kinds the caller may see (``visible_kinds``). Assistance and
+camera footage each require a separate key.
 """
 
 import uuid
@@ -60,7 +60,10 @@ from .schemas import (
 from .transitions import is_closed, move_request
 
 READ_KEY = "requests.requests.read"
-ASSISTANCE_KEY = "requests.assistance.read"
+_EXTRA_KEYS = {
+    RequestKind.ASSISTANCE.value: "requests.assistance.read",
+    RequestKind.FOOTAGE.value: "requests.footage.read",
+}
 ITEMS_KEY = "requests.found_items.read"
 MANAGE_KEY = "requests.settings.manage"
 ANSWERED_FIRST = "Answered before the confirmation was sent"
@@ -135,6 +138,16 @@ async def update_settings(
         _values(body),
     ):
         raise RequestConflictError("The settings changed after they were read")
+    footage = RequestKind.FOOTAGE.value
+    if (
+        footage in body.open_kinds
+        and footage not in row.open_kinds
+        and not await readers(session, organisation_id, reader_keys(footage))
+    ):
+        raise RequestConflictError(
+            "To open Camera footage, give an active staff member access to both "
+            "the requests inbox and camera footage requests."
+        )
     row.open_kinds = sorted({kind.value for kind in body.open_kinds})
     row.airports = list(body.airports)
     row.teams = list(body.teams)
@@ -148,12 +161,12 @@ async def update_settings(
 async def visible_kinds(
     session: AsyncSession, membership: Membership
 ) -> frozenset[str]:
-    kinds = {kind.value for kind in RequestKind}
-    if ASSISTANCE_KEY not in await grants.effective_keys(
-        session, membership=membership
-    ):
-        kinds.discard(RequestKind.ASSISTANCE.value)
-    return frozenset(kinds)
+    held = await grants.effective_keys(session, membership=membership)
+    return frozenset(
+        kind.value
+        for kind in RequestKind
+        if kind.value not in _EXTRA_KEYS or _EXTRA_KEYS[kind.value] in held
+    )
 
 
 async def find(
@@ -205,10 +218,11 @@ async def inbox(
     mine: bool,
     skip: int,
     limit: int,
-) -> tuple[list[SenderRequestSummary], int]:
+) -> tuple[list[SenderRequestSummary], int, frozenset[str]]:
+    kinds = await visible_kinds(session, context.membership)
     where = [
         SenderRequest.organisation_id == context.organisation_id,
-        SenderRequest.kind.in_(await visible_kinds(session, context.membership)),
+        SenderRequest.kind.in_(kinds),
     ]
     if kind is not None:
         where.append(SenderRequest.kind == kind.value)
@@ -233,7 +247,7 @@ async def inbox(
     names = await shown_names.names_of(
         session, {row.assignee_user_id for row in rows if row.assignee_user_id}
     )
-    return [_summary(row, names) for row in rows], count or 0
+    return [_summary(row, names) for row in rows], count or 0, kinds
 
 
 async def events_of(session: AsyncSession, request_id: str) -> Sequence[RequestEvent]:
@@ -269,7 +283,9 @@ async def detail(
     request = await find(session, context, request_id)
     events = await events_of(session, request.id)
     mails = await mail.states(session, request, events)
-    people = {request.assignee_user_id, *(event.actor_user_id for event in events)}
+    people = {request.assignee_user_id}
+    for event in events:
+        people.update((event.actor_user_id, event.assignee_user_id))
     names = await shown_names.names_of(session, {who for who in people if who})
     held = await grants.effective_keys(session, membership=context.membership)
     matched, collected = await _item_ids(session, request)
@@ -286,6 +302,8 @@ async def detail(
                     action=RequestAction(event.action),
                     actor_user_id=event.actor_user_id,
                     actor_name=_name(names, event.actor_user_id),
+                    assignee_user_id=event.assignee_user_id,
+                    assignee_name=_name(names, event.assignee_user_id),
                     text=event.text,
                     sent_to_sender=event.sent_to_sender,
                     mail=mails.get(event.id),
@@ -417,6 +435,8 @@ async def wait_for_sender(
     body: RequestAnswerRequired,
 ) -> None:
     request = await _find_as_seen(session, context, request_id, body.seen)
+    if request.kind == RequestKind.FOOTAGE.value:
+        raise RequestConflictError("Only a decision can be sent for camera footage")
     question = body.answer
     if request.email is None:
         raise RequestConflictError("The sender's contact details were removed")
@@ -458,6 +478,12 @@ async def finish(
         raise RequestConflictError(
             "The sender's contact details were removed, so it can only be refused"
         )
+    if request.kind == RequestKind.FOOTAGE.value:
+        # No staff text or link can reach the sender, even via a direct API call.
+        answer = (
+            "Call the airport and give your reference to discuss the next steps. "
+            "No footage is sent by email."
+        )
     granted = action in (RequestAction.APPROVED, RequestAction.COMPLETED)
     move_request(request, RequestState.DONE if granted else RequestState.DECLINED)
     await _drop_earlier_mail(session, request)
@@ -496,10 +522,9 @@ async def write_note(
     await session.flush()
 
 
-def _reader_keys(kind: str) -> frozenset[str]:
-    if kind == RequestKind.ASSISTANCE.value:
-        return frozenset({READ_KEY, ASSISTANCE_KEY})
-    return frozenset({READ_KEY})
+def reader_keys(kind: str) -> frozenset[str]:
+    extra = _EXTRA_KEYS.get(kind)
+    return frozenset({READ_KEY, extra} if extra else {READ_KEY})
 
 
 async def readers(
@@ -525,7 +550,7 @@ async def assignees(
 ) -> RequestAssignees:
     request = await find(session, context, request_id)
     settings = await get_settings(session, context.organisation_id)
-    people = await readers(session, context.organisation_id, _reader_keys(request.kind))
+    people = await readers(session, context.organisation_id, reader_keys(request.kind))
     return RequestAssignees(
         data=[
             RequestAssignee(user_id=person.id, name=shown_names.name_of(person))
@@ -549,7 +574,7 @@ async def _require_reader(
             User.is_active,
         )
     )
-    if membership is None or not _reader_keys(
+    if membership is None or not reader_keys(
         request.kind
     ) <= await grants.effective_keys(session, membership=membership):
         raise AppValidationError("This person cannot open the request")
@@ -574,7 +599,8 @@ async def assign(
     is_new = body.assignee_user_id != request.assignee_user_id
     request.assignee_user_id = body.assignee_user_id
     request.team = body.team
-    _record(session, request, context, RequestAction.ASSIGNED)
+    event = _record(session, request, context, RequestAction.ASSIGNED)
+    event.assignee_user_id = body.assignee_user_id
     if is_new and body.assignee_user_id is not None:
         await notification_service.notify(
             session,

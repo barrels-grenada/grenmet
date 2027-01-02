@@ -10,6 +10,8 @@ export type RequestHistoryEntry = {
   action: RequestAction;
   actor_user_id: string | null;
   actor_name: string | null;
+  assignee_user_id?: string | null;
+  assignee_name?: string | null;
   text: string | null;
   sent_to_sender: boolean;
   mail: RequestMailState | null;

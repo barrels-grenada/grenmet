@@ -2,7 +2,7 @@
 
 No card repeats what the sender typed: anybody can enter somebody else's address on
 a public form, so the mail must not carry a stranger's words. The staff notice holds
-the reference only: its inbox may be read by people who may not see assistance
+neither kind nor reference: its inbox may be read by people who may not see assistance
 requests, and naming the other kinds would give those away.
 """
 
@@ -14,6 +14,8 @@ from .models import RequestAction, RequestKind
 KIND_LABELS: dict[str, str] = {
     RequestKind.LOST_PROPERTY.value: "Lost property",
     RequestKind.ASSISTANCE.value: "Passenger assistance",
+    RequestKind.NOISE.value: "Noise complaint",
+    RequestKind.FOOTAGE.value: "Camera footage request",
     RequestKind.FEEDBACK.value: "Feedback or compliment",
     RequestKind.FILMING.value: "Filming and photography",
     RequestKind.LATE_OPENING.value: "Late opening",

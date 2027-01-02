@@ -154,7 +154,8 @@ async def read_request_settings(
     summary="Save the request settings",
     description=(
         "Replaces every setting. A form is public once its kind is open. With `seen`, "
-        "only while the settings are still those."
+        "only while the settings are still those. Opening footage requires an active "
+        "member who can read both the inbox and footage requests (409 otherwise)."
     ),
     responses={**READ_ERRORS, **CONFLICT},
 )
@@ -176,7 +177,7 @@ async def save_request_settings(
     summary="List requests",
     description=(
         "Newest first. Assistance requests are left out for a reader without "
-        "`requests.assistance.read`."
+        "`requests.assistance.read`. Camera footage requires the named grant `requests.footage.read`."
     ),
     responses=READ_ERRORS,
 )
@@ -190,7 +191,7 @@ async def list_requests(
     team: Annotated[str | None, Query(max_length=80)] = None,
     mine: bool = False,
 ) -> SenderRequestPage:
-    data, count = await service.inbox(
+    data, count, kinds = await service.inbox(
         session,
         context,
         kind=kind,
@@ -200,7 +201,11 @@ async def list_requests(
         skip=page.skip,
         limit=page.size,
     )
-    return SenderRequestPage(data=data, count=count)
+    return SenderRequestPage(
+        data=data,
+        count=count,
+        visible_kinds=[kind for kind in RequestKind if kind.value in kinds],
+    )
 
 
 @router.get(
@@ -245,7 +250,7 @@ async def start_request(
     description=(
         "Mails the question and waits for the sender. The mail points to the site's "
         "contact form for the answer, except for passenger assistance: there the "
-        "question itself must say how to answer, for example with a phone number."
+        "question itself must say how to answer. Camera footage requests refuse questions (409)."
     ),
     responses=WRITE_ERRORS,
 )
@@ -407,7 +412,8 @@ async def decline_request(
     status_code=status.HTTP_200_OK,
     summary="Approve a request",
     description=(
-        "Filming, late opening and cold storage only. Mails the answer. 409 for a "
+        "Filming, late opening and cold storage mail the answer. "
+        "Camera footage requires the named grant and sends fixed next steps instead. 409 for a "
         "request sent from your own email address, and once the contact details are "
         "removed: such a request can only be refused."
     ),
@@ -433,7 +439,8 @@ async def approve_request(
     status_code=status.HTTP_200_OK,
     summary="Refuse a request that needs approval",
     description=(
-        "Filming, late opening and cold storage only. Mails the reason. 409 for a "
+        "Filming, late opening and cold storage mail the reason. "
+        "Camera footage requires the named grant and sends fixed next steps instead. 409 for a "
         "request sent from your own email address."
     ),
     responses=WRITE_ERRORS,
@@ -692,7 +699,9 @@ async def dispose_found_item(
     description=(
         "Every request sent with the email in the body, internal notes included. "
         "Without `requests.assistance.read` it leaves assistance requests out and says "
-        "how many. Anybody can type an address, so requests others sent with it are in "
+        "how many. If footage_included is false, a person with the footage grant "
+        "must also run this export. The flag reflects only the operator's access. "
+        "Anybody can type an address, so requests others sent with it are in "
         "it too. Check that the person asking owns the address first. `collected_by` can "
         "name somebody else, who came for the item: decide on that name before you pass "
         "the export on. It is audited and needs an account session with two-step sign-in."
@@ -713,7 +722,7 @@ async def export_request_person(
         organisation_id=context.organisation_id,
         actor_id=context.user.id,
         action="export",
-        requests=len(found.requests),
+        requests=sum(row.kind != RequestKind.FOOTAGE for row in found.requests),
     )
     await session.commit()
     return found
@@ -726,7 +735,9 @@ async def export_request_person(
     summary="Erase a sender's details",
     description=(
         "Removes the contact details, answers and texts of every request sent with "
-        "the email in the body, assistance included, and the request mail sent to it. "
+        "the email in the body, including assistance, and the associated sender mail. "
+        "Footage requires its named grant. If footage_included is false, a person "
+        "with the grant must also run this erasure. The flag reflects only access. "
         "Irreversible. Needs an account session with two-step sign-in."
     ),
     responses=READ_ERRORS,
@@ -739,15 +750,6 @@ async def erase_request_person(
     body: RequestPersonLookup,
 ) -> RequestPersonErased:
     await privileged_mfa.require_mfa_session(session, context.user, token=token)
-    count = await privacy.erase_person(
-        session, context.organisation_id, str(body.email)
-    )
-    privacy.record_privacy_action(
-        session,
-        organisation_id=context.organisation_id,
-        actor_id=context.user.id,
-        action="erase",
-        requests=count,
-    )
+    result = await privacy.erase_person(session, context, str(body.email))
     await session.commit()
-    return RequestPersonErased(requests=count)
+    return result

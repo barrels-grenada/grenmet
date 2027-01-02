@@ -901,6 +901,9 @@ export type { FlightBoardResponse } from "./FlightBoardResponse.js";
 export type { FlightBoardResponsePropertiesBoardEnum } from "./FlightBoardResponsePropertiesBoardEnum.js";
 export { flightBoardResponsePropertiesBoardEnum } from "./FlightBoardResponsePropertiesBoardEnum.js";
 export type { FlightRow } from "./FlightRow.js";
+export type { FootageDetails } from "./FootageDetails.js";
+export type { FootageDetailsPropertiesInFootageEnum } from "./FootageDetailsPropertiesInFootageEnum.js";
+export { footageDetailsPropertiesInFootageEnum } from "./FootageDetailsPropertiesInFootageEnum.js";
 export type { ForecastCondition } from "./ForecastCondition.js";
 export type { ForecastConditionPropertiesQuantityAnyOfEnum } from "./ForecastConditionPropertiesQuantityAnyOfEnum.js";
 export { forecastConditionPropertiesQuantityAnyOfEnum } from "./ForecastConditionPropertiesQuantityAnyOfEnum.js";
@@ -1402,6 +1405,7 @@ export type { NhcPrefillRequestPropertiesKindEnum } from "./NhcPrefillRequestPro
 export { nhcPrefillRequestPropertiesKindEnum } from "./NhcPrefillRequestPropertiesKindEnum.js";
 export type { NhcPullRequest } from "./NhcPullRequest.js";
 export type { NhcSourceCheck } from "./NhcSourceCheck.js";
+export type { NoiseDetails } from "./NoiseDetails.js";
 export type { NoticeCreate } from "./NoticeCreate.js";
 export type { NoticeDepartmentOption } from "./NoticeDepartmentOption.js";
 export type { NoticeRoleOption } from "./NoticeRoleOption.js";

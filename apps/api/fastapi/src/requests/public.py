@@ -7,7 +7,7 @@ the delivery log. Functions flush; the router commits.
 import logging
 from datetime import datetime, timedelta
 
-from sqlalchemy import func, select, text
+from sqlalchemy import ColumnElement, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.contact_forms import service as contact_service
@@ -25,8 +25,10 @@ from .exceptions import FormNotOpenError, LookupFailedError, RequestConflictErro
 from .kinds import check_dates
 from .models import (
     DEFAULT_RETENTION_DAYS,
+    MIN_RETENTION_DAYS,
     RequestAction,
     RequestEvent,
+    RequestKind,
     RequestSettings,
     SenderRequest,
 )
@@ -35,7 +37,7 @@ from .schemas import RequestFormsPublic, SenderRequestCreate
 logger = logging.getLogger(__name__)
 
 PRODUCT = "requests"
-#: Confirmations one address gets in a day: a stranger can type any address.
+#: Confirmations one address gets per queue in a day.
 MAX_CONFIRMATIONS_A_DAY = 5
 #: What the staff history says when a request got no confirmation.
 OVER_DAILY_LIMIT = (
@@ -44,7 +46,7 @@ OVER_DAILY_LIMIT = (
 )
 SUPPRESSED = "No confirmation was mailed: this address cannot get our mail."
 FLOOD_FULL = "No confirmation was mailed: too many requests came in at once."
-#: Requests one organisation gets in an hour before its mails slow down.
+#: Requests per organisation and queue in an hour before its mails slow down.
 BUSY_AN_HOUR = 30
 #: The longest a mail waits in a flood. A request past it is stored without mails, so a
 #: flood that lasts for days leaves no queue of days behind it.
@@ -141,12 +143,24 @@ async def require_sendable(
         await require_target(session, site, body)
 
 
+def _queue_key(request: SenderRequest) -> str:
+    prefix = "restricted:" if request.kind == RequestKind.FOOTAGE.value else ""
+    return f"{prefix}{request.organisation_id}"
+
+
+def _same_queue(request: SenderRequest) -> ColumnElement[bool]:
+    """Footage has its own daily and hourly limits and mail schedule."""
+    footage = SenderRequest.kind == RequestKind.FOOTAGE.value
+    return footage if request.kind == RequestKind.FOOTAGE.value else ~footage
+
+
 async def _saved_since(
     session: AsyncSession, request: SenderRequest, age: timedelta, *, same_sender: bool
 ) -> int:
     where = [
         SenderRequest.organisation_id == request.organisation_id,
         SenderRequest.created_at > utc_now() - age,
+        _same_queue(request),
     ]
     if same_sender:
         where.append(SenderRequest.sender_hash == request.sender_hash)
@@ -163,12 +177,39 @@ async def _why_unconfirmed(session: AsyncSession, request: SenderRequest) -> str
     taken under a lock. ``sender_hash`` counts spellings of one mailbox together."""
     assert request.email is not None
     await _lock(
-        session, f"requests-confirm:{request.organisation_id}:{request.sender_hash}"
+        session, f"requests-confirm:{_queue_key(request)}:{request.sender_hash}"
     )
     if await notification_service.is_suppressed(session=session, email=request.email):
         return SUPPRESSED
     today = await _saved_since(session, request, timedelta(days=1), same_sender=True)
     return OVER_DAILY_LIMIT if today > MAX_CONFIRMATIONS_A_DAY else None
+
+
+async def _ring(
+    session: AsyncSession, request: SenderRequest, *, flood_hour: str | None = None
+) -> None:
+    footage = request.kind == RequestKind.FOOTAGE.value
+    keys = (
+        service.reader_keys(request.kind) if footage else frozenset({service.READ_KEY})
+    )
+    people = await service.readers(session, request.organisation_id, keys)
+    notified = await notification_service.notify(
+        session,
+        event_key=notifications.MANY_RECEIVED if flood_hour else notifications.RECEIVED,
+        organisation_id=request.organisation_id,
+        recipients=[person.id for person in people],
+        context={"count": BUSY_AN_HOUR} if flood_hour else {},
+        dedupe_key=(
+            f"requests-many:{_queue_key(request)}:{flood_hour}" if flood_hour else None
+        ),
+        recipients_only=True,
+    )
+    # A repeat of the hourly notice can legitimately reach zero new readers.
+    if not people or (not flood_hour and not notified):
+        logger.warning(
+            "No reader notified for an incoming request",
+            extra={"organisation_id": request.organisation_id},
+        )
 
 
 async def _pace(
@@ -182,29 +223,21 @@ async def _pace(
     page and staff have the inbox and the notice. One lock covers the count, the
     minute taken and the notice: without it two requests at once would take the same
     minute, and the second notice would fail on its unique key and undo its request."""
-    await _lock(session, f"requests-pace:{request.organisation_id}")
+    await _lock(session, f"requests-pace:{_queue_key(request)}")
     now = utc_now()
     over = (
         await _saved_since(session, request, timedelta(hours=1), same_sender=False)
         - BUSY_AN_HOUR
     )
     if over <= 0:
+        if request.kind == RequestKind.FOOTAGE.value:
+            await _ring(session, request)
         return True, None
-    people = await service.readers(
-        session, request.organisation_id, frozenset({service.READ_KEY})
-    )
-    await notification_service.notify(
-        session,
-        event_key=notifications.MANY_RECEIVED,
-        organisation_id=request.organisation_id,
-        recipients=[person.id for person in people],
-        context={"count": BUSY_AN_HOUR},
-        dedupe_key=f"requests-many:{request.organisation_id}:{now:%Y%m%d%H}",
-        recipients_only=True,
-    )
+    await _ring(session, request, flood_hour=f"{now:%Y%m%d%H}")
     last = await session.scalar(
         select(func.max(SenderRequest.mails_at)).where(
-            SenderRequest.organisation_id == request.organisation_id
+            SenderRequest.organisation_id == request.organisation_id,
+            _same_queue(request),
         )
     )
     due = max(now, last or now) + timedelta(minutes=1)
@@ -217,7 +250,7 @@ async def _pace(
 async def submit(
     session: AsyncSession, site: ResolvedSite, body: SenderRequestCreate
 ) -> SenderRequest:
-    """Store the request, tell the site's inbox and confirm to the sender.
+    """Store the request, alert its readers and confirm to the sender.
 
     Raises the driver's ``lock_not_available`` after ``LOCK_WAIT``; the router answers it."""
     await session.execute(
@@ -241,7 +274,9 @@ async def submit(
         phone=body.phone,
         details=body.details.model_dump(mode="json"),
         # The setting may have changed since the page was read: the shorter one holds.
-        promised_days=min(body.retention_days, open_forms.retention_days),
+        promised_days=MIN_RETENTION_DAYS
+        if body.details.kind == RequestKind.FOOTAGE
+        else min(body.retention_days, open_forms.retention_days),
     )
     session.add(request)
     await session.flush()
@@ -251,19 +286,25 @@ async def submit(
         action=RequestAction.RECEIVED.value,
     )
     session.add(received)
-    logger.info(
-        "Public request received",
-        extra={"organisation_id": site.organisation_id, "subject_id": request.id},
-    )
-    mailed, run_at = await _pace(session, request)
-    if not mailed:
-        logger.warning(
-            "Public request stored without mails: the queue of a flood is full",
+    footage = request.kind == RequestKind.FOOTAGE.value
+    if not footage:
+        logger.info(
+            "Public request received",
             extra={"organisation_id": site.organisation_id, "subject_id": request.id},
         )
+    mailed, run_at = await _pace(session, request)
+    if not mailed:
+        if not footage:
+            logger.warning(
+                "Public request stored without mails: the queue of a flood is full",
+                extra={
+                    "organisation_id": site.organisation_id,
+                    "subject_id": request.id,
+                },
+            )
         received.text = FLOOD_FULL
         return request
-    inbox = contact_service.site_recipient(site.key, site)
+    inbox = None if footage else contact_service.site_recipient(site.key, site)
     if inbox:
         mail.tell_staff(
             session,
@@ -272,7 +313,7 @@ async def submit(
             card=email_cards.for_staff(),
             run_at=run_at,
         )
-    else:
+    elif not footage:
         logger.warning(
             "Public request received, but the site has no inbox to tell",
             extra={"organisation_id": site.organisation_id, "subject_id": request.id},

@@ -11,6 +11,10 @@ import { requestPersonRecordSchema } from "./requestPersonRecordSchema.js";
  */
 export const requestPersonExportSchema = z.object({
   /**
+   * Footage Included
+   */
+  footage_included: z.boolean(),
+  /**
    * Requests
    */
   requests: z.array(requestPersonRecordSchema),

@@ -346,8 +346,14 @@ member writes under `/{organisation_id}/admin/members` stay superuser-only; orga
   when too many people send at once. A stored request still answers its reference to the same
   `request_key` after the form closes or a date in it passes. `start` (`SeenForm`) and `unmatch`
   (`FoundItemUnmatch`) take an optional body with what the page showed; without one nothing is
-  compared. Routes, keys and states: [requests reference](./requests-reference.md).
-  The export and erase routes need an account session with two-step sign-in.
+  compared. The opt-in kinds `noise` and `footage` use the same routes. The inbox
+  includes `visible_kinds` and excludes footage from rows and counts without
+  `requests.footage.read`. Opening footage in settings requires an active reader
+  with both keys (409 otherwise). History includes nullable `assignee_user_id` and
+  `assignee_name` for each assignment. See the [requests reference](./requests-reference.md).
+  The export and erase routes need an account session with two-step sign-in. Both
+  return `footage_included` from the operator's grant alone. When false, a granted
+  operator must also perform the action for footage.
   No route of this group was released before `request_key` and `retention_days` became
   required and a found item's `description` could be null, so no caller has to change.
 

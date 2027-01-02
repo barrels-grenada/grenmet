@@ -7,8 +7,10 @@ import type { AssistanceDetails } from "./AssistanceDetails.js";
 import type { ColdStorageDetails } from "./ColdStorageDetails.js";
 import type { FeedbackDetails } from "./FeedbackDetails.js";
 import type { FilmingDetails } from "./FilmingDetails.js";
+import type { FootageDetails } from "./FootageDetails.js";
 import type { LateOpeningDetails } from "./LateOpeningDetails.js";
 import type { LostPropertyDetails } from "./LostPropertyDetails.js";
+import type { NoiseDetails } from "./NoiseDetails.js";
 
 export type SenderRequestCreate = {
   /**
@@ -36,6 +38,12 @@ export type SenderRequestCreate = {
       })
     | (FeedbackDetails & {
         kind: "feedback";
+      })
+    | (NoiseDetails & {
+        kind: "noise";
+      })
+    | (FootageDetails & {
+        kind: "footage";
       })
     | (FilmingDetails & {
         kind: "filming";

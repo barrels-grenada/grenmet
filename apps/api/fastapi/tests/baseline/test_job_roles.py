@@ -426,6 +426,7 @@ async def test_private_records_and_the_console_are_never_suggested(
 async def test_a_member_role_for_private_data_is_refused(
     async_client: httpx.AsyncClient, admin: dict[str, str]
 ) -> None:
+    assert "requests-footage" in job_roles.NEVER_SUGGESTED_MEMBERSHIP_ROLES
     for key in (*job_roles.NEVER_SUGGESTED_MEMBERSHIP_ROLES, "no-such-role"):
         response = await async_client.put(
             f"{JOBS}/{SENIOR}", headers=admin, json={"membership_role_keys": [key]}

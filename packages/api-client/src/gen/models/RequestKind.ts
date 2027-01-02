@@ -7,6 +7,8 @@ export const requestKind = {
   lost_property: "lost_property",
   assistance: "assistance",
   feedback: "feedback",
+  noise: "noise",
+  footage: "footage",
   filming: "filming",
   late_opening: "late_opening",
   cold_storage: "cold_storage",

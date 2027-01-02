@@ -12,8 +12,9 @@ from typing import Annotated, Any, Literal, Self
 from pydantic import BeforeValidator, ConfigDict, Field, model_validator
 
 from src.models import BaseModel
+from src.utils.datetime import utc_now
 from src.utils.text import clean_reason, refuse_nul
-from src.utils.timezones import local_today
+from src.utils.timezones import GRENADA, local_today, utc_to_local
 
 from .models import PropertyCategory, RequestKind
 
@@ -41,7 +42,7 @@ Line = Annotated[str, BeforeValidator(_one_line)]
 
 #: Checked when a new request is stored, not on the models: a stored answer stays
 #: readable, and a second try still gets its reference, after its date has passed.
-_PAST_DATES = ("lost_on", "visited_on")
+_PAST_DATES = ("lost_on", "visited_on", "occurred_on")
 _COMING_DATES = ("travel_date", "flight_date", "start_date", "end_date")
 
 
@@ -52,6 +53,13 @@ def check_dates(details: BaseModel) -> None:
         value = getattr(details, field, None)
         if value and not today - timedelta(days=MAX_DAYS) <= value <= today:
             raise ValueError(f"{field} must be today or in the past year")
+    if (
+        isinstance(details, (NoiseDetails, FootageDetails))
+        and details.occurred_on == today
+    ):
+        end = details.heard_at if isinstance(details, NoiseDetails) else details.to_time
+        if end > utc_to_local(utc_now(), GRENADA).strftime("%H:%M"):
+            raise ValueError("The time cannot be in the future")
     for field in _COMING_DATES:
         value = getattr(details, field, None)
         if value and not today <= value <= today + timedelta(days=MAX_DAYS):
@@ -112,6 +120,35 @@ class FeedbackDetails(FormModel):
     visited_on: date | None = None
 
 
+class NoiseDetails(FormModel):
+    kind: Literal[RequestKind.NOISE]
+    occurred_on: date
+    heard_at: ClockTime
+    place: Line = Field(min_length=2, max_length=200)
+    sound: Text = Field(min_length=5, max_length=500)
+    frequency: Line = Field(min_length=2, max_length=100)
+
+
+class FootageDetails(FormModel):
+    kind: Literal[RequestKind.FOOTAGE]
+    occurred_on: date
+    from_time: ClockTime
+    to_time: ClockTime
+    place: Line = Field(min_length=2, max_length=200)
+    reason: Text = Field(min_length=5, max_length=500)
+    in_footage: Literal["yes", "no", "unsure"]
+    case_reference: Line | None = Field(default=None, min_length=2, max_length=80)
+
+    @model_validator(mode="after")
+    def _short_window(self) -> Self:
+        def minutes(value: str) -> int:
+            return int(value[:2]) * 60 + int(value[3:])
+
+        if not 0 < minutes(self.to_time) - minutes(self.from_time) <= 60:
+            raise ValueError("Choose up to one hour on the same day")
+        return self
+
+
 class FilmingDetails(FormModel):
     kind: Literal[RequestKind.FILMING]
     organisation: Line | None = Field(default=None, max_length=200)
@@ -164,6 +201,8 @@ RequestDetails = Annotated[
     LostPropertyDetails
     | AssistanceDetails
     | FeedbackDetails
+    | NoiseDetails
+    | FootageDetails
     | FilmingDetails
     | LateOpeningDetails
     | ColdStorageDetails,

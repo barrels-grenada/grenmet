@@ -4,12 +4,19 @@
  */
 
 import * as z from "zod";
+import { requestKindSchema } from "./requestKindSchema.js";
 import { senderRequestSummarySchema } from "./senderRequestSummarySchema.js";
 
 /**
  * SenderRequestPage
  */
 export const senderRequestPageSchema = z.object({
+  /**
+   * Visible Kinds
+   */
+  visible_kinds: z
+    .union([z.array(requestKindSchema), z.null().nullable()])
+    .optional(),
   /**
    * Data
    */

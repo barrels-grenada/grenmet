@@ -3328,6 +3328,14 @@
       "audit_reads": false,
       "description": "Requests: also see passenger assistance requests"
     },
+    "requests.footage.read": {
+      "binding": "organisation",
+      "entitlement": "requests",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Requests: also see camera footage requests"
+    },
     "requests.found_items.dispose": {
       "binding": "organisation",
       "entitlement": "requests",
@@ -3438,7 +3446,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Requests: read the inbox (not assistance requests)"
+      "description": "Requests: read the inbox except separately protected requests"
     },
     "requests.requests.reopen": {
       "binding": "organisation",

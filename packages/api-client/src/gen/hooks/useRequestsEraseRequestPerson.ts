@@ -59,7 +59,7 @@ export function requestsEraseRequestPersonMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/requests/org/people/erase`
- * @description Removes the contact details, answers and texts of every request sent with the email in the body, assistance included, and the request mail sent to it. Irreversible. Needs an account session with two-step sign-in.
+ * @description Removes the contact details, answers and texts of every request sent with the email in the body, including assistance, and the associated sender mail. Footage requires its named grant. If footage_included is false, a person with the grant must also run this erasure. The flag reflects only access. Irreversible. Needs an account session with two-step sign-in.
  * @summary Erase a sender's details
  */
 export function useRequestsEraseRequestPerson<TContext>(

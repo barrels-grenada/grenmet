@@ -14,7 +14,7 @@ export const requestSettingsUpdateSchema = z.strictObject({
   /**
    * Open Kinds
    */
-  open_kinds: z.array(requestKindSchema).max(6),
+  open_kinds: z.array(requestKindSchema).max(8),
   /**
    * Airports
    */

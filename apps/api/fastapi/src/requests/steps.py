@@ -58,7 +58,11 @@ def _possible(request: SenderRequest, *, own: bool) -> set[RequestStep]:
     moves = REQUEST_TRANSITIONS[request.state]
     if RequestState.IN_PROGRESS.value in moves:
         steps.add(RequestStep.START)
-    if RequestState.WAITING_FOR_SENDER.value in moves and request.email is not None:
+    if (
+        request.kind != RequestKind.FOOTAGE.value
+        and RequestState.WAITING_FOR_SENDER.value in moves
+        and request.email is not None
+    ):
         steps.add(RequestStep.WAIT)
     if RequestKind(request.kind) not in APPROVAL_KINDS:
         return steps | {RequestStep.COMPLETE, RequestStep.DECLINE}

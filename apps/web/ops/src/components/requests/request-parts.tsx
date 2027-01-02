@@ -62,7 +62,11 @@ function Step({ line }: { line: RequestHistoryEntry }) {
   return (
     <li className="space-y-1 py-3">
       <p>
-        <span className="font-medium">{ACTIONS[line.action]}</span>
+        <span className="font-medium wrap-anywhere">
+          {line.action === "assigned" && line.assignee_user_id
+            ? `Assigned to ${line.assignee_name ?? "a colleague without a name"}`
+            : ACTIONS[line.action]}
+        </span>
         <span className="text-muted-foreground text-sm">
           {" "}
           {when(line.created_at)}

@@ -15,11 +15,18 @@ from sqlalchemy import String, cast, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import turnstile
+from src.audit.models import AuditEntry
 from src.contact_forms import service as contact_service
 from src.db_io import assert_no_open_transaction
 from src.email_config import email_settings
 from src.notifications import dispatch
-from src.notifications.models import EmailSuppression, Notification, OutboundEmail
+from src.notifications.models import (
+    EmailSuppression,
+    Notification,
+    NotificationPreference,
+    NotificationSetting,
+    OutboundEmail,
+)
 from src.organisations import sites
 from src.organisations.models import PublicSite
 from src.outbox import Outbox
@@ -32,6 +39,7 @@ from src.requests.models import (
     SenderRequest,
 )
 from src.requests.schemas import SenderRequestCreate
+from src.staff.models import Organisation
 from src.utils.datetime import utc_now
 from src.utils.email_hash import hash_email
 from src.utils.timezones import local_today
@@ -407,6 +415,25 @@ async def test_spellings_of_one_mailbox_share_the_confirmation_limit(
     ]
 
 
+@pytest.mark.parametrize(
+    ("first", "second"), [("feedback", "footage"), ("footage", "noise")]
+)
+async def test_daily_confirmation_limit_per_queue(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, first: str, second: str
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    address = f"{desk.site_key}@example.com"
+    cap = public.MAX_CONFIRMATIONS_A_DAY
+    for kind in [first, second]:
+        for _ in range(cap + 1):
+            assert (await desk.send(kind, email=address)).status_code == 201
+    assert (
+        await _received_notes(db_async, desk)
+        == ([None] * cap + [public.OVER_DAILY_LIMIT]) * 2
+    )
+    assert await _mails_to(db_async, desk, address) == 2 * cap
+
+
 async def test_confirmations_are_counted_under_a_lock(
     async_client: httpx.AsyncClient, db_async: AsyncSession
 ) -> None:
@@ -417,11 +444,11 @@ async def test_confirmations_are_counted_under_a_lock(
         "AND pid = pg_backend_pid()"
     )
     before = await db_async.scalar(held)
-    await public.submit(
-        db_async, site, SenderRequestCreate.model_validate(form("feedback"))
-    )
-    # One for the form's own id, one for the pace of mails, one for the mailbox.
-    assert await db_async.scalar(held) == (before or 0) + 3
+    # Each queue takes its own pace and mailbox locks alongside the form key.
+    for index, kind in enumerate(("feedback", "footage"), start=1):
+        payload = {**form(kind), "email": "sender@example.com"}
+        await public.submit(db_async, site, SenderRequestCreate.model_validate(payload))
+        assert await db_async.scalar(held) == (before or 0) + 3 * index
     await db_async.rollback()
 
 
@@ -506,6 +533,118 @@ async def test_outside_production_only_listed_addresses_get_request_mail(
     known = {received, f"request-notice:{request_id}"}
     answers = [state for key, state in (await states()).items() if key not in known]
     assert answers == [by_list]
+
+
+async def test_footage_arrival_and_flood_reach_only_named_readers(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(public, "BUSY_AN_HOUR", 1)
+    desk = await open_desk(db_async, async_client)
+    reader = await make_user(db_async)
+    await desk.join(reader, "requests-officer", "requests-footage")
+    await desk.member("requests-officer")
+    await desk.member("requests-footage")
+    inbox = (await site_of(db_async, desk.site_key)).contact_recipient
+    assert inbox
+    payload = form("footage")
+    url = f"{API}/public/{desk.site_key}/requests"
+    sent = await async_client.post(url, json=payload)
+    assert sent.status_code == 201, sent.text
+    retry = await async_client.post(url, json=payload)
+    assert retry.json()["reference"] == sent.json()["reference"]
+    for _ in range(2):
+        assert (await desk.send("footage")).status_code == 201
+    assert await _mails_to(db_async, desk, inbox) == 0
+    assert await _mails_to(db_async, desk, payload["email"]) == 1
+    ordinary = await desk.request_id("feedback")
+    assert (await db_async.get_one(SenderRequest, ordinary)).mails_at is None
+    assert await _mails_to(db_async, desk, inbox) == 1
+    notices = (
+        await db_async.scalars(
+            select(Notification).where(Notification.organisation_id == desk.org_id)
+        )
+    ).all()
+    assert sorted(row.event_key for row in notices) == [
+        "requests.many_received",
+        "requests.received",
+    ]
+    for row in notices:
+        assert row.recipient_user_id == reader.id
+        assert row.in_bell
+        words = row.title + row.body
+        assert "footage" not in words.lower()
+        assert sent.json()["reference"] not in words
+        assert payload["email"] not in words
+    assert (await desk.send("feedback")).status_code == 201
+    assert await db_async.scalar(
+        select(Notification).where(
+            Notification.event_key == "requests.many_received",
+            Notification.recipient_user_id == desk.owner.id,
+        )
+    )
+    receipts = (
+        await db_async.scalars(
+            select(AuditEntry).where(
+                AuditEntry.organisation_id == desk.org_id,
+                AuditEntry.record_type == "request",
+            )
+        )
+    ).all()
+    assert [row.action for row in receipts] == ["create", "create"]
+    assert all(
+        change["field"] != "mails_at" for row in receipts for change in row.changes
+    )
+
+
+@pytest.mark.parametrize("quiet", ["no_reader", "organisation", "everyone"])
+async def test_no_reader_notified_logs_one_neutral_warning(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    quiet: str,
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    if quiet != "no_reader":
+        for _ in range(2):
+            reader = await make_user(db_async)
+            await desk.join(reader, "requests-officer", "requests-footage")
+            if quiet == "everyone":
+                db_async.add(
+                    NotificationPreference(
+                        event_key="requests.received",
+                        user_id=reader.id,
+                        bell_enabled=False,
+                        email_enabled=False,
+                    )
+                )
+        if quiet == "organisation":
+            db_async.add(Organisation(id=desk.org_id, code="EX", name="Example"))
+            await db_async.flush()
+            db_async.add(
+                NotificationSetting(
+                    event_key="requests.received",
+                    organisation_id=desk.org_id,
+                    enabled=False,
+                )
+            )
+        await db_async.commit()
+    messages: list[tuple[str, dict[str, Any]]] = []
+    monkeypatch.setattr(
+        public.logger, "warning", lambda message, **kw: messages.append((message, kw))
+    )
+    sent = await desk.send("footage")
+    assert sent.status_code == 201
+    assert messages == [
+        (
+            "No reader notified for an incoming request",
+            {"extra": {"organisation_id": desk.org_id}},
+        )
+    ]
+    assert not await db_async.scalar(
+        select(Notification).where(Notification.organisation_id == desk.org_id)
+    )
 
 
 async def test_a_flood_slows_the_mails_rings_staff_once_and_closes_nothing(

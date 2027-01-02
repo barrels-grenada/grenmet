@@ -10,6 +10,10 @@ import * as z from "zod";
  */
 export const requestPersonErasedSchema = z.object({
   /**
+   * Footage Included
+   */
+  footage_included: z.boolean(),
+  /**
    * Requests
    */
   requests: z.int(),

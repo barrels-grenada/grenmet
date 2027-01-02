@@ -203,15 +203,30 @@ function CloseForm({ api, request }: FormProps) {
       </summary>
       <KeptForm action={api} className="mt-3 space-y-4" comesBack>
         <Seen request={request} />
-        <TextBox
-          hint={
-            removed
-              ? "The contact details were removed, so nothing is mailed and this text is not kept."
-              : `The sender reads this. To ${request.needs_approval ? "refuse" : "decline"}, give the reason. Otherwise it may stay empty.`
-          }
-          label={removed ? "Reason" : "Answer to the sender"}
-          name="answer"
-        />
+        {request.kind === "footage" ? (
+          <>
+            <p>
+              {removed
+                ? "The contact details were removed. Nothing will be mailed."
+                : "We email only your decision and ask the sender to call the airport with their reference. No footage or links are sent."}
+            </p>
+            <input
+              name="answer"
+              type="hidden"
+              value="Call the airport and give your reference to discuss the next steps. No footage is sent by email."
+            />
+          </>
+        ) : (
+          <TextBox
+            hint={
+              removed
+                ? "The contact details were removed, so nothing is mailed and this text is not kept."
+                : `The sender reads this. To ${request.needs_approval ? "refuse" : "decline"}, give the reason. Otherwise it may stay empty.`
+            }
+            label={removed ? "Reason" : "Answer to the sender"}
+            name="answer"
+          />
+        )}
         <div className="flex flex-wrap gap-2">
           {[good, bad]
             .filter((step) => can.has(step))

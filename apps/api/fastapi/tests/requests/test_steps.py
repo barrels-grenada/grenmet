@@ -34,6 +34,7 @@ WAYS: dict[str, tuple[str, tuple[RequestStep, ...]]] = {
     "waiting": ("feedback", (RequestStep.WAIT,)),
     "done": ("feedback", (RequestStep.COMPLETE,)),
     "new, to approve": ("filming", ()),
+    "footage, to approve": ("footage", ()),
     "refused": ("filming", (RequestStep.REJECT,)),
     "lost, new": ("lost_property", ()),
     "lost, closed": ("lost_property", (RequestStep.DECLINE,)),
@@ -80,7 +81,7 @@ async def _check_every_step(
 ) -> set[RequestStep]:
     offered: set[RequestStep] = set()
     for step in RequestStep:
-        request_id = await desk.request_id(kind, **sent)
+        request_id = await desk.request_id(kind, reader=headers, **sent)
         for earlier in way:
             assert await _take(desk, desk.owner_headers, request_id, earlier) == 200
         if removed:
@@ -100,17 +101,28 @@ async def _check_every_step(
         status = await _take(desk, headers, request_id, step)
         wanted = {200, 201} if step in offered else {403, 409}
         assert status in wanted, (step, status, offered)
+        if kind == "footage" and step is RequestStep.WAIT:
+            assert step not in offered
+            assert status == 409  # The reader holds the ordinary progress key.
     return offered
 
 
 @pytest.mark.parametrize("state", WAYS)
 @pytest.mark.parametrize("removed", [False, True])
-async def test_an_owner_is_offered_exactly_what_works(
+async def test_a_reader_is_offered_exactly_what_works(
     async_client: httpx.AsyncClient, db_async: AsyncSession, state: str, removed: bool
 ) -> None:
     desk = await open_desk(db_async, async_client)
     kind, way = WAYS[state]
-    await _check_every_step(desk, desk.owner_headers, kind, way, removed=removed)
+    headers = desk.owner_headers
+    if kind == "footage":
+        headers = await desk.member(
+            "requests-footage",
+            "requests-officer",
+            "requests-approver",
+            "requests-manager",
+        )
+    await _check_every_step(desk, headers, kind, way, removed=removed)
 
 
 async def test_a_role_is_offered_its_own_steps_only(

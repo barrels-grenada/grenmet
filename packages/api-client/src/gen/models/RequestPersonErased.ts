@@ -4,5 +4,6 @@
  */
 
 export type RequestPersonErased = {
+  footage_included: boolean;
   requests: number;
 };

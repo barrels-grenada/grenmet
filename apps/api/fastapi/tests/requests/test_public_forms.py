@@ -2,7 +2,7 @@
 
 import json
 import logging
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -14,6 +14,7 @@ from src import turnstile
 from src.notifications.models import OutboundEmail
 from src.organisations.models import OrganisationStatus, PlatformOrganisation
 from src.outbox import Outbox
+from src.requests import kinds
 from src.requests.public import MAX_CONFIRMATIONS_A_DAY
 from src.utils.timezones import local_today
 from tests.requests.support import API, COMING, DETAILS, PAST, form, open_desk, site_of
@@ -36,15 +37,43 @@ async def test_every_kind_is_stored_and_answers_a_reference(
     body = sent.json()
     assert set(body) == {"reference", "kind", "state", "received_at"}
     assert (body["kind"], body["state"]) == (kind, "new")
-    request_id = await desk.request_id(kind)
-    read = await async_client.get(
-        f"{API}/org/requests/{request_id}", headers=desk.owner_headers
+    reader = (
+        await desk.member("requests-footage", "requests-approver")
+        if kind == "footage"
+        else desk.owner_headers
     )
+    listed = await async_client.get(f"{API}/org/requests", headers=reader)
+    (row,) = listed.json()["data"]
+    assert row["reference"] == body["reference"]
+    read = await async_client.get(f"{API}/org/requests/{row['id']}", headers=reader)
     details = read.json()["details"]
     assert {**DETAILS[kind], "kind": kind}.items() <= details.items()
     assert read.json()["needs_approval"] is (
-        kind in {"filming", "late_opening", "cold_storage"}
+        kind in {"filming", "late_opening", "cold_storage", "footage"}
     )
+
+
+@pytest.mark.parametrize("kind", ["noise", "footage"])
+async def test_occurrence_must_have_passed_but_a_retry_still_works(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    kind: str,
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    day = local_today()
+    body = form(kind)
+    body["details"]["occurred_on"] = day.isoformat()
+    url = f"{API}/public/{desk.site_key}/requests"
+    # 12:00 UTC is 08:00 in Grenada, before both fixture times.
+    noon = datetime(day.year, day.month, day.day, 12, tzinfo=UTC)
+    monkeypatch.setattr(kinds, "utc_now", lambda: noon)
+    assert (await async_client.post(url, json=body)).status_code == 422
+    monkeypatch.setattr(kinds, "utc_now", lambda: noon + timedelta(hours=2))
+    sent = await async_client.post(url, json=body)
+    assert sent.status_code == 201
+    monkeypatch.setattr(kinds, "local_today", lambda: day + timedelta(days=366))
+    assert (await async_client.post(url, json=body)).json() == sent.json()
 
 
 async def test_the_sender_gets_the_reference_and_nobody_mails_the_senders_words(
@@ -104,7 +133,8 @@ async def test_nothing_is_public_until_the_organisation_opens_it(
         "retention_days": 180,
     }
     assert (await desk.send("feedback")).status_code == 201
-    assert (await desk.send("filming")).status_code == 404
+    for kind in ("filming", "noise", "footage"):
+        assert (await desk.send(kind)).status_code == 404
 
 
 async def test_a_site_that_takes_no_requests_is_404_on_every_route(
@@ -149,6 +179,17 @@ async def test_the_airport_is_asked_only_where_there_is_a_choice(
 @pytest.mark.parametrize(
     ("kind", "change"),
     [
+        ("noise", {"occurred_on": COMING}),
+        ("noise", {"heard_at": "24:00"}),
+        ("noise", {"frequency": " "}),
+        ("noise", {"operator": "Example Air"}),
+        ("footage", {"occurred_on": COMING}),
+        ("footage", {"to_time": "09:46"}),
+        ("footage", {"to_time": "08:45"}),
+        ("footage", {"to_time": "08:44"}),
+        ("footage", {"in_footage": ""}),
+        ("footage", {"case_reference": "x" * 81}),
+        ("footage", {"identity_document": "extra"}),
         ("lost_property", {"lost_on": COMING}),
         ("lost_property", {"description": "a\x00bcdef"}),
         ("assistance", {"travel_date": PAST}),

@@ -59,7 +59,7 @@ export function requestsSaveRequestSettingsMutationOptions<TContext = unknown>(
 
 /**
  * `PUT /api/v1/requests/org/settings`
- * @description Replaces every setting. A form is public once its kind is open. With `seen`, only while the settings are still those.
+ * @description Replaces every setting. A form is public once its kind is open. With `seen`, only while the settings are still those. Opening footage requires an active member who can read both the inbox and footage requests (409 otherwise).
  * @summary Save the request settings
  */
 export function useRequestsSaveRequestSettings<TContext>(

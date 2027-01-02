@@ -6,6 +6,7 @@
 import type { RequestPersonRecord } from "./RequestPersonRecord.js";
 
 export type RequestPersonExport = {
+  footage_included: boolean;
   requests: RequestPersonRecord[];
   assistance_left_out: number;
 };

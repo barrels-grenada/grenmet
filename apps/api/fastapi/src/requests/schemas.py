@@ -135,6 +135,7 @@ class SenderRequestSummary(BaseModel):
 
 
 class SenderRequestPage(BaseModel):
+    visible_kinds: list[RequestKind] | None = None
     data: list[SenderRequestSummary]
     count: int
 
@@ -165,6 +166,8 @@ class RequestHistoryEntry(BaseModel):
     actor_user_id: uuid.UUID | None
     #: Null when no member of staff did it, or the account has no name of its own.
     actor_name: str | None
+    assignee_user_id: uuid.UUID | None = None
+    assignee_name: str | None = None
     text: str | None
     #: The text went into a mail. ``mail`` says whether that mail left.
     sent_to_sender: bool
@@ -366,10 +369,12 @@ class RequestPersonRecord(BaseModel):
 
 
 class RequestPersonExport(BaseModel):
+    footage_included: bool
     requests: list[RequestPersonRecord]
     #: Assistance requests of this person that the reader may not see.
     assistance_left_out: int
 
 
 class RequestPersonErased(BaseModel):
+    footage_included: bool
     requests: int

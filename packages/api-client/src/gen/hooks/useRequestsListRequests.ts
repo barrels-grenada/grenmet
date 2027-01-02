@@ -83,7 +83,7 @@ export function requestsListRequestsQueryOptions(
 
 /**
  * `GET /api/v1/requests/org/requests`
- * @description Newest first. Assistance requests are left out for a reader without `requests.assistance.read`.
+ * @description Newest first. Assistance requests are left out for a reader without `requests.assistance.read`. Camera footage requires the named grant `requests.footage.read`.
  * @summary List requests
  */
 export function useRequestsListRequests<

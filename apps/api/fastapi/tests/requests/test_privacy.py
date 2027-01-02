@@ -1,6 +1,6 @@
 """Export, erasure, account deletion and removal after the retention period (#1892)."""
 
-import json
+import uuid
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 
@@ -46,11 +46,11 @@ async def _assert_removed(db: AsyncSession, request_id: str) -> None:
 async def _erase(desk: Desk, address: str) -> None:
     keeper = await desk.keeper()
     erased = await desk.post("/people/erase", keeper, {"email": address})
-    assert erased.json() == {"requests": 1}, erased.text
+    assert erased.json() == {"requests": 1, "footage_included": False}, erased.text
 
 
 async def _remove_expired(db: AsyncSession) -> None:
-    while await privacy.remove_expired_batch(db, utc_now()):
+    while await privacy.remove_expired_batch(db, utc_now()) is not None:
         await db.commit()
 
 
@@ -127,7 +127,7 @@ async def test_export_then_erase_one_person(
     assert record["collected_by"] == [COLLECTOR]
 
     erased = await desk.post("/people/erase", keeper, body)
-    assert erased.json() == {"requests": 1}
+    assert erased.json() == {"requests": 1, "footage_included": False}
     await _assert_removed(db_async, request_id)
     item = await db_async.get(FoundItem, item_id, populate_existing=True)
     assert item is not None
@@ -140,6 +140,7 @@ async def test_export_then_erase_one_person(
     assert (await desk.post("/people/export", keeper, body)).json() == {
         "requests": [],
         "assistance_left_out": 0,
+        "footage_included": False,
     }
 
     trail = await db_async.scalars(
@@ -152,7 +153,7 @@ async def test_export_then_erase_one_person(
     )
     entries = trail.all()
     assert [entry.action for entry in entries] == ["export", "erase", "export"]
-    assert address not in json.dumps([entry.changes for entry in entries])
+    assert [entry.changes[0]["new"] for entry in entries] == [1, 1, 0]
 
 
 async def test_a_request_without_contact_details_can_only_be_closed(
@@ -264,12 +265,33 @@ async def test_account_deletion_takes_requests_of_a_verified_address_only(
     desk = await open_desk(db_async, async_client)
     person = await make_user(db_async, verified=verified)
     request_id = await desk.request_id("feedback", email=person.email)
+    assigned = await async_client.put(
+        f"{API}/org/requests/{request_id}/assignment",
+        headers=desk.owner_headers,
+        json={"assignee_user_id": str(desk.owner.id)},
+    )
+    assert assigned.status_code == 200
     await auth_service.delete_user(session=db_async, user=person)
     await db_async.commit()
+    await _assert_assignment(db_async, request_id, desk.owner.id)
     if verified:
         await _assert_removed(db_async, request_id)
     else:
         assert (await _stored(db_async, request_id)).email is not None
+
+
+async def _assert_assignment(
+    db: AsyncSession, request_id: str, staff_id: uuid.UUID
+) -> None:
+    event = await db.scalar(
+        select(RequestEvent).where(
+            RequestEvent.request_id == request_id, RequestEvent.action == "assigned"
+        )
+    )
+    assert event is not None
+    assert event.actor_user_id == staff_id
+    assert event.assignee_user_id == staff_id
+    assert event.text is None
 
 
 async def test_the_lookup_stops_when_the_details_are_gone(
@@ -470,15 +492,21 @@ async def test_a_request_sent_while_erasing_keeps_its_confirmation(
     sent: list[str] = []
 
     async def remove_then_send(
-        session: AsyncSession, requests: Sequence[SenderRequest], now: datetime
+        session: AsyncSession,
+        requests: Sequence[SenderRequest],
+        now: datetime,
+        *,
+        actor_id: uuid.UUID | None = None,
     ) -> int:
-        removed = await remove(session, requests, now)
+        removed = await remove(session, requests, now, actor_id=actor_id)
         sent.append(await desk.request_id("filming", email=address))
         return removed
 
     monkeypatch.setattr(privacy, "_remove", remove_then_send)
     erased = await desk.post("/people/erase", await desk.keeper(), {"email": address})
-    assert erased.json() == {"requests": len(old)}, erased.text
+    assert erased.json() == {"requests": len(old), "footage_included": False}, (
+        erased.text
+    )
     left = await db_async.scalars(
         select(OutboundEmail.dedupe_key).where(OutboundEmail.to_email == address)
     )
@@ -521,3 +549,189 @@ async def test_removal_and_the_search_by_email_have_an_index(
         ("request_email_idx", "(email, organisation_id)"),
     ):
         assert found[name].endswith(column)
+
+
+@pytest.mark.parametrize("erase", [True, False])
+async def test_ordinary_request_audit_includes_steps_and_removal(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, erase: bool
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    address = f"{desk.site_key}@example.com"
+    request_id = await desk.request_id("filming", email=address)
+    path = f"/requests/{request_id}"
+    assigned = await async_client.put(
+        f"{API}/org{path}/assignment",
+        headers=desk.owner_headers,
+        json={"team": "Terminal desk", "assignee_user_id": str(desk.owner.id)},
+    )
+    assert assigned.status_code == 200, assigned.text
+    approved = await desk.post(f"{path}/approve", desk.owner_headers, {})
+    assert approved.status_code == 200, approved.text
+    if erase:
+        await _erase(desk, address)
+    else:
+        request = await _stored(db_async, request_id)
+        assert request.closed_at is not None
+        later = request.closed_at + timedelta(days=181)
+        assert await privacy.remove_expired_batch(db_async, later) == 1
+        await db_async.commit()
+    await _assert_assignment(db_async, request_id, desk.owner.id)
+    rows = (
+        await db_async.scalars(
+            select(AuditEntry)
+            .where(
+                AuditEntry.record_type == "request", AuditEntry.record_id == request_id
+            )
+            .order_by(AuditEntry.created_at)
+        )
+    ).all()
+    assert [row.action for row in rows] == ["create", "update", "update", "update"]
+    fields = [{change["field"] for change in row.changes} for row in rows]
+    assert {"reference", "site_key", "promised_days", "state"} <= fields[0]
+    assert fields[1:] == [
+        {"team", "assignee_user_id"},
+        {"state", "closed_at", "state_changed_at"},
+        {"contact_removed_at"},
+    ]
+    assert not set.union(*fields) & {"kind", "details", "email", "mails_at"}
+
+
+async def test_footage_never_counts_as_omitted_assistance_or_reveals_an_erasure(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    body = {"email": f"{desk.site_key}@example.com"}
+    sent = await desk.send("footage", **body)
+    keeper = await desk.keeper()
+    hidden = await desk.post("/people/export", keeper, body)
+    assert hidden.json() == {
+        "requests": [],
+        "assistance_left_out": 0,
+        "footage_included": False,
+    }
+    granted = await desk.keeper("requests-footage")
+    shown = await desk.post("/people/export", granted, body)
+    assert shown.json()["footage_included"] is True
+    assert shown.json()["requests"][0]["reference"] == sent.json()["reference"]
+    assert (await desk.post("/people/erase", keeper, body)).json() == {
+        "requests": 0,
+        "footage_included": False,
+    }
+    assert (await desk.post("/people/erase", granted, body)).json() == {
+        "requests": 1,
+        "footage_included": True,
+    }
+    for headers, included in [(keeper, False), (granted, True)]:
+        empty = await desk.post("/people/export", headers, body)
+        assert empty.json()["requests"] == []
+        assert empty.json()["footage_included"] is included
+        assert (await desk.post("/people/erase", headers, body)).json() == {
+            "requests": 0,
+            "footage_included": included,
+        }
+    trail = (
+        await db_async.scalars(
+            select(AuditEntry).where(
+                AuditEntry.organisation_id == desk.org_id,
+                AuditEntry.record_type.in_(["request", "request_person"]),
+            )
+        )
+    ).all()
+    assert len(trail) == 8
+    assert all(row.record_type == "request_person" for row in trail)
+    assert all(row.changes[0]["new"] == 0 for row in trail)
+    erased_by = await db_async.scalar(
+        select(RequestEvent.actor_user_id).where(
+            RequestEvent.organisation_id == desk.org_id,
+            RequestEvent.action == "contact_removed",
+        )
+    )
+    assert erased_by is not None
+    assert erased_by in {row.actor_user_id for row in trail if row.action == "erase"}
+
+
+async def test_mixed_privacy_counts_keep_the_shared_count_for_ordinary_requests(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    body = {"email": f"{desk.site_key}@example.com"}
+    for kind in ("noise", "footage"):
+        assert (await desk.send(kind, **body)).status_code == 201
+    granted = await desk.keeper("requests-footage")
+    exported = await desk.post("/people/export", granted, body)
+    assert len(exported.json()["requests"]) == 2
+    erased = await desk.post("/people/erase", granted, body)
+    assert erased.json() == {"requests": 2, "footage_included": True}
+    trail = await db_async.scalars(
+        select(AuditEntry).where(
+            AuditEntry.organisation_id == desk.org_id,
+            AuditEntry.record_type == "request_person",
+        )
+    )
+    assert {row.action: row.changes[0]["new"] for row in trail} == {
+        "export": 1,
+        "erase": 1,
+    }
+
+
+async def test_footage_expires_even_while_open_and_recently_updated(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client, retention_days=730)
+    address = f"{desk.site_key}@example.com"
+    sent = await desk.send("footage", email=address, retention_days=730)
+    row = await db_async.scalar(
+        select(SenderRequest).where(SenderRequest.reference == sent.json()["reference"])
+    )
+    assert row is not None
+    assert row.promised_days == 90
+    request_id = row.id
+    officer = await make_user(db_async)
+    await desk.join(
+        officer, "requests-footage", "requests-officer", "requests-approver"
+    )
+    headers = headers_for(officer, desk.org_id)
+    path = f"/requests/{request_id}"
+    assert (await desk.post(f"{path}/start", headers, {})).status_code == 200
+    assert (
+        await async_client.put(
+            f"{API}/org{path}/assignment",
+            headers=headers,
+            json={"team": "Terminal desk", "assignee_user_id": str(officer.id)},
+        )
+    ).status_code == 200
+    row.created_at = utc_now() - timedelta(days=89)
+    await db_async.commit()
+    await _remove_expired(db_async)
+    assert (await _stored(db_async, row.id)).email == address
+    row.created_at -= timedelta(days=1)
+    await db_async.commit()
+    assert await privacy.remove_expired_batch(db_async, utc_now()) == 0
+    await db_async.commit()
+    await _assert_assignment(db_async, row.id, officer.id)
+    await _assert_removed(db_async, row.id)
+    assert not await db_async.scalar(
+        select(OutboundEmail).where(OutboundEmail.to_email == address)
+    )
+    closed = await desk.post(f"{path}/reject", headers, {"answer": "Example decision"})
+    assert closed.status_code == 200, closed.text
+    assert [event["action"] for event in closed.json()["history"]] == [
+        "received",
+        "started",
+        "assigned",
+        "contact_removed",
+        "refused",
+    ]
+    trail = (
+        await db_async.scalars(
+            select(AuditEntry).where(
+                AuditEntry.organisation_id == desk.org_id,
+                AuditEntry.record_type == "request",
+                AuditEntry.record_id == request_id,
+            )
+        )
+    ).all()
+    assert trail == []
+    actors = [event["actor_user_id"] for event in closed.json()["history"]]
+    assert actors[1] is not None
+    assert actors == [None, actors[1], actors[1], None, actors[1]]

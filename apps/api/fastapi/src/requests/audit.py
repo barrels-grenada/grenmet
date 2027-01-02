@@ -1,13 +1,12 @@
 """Request change history, under the organisation's history subject.
 
-Audit rows are append-only and outlive the removal of a sender's details, so no
-column that can hold personal data is tracked at all. The kind is left out too: the
-organisation's history has readers who may not see that somebody asked for assistance.
+The append-only organisation history records changes to ordinary requests.
+Camera footage uses its permission-checked request history exclusively.
 """
 
 from src.audit import registry
 
-from .models import FoundItem, RequestSettings, SenderRequest
+from .models import FoundItem, RequestKind, RequestSettings, SenderRequest
 
 SUBJECT = "platform_organisation"
 
@@ -16,6 +15,7 @@ def register() -> None:
     registry.track(
         SenderRequest,
         record_type="request",
+        skip=lambda request: request.kind == RequestKind.FOOTAGE.value,
         entity_type=SUBJECT,
         entity_id_attr="organisation_id",
         exclude=(
@@ -26,6 +26,7 @@ def register() -> None:
             "request_key",
             "phone",
             "details",
+            "mails_at",
         ),
         label="Request",
     )

@@ -16,6 +16,8 @@ export const KINDS: Record<RequestKind, string> = {
   lost_property: "Lost property",
   assistance: "Passenger assistance",
   feedback: "Feedback or compliment",
+  noise: "Noise complaint",
+  footage: "Camera footage request",
   filming: "Filming and photography",
   late_opening: "Late opening",
   cold_storage: "Cold storage",
@@ -66,6 +68,15 @@ const FIELDS: Record<Field, string> = {
   type: "What it is",
   message: "Message",
   visited_on: "Day of the visit",
+  occurred_on: "Date",
+  heard_at: "Time heard (Grenada)",
+  from_time: "From (Grenada)",
+  to_time: "To (Grenada)",
+  place: "Place",
+  sound: "What it sounded like",
+  frequency: "How often",
+  in_footage: "Is the sender in the footage?",
+  case_reference: "Police or insurance reference",
   category: "What was lost",
   description: "Description",
   lost_on: "Day it was lost",
@@ -97,6 +108,7 @@ const FIELDS: Record<Field, string> = {
 
 const DAYS: ReadonlySet<Field> = new Set<Field>([
   "visited_on",
+  "occurred_on",
   "lost_on",
   "travel_date",
   "flight_date",
@@ -123,6 +135,7 @@ export const ITEM_STATES: Record<FoundItemState, string> = {
 
 const CHOICES: Partial<Record<Field, Record<string, string>>> = {
   category: CATEGORIES,
+  in_footage: { yes: "Yes", no: "No", unsure: "The sender is not sure" },
   direction: { arriving: "Arriving", departing: "Departing" },
   type: { feedback: "Feedback", compliment: "Compliment" },
   needs: {

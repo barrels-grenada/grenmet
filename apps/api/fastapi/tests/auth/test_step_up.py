@@ -32,7 +32,12 @@ from src.janitorial.dependencies import get_session as get_janitorial_session
 from src.janitorial.exceptions import CatalogueUnavailableError
 from src.rate_limit import limiter
 from src.utils.datetime import utc_now
-from tests.factories import make_department, make_employee, make_user
+from tests.factories import (
+    make_department,
+    make_employee,
+    make_role_with_permission,
+    make_user,
+)
 from tests.totp_codes import wrong_authenticator_code
 
 pytestmark = pytest.mark.real_step_up
@@ -456,6 +461,11 @@ ROUTES = [
     ("POST", "/api/v1/auth/admin/roles", {"name": "r"}),
     ("PATCH", f"/api/v1/auth/admin/roles/{ID}", {}),
     ("DELETE", f"/api/v1/auth/admin/roles/{ID}", None),
+    (
+        "POST",
+        "/api/v1/auth/admin/organisations/gaa/first-hr-admin",
+        {"user_id": str(ID)},
+    ),
     ("POST", "/api/v1/auth/admin/role-assignments", {}),
     ("DELETE", f"/api/v1/auth/admin/role-assignments/{ID}", None),
     ("PUT", f"/api/v1/auth/admin/people/{ID}/roles/{ID}", None),
@@ -958,6 +968,7 @@ ADR_SECTION_3_REQUIRED = [
     ("POST", "/api/v1/auth/admin/roles"),
     ("PATCH", "/api/v1/auth/admin/roles/{}"),
     ("DELETE", "/api/v1/auth/admin/roles/{}"),
+    ("POST", "/api/v1/auth/admin/organisations/{}/first-hr-admin"),
     ("POST", "/api/v1/auth/admin/role-assignments"),
     ("DELETE", "/api/v1/auth/admin/role-assignments/{}"),
     ("PUT", "/api/v1/auth/admin/people/{}/roles/{}"),
@@ -2238,3 +2249,298 @@ async def test_an_unknown_step_up_action_is_refused(
         headers=admin.headers,
     )
     assert response.status_code == 422
+
+
+APPOINT = "/api/v1/auth/admin/organisations/gaa/first-hr-admin"
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "stale",
+        "wrong-app",
+        "no-mfa",
+        "self",
+        "inactive",
+        "unverified",
+        "extra",
+        "unknown",
+        "suspended",
+        "pending",
+        "ended",
+        "no-hr",
+    ],
+)
+async def test_first_hr_admin_refusals(
+    async_client, db_async: AsyncSession, case: str
+) -> None:
+    from src.organisations.models import OrganisationStatus, PlatformOrganisation
+
+    admin = await make_admin(
+        db_async,
+        stepped_up=True,
+        mfa=case != "no-mfa",
+        app_name="hr" if case == "wrong-app" else ADMIN_APP,
+    )
+    user = await make_user(db_async, verified=case != "unverified")
+    await make_role_with_permission(db_async, role_name="hr-admin")
+    if case == "pending":
+        user.registration_pending = True
+    if case == "ended":
+        dept = await make_department(db_async)
+        employment = await make_employee(db_async, user=user, department_id=dept.id)
+        employment.end_date = utc_now().date() - timedelta(days=2)
+    if case == "no-hr":
+        db_async.add(
+            PlatformOrganisation(
+                id="missing", slug="missing", name="Example", kind="client"
+            )
+        )
+    if case == "stale":
+        admin.row.step_up_verified_at = utc_now().replace(tzinfo=UTC) - timedelta(
+            days=1
+        )
+    if case == "inactive":
+        user.is_active = False
+    if case == "suspended":
+        org = await db_async.get(PlatformOrganisation, "gaa")
+        assert org
+        org.status = OrganisationStatus.SUSPENDED
+    await db_async.commit()
+    body = {"user_id": str(admin.user.id if case == "self" else user.id)}
+    if case == "extra":
+        body["scope"] = "ALL"
+    result = await async_client.post(
+        APPOINT.replace("gaa", "missing") if case in {"unknown", "no-hr"} else APPOINT,
+        headers=admin.headers,
+        json=body,
+    )
+    assert result.status_code == {
+        "unknown": 404,
+        "no-hr": 400,
+        "ended": 400,
+        "extra": 422,
+        "inactive": 400,
+        "suspended": 400,
+    }.get(case, 403), result.text
+    reasons = {
+        "self": "appoint yourself",
+        "inactive": "closed or inactive",
+        "pending": "not ready for staff sign-in",
+        "suspended": "organisation is inactive",
+        "no-hr": "does not have HR",
+        "ended": "employment has ended",
+        "unverified": "email_verification_required",
+        "stale": "step_up_required",
+        "no-mfa": "with your authenticator",
+    }
+    assert reasons.get(case, "").lower() in result.text.lower(), result.text
+
+
+@pytest.mark.parametrize("scope", ["DEPARTMENT", "SELF"])
+async def test_first_hr_admin_counts_only_the_whole_organisation(
+    async_client, db_async: AsyncSession, scope: str
+) -> None:
+    from src.auth.models import RoleAssignmentScope
+    from tests.factories import assign_role
+
+    admin = await make_admin(db_async, stepped_up=True)
+    holder = await make_user(db_async)
+    target = await make_user(db_async)
+    role, _ = await make_role_with_permission(db_async, role_name="hr-admin")
+    dept = await make_department(db_async)
+    await make_employee(db_async, user=holder, department_id=dept.id)
+    await assign_role(
+        db_async,
+        user=holder,
+        role=role,
+        scope=RoleAssignmentScope(scope),
+        department_id=dept.id if scope == "DEPARTMENT" else None,
+    )
+    await db_async.commit()
+    options = await async_client.get(
+        "/api/v1/auth/admin/organisations", headers=admin.headers
+    )
+    gaa = next(o for o in options.json()["data"] if o["id"] == "gaa")
+    assert gaa["has_hr_admin"] is False
+    response = await async_client.post(
+        APPOINT, headers=admin.headers, json={"user_id": str(target.id)}
+    )
+    assert response.status_code == 201, response.text
+
+
+async def test_first_hr_admin_reads_the_account_after_its_lock(
+    async_client, db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.auth.models import UserRoleAssignment
+    from src.organisations import grants
+
+    admin = await make_admin(db_async, stepped_up=True)
+    target = await make_user(db_async)
+    await make_role_with_permission(db_async, role_name="hr-admin")
+    await db_async.commit()
+    take = grants._take_account_lock
+
+    async def closed_while_waiting(session: AsyncSession, user_id) -> None:
+        await take(session, user_id)
+        target.is_active = False
+        await db_async.commit()
+
+    monkeypatch.setattr(grants, "_take_account_lock", closed_while_waiting)
+    response = await async_client.post(
+        APPOINT, headers=admin.headers, json={"user_id": str(target.id)}
+    )
+    assert response.status_code == 400, response.text
+    assert "closed or inactive" in response.text
+    assert (
+        await db_async.scalar(
+            select(UserRoleAssignment).where(UserRoleAssignment.user_id == target.id)
+        )
+        is None
+    )
+
+
+async def test_first_hr_admin_is_undone_when_the_audit_fails(
+    async_client, db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.auth import admin_service
+    from src.auth.models import UserRoleAssignment
+
+    admin = await make_admin(db_async, stepped_up=True)
+    target = await make_user(db_async)
+    await make_role_with_permission(db_async, role_name="hr-admin")
+    await db_async.commit()
+    target_id = target.id
+
+    async def fail(*_args: object, **_kwargs: object) -> None:
+        raise RuntimeError("audit")
+
+    monkeypatch.setattr(admin_service, "_audit", fail)
+    with pytest.raises(RuntimeError, match="audit"):
+        await async_client.post(
+            APPOINT, headers=admin.headers, json={"user_id": str(target_id)}
+        )
+    await db_async.rollback()
+    assert (
+        await db_async.scalar(
+            select(UserRoleAssignment).where(UserRoleAssignment.user_id == target_id)
+        )
+        is None
+    )
+
+
+async def test_first_hr_admin_only_once(async_client, db_async: AsyncSession) -> None:
+    import asyncio
+
+    from src.auth.models import UserRoleAssignment
+    from src.staff.models import EmploymentRecord
+
+    admin = await make_admin(db_async, stepped_up=True)
+    people = [await make_user(db_async) for _ in range(2)]
+    role, _ = await make_role_with_permission(
+        db_async, "hr.staff.read", role_name="hr-admin"
+    )
+
+    async def appoint(user: User):
+        return await async_client.post(
+            APPOINT, headers=admin.headers, json={"user_id": str(user.id)}
+        )
+
+    results = await asyncio.gather(*(appoint(p) for p in people))
+    assert sorted(r.status_code for r in results) == [201, 409], [
+        r.text for r in results
+    ]
+    winner = people[0] if results[0].status_code == 201 else people[1]
+    conflict = next(r for r in results if r.status_code == 409)
+    assert conflict.json()["code"] == "hr_admin_exists"
+    assert "Barrels HR" in conflict.text
+    assert str(winner.id) not in conflict.text
+    assert (
+        await db_async.scalar(
+            select(AuditEntry.actor_user_id).where(
+                AuditEntry.action == "role_grant",
+                AuditEntry.entity_id == str(winner.id),
+            )
+        )
+        == admin.user.id
+    )
+    assert (
+        await db_async.scalar(
+            select(EmploymentRecord).where(EmploymentRecord.user_id == winner.id)
+        )
+        is None
+    )
+    token = create_access_token(winner.id, expires_delta=timedelta(minutes=5))
+    entry = await async_client.get(
+        "/api/v1/hr/me/organisations", headers={"Authorization": f"Bearer {token}"}
+    )
+    assert entry.status_code == 200, entry.text
+    assert [(row["id"], row["scope"]) for row in entry.json()] == [("gaa", "ALL")]
+    options = await async_client.get(
+        "/api/v1/auth/admin/organisations", headers=admin.headers
+    )
+    assert any(o["id"] == "gaa" and o["has_hr_admin"] for o in options.json()["data"])
+    grant = await db_async.scalar(
+        select(UserRoleAssignment).where(
+            UserRoleAssignment.user_id == winner.id,
+            UserRoleAssignment.role_id == role.id,
+        )
+    )
+    assert grant
+    grant.effective_to = utc_now()
+    await db_async.commit()
+    assert (await appoint(winner)).status_code == 201
+
+
+async def test_first_hr_admin_generic_grant(
+    async_client, db_async: AsyncSession
+) -> None:
+    admin = await make_admin(db_async, stepped_up=True)
+    user = await make_user(db_async)
+    role, _ = await make_role_with_permission(
+        db_async, "hr.staff.read", role_name="hr-admin"
+    )
+    body = {
+        "user_id": str(user.id),
+        "role_id": str(role.id),
+        "organisation_id": "gaa",
+        "scope": "ALL",
+    }
+    result = await async_client.post(
+        "/api/v1/auth/admin/role-assignments", headers=admin.headers, json=body
+    )
+    assert result.status_code == 403, result.text
+    link = await async_client.put(
+        f"/api/v1/auth/admin/people/{user.id}/roles/{role.id}", headers=admin.headers
+    )
+    assert link.status_code == 403
+
+
+@pytest.mark.parametrize("reason", ["inactive", "ended", "future"])
+async def test_first_hr_admin_replaces_ineffective_holder(
+    async_client, db_async: AsyncSession, reason: str
+) -> None:
+    from src.auth.models import RoleAssignmentScope
+    from tests.factories import assign_role
+
+    admin = await make_admin(db_async, stepped_up=True)
+    former = await make_user(db_async)
+    target = await make_user(db_async)
+    role, _ = await make_role_with_permission(db_async, role_name="hr-admin")
+    grant = await assign_role(
+        db_async, user=former, role=role, scope=RoleAssignmentScope.ALL
+    )
+    if reason == "inactive":
+        former.is_active = False
+    elif reason == "ended":
+        dept = await make_department(db_async)
+        record = await make_employee(db_async, user=former, department_id=dept.id)
+        record.end_date = utc_now().date() - timedelta(days=2)
+    else:
+        grant.effective_from = utc_now() + timedelta(days=1)
+    await db_async.commit()
+    response = await async_client.post(
+        APPOINT, headers=admin.headers, json={"user_id": str(target.id)}
+    )
+    assert response.status_code == 201, response.text
+    assert response.json()["is_effective"]

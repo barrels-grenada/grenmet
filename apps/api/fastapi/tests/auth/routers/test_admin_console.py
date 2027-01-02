@@ -18,7 +18,11 @@ from src.auth.permissions import (
 from src.feature_flags import service as flag_service
 from src.feature_flags.keys import ADMIN_CONSOLE_ROLES
 from src.feature_flags.schemas import FeatureFlagAudience, FeatureFlagCreate
-from src.organisations.models import MembershipRole
+from src.organisations.models import (
+    MembershipRole,
+    OrganisationStatus,
+    PlatformOrganisation,
+)
 from tests.factories import make_user
 from tests.organisations.support import headers_for, make_org
 
@@ -960,7 +964,7 @@ async def test_person_and_holder_reads_are_audited(
 
 
 async def test_organisation_picker(
-    async_client: httpx.AsyncClient, db_async: AsyncSession
+    async_client: httpx.AsyncClient, db_async: AsyncSession, mfa_admin
 ) -> None:
     from src.hr.models import Organisation
 
@@ -985,7 +989,7 @@ async def test_organisation_picker(
     resp = await async_client.get(f"{BASE}/organisations", headers=headers)
     assert resp.status_code == 200
     data = resp.json()["data"]
-    assert all(set(o) == {"id", "name"} for o in data)
+    assert all(set(o) == {"id", "name", "has_hr_admin"} for o in data)
     assert hr_id in {o["id"] for o in data}
     found = await async_client.get(
         f"{BASE}/organisations?search={hr_name[:4].upper()}&size=1", headers=headers
@@ -997,3 +1001,19 @@ async def test_organisation_picker(
     ).json()["count"] == 0
     # An organisation with no HR employer row cannot take an assignment: not offered.
     assert other_id not in {o["id"] for o in data}
+    # A reader who is not a superuser does not learn who has an HR administrator, and
+    # still sees an inactive organisation. A superuser chooses among the active ones.
+    user, reader = await mfa_admin()
+    role = await db_async.scalar(select(Role).where(Role.name == "console-admin"))
+    assert role is not None
+    user.is_superuser = False
+    db_async.add(UserRoleLink(user_id=user.id, role_id=role.id))
+    platform = await db_async.get(PlatformOrganisation, hr_id)
+    assert platform is not None
+    platform.status = OrganisationStatus.SUSPENDED
+    await db_async.commit()
+    seen = await async_client.get(f"{BASE}/organisations", headers=reader)
+    assert seen.status_code == 200, seen.text
+    assert {o["id"]: o["has_hr_admin"] for o in seen.json()["data"]}[hr_id] is None
+    active = await async_client.get(f"{BASE}/organisations", headers=headers)
+    assert hr_id not in {o["id"] for o in active.json()["data"]}

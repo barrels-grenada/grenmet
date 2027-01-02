@@ -1,12 +1,22 @@
 import "server-only";
-import type { RoleCreate, RoleUpdate } from "@barrelsgd/api-client";
+import type {
+  AdminOrganisationOption,
+  RoleCreate,
+  RoleUpdate,
+} from "@barrelsgd/api-client";
 import {
+  adminPersonDetailSchema,
   adminRoleHolderGrantSchema,
   adminRolePublicSchema,
+  authAdminAppointFirstHrAdmin,
+  authAdminListOrganisations,
+  authAdminReadPerson,
   authUpdateUser,
+  paginatedResponseAdminOrganisationOptionSchema,
   paginatedResponseAdminPersonPublicSchema,
   paginatedResponseAdminRolePublicSchema,
   userPublicSchema,
+  userRoleAssignmentPublicSchema,
   userRoleAssignmentsPublicSchema,
 } from "@barrelsgd/api-client";
 import {
@@ -182,4 +192,41 @@ export async function revokeRoleAssignment(
     `/auth/admin/role-assignments/${encodeURIComponent(assignmentId)}`,
     { accessToken, method: "DELETE" }
   );
+}
+
+export async function readAdminPerson(accessToken: string, userId: string) {
+  const { data } = await authAdminReadPerson({
+    client: await requestApiClient(getAuthConfig(), { accessToken }),
+    path: { user_id: userId },
+    validator: { response: adminPersonDetailSchema },
+  });
+  return data;
+}
+
+export async function listHrEmployers(accessToken: string) {
+  const client = await requestApiClient(getAuthConfig(), { accessToken });
+  const employers: AdminOrganisationOption[] = [];
+  for (let page = 1; ; page++) {
+    const { data: read } = await authAdminListOrganisations({
+      client,
+      query: { page, size: 100 },
+      validator: { response: paginatedResponseAdminOrganisationOptionSchema },
+    });
+    employers.push(...read.data);
+    if (!read.data.length || employers.length >= read.count) return employers;
+  }
+}
+
+export async function appointFirstHrAdmin(
+  accessToken: string,
+  org: string,
+  userId: string
+) {
+  const { data } = await authAdminAppointFirstHrAdmin({
+    body: { user_id: userId },
+    client: await requestApiClient(getAuthConfig(), { accessToken }),
+    path: { organisation_id: org },
+    validator: { response: userRoleAssignmentPublicSchema },
+  });
+  return data;
 }

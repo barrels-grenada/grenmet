@@ -4823,6 +4823,114 @@
         }
       }
     },
+    "/api/v1/auth/admin/organisations/{organisation_id}/first-hr-admin": {
+      "post": {
+        "tags": [
+          "admin-roles"
+        ],
+        "summary": "Appoint the first HR administrator",
+        "description": "A superuser with fresh console proof may appoint another eligible account when no HR administrator remains.",
+        "operationId": "authAdminAppointFirstHrAdmin",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organisation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Organisation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FirstHrAdmin"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserRoleAssignmentPublic"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          },
+          "401": {
+            "description": "Missing or invalid credentials",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not a superuser, or no authenticator enrolled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unavailable organisation or account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Organisation, account or role not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "An HR administrator already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/admin/role-assignments/{assignment_id}": {
       "delete": {
         "tags": [
@@ -5595,7 +5703,7 @@
           "admin-roles"
         ],
         "summary": "List organisations for the grant picker",
-        "description": "Id and name only, name search, for granting an organisation role. Needs organisations.platform.read (a superuser holds it).",
+        "description": "HR employers by name. Superusers see active employers with appointment availability. Needs organisations.platform.read (a superuser holds it).",
         "operationId": "authAdminListOrganisations",
         "security": [
           {
@@ -159028,6 +159136,17 @@
           "name": {
             "type": "string",
             "title": "Name"
+          },
+          "has_hr_admin": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Has Hr Admin"
           }
         },
         "type": "object",
@@ -159036,7 +159155,7 @@
           "name"
         ],
         "title": "AdminOrganisationOption",
-        "description": "Id and name only, for the organisation picker."
+        "description": "Only superusers see whether an appointment is available."
       },
       "AdminPersonAssignment": {
         "properties": {
@@ -190547,6 +190666,21 @@
           "answer_keys"
         ],
         "title": "FinishInspection"
+      },
+      "FirstHrAdmin": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "user_id"
+        ],
+        "title": "FirstHrAdmin"
       },
       "FlagPublic": {
         "properties": {

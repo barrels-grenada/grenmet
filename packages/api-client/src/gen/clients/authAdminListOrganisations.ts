@@ -23,7 +23,7 @@ type AuthAdminListOrganisationsResponses = {
 
 /**
  * `GET /api/v1/auth/admin/organisations`
- * @description Id and name only, name search, for granting an organisation role. Needs organisations.platform.read (a superuser holds it).
+ * @description HR employers by name. Superusers see active employers with appointment availability. Needs organisations.platform.read (a superuser holds it).
  * @summary List organisations for the grant picker
  */
 export function authAdminListOrganisations<ThrowOnError extends boolean = true>(

@@ -21,6 +21,7 @@ from src.auth.admin_schemas import (
     AdminRoleHolder,
     AdminRoleHolderGrant,
     AdminRolePublic,
+    FirstHrAdmin,
     PersonStatus,
 )
 from src.auth.constants import ERROR_INSUFFICIENT_PRIVILEGES
@@ -278,6 +279,36 @@ async def admin_list_role_assignments(
         changes={"returned": (None, page.count), "role_assignments": (None, True)},
     )
     return page
+
+
+@router.post(
+    "/organisations/{organisation_id}/first-hr-admin",
+    response_model=UserRoleAssignmentPublic,
+    status_code=status.HTTP_201_CREATED,
+    summary="Appoint the first HR administrator",
+    description="A superuser with fresh console proof may appoint another eligible account when no HR administrator remains.",
+    responses={
+        **AUTHENTICATED,
+        **_NOT_SUPERUSER,
+        400: {"model": ApiError, "description": "Unavailable organisation or account"},
+        404: {
+            "model": ApiError,
+            "description": "Organisation, account or role not found",
+        },
+        409: {"model": ApiError, "description": "An HR administrator already exists"},
+    },
+)
+async def admin_appoint_first_hr_admin(
+    *,
+    session: SessionDep,
+    admin: StepUpAdminUser,
+    organisation_id: str,
+    body: FirstHrAdmin,
+) -> Any:
+    assignment = await admin_service.appoint_first_hr_admin(
+        session, admin, organisation_id, body.user_id
+    )
+    return (await _assignments_public(session, [assignment]))[0]
 
 
 @router.post(
@@ -650,18 +681,22 @@ async def admin_set_date_of_birth(
     "/organisations",
     response_model=PaginatedResponse[AdminOrganisationOption],
     summary="List organisations for the grant picker",
-    description="Id and name only, name search, for granting an organisation role. Needs organisations.platform.read (a superuser holds it).",
+    description="HR employers by name. Superusers see active employers with appointment availability. Needs organisations.platform.read (a superuser holds it).",
     responses={**AUTHENTICATED, **_KEY_REQUIRED},
 )
 async def admin_list_organisations(
     *,
     session: SessionDep,
-    _admin: OrganisationReader,
+    admin: OrganisationReader,
     pagination: PaginationDep,
     search: Annotated[str | None, Query(max_length=100)] = None,
 ) -> Any:
     options, count = await admin_service.list_organisation_options(
-        session, search=search, skip=pagination.skip, limit=pagination.limit
+        session,
+        search=search,
+        skip=pagination.skip,
+        limit=pagination.limit,
+        appointment=admin.is_superuser,
     )
     return PaginatedResponse(
         data=options, count=count, page=pagination.page, size=pagination.size

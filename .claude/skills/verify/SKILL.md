@@ -11,6 +11,9 @@ files. Say so and stop.
 **Warnings** (`apps/web/cap`, `apps/api/fastapi/src/cap`): [cap.md](cap.md) starts
 the desk with the cases that broke it before. Follow it together with this page.
 
+**A cloud container** (no Docker): [cloud.md](cloud.md) starts the stack and one
+app, and takes the pictures. Follow it together with this page.
+
 ## Limits
 
 Local addresses only, never staging or production. Submit, send, issue or

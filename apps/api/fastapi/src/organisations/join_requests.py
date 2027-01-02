@@ -95,6 +95,13 @@ def app_label(app_key: str | None) -> str | None:
     return app.label if app else None
 
 
+#: What a staff app needs on top of being set up as staff.
+_STAFF_EXTRA = {
+    "cap": "The warning desk also needs a warning role.",
+    "ops": "The picture, log and incidents also need a role in the organisation.",
+}
+
+
 def _staff_app(app_key: str | None) -> apps.AppDefinition | None:
     """A staff app that a yes does not open: access comes from the staff record or a
     role, never from membership. A superuser-only app has nothing to give."""
@@ -103,10 +110,31 @@ def _staff_app(app_key: str | None) -> apps.AppDefinition | None:
 
 
 def staff_setup_url(app_key: str | None) -> str | None:
-    """Where an administrator gives that access (GMS Admin, Users), or None."""
-    if _staff_app(app_key) is None:
+    """Where an administrator gives that access (GMS Admin, Users), or None. Not for
+    Operations: its screens need a role in the organisation, which that page cannot
+    give."""
+    app = _staff_app(app_key)
+    if app is None or app.key == "ops":
         return None
     return f"{auth_settings.GAA_ADMIN_APP_URL.rstrip('/')}/users"
+
+
+def staff_setup_note(app_key: str | None) -> str | None:
+    """What an administrator still has to do for a staff app, as one text for the
+    email and both screens, or None."""
+    app = _staff_app(app_key)
+    if app is None:
+        return None
+    if app.key == "ops":
+        return (
+            "If this person should use it, they must be set up as staff. "
+            f"{_STAFF_EXTRA['ops']}"
+        )
+    words = (
+        "If this person should use it, a GMS administrator must give them a "
+        "department record or a role, under Users in GMS Admin."
+    )
+    return " ".join(filter(None, (words, _STAFF_EXTRA.get(app.key))))
 
 
 def _plain(value: str) -> str:
@@ -229,6 +257,7 @@ async def _tell_the_people_who_answer(
         url=url,
         by_barrels=by_barrels,
         staff_setup_url=staff_setup_url(app),
+        staff_setup_note=staff_setup_note(app),
     )
     for person in people:
         # They did not ask for it, so outside production it follows the test list.
@@ -473,6 +502,7 @@ def _say_yes(
         organisation=organisation.name,
         url=_account_url("/organisations"),
         staff_app_label=staff_app.label if staff_app else None,
+        staff_extra=_STAFF_EXTRA.get(staff_app.key) if staff_app else None,
     )
     _send(session, user, card, organisation.id, kind="requested")
 

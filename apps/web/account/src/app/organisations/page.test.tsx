@@ -90,6 +90,8 @@ function rewardsLink(name: string) {
   });
 }
 
+const STAFF_STEP = /A GMS administrator must add a role/u;
+
 describe("/organisations", () => {
   it("lists my memberships with the role in each", async () => {
     listMyOrganisations.mockResolvedValue([
@@ -275,7 +277,8 @@ describe("/organisations", () => {
     listJoinRequestsTo.mockResolvedValue([
       {
         already_member: false,
-        app_label: "Barrels HR",
+        app_label: "Operations picture",
+        staff_setup_note: "A GMS administrator must add a role.",
         staff_setup_url: "https://gms.example.com/users",
         created_at: "2027-01-05T12:00:00Z",
         email: "ana@example.com",
@@ -286,6 +289,7 @@ describe("/organisations", () => {
     ]);
     await show();
     const ana = within(screen.getByTestId("Ana Joseph"));
+    expect(ana.getByText(STAFF_STEP)).toBeTruthy();
     expect(
       ana.getByRole("link", { name: "Set it up in GMS Admin" })
     ).toHaveAttribute("href", "https://gms.example.com/users");

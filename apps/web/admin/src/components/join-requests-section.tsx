@@ -114,16 +114,18 @@ function JoinRequestRow({
           {request.already_member ? "Already a member. " : ""}
           Asked {WHEN.format(new Date(request.created_at))}
         </p>
-        {request.staff_setup_url ? (
+        {request.organisation && request.staff_setup_note ? (
           <p>
-            Accepting does not open {request.app_label}. It also needs a
-            department record or a role.{" "}
-            <a
-              className="underline underline-offset-4"
-              href={request.staff_setup_url}
-            >
-              Set it up in GMS Admin
-            </a>
+            Accepting does not open {request.app_label}.{" "}
+            {request.staff_setup_note}{" "}
+            {request.staff_setup_url ? (
+              <a
+                className="underline underline-offset-4"
+                href={request.staff_setup_url}
+              >
+                Set it up in GMS Admin
+              </a>
+            ) : null}
           </p>
         ) : null}
       </div>
@@ -168,8 +170,8 @@ function AcceptAnswer({
   who: string;
 }) {
   const label = request.already_member ? "Done" : "Accept";
-  const stillClosed = request.staff_setup_url
-    ? ` This does not open ${request.app_label}: give them a department record or a role as well.`
+  const stillClosed = request.staff_setup_note
+    ? ` This does not open ${request.app_label}: that is set up separately.`
     : "";
   return (
     <ConfirmActionDialog

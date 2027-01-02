@@ -204390,6 +204390,17 @@
             ],
             "title": "App Label"
           },
+          "staff_setup_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Staff Setup Note"
+          },
           "staff_setup_url": {
             "anyOf": [
               {
@@ -204515,6 +204526,17 @@
               }
             ],
             "title": "App Label"
+          },
+          "staff_setup_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Staff Setup Note"
           },
           "staff_setup_url": {
             "anyOf": [

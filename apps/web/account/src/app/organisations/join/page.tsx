@@ -38,7 +38,7 @@ export default async function AskToJoinPage({ searchParams }: PageProps) {
       : "/organisations/join"
   );
   const staffStep = app?.staff
-    ? ` A yes makes you a member only: ${app.name} opens once an administrator also sets you up as staff.`
+    ? ` A yes makes you a member only: ${app.name} opens once an administrator also sets you up as staff.${app.note ? ` ${app.note}` : ""}`
     : "";
   let mine: Awaited<ReturnType<typeof listMyJoinRequests>> = [];
   try {

@@ -59,9 +59,10 @@ export function MyJoinRequests({
 
 /** The app the person was refused, and what still has to be done for it. */
 function AskedApp({ request }: { readonly request: JoinRequestPublic }) {
-  const { already_member, app_label, staff_setup_url } = request;
+  const { already_member, app_label, staff_setup_note, staff_setup_url } =
+    request;
   if (!app_label) return null;
-  if (!staff_setup_url) {
+  if (!staff_setup_note) {
     return (
       <p className="text-muted-foreground text-sm">
         {already_member
@@ -74,12 +75,14 @@ function AskedApp({ request }: { readonly request: JoinRequestPublic }) {
     <div className="text-muted-foreground text-sm">
       <p>
         {already_member
-          ? `Already a member, and asks for ${app_label}. Give them a department record or a role first, then choose Done.`
-          : `Could not open ${app_label}. Accept only makes them a member; ${app_label} also needs a department record or a role.`}
+          ? `Already a member, and asks for ${app_label}. ${staff_setup_note} Do that first, then choose Done.`
+          : `Could not open ${app_label}. Accept only makes them a member. ${staff_setup_note}`}
       </p>
-      <a className={textLinkClass} href={staff_setup_url}>
-        Set it up in GMS Admin
-      </a>
+      {staff_setup_url ? (
+        <a className={textLinkClass} href={staff_setup_url}>
+          Set it up in GMS Admin
+        </a>
+      ) : null}
     </div>
   );
 }

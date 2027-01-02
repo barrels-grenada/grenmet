@@ -24,15 +24,26 @@ const STAFF_APPS: ReadonlySet<string> = new Set([
   "ops",
 ]);
 
+/** What a staff app needs on top of that, in the API's words (`join_requests._STAFF_EXTRA`). */
+const STAFF_EXTRA: Readonly<Record<string, string>> = {
+  cap: "The warning desk also needs a warning role.",
+  ops: "The picture, log and incidents also need a role in the organisation.",
+};
+
 /** The app a link names, or null: a key nobody knows is dropped, never shown. */
 export function joinApp(key: string | null | undefined): {
   readonly key: string;
   readonly name: string;
   readonly staff: boolean;
+  readonly note: string | null;
 } | null {
   if (!(key && APP_KEY.test(key))) return null;
   const name =
     appById(appIdForAuthKey(key) ?? key)?.name ??
     (Object.hasOwn(UNLISTED, key) ? UNLISTED[key] : undefined);
-  return name ? { key, name, staff: STAFF_APPS.has(key) } : null;
+  if (!name) return null;
+  const note = Object.hasOwn(STAFF_EXTRA, key)
+    ? (STAFF_EXTRA[key] ?? null)
+    : null;
+  return { key, name, staff: STAFF_APPS.has(key), note };
 }

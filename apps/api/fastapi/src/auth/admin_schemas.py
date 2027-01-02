@@ -3,7 +3,7 @@
 import uuid
 from typing import Literal
 
-from pydantic import Field
+from pydantic import ConfigDict, Field
 
 from src.auth.schemas import RolePublic
 from src.models import BaseModel, UtcDateTime
@@ -87,7 +87,13 @@ class AdminRoleHolder(BaseModel):
 
 
 class AdminOrganisationOption(BaseModel):
-    """Id and name only, for the organisation picker."""
+    """Only superusers see whether an appointment is available."""
 
     id: str
     name: str
+    has_hr_admin: bool | None = None
+
+
+class FirstHrAdmin(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    user_id: uuid.UUID

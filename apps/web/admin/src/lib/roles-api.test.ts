@@ -3,22 +3,39 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   authApiFetch: vi.fn(),
   authApiFetchResponse: vi.fn(),
+  send: vi.fn(),
 }));
 
 vi.mock("@barrelsgd/auth/server", () => ({
   authApiFetch: mocks.authApiFetch,
   authApiFetchResponse: mocks.authApiFetchResponse,
+  requestApiClient: async () =>
+    createFetch({
+      baseURL: "https://api.test",
+      transport: async (request) => {
+        const body = await mocks.send(
+          request.method,
+          request.url,
+          request.body
+        );
+        return Response.json(body);
+      },
+    }),
 }));
 vi.mock("@/lib/auth-config", () => ({ getAuthConfig: () => ({}) }));
 
+import { createFetch } from "@barrelsgd/api-client";
 import {
+  appointFirstHrAdmin,
   createRole,
   deleteRole,
   getUser,
   grantRoleLink,
+  listHrEmployers,
   listPeople,
   listRoleAssignments,
   listRoles,
+  readAdminPerson,
   readRole,
   revokeRoleAssignment,
   revokeRoleLink,
@@ -163,6 +180,55 @@ describe("roles API client", () => {
       {},
       `/auth/admin/role-assignments/${ASSIGNMENT_ID}`,
       { ...TOKEN, method: "DELETE" }
+    );
+  });
+
+  it("reads every page of the organisations", async () => {
+    const one = { id: "one", name: "One", has_hr_admin: false };
+    const two = { id: "two", name: "Two", has_hr_admin: true };
+    mocks.send
+      .mockResolvedValueOnce({ data: [one], count: 2, page: 1, size: 100 })
+      .mockResolvedValueOnce({ data: [two], count: 2, page: 2, size: 100 });
+    await expect(listHrEmployers("staff-token")).resolves.toEqual([one, two]);
+    expect(mocks.send.mock.calls.map(([, url]) => url)).toEqual([
+      "https://api.test/api/v1/auth/admin/organisations?page=1&size=100",
+      "https://api.test/api/v1/auth/admin/organisations?page=2&size=100",
+    ]);
+  });
+
+  it("appoints with only the person in the body", async () => {
+    mocks.send.mockResolvedValue({
+      id: ASSIGNMENT_ID,
+      user_id: USER_ID,
+      role_id: ROLE_ID,
+      organisation_id: "a b",
+      scope: "ALL",
+      effective_from: "2027-01-02T00:00:00Z",
+      created_at: "2027-01-02T00:00:00Z",
+      updated_at: "2027-01-02T00:00:00Z",
+    });
+    await appointFirstHrAdmin("staff-token", "a b", USER_ID);
+    expect(mocks.send).toHaveBeenCalledExactlyOnceWith(
+      "POST",
+      "https://api.test/api/v1/auth/admin/organisations/a%20b/first-hr-admin",
+      JSON.stringify({ user_id: USER_ID })
+    );
+  });
+
+  it("reads the person the page names", async () => {
+    mocks.send.mockResolvedValue({
+      id: USER_ID,
+      full_name: "Ada",
+      email: "ada@example.org",
+      status: "active",
+      is_superuser: false,
+      created_at: "2027-01-02T00:00:00Z",
+    });
+    await expect(
+      readAdminPerson("staff-token", USER_ID)
+    ).resolves.toMatchObject({ id: USER_ID });
+    expect(mocks.send.mock.calls[0]?.[1]).toBe(
+      `https://api.test/api/v1/auth/admin/people/${USER_ID}`
     );
   });
 });

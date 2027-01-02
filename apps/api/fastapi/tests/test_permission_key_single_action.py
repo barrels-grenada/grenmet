@@ -168,6 +168,7 @@ POST_VERBS: dict[str, str] = {
     "decision": "approve",  # decide an access request
     "reverse": "cancel",  # undo a posted entry
     "refund": "refund",  # money leaves, like ``refunds``
+    "first-hr-admin": "write",  # gives one role, like ``assign``
 }
 
 #: key -> (kinds it covers today, why). May only shrink; never add a key to pass.

@@ -7,7 +7,7 @@ import * as z from "zod";
 
 /**
  * AdminOrganisationOption
- * Id and name only, for the organisation picker.
+ * Only superusers see whether an appointment is available.
  */
 export const adminOrganisationOptionSchema = z.object({
   /**
@@ -18,4 +18,8 @@ export const adminOrganisationOptionSchema = z.object({
    * Name
    */
   name: z.string(),
+  /**
+   * Has Hr Admin
+   */
+  has_hr_admin: z.union([z.boolean(), z.null().nullable()]).optional(),
 });

@@ -23,6 +23,8 @@ export const env = createEnv({
       .url()
       .optional()
       .default("http://localhost:3015"),
+    // Barrels HR, where further HR roles are given (docs/env.md).
+    HR_APP_URL: z.string().url().optional().default("http://localhost:3016"),
     // Shared with the API's TRUSTED_WEB_SECRET. Set only on the Cloudflare
     // Worker (a Worker reaches the API from shared Cloudflare addresses, so the
     // API needs the visitor's address to rate-limit the sign-in hand-off per
@@ -52,6 +54,7 @@ export const env = createEnv({
     BARRELS_ADMIN_SESSION_COOKIE_NAME:
       process.env.BARRELS_ADMIN_SESSION_COOKIE_NAME,
     BOOKINGS_APP_URL: process.env.BOOKINGS_APP_URL,
+    HR_APP_URL: process.env.HR_APP_URL,
     BARRELS_ADMIN_SSO_CLIENT_SECRET:
       process.env.BARRELS_ADMIN_SSO_CLIENT_SECRET,
     TRUSTED_WEB_SECRET: process.env.TRUSTED_WEB_SECRET,
@@ -62,5 +65,7 @@ export const env = createEnv({
     ),
     NEXT_PUBLIC_RELEASE: readPublicEnv("NEXT_PUBLIC_RELEASE"),
   },
+  // A name without a value, as in a copied example file, counts as not set.
+  emptyStringAsUndefined: true,
   skipValidation: process.env.SKIP_ENV_VALIDATION === "true",
 });

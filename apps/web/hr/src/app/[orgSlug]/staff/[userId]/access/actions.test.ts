@@ -3,6 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { loadMyPermissionKeys } from "@/lib/hr-access";
 import { loadStaffRecord } from "@/lib/hr-staff";
 import { endRole, giveRole, loadRolesOfPerson } from "@/lib/hr-staff-access";
+import { endGrant, giveGrant, loadGrantsOfPerson } from "@/lib/hr-staff-grants";
 import { confirmStepUp } from "@/lib/hr-step-up";
 import { JOB_ROLES_IDLE } from "@/lib/job-roles-state";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
@@ -27,6 +28,11 @@ vi.mock("@/lib/hr-staff-access", () => ({
   endRole: vi.fn(),
   giveRole: vi.fn(),
   loadRolesOfPerson: vi.fn(),
+}));
+vi.mock("@/lib/hr-staff-grants", () => ({
+  endGrant: vi.fn(),
+  giveGrant: vi.fn(),
+  loadGrantsOfPerson: vi.fn(),
 }));
 vi.mock("@/lib/hr-step-up", async (original) => ({
   ...(await original()),
@@ -86,6 +92,12 @@ beforeEach(() => {
   });
   vi.mocked(endRole).mockResolvedValue(OK);
   vi.mocked(giveRole).mockResolvedValue(OK);
+  vi.mocked(giveGrant).mockResolvedValue(OK);
+  vi.mocked(endGrant).mockResolvedValue({ ok: true, value: 2 });
+  vi.mocked(loadGrantsOfPerson).mockResolvedValue({
+    ok: false,
+    reason: "not-granted",
+  });
   vi.mocked(confirmStepUp).mockResolvedValue("verified");
 });
 
@@ -141,4 +153,49 @@ it("says how far it got when a later change fails", async () => {
   expect(answer.status).toBe("error");
   expect(answer.message).toMatch(PARTLY);
   expect(revalidatePath).toHaveBeenCalledWith("/gaa/staff", "layout");
+});
+
+const owner = () =>
+  vi.mocked(loadGrantsOfPerson).mockResolvedValue({
+    ok: true,
+    value: {
+      member: true,
+      membershipId: "m-1",
+      bundles: [
+        { role_key: "passes-desk", grantable: true, product: "passes" },
+        { role_key: "tenancies-viewer", grantable: true, product: "tenancies" },
+        { role_key: "locked", grantable: false, product: "passes" },
+      ] as never,
+      grants: [{ id: "g-1", role_key: "passes-desk" }] as never,
+    },
+  });
+
+it("lets an owner who is no superuser change organisation roles only", async () => {
+  superuser(false);
+  owner();
+  const answer = await save([
+    ["grant", "tenancies-viewer"],
+    ["ungrant", "g-1"],
+  ]);
+  expect(answer.message).toBe(
+    "Saved 2 changes. 2 roles that rested on a removed one ended too."
+  );
+  expect(giveGrant).toHaveBeenCalledWith(
+    "tok-1",
+    { membershipId: "m-1", organisationId: "org-1" },
+    { roleKey: "tenancies-viewer", until: null }
+  );
+  expect(loadRolesOfPerson).not.toHaveBeenCalled();
+  await refusedWithoutWriting([["give", "r-new"]]);
+});
+
+it.each([
+  ["a role the owner may not give", "grant", "locked"],
+  ["a grant that is not this person's", "ungrant", "g-other"],
+])("refuses %s put into the form", async (_what, name, value) => {
+  owner();
+  const answer = await save([[name, value]]);
+  expect(answer.status).toBe("error");
+  expect(giveGrant).not.toHaveBeenCalled();
+  expect(endGrant).not.toHaveBeenCalled();
 });

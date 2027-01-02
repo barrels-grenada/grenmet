@@ -7,8 +7,8 @@ import {
   OrganisationPage,
 } from "@/components/organisation-page";
 import { StaffRecordBody } from "@/components/staff-record";
-import { loadMyPermissionKeys } from "@/lib/hr-access";
 import { jobRolesOffered } from "@/lib/hr-job-roles";
+import { offersRoleAccess } from "@/lib/hr-role-access";
 import { loadSetupDepartments } from "@/lib/hr-setup";
 import { loadOrganisationGrades, loadStaffRecord } from "@/lib/hr-staff";
 import { resolveOrganisationAccess } from "@/lib/organisation-access";
@@ -78,7 +78,7 @@ export default async function StaffRecordPage({ params }: StaffRecordProps) {
         // Names for the grade list; a failed read leaves the grade labels alone.
         loadSetupDepartments(session.accessToken, organisation.id),
         jobRolesOffered(session.accessToken),
-        loadMyPermissionKeys(session.accessToken),
+        offersRoleAccess(session.accessToken, organisation.id),
       ])
     : [];
 
@@ -104,7 +104,7 @@ export default async function StaffRecordPage({ params }: StaffRecordProps) {
           jobRoles={jobRoles}
           load={load}
           orgSlug={organisation.slug}
-          roleAccess={mine?.ok === true && mine.superuser === true}
+          roleAccess={mine === true}
           standalone
           today={new Date().toISOString().slice(0, 10)}
         />

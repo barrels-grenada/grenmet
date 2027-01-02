@@ -1,4 +1,6 @@
 import type {
+  MembershipGrantPublic,
+  RoleBundlePublic,
   RolePublic,
   UserRoleAssignmentPublic,
 } from "@barrelsgd/api-client";
@@ -57,18 +59,25 @@ export function roleTitle(name: string): string {
     : words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+/** `grant`: an organisation role of the second store (`org.membership_grant`). */
+export type AccessKind = "grant" | "role";
+
 export interface OfferedRole {
   departmentOnly: boolean;
   description: string;
+  kind: AccessKind;
+  /** The role id, or the key of an organisation role. */
   roleId: string;
   title: string;
 }
 
 export interface HeldAccess {
+  /** The assignment id, or the grant id. */
   assignmentId: string;
   description: string;
   /** Why it cannot be taken away on this page; null when it can. */
   fixed: string | null;
+  kind: AccessKind;
   reach: string;
   title: string;
   /** ISO time, or null for no end date. */
@@ -120,6 +129,7 @@ export function staffAccess(
         assignmentId: item.id,
         description: role?.description ?? "",
         fixed: fixedReason(role?.name),
+        kind: "role" as const,
         reach: reachOf(item, departments),
         title: role ? roleTitle(role.name) : "A role that could not be named",
         until: item.effective_to ?? null,
@@ -141,6 +151,7 @@ export function staffAccess(
         .map((role) => ({
           departmentOnly: DEPARTMENT_ONLY.has(role.name),
           description: role.description ?? "",
+          kind: "role" as const,
           roleId: role.id,
           title: roleTitle(role.name),
         }))
@@ -148,4 +159,55 @@ export function staffAccess(
     }))
     .filter((area) => area.roles.length > 0);
   return { areas, held };
+}
+
+const PRODUCTS: Record<string, string> = {
+  guarding: "Security shifts",
+  tenancies: "Tenants",
+  passes: "Visitor passes",
+};
+
+/** The same for the organisation roles a person holds and can be given. */
+export function staffGrants(
+  bundles: readonly RoleBundlePublic[],
+  grants: readonly MembershipGrantPublic[]
+): StaffAccess {
+  const byKey = new Map(bundles.map((bundle) => [bundle.role_key, bundle]));
+  const held = grants.map((grant) => {
+    const bundle = byKey.get(grant.role_key);
+    return {
+      assignmentId: grant.id,
+      description: bundle?.description ?? "",
+      fixed: bundle?.grantable ? null : "You cannot change this one",
+      kind: "grant" as const,
+      reach: "Whole organisation",
+      title: bundle?.label ?? grant.role_key,
+      until: grant.expires_at ?? null,
+      working: grant.active !== false,
+    };
+  });
+  const taken = new Set(grants.map((grant) => grant.role_key));
+  const areas = new Map<string, OfferedRole[]>();
+  for (const bundle of bundles) {
+    if (!bundle.grantable || taken.has(bundle.role_key)) {
+      continue;
+    }
+    const title = PRODUCTS[bundle.product] ?? roleTitle(bundle.product);
+    areas.set(title, [
+      ...(areas.get(title) ?? []),
+      {
+        departmentOnly: false,
+        description: bundle.description,
+        kind: "grant",
+        roleId: bundle.role_key,
+        title: bundle.label,
+      },
+    ]);
+  }
+  return {
+    held,
+    areas: [...areas]
+      .map(([title, roles]) => ({ title, roles }))
+      .sort((one, other) => one.title.localeCompare(other.title)),
+  };
 }

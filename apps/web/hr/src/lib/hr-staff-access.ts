@@ -60,7 +60,7 @@ export function loadRolesOfPerson(
   });
 }
 
-async function send<T>(
+export async function sendAccess<T>(
   scope: string,
   accessToken: string,
   write: (client: ClientInstance) => Promise<T>
@@ -95,7 +95,7 @@ export async function giveRole(
   if (!body.success) {
     return { ok: false, reason: "invalid" };
   }
-  return await send("hr-staff-access-give", accessToken, async (client) =>
+  return await sendAccess("hr-staff-access-give", accessToken, async (client) =>
     authCreateRoleAssignmentStatus201Schema.parse(
       await authCreateRoleAssignment({ body: body.data, client }).unwrap()
     )
@@ -106,7 +106,7 @@ export function endRole(
   accessToken: string,
   assignmentId: string
 ): Promise<JobRolesOutcome<unknown>> {
-  return send("hr-staff-access-end", accessToken, (client) =>
+  return sendAccess("hr-staff-access-end", accessToken, (client) =>
     authDeleteRoleAssignment({
       client,
       path: { assignment_id: assignmentId },

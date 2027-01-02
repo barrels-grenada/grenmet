@@ -97,7 +97,7 @@ function HeldRow({ id, item }: { id: string; item: HeldAccess }) {
           <Toggle
             id={id}
             label={`Take away ${item.title}`}
-            name="take"
+            name={item.kind === "grant" ? "ungrant" : "take"}
             off="Take away"
             value={item.assignmentId}
           />
@@ -132,7 +132,7 @@ function OfferRow({
           <Toggle
             id={id}
             label={`Give ${role.title}`}
-            name="give"
+            name={role.kind === "grant" ? "grant" : "give"}
             off="Give"
             value={role.roleId}
           />
@@ -140,24 +140,26 @@ function OfferRow({
       )}
       {blocked ? null : (
         <div className="hidden w-full flex-wrap gap-3 group-has-[input:checked]:flex">
-          <label className="grid gap-1 text-sm" htmlFor={`${id}-scope`}>
-            Where it applies
-            <select
-              className={SELECT_CLASS}
-              id={`${id}-scope`}
-              name={`scope:${role.roleId}`}
-            >
-              {role.departmentOnly ? null : (
-                <option value="SELF">Own records only</option>
-              )}
-              {department ? (
-                <option value="DEPARTMENT">{department} department</option>
-              ) : null}
-              {role.departmentOnly ? null : (
-                <option value="ALL">All departments</option>
-              )}
-            </select>
-          </label>
+          {role.kind === "grant" ? null : (
+            <label className="grid gap-1 text-sm" htmlFor={`${id}-scope`}>
+              Where it applies
+              <select
+                className={SELECT_CLASS}
+                id={`${id}-scope`}
+                name={`scope:${role.roleId}`}
+              >
+                {role.departmentOnly ? null : (
+                  <option value="SELF">Own records only</option>
+                )}
+                {department ? (
+                  <option value="DEPARTMENT">{department} department</option>
+                ) : null}
+                {role.departmentOnly ? null : (
+                  <option value="ALL">All departments</option>
+                )}
+              </select>
+            </label>
+          )}
           <label className="grid gap-1 text-sm" htmlFor={`${id}-until`}>
             Last day (optional)
             <Input
@@ -173,13 +175,15 @@ function OfferRow({
   );
 }
 
+const CHANGE_BOXES = ["give", "grant", "take", "ungrant"]
+  .map((name) => `input[name="${name}"]:checked`)
+  .join(", ");
+
 /** The names of what is ticked, for the bar at the foot of the page. */
 function chosen(form: HTMLFormElement): string[] {
-  return [
-    ...form.querySelectorAll<HTMLInputElement>(
-      'input[name="give"]:checked, input[name="take"]:checked'
-    ),
-  ].map((box) => box.getAttribute("aria-label") ?? "");
+  return [...form.querySelectorAll<HTMLInputElement>(CHANGE_BOXES)].map(
+    (box) => box.getAttribute("aria-label") ?? ""
+  );
 }
 
 /**

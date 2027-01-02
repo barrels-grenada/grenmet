@@ -6,6 +6,7 @@ import { loadMyOrganisations } from "@/lib/hr-organisations";
 import { loadSetupDepartments } from "@/lib/hr-setup";
 import { loadStaffRecord } from "@/lib/hr-staff";
 import { loadRolesOfPerson } from "@/lib/hr-staff-access";
+import { loadGrantsOfPerson, managesTeam } from "@/lib/hr-staff-grants";
 import AccessPage from "./page";
 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -23,10 +24,15 @@ vi.mock("@/lib/hr-setup", () => ({ loadSetupDepartments: vi.fn() }));
 vi.mock("@/lib/hr-staff", () => ({ loadStaffRecord: vi.fn() }));
 vi.mock("@/lib/hr-job-roles", () => ({ jobRolesOffered: vi.fn() }));
 vi.mock("@/lib/hr-staff-access", () => ({ loadRolesOfPerson: vi.fn() }));
+vi.mock("@/lib/hr-staff-grants", () => ({
+  loadGrantsOfPerson: vi.fn(),
+  managesTeam: vi.fn(),
+}));
 vi.mock("./actions", () => ({ changeAccessAction: vi.fn() }));
 
 const GAA = { id: "org-1", name: "GAA", scope: "ALL" as const, slug: "gaa" };
 const ONLY = /Only a Barrels administrator/u;
+const NOT_MEMBER = /not in the organisation's team/u;
 const OWN = /your own account/u;
 const NEEDS = /Needs a department/u;
 const NOTHING = "Choose Give or Take away above.";
@@ -65,6 +71,11 @@ beforeEach(() => {
     ok: true,
   });
   record({});
+  vi.mocked(managesTeam).mockResolvedValue(false);
+  vi.mocked(loadGrantsOfPerson).mockResolvedValue({
+    ok: false,
+    reason: "not-granted",
+  });
   vi.mocked(loadRolesOfPerson).mockResolvedValue({
     ok: true,
     value: {
@@ -122,4 +133,44 @@ it("offers no department role to a person without a department", async () => {
   expect(
     screen.queryByRole("checkbox", { name: "Give Department manager" })
   ).toBeNull();
+});
+
+it("shows an owner the organisation roles and none of the others", async () => {
+  vi.mocked(loadMyPermissionKeys).mockResolvedValue({
+    ok: true,
+    superuser: false,
+  } as never);
+  vi.mocked(managesTeam).mockResolvedValue(true);
+  vi.mocked(loadGrantsOfPerson).mockResolvedValue({
+    ok: true,
+    value: {
+      member: true,
+      membershipId: "m-1",
+      bundles: [
+        {
+          description: "Read units and leases",
+          grantable: true,
+          label: "Tenancies viewer",
+          product: "tenancies",
+          role_key: "tenancies-viewer",
+        },
+      ] as never,
+      grants: [],
+    },
+  });
+  await open();
+  expect(
+    screen.getByRole("checkbox", { name: "Give Tenancies viewer" })
+  ).toBeVisible();
+  expect(screen.getByRole("heading", { name: "Tenants" })).toBeVisible();
+  expect(loadRolesOfPerson).not.toHaveBeenCalled();
+});
+
+it("says why there are no organisation roles for somebody outside the team", async () => {
+  vi.mocked(loadGrantsOfPerson).mockResolvedValue({
+    ok: true,
+    value: { member: false },
+  });
+  await open();
+  expect(screen.getByText(NOT_MEMBER)).toBeVisible();
 });

@@ -10,8 +10,8 @@ import {
 } from "@/components/organisation-page";
 import { StaffList } from "@/components/staff-list";
 import { StaffRecordBody } from "@/components/staff-record";
-import { loadMyPermissionKeys } from "@/lib/hr-access";
 import { jobRolesOffered } from "@/lib/hr-job-roles";
+import { offersRoleAccess } from "@/lib/hr-role-access";
 import { loadSetupDepartments } from "@/lib/hr-setup";
 import {
   loadOrganisationGrades,
@@ -129,7 +129,7 @@ export default async function OrganisationStaffPage({
           )
         : null,
       jobRolesOffered(session.accessToken),
-      selected ? loadMyPermissionKeys(session.accessToken) : null,
+      selected ? offersRoleAccess(session.accessToken, organisation.id) : false,
     ]);
   const departments = departmentLoad.ok ? departmentLoad.departments : [];
   const grades = gradeLoad.ok ? gradeLoad.grades : [];
@@ -159,7 +159,7 @@ export default async function OrganisationStaffPage({
               jobRoles={jobRoles}
               load={recordLoad}
               orgSlug={organisation.slug}
-              roleAccess={mine?.ok === true && mine.superuser === true}
+              roleAccess={mine === true}
               today={today}
             />
           ) : null

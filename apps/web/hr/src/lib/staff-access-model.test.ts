@@ -89,7 +89,9 @@ describe("parseAccessForm", () => {
         { roleId: "r-1", scope: "ALL", until: "2027-04-01T03:59:59.000Z" },
         { roleId: "r-2", scope: "SELF", until: null },
       ],
+      grant: [],
       take: ["a-1"],
+      ungrant: [],
     });
   });
 

@@ -13,9 +13,16 @@ export interface RoleGift {
   until: string | null;
 }
 
+export interface GrantGift {
+  roleKey: string;
+  until: string | null;
+}
+
 export interface AccessChanges {
   give: RoleGift[];
+  grant: GrantGift[];
   take: string[];
+  ungrant: string[];
 }
 
 function text(data: FormData, name: string): string {
@@ -48,5 +55,13 @@ export function parseAccessForm(data: FormData): AccessChanges | null {
     }
     give.push({ roleId, scope, until });
   }
-  return { give, take: strings("take") };
+  const grant: GrantGift[] = [];
+  for (const roleKey of strings("grant")) {
+    const until = endOfDay(text(data, `until:${roleKey}`));
+    if (until === undefined) {
+      return null;
+    }
+    grant.push({ roleKey, until });
+  }
+  return { give, grant, take: strings("take"), ungrant: strings("ungrant") };
 }

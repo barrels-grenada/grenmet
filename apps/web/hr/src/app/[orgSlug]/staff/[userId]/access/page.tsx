@@ -7,11 +7,11 @@ import { BackLink } from "@/components/setup-screen";
 import { StaffAccessForm } from "@/components/staff-access-form";
 import { StaffRecordProblem } from "@/components/staff-record";
 import { loadMyPermissionKeys } from "@/lib/hr-access";
+import { loadPersonAccess } from "@/lib/hr-access-of-person";
 import { jobRolesOffered } from "@/lib/hr-job-roles";
 import { loadSetupDepartments } from "@/lib/hr-setup";
 import { loadStaffRecord } from "@/lib/hr-staff";
-import { loadRolesOfPerson } from "@/lib/hr-staff-access";
-import { staffAccess } from "@/lib/staff-access-model";
+import { managesTeam } from "@/lib/hr-staff-grants";
 
 export const metadata: Metadata = { title: "Roles and access" };
 
@@ -21,38 +21,52 @@ interface AccessProps {
   params: Promise<{ orgSlug: string; userId: string }>;
 }
 
-const SUPERUSERS =
-  "Only a Barrels administrator can change roles here for now.";
+const NOT_ALLOWED =
+  "Only a Barrels administrator, or an owner of this organisation, can change roles here.";
 const OWN = "This is your own account. Another administrator must change it.";
 const PENDING =
   "This person is waiting for approval. Approve their staff access first.";
+const WITHOUT = {
+  "not-allowed":
+    "Tenants, visitor passes, security shifts and other organisation roles are given by an owner of the organisation.",
+  "not-member":
+    "This person is not in the organisation's team yet, so tenants, visitor passes, security shifts and other organisation roles cannot be given.",
+  unavailable:
+    "We could not load the organisation roles just now. Refresh the page to try again.",
+} as const;
 
-async function PersonAccess({
+async function RolesOfStaff({
   accessToken,
   organisation,
   person,
+  superuser,
 }: {
   accessToken: string;
   organisation: { id: string; slug: string };
   person: StaffRecord;
+  superuser: boolean;
 }) {
-  const [load, departments, jobRoles] = await Promise.all([
-    loadRolesOfPerson(accessToken, person.user_id),
+  const [departments, jobRoles] = await Promise.all([
     loadSetupDepartments(accessToken, organisation.id),
     jobRolesOffered(accessToken),
   ]);
-  if (!load.ok) {
+  const load = await loadPersonAccess(accessToken, {
+    departments: new Map(
+      departments.ok
+        ? departments.departments.map((item) => [item.id, item.name])
+        : []
+    ),
+    organisationId: organisation.id,
+    superuser,
+    userId: person.user_id,
+  });
+  if (!load) {
     return (
       <p role="alert">
         We could not load the roles just now. Refresh the page to try again.
       </p>
     );
   }
-  const names = new Map(
-    departments.ok
-      ? departments.departments.map((item) => [item.id, item.name])
-      : []
-  );
   return (
     <div className="space-y-4">
       {person.email_verified ? null : (
@@ -70,13 +84,13 @@ async function PersonAccess({
           See what their job suggests
         </Link>
       ) : null}
+      {load.withoutGrants ? (
+        <p className="text-muted-foreground max-w-xl text-sm">
+          {WITHOUT[load.withoutGrants]}
+        </p>
+      ) : null}
       <StaffAccessForm
-        access={staffAccess(
-          load.value.roles,
-          load.value.assignments,
-          organisation.id,
-          names
-        )}
+        access={load.access}
         department={
           person.department_id ? (person.department_name ?? null) : null
         }
@@ -91,7 +105,8 @@ async function PersonAccess({
 /**
  * The roles of one person, at `/<orgSlug>/staff/<userId>/access`: what they have and
  * what can be given, changed on the page with an authenticator code. For superusers,
- * who alone may give more than ordinary staff access (the API checks every change).
+ * who alone may give more than ordinary staff access, and for the organisation's
+ * owners, who give its organisation roles (the API checks every change).
  */
 export default async function AccessPage({ params }: AccessProps) {
   const { orgSlug, userId } = await params;
@@ -105,12 +120,14 @@ export default async function AccessPage({ params }: AccessProps) {
   const { accessToken, organisation, organisations } = gate;
   const mine = await loadMyPermissionKeys(accessToken);
   const superuser = mine.ok && mine.superuser === true;
-  const record = superuser
+  const allowed =
+    superuser || (await managesTeam(accessToken, organisation.id));
+  const record = allowed
     ? await loadStaffRecord(accessToken, organisation.id, userId)
     : undefined;
   const person = record?.ok ? record.record : undefined;
 
-  let body = <p>{SUPERUSERS}</p>;
+  let body = <p>{NOT_ALLOWED}</p>;
   if (record && !record.ok) {
     body = (
       <StaffRecordProblem orgSlug={organisation.slug} reason={record.reason} />
@@ -120,7 +137,12 @@ export default async function AccessPage({ params }: AccessProps) {
   } else if (person?.registration_pending) {
     body = <p>{PENDING}</p>;
   } else if (person) {
-    body = await PersonAccess({ accessToken, organisation, person });
+    body = await RolesOfStaff({
+      accessToken,
+      organisation,
+      person,
+      superuser,
+    });
   }
 
   return (

@@ -521,8 +521,9 @@ async def test_a_yes_for_a_staff_app_says_what_is_still_to_do(
     note = row["staff_setup_note"]
     assert note == join_requests.staff_setup_note(app)
     assert note in str(mail.props)
-    # A self-made account also waits for staff approval, which Add staff gives.
-    assert "Add staff" in note
+    # A self-made account also waits for staff approval, which Add staff gives, and
+    # only a platform administrator may place one that has no department.
+    assert "a platform administrator must add them with Add staff" in note
     assert ("warning role" in note) == (app == "cap")
     assert ("role in the organisation" in note) == (app == "ops")
 

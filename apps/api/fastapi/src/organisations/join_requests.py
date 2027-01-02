@@ -99,8 +99,8 @@ def app_label(app_key: str | None) -> str | None:
 _STAFF_EXTRA = {
     "cap": "The warning desk also needs a warning role.",
     "ops": (
-        "The picture, log and incidents also need a role in the organisation, "
-        "given by its owner or administrator."
+        "The picture, log and incidents also need a role in the organisation: "
+        "ask Barrels for it."
     ),
 }
 
@@ -129,7 +129,7 @@ def staff_setup_note(app_key: str | None) -> str | None:
     if app is None:
         return None
     words = (
-        "If this person should use it, a GMS administrator must add them with "
+        "If this person should use it, a platform administrator must add them with "
         "Add staff, under Users in GMS Admin."
     )
     return " ".join(filter(None, (words, _STAFF_EXTRA.get(app.key))))

@@ -21,6 +21,8 @@ from src.auth import (
     app_consent,
     apps,
     breached_passwords,
+    closed_accounts,
+    closures,
     modern_service,
     service,
     sessions,
@@ -72,6 +74,7 @@ from src.auth.schemas import (
     SessionAccessTokenResponse,
     SessionLoginRequest,
     SessionLoginResponse,
+    SessionLogoutRequest,
     SessionPublic,
     SessionTokenRequest,
     SessionUserPublic,
@@ -209,6 +212,7 @@ async def login_access_token(
         )
         raise AppException(ERROR_INCORRECT_CREDENTIALS, 400)
     if not user.is_active:
+        await closures.refuse_if_closed(session, user)
         raise AppException(ERROR_INACTIVE_USER, 400)
     service.require_approved_account(user)
     if user.password_setup_pending:
@@ -288,6 +292,7 @@ async def login_session(
         )
         raise AppException(ERROR_INCORRECT_CREDENTIALS, 400)
     if not user.is_active:
+        await closures.refuse_if_closed(session, user)
         raise AppException(ERROR_INACTIVE_USER, 400)
     # Any account may hold an account session (ADR-0017); staff approval is
     # checked by staff routes and the staff-app handoff, not at sign-in.
@@ -391,9 +396,10 @@ async def exchange_session_for_access_token(
     status_code=status.HTTP_200_OK,
     summary="Step up this admin or HR session",
     description=(
-        "Verify a current authenticator code on a barrels-admin, hr or gaa-admin session that "
+        "Verify a current authenticator code on a barrels-admin, hr, gaa-admin or ops session that "
         "already passed two-step sign-in (an hr session reads the whole organisation's "
-        "pay with it, #3934). Recovery codes are refused. On success the session "
+        "pay with it, #3934; an ops session changes Janitor access with it and "
+        "nothing else, #5225). Recovery codes are refused. On success the session "
         "may do high-impact admin actions for AUTH_STEP_UP_MAX_AGE_MINUTES (default 10). "
         "A wrong code counts on the sign-in factor lockout (429 when locked). Every "
         "success and failure is audited."
@@ -544,19 +550,32 @@ async def refresh_session(
         "Revoke the current persisted session. This endpoint is idempotent. For a "
         "staff app it ends the whole sign-in of this browser: the account session "
         "and every app opened from it. For the account session it ends the staff apps "
-        "opened from it. Other browsers and devices stay signed in."
+        "opened from it. With `this_device` it ends everything the person opened in "
+        "this browser. Other browsers and devices stay signed in."
     ),
 )
-async def logout_session(session: SessionDep, body: SessionTokenRequest) -> Message:
+async def logout_session(session: SessionDep, body: SessionLogoutRequest) -> Message:
     """Revoke a single persisted session."""
     db_session = await service.get_session_by_secret(
         session=session, session_secret=body.session_token
     )
     if db_session:
         was_live = db_session.revoked_at is None
-        await sessions.end_sign_in(session=session, db_session=db_session)
+        if body.next_session_token is not None and not body.this_device:
+            ended = await sessions.replace_sign_in(
+                session=session,
+                db_session=db_session,
+                successor=await service.get_session_by_secret(
+                    session=session, session_secret=body.next_session_token
+                ),
+            )
+        else:
+            ended = await sessions.end_sign_in(
+                session=session, db_session=db_session, this_device=body.this_device
+            )
         user = await service.get_user_by_id(session=session, user_id=db_session.user_id)
-        if was_live and user is not None:
+        # Also when a session that had ended before still ended others.
+        if (was_live or ended) and user is not None:
             await record_auth_event(
                 session,
                 user,
@@ -685,6 +704,8 @@ async def recover_password(
             email=email,
             token=password_reset_token,
         )
+    elif user:
+        await closed_accounts.answer_sign_in_request(session, user, new_password=True)
     return Message(message=SUCCESS_PASSWORD_RECOVERY_SENT)
 
 

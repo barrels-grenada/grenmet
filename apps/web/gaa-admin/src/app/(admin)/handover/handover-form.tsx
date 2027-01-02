@@ -372,9 +372,9 @@ export function HandoverForm({
       <div className="space-y-3 border-t pt-4">
         <p className="text-muted-foreground text-sm">
           The system filled in the lines with a source. Look through them before
-          you sign. A signed handover cannot be edited; you can correct it with
-          a new one, and the first one stays readable. Everybody who can open
-          this page reads both.
+          you sign. Until the next person signs, you can write a new version.
+          After both signatures, shift staff can add corrections below the
+          original. Everyone who can open this page sees both.
         </p>
         {error ? <FieldError>{error}</FieldError> : null}
         <Button className="min-h-11" disabled={pending} type="submit">

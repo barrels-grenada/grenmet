@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { emailPalette } from "./components/palette";
 import { renderTemplate } from "./render";
 
 const MSO_PADDING = /mso-padding-alt:\s*12px 24px/u;
@@ -258,7 +259,7 @@ describe("card template", () => {
     const { html, subject, text } = await renderTemplate("card", card);
     expect(subject).toBe("Your booking is confirmed");
     expect(html).toContain("Haircut with Alex");
-    expect(html).toContain('bgcolor="#0b132b"');
+    expect(html).toContain(`bgcolor="${emailPalette.accentDefault}"`);
     expect(text).toContain("Your booking is confirmed");
     expect(text).toContain("Haircut with Alex");
     expect(text).toContain("https://booking.example.test/manage/x");
@@ -295,13 +296,13 @@ describe("card template", () => {
     expect(text).not.toContain("javascript:");
   });
 
-  it("falls back to navy when the accent fails 4.5:1 against white", async () => {
+  it("falls back to blue when the accent fails 4.5:1 against white", async () => {
     const { html } = await renderTemplate("card", {
       ...card,
       accent: "#ffff00",
     });
     expect(html).not.toContain("#ffff00");
-    expect(html).toContain('bgcolor="#0b132b"');
+    expect(html).toContain(`bgcolor="${emailPalette.accentDefault}"`);
   });
 
   it("renders a verification code as a large monospace block", async () => {
@@ -384,14 +385,14 @@ describe("card template with a business brand (issue #1622)", () => {
     expect(text).toContain("Sample Studio");
   });
 
-  it("a pale accent falls back to navy while the logo still shows", async () => {
+  it("a pale accent falls back to blue while the logo still shows", async () => {
     const { html } = await renderTemplate("card", {
       ...brandedCard,
       accent: "#ffff00",
       logo,
     });
     expect(html).not.toContain("#ffff00");
-    expect(html).toContain('bgcolor="#0b132b"');
+    expect(html).toContain(`bgcolor="${emailPalette.accentDefault}"`);
     expect(html).toContain('alt="Sample Studio"');
   });
 });
@@ -409,6 +410,40 @@ describe("notification template on the shared layout", () => {
     expect(text).toContain("https://gms.example.test/hr");
   });
 });
+
+it.each([
+  undefined,
+  "#ffff00",
+  emailPalette.clientAccent,
+  emailPalette.accentDefault,
+])(
+  "uses the sender's accent or client navy for shared templates (%s)",
+  async (accent) => {
+    const link = "https://mail.example.test/open";
+    const projectName = "Example";
+    const expected =
+      accent === emailPalette.accentDefault
+        ? accent
+        : emailPalette.clientAccent;
+    const notification = await renderTemplate("notification", {
+      accent,
+      projectName,
+      title: "Notice",
+      body: "Details",
+      linkUrl: link,
+    });
+    const confirmation = await renderTemplate("subscription-confirm", {
+      accent,
+      projectName,
+      listName: "Updates",
+      confirmLink: link,
+      unsubscribeLink: link,
+    });
+    for (const result of [notification, confirmation]) {
+      expect(result.html).toContain(`bgcolor="${expected}"`);
+    }
+  }
+);
 
 describe("letter template", () => {
   const letter = {
@@ -646,6 +681,25 @@ describe("cap-alert template", () => {
     });
     expect(html).toContain("<strong>What the message said to do:</strong>");
     expect(html).not.toContain("What to do");
+  });
+
+  it("shows separate times for warning validity and the expected hazard", async () => {
+    const warning = {
+      ...cancellation,
+      effective: "24 Dec 2026, 16:41 AST",
+      headline: "Flood warning",
+      label: "Weather alert",
+      reason: null,
+    };
+    const later = await renderTemplate("cap-alert", {
+      ...warning,
+      expectedFrom: "25 Dec 2026, 07:41 AST",
+    });
+    expect(later.text).toContain("Expected from: 25 Dec 2026, 07:41 AST");
+    expect(later.text).toContain("Warning valid from: 24 Dec 2026, 16:41 AST");
+    const same = await renderTemplate("cap-alert", warning);
+    expect(same.text).toContain("Effective: 24 Dec 2026, 16:41 AST");
+    expect(same.text).not.toContain("Expected from");
   });
 
   it("has no reason line for a warning", async () => {

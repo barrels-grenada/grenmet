@@ -148,8 +148,111 @@ describe("POST .../log/<logId>/handovers", () => {
     const response = await POST(form({ ...fields, note }), { params });
     expect(handOver).not.toHaveBeenCalled();
     expect(draftOf(response)).toMatchObject({
-      reason: "Keep the note to 2000 characters",
+      reason: "Keep the note to 2000 characters.",
       fields: { note },
     });
+  });
+});
+
+function enhanced(body: Record<string, string>) {
+  return new Request(`${ORIGIN}/api/org/gaa/log/olg_1/handovers`, {
+    body: JSON.stringify({ writer: "user-a", ...body }),
+    headers: {
+      "content-type": "application/json",
+      host: "ops.barrels.gd",
+      origin: ORIGIN,
+    },
+    method: "POST",
+  });
+}
+
+describe("handover replies", () => {
+  const back = "/gaa/log/handovers?log=olg_1";
+  const path = "/gaa/log/handovers";
+  const note = "Example note";
+
+  it.each([
+    ["plain", form],
+    ["enhanced", enhanced],
+  ] as const)(
+    "sends a page flash and expires the draft after a %s save",
+    async (mode, post) => {
+      const reply = await POST(post({ ...fields, note }), { params });
+      if (mode === "enhanced") {
+        expect(reply.status).toBe(201);
+        expect(await reply.json()).toMatchObject({ kind: "ok", to: back });
+      } else {
+        expect(reply.status).toBe(303);
+        expect(reply.headers.get("location")).toBe(ORIGIN + back);
+      }
+      expect(reply.cookies.get("ops_flash")).toMatchObject({
+        httpOnly: true,
+        path,
+        value: "ok.entry",
+      });
+      expect(reply.cookies.get("ops_draft0")).toMatchObject({
+        maxAge: 0,
+        path,
+        value: "",
+      });
+      expect(reply.cookies.get("ops_draft_at")).toMatchObject({
+        maxAge: 0,
+        path: "/",
+        value: "",
+      });
+    }
+  );
+
+  it("uses the action's destination with a flash for that page", async () => {
+    const to = "/gaa/log/handovers/example?read=1#detail";
+    handOver.mockResolvedValue({ kind: "ok", message: "Handover made.", to });
+    const reply = await POST(enhanced({ ...fields, note }), { params });
+    expect(await reply.json()).toMatchObject({ to });
+    expect(reply.cookies.get("ops_flash")).toMatchObject({
+      path: "/gaa/log/handovers/example",
+    });
+    expect(reply.cookies.get("ops_draft0")).toMatchObject({
+      maxAge: 0,
+      path,
+      value: "",
+    });
+  });
+
+  it("answers an enhanced refusal in place with no flash or draft cookies", async () => {
+    handOver.mockResolvedValue({
+      kind: "conflict",
+      message: "This shift already has a handover.",
+    });
+    const reply = await POST(enhanced({ ...fields, note }), { params });
+    expect(reply.status).toBe(409);
+    expect(await reply.json()).toEqual({
+      kind: "conflict",
+      message: "This shift already has a handover.",
+    });
+    expect(reply.cookies.getAll()).toEqual([]);
+  });
+
+  it("returns a plain refusal with its flash and account-bound draft", async () => {
+    handOver.mockResolvedValue({
+      kind: "conflict",
+      message: "This shift already has a handover.",
+    });
+    const reply = await POST(form({ ...fields, note }), { params });
+    expect(reply.headers.get("location")).toBe(ORIGIN + back);
+    expect(reply.cookies.get("ops_flash")).toMatchObject({
+      path,
+      value: "conflict.entry",
+    });
+    expect(reply.cookies.get("ops_draft0")).toMatchObject({
+      httpOnly: true,
+      path,
+      secure: true,
+    });
+    expect(reply.cookies.get("ops_draft_at")).toMatchObject({
+      path: "/",
+      value: path,
+    });
+    expect(draftOf(reply)?.fields.note).toBe(note);
+    expect(draftOf(reply, "user-b")).toBeNull();
   });
 });

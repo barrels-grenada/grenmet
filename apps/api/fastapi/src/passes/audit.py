@@ -12,7 +12,7 @@ from src.exceptions import AppException
 from src.organisations import grants
 from src.organisations import service as org_service
 
-from .models import AccessPass, PassLevel, VisitorPass
+from .models import AccessPass, PassConditions, PassLevel, VisitorPass
 
 SUBJECT = "passes"
 
@@ -52,7 +52,8 @@ def register() -> None:
             ),
         ),
         (VisitorPass, "visitor_pass", ("visitor", "host", "escort", "company")),
-        (PassLevel, "pass_level", ()),
+        (PassLevel, "pass_level", ("code",)),
+        (PassConditions, "pass_conditions", ("text",)),
     ):
         registry.track(
             model,
@@ -60,4 +61,5 @@ def register() -> None:
             entity_type=SUBJECT,
             entity_id_attr="organisation_id",
             exclude=exclude,
+            without_values=("label",) if model is PassLevel else (),
         )

@@ -261,6 +261,24 @@ describe("TwoStepSettings", () => {
     expect(screen.queryByRole("button", { name: "Set up" })).toBeNull();
   });
 
+  it("pairs the destructive button with its theme foreground on both turn-off forms", () => {
+    render(<TwoStepSettings enabled hasPassword recoveryCodesRemaining={8} />);
+    fireEvent.click(screen.getByRole("button", { name: "Turn off" }));
+    const submit = () =>
+      screen.getByRole("button", { name: "Turn off two-step verification" });
+    expect(submit()).toHaveClass(
+      "bg-destructive",
+      "text-destructive-foreground"
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Lost your authenticator?" })
+    );
+    expect(submit()).toHaveClass(
+      "bg-destructive",
+      "text-destructive-foreground"
+    );
+  });
+
   it("lets a lost authenticator turn two-step off with password and recovery code", async () => {
     vi.mocked(disableMfaWithRecoveryCode).mockResolvedValue(
       ok({ enabled: false })

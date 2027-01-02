@@ -1057,6 +1057,7 @@ async def _fresh_sign_in_headers(db: AsyncSession, user: User) -> dict[str, str]
     return {"Authorization": f"Bearer {token}"}
 
 
+@pytest.mark.usefixtures("deletes_at_once")
 async def test_deleting_with_the_opt_in_erases_every_business_contact(
     db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:
@@ -1169,6 +1170,7 @@ async def _erase_everywhere(client: httpx.AsyncClient, db: AsyncSession, user: U
     assert gone.status_code == 200, gone.text
 
 
+@pytest.mark.usefixtures("deletes_at_once")
 @pytest.mark.parametrize("leaves", ["first", "second"])
 async def test_each_account_is_reached_by_its_own_erasure(
     db_async: AsyncSession, async_client: httpx.AsyncClient, leaves: str

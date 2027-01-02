@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.cap.models import CapAlert, CapJobEvent
 from src.cap.publish import content, dispatch
+from src.email_colour import CLIENT_ACCENT
 from src.email_config import email_settings
 from src.notifications import service as notification_service
 from src.worker.config import worker_settings
@@ -80,6 +81,7 @@ async def queue_failure_emails(
                 template="notification",
                 props={
                     "projectName": email_settings.PROJECT_NAME,
+                    "accent": CLIENT_ACCENT,
                     "title": title,
                     "body": body,
                     "linkUrl": None,

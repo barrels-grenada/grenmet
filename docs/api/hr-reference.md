@@ -16,6 +16,7 @@ Keep this file current in the PR that changes the behaviour.
 - **Approvals go through `workflow/`** (named approvers, ADR-0008). Do not add ad-hoc approval state to a form model.
 - **Changing a form.** An edit, a send and a delete of a leave request, absentee report, daily status report, parking permit or shift exchange start with `dependencies.lock_form`, before they look at the status: the second one waits for the first and decides on what it saved, or answers 404 when the form is gone. One order of locks everywhere: the accounts (`organisations.grants`, by id), the person (leave only, `leave.service.lock_person`), the form, then its approval. Tests: `tests/hr/test_form_locks.py`, `tests/hr/test_exchange_participants.py`.
 - **A form and the deletion of an account.** Filing, editing, sending and deleting a form takes the sender's account first (a permit also that of the person it is for, `grants.refuse_deleted_account`): it waits for a deletion that is running and is then refused (409). A decision takes the accounts of whoever asked and whoever decides (`workflow.service.apply_workflow_action`); a deleted person decides nothing. The deletion does not close the open requests of whoever asked: a superuser or an approver named on the step can still decide, an approver by role is refused, as for anybody whose employment has ended. A notice reads the name after that wait. Tests: `tests/hr/test_deletion_takes_turns.py`.
+- **Concurrent decisions.** After locking the approval, a decision reads the form again. Timesheet submission, draft deletion and approval without a workflow check access before locking the timesheet and check its current status under the lock. Tests: `tests/hr/test_one_answer_at_a_time.py`.
 - **Filed about somebody else.** The lists of absentee reports and parking permits, the history of a permit and the signed copies show a person the forms about themself always, and those they filed or signed about a colleague only while they work for that organisation (`organisations.works_where_filed`; a transfer inside it changes nothing). A shift exchange needs both people, and every co-approver, to work in its department on the day it is saved or decided, and its rule check opens to the two people only while they do (`organisations.working_in_department`). Tests: `tests/hr/test_filed_forms_follow_employment.py`.
 - **No safety data:** `hr` (and the `staff` directory) never imports `cases` or `incidents`. ICAO Annex 19 protects safety reports from use against the people who file them (ADR-0079 decision 9). `NEVER_IMPORTS` in `src/module_layers.py` holds the rule and `tests/test_module_boundaries.py` enforces it, with no allowlist.
 - **Organisation boundary:** records are scoped by organisation/department (`docs/hr/organisation-boundary.md`). Use `src.auth.policy.can_act_on_user…` for cross-user access; never trust a client-supplied user or department ID.
@@ -80,12 +81,41 @@ payslips for it, and a reconciliation trail.
 - **Computation is idempotent.** Computed lines are keyed by `source_key`
   (`att:<attendance>:<item>`, `adj:<attendance>:<item>:<kind>`); recomputing with
   unchanged inputs changes no row. Computed lines are bulk writes; one
-  `pay_period_computation` audit entry summarises each changing computation.
+  `pay_period_computation` audit entry records changing computations and each
+  preparer's first computation, including one that leaves the lines as they are.
+- **Calendar moves.** Computation checks approved pay lines on every calendar.
+  Each salary line records the days it covers. Older salary lines use their
+  saved first day and fraction. Finish outstanding pay and resolve known gaps
+  before moving someone, including through a change of default calendar. The
+  move check skips upcoming periods opened in advance with no computation or
+  lines. Attendance adjustments use the person's current calendar assignment.
+  A shift already paid there can be corrected there even if its date falls in
+  another calendar's period. A shift recorded in any locked period on another
+  calendar counts as settled, including a late replacement. Submission and
+  approval check for the same salary days or shifts in other periods. If
+  one is awaiting review, finish that review first. Days and shifts in returned
+  periods are eligible again. A late correction that belongs to another calendar
+  is flagged for review.
+- **Pay warnings.** The preparer sees the names and dates for salary before
+  starting work or after leaving, unpaid leave, and uncovered salary days or
+  approved shifts. Missing salary days include the gap from basic pay or hire,
+  whichever is later, to the first salary line, but never a day before the
+  organisation's first pay period. A revised approved shift is
+  flagged when its current quantities differ from the quantities recorded for
+  that shift. Submission requires acknowledgement of the current warnings.
+  The audit entry stores the warning count and version. Warnings keep the
+  calculated figures intact.
 - **Two people.** Submitting starts a `PAYROLL_RUN` workflow on the calendar's
   approving department with self-approval off. The generic workflow action and
   instance-create endpoints refuse `pay_period`; approve and return go through
   `/hr/payroll/periods/{id}/approval|return`, which check `hr.payroll.approve`
-  (organisation-wide) and, for approve, an MFA-verified session.
+  (organisation-wide) and, for approve, an MFA-verified session. Both requests
+  can name the submitted workflow instance the reviewer saw (`workflow_instance_id`);
+  another one is refused. The HR screens always send it. Anyone who computed
+  the period or added or removed a line is excluded from reviewing it.
+  When the API reports a review conflict for the caller
+  (`PayPeriodDetail.review_blocked_by_caller`), both HR screens tell them
+  someone else must approve.
 - **Access.** `hr.payroll.read.department`, `.prepare`, `.approve`, `.export` are
   granted to no default role. Reading is department-scoped (ALL or DEPARTMENT
   assignments; SELF grants nothing); prepare, approve and export need ALL scope.
@@ -129,7 +159,14 @@ payslips for it, and a reconciliation trail.
   (`real_step_up`). Passkey-only staff cannot step up in `hr` yet. `hr.payroll.rates.manage` writes
   need MFA; nobody sets their own basic pay.
 - Hourly-paid staff on a calendar longer than fortnightly need an override
-  reason (Employment Act wage periods, secondary source).
+  reason, including when a profile uses the default calendar. When a preparer
+  without amounts access leaves the reason empty, the stored reason counts if
+  the employee stays on the same calendar, including when switching to the
+  default assignment for that calendar. A move to another monthly calendar
+  requires a reason in the request. To make a monthly calendar the default,
+  first assign hourly-paid staff to their own calendars. The GMS Admin pay
+  profile shows the override reason field when the selected calendar or the
+  default it inherits is monthly.
 
 ### Deductions (slice 3, `deductions.py`, `statutory.py`)
 - Generic dated tables per organisation: `tax_table` + `tax_band` (ANNUALISED:
@@ -140,10 +177,19 @@ payslips for it, and a reconciliation trail.
   fixed, split premium) and `employee_deduction`. A type that requires
   authorisation is never deducted until the employee's authorisation is recorded.
 - Deduction lines are computed with the period while OPEN and locked by the
-  same trigger as pay lines. Tables are immutable apart from their rule state.
+  same trigger as pay lines. Each line is identified by person, category and
+  code. Enrolments for the same person and deduction need separate date ranges.
+  An enrolment missing its required signed reference can overlap a new signed
+  enrolment and is excluded from computation. A personal amount is accepted for
+  a fixed deduction. Tables are immutable apart from their rule state.
+- Before submission, everyone with priced pay must have both income tax and
+  social insurance calculated. Quantity-only periods can still be submitted,
+  approved and exported as hours.
 - **HARD RULE:** `issue-approval` refuses while any income tax or social
   insurance table a period used is PROVISIONAL now (live state), or any line is
-  unpriced. The preview is labelled "Provisional figures". OWNER_CONFIRMED counts
+  unpriced. A normal-hours line is covered when an actual salary line pays its
+  work date. A reversal of those hours still stops issuing when its
+  replacement has an amount, because the salary already paid them. The preview is labelled "Provisional figures". OWNER_CONFIRMED counts
   as not provisional (PAYE, from a real GAA payslip; HR still verifies).
 - GAA seed (marker `payroll:gaa-statutory:v1`): PAYE EC$36,000 allowance, 10%
   on the first EC$24,000 then 28% (OWNER_CONFIRMED; the conflicting 15%/30%

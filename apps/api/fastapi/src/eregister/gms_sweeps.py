@@ -14,9 +14,15 @@ from typing import Final
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.eregister import sends
-from src.eregister.gate import SOURCE_MANUAL, official_source
-from src.eregister.models import STATUS_QUEUED, TARGET_EMAIL, ERegisterSend
+from src.eregister import deliveries, sends, stations
+from src.eregister.gate import SOURCE_MANUAL, official_source, valid_hour
+from src.eregister.models import (
+    STATUS_QUEUED,
+    STATUS_SENT,
+    TARGET_EMAIL,
+    TARGET_WIS2,
+    ERegisterSend,
+)
 from src.feature_flags import service as flag_service
 from src.notifications import gms, gms_sweeps
 from src.utils.datetime import utc_now
@@ -27,6 +33,12 @@ LOOKBACK = timedelta(hours=24)
 #: How long an observation email is tried before duty staff hear of it.
 EMAIL_GRACE = timedelta(minutes=15)
 QUERY_LOOKBACK = timedelta(hours=48)
+#: How long after an acceptance its sends may still be on their way to the queue.
+HAND_OFF_GRACE = timedelta(minutes=10)
+_TARGET_NAMES: Final = {
+    TARGET_WIS2: "WIS2 publication",
+    TARGET_EMAIL: "observation email",
+}
 
 #: The hourly "Observation missing" alert stays off until GMS records 78958 in
 #: eRegister (owner, 8 Dec 2026, #3027): observers still use another system, so
@@ -246,6 +258,13 @@ async def observation_email_waiting(session: AsyncSession) -> int:
 def _email_not_sent(send: ERegisterSend) -> str:
     """What a person has to know to decide about a report nobody received in time."""
     detail = send.detail or {}
+    if detail.get("partial_delivery"):
+        return (
+            f"{send.last_error} for station {send.station_id} ({_hour(send)}). "
+            "The system has stopped trying. To send the late report, open that hour "
+            "in the register and choose Email observation. It then goes to every "
+            "address again."
+        )
     if send.last_error == sends.EXPIRED_RECORD:
         return (
             f"It is not known whether the observation email for station {send.station_id} "
@@ -319,6 +338,136 @@ async def send_failed(session: AsyncSession, now: datetime | None = None) -> int
     return told
 
 
+async def _was_due(
+    session: AsyncSession,
+    register: AsyncSession,
+    station_id: str,
+    observed_at: datetime,
+    accepted_at: datetime,
+) -> bool:
+    """Whether the acceptance should have queued its sends, and still may.
+
+    Record only now is never reported, so a later pause delays the notice until
+    sending resumes, if that is within the look-back. Otherwise the switch and the
+    first hour as they were at the acceptance decide, so a later switch-on or a
+    moved first hour changes nothing.
+    """
+    if await stations.record_only(register, station_id, observed_at):
+        return False
+    enabled, send_from, first_hour_moved = await deliveries.switch_at(
+        session, station_id=station_id, moment=accepted_at
+    )
+    if enabled is False:
+        return False
+    return not (
+        first_hour_moved
+        and send_from is not None
+        and valid_hour(observed_at) < send_from
+    )
+
+
+async def hand_off_missing(
+    session: AsyncSession, register: AsyncSession, now: datetime | None = None
+) -> int:
+    """Tell duty staff of an accepted hour whose sends were never queued.
+
+    The acceptance commits in the register and the sends are queued in the
+    application database afterwards. A stop between the two leaves no send row,
+    so ``send_failed`` has nothing to find. This only tells; a person sends.
+
+    A queued or sent row counts for any approval of the observation, because the
+    hand-off refuses to repeat it; any other row counts only for the approval it
+    was made after. An unsent email stopped by a rejection never counts. One run newly reports at most ``MAX_ROWS`` hours,
+    newest first; hours already told do not count.
+    """
+    moment = gms_sweeps.utc_moment(now)
+    accepted = (
+        (
+            await register.execute(
+                text(
+                    "SELECT id, station_id, observed_at, qc_at"
+                    " FROM register_observations"
+                    " WHERE state::text = 'accepted' AND kind = 'SYNOP'"
+                    " AND qc_at >= :since AND qc_at <= :until ORDER BY qc_at DESC"
+                ),
+                {"since": moment - LOOKBACK, "until": moment - HAND_OFF_GRACE},
+            )
+        )
+        .mappings()
+        .all()
+    )
+    if not accepted:
+        return 0
+    approved = {row["id"]: gms_sweeps.naive_utc(row["qc_at"]) for row in accepted}
+    sends_made = await session.execute(
+        select(
+            ERegisterSend.observation_id,
+            ERegisterSend.target,
+            ERegisterSend.status,
+            ERegisterSend.updated_at,
+            ERegisterSend.detail["rejected"].as_boolean(),
+        ).where(ERegisterSend.observation_id.in_(list(approved)))
+    )
+    queued = {
+        (observation_id, target)
+        for observation_id, target, status, updated_at, rejected in sends_made
+        # An unsent email of a rejected entry says nothing about a later approval.
+        if status == STATUS_SENT
+        or (
+            not rejected
+            and (status == STATUS_QUEUED or updated_at >= approved[observation_id])
+        )
+    }
+    reported = told = 0
+    recipients = None
+    for row in accepted:
+        if reported >= gms_sweeps.MAX_ROWS:
+            break
+        station = row["station_id"]
+        missing = [
+            name
+            for target, name in _TARGET_NAMES.items()
+            if (row["id"], target) not in queued
+        ]
+        if not missing or not await _was_due(
+            session, register, station, row["observed_at"], row["qc_at"]
+        ):
+            continue
+        if recipients is None:
+            recipients = await gms.duty_or_holders(
+                session, gms.SENDER_PERMISSIONS, now=moment
+            )
+        # The approval is part of the key: a reopened hour that is lost again is
+        # told again, and not folded into the earlier notice.
+        key = f"{gms.SEND_FAILED}:register_hand_off:{row['id']}:{row['qc_at'].isoformat()}"
+        new = await gms.tell(
+            session,
+            gms.SEND_FAILED,
+            recipients,
+            {
+                "what": "observation not queued",
+                "detail": (
+                    f"The observation for station {station} "
+                    f"({gms_sweeps.hour_text(row['observed_at'])}) was accepted, but "
+                    f"nothing was queued for its {' and '.join(missing)}. Open that "
+                    "hour in the register and send it by hand, or read there why it "
+                    "cannot be sent."
+                ),
+                "can_retry": False,
+            },
+            link_path="/wxproducts/hourly",
+            entity_type="register_observation",
+            entity_id=str(row["id"]),
+            dedupe_key=key,
+            group_key=key,
+        )
+        # Only a notice that was new counts: an hour told on an earlier run must
+        # not keep an older, untold one waiting until it is past the look-back.
+        reported += bool(new)
+        told += new
+    return told
+
+
 async def _return_lost_emails(session: AsyncSession, register: AsyncSession) -> int:
     await sends.return_lost_emails(session, register)
     return 0
@@ -354,6 +503,7 @@ async def run(session: AsyncSession, now: datetime | None = None) -> int:
                     session, register, now
                 ),
                 "record_query": lambda: record_query(session, register, now),
+                "hand_off_missing": lambda: hand_off_missing(session, register, now),
                 # Last: it locks station rows until the register session ends.
                 "return_lost_emails": lambda: _return_lost_emails(session, register),
             },

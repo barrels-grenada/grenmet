@@ -16,9 +16,21 @@ from sqlalchemy.engine import Connection, Engine
 
 from src.archive_identity import identifier
 
+SHEET_MONTH = re.compile(r"20\d\d-(0[1-9]|1[0-2])")
+
 
 def product_identity(row: dict[str, Any]) -> tuple[str, str, str | None]:
     source, name = row.get("spider_name") or "unknown", row.get("name") or ""
+    if source == "model_monitoring":
+        # Nobody has said what these pictures show, so they are grouped by year.
+        sheet = row.get("observation_time")
+        if sheet:
+            return f"{source}:unsorted:{sheet.year}", "sheet_year", None
+        # Some sheets lost the day, but the workbook's name still gives the month.
+        month = (row.get("raw_metadata") or {}).get("sheet_month")
+        if isinstance(month, str) and SHEET_MONTH.fullmatch(month):
+            return f"{source}:unsorted:{month}", "sheet_month", None
+        return f"{source}:unsorted:date unknown", "sheet_year", None
     if source in {"goes19", "ecmwf_charts"} and re.match(r"^\d+_.+", name):
         return source + ":" + re.sub(r"^\d+_", "", name), "goes_filename", None
     if source == "uwyo":
@@ -46,6 +58,9 @@ def catalogue_record(connection: Connection, row: dict[str, Any]) -> UUID:
     key, basis, station = product_identity(row)
     product_id = identifier("product", key)
     edition_id = identifier("legacy-edition", str(row["id"]))
+    title = row.get("name") or key
+    if basis in {"sheet_year", "sheet_month"}:
+        title = "Model Monitoring " + key.rsplit(":", 1)[1]
     connection.execute(
         text(
             "INSERT INTO archive_sources(id,key,name,role) VALUES (:id,:key,:key,'collector') ON CONFLICT DO NOTHING"
@@ -59,7 +74,7 @@ def catalogue_record(connection: Connection, row: dict[str, Any]) -> UUID:
             "id": product_id,
             "source": source_id,
             "key": key,
-            "title": row.get("name") or key,
+            "title": title,
             "type": "sounding_image" if station else "image",
             "basis": basis,
             "station": station,

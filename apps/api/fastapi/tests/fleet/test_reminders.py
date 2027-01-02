@@ -1,19 +1,33 @@
 import logging
 from datetime import datetime, timedelta
 from typing import Any
+from uuid import UUID
 
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.fleet import reminders
-from src.fleet.models import PhoneRequest
+from src.fleet.models import KeyEvent, PhoneRequest
 from src.notifications.models import Notification
 from src.utils.datetime import utc_now
 from src.utils.timezones import local_today
 from tests.organisations.support import make_org
 
 from .support import GUEST, World, phone
+
+
+async def key_events(w: World, path: str) -> list[KeyEvent]:
+    rows = await w.db.scalars(
+        select(KeyEvent)
+        .where(
+            KeyEvent.organisation_id == w.org,
+            KeyEvent.key_id == UUID(path.split("/")[-1]),
+        )
+        .order_by(KeyEvent.recorded_at.desc(), KeyEvent.id)
+        .execution_options(populate_existing=True)
+    )
+    return list(rows)
 
 
 async def test_dates_and_missed_days(w: World) -> None:
@@ -131,12 +145,10 @@ async def test_contractor_cleanup_follows_each_return(w: World) -> None:
     assert await reminders.sweep(w.db, now + timedelta(days=364), cleanup=True) == 0
     assert await reminders.sweep(w.db, now + timedelta(days=367), cleanup=True) == 2
     assert await reminders.sweep(w.db, now + timedelta(days=367), cleanup=True) == 0
-    history = (await w.call(path + "/history"))["data"]
+    history = await key_events(w, path)
     assert len(history) == 2
-    assert all(e["holder_removed_at"] for e in history)
-    assert all(
-        e["holder_name"] is None and e["holder_company"] is None for e in history
-    )
+    assert all(e.holder_removed_at for e in history)
+    assert all(e.holder_name is None and e.holder_company is None for e in history)
 
 
 async def test_lost_key_cleanup_starts_at_retirement(w: World) -> None:
@@ -150,11 +162,9 @@ async def test_lost_key_cleanup_starts_at_retirement(w: World) -> None:
     later = now + timedelta(days=367)
     assert await reminders.sweep(w.db, later, cleanup=True) == 2
     assert await reminders.sweep(w.db, later, cleanup=True) == 0
-    history = (await w.call(path + "/history"))["data"]
-    assert all(
-        e["holder_name"] is None and e["holder_company"] is None for e in history
-    )
-    assert sum(e["holder_removed_at"] is not None for e in history) == 2
+    history = await key_events(w, path)
+    assert all(e.holder_name is None and e.holder_company is None for e in history)
+    assert sum(e.holder_removed_at is not None for e in history) == 2
 
 
 async def test_off_product_does_not_remind_or_prevent_removal(w: World) -> None:
@@ -227,6 +237,6 @@ async def test_previous_contractor_removed_during_next_loan(w: World) -> None:
     assert (
         await reminders.sweep(w.db, utc_now() + timedelta(days=367), cleanup=True) == 2
     )
-    history = (await w.call(path + "/history"))["data"]
-    assert [r["holder_name"] for r in history] == ["Second", None, None]
+    history = await key_events(w, path)
+    assert [r.holder_name for r in history] == ["Second", None, None]
     assert (await w.call(path))["holder_name"] == "Second"

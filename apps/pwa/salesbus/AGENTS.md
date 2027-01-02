@@ -76,7 +76,7 @@ API: `apps/api/fastapi/src/salesbus/AGENTS.md` (the module) and
   is the API origin; unset means "not connected".
 - Calls use `@barrelsgd/api-client` only; a response must pass the generated Zod
   schema or it is a failure, never data.
-- Colours: `--color-pwa-*` in `src/styles/app.css` only. Never `--gm-*`.
+- Colours: `--color-pwa-*` from `@barrelsgd/pwa-kit/styles/plain`. Never `--gm-*`.
 - `public/_headers` allows the production API origin in `connect-src` and nothing
   else. The build ends with `pwa-kit-pages-headers` (pwa-kit), which rewrites that
   one origin in `out/_headers` from `NEXT_PUBLIC_API_URL`, so a staging build calls

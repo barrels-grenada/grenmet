@@ -37,6 +37,7 @@ import {
   MOVED_GRADE_NOTICE,
 } from "./employment-section";
 import { ManageUserDialog, NO_EMPLOYMENT_NOTICE } from "./manage-user-dialog";
+import { SignalCmsProvider } from "./signal-cms";
 
 const actor = vi.hoisted(() => ({ is_superuser: true }));
 vi.mock("@barrelsgd/auth", () => ({ useSessionUser: () => actor }));
@@ -57,6 +58,8 @@ const SUPERUSER_NAME = /superuser/iu;
 const NOT_ASSIGNED = /was not assigned/u;
 const IDENTITY_CONFIRMED = /is here, and I know who they are/u;
 const SETUP_REASON = /^Reason/u;
+
+const CLOSED_UNTIL = /29 January 2027/u;
 
 const ROLES: RolePublic[] = [
   {
@@ -121,13 +124,19 @@ async function readyAssign() {
   return assign;
 }
 
-function renderDialog(roles: RolePublic[] = ROLES, user = USER) {
+function renderDialog(
+  roles: RolePublic[] = ROLES,
+  user = USER,
+  isSignalCmsOn = false
+) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   const tree = (person: UserPublic) => (
     <QueryClientProvider client={queryClient}>
-      <ManageUserDialog open roles={roles} user={person} />
+      <SignalCmsProvider isOn={isSignalCmsOn}>
+        <ManageUserDialog open roles={roles} user={person} />
+      </SignalCmsProvider>
     </QueryClientProvider>
   );
   const view = render(tree(user));
@@ -978,6 +987,34 @@ describe("CMS access", () => {
       );
     }
   });
+  it("gives access to Grenada Signal on its own, and only while that is open", async () => {
+    const updates: unknown[] = [];
+    server.use(
+      http.patch(`${BASE}/api/v1/auth/users/u-1`, async ({ request }) => {
+        const body = (await request.json()) as Partial<UserPublic>;
+        updates.push(body);
+        storedUser = { ...storedUser, ...body };
+        return HttpResponse.json(storedUser);
+      })
+    );
+    const { unmount } = renderDialog();
+    expect(
+      screen.queryByRole("combobox", { name: "Signal access" })
+    ).toBeNull();
+    unmount();
+
+    renderDialog(ROLES, USER, true);
+    const weather = screen.getByRole("combobox", { name: "CMS access" });
+    fireEvent.change(screen.getByRole("combobox", { name: "Signal access" }), {
+      target: { value: "writer" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save Signal access" }));
+    await waitFor(() =>
+      expect(updates).toEqual([{ cms_signal_access: "writer" }])
+    );
+    expect(weather).toHaveValue("none");
+    expect(storedUser.cms_access ?? "none").toBe("none");
+  });
   it("hides access controls from non-administrators", () => {
     actor.is_superuser = false;
     server.use(
@@ -1025,6 +1062,60 @@ describe("superuser status", () => {
     fireEvent.click(screen.getByRole("button", { name: "Deactivate account" }));
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0]).toEqual({ is_active: false });
+  });
+
+  it("says that the owner deleted the account, and keeps the authenticator", async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.patch(`${BASE}/api/v1/auth/users/u-1`, async ({ request }) => {
+        bodies.push(await request.json());
+        return HttpResponse.json(USER);
+      })
+    );
+    renderDialog(ROLES, {
+      ...USER,
+      closed_until: "2027-01-30T01:00:00Z",
+      closure_id: "c-1",
+      is_active: false,
+    });
+    expect(
+      screen.getByText("The owner deleted this account.")
+    ).toBeInTheDocument();
+    // Grenada's date, not UTC's.
+    expect(screen.getByText(CLOSED_UNTIL)).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Restore closed account" })
+    );
+    await waitFor(() =>
+      expect(bodies).toEqual([{ is_active: true, restore_closure_id: "c-1" }])
+    );
+  });
+
+  it("offers no reactivation for an account that was deleted for good", () => {
+    renderDialog(ROLES, {
+      ...USER,
+      email: "deleted-0f3a@example.com",
+      is_active: false,
+      username: "deleted-0f3a",
+    });
+    expect(
+      screen.queryByRole("button", { name: "Reactivate account" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "This account was deleted for good and cannot be opened again."
+      )
+    ).toBeInTheDocument();
+  });
+
+  it("offers plain reactivation for an account that was switched off", () => {
+    renderDialog(ROLES, { ...USER, closed_until: null, is_active: false });
+    expect(
+      screen.getByRole("button", { name: "Reactivate account" })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText("The owner deleted this account.")
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -3667,7 +3758,11 @@ describe("ManageUserDialog — changes waiting for a code", () => {
     renderDialog(ROLES);
     const access = await screen.findByRole("combobox", { name: "CMS access" });
     fireEvent.change(access, { target: { value: "writer" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save CMS access" }));
+    const save = screen.getByRole("button", { name: "Save CMS access" });
+    // A press also moves focus to the button; fireEvent.click does not. Without
+    // it, focus returns to whatever the dialog focused first as it opened.
+    save.focus();
+    fireEvent.click(save);
     await screen.findByLabelText("Authenticator code");
     expect(access).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Cancel this change" }));

@@ -28,6 +28,7 @@ from tests.stores.budget_support import (
     manager,
     name_deputy,
     person,
+    put_deputy,
     read,
     requester,
     step_states,
@@ -481,9 +482,7 @@ async def test_the_deputy_is_read_and_set_with_a_key_of_its_own(
     assert empty.json()["user_id"] is None
 
     for user in (first, second):
-        response = await async_client.put(
-            f"{API}/budget-deputy", headers=auth(admin), json={"user_id": str(user.id)}
-        )
+        response = await put_deputy(async_client, admin, user.id)
         assert response.status_code == 200, response.text
         assert response.json()["user_id"] == str(user.id)
         assert response.json()["named_by_name"]
@@ -497,11 +496,7 @@ async def test_the_deputy_must_be_an_active_employee(
 ) -> None:
     admin = await person(db_async, "dept_hq", DEPUTY_ADMIN, scope=ALL)
     without_job = await make_user(db_async)
-    response = await async_client.put(
-        f"{API}/budget-deputy",
-        headers=auth(admin),
-        json={"user_id": str(without_job.id)},
-    )
+    response = await put_deputy(async_client, admin, without_job.id)
     assert response.status_code == 422
 
 
@@ -511,11 +506,7 @@ async def test_a_deputy_without_the_deputy_role_is_refused_and_with_it_signs(
     admin = await person(db_async, "dept_hq", DEPUTY_ADMIN, scope=ALL)
     candidate = await person(db_async, "dept_a")  # employed, no role at all
 
-    refused = await async_client.put(
-        f"{API}/budget-deputy",
-        headers=auth(admin),
-        json={"user_id": str(candidate.id)},
-    )
+    refused = await put_deputy(async_client, admin, candidate.id)
     assert refused.status_code == 422
     assert "stores-budget-deputy" in refused.json()["detail"]
     assert (await async_client.get(f"{API}/budget-deputy", headers=auth(admin))).json()[
@@ -523,11 +514,7 @@ async def test_a_deputy_without_the_deputy_role_is_refused_and_with_it_signs(
     ] is None
 
     await with_role(db_async, candidate, "stores-budget-deputy", department="dept_a")
-    named = await async_client.put(
-        f"{API}/budget-deputy",
-        headers=auth(admin),
-        json={"user_id": str(candidate.id)},
-    )
+    named = await put_deputy(async_client, admin, candidate.id)
     assert named.status_code == 200, named.text
 
     # The whole way of a general manager's own request, signed by that deputy.
@@ -552,11 +539,7 @@ async def test_the_deputy_needs_the_key_for_the_whole_organisation(
         assert (
             await async_client.get(f"{API}/budget-deputy", headers=auth(user))
         ).status_code == 403
-        put = await async_client.put(
-            f"{API}/budget-deputy",
-            headers=auth(user),
-            json={"user_id": str(candidate.id)},
-        )
+        put = await put_deputy(async_client, user, candidate.id)
         assert put.status_code == 403
 
 

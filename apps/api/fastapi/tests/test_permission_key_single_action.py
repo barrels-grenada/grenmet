@@ -142,6 +142,9 @@ POST_VERBS: dict[str, str] = {
     "wipay-refunds": "refund",
     "payouts": "refund",
     "sign-out": "write",
+    "owner-corrections": "write",  # corrects who an action was given to
+    "take": "write",  # an open work order, by the person who will do it; like start
+    "handover": "close",  # hand a security shift over: a lifecycle step
     "checks": "write",
     "defects": "write",
     "work-order": "write",
@@ -294,6 +297,7 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "favourite",
             "follow-up",
             "hours",
+            "incident",
             "investigation",
             "membership",
             "offer",
@@ -306,7 +310,9 @@ UNKNOWN_SEGMENTS: dict[str, str] = {
             "settings",
             "summary-subscription",
             "text",
+            "assign",
             "assignment",
+            "pass-on",
             "username",
             "weather",
         ),
@@ -1298,9 +1304,15 @@ UNCLASSIFIED: dict[Call, str] = {
     ("src/eregister/dependencies.py", "_register_staff", "eregister.observe"): GUARD,
     (
         "src/eregister/dependencies.py",
+        "require_climate_bulletin_author",
+        "wxproducts.products.draft",
+    ): GUARD,
+    (
+        "src/eregister/dependencies.py",
         "require_register_access",
         "eregister.observe",
     ): GUARD,
+    ("src/inspections/holds.py", "is_held", "inspections.persons.read"): READ_ONLY,
     (
         "src/eregister/router.py",
         "correct_register_observation",
@@ -1633,6 +1645,12 @@ UNCLASSIFIED: dict[Call, str] = {
         "janitorial.scope.manage",
     ): GUARD,
     (
+        "src/janitorial/staff_scope.py",
+        "sees_everybody",
+        "janitorial.staff.manage",
+    ): READ_ONLY,
+    ("src/janitorial/staff_scope.py", "visible", "janitorial.shifts.manage"): READ_ONLY,
+    (
         "src/janitorial/work/problems.py",
         "photo_link",
         "janitorial.shifts.manage",
@@ -1693,6 +1711,7 @@ UNCLASSIFIED: dict[Call, str] = {
     ("src/opslog/record_links.py", "_read_handovers", "opslog.entries.read"): READ_ONLY,
     ("src/opslog/record_links.py", "_read_reports", "opslog.reports.read"): READ_ONLY,
     ("src/organisations/team.py", "my_capabilities", "events.door.scan"): READ_ONLY,
+    ("src/guarding/audit.py", "_may_read", "guarding.history.read"): GUARD,
     ("src/passes/audit.py", "_may_read", "passes.history.read"): GUARD,
     ("src/rewards/audit.py", "_program_manager", "rewards.manage"): GUARD,
     ("src/rewards/audit.py", "_rewards_manager", "rewards.manage"): GUARD,
@@ -1711,11 +1730,6 @@ UNCLASSIFIED: dict[Call, str] = {
     ): READ_ONLY,
     ("src/stores/service.py", "_authority", "stores.manage"): GUARD,
     ("src/stores/service.py", "_load", "stores.view"): GUARD,
-    (
-        "src/stores/service.py",
-        "record_movement",
-        "stores.manage",
-    ): "record a stock movement (a write)",
     (
         "src/subscriptions/router.py",
         "send_newsletter_test",
@@ -1795,7 +1809,6 @@ _ACTION_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
             "pull",
             "send_notice",
             "bulk_assignments",
-            "record_movement",
             "clock_checked",
             "admin_change_username",
             "resend_verification",

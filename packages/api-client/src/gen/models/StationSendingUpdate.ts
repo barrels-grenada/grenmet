@@ -8,4 +8,12 @@
  */
 export type StationSendingUpdate = {
   enabled: boolean;
+  /**
+   * @description First whole UTC hour eRegister may send. Omitted keeps the stored one.
+   */
+  send_from?: string | null;
+  /**
+   * @description The first hour the caller read, null for none. When present and no longer the stored one, nothing changes (409). Omitted is not checked.
+   */
+  expected_send_from?: string | null;
 };

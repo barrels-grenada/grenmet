@@ -45,7 +45,8 @@ class HandoverItemState(str, Enum):
 
 
 class HandoverLine(TextInput):
-    """One fact that the system filled in, with where it came from."""
+    """One fact that the writer's page filled in from the records, with where it came
+    from. Stored as sent and signed; the API does not compare it with the records."""
 
     heading: HandoverHeading
     text: Annotated[str, Text, Field(max_length=500)]
@@ -138,6 +139,18 @@ class HandoverAccept(TextInput):
     remark: Annotated[str, Text, Field(max_length=1000)] | None = None
 
 
+class HandoverCorrection(TextInput):
+    text: Annotated[str, Text, Field(max_length=2000)]
+    seen_corrections: int = Field(ge=0)
+    seen_removals: int = Field(ge=0)
+
+
+class HandoverCorrectionPublic(BaseModel):
+    text: str
+    created_at: UtcDateTime
+    created_by_name: str | None
+
+
 class RemovalReason(str, Enum):
     """Why words about a person were removed. Fixed answers, so that none names them."""
 
@@ -199,6 +212,8 @@ class HandoverPublic(BaseModel):
     accepted_at: UtcDateTime | None
     accepted_by_name: str | None
     remark: str | None
+    #: Notes added after both signatures, oldest first.
+    corrections: list[HandoverCorrectionPublic]
     #: Who removed words about a person, when and why, oldest first.
     removals: list[HandoverRemovalPublic]
     corrects_id: str | None

@@ -29,7 +29,7 @@ Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
   manage members and view change history. Plain forms post to server actions
   (`organisations/actions.ts`) that
   validate with `src/lib/organisation-form.ts`, proxy to FastAPI and redirect with
-  a fixed `?notice=` code. Entitlement, suspend, verify, member, Printix access and Parking access
+  a fixed `?notice=` code. Entitlement, suspend, verify, member, Scanner access and Parking access
   writes and moderation approve need step-up (ADR-0070 access rule): a 403
   `step_up_required` redirects to `?notice=step-up-required` and the page shows `StepUpPrompt`, which offers the authenticator code and "Use your passkey" (a passkey step-up of non-superuser staff: `startPasskeyStepUpAction` asks the API for a request and sends the person to the auth site's `/step-up`; `PasskeyStepUpReturn` on Overview redeems it once on return, #3095). Disclosures are native `<details>`; no client state.
   Never fake data.
@@ -37,10 +37,10 @@ Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
   shows every open request to join an organisation: who, their address, the app they could not
   open, and the organisation or the words that matched none. The organisation's own owners and
   admins answer in the account app; Barrels answers here when there is none. Notice codes:
-  `lib/join-request-form.ts`. Rules: `docs/api/organisations-reference.md`.
-- **Printix access (#1554).** When the organisation has `printix` on, the detail page shows
-  "Printix access" (`components/printix-access.tsx`): each member's level (none, gate lead,
-  organiser), sign-in state, a save form and "Add person to Printix". Server actions in
+  `lib/join-request-form.ts`. A request for a staff app shows the API's `staff_setup_note` and link, only when it matched an organisation. Rules: `docs/api/organisations-reference.md`.
+- **Scanner access (#1554).** When the organisation has `printix` on, the detail page shows
+  "Scanner access" (`components/printix-access.tsx`): each member's level (none, gate lead,
+  organiser), sign-in state, a save form and "Add person to Scanner". Server actions in
   `organisations/printix-actions.ts` proxy `/printix/admin/organisations/...`
   (`lib/printix-form.ts` for validation and notice codes). Guide:
   `docs/operations/printix-onboarding.md`.
@@ -62,8 +62,15 @@ Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
   the row and never redirects, so an open code survives it, unless a passkey confirmation leaves the page. A pairing code
   is the return value of `createPairingCodeAction` and lives only in
   `PairingCodeForm`'s memory: never put it in an address, cookie, log or report. The
-  server answers 404 on code creation while `ORG_PUSH_AGENTS_ENABLED` is off. The API
-  has no purpose field: the label says what the device is.
+  server answers 404 on code creation while `ORG_PUSH_AGENTS_ENABLED` is off. The form
+  asks what the device sends: for weather station readings also the station number, and
+  the code is made for both (`purpose` with `binding_id`). The other choice makes a
+  device that can only report contact.
+  "Unused pairing codes" lists the selected organisation's unused, unexpired
+  codes by label and time. It never shows the code itself. Cancelling requires
+  `organisations.push_agents.revoke` and a fresh two-step check. The row
+  confirms the cancellation until the list is refreshed, and a matching code
+  still open in the creation form closes.
 - **Moderation (organiser verification).** `/moderation` (queue with
   Pending/Approved/Rejected tabs, paginated) and `/moderation/[id]` (case,
   owners, history), linked from the console nav. Reads and decisions proxy
@@ -128,6 +135,7 @@ Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
   to keys for the sidebar, Overview, `requireGate(path)` and `getSectionGate(path)`.
   FastAPI re-checks every call. Moderation and payments remain superuser-only
   in the console. No console role grants `bookings.listing.approve`.
+- **Restoring a deleted account (#5140).** `/people/[id]` shows "Deleted by its owner" while `closed_until` is set. The form restores the account and can take a new email address and remove the authenticator; both need this console's step-up, so GMS Admin links here for them. A refusal keeps what was typed (`src/lib/restore-account-form.ts`).
 - **Mailing lists (#2646).** `/mailing-lists` lists every mailing and Notify me list with counts; `/mailing-lists/[key]` shows the people (status filter, paged). Read only, `subscriptions.read`; the API audits every people read and never returns an unsubscribed address (`src/lib/mailing-lists-api.ts`).
 - **Access reviews (#2274, moved from the GMS portal).** `/access-reviews` (the page is superuser-only; `GET /auth/access-reviews` itself needs `auth.access_reviews.read`, follow-up #2442) lists assignments with permissions, scope, expiry and review history; Retain and Revoke are plain forms posting to `access-reviews/actions.ts` (reason 5-1000 characters, fixed `?notice=` codes). The API needs `auth.access_reviews.decide`, refuses self-review (403 `review-refused`) and asks a step-up for a revoke (`StepUpPrompt`).
 - **Audit log (ADR-0070).** `/audit` lists `GET /audit/admin/entries` (`audit.entries.read`); render changes exactly as the API masks them.
@@ -148,8 +156,8 @@ Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
   `GET /auth/staff/me` for non-superusers to check their console keys.
   Each page calls `requireGate` itself because layouts and pages render in
   parallel. A refused account sees `<StaffOnly />`.
-- Session cookie `barrels_admin_session` (host-only). Logout ends only this
-  app's session (`POST /auth/logout`).
+- Session cookie `barrels_admin_session` (host-only). Sign out
+  (`POST /auth/logout`) ends the account session and every browser app opened here.
 
 ## API consumption
 

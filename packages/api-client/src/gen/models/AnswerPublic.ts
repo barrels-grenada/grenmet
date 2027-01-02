@@ -26,9 +26,12 @@ export type AnswerPublic = {
   raise_now: boolean;
   known_finding_id: string | null;
   /**
+   * @description All zeroes when the caller may not read the words of the answer.
+   *
    * Format: `uuid`
    */
   answered_by: string;
+  answered_by_name?: string | null;
   /**
    * Format: `date-time`
    */

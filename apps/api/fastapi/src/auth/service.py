@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session as SQLAlchemySession
 from src.auth import (
     account_notices,
     breached_passwords,
+    cms_access,
     dob,
     placeholders,
     profile_completed,
@@ -250,7 +251,10 @@ async def update_user(
 ) -> Any:
     """Update user with optional password hashing."""
     placeholders.require_usable_identity(email=user_in.email, username=user_in.username)
-    user_data = user_in.model_dump(exclude_unset=True)
+    # Both are for ``closures.before_admin_change``, which ran before.
+    user_data = user_in.model_dump(
+        exclude_unset=True, exclude={"remove_authenticator", "restore_closure_id"}
+    )
     if user_data.get("is_active") is False or user_data.get("is_superuser") is False:
         # Deactivating or demoting the last active superuser is refused (#1481). The
         # route already runs demote_superuser for demotion; this covers direct callers.
@@ -272,12 +276,16 @@ async def update_user(
         password = user_data["password"]
         hashed_password = await get_password_hash_async(password)
         extra_data["hashed_password"] = hashed_password
-    if user_in.email and user_in.email != db_user.email:
+    # The same address in other capitals is the same mailbox: its proof stays.
+    if user_in.email and user_in.email.lower() != db_user.email.lower():
         await ensure_email_change_allowed(session=session, user=db_user)
+        from src.auth import closures
+
+        await closures.before_address_change(session, db_user, str(user_in.email))
         db_user.email_verified_at = None
         db_user.email_verification_required = True
         await _unlink_business_contacts(session, db_user.id)
-    audited = ("email", *PROFILE_AUDIT_FIELDS)
+    audited = ("email", *PROFILE_AUDIT_FIELDS, *cms_access.GRANT_FIELDS)
     before = {key: getattr(db_user, key) for key in audited}
     for key, value in {**user_data, **extra_data}.items():
         if key != "password":
@@ -299,6 +307,15 @@ async def update_user(
         after={k: after[k] for k in PROFILE_AUDIT_FIELDS},
         set_actor=False,
     )
+    await _audit_own_edit(
+        session,
+        db_user,
+        record_type="account_cms_access",
+        before={k: before[k] for k in cms_access.GRANT_FIELDS},
+        after={k: after[k] for k in cms_access.GRANT_FIELDS},
+        set_actor=False,
+        personal=False,
+    )
     if (
         user_data.get("is_active") is False
         or "password" in user_data
@@ -312,7 +329,7 @@ async def update_user(
         from src.auth import superuser_invitation
 
         await superuser_invitation.close_for_inviter(session, db_user.id)
-    if "cms_access" in user_data:
+    if cms_access.GRANT_FIELDS & user_data.keys():
         await session.execute(
             delete(AuthSession).where(
                 AuthSession.user_id == db_user.id, AuthSession.app_name == "cms"
@@ -356,6 +373,9 @@ async def _lock_for_edit(session: AsyncSession, user: User) -> None:
         attribute_names=[
             "username",
             "email",
+            # They belong to the address, so they are read together with it.
+            "email_verified_at",
+            "email_verification_required",
             "date_of_birth",
             "date_of_birth_ever_set",
             "onboarding_skipped_at",
@@ -404,14 +424,15 @@ async def _audit_own_edit(
     before: dict[str, Any],
     after: dict[str, Any],
     set_actor: bool = True,
+    personal: bool = True,
 ) -> None:
-    """One audit row under the account for an edit of its name or email (#2906).
+    """One audit row under the account for an edit of its name, email or CMS grants (#2906).
 
     ``set_actor`` names the account itself as the actor (its own edit); an
     administrator's edit passes False and keeps the signed-in actor.
 
-    Only fields whose value changed are listed, and every value is ``sensitive`` so a
-    reader without ``audit.view_sensitive`` sees it masked. The phone is never copied
+    Only fields whose value changed are listed, and every ``personal`` value is
+    ``sensitive`` so a reader without ``audit.view_sensitive`` sees it masked. The phone is never copied
     (the HR audit already tracks ``contact_phone``). Joins the caller's transaction."""
     changes = {
         field: (before[field], after[field])
@@ -432,7 +453,7 @@ async def _audit_own_edit(
         record_id=str(user.id),
         action="updated",
         changes=changes,
-        sensitive=frozenset(changes),
+        sensitive=frozenset(changes) if personal else frozenset(),
     )
 
 
@@ -645,7 +666,7 @@ async def update_user_me(
     await _lock_for_edit(session, current_user)
     changes_email = bool(user_in.email) and user_in.email != current_user.email
     # Lazy import: email_change imports app_service, which imports this module.
-    from src.auth import email_change
+    from src.auth import app_service, email_change
 
     if changes_email:
         await ensure_email_change_allowed(session=session, user=current_user)
@@ -675,7 +696,7 @@ async def update_user_me(
     old_email = current_user.email
     if changes_email:
         # The code sent to the new address proved the mailbox.
-        current_user.email_verified_at = utc_now()
+        await app_service.mailbox_proved(session, current_user)
         current_user.email_verification_required = True
         await _unlink_business_contacts(session, current_user.id)
         ended = delete(AuthSession).where(AuthSession.user_id == current_user.id)
@@ -1121,6 +1142,7 @@ def _anonymise_fields(user: User, token: str, now: datetime) -> None:
     user.is_active = False
     user.is_superuser = False
     user.cms_access = "none"
+    user.cms_signal_access = "none"
     user.updated_at = now
 
 
@@ -1191,23 +1213,36 @@ async def delete_user(
     user_id = user.id
     actor_id = (actor or user).id
     now = utc_now()
+    from src.auth import closures
+
+    closure = await closures.mark_wiped(session, user_id, now)
+    # What the owner chose when they closed it counts, whoever has it wiped.
+    erase_business_contacts = erase_business_contacts or (
+        closure is not None and closure.erase_business_contacts
+    )
     token = await _new_placeholder_token(session)
     audit.set_actor(session, actor_id)
     # Outstanding activation/sign-in challenges must not outlive the account.
     await session.execute(delete(AuthChallenge).where(AuthChallenge.user_id == user_id))
     # Tokens sent to the address before any sign-in (link sign-in, newsletter) carry
     # only the address, no account id: they go too, matched the way the delivery log is
-    # (trimmed, lower case).
+    # (trimmed, lower case). A newsletter link asked for after the closing stays: it is
+    # a new sign-up, not the account's.
+    from src.auth import app_service
+
     await session.execute(
         delete(AuthChallenge).where(
             AuthChallenge.user_id.is_(None),
+            *(
+                [~app_service.newsletter_link_sent_after(closure.closed_at)]
+                if closure
+                else []
+            ),
             func.lower(func.trim(AuthChallenge.data["email"].as_string()))
             == normalise_email(user.email),
         )
     )
     # Sign-up codes hold no address, only a key made from it, and the names typed.
-    from src.auth import app_service
-
     await session.execute(
         delete(AuthChallenge).where(
             AuthChallenge.user_id.is_(None),
@@ -1271,8 +1306,15 @@ async def delete_user(
     from src.organisations import join_requests
     from src.organisations import members as organisation_members
     from src.subscriptions import service as subscription_service
+    from src.subscriptions.constants import CONFIRMATION_TEMPLATE
 
-    await subscription_service.erase_for_deleted_account(session, email=user.email)
+    await subscription_service.erase_for_deleted_account(
+        session,
+        email=user.email,
+        # A sign-up made after the closing is not the account's: it stays, as one made
+        # after a deletion does.
+        asked_before=closure.closed_at if closure else None,
+    )
     erased_invitations = await organisation_members.erase_invitations_to(
         session,
         user_id=user_id,
@@ -1292,6 +1334,8 @@ async def delete_user(
         session,
         email=user.email,
         placeholder=placeholders.placeholder_email(token),
+        # A sign-up made after the closing stays, so the mail with its link must leave.
+        keep_unsent=(CONFIRMATION_TEMPLATE, closure.closed_at) if closure else None,
     )
     # One last notice to the address (#1629). Queued after the log was cleared so the
     # clearing does not erase it; its log row is written under the placeholder and
@@ -1357,6 +1401,7 @@ async def delete_user(
             is_active=False,
             is_superuser=False,
             cms_access="none",
+            cms_signal_access="none",
             **dict.fromkeys(ADDRESS_FIELDS),
         )
     )

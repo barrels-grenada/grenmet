@@ -1,0 +1,42 @@
+---
+title: Airport operations and clearer weather warnings
+summary: Version 1.36.0 adds airport desk tools in Operations, a new weather warning PDF, and pay settings and form drafts in HR.
+date: 2027-01-01
+release: 1.36.0
+apps: [account, admin, api, barrels, gms]
+highlights:
+  - "Record vehicle checks, track keys and manage passes in Operations."
+  - "Open a warning PDF with the strongest part first and a page for each part."
+  - "Set pay rates and return to form drafts in HR."
+  - "Sign out across Barrels apps in the current browser."
+---
+
+<New>
+<Entry app="api">Added vehicle checks, key handovers and returns, passes, move-in checks and security shift records to Operations. #5281</Entry>
+<Entry app="api">Added form drafts and pay rates, tables and deductions to HR. #5278</Entry>
+<Entry app="api">Added a form to start the first Operations log, and a page to choose which log categories to follow. #5310 #5300</Entry>
+<Entry app="admin">Added a list to see and cancel unused device pairing codes. #5301</Entry>
+<Entry app="gms">Added a first sending hour setting in eRegister so earlier hours are kept for the record only. #5313</Entry>
+<Entry app="gms">Added a Model Monitoring picture archive for staff to browse by sheet date. #5292</Entry>
+<Entry app="gms">Filled the observed rain, wet days and temperatures of a new Climate Bulletin from the eRegister. #5326</Entry>
+</New>
+
+<Improved>
+<Entry app="gms">Put the strongest part of a warning first in the PDF, with a page for each part. #5266</Entry>
+<Entry app="gms">Showed when a hazard is expected to begin when that is later than the warning takes effect. #5299 #5314</Entry>
+<Entry app="account">Made Sign out end the Barrels sign-in across apps in the current browser. #5278</Entry>
+<Entry app="api">Made Janitor and Stores pages easier to use on a phone. #5278</Entry>
+<Entry app="barrels">Showed the level, areas and times of each weather warning on the homepage. #5328 #5331 #5348</Entry>
+<Entry app="barrels">Replaced the three-bar logo with an upright cask. #5332</Entry>
+</Improved>
+
+<Fixed>
+<Entry app="gms">Named a withdrawn All Clear in cancellation messages and pictures. #5284</Entry>
+<Entry app="gms">Kept late eRegister review replies on the entry they belong to. #5298 #5314</Entry>
+<Entry app="gms">Retried pictures that failed to load in the weather archive. #5291</Entry>
+<Entry app="gms">Showed how many recipients an eRegister email reached when it did not reach all. #5325</Entry>
+<Entry app="gms">Made text on red labels readable in dark mode. #5343</Entry>
+<Entry app="api">Stopped a move to another pay calendar from paying a day or shift twice. #5318</Entry>
+<Entry app="api">Kept an airport on the security board until its handover is accepted. #5296</Entry>
+<Entry app="api">Checked who has a vehicle or key again before it is released or retired. #5297</Entry>
+</Fixed>

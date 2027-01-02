@@ -27,7 +27,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit
-from src.auth import app_service, service
+from src.auth import app_service, closures, service
 from src.auth.account_security import record_security
 from src.auth.devices import remember_device, schedule_new_sign_in_alert
 from src.auth.exceptions import LastSuperuserError
@@ -40,6 +40,7 @@ from src.auth.schemas import SessionLoginResponse, SessionPublic, SessionUserPub
 from src.auth.superuser_mfa import require_superuser_mfa
 from src.auth.utils import get_password_hash_async
 from src.config import settings
+from src.email_colour import DEFAULT_ACCENT
 from src.email_config import email_settings
 from src.exceptions import AppException
 from src.notifications import service as notification_service
@@ -166,6 +167,7 @@ def _notice(session: AsyncSession, admin: User, title: str, body: str) -> None:
         template=NOTICE_TEMPLATE,
         props={
             "projectName": email_settings.PROJECT_NAME,
+            "accent": DEFAULT_ACCENT,
             "project_name": email_settings.PROJECT_NAME,
             "title": title,
             "body": body,
@@ -526,15 +528,17 @@ async def request_code(
     return GENERIC_SENT
 
 
-async def _clear_unverified_account(session: AsyncSession, user: User) -> None:
+async def _clear_unverified_account(
+    session: AsyncSession, user: User, *, keep_authenticator: bool
+) -> None:
     """Whatever an unverified account holds was set by someone who has not proven the
     mailbox. Clear it before the grant: password, authenticator, recovery codes,
-    sessions, devices, Google links and API keys. Writes its own ``pw_retired`` row."""
+    sessions, devices, Google links and API keys. Writes its own ``pw_retired`` row.
+    An authenticator that a closing kept for its owner (#5140) stays."""
     user.hashed_password = await get_password_hash_async(secrets.token_urlsafe(32))
     user.password_setup_pending = True
-    user.totp_enabled = False
-    user.totp_secret = None
-    user.mfa_recovery_hashes = []
+    if not keep_authenticator:
+        app_service.clear_authenticator(user)
     await app_service.revoke_access_material(session, user)
     await record_security(session, user, "pw_retired")
 
@@ -589,15 +593,19 @@ async def accept_invitation(
         raise AppException(INVALID, 400)
     elif user.email_verified_at is None:
         retired = True
-        await _clear_unverified_account(session, user)
-    await app_service._require_totp(session, user, totp_code)
+    kept = not retired or await closures.authenticator_kept(session, user)
+    # Before anything is cleared: a refused code is saved, and nothing with it.
+    if kept:
+        await app_service._require_totp(session, user, totp_code)
+    if retired:
+        await _clear_unverified_account(session, user, keep_authenticator=kept)
     await session.delete(challenge)
 
     now = utc_now()
     user.is_superuser = True
     user.registration_pending = False
     if user.email_verified_at is None:
-        user.email_verified_at = now
+        await app_service.mailbox_proved(session, user)
     session.add(user)
     invitation.accepted_at = now
     session.add(invitation)

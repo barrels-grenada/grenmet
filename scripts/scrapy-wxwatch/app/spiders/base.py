@@ -5,6 +5,10 @@ from email.utils import parsedate_to_datetime
 
 import scrapy
 
+#: Settings of a source whose pictures the public site shows: a picture is where the
+#: source says, or it is not stored.
+OWN_PLACE_ONLY = {"MEDIA_ALLOW_REDIRECTS": False, "METAREFRESH_ENABLED": False}
+
 
 class WeatherSpider(scrapy.Spider):
     """
@@ -106,7 +110,7 @@ class WeatherSpider(scrapy.Spider):
         try:
             dt = parsedate_to_datetime(value)
             return dt.astimezone(UTC).isoformat()
-        except (ValueError, TypeError):
+        except ValueError, TypeError:
             return None
 
     @staticmethod
@@ -152,7 +156,7 @@ class WeatherSpider(scrapy.Spider):
             value = value.decode("utf-8", errors="ignore")
         try:
             return int(value)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             return None
 
     @staticmethod
@@ -168,7 +172,7 @@ class WeatherSpider(scrapy.Spider):
             dt = datetime.fromisoformat(iso_str.replace("Z", "+00:00"))
             rounded = dt.replace(minute=0, second=0, microsecond=0)
             return rounded.isoformat()
-        except (ValueError, TypeError):
+        except ValueError, TypeError:
             return None
 
     @staticmethod
@@ -186,5 +190,5 @@ class WeatherSpider(scrapy.Spider):
             synoptic_hour = (dt.hour // 3) * 3
             rounded = dt.replace(hour=synoptic_hour, minute=0, second=0, microsecond=0)
             return rounded.isoformat()
-        except (ValueError, TypeError):
+        except ValueError, TypeError:
             return None

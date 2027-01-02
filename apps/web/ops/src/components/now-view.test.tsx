@@ -315,6 +315,9 @@ describe("NowView", () => {
       "href",
       "/gaa?wall=1"
     );
+    for (const name of ["Incidents", "Ops log", "Wall screen"]) {
+      expect(screen.getByRole("link", { name })).toHaveClass("max-lg:min-h-11");
+    }
     expect(
       screen.getByRole("region", { name: "Quick actions" })
     ).toBeInTheDocument();
@@ -362,6 +365,36 @@ describe("desk sections", () => {
     expect(links[0]).toHaveAttribute("href", "/gaa/incidents/inc-1");
     expect(screen.getByText("severe")).toBeInTheDocument();
     expect(screen.getByText("minor")).toBeInTheDocument();
+  });
+
+  it("shows the incident place and checklist progress, including zero done", () => {
+    render(
+      <IncidentList
+        items={[
+          {
+            ...incident,
+            location: " Apron 2 ",
+            checks_done: 0,
+            checks_total: 4,
+          },
+        ]}
+        org="gaa"
+      />
+    );
+    expect(
+      screen.getByText("Apron 2 · 0 of 4 checks done", { exact: false })
+    ).toBeInTheDocument();
+  });
+
+  it("shows the place when checklist progress is unavailable", () => {
+    render(
+      <IncidentList
+        items={[{ ...incident, location: "Apron 2", checks_total: 4 }]}
+        org="gaa"
+      />
+    );
+    expect(screen.getByText("Apron 2", { exact: false })).toBeInTheDocument();
+    expect(screen.queryByText("checks done", { exact: false })).toBeNull();
   });
 
   it("draws the ops log as a timeline linking to each entry", () => {

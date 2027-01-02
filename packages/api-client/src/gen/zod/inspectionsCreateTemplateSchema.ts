@@ -5,6 +5,7 @@
 
 import * as z from "zod";
 import { apiErrorSchema } from "./apiErrorSchema.js";
+import { inspectionConflictSchema } from "./inspectionConflictSchema.js";
 import { templateCreateSchema } from "./templateCreateSchema.js";
 import { templateDetailSchema } from "./templateDetailSchema.js";
 import { validationErrorResponseSchema } from "./validationErrorResponseSchema.js";
@@ -15,6 +16,14 @@ import { validationErrorResponseSchema } from "./validationErrorResponseSchema.j
  */
 export const inspectionsCreateTemplateHeaderXBarrelsOrganisationSchema = z
   .union([z.string(), z.null().nullable()])
+  .optional();
+
+/**
+ * Idempotency-Key
+ * Client-chosen key that makes a retried request safe.
+ */
+export const inspectionsCreateTemplateHeaderIdempotencyKeySchema = z
+  .union([z.string().max(255), z.null().nullable()])
   .optional();
 
 /**
@@ -41,6 +50,19 @@ export const inspectionsCreateTemplateStatus401Schema = apiErrorSchema;
 export const inspectionsCreateTemplateStatus403Schema = apiErrorSchema;
 
 /**
+ * ApiError
+ * Stable error envelope for documented API failures.
+ */
+export const inspectionsCreateTemplateStatus404Schema = apiErrorSchema;
+
+/**
+ * InspectionConflict
+ * A 409. ``code`` says which; the other fields belong to that code.
+ */
+export const inspectionsCreateTemplateStatus409Schema =
+  inspectionConflictSchema;
+
+/**
  * ValidationErrorResponse
  * Validation error envelope returned for malformed requests.
  */
@@ -54,6 +76,8 @@ export const inspectionsCreateTemplateErrorSchema = z.union([
   inspectionsCreateTemplateStatus400Schema,
   inspectionsCreateTemplateStatus401Schema,
   inspectionsCreateTemplateStatus403Schema,
+  inspectionsCreateTemplateStatus404Schema,
+  inspectionsCreateTemplateStatus409Schema,
   inspectionsCreateTemplateStatus422Schema,
 ]);
 
@@ -65,4 +89,5 @@ export const inspectionsCreateTemplateBodySchema = templateCreateSchema;
 export const inspectionsCreateTemplateHeadersSchema = z.object({
   "X-Barrels-Organisation":
     inspectionsCreateTemplateHeaderXBarrelsOrganisationSchema,
+  "Idempotency-Key": inspectionsCreateTemplateHeaderIdempotencyKeySchema,
 });

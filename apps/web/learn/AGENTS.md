@@ -10,6 +10,17 @@ Civic Quest (CSEC Social Studies), IT Lab (CSEC Information Technology) and
 MYROTE (Grenadian Creole, a client's course). All but IT Lab were moved from the
 owner's personal site at the owner's direction; IT Lab was written for Learn.
 
+`/it-lab/island` is Digital Grenada, a 3D game moved from the owner's private
+prototype at the owner's direction (31 Dec 2026). Its code is plain JavaScript
+in `src/island/`, started once by `island-game.tsx` and styled under `.dg` only.
+Enter and leave it with a plain `<a>`, never `Link`. `three` loads on that page
+only. Biome skips `src/island/` until the code is tidied (owner, 1 Jan 2027).
+It is live only when the Pages project sets `LEARN_SHOW_ISLAND=true`; staging
+and `next dev` always show it (`src/env.ts`, `page.island.tsx`).
+Exception to the no-guest-points rule, for this first version only: the game
+keeps points in the browser for visitors who are not signed in.
+`record()` in `src/island/store.js` is the one place a result is saved.
+
 ## Content rules
 
 - **Exam courses are original work.** Never copy or reword a CXC past paper,
@@ -33,7 +44,8 @@ owner's personal site at the owner's direction; IT Lab was written for Learn.
   session or `next/image` optimisation. The signed-in picture in the header
   comes from `HeaderAccount` only: display, never a check.
 - `src/env.ts` is the only place that reads `process.env` (`LEARN_SITE_URL`,
-  `NEXT_PUBLIC_AUTH_APP_URL`).
+  `NEXT_PUBLIC_AUTH_APP_URL`, `LEARN_SHOW_ISLAND`, `CF_PAGES_BRANCH`,
+  `NODE_ENV`).
 - Style with the tokens in `src/app/globals.css`. MYROTE's own colours stay in
   `src/app/myrote/myrote.module.css`.
 - `src/lib/site-pages.ts` lists every public page once, for the sitemap and

@@ -604,7 +604,12 @@ async def _sent_pay_period(
 
     async def approve() -> object:
         return await payroll.approve(
-            db, decider, uuid.UUID(period_id), comments=None, token="any"
+            db,
+            decider,
+            uuid.UUID(period_id),
+            comments=None,
+            token="any",
+            workflow_instance_id=None,
         )
 
     return preparer, accounts.id, approve

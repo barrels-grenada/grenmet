@@ -19,6 +19,7 @@ from src.audit import service as audit
 from src.auth import (
     account_notices,
     breached_passwords,
+    cms_access,
     email_verification,
     modern_service,
     placeholders,
@@ -380,7 +381,7 @@ async def _status(session: AsyncSession, user_id: uuid.UUID) -> OnboardingStatus
     if user.registration_pending:
         staff.append(AccessBlocker.STAFF_APPROVAL)
     cms = [*common]
-    if not user.is_superuser and user.cms_access not in {"writer", "publisher"}:
+    if not user.is_superuser and not await cms_access.has_grant(session, user):
         cms.append(AccessBlocker.CMS_GRANT)
     pending = await session.scalar(
         select(AuthChallenge.token_hash).where(

@@ -27,7 +27,7 @@ type RequestsCreateRequestNoteResponses = {
 
 /**
  * `POST /api/v1/requests/org/requests/{request_id}/notes`
- * @description Staff only; it is never mailed to the sender.
+ * @description Staff only; it is never mailed to the sender. The same note and request with the same Idempotency-Key write once within 24 hours. A keyed form can send opened_at, up to two minutes ahead, and expires after 24 hours.
  * @summary Write an internal note
  */
 export function requestsCreateRequestNote<ThrowOnError extends boolean = true>(
@@ -40,6 +40,7 @@ export function requestsCreateRequestNote<ThrowOnError extends boolean = true>(
       query?: never;
       headers?: {
         "X-Barrels-Organisation"?: string | null;
+        "Idempotency-Key"?: string | null;
       };
     },
     ThrowOnError

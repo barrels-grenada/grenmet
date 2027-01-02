@@ -344,7 +344,10 @@ suite was not needed.
   `API Coverage Floor`, `gaa-admin Tests (shard i/3)`) are aggregated by those jobs and
   need not be added to branch protection; `build` lists `gaa-admin-tests` in its
   `needs`.
-- **Locally.** `pytest --shard 2/8` reproduces a CI slice. The fuzz suite is skipped
+- **Locally.** Run the domain you changed. A run over several large domains, a `--shard`
+  slice or the whole suite stops at the start (`tests/broad_run.py`), because CI runs
+  the affected tests on the pull request and the whole suite in the merge queue; `BROAD_API_TESTS="<reason>"` allows it for work that must
+  not be pushed yet (`docker compose exec` needs it as `-e`). To repeat a CI failure, run the failed file. The fuzz suite is skipped
   by default: run it with `pytest -m fuzz`, or run everything with
   `pnpm verify:changed --full`. `pnpm verify:backend -m fuzz` runs only fuzz.
 
@@ -431,7 +434,7 @@ commit, a `reviewBy` date lasts to the end of that day in Grenada and may be at
 most 120 days ahead. It names every skipped journey, and the job summary
 labels each missing-account skip as accepted or not. Adding or extending an entry
 is owner-merge. The list (#4343, review by 2027-01-31) holds the admin console
-journeys, which skip when their sign-in secrets are not set, and the Printix
+journeys, which skip when their sign-in secrets are not set, and the Scanner
 rehearsal, which is run by hand.
 
 **Parked products warn (#1634).** The staging journeys of the specs in
@@ -439,10 +442,12 @@ rehearsal, which is run by hand.
 When they are all that failed, `safe-list-reporter.ts` passes the run and names
 each one "warning, parked product" in the log and the job summary, and
 `release-readiness.mjs` lists them as `WARN`. Only the parked products listed
-here may be parked: Bookings, Events, Events Scanner (`printix`), Games,
+here may be parked: Bookings, Events, Scanner (`printix`), Games,
 Salesbus and Shop Keeper. A list with a parse error, no reason, an unknown spec
 or any other name parks nothing. Each entry names an issue and a review date.
-Any run-level error still fails the run, and skips are judged as above. The
+Release readiness warns when the review date is invalid, has passed in Grenada
+or is more than 120 days away, even when the journey passes. The entry stays
+parked. Any run-level error still fails the run, and skips are judged as above. The
 local target parks nothing. Adding an entry is owner-merge.
 
 ## Current gaps and follow-up
@@ -505,7 +510,7 @@ approved synthetic event without introducing real user data.
 
 The `tests/staging/` specs also run before merge against the locally built journeys stack (#4367): `STAGING_TARGET=local pnpm exec playwright test -c tests/staging/playwright.config.ts`, after `bash scripts/verification/e2e-api.sh prepare` and serving the apps of `e2e.yml`. The `local` project uses loopback origins (`host()` maps each app to its port in `docs/ports.md`), no basic auth, no Cloudflare Access headers and no authenticator code, signs in as the seeded superuser, and checks the journeys-stack marker instead of the deployed release. Specs written for a real edge or an app the stack does not build carry `@staging-only` with a one-line reason; the local project skips them, and `scripts/testing/check-browser-tests.mjs` caps their count so it can only shrink (`scripts/guardrails/staging-only-cap.test.mjs`, in `test:guardrails`, checks the count against the committed cap; the merge-base ratchet runs only when someone runs `node scripts/testing/check-browser-tests.mjs`, as no workflow calls it yet). Name hosts with `appUrl`, `isOnApp` and `onApp` from `staging.ts`, never a hostname regex. `scripts/guardrails/staging-spec-list.test.mjs` (in `test:guardrails`) lists both targets so a spec that does not load fails in review. `bash scripts/testing/staging-local.sh [playwright arguments]` does the whole run (disposable Postgres, Redis and Mailpit on free ports, the API, production builds and servers of auth, account, gms, gaa-admin, cap, bookings and games, with a single sign-on secret for each app that signs people in) and removes what it started; run it through `heavy`, on a machine with the memory for six Next.js builds. The issued-products feed is `@staging-only` until the journeys stack creates the weather database (the cap rose from 19 to 20 for it; drop the tag and lower the cap by one then). The Workers request body check (`workers-body-limit.spec.ts`, #2351) is `@staging-only` for good: the cap lives in each app's Workers entry, which the journeys stack does not run (the cap rose from 20 to 21 for it). It checks whichever Worker version is live: the Workers deploy runs beside the staging pipeline, so the journey asks for the 413 every 30 s for two minutes, and a green run does not prove the live Worker is the commit under test. Unset, `STAGING_TARGET` changes nothing for the real staging run.
 
-On a pull request into dev the "Browser journeys" workflow (`.github/workflows/e2e.yml`) also has a report-only job, "Staging journeys (local stack)", that runs `bash scripts/testing/staging-local.sh`, so a change that no longer fits a staging journey is seen before the merge and not on staging. It starts when the diff touches `tests/staging`, `tests/kit`, the script, one of auth, account, gms, gaa-admin, cap, bookings or games, the API or a shared package they use, or a file the stack runs (migrations, the `seed_e2e_*` scripts, the worker; read from `scripts/verification/e2e-api.sh` and the API's `prestart.sh`), and never for documentation alone (`scripts/ci/select-staging-journeys.mjs`; an error in the selection starts it, and so does a path the image selection does not know, such as `apps/web/hr`, `apps/web/ops` or another workflow file). The job only reports and does not hold up a merge: it ends green whatever the journeys do (only a checkout that fails turns it red), so that it does not count as a failed check: the first line of its summary says PASSED, FAILED or DID NOT RUN, its summary also names the journeys that were skipped, and a warning annotation names those that failed (`scripts/ci/staging-local-result.mjs`). After ten runs in a row that were right, a pass that was truly fine or a failure that was a real fault, the green-in-any-case wrapper (`continue-on-error` on the steps) is removed and a failing journey fails the check. It is not a required check. `cap-warning-cycle.signed-in` is not tagged `@staging-only`: it skips itself on the local stack (only staging starts a new warning as Exercise), and the `@staging-only` journeys are left out by the config.
+On a pull request into dev the "Browser journeys" workflow (`.github/workflows/e2e.yml`) also has a report-only job, "Staging journeys (local stack)", that runs `bash scripts/testing/staging-local.sh`, so a change that no longer fits a staging journey is seen before the merge and not on staging. It starts when the diff touches `tests/staging`, `tests/kit`, the script, one of auth, account, gms, gaa-admin, cap, bookings or games, the API or a shared package they use, or a file the stack runs (migrations, the `seed_e2e_*` scripts, the worker; read from `scripts/verification/e2e-api.sh` and the API's `prestart.sh`), and never for documentation alone (`scripts/ci/select-staging-journeys.mjs`; an error in the selection starts it, and so does a path the image selection does not know, such as `apps/web/hr`, `apps/web/ops` or another workflow file). The job only reports and does not hold up a merge: it ends green whatever the journeys do (only a checkout that fails turns it red), so that it does not count as a failed check: the first line of its summary says PASSED, FAILED or DID NOT RUN, its summary also names the journeys that were skipped, and a warning annotation names those that failed (`scripts/ci/staging-local-result.mjs`). After ten runs in a row that were right, a pass that was truly fine or a failure that was a real fault, the green-in-any-case wrapper (`continue-on-error` on the steps) is removed and a failing journey fails the check. It is not a required check. The local script builds and starts the CAP desk in Exercise mode and runs `cap-warning-cycle.signed-in.spec.ts` against the disposable stack. Run just that journey with `heavy bash scripts/testing/staging-local.sh cap-warning-cycle.signed-in.spec.ts`. A manual local Playwright run skips it unless the stack signals that new warnings start as Exercise. The config excludes the `@staging-only` journeys.
 
 ## Flaky tests
 

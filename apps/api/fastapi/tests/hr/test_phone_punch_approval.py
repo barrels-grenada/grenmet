@@ -386,6 +386,9 @@ async def test_pending_list_scopes_to_reviewer_and_excludes_own(
     assert rows[0][1] == "Test User"
     assert rows[0][3] == SHIFT_DAY
     assert rows[0][4] == "CKM"
+    department = await db_async.get(Department, DEPT)
+    assert department is not None
+    assert rows[0][5] == department.organisation_id
     assert (
         await punch_service.list_pending(
             session=db_async, current_user=elsewhere, limit=50, offset=0
@@ -423,6 +426,7 @@ async def test_review_endpoints_over_http(
     )
     assert pending.status_code == 200
     assert pending.json()["count"] == 2
+    assert all(row["organisation_id"] for row in pending.json()["data"])
     denied = await async_client.get(
         f"{API}/clock-punches/pending", headers=normal_user_token_headers_async
     )

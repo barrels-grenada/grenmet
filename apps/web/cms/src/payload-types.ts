@@ -74,7 +74,10 @@ export interface Config {
     stories: Story;
     questions: Question;
     discover: Discover;
+    'signal-stories': SignalStory;
+    'signal-briefs': SignalBrief;
     media: Media;
+    tenants: Tenant;
     users: User;
     'publication-log': PublicationLog;
     'payload-kv': PayloadKv;
@@ -90,7 +93,10 @@ export interface Config {
     stories: StoriesSelect<false> | StoriesSelect<true>;
     questions: QuestionsSelect<false> | QuestionsSelect<true>;
     discover: DiscoverSelect<false> | DiscoverSelect<true>;
+    'signal-stories': SignalStoriesSelect<false> | SignalStoriesSelect<true>;
+    'signal-briefs': SignalBriefsSelect<false> | SignalBriefsSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
+    tenants: TenantsSelect<false> | TenantsSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'publication-log': PublicationLogSelect<false> | PublicationLogSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
@@ -246,9 +252,26 @@ export interface User {
     | null;
   isSuperuser?: boolean | null;
   role: 'author' | 'editor';
+  tenants?:
+    | {
+        tenant: number | Tenant;
+        id?: string | null;
+      }[]
+    | null;
   updatedAt: string;
   createdAt: string;
   collection: 'users';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tenants".
+ */
+export interface Tenant {
+  id: number;
+  name: string;
+  slug: string;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * From the Desk: the forecast office writing about what it issues, plus service notices. Paste the product under Related links and tick Main link to show its live details; never type forecast figures or warnings here. A pasted issued product also shows a "Based on" line on the card. Pin keeps a post right after the official cards.
@@ -411,13 +434,14 @@ export interface DeskUpdate {
   updatedAt: string;
 }
 /**
- * Images and documents for GMS website content.
+ * Images and documents. Each belongs to one publication.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media".
  */
 export interface Media {
   id: number;
+  tenant?: (number | null) | Tenant;
   /**
    * Alt text shown to screen readers.
    */
@@ -426,6 +450,19 @@ export interface Media {
    * Who made or supplied it, e.g. "GMS / A. Example" or "NOAA".
    */
   credit?: string | null;
+  /**
+   * Shown under the picture on Grenada Signal. Say so if it is a file or illustrative photo.
+   */
+  caption?: string | null;
+  /**
+   * Where the picture came from. The credit links to it.
+   */
+  sourceUrl?: string | null;
+  /**
+   * For example "CC BY 4.0". Needs the licence link.
+   */
+  licenceName?: string | null;
+  licenceUrl?: string | null;
   uploadedBy?: (number | null) | User;
   updatedAt: string;
   createdAt: string;
@@ -921,6 +958,119 @@ export interface Discover {
   updatedAt: string;
 }
 /**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "signal-stories".
+ */
+export interface SignalStory {
+  id: number;
+  tenant?: (number | null) | Tenant;
+  title: string;
+  dek: string;
+  section:
+    'weather-ready' | 'check-d-ting' | 'opportunity' | 'news-community' | 'culture-life' | 'sport' | 'grenada-world';
+  /**
+   * The person who wrote it, as readers see it.
+   */
+  byline: string;
+  heroImage?: (number | null) | Media;
+  tags?: string[] | null;
+  body: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  };
+  sources?:
+    | {
+        label: string;
+        url: string;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Built from the title. Fixed once published so links last.
+   */
+  slug: string;
+  /**
+   * Save as Ready for review. An editor with this section's permission publishes.
+   */
+  status: 'draft' | 'review' | 'published';
+  /**
+   * Set when first published; used for ordering and the URL.
+   */
+  publishedAt?: string | null;
+  /**
+   * Optional. Published items show from this time. Leave empty to show as soon as it is published.
+   */
+  publishAt?: string | null;
+  /**
+   * Optional. The item leaves the site at this time and stays in the CMS.
+   */
+  unpublishAt?: string | null;
+  author: number | User;
+  createdAt: string;
+  updatedAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "signal-briefs".
+ */
+export interface SignalBrief {
+  id: number;
+  tenant?: (number | null) | Tenant;
+  title: string;
+  dek: string;
+  date: string;
+  presenter: string;
+  body: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  };
+  /**
+   * Built from the title. Fixed once published so links last.
+   */
+  slug: string;
+  /**
+   * Save as Ready for review. An editor with this section's permission publishes.
+   */
+  status: 'draft' | 'review' | 'published';
+  /**
+   * Set when first published; used for ordering and the URL.
+   */
+  publishedAt?: string | null;
+  /**
+   * Optional. Published items show from this time. Leave empty to show as soon as it is published.
+   */
+  publishAt?: string | null;
+  /**
+   * Optional. The item leaves the site at this time and stays in the CMS.
+   */
+  unpublishAt?: string | null;
+  author: number | User;
+  createdAt: string;
+  updatedAt: string;
+}
+/**
  * Written automatically each time an item is published, taken down or scheduled. Editors can read it; nobody can change it.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -986,8 +1136,20 @@ export interface PayloadLockedDocument {
         value: number | Discover;
       } | null)
     | ({
+        relationTo: 'signal-stories';
+        value: number | SignalStory;
+      } | null)
+    | ({
+        relationTo: 'signal-briefs';
+        value: number | SignalBrief;
+      } | null)
+    | ({
         relationTo: 'media';
         value: number | Media;
+      } | null)
+    | ({
+        relationTo: 'tenants';
+        value: number | Tenant;
       } | null)
     | ({
         relationTo: 'users';
@@ -1323,11 +1485,65 @@ export interface DiscoverSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "signal-stories_select".
+ */
+export interface SignalStoriesSelect<T extends boolean = true> {
+  tenant?: T;
+  title?: T;
+  dek?: T;
+  section?: T;
+  byline?: T;
+  heroImage?: T;
+  tags?: T;
+  body?: T;
+  sources?:
+    | T
+    | {
+        label?: T;
+        url?: T;
+        id?: T;
+      };
+  slug?: T;
+  status?: T;
+  publishedAt?: T;
+  publishAt?: T;
+  unpublishAt?: T;
+  author?: T;
+  createdAt?: T;
+  updatedAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "signal-briefs_select".
+ */
+export interface SignalBriefsSelect<T extends boolean = true> {
+  tenant?: T;
+  title?: T;
+  dek?: T;
+  date?: T;
+  presenter?: T;
+  body?: T;
+  slug?: T;
+  status?: T;
+  publishedAt?: T;
+  publishAt?: T;
+  unpublishAt?: T;
+  author?: T;
+  createdAt?: T;
+  updatedAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media_select".
  */
 export interface MediaSelect<T extends boolean = true> {
+  tenant?: T;
   alt?: T;
   credit?: T;
+  caption?: T;
+  sourceUrl?: T;
+  licenceName?: T;
+  licenceUrl?: T;
   uploadedBy?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -1343,6 +1559,16 @@ export interface MediaSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "tenants_select".
+ */
+export interface TenantsSelect<T extends boolean = true> {
+  name?: T;
+  slug?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
@@ -1352,6 +1578,12 @@ export interface UsersSelect<T extends boolean = true> {
   permissionKeys?: T;
   isSuperuser?: T;
   role?: T;
+  tenants?:
+    | T
+    | {
+        tenant?: T;
+        id?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
 }

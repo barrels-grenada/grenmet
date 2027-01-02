@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from contextlib import suppress
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
@@ -18,7 +19,9 @@ from src.dependencies import SessionDep
 from src.eregister.registry import StationNotFoundError
 from src.exceptions import AppException
 from src.models import ApiError, ValidationErrorResponse
-from src.openapi_responses import AUTHENTICATED, RateLimitedBody, ResponseMap
+from src.openapi_responses import AUTHENTICATED, NOT_FOUND, RateLimitedBody, ResponseMap
+from src.organisations import push_agents
+from src.organisations.push_agents_router import confirm_upload_device
 from src.rate_limit import account_address, limiter
 from src.streaming import release_before_streaming
 from src.utils import export_stream
@@ -46,9 +49,11 @@ from . import (
     registry,
     rules,
     sends,
+    station_readings,
     stations,
 )
 from .dependencies import (
+    ClimateBulletinAuthor,
     MissingHoursReader,
     MissingHoursRecoverer,
     PublicRegisterSession,
@@ -56,8 +61,10 @@ from .dependencies import (
     QcLimitsSetter,
     QmsReader,
     RegisterSession,
+    StationDevice,
     require_register_access,
 )
+from .exceptions import RegisterDatabaseUnavailableError
 from .gmspro_router import router as gmspro_router
 from .old_hours_router import router as old_hours_router
 from .schemas import (
@@ -68,6 +75,7 @@ from .schemas import (
     AwcFailureRead,
     BufrOverrideRequest,
     ClimateIndicesResponse,
+    ClimateSeasonSummary,
     EregisterValidationError,
     MissingHour,
     MissingHours,
@@ -94,6 +102,7 @@ from .schemas import (
     ReviewRequest,
     SendObservationBody,
     StationCreate,
+    StationReadingReceipt,
     StationRecord,
     StationRecordList,
     StationSendingUpdate,
@@ -106,6 +115,7 @@ from .schemas import (
     WmoDeliveryDay,
 )
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/eregister", tags=["eregister"])
 router.include_router(gmspro_router)
 router.include_router(old_hours_router)
@@ -596,7 +606,9 @@ async def _decide(
     )
     if action == "accept":
         await ingest.record_accepted(register, observation_id)
-    if action == "accept" and await stations.sends_enabled(register, saved.station_id):
+    if action == "accept" and not await stations.record_only(
+        register, saved.station_id, saved.observed_at
+    ):
         await sends.dispatch_after_acceptance(
             session=session,
             register=register,
@@ -864,7 +876,11 @@ async def get_wmo_deliveries(
     require_register_access(user)
     response.headers["Cache-Control"] = "private, no-store"
     figures = await deliveries.daily_figures(
-        session, station_id=station_id.strip(), now=datetime.now(UTC), days=days
+        session,
+        station_id=station_id.strip(),
+        now=datetime.now(UTC),
+        days=days,
+        send_from=await stations.send_from_if_readable(station_id.strip()),
     )
     return WmoDeliveries(
         station_id=station_id.strip(),
@@ -1430,15 +1446,25 @@ async def put_station_settings(
     description=(
         "`enabled: false` makes approving an observation record it without "
         "queuing the WIS2 file and the email (used for the 78958 parallel run); "
-        "`true` is the default and queues them as before. While off, a hand WIS2 "
+        "`true` queues them as before. A new station starts off. While off, a hand WIS2 "
         "send (`/publish`) and a hand email send (`/email`) are refused with 409 "
-        "and an audit entry. Audited (entity "
+        "and an audit entry. `send_from` is the first UTC hour eRegister may send: "
+        "every earlier hour is record only on every send path, as if sending were "
+        "off. Turning sending on is refused with 409 while it is not set. It is kept "
+        "through a pause, and changes only while sending is off. A caller that sends "
+        "`expected_send_from` is refused with 409 when it is no longer stored. "
+        "Audited (entity "
         "`eregister_station_settings`). Requires `eregister.stations.sending`."
     ),
     responses={
         **STATION_CHANGE_RESPONSES,
         403: {"model": ApiError, "description": "Missing `eregister.stations.sending`"},
         404: {"model": ApiError, "description": "Unknown station"},
+        409: {
+            "model": ApiError,
+            "description": "No first hour to send from, it was changed while "
+            "sending is on, or `expected_send_from` is no longer stored",
+        },
     },
 )
 async def put_station_sending(
@@ -1454,7 +1480,13 @@ async def put_station_sending(
     response.headers["Cache-Control"] = "no-store"
     station = station_id.strip()
     before, saved = await stations.set_sending(
-        session, station, enabled=body.enabled, actor=str(user.id)
+        session,
+        station,
+        enabled=body.enabled,
+        actor=str(user.id),
+        first_hour=body.send_from,
+        check_read="expected_send_from" in body.model_fields_set,
+        read_hour=body.expected_send_from,
     )
     if before is None or saved is None:
         await session.rollback()
@@ -1469,6 +1501,75 @@ async def put_station_sending(
             app_session, station_id=station, actor_id=actor_id
         )
     return saved
+
+
+@router.post(
+    "/public/station-readings/{binding_id}",
+    response_model=StationReadingReceipt,
+    status_code=200,
+    summary="Store raw readings from a paired station",
+    description=(
+        "Send up to 500 readings (256 KiB) with the station's device token. "
+        "Each station of an organisation, instant and tag keeps its first content. Repeats count as "
+        "duplicates and changed content counts as a conflict. No register entry "
+        "or message is created. A device may store 32 MiB in a UTC day, about "
+        "150,000 readings. The batch that reaches it is stored whole; after it "
+        "429 until the next day."
+    ),
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {
+                "application/json": {
+                    "schema": {"$ref": "#/components/schemas/StationReadingBatch"}
+                }
+            },
+        }
+    },
+    responses={
+        401: {"model": ApiError, "description": "Missing or invalid device token"},
+        403: {
+            "model": ApiError,
+            "description": "Wrong purpose, suspended owner or station out of use",
+        },
+        404: {"model": ApiError, "description": "Wrong binding or uploads disabled"},
+        413: {"model": ApiError, "description": "Too many readings or bytes"},
+        422: {
+            "model": ValidationErrorResponse,
+            "description": "Invalid batch or reading",
+        },
+        429: {"model": RateLimitedBody, "description": "Wait for Retry-After"},
+        503: {"model": ApiError, "description": "Database unavailable, retry later"},
+    },
+)
+async def upload_station_readings(
+    *,
+    request: Request,
+    binding_id: str,
+    device: StationDevice,
+    register: RegisterSession,
+    session: SessionDep,
+) -> Any:
+    batch = await station_readings.read_batch(request)
+    await confirm_upload_device(session, device)
+    await station_readings.require_in_use(register, binding_id)
+    receipt = await station_readings.store(register, device, binding_id, batch)
+    # Decision: devices and readings are in two databases, and no lock is held across
+    # them. Storing can wait for another upload, so the device is looked at once more;
+    # one removed between this look and the commit still stores this batch.
+    await confirm_upload_device(session, device)
+    await register.commit()
+    # The device list is best effort. Its database cannot undo this receipt.
+    try:
+        async with session.begin():
+            await push_agents.record_upload(session, device.id, receipt.received_at)
+    except Exception as exc:
+        logger.warning(
+            "Could not stamp station upload device_id=%s",
+            device.id,
+            extra={"error_type": type(exc).__name__},
+        )
+    return receipt
 
 
 @router.get(
@@ -1550,6 +1651,43 @@ async def public_month_summary(
         "public, max-age=300, stale-while-revalidate=600"
     )
     return PublicMonthSummaryResponse(summary=summary)
+
+
+@router.get(
+    "/org/season-summary",
+    operation_id="eregisterSeasonSummary",
+    response_model=ClimateSeasonSummary,
+    status_code=200,
+    summary="Observed values for a Climate Bulletin",
+    description=(
+        "Staff authoring aid for station 78958 over the three UTC months ending "
+        "in the review month. Withheld values give their reason and coverage. "
+        "Requires Climate Bulletin author access and wxproducts.products.draft."
+    ),
+    responses={
+        **AUTHENTICATED,
+        **NOT_FOUND,
+        503: {"model": ApiError, "description": "Register unavailable"},
+    },
+)
+async def season_summary(
+    *,
+    _author: ClimateBulletinAuthor,
+    session: RegisterSession,
+    response: Response,
+    month: Annotated[
+        str, Query(pattern=r"^(19[0-9]{2}|20[0-9]{2}|2100)-(0[1-9]|1[0-2])$")
+    ],
+) -> ClimateSeasonSummary:
+    try:
+        async with asyncio.timeout(climate_cache.REQUEST_SECONDS):
+            result = await climate_public.season_summary(
+                session, month, datetime.now(UTC)
+            )
+    except TimeoutError as exc:
+        raise RegisterDatabaseUnavailableError() from exc
+    response.headers["Cache-Control"] = "no-store"
+    return result
 
 
 @router.get(

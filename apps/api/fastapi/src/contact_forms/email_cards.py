@@ -5,6 +5,7 @@ and the text is shown as plain rows and paragraphs, never as a link.
 """
 
 from src import email_layout as layout
+from src.email_colour import CLIENT_ACCENT
 
 from .models import ContactDataRequest
 
@@ -18,6 +19,7 @@ def website_message(
     *, site: str, name: str, email: str, subject: str, message: str
 ) -> layout.EmailCard:
     card = layout.EmailCard(
+        accent=CLIENT_ACCENT,
         title="New website message",
         rows=(
             layout.Row("From", f"{name} <{email}>"),
@@ -32,6 +34,7 @@ def website_message(
 
 def data_request_for_staff(item: ContactDataRequest) -> layout.EmailCard:
     card = layout.EmailCard(
+        accent=CLIENT_ACCENT,
         title="New climate data request",
         rows=(
             layout.Row("From", f"{item.name} <{item.email}>"),
@@ -51,6 +54,7 @@ def data_request_for_staff(item: ContactDataRequest) -> layout.EmailCard:
 def data_request_received(name: str) -> layout.EmailCard:
     """The confirmation to the requester."""
     card = layout.EmailCard(
+        accent=CLIENT_ACCENT,
         eyebrow="Grenada Meteorological Service",
         title="We received your climate data request",
         greeting=f"Hello {name},",

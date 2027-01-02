@@ -4,6 +4,7 @@ import { canPublish } from "../access";
 import { getEnv } from "../env";
 import { editorialLinksSchema } from "../lib/editorial-links";
 import { labelFor } from "../lib/link-titles";
+import { weatherFiles } from "../lib/tenants";
 
 /** One list, so questions, stories and reports can point at each other. */
 export const TOPICS = [
@@ -35,6 +36,7 @@ export function coverFields({ required = false } = {}): Field[] {
       name: "image",
       type: "upload",
       relationTo: "media",
+      filterOptions: weatherFiles,
       required,
       admin: { description: "Shown on cards and at the top of the page." },
     },
@@ -189,7 +191,12 @@ export const seoField: Field = {
   fields: [
     { name: "title", type: "text", maxLength: 70 },
     { name: "description", type: "textarea", maxLength: 160 },
-    { name: "image", type: "upload", relationTo: "media" },
+    {
+      name: "image",
+      type: "upload",
+      relationTo: "media",
+      filterOptions: weatherFiles,
+    },
   ],
 };
 
@@ -246,6 +253,7 @@ const platformImageFields = (): Field[] =>
     name: platform.name,
     type: "upload",
     relationTo: "media",
+    filterOptions: weatherFiles,
     label: platform.label,
     admin: {
       description: `Optional. ${platform.size}. Leave empty to use the social image above, then the cover.`,
@@ -296,6 +304,7 @@ export const socialField = (
       name: "image",
       type: "upload",
       relationTo: "media",
+      filterOptions: weatherFiles,
       label: platformImages ? "Social image (all platforms)" : "Custom image",
       admin: {
         description: platformImages

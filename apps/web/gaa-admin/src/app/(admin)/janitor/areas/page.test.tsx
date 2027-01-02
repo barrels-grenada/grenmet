@@ -41,6 +41,40 @@ describe("JanitorAreasPage", () => {
     expect(screen.queryByRole("link", { name: "Old Kiosk" })).toBeNull();
   });
 
+  it("keeps the field labels with each area when rows stack", async () => {
+    await renderPage();
+    expect(screen.getByRole("table")).toHaveClass("@max-4xl:[&_tbody_tr]:grid");
+    const row = screen.getByRole("link", { name: "Restrooms" }).closest("tr");
+    expect(
+      Array.from(
+        row?.querySelectorAll("td > span + div") ?? [],
+        (value) => value.previousElementSibling?.textContent
+      )
+    ).toEqual([
+      "Code",
+      "Area",
+      "Building",
+      "Section",
+      "Space type",
+      "Target",
+      "Tasks/day",
+      "Most frequent",
+      "Cadence",
+    ]);
+  });
+
+  it("says that no building is assigned when that is why nothing shows", async () => {
+    await renderPage(
+      { q: "nothing has this name" },
+      { ...viewerAccess, buildingIds: [] }
+    );
+    expect(
+      screen.getByText(
+        "No building is assigned to you. Ask a Janitorial manager to give you a building on the Staff page."
+      )
+    ).toBeVisible();
+  });
+
   it("filters by building and space type from the query string", async () => {
     await renderPage({ building: "3" });
 

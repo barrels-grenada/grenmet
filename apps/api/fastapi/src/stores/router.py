@@ -1,9 +1,12 @@
 import uuid
+from collections.abc import Awaitable, Callable
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Query, Response, status
 
+from src import idempotency
 from src.dependencies import CurrentUser, SessionDep
+from src.idempotency import RequiredIdempotencyKey
 from src.models import ApiError, ValidationErrorResponse
 from src.openapi_responses import (
     AUTHENTICATED,
@@ -15,11 +18,12 @@ from src.openapi_responses import (
 from src.pagination import PaginationDep
 
 from . import access, budget, service
-from .dependencies import StoresContext
+from .dependencies import BudgetContext, BudgetPageOrganisation, StoresContext
 from .models import BudgetRequestStatus, RequisitionStatus, StoreItem, StoreLocation
 from .schemas import (
     BudgetApprove,
     BudgetCancel,
+    BudgetDeputyPerson,
     BudgetDeputyPublic,
     BudgetDeputySet,
     BudgetNote,
@@ -56,6 +60,12 @@ router = APIRouter(prefix="/stores", tags=["stores"])
 
 ERRORS = {**AUTHENTICATED, **NOT_FOUND, **CONFLICT, **BAD_REQUEST}
 
+RETRY_DESCRIPTION = (
+    " An optional Idempotency-Key replays the first answer for the same request "
+    "after checking the caller's current access. Replays include "
+    "Idempotency-Replayed: true. Reusing the key for a different request returns 409."
+)
+
 #: A refusal the service words itself (a deputy who cannot open requests) answers
 #: ``{"detail": "<string>"}`` (ApiError), beside the request validation 422.
 DEPUTY_REFUSED: ResponseMap = {
@@ -65,6 +75,35 @@ DEPUTY_REFUSED: ResponseMap = {
         "the deputy role), or the request is malformed",
     },
 }
+
+
+async def _book(
+    session: SessionDep,
+    ctx: StoresContext,
+    response: Response,
+    *,
+    key: str | None,
+    scope: str,
+    request_body: dict[str, Any],
+    handler: Callable[[], Awaitable[idempotency.HandlerResult]],
+) -> dict[str, Any]:
+    if key is None:
+        status_code, body = await handler()
+    else:
+        result = await idempotency.run_idempotent(
+            session,
+            scope=scope,
+            organisation_id=ctx.organisation_id,
+            key=key,
+            request_body={**request_body, "user_id": str(ctx.user.id)},
+            handler=handler,
+        )
+        status_code, body = result.status_code, result.body
+        if result.replayed:
+            response.headers["Idempotency-Replayed"] = "true"
+    await session.commit()
+    response.status_code = status_code
+    return body
 
 
 async def _public(
@@ -81,9 +120,8 @@ async def _public(
     description="Organisation, department and which stores actions the caller may take. UI hint only; every endpoint still enforces its permission.",
     responses=AUTHENTICATED,
 )
-async def get_access(*, session: SessionDep, current_user: CurrentUser) -> Any:
-    base = await service.get_access(session, current_user)
-    ctx = await access.context_for(session, current_user)
+async def get_access(*, session: SessionDep, ctx: BudgetContext) -> Any:
+    base = await service.get_access(session, ctx)
     return budget.with_budget_access(base, await budget.read_access_flags(session, ctx))
 
 
@@ -305,16 +343,36 @@ def _movement_public(movement: Any, item: Any, location: Any) -> StockMovementPu
     response_model=StockMovementPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Record a receipt, issue or stock-count adjustment",
-    description="Stock never goes below zero. Issues and adjustments need a reason. Requires an organisation-wide stores.manage grant.",
+    description="Stock never goes below zero. Issues and adjustments need a reason. Requires an organisation-wide stores.manage grant."
+    + RETRY_DESCRIPTION,
     responses=ERRORS,
 )
 async def create_stock_movement(
-    *, session: SessionDep, ctx: StoresContext, payload: StockMovementCreate
+    *,
+    session: SessionDep,
+    ctx: StoresContext,
+    response: Response,
+    key: idempotency.OptionalIdempotencyKey,
+    payload: StockMovementCreate,
 ) -> Any:
-    movement = await service.record_movement(session, ctx, payload)
-    item = await session.get(StoreItem, movement.item_id)
-    location = await session.get(StoreLocation, movement.location_id)
-    return _movement_public(movement, item, location)
+    await access.require_organisation_wide_manage(session, ctx)
+
+    async def handler() -> idempotency.HandlerResult:
+        movement = await service.record_movement(session, ctx, payload)
+        item = await session.get(StoreItem, movement.item_id)
+        location = await session.get(StoreLocation, movement.location_id)
+        public = _movement_public(movement, item, location)
+        return status.HTTP_201_CREATED, public.model_dump(mode="json")
+
+    return await _book(
+        session,
+        ctx,
+        response,
+        key=key,
+        scope="stores.stock-movement",
+        request_body=payload.model_dump(mode="json"),
+        handler=handler,
+    )
 
 
 @router.get(
@@ -526,20 +584,37 @@ async def reject_requisition(
     operation_id="storesDeliverRequisition",
     response_model=RequisitionPublic,
     summary="Deliver approved quantities from a store location",
-    description="Needs stores.manage for the requisition's department. Partial delivery is allowed; stock is decremented in the same transaction and a shortfall rejects the whole delivery.",
+    description="Needs stores.manage for the requisition's department. Partial delivery is allowed; stock is decremented in the same transaction and a shortfall rejects the whole delivery."
+    + RETRY_DESCRIPTION,
     responses=ERRORS,
 )
 async def deliver_requisition(
     *,
     session: SessionDep,
     ctx: StoresContext,
+    response: Response,
+    key: idempotency.OptionalIdempotencyKey,
     requisition_id: uuid.UUID,
     payload: RequisitionDeliver,
 ) -> Any:
-    return await _public(
+    requisition = await service.lock_for_delivery(session, ctx, requisition_id)
+
+    async def handler() -> idempotency.HandlerResult:
+        await service.deliver_requisition(session, ctx, requisition, payload)
+        public = await _public(session, ctx, requisition)
+        return status.HTTP_200_OK, public.model_dump(mode="json")
+
+    return await _book(
         session,
         ctx,
-        await service.deliver_requisition(session, ctx, requisition_id, payload),
+        response,
+        key=key,
+        scope="stores.requisition-deliver",
+        request_body={
+            **payload.model_dump(mode="json"),
+            "requisition_id": str(requisition_id),
+        },
+        handler=handler,
     )
 
 
@@ -573,7 +648,7 @@ async def _budget_public(
 async def list_budget_requests(
     *,
     session: SessionDep,
-    ctx: StoresContext,
+    ctx: BudgetContext,
     pagination: PaginationDep,
     status_filter: Annotated[
         list[BudgetRequestStatus] | None, Query(alias="status")
@@ -609,15 +684,25 @@ async def list_budget_requests(
     response_model=BudgetRequestPublic,
     status_code=status.HTTP_201_CREATED,
     summary="Ask for a budget item",
-    description="Saves a draft; sending it for decision is the submit step. Always filed under the caller's own department. Requires stores.budget_request.write.",
+    description="Saves a draft; sending it for decision is the submit step. Always filed under the caller's own department. The Idempotency-Key header is required: the same request sent again with the same key answers the first one, and the same key with other content is 409. Requires stores.budget_request.write.",
     responses=ERRORS,
 )
 async def create_budget_request(
-    *, session: SessionDep, ctx: StoresContext, payload: BudgetRequestCreate
+    *,
+    session: SessionDep,
+    current_user: CurrentUser,
+    payload: BudgetRequestCreate,
+    idempotency_key: RequiredIdempotencyKey,
+    organisation: BudgetPageOrganisation = None,
 ) -> Any:
-    return await _budget_saved(
-        session, ctx, await budget.create_request(session, ctx, payload)
+    ctx, request = await budget.create_request(
+        session,
+        current_user,
+        payload,
+        idempotency_key,
+        page_organisation=organisation,
     )
+    return await _budget_saved(session, ctx, request)
 
 
 @router.get(
@@ -629,7 +714,7 @@ async def create_budget_request(
     responses={**AUTHENTICATED, **NOT_FOUND},
 )
 async def get_budget_request(
-    *, session: SessionDep, ctx: StoresContext, request_id: uuid.UUID
+    *, session: SessionDep, ctx: BudgetContext, request_id: uuid.UUID
 ) -> Any:
     return await _budget_public(
         session, ctx, await budget.get_request(session, ctx, request_id)
@@ -647,7 +732,7 @@ async def get_budget_request(
 async def update_budget_request(
     *,
     session: SessionDep,
-    ctx: StoresContext,
+    ctx: BudgetContext,
     request_id: uuid.UUID,
     payload: BudgetRequestUpdate,
 ) -> Any:
@@ -669,7 +754,7 @@ async def update_budget_request(
 async def submit_budget_request(
     *,
     session: SessionDep,
-    ctx: StoresContext,
+    ctx: BudgetContext,
     request_id: uuid.UUID,
     payload: BudgetSubmit,
 ) -> Any:
@@ -689,7 +774,7 @@ async def submit_budget_request(
 async def cancel_budget_request(
     *,
     session: SessionDep,
-    ctx: StoresContext,
+    ctx: BudgetContext,
     request_id: uuid.UUID,
     payload: BudgetCancel,
 ) -> Any:
@@ -709,7 +794,7 @@ async def cancel_budget_request(
 async def approve_budget_request(
     *,
     session: SessionDep,
-    ctx: StoresContext,
+    ctx: BudgetContext,
     request_id: uuid.UUID,
     payload: BudgetApprove,
 ) -> Any:
@@ -733,7 +818,7 @@ async def approve_budget_request(
 async def reject_budget_request(
     *,
     session: SessionDep,
-    ctx: StoresContext,
+    ctx: BudgetContext,
     request_id: uuid.UUID,
     payload: BudgetNote,
 ) -> Any:
@@ -757,7 +842,7 @@ async def reject_budget_request(
 async def return_budget_request(
     *,
     session: SessionDep,
-    ctx: StoresContext,
+    ctx: BudgetContext,
     request_id: uuid.UUID,
     payload: BudgetNote,
 ) -> Any:
@@ -781,7 +866,7 @@ async def return_budget_request(
 async def receive_budget_request(
     *,
     session: SessionDep,
-    ctx: StoresContext,
+    ctx: BudgetContext,
     request_id: uuid.UUID,
     payload: BudgetReceive,
 ) -> Any:
@@ -797,11 +882,25 @@ async def receive_budget_request(
     operation_id="storesGetBudgetDeputy",
     response_model=BudgetDeputyPublic,
     summary="The organisation's budget deputy",
-    description="Who signs the last budget step when its holder is the one asking. Requires stores.budget_deputy.manage for the whole organisation.",
+    description="Who signs the last budget step when its holder is the one asking, whether that person can still sign, and how many requests wait for them or for a person to be named. Requires stores.budget_deputy.manage for the whole organisation.",
     responses=AUTHENTICATED,
 )
-async def get_budget_deputy(*, session: SessionDep, ctx: StoresContext) -> Any:
+async def get_budget_deputy(*, session: SessionDep, ctx: BudgetContext) -> Any:
     return await budget.get_deputy(session, ctx)
+
+
+@router.get(
+    "/budget-deputy/people",
+    operation_id="storesListPossibleBudgetDeputies",
+    response_model=list[BudgetDeputyPerson],
+    summary="Who can be named as budget deputy",
+    description="Active employees of the organisation who hold a role that opens budget requests, without the caller: nobody names themselves. Name and department only. Requires stores.budget_deputy.manage for the whole organisation.",
+    responses=AUTHENTICATED,
+)
+async def list_possible_budget_deputies(
+    *, session: SessionDep, ctx: BudgetContext
+) -> Any:
+    return await budget.list_possible_deputies(session, ctx)
 
 
 @router.put(
@@ -813,8 +912,8 @@ async def get_budget_deputy(*, session: SessionDep, ctx: StoresContext) -> Any:
     responses={**ERRORS, **DEPUTY_REFUSED},
 )
 async def set_budget_deputy(
-    *, session: SessionDep, ctx: StoresContext, payload: BudgetDeputySet
+    *, session: SessionDep, ctx: BudgetContext, payload: BudgetDeputySet
 ) -> Any:
-    deputy = await budget.set_deputy(session, ctx, payload.user_id)
+    deputy = await budget.set_deputy(session, ctx, payload)
     await session.commit()
     return deputy

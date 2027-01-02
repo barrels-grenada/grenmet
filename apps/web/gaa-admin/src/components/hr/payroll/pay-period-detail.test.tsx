@@ -17,13 +17,18 @@ import { PayPeriodDetail } from "./pay-period-detail";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/report-error", () => ({ reportError: vi.fn() }));
+vi.mock("@/lib/page-account-client", () => ({
+  useAccountClient: () => undefined,
+}));
 
 const BASE = "http://localhost";
 const PATTERN_0 = /Overtime bands are not computed yet/u;
-const PATTERN_1 = /someone else must approve it/u;
+const PATTERN_1 = "Someone else must approve this period.";
 const CALL_OUT_OPTION = /Call-out/u;
 const API = `${BASE}/api/v1/hr/payroll`;
 const PERIOD_ID = "p1";
+const REVIEW = "77777777-7777-4777-8777-777777777777";
+const WARNINGS = "a".repeat(64);
 
 function period(status: string) {
   return {
@@ -34,7 +39,7 @@ function period(status: string) {
     start_date: "2026-09-01",
     end_date: "2026-09-30",
     status,
-    workflow_instance_id: null,
+    workflow_instance_id: status === "IN_REVIEW" ? REVIEW : null,
     review_status: null,
     computed_at: "2026-10-01T12:00:00Z",
     submitted_at: null,
@@ -131,6 +136,10 @@ const server = setupServer(
     }
     return HttpResponse.json(detail);
   }),
+  http.post(`${API}/periods/:id/submission`, async ({ request }) => {
+    posted.push({ url: request.url, body: await request.json() });
+    return HttpResponse.json(detail);
+  }),
   http.post(`${API}/periods/:id/lines`, async ({ request }) => {
     posted.push({ url: request.url, body: await request.json() });
     return HttpResponse.json(LINE, { status: 201 });
@@ -199,18 +208,26 @@ describe("PayPeriodDetail", () => {
     expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
   });
 
-  it("tells the preparer someone else must approve", async () => {
-    detail = {
-      ...detail,
-      period: period("IN_REVIEW"),
-      allowed_actions: [],
-      prepared_by_caller: true,
-    };
-    renderDetail();
-    expect(await screen.findByText(PATTERN_1)).toBeInTheDocument();
-    expect(screen.getByText("Awaiting approval")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
-  });
+  it.each([true, false])(
+    "explains who approves when the caller worked on the period (submitted it: %s)",
+    async (submitted) => {
+      detail = {
+        ...detail,
+        period: period("IN_REVIEW"),
+        allowed_actions: [],
+        prepared_by_caller: submitted,
+        review_blocked_by_caller: true,
+      };
+      renderDetail();
+      expect(await screen.findByText(PATTERN_1)).toBeInTheDocument();
+      expect(screen.getAllByText("7.00 h").length).toBeGreaterThan(0);
+      expect(screen.getByText("Awaiting approval")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Approve" })).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: "Return to preparer" })
+      ).toBeNull();
+    }
+  );
 
   it("shows the two-step verification refusal when approving", async () => {
     approveStatus = 403;
@@ -220,11 +237,37 @@ describe("PayPeriodDetail", () => {
       allowed_actions: ["approve", "return"],
     };
     renderDetail();
-    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    const button = await screen.findByRole("button", { name: "Approve" });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Sign in again with your authenticator"
     );
     expect(posted).toHaveLength(1);
+    expect(posted[0]?.body).toEqual({ workflow_instance_id: REVIEW });
+  });
+
+  it("requires the preparer to acknowledge the displayed pay warnings", async () => {
+    detail = {
+      ...detail,
+      warning_version: WARNINGS,
+      warnings: ["Synthetic Person: no salary line covers 2026-09-01."],
+    };
+    renderDetail();
+    const submit = await screen.findByRole("button", {
+      name: "Submit for approval",
+    });
+    expect(submit).toBeDisabled();
+    expect(
+      screen.getByRole("region", { name: "Pay warnings" })
+    ).toHaveTextContent("Synthetic Person: no salary line covers 2026-09-01.");
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "I reviewed the pay warnings" })
+    );
+    fireEvent.click(submit);
+    await waitFor(() =>
+      expect(posted[0]?.body).toEqual({ warning_version: WARNINGS })
+    );
   });
 
   it("requires a reason before adding a line by hand", async () => {

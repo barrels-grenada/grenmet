@@ -95,6 +95,7 @@ async def load_images(session: AsyncSession, day: date) -> SynopticImageGroups:
             LEFT JOIN archive_replicas replica ON replica.asset_id=a.id
                 AND replica.backend_key='local-primary' AND replica.object_key=w.storage_path
             WHERE w.observation_time >= :start AND w.observation_time < :end
+                AND w.time_basis IS DISTINCT FROM 'sheet_date'
             ORDER BY w.observation_time,w.id"""
         ),
         {"start": start, "end": start + timedelta(days=1)},

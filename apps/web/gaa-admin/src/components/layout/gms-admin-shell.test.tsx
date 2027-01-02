@@ -29,7 +29,7 @@ describe("GmsAdminShell", () => {
   it("shows Janitor to a person with the janitor rights", () => {
     render(
       <GmsAdminShell
-        menuRights={{ janitor: true, janitorProblems: true }}
+        menuRights={{ ...NO_MENU_RIGHTS, janitor: true, janitorProblems: true }}
         switchedOn={new Set()}
         user={{ email: "staff@example.com", id: "ann", name: "Staff" }}
       >
@@ -80,8 +80,11 @@ describe("GmsAdminShell", () => {
       "/auth/logout",
       "/auth/logout-all",
     ]);
-    // Signing out everywhere is for the person this page was drawn for.
-    expect(user.signOut[1]?.fields).toEqual({ account: "ann" });
+    // Both are for the person this page was drawn for.
+    expect(user.signOut.map((entry) => entry.fields)).toEqual([
+      { account: "ann" },
+      { account: "ann" },
+    ]);
     expect(captured.props?.notifications).toBeTruthy();
     expect(captured.props?.layoutControls).toEqual({
       fontOptions: [{ key: "inter", label: "Inter" }],

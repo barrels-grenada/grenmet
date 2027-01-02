@@ -8,14 +8,20 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const read = (path) => readFileSync(`${root}${path}`, "utf8").toLowerCase();
 
+const plainPhone = [
+  "packages/pwa-kit/src/styles/plain.css",
+  "packages/ui/src/styles/barrels.css",
+];
+
 const sources = {
   "admin.md": ["packages/ui/src/styles/globals.css"],
   "babydoll.md": ["apps/web/babydoll/src/app/globals.css"],
-  "barrels.md": ["apps/web/barrels/brand.css"],
+  "barrels.md": ["packages/ui/src/styles/barrels.css"],
   "commit.md": ["apps/web/commit/src/styles/tailwind.css"],
-  "bus.md": ["apps/pwa/bus/src/styles/app.css"],
+  "bus.md": plainPhone,
   "bookings.md": ["packages/ui/src/styles/globals.css"],
   "account.md": [
+    "packages/ui/src/styles/barrels.css",
     "packages/ui/src/styles/globals.css",
     "apps/web/account/src/app/globals.css",
   ],
@@ -27,15 +33,15 @@ const sources = {
   "events.md": ["apps/web/events/src/app/globals.css"],
   "gaa.md": ["apps/web/gaa/src/app/globals.css"],
   "gms.md": ["packages/gms/src/styles/foundation.css"],
-  "janitor.md": ["apps/pwa/janitor/src/styles/app.css"],
+  "janitor.md": plainPhone,
   "mbia.md": ["apps/web/mbia/src/app/globals.css"],
   "ops.md": [
     "packages/gms/src/styles/foundation.css",
     "apps/web/ops/src/app/globals.css",
   ],
   "printix.md": ["apps/pwa/printix/src/styles/app.css"],
-  "salesbus.md": ["apps/pwa/salesbus/src/styles/app.css"],
-  "shopkeeper.md": ["apps/pwa/shopkeeper/src/styles/app.css"],
+  "salesbus.md": plainPhone,
+  "shopkeeper.md": plainPhone,
   "signal.md": ["apps/web/signal/src/app/globals.css"],
 };
 

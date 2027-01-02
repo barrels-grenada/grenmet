@@ -1,18 +1,20 @@
 import asyncio
 import inspect
+import logging
 import re
 from datetime import UTC, datetime
 from io import BytesIO
 from types import SimpleNamespace
 
 import pytest
+from app import pipelines
 from app.items import ImageItem
 from app.pipelines import (
     MinutePathImagesPipeline,
 )
 from PIL import Image
 from scrapy.http import Request, Response
-from scrapy.settings import Settings
+from scrapy.settings import BaseSettings, Settings
 from scrapy.utils.test import get_crawler
 from twisted.internet.defer import Deferred
 
@@ -118,8 +120,7 @@ def test_complete_object_storage_configuration_maps_to_scrapy_settings():
         "IMAGES_STORE": "s3://grenmet-assets/wxwatch/",
         "AWS_ENDPOINT_URL": "https://nyc3.digitaloceanspaces.com",
         "AWS_REGION_NAME": "nyc3",
-        "AWS_ACCESS_KEY_ID": "access-key",
-        "AWS_SECRET_ACCESS_KEY": "secret-key",
+        "MEDIA_STORAGES": {"s3": "app.storage.ArchiveS3Store"},
         "IMAGES_STORE_S3_ACL": "public-read",
     }
 
@@ -203,23 +204,107 @@ def test_crawl_outcome_is_nonzero_after_an_error():
     assert outcome.exit_code == 1
 
 
-def test_images_pipeline_applies_configured_object_acl():
+def test_images_pipeline_applies_configured_object_acl(monkeypatch):
     from app.config import ImageStorageConfig
 
-    config = ImageStorageConfig.from_env(
-        {
-            "STORAGE_ENDPOINT_URL": "https://nyc3.digitaloceanspaces.com",
-            "STORAGE_BUCKET": "grenmet-assets",
-            "STORAGE_ACCESS_KEY_ID": "access-key",
-            "STORAGE_SECRET_ACCESS_KEY": "secret-key",
-            "STORAGE_OBJECT_ACL": "public-read",
-        }
-    )
+    values = {
+        "STORAGE_ENDPOINT_URL": "https://nyc3.digitaloceanspaces.com",
+        "STORAGE_BUCKET": "grenmet-assets",
+        "STORAGE_ACCESS_KEY_ID": "access-key",
+        "STORAGE_SECRET_ACCESS_KEY": "secret-key",
+        "STORAGE_OBJECT_ACL": "public-read",
+    }
+    # The store reads the environment itself: this test's own, not the machine's.
+    for key, value in values.items():
+        monkeypatch.setenv(key, value)
+    config = ImageStorageConfig.from_env(values)
     crawler = get_crawler(settings_dict=config.as_scrapy_settings())
 
     pipeline = MinutePathImagesPipeline.from_crawler(crawler)
 
     assert pipeline.store.POLICY == "public-read"
+    used = pipeline.store.s3_client._request_signer._credentials
+    assert used.access_key == "access-key"
+
+
+def test_the_storage_gets_the_keys_and_the_settings_and_log_do_not(monkeypatch, caplog):
+    import importlib
+
+    from app import settings
+    from app.config import ImageStorageConfig
+    from app.storage import ArchiveS3Store
+
+    with monkeypatch.context() as context:
+        for key, value in {
+            "STORAGE_ENDPOINT_URL": "https://nyc3.digitaloceanspaces.com",
+            "STORAGE_BUCKET": "grenmet-assets",
+            "STORAGE_ACCESS_KEY_ID": "access-key-for-the-log-test",
+            "STORAGE_SECRET_ACCESS_KEY": "secret-key-for-the-log-test",
+        }.items():
+            context.setenv(key, value)
+        module = importlib.reload(settings)
+        # As Scrapy loads them.
+        loaded = BaseSettings()
+        loaded.setmodule(module)
+        project = loaded.copy_to_dict()
+        with caplog.at_level(logging.DEBUG):
+            crawler = get_crawler(settings_dict=project)
+            pipeline = MinutePathImagesPipeline.from_crawler(crawler)
+
+    importlib.reload(settings)
+    assert "Overridden settings" in caplog.text
+    assert "s3://grenmet-assets/wxwatch/" in caplog.text
+    assert "-for-the-log-test" not in caplog.text
+    assert "-for-the-log-test" not in repr(crawler.settings.copy_to_dict())
+    # An object can hold a key that its text does not show.
+    for name in loaded:
+        assert not isinstance(loaded[name], ImageStorageConfig), name
+    assert isinstance(pipeline.store, ArchiveS3Store)
+    used = pipeline.store.s3_client._request_signer._credentials
+    assert used.access_key == "access-key-for-the-log-test"
+    assert used.secret_key == "secret-key-for-the-log-test"
+
+
+def test_no_console_opens_a_port():
+    from app import settings
+
+    assert settings.TELNETCONSOLE_ENABLED is False
+    assert settings.REMOTE_CONTROL_ENABLED is False
+
+
+@pytest.mark.parametrize(
+    "endpoint", ["http://nyc3.example.test", "nyc3.example.test", "https://a:b@x.test"]
+)
+def test_the_storage_keys_leave_this_computer_over_https_only(endpoint):
+    from app.config import ImageStorageConfig, StorageConfigurationError
+
+    with pytest.raises(StorageConfigurationError, match="STORAGE_ENDPOINT_URL"):
+        ImageStorageConfig.from_env(
+            {
+                "STORAGE_ENDPOINT_URL": endpoint,
+                "STORAGE_BUCKET": "grenmet-assets",
+                "STORAGE_ACCESS_KEY_ID": "access-key",
+                "STORAGE_SECRET_ACCESS_KEY": "secret-key",
+            }
+        )
+
+
+def test_a_picture_that_was_cut_off_is_not_stored(tmp_path):
+    crawler = SimpleNamespace(
+        settings=Settings({"IMAGES_STORE": str(tmp_path)}),
+        request_fingerprinter=object(),
+    )
+    pipeline = MinutePathImagesPipeline(str(tmp_path), crawler=crawler)
+    source = BytesIO()
+    Image.effect_noise((90, 54), 50).save(source, format="JPEG")
+    request = Request("https://images.example.test/half.jpg")
+    item = ImageItem(spider_name="goes19", fetched_at="2026-12-24T12:00:00Z")
+    half = Response(request.url, body=source.getvalue()[: len(source.getvalue()) // 2])
+
+    with pytest.raises(OSError, match="truncated"):
+        asyncio.run(pipeline.image_downloaded(half, request, object(), item=item))
+
+    assert list(tmp_path.rglob("*.jpg")) == []
 
 
 def test_crawl_outcome_watches_bootstrap_failures():
@@ -238,3 +323,30 @@ def test_production_crawls_do_not_reuse_stale_http_cache():
     from app.settings import HTTPCACHE_ENABLED
 
     assert HTTPCACHE_ENABLED is False
+
+
+def test_a_run_stores_no_more_than_its_limit(tmp_path, monkeypatch):
+    crawler = SimpleNamespace(
+        settings=Settings({"IMAGES_STORE": str(tmp_path)}),
+        request_fingerprinter=object(),
+    )
+    pipeline = MinutePathImagesPipeline(str(tmp_path), crawler=crawler)
+    source = BytesIO()
+    Image.new("RGB", (8, 6), "navy").save(source, format="PNG")
+    picture = source.getvalue()
+    monkeypatch.setattr(pipelines, "RUN_MAX_BYTES", len(picture) + 1)
+
+    def store(name):
+        request = Request(f"https://images.example.test/{name}.png")
+        item = ImageItem(spider_name="goes19", fetched_at="2026-12-24T12:00:00Z")
+        return pipeline.image_downloaded(
+            Response(request.url, body=picture), request, object(), item=item
+        )
+
+    asyncio.run(store("first"))
+    with pytest.raises(pipelines.RunTooLargeError):
+        asyncio.run(store("second"))
+
+    assert [path.name.rsplit("_", 1)[-1] for path in tmp_path.rglob("*.png")] == [
+        "first.png"
+    ]

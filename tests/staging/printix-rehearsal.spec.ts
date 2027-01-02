@@ -229,7 +229,7 @@ test("Printix printed-ticket flow on staging", {
       totpSecret: (await readFile(totpFile, "utf8")).trim(),
     });
     await page.waitForURL((url) => isOnApp(url, "scan"));
-    await expect(page.getByText("Printix organiser").first()).toBeVisible();
+    await expect(page.getByText("Scanner organiser").first()).toBeVisible();
     await expect(
       page.getByText(`Signed in as ${account.email}`).first()
     ).toBeVisible();

@@ -56,6 +56,8 @@ const REASONS: Record<string, string> = {
   "Only the latest residual assessment can be accepted":
     "The risk was assessed again. Open the issue again and read the new assessment first.",
   "This risk is already accepted": "This risk is already accepted.",
+  "The time it happened cannot be in the future":
+    "The time it happened cannot be in the future. Correct it, or leave it blank.",
   "A risk is accepted by someone other than the person who assessed it":
     "You assessed this risk, so somebody else must accept it.",
   "The owner must be an active member":
@@ -113,12 +115,12 @@ export function refusal(error: unknown): ActionResult {
       case 403:
         return { kind: "forbidden", message: why ?? FORBIDDEN };
       case 404:
-        return { kind: "failed", message: GONE };
+        return { kind: "failed", message: GONE, refused: true };
       case 409:
         return { kind: "conflict", message: why ?? CONFLICT };
       case 400:
       case 422:
-        return { kind: "failed", message: why ?? INVALID };
+        return { kind: "failed", message: why ?? INVALID, refused: true };
       default:
     }
   }

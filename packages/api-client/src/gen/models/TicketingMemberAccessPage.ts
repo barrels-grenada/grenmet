@@ -11,7 +11,7 @@ export type TicketingMemberAccessPage = {
   page: number;
   size: number;
   /**
-   * @description Whether the organisation has the Printix app turned on.
+   * @description Whether the organisation has the Scanner app turned on.
    */
   entitled: boolean;
 };

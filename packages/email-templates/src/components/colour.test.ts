@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { contrastWithWhite, NAVY, safeAccent } from "./colour";
+import { contrastWithWhite, safeAccent } from "./colour";
+import { emailPalette } from "./palette";
 
 /**
  * The same table as `tests/test_email_colour.py` (issue #1622): both languages must
@@ -10,20 +11,20 @@ const ACCENT_CASES: [string | null | undefined, string][] = [
   ["#0B63EE", "#0b63ee"],
   ["#2563eb", "#2563eb"],
   ["#0b132b", "#0b132b"],
-  // 4.54:1 against white: passes. 4.48:1: fails, so navy.
+  // 4.54:1 against white: passes. 4.48:1: falls back to Barrels blue.
   ["#767676", "#767676"],
-  ["#777777", NAVY],
-  ["#ff0000", NAVY],
-  ["#ffff00", NAVY],
-  ["#ffc0cb", NAVY],
-  ["#fff", NAVY],
-  ["#0b63ee00", NAVY],
-  [" #0b63ee", NAVY],
-  ["red", NAVY],
-  ["url(javascript:1)", NAVY],
-  ["", NAVY],
-  [null, NAVY],
-  [undefined, NAVY],
+  ["#777777", emailPalette.accentDefault],
+  ["#ff0000", emailPalette.accentDefault],
+  ["#ffff00", emailPalette.accentDefault],
+  ["#ffc0cb", emailPalette.accentDefault],
+  ["#fff", emailPalette.accentDefault],
+  ["#0b63ee00", emailPalette.accentDefault],
+  [" #0b63ee", emailPalette.accentDefault],
+  ["red", emailPalette.accentDefault],
+  ["url(javascript:1)", emailPalette.accentDefault],
+  ["", emailPalette.accentDefault],
+  [null, emailPalette.accentDefault],
+  [undefined, emailPalette.accentDefault],
 ];
 
 describe("safeAccent", () => {

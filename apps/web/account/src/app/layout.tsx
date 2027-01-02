@@ -44,7 +44,11 @@ export default async function RootLayout({
   );
   return (
     // next-themes sets the theme class before hydration.
-    <html className={manrope.variable} lang="en" suppressHydrationWarning>
+    <html
+      className={`barrels-theme ${manrope.variable}`}
+      lang="en"
+      suppressHydrationWarning
+    >
       <body className="bg-background text-foreground min-h-screen font-sans antialiased">
         <PublicEnvScript />
         <SignInCompletedMarker />

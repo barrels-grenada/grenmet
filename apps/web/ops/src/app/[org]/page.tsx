@@ -6,13 +6,14 @@ import { FlashNotice } from "@/components/flash-notice";
 import { NowView } from "@/components/now-view";
 import { SafetyCard, SafetyCardWaiting } from "@/components/safety/now-card";
 import { Shell } from "@/components/shell";
+import { ReportCard } from "@/components/tickets/report-link";
 import { WriterProvider } from "@/components/writer";
 import { loadFormChoices } from "@/lib/actions";
 import { env } from "@/lib/env";
 import { loadPicture } from "@/lib/load-picture";
+import { menuFor } from "@/lib/menu";
 import { flashOn, noticeFromFlash } from "@/lib/notice";
 import { redactForWall } from "@/lib/picture";
-import { hasSafety } from "@/lib/safety/load";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -45,11 +46,11 @@ export default async function NowPage({
   // A screen on the wall comes back as one after a sign-in or an unlock.
   const here = wall ? `/${org}?wall=1` : `/${org}`;
   const session = await requireSession(here);
-  const safetyMenu = wall ? false : hasSafety(session.accessToken, org);
+  const menuRead = wall ? undefined : menuFor(session.accessToken, org);
   const result = await loadPicture(session.accessToken, org);
   const initialReadAt = Date.now();
 
-  const safety = await safetyMenu;
+  const menu = await menuRead;
   if (result.kind === "signed-out")
     redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
   if (result.kind === "not-found") notFound();
@@ -58,16 +59,20 @@ export default async function NowPage({
       ? await loadFormChoices(session.accessToken, org)
       : undefined;
 
+  const title =
+    result.kind === "ok" ? `${result.organisationName}, now` : "Now";
+
   return (
     <Shell
       account={session.userId}
       email={session.email}
+      menu={menu}
       name={session.name}
       org={org}
-      safety={safety}
-      title={result.kind === "ok" ? `${result.organisationName}, now` : "Now"}
+      title={title}
       wall={wall}
     >
+      <h1 className="sr-only">{title}</h1>
       {result.kind === "ok" ? (
         <WriterProvider id={wall ? undefined : session.userId}>
           <NowView
@@ -92,11 +97,16 @@ export default async function NowPage({
           </p>
         </>
       )}
-      {safety ? (
+      {menu?.safety ? (
         <Suspense fallback={<SafetyCardWaiting org={org} />}>
           <SafetyCard accessToken={session.accessToken} org={org} />
         </Suspense>
       ) : null}
+      {wall ? null : (
+        <Suspense fallback={null}>
+          <ReportCard />
+        </Suspense>
+      )}
     </Shell>
   );
 }

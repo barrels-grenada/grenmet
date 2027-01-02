@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sessionOrNull } from "@/lib/signed-in-visitor";
 import { AccountControl } from "./account-control";
@@ -16,6 +16,7 @@ const SESSION = {
   email: "ada@example.test",
   fullName: "Ada Lovelace",
   name: "Ada Lovelace",
+  userId: "ada",
 };
 
 beforeEach(() => {
@@ -40,6 +41,10 @@ describe("bookings account control", () => {
       screen.getByRole("button", { name: "Account menu for Ada Lovelace" })
     ).toHaveClass("fixed");
     expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
+    fireEvent.click(screen.getByRole("button"));
+    const out = await screen.findByRole("menuitem", { name: "Sign out" });
+    // An old page signs out nobody else.
+    expect(out.closest("form")).toHaveFormValues({ account: "ada" });
   });
 
   it("uses the email as the name when the account has none", async () => {

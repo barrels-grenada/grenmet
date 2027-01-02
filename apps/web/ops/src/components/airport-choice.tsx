@@ -40,6 +40,7 @@ export function AirportChoice({
         <input
           checked={confirmed}
           className="size-5 shrink-0"
+          data-no-draft=""
           name="confirmed"
           onChange={(event) => setConfirmed(event.target.checked)}
           required

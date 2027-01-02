@@ -434,7 +434,7 @@ services:
     mem_limit: 128m
     mem_reservation: 32m
     restart: always
-    command: redis-server --appendonly yes --appendfsync everysec --save 60 1 --loglevel warning --maxmemory 96mb --maxmemory-policy noeviction
+    command: redis-server --appendonly yes --appendfsync everysec --save "" --loglevel warning --maxmemory 96mb --maxmemory-policy noeviction
     volumes:
       - redis-data:/data
     healthcheck:
@@ -871,6 +871,8 @@ services:
       GAA_ADMIN_SSO_CLIENT_SECRET: ${GAA_ADMIN_SSO_CLIENT_SECRET:?GAA_ADMIN_SSO_CLIENT_SECRET required}
       # Advanced-page link to the HR desk (apps/web/gaa-admin/src/lib/env.ts).
       HR_APP_URL: https://hr.${BASE_DOMAIN}
+      # Where Bus, Janitor and SalesBus move to (src/lib/services-moved.ts).
+      OPS_APP_URL: https://ops.${BASE_DOMAIN}
       # Area QR labels link to the cleaners' app, so a phone's camera opens it.
       JANITOR_APP_URL: https://janitor.${BASE_DOMAIN}
       RESEND_API_KEY: ${RESEND_API_KEY}

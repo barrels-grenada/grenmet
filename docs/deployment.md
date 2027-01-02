@@ -569,11 +569,13 @@ The disk phase also requires 2 GB free in the runner's temp directory
 
 Each deploy pulls a full set of `sha-…` images and used to leave the old ones
 behind, which filled the staging disk on 2026-10-11 (`failed to extract layer …
-no space left on device`). `core.sh` now prunes unused images older than 72 hours
-(`IMAGE_PRUNE_AGE`) before it pulls. If less than 6 GB is then free
-(`DEPLOY_MIN_FREE_GB`), it removes every image no container uses, whatever its
-age: several deploys in one day leave every old image younger than the age limit
-(staging, 2026-12-22: 3 GB free, nothing old enough to prune). The running
+no space left on device`). `core.sh` now prunes unused images before it pulls.
+Production keeps those younger than 72 hours (`IMAGE_PRUNE_AGE`). Staging keeps
+none unless `IMAGE_PRUNE_AGE` is set: it is updated several times a day, so
+hardly anything reached an age limit and the disk filled (December 2026). Where
+an age limit applies and less than 6 GB is then free (`DEPLOY_MIN_FREE_GB`),
+`core.sh` removes every image no container uses, whatever its age: several
+deploys in one day leave every old image younger than the limit. The running
 release keeps its images, a rollback pulls its own by digest again, and volumes
 are never touched. Only if space is still short does it stop with `Not enough
 free disk space to pull images`. That check runs before anything is pulled or
@@ -730,6 +732,14 @@ The newsletter form posts from the browser to FastAPI `POST /api/v1/subscription
 (Turnstile and rate limits are checked by the API). `signal.barrels.gd` and
 `signal.staging.barrels.gd` are already on the API's CORS lists; `*.pages.dev` previews are
 not, so sign-up fails there.
+
+`SIGNAL_CMS_URL` (a build variable, unset today) chooses where stories and briefs come
+from. Unset, the files in `apps/web/signal/content`. Set to an https CMS origin, only that CMS:
+the build reads `/api/public/signal`, copies the pictures into the site, and fails if both
+feeds are empty or either is incomplete or unreachable, so the site already published
+stays up. A publication, a removal or a take-off time in the CMS reaches the site at the
+next build, and nothing starts one by itself. Unsetting the variable brings back the
+files, including a story since taken down in the CMS.
 
 Headers live in `apps/web/signal/public/_headers`: the same security headers Traefik
 sends today (HSTS one year, `X-Frame-Options: DENY`, nosniff, referrer and permissions
@@ -1102,7 +1112,7 @@ the end of this section after a host change.
 | Signal (`apps/web/signal`) | 3004 | https://signal.barrels.gd | https://signal.staging.barrels.gd | Barrels | Cloudflare Pages (`barrels-signal`, `barrels-signal-staging`, [settings](#signal-static-export-cloudflare-pages)) | Live: 200; staging behind Cloudflare Access |
 | Elections Grenada (`apps/web/elections`) | 3007 | https://elections.barrels.gd | https://elections.staging.barrels.gd | Barrels | Cloudflare Pages (staging `elections-site-staging`, branch `staging`, behind Cloudflare Access) | Live: 200 |
 | Commit, the engineering blog (`apps/web/commit`) | 3019 | https://commit.barrels.gd | https://commit.staging.barrels.gd | Barrels | Cloudflare Pages (staging `commit-site-staging`, branch `staging`, behind Cloudflare Access) | Live: 200 |
-| Printix ticket scanner PWA (`apps/pwa/printix`) | 3064 | https://scan.barrels.gd | https://scan.staging.barrels.gd | Barrels (Printix collaboration, ADR-0064) | Cloudflare Pages (`printix-scanner`, uploaded by hand; staging `events-scanner-staging`, branch `staging`, [details](products/events-scanner-app.md#address-and-api-origin)) | Live: 200; staging behind Cloudflare Access |
+| Scanner PWA (`apps/pwa/printix`) | 3064 | https://scan.barrels.gd | https://scan.staging.barrels.gd | Barrels (ADR-0076) | Cloudflare Pages (`printix-scanner`, uploaded by hand; staging `events-scanner-staging`, branch `staging`, [details](products/events-scanner-app.md#address-and-api-origin)) | Live: 200; staging behind Cloudflare Access |
 | GMS Admin (`apps/web/gaa-admin`) | 3001 | https://gms.barrels.gd | https://gms.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 307 to `/signin`; staging 401 |
 | Public weather site (`apps/web/gms`) | 3003 | https://weather.barrels.gd | https://weather.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
 | Public CAP alert hub (`apps/web/cap`) | 3010 | https://cap.barrels.gd | https://cap.staging.barrels.gd | GAA/GMS (client) | DigitalOcean | Live: 200; staging 401 |
@@ -1241,6 +1251,8 @@ those files (the test pins the list). Re-run the script only under the condition
   Only this host was added, by hand.
 - **Learn (27 Dec 2026).** `learn.staging.barrels.gd` is on the list and in the live rule
   (Pages project `barrels-learn-staging`, behind Cloudflare Access). `learn.barrels.gd` (`barrels-learn`, builds `main`) joined both on 30 Dec 2026.
+  Keep branch previews off on both Learn projects: any branch but `main` counts as a test copy and
+  builds the 3D game.
 - **Parking (30 Dec 2026).** `park.barrels.gd` (`barrels-park`, builds `main`) is on the list and in the live
   rule. Visitors get the sign-in page. A release tag without `learn` and `park` on production would
   remove both from the live rule on `--apply`.

@@ -5,6 +5,8 @@ import {
   MAIN_CONTENT_ID,
   SkipLink,
 } from "@barrelsgd/ui/components/ui/skip-link";
+import { captureException } from "@sentry/nextjs";
+import { useEffect } from "react";
 
 // Renders inside the root layout.
 export default function RouteError({
@@ -14,6 +16,10 @@ export default function RouteError({
   error: Error & { digest?: string };
   retry: () => void;
 }) {
+  useEffect(() => {
+    captureException(error, { tags: { digest: error.digest } });
+  }, [error]);
+
   return (
     <>
       <SkipLink />
@@ -34,7 +40,7 @@ export default function RouteError({
               Reference: {error.digest}
             </p>
           ) : null}
-          <Button onClick={() => retry()} type="button">
+          <Button className="min-h-11" onClick={() => retry()} type="button">
             Try again
           </Button>
         </div>

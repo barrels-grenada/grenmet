@@ -11,8 +11,8 @@ import {
   withUnwrap,
 } from "../.kubb/client.js";
 import type { ApiError } from "../models/ApiError.js";
+import type { Custody } from "../models/Custody.js";
 import type { KeyEventPublic } from "../models/KeyEventPublic.js";
-import type { KeyStep } from "../models/KeyStep.js";
 import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.js";
 
 type FleetFoundKeyResponses = {
@@ -33,7 +33,7 @@ type FleetFoundKeyResponses = {
 export function fleetFoundKey<ThrowOnError extends boolean = true>(
   options: Options<
     {
-      body: KeyStep;
+      body: Custody;
       path: {
         key_id: string;
       };

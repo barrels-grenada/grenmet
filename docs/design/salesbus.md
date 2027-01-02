@@ -8,7 +8,7 @@ colors:
   blue: "#0a66ff"
   stop: "#b42318"
   dark-background: "#0e0e0f"
-  dark-blue: "#4d8dff"
+  dark-blue: "#4d94ff"
 ---
 
 # Salesbus
@@ -16,8 +16,8 @@ colors:
 The van-sales app (ADR-0063, `apps/pwa/salesbus`, `salesbus.barrels.gd`). A
 driver works down a route, records what each stop bought and the cash taken, and
 closes the day with the totals. It is a Barrels product, so it uses the Barrels
-**Plain** brand, the same palette and type as Shop Keeper (`docs/design/shopkeeper.md`),
-set once in `apps/pwa/salesbus/src/styles/app.css`. No client marks, no `--gm-*`.
+**Plain** brand. It shares Shop Keeper's type and reads its colours from
+`packages/pwa-kit/src/styles/plain.css`. No client marks, no `--gm-*`.
 
 ## Who and where
 

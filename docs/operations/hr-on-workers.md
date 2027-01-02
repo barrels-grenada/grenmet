@@ -14,7 +14,7 @@ Sentry on workerd, known risks). This page lists what differs.
 
 ## What is in the repo
 
-- `apps/web/hr/body-limit-worker.mjs` (#2351): the Worker entry (`main` in `wrangler.jsonc`). It bounds request bodies on HR at 2 MiB (9 MiB on the two pages that put out a document to read and sign) and hands the rest to `.open-next/worker.js`. Roll back by pointing `main` at `.open-next/worker.js`.
+- `apps/web/hr/body-limit-worker.mjs` (#2351): the Worker entry (`main` in `wrangler.jsonc`). It bounds request bodies on HR at 2 MiB (9 MiB on the pages that upload a document: `UPLOAD_PAGES` in `src/lib/body-limit.ts`) and hands the rest to `.open-next/worker.js`. Roll back by pointing `main` at `.open-next/worker.js`.
 - `apps/web/hr/wrangler.jsonc`: Workers `hr-web` (production) and `hr-web-staging`
   (`env.staging`); R2 cache buckets `hr-web-opennext-cache` and
   `hr-web-staging-opennext-cache`; `BARRELS_RUNTIME=workers` in both
@@ -177,8 +177,8 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
    ([R2](https://dash.cloudflare.com/?to=/:account/r2/overview)). Confirm the production
    `CLOUDFLARE_API_TOKEN` has Workers and R2 edit scope. Check: `wrangler r2 bucket list`.
 2. **Sentry.** Set `SENTRY_DSN_HR` in the `production` GitHub environment so HR reports
-   errors. Ops has no Sentry (`apps/web/ops/AGENTS.md`): the owner decides whether to accept
-   that for day one or defer ops by a day.
+   errors. Ops reports once its Worker has its own key
+   (`docs/operations/ops-on-workers.md`).
 3. **Release.** Cut the first release after `v1.28.1`, or a later one (it must contain their
    production deploy jobs), approve
    `production` once on the `Production Pipeline` run (the Docker deploy and every Worker), and wait for

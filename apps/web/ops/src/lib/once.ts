@@ -10,7 +10,7 @@ export const SEND_AGAIN =
 
 export const SAVED_ALREADY =
   "This was saved already, with what you sent the first time. Look for it in a new tab and change it there.";
-const STILL_SAVING =
+export const STILL_SAVING =
   "Your first try is still being saved. Wait a moment, then send it again.";
 
 /** FastAPI's words (`src/idempotency.py`) and ours. */
@@ -23,6 +23,9 @@ export const ONCE_REASONS: Record<string, string> = {
 
 /** Said when a form comes without what the page put in it. */
 export const STALE_FORM = "Reload the page and try again.";
+
+/** The account ID from `WriterField`. `handleAction` requires a matching writer on every write. */
+export const writer = z.uuid(STALE_FORM);
 
 export const requestId = z.uuid(STALE_FORM).optional();
 

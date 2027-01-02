@@ -16,6 +16,7 @@ import type { ValidationErrorResponse } from "../models/ValidationErrorResponse.
 
 type StoresGetBudgetDeputyResponses = {
   "200": BudgetDeputyPublic;
+  "400": ApiError;
   "401": ApiError;
   "403": ApiError;
   "422": ValidationErrorResponse;
@@ -23,7 +24,7 @@ type StoresGetBudgetDeputyResponses = {
 
 /**
  * `GET /api/v1/stores/budget-deputy`
- * @description Who signs the last budget step when its holder is the one asking. Requires stores.budget_deputy.manage for the whole organisation.
+ * @description Who signs the last budget step when its holder is the one asking, whether that person can still sign, and how many requests wait for them or for a person to be named. Requires stores.budget_deputy.manage for the whole organisation.
  * @summary The organisation's budget deputy
  */
 export function storesGetBudgetDeputy<ThrowOnError extends boolean = true>(
@@ -32,7 +33,9 @@ export function storesGetBudgetDeputy<ThrowOnError extends boolean = true>(
       body?: never;
       path?: never;
       query?: never;
-      headers?: never;
+      headers?: {
+        "X-Barrels-Organisation"?: string | null;
+      };
     },
     ThrowOnError
   > = {}

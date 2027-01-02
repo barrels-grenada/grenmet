@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { expect, it, vi } from "vitest";
 import { WriterField } from "@/components/writer";
@@ -17,7 +17,10 @@ const requireSession = vi.hoisted(() =>
   )
 );
 vi.mock("@/lib/session", () => ({ requireSession }));
-vi.mock("@/lib/safety/load", () => ({ hasSafety: () => false }));
+const menuFor = vi.hoisted(() =>
+  vi.fn(() => Promise.resolve({ requests: false, safety: false }))
+);
+vi.mock("@/lib/menu", () => ({ menuFor }));
 vi.mock("@/lib/actions", () => ({ loadFormChoices: vi.fn() }));
 vi.mock("@/lib/picture", () => ({ redactForWall: () => ({}) }));
 vi.mock("@/lib/load-picture", () => ({
@@ -28,6 +31,7 @@ vi.mock("@/lib/load-picture", () => ({
 import NowPage from "./page";
 
 it("names nobody on the wall screen", async () => {
+  menuFor.mockClear();
   render(
     await NowPage({
       params: Promise.resolve({ org: "gaa" }),
@@ -35,6 +39,7 @@ it("names nobody on the wall screen", async () => {
     })
   );
   expect(document.querySelector('[name="writer"]')).toBeNull();
+  expect(menuFor).not.toHaveBeenCalled();
   // After an unlock it is a wall screen again.
   expect(requireSession).toHaveBeenLastCalledWith("/gaa?wall=1");
 });
@@ -47,4 +52,17 @@ it("tells the forms of the Now view who opened the page", async () => {
     })
   );
   expect(document.querySelector('[name="writer"]')).toHaveValue("user-a");
+  expect(menuFor).toHaveBeenCalledWith("tok", "gaa");
+});
+
+it("heads the page with one level 1 heading", async () => {
+  render(
+    await NowPage({
+      params: Promise.resolve({ org: "gaa" }),
+      searchParams: Promise.resolve({}),
+    })
+  );
+  expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+    "Airport, now"
+  );
 });

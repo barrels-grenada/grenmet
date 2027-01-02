@@ -1,5 +1,6 @@
 import { Body, Head, Html, Img, Link, Preview } from "react-email";
 import { safeAccent } from "./colour";
+import { emailPalette } from "./palette";
 
 /**
  * The house email layout (docs/email-design.md): page background, white 600px
@@ -9,10 +10,9 @@ import { safeAccent } from "./colour";
  *
  * Brand-neutral: every name and link comes from the caller. Text is escaped by
  * React; links must be absolute http(s) (anything else is dropped); the accent
- * falls back to the Barrels navy unless it clears 4.5:1 against white.
+ * falls back to the Barrels blue unless it clears 4.5:1 against white.
  */
 
-const PAGE = "#f3f8fc";
 const FONT = "Arial, Helvetica, sans-serif";
 
 export interface CardRow {
@@ -107,8 +107,8 @@ function Button({
   accent: string;
   primary: boolean;
 }) {
-  const background = primary ? accent : "#ffffff";
-  const text = primary ? "#ffffff" : accent;
+  const background = primary ? accent : emailPalette.card;
+  const text = primary ? emailPalette.onAction : accent;
   const href = safeUrl(action.url);
   if (!href) {
     return null;
@@ -177,8 +177,8 @@ function Details({ rows }: { rows: CardRow[] }) {
               style={{
                 width: 88,
                 padding: "10px 12px 10px 0",
-                borderTop: "1px solid #e5e7eb",
-                color: "#6b7280",
+                borderTop: `1px solid ${emailPalette.detailDivider}`,
+                color: emailPalette.muted,
                 fontFamily: FONT,
                 fontSize: 13,
                 lineHeight: "20px",
@@ -190,8 +190,8 @@ function Details({ rows }: { rows: CardRow[] }) {
             <td
               style={{
                 padding: "10px 0",
-                borderTop: "1px solid #e5e7eb",
-                color: "#0b132b",
+                borderTop: `1px solid ${emailPalette.detailDivider}`,
+                color: emailPalette.ink,
                 fontFamily: FONT,
                 fontSize: 15,
                 lineHeight: "22px",
@@ -209,7 +209,7 @@ function Details({ rows }: { rows: CardRow[] }) {
 
 function Chip({ chip, accent }: { chip: CardChip; accent: string }) {
   const muted = chip.tone === "muted";
-  const background = muted ? "#e5e7eb" : accent;
+  const background = muted ? emailPalette.mutedChipBackground : accent;
   return (
     <table
       border={0}
@@ -230,7 +230,7 @@ function Chip({ chip, accent }: { chip: CardChip; accent: string }) {
               fontSize: 13,
               fontWeight: "bold",
               lineHeight: "18px",
-              color: muted ? "#111827" : "#ffffff",
+              color: muted ? emailPalette.mutedChipText : emailPalette.onAction,
             }}
           >
             {chip.label}
@@ -255,9 +255,9 @@ function CodeBlock({ code }: { code: string }) {
         <tr>
           <td
             align="center"
-            {...bgcolorAttribute("#f3f4f6")}
+            {...bgcolorAttribute(emailPalette.codeBackground)}
             style={{
-              backgroundColor: "#f3f4f6",
+              backgroundColor: emailPalette.codeBackground,
               borderRadius: 8,
               padding: "20px 16px",
               fontFamily: "'Courier New', Courier, monospace",
@@ -265,7 +265,7 @@ function CodeBlock({ code }: { code: string }) {
               lineHeight: "40px",
               fontWeight: "bold",
               letterSpacing: 6,
-              color: "#0b132b",
+              color: emailPalette.ink,
             }}
           >
             {code}
@@ -358,21 +358,23 @@ export function EmailLayout(props: EmailLayoutProps) {
         <meta content="light" name="supported-color-schemes" />
       </Head>
       <Preview>{props.preview || props.title}</Preview>
-      <Body style={{ backgroundColor: PAGE, margin: 0, padding: 0 }}>
+      <Body
+        style={{ backgroundColor: emailPalette.page, margin: 0, padding: 0 }}
+      >
         <table
           border={0}
           cellPadding={0}
           cellSpacing={0}
           role="presentation"
           width="100%"
-          {...bgcolorAttribute(PAGE)}
-          style={{ backgroundColor: PAGE }}
+          {...bgcolorAttribute(emailPalette.page)}
+          style={{ backgroundColor: emailPalette.page }}
         >
           <tbody>
             <tr>
               <td align="center" style={{ padding: "32px 16px" }}>
                 <table
-                  {...bgcolorAttribute("#ffffff")}
+                  {...bgcolorAttribute(emailPalette.card)}
                   border={0}
                   cellPadding={0}
                   cellSpacing={0}
@@ -380,7 +382,7 @@ export function EmailLayout(props: EmailLayoutProps) {
                   style={{
                     width: "100%",
                     maxWidth: 600,
-                    backgroundColor: "#ffffff",
+                    backgroundColor: emailPalette.card,
                     borderRadius: 8,
                   }}
                   width={600}
@@ -391,7 +393,7 @@ export function EmailLayout(props: EmailLayoutProps) {
                         style={{
                           padding: "32px 40px",
                           fontFamily: FONT,
-                          color: "#374151",
+                          color: emailPalette.body,
                         }}
                       >
                         {logo ? (
@@ -414,7 +416,7 @@ export function EmailLayout(props: EmailLayoutProps) {
                               fontSize: 13,
                               letterSpacing: "0.04em",
                               textTransform: "uppercase",
-                              color: "#6b7280",
+                              color: emailPalette.muted,
                             }}
                           >
                             {props.eyebrow}
@@ -429,7 +431,7 @@ export function EmailLayout(props: EmailLayoutProps) {
                             fontSize: 24,
                             lineHeight: "32px",
                             fontWeight: "bold",
-                            color: "#0b132b",
+                            color: emailPalette.ink,
                           }}
                         >
                           {props.title}
@@ -470,7 +472,7 @@ export function EmailLayout(props: EmailLayoutProps) {
                         <hr
                           style={{
                             border: 0,
-                            borderTop: "1px solid #d0d5dd",
+                            borderTop: `1px solid ${emailPalette.divider}`,
                             margin: "24px 0",
                           }}
                         />
@@ -479,7 +481,7 @@ export function EmailLayout(props: EmailLayoutProps) {
                             margin: 0,
                             fontSize: 13,
                             lineHeight: "20px",
-                            color: "#6b7280",
+                            color: emailPalette.muted,
                           }}
                         >
                           {props.footer}
@@ -501,19 +503,19 @@ const bodyText = {
   margin: "0 0 12px",
   fontSize: 16,
   lineHeight: "24px",
-  color: "#374151",
+  color: emailPalette.body,
 } as const;
 
 const quietText = {
   margin: 0,
   fontSize: 14,
   lineHeight: "21px",
-  color: "#6b7280",
+  color: emailPalette.muted,
 } as const;
 
 const policyText = {
   margin: "0 0 12px",
   fontSize: 14,
   lineHeight: "21px",
-  color: "#4b5563",
+  color: emailPalette.secondaryText,
 } as const;

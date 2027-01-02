@@ -1,0 +1,130 @@
+/* Barrels lane tokens ("Plain with a mark", owner decision 3 Dec 2026, #2475).
+   The static site build appends this file to dist/tokens.css after the shared UI tokens.
+   Light is the default. Dark follows the device without barrels-theme,
+   or applies when <html> has both barrels-theme and dark.
+   Spacing and the type scale still come from the shared UI tokens. */
+:root {
+  --barrels-color-background: #ffffff;
+  --barrels-color-foreground: #111111;
+  --barrels-color-muted-foreground: #5c5c5c;
+  --barrels-color-surface: #f5f5f5;
+  --barrels-color-border: #e3e3e3;
+  --barrels-color-field-border: #767676;
+  --barrels-color-action: #0a66ff;
+  --barrels-color-action-hover: #0a57d6;
+  --barrels-color-on-action: #ffffff;
+  --barrels-color-link: #0a57d6;
+  --barrels-color-focus: #0a66ff;
+  --barrels-color-positive: #00843d;
+  --barrels-color-negative: #cc0033;
+  --barrels-color-green: #5fd68a;
+  --barrels-color-on-green: #06230f;
+  /* Homepage body colours (Shop-style family, ADR-0087; chosen by the owner
+     27 Dec 2026). The same in both themes: each fill has its own text colour. */
+  --barrels-color-sun: #ffd02e;
+  --barrels-color-coral: #ff8577;
+  --barrels-color-sky: #a9dcff;
+  --barrels-color-deep: #0a5cf0;
+  --barrels-color-night: #101014;
+  --barrels-color-paper: #ffffff;
+  --barrels-color-print: #111111;
+  --barrels-color-coral-print: #25090a;
+  --barrels-color-sky-print: #0b1a2b;
+
+  /* Dark values also serve apps with a manual theme choice. */
+  --barrels-dark-background: #0d0d0f;
+  --barrels-dark-foreground: #ffffff;
+  --barrels-dark-muted-foreground: #c9c9c9;
+  --barrels-dark-surface: #1a1a1d;
+  --barrels-dark-border: #2e2e33;
+  --barrels-dark-field-border: #8a8a8a;
+  --barrels-dark-action: #4d94ff;
+  --barrels-dark-action-hover: #77aeff;
+  --barrels-dark-on-action: #0d0d0f;
+  --barrels-dark-link: #4d94ff;
+  --barrels-dark-focus: #4d94ff;
+  --barrels-dark-positive: #3ecf7a;
+  --barrels-dark-negative: #ff6b81;
+
+  --barrels-font-family-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --barrels-font-weight-regular: 400;
+  --barrels-font-weight-medium: 500;
+  --barrels-font-weight-semibold: 600;
+  --barrels-font-weight-heading: 800;
+  --barrels-letter-spacing-heading: -0.03em;
+  --barrels-letter-spacing-wordmark: -0.045em;
+  /* Spacing scale (4px steps), for the shared header. */
+  --barrels-spacing-1: 0.25rem;
+  --barrels-spacing-2: 0.5rem;
+  --barrels-spacing-3: 0.75rem;
+  --barrels-spacing-4: 1rem;
+
+  /* Compatibility names for the static site and shared header. */
+  --barrels-ground: var(--barrels-color-background);
+  --barrels-ink: var(--barrels-color-foreground);
+  --barrels-muted: var(--barrels-color-muted-foreground);
+  --barrels-mist: var(--barrels-color-surface);
+  --barrels-line: var(--barrels-color-border);
+  --barrels-field-line: var(--barrels-color-field-border);
+  --barrels-blue: var(--barrels-color-action);
+  --barrels-blue-hover: var(--barrels-color-action-hover);
+  --barrels-on-blue: var(--barrels-color-on-action);
+  --barrels-link: var(--barrels-color-link);
+  --barrels-focus: var(--barrels-color-focus);
+  --barrels-positive: var(--barrels-color-positive);
+  --barrels-negative: var(--barrels-color-negative);
+  --barrels-sun: var(--barrels-color-sun);
+  --barrels-coral: var(--barrels-color-coral);
+  --barrels-sky: var(--barrels-color-sky);
+  --barrels-deep: var(--barrels-color-deep);
+  --barrels-night: var(--barrels-color-night);
+  --barrels-paper: var(--barrels-color-paper);
+  --barrels-print: var(--barrels-color-print);
+  --barrels-coral-print: var(--barrels-color-coral-print);
+  --barrels-sky-print: var(--barrels-color-sky-print);
+  --barrels-font-sans: var(--barrels-font-family-sans);
+  --barrels-weight-regular: var(--barrels-font-weight-regular);
+  --barrels-weight-medium: var(--barrels-font-weight-medium);
+  --barrels-weight-semibold: var(--barrels-font-weight-semibold);
+  --barrels-weight-heading: var(--barrels-font-weight-heading);
+  --barrels-tracking-heading: var(--barrels-letter-spacing-heading);
+  --barrels-tracking-wordmark: var(--barrels-letter-spacing-wordmark);
+  --barrels-space-1: var(--barrels-spacing-1);
+  --barrels-space-2: var(--barrels-spacing-2);
+  --barrels-space-3: var(--barrels-spacing-3);
+  --barrels-space-4: var(--barrels-spacing-4);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not(.barrels-theme) {
+    --barrels-color-background: var(--barrels-dark-background);
+    --barrels-color-foreground: var(--barrels-dark-foreground);
+    --barrels-color-muted-foreground: var(--barrels-dark-muted-foreground);
+    --barrels-color-surface: var(--barrels-dark-surface);
+    --barrels-color-border: var(--barrels-dark-border);
+    --barrels-color-field-border: var(--barrels-dark-field-border);
+    --barrels-color-action: var(--barrels-dark-action);
+    --barrels-color-action-hover: var(--barrels-dark-action-hover);
+    --barrels-color-on-action: var(--barrels-dark-on-action);
+    --barrels-color-link: var(--barrels-dark-link);
+    --barrels-color-focus: var(--barrels-dark-focus);
+    --barrels-color-positive: var(--barrels-dark-positive);
+    --barrels-color-negative: var(--barrels-dark-negative);
+  }
+}
+
+/* Opt in on <html> so a saved next-themes choice can override the device. */
+:root.barrels-theme.dark {
+  --barrels-color-background: var(--barrels-dark-background);
+  --barrels-color-foreground: var(--barrels-dark-foreground);
+  --barrels-color-muted-foreground: var(--barrels-dark-muted-foreground);
+  --barrels-color-surface: var(--barrels-dark-surface);
+  --barrels-color-border: var(--barrels-dark-border);
+  --barrels-color-field-border: var(--barrels-dark-field-border);
+  --barrels-color-action: var(--barrels-dark-action);
+  --barrels-color-action-hover: var(--barrels-dark-action-hover);
+  --barrels-color-on-action: var(--barrels-dark-on-action);
+  --barrels-color-link: var(--barrels-dark-link);
+  --barrels-color-focus: var(--barrels-dark-focus);
+  --barrels-color-positive: var(--barrels-dark-positive);
+  --barrels-color-negative: var(--barrels-dark-negative);
+}

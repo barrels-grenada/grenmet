@@ -54,6 +54,7 @@ function shell(
     <DashShell
       currentOrganiser="alpha"
       eventName="Feel Free Promotions"
+      viewerAccount="ada"
       viewerName={VIEWER}
       {...props}
     >
@@ -233,5 +234,14 @@ describe("DashShell remembered event", () => {
   it("does not write a cookie when there is no event", () => {
     shell();
     expect(rememberEventChoice).not.toHaveBeenCalled();
+  });
+
+  it("names the account on Sign out, so that an old page signs out nobody else", async () => {
+    shell();
+    fireEvent.click(
+      sidebar().getByRole("button", { name: new RegExp(VIEWER, "u") })
+    );
+    const out = await screen.findByRole("menuitem", { name: "Sign out" });
+    expect(out.closest("form")).toHaveFormValues({ account: "ada" });
   });
 });

@@ -9,9 +9,8 @@ import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { reportError } from "@/lib/report-error";
-import { describePayrollFailure } from "../payroll-failure";
-import { PayrollProblem } from "../payroll-states";
+import type { FormProblem } from "../form-problem";
+import { FormNotice, FormStepUp, problemFrom } from "../form-problem";
 
 export type TableKind = "tax" | "social-insurance" | "deduction";
 
@@ -37,9 +36,7 @@ export function TableStateAction({
     "CONFIRMED" | "OWNER_CONFIRMED" | "PROVISIONAL"
   >("CONFIRMED");
   const [note, setNote] = useState("");
-  const [problem, setProblem] = useState<{ text: string; mfa: boolean } | null>(
-    null
-  );
+  const [problem, setProblem] = useState<FormProblem>(null);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -60,13 +57,10 @@ export function TableStateAction({
         state === "PROVISIONAL" ? "Table reopened" : "Table confirmed"
       );
       setOpen(false);
-      setNote("");
+      setNote((now) => (now === note ? "" : now));
       router.refresh();
     } catch (error) {
-      const failure = describePayrollFailure(error);
-      if (failure.kind === "unexpected")
-        reportError(error, "hr-payroll-table-state");
-      setProblem({ text: failure.message, mfa: failure.kind === "mfa" });
+      setProblem(problemFrom(error, "hr-payroll-table-state"));
     }
   }
 
@@ -83,45 +77,44 @@ export function TableStateAction({
     );
   }
   return (
-    <form
-      className="w-full space-y-3 rounded-lg border p-3"
-      onSubmit={onSubmit}
-    >
-      <Field>
-        <FieldLabel htmlFor={`state-${tableId}`}>New state</FieldLabel>
-        <NativeSelect
-          id={`state-${tableId}`}
-          onChange={(e) => setState(e.target.value as typeof state)}
-          value={state}
-        >
-          <option value="CONFIRMED">Confirmed in writing</option>
-          <option value="OWNER_CONFIRMED">Confirmed by the owner</option>
-          <option value="PROVISIONAL">Reopen as provisional</option>
-        </NativeSelect>
-      </Field>
-      <Field>
-        <FieldLabel htmlFor={`note-${tableId}`}>
-          Note (where it is confirmed)
-        </FieldLabel>
-        <Input
-          id={`note-${tableId}`}
-          onChange={(e) => setNote(e.target.value)}
-          value={note}
-        />
-      </Field>
-      {problem ? (
-        <PayrollProblem securityUrl={problem.mfa ? securityUrl : undefined}>
-          {problem.text}
-        </PayrollProblem>
-      ) : null}
-      <div className="flex gap-2">
-        <Button disabled={update.isPending} type="submit">
-          Save
-        </Button>
-        <Button onClick={() => setOpen(false)} type="button" variant="ghost">
-          Cancel
-        </Button>
-      </div>
-    </form>
+    <div className="w-full space-y-3">
+      <form
+        className="w-full space-y-3 rounded-lg border p-3"
+        onSubmit={onSubmit}
+      >
+        <Field>
+          <FieldLabel htmlFor={`state-${tableId}`}>New state</FieldLabel>
+          <NativeSelect
+            id={`state-${tableId}`}
+            onChange={(e) => setState(e.target.value as typeof state)}
+            value={state}
+          >
+            <option value="CONFIRMED">Confirmed in writing</option>
+            <option value="OWNER_CONFIRMED">Confirmed by the owner</option>
+            <option value="PROVISIONAL">Reopen as provisional</option>
+          </NativeSelect>
+        </Field>
+        <Field>
+          <FieldLabel htmlFor={`note-${tableId}`}>
+            Note (where it is confirmed)
+          </FieldLabel>
+          <Input
+            id={`note-${tableId}`}
+            onChange={(e) => setNote(e.target.value)}
+            value={note}
+          />
+        </Field>
+        <FormNotice problem={problem} securityUrl={securityUrl} />
+        <div className="flex gap-2">
+          <Button disabled={update.isPending} type="submit">
+            Save
+          </Button>
+          <Button onClick={() => setOpen(false)} type="button" variant="ghost">
+            Cancel
+          </Button>
+        </div>
+      </form>
+      <FormStepUp problem={problem} />
+    </div>
   );
 }

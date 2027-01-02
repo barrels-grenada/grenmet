@@ -8,7 +8,7 @@ international audience. Light mode; readers subscribe to the newsletter (no sign
 
 ## Delivery order
 
-- **Frontend first:** finish and review the reader design before implementing the dedicated Signal CMS; the owner explicitly deferred CMS work.
+- **CMS:** Signal's content types are in `apps/web/cms` (`docs/web/cms-reference.md`, "Grenada Signal"). The build reads them only when `SIGNAL_CMS_URL` is set (`scripts/cms-content.mjs`, `docs/deployment.md`); without it, and today, the site builds from the files here.
 - **Demo material:** the original fixtures remain at their URLs and in the archive. The homepage uses sixteen source-attributed editorial previews awaiting human review; keep notices. The site is indexed (owner decision, 16 Nov 2026); only `subscribe/status` is `noindex`.
 
 ## Reader
@@ -29,7 +29,8 @@ international audience. Light mode; readers subscribe to the newsletter (no sign
 
 - Content Collections compiles trusted repository MDX through `content-collections.ts`. `src/lib/content.ts` queries it; `content-utils.ts` supplies draft-filtering helpers.
 - Seven topic folders are supported. `getCurrentArticles` selects sourced editorial previews for discovery; `getPublishedArticles` retains both previews and legacy samples for archive/static paths. `draft: false` means preview-visible, not human publication approval.
-- Test commands generate content before Vitest so clean CI checkouts exercise the real MDX fixtures. Keep originals for the later CMS import; do not implement a second publishing system during the frontend phase.
+- `scripts/cms-content.mjs` writes `src/generated/cms.json` (gitignored) and `public/cms/` from `content-collections.ts`. `src/lib/content.ts` then serves one source, never a mix, so an item taken down in the CMS cannot return from its file. That goes for pictures too: a CMS story shows its own or none, never the file photo in `STORY_IMAGES` (`picture: null`). Under the CMS, the preview banner, notes and "sample"/"demo" wording are off (`IS_PREVIEW`). The address must be https, every item needs its text, and one list may be empty but not both. CMS story text is Markdown shown by `components/story-body.tsx`; never compile it as MDX, which would run what a writer typed.
+- Test commands generate content before Vitest so clean CI checkouts exercise the real MDX fixtures. Keep the originals until this site reads the CMS.
 
 ## Static export (Cloudflare Pages)
 

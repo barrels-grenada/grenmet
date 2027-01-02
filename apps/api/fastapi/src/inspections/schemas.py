@@ -34,6 +34,8 @@ Key = Annotated[str, StringConstraints(pattern=r"^[a-z0-9_-]{1,40}$")]
 ClientKey = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
 ]
+#: A ``client_key`` that was shown, or "" when there was none.
+SeenKey = Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)]
 Name = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
 ]
@@ -148,10 +150,25 @@ class TemplateCreate(TextInput):
     sections: Sections
 
 
+class TemplateEdited(BaseModel):
+    """The content that was on the screen when the editing began: the draft, or the
+    published version where there was no draft."""
+
+    version: int = Field(ge=1)
+    revision: int = Field(ge=1)
+
+
 class TemplateDraftUpdate(TextInput):
     name: Name | None = None
     description: LongText | None = None
     sections: Sections
+    based_on: TemplateEdited | None = Field(
+        default=None,
+        description=(
+            "Refuses the save (409 `draft_changed`) when what is there now is not "
+            "this version and revision. Without it the save replaces whatever is there."
+        ),
+    )
 
 
 class TemplatePublish(BaseModel):
@@ -194,7 +211,9 @@ def _different_times(times: list[str]) -> list[str]:
 
 class PlanCreate(TextInput):
     template_id: str = Field(max_length=40)
-    name: Name
+    name: Name | None = Field(
+        default=None, description="Defaults to the checklist name and location."
+    )
     location: Place | None = None
     assignee_user_id: uuid.UUID | None = None
     frequency: PlanFrequency
@@ -212,6 +231,9 @@ class PlanCreate(TextInput):
 class PlanUpdate(TextInput):
     """Only the fields sent change. ``active`` false pauses the plan."""
 
+    state_key: str | None = Field(
+        default=None, max_length=64, description="The state_key of the plan as shown"
+    )
     name: Name | None = None
     location: Place | None = None
     assignee_user_id: uuid.UUID | None = None
@@ -241,6 +263,7 @@ class PlanPublic(BaseModel):
     grace_minutes: int
     close_minutes: int
     active: bool
+    state_key: str = ""
 
 
 class PlanList(BaseModel):
@@ -277,6 +300,13 @@ class InspectionStart(TextInput):
     def _occurrence_is_whole(self) -> Self:
         if (self.plan_id is None) != (self.due_at is None):
             raise ValueError("Send plan_id and due_at together, or neither")
+        # Everybody who reads the plan sees its name and place, which can say who it is.
+        if (
+            self.plan_id
+            and self.subject
+            and self.subject.kind is SubjectKind.PERSON_WORK
+        ):
+            raise ValueError("A planned round is not about a person's work")
         return self
 
 
@@ -304,6 +334,14 @@ class AnswerSend(TextInput):
     raise_now: bool = False
     #: The fault is one already recorded: no new finding.
     known_finding_id: str | None = Field(default=None, max_length=40)
+    seen_key: SeenKey | None = Field(
+        default=None,
+        description=(
+            "The client_key of the answer that the sender saw at this point, empty "
+            "when it had none. Refuses this one (409 `newer_answer`) when another "
+            "answer counts now. Leave it out for answers that waited offline."
+        ),
+    )
 
 
 class AnswerPublic(BaseModel):
@@ -326,7 +364,10 @@ class AnswerPublic(BaseModel):
     longitude: float | None
     raise_now: bool
     known_finding_id: str | None
-    answered_by: uuid.UUID
+    answered_by: uuid.UUID = Field(
+        description="All zeroes when the caller may not read the words of the answer."
+    )
+    answered_by_name: str | None = None
     client_time: UtcDateTime
     received_at: UtcDateTime
 
@@ -354,6 +395,7 @@ class CorrectionPublic(BaseModel):
     criterion_key: str | None
     text: str
     created_by: uuid.UUID
+    created_by_name: str | None = None
     created_at: UtcDateTime
 
 
@@ -399,12 +441,23 @@ class FindingUpdate(SolveBefore):
     immediate_action: LongText | None = None
 
 
-class FindingNotSolved(TextInput):
+class FindingCheck(TextInput):
+    """What a person saw. With ``state_key`` it is refused once the finding changed."""
+
     note: Reason
+    state_key: str | None = Field(
+        default=None,
+        max_length=64,
+        description="The `state_key` of the finding the person looked at",
+    )
 
 
-class FindingSolve(TextInput):
-    note: Reason
+class FindingNotSolved(FindingCheck):
+    pass
+
+
+class FindingSolve(FindingCheck):
+    pass
 
 
 class FindingAccept(TextInput):
@@ -425,6 +478,7 @@ class FindingPublic(BaseModel):
     immediate_action: str | None
     photo_ids: list[str]
     raised_by: uuid.UUID
+    raised_by_name: str | None = None
     raised_at: UtcDateTime
     age_days: int
     solve_before: date
@@ -436,8 +490,23 @@ class FindingPublic(BaseModel):
     work_order_reason: str | None
     #: Who did the repair, when work orders names them; they cannot solve it.
     work_order_repaired_by: uuid.UUID | None
+    work_order_repaired_by_name: str | None = None
+    #: Who has the order now, a member or a team. Null for a caller who may not read
+    #: work orders; ``work_order_taken`` still says that somebody has it.
+    work_order_assigned_to: uuid.UUID | None
+    work_order_assigned_to_name: str | None = None
+    work_order_team: str | None
+    work_order_taken: bool
     #: The work is reported done and a person has not yet checked it.
     awaiting_check: bool
+    #: What the signed-in person can record from this state. Told where a finding is
+    #: read; the answer to a change leaves both false.
+    can_solve: bool = False
+    can_mark_not_solved: bool = False
+    #: Solved while the order was not reported done: nobody knows who did the work.
+    repairer_unknown: bool
+    #: Work orders said later that whoever marked it solved also did the repair.
+    closed_by_repairer: bool
     severity_lowered_from: Severity | None
     severity_lowered_by: uuid.UUID | None
     severity_lowered_at: UtcDateTime | None
@@ -445,8 +514,13 @@ class FindingPublic(BaseModel):
     safety_case_id: str | None
     safety_case_reference: str | None
     closed_by: uuid.UUID | None
+    closed_by_name: str | None = None
     closed_at: UtcDateTime | None
     closing_note: str | None
+    state_key: str = Field(
+        description="Another one after every change that matters to a check. Send it "
+        "back with `solve` and `not-solved`"
+    )
 
 
 class SeverityCounts(BaseModel):
@@ -456,11 +530,18 @@ class SeverityCounts(BaseModel):
     low: int = 0
 
 
+class PlaceCount(BaseModel):
+    location: str | None
+    count: int
+
+
 class FindingPage(BaseModel):
     data: list[FindingPublic]
     count: int
     #: Unsolved findings of the organisation by severity, whatever the filters.
     by_severity: SeverityCounts
+    #: The same findings by place, most first; ``location`` null for those without one.
+    by_place: list[PlaceCount]
 
 
 class InspectionPublic(BaseModel):
@@ -476,9 +557,11 @@ class InspectionPublic(BaseModel):
     latitude: float | None
     longitude: float | None
     started_by: uuid.UUID
+    started_by_name: str | None = None
     started_at: UtcDateTime
     client_started_at: UtcDateTime | None
     finished_by: uuid.UUID | None
+    finished_by_name: str | None = None
     finished_at: UtcDateTime | None
     signature_name: str | None
     #: ``pass`` or ``fail``; unset until finished.
@@ -529,9 +612,12 @@ class Occurrence(BaseModel):
     plan_id: str
     name: str
     template_id: str
+    template_name: str
     location: str | None
     assignee_user_id: uuid.UUID | None
+    assignee_name: str | None = None
     due_at: UtcDateTime
+    earliest_start_at: UtcDateTime
     late_after: UtcDateTime
     missed_after: UtcDateTime
     state: OccurrenceState
@@ -548,7 +634,11 @@ class Occurrence(BaseModel):
 class AdHocInspection(BaseModel):
     inspection_id: str
     template_id: str
+    template_name: str
+    location: str | None
     state: OccurrenceState
+    started_by: uuid.UUID
+    started_by_name: str | None = None
     started_at: UtcDateTime
 
 
@@ -560,6 +650,31 @@ class Today(BaseModel):
 
 class OccurrenceList(BaseModel):
     occurrences: list[Occurrence]
+
+
+class InspectionMe(BaseModel):
+    user_id: uuid.UUID
+    can: list[str] = Field(description="The permission keys of this product you hold")
+
+
+class PlanAssigneeRole(str, Enum):
+    INSPECTOR = "inspector"
+    #: Also sets up checklists and plans; an administrator of the organisation too.
+    SUPERVISOR = "supervisor"
+
+
+class PlanAssignee(BaseModel):
+    user_id: uuid.UUID
+    name: str | None
+    role: PlanAssigneeRole
+
+
+class PlanAssigneeList(BaseModel):
+    data: list[PlanAssignee]
+
+
+class PlaceList(BaseModel):
+    data: list[str]
 
 
 class CriterionResult(BaseModel):
@@ -590,7 +705,9 @@ class InspectionConflict(BaseModel):
     started_by: uuid.UUID | None = None
     #: ``still_needed``
     needed: list[Needed] | None = None
-    #: ``version_changed``
+    #: ``version_changed`` and ``draft_changed``
     version: int | None = None
+    #: ``draft_changed``
+    revision: int | None = None
     points_added: int | None = None
     points_removed: int | None = None

@@ -7,20 +7,32 @@ import type { ActionResult } from "@/lib/actions";
 import {
   DRAFT_COOKIES_SECURE,
   DRAFT_MAX_AGE,
-  DRAFT_PATH_COOKIE,
+  draftCookieNames,
   draftCookies,
   SIGNED_OUT_REASON,
+  sentence,
 } from "@/lib/draft";
 import { env } from "@/lib/env";
 import { BodyTooLargeError, readBody } from "@/lib/inputs";
 import type { FormKind } from "@/lib/notice";
-import { FLASH_COOKIE, FLASH_MAX_AGE, flashValue } from "@/lib/notice";
+import {
+  FLASH_COOKIE,
+  FLASH_MAX_AGE,
+  flashValue,
+  LOG_START_FLASH_COOKIE,
+} from "@/lib/notice";
 import { isSameOrigin, signInAfterPost, wantsJson } from "@/lib/request-guards";
 import { getSession } from "@/lib/session";
 
 const AFTER_PATH = /[?#]/u;
 const TOO_LONG = "That was too long to send.";
 const NO_STORE = { "Cache-Control": "no-store" };
+const FLASH_ON_SUCCESS = new Set<FormKind>([
+  "action",
+  "comment",
+  "note",
+  "reopen",
+]);
 
 const STATUS: Record<ActionResult["kind"], number> = {
   ok: 201,
@@ -36,6 +48,12 @@ const STATUS: Record<ActionResult["kind"], number> = {
   unsure: 502,
 };
 
+/** 502 only for a fault: monitoring counts it, and a refused form is none. */
+function statusOf(result: ActionResult): number {
+  return result.kind === "failed" && result.refused ? 422 : STATUS[result.kind];
+}
+
+/** As the API or the field check worded it: a draft keeps only listed reasons. */
 export function messageOf(result: ActionResult): string {
   if ("message" in result) return result.message;
   if (result.kind === "not-found") return "Organisation not found.";
@@ -46,7 +64,7 @@ export interface Refusal {
   message: string;
   /** What the record says now, when somebody else changed it. */
   now?: { label: string; text: string }[];
-  /** What was posted; null when it was too long to read. */
+  /** What the current writer posted, or null if it was too long or had no matching writer. */
   raw: unknown;
   status: number;
 }
@@ -120,8 +138,12 @@ async function validateAndRun<S extends z.ZodType>(
 ): Promise<Outcome> {
   const refusal = notOpenedBy(raw, userId);
   if (refusal) {
-    const status = STATUS[refusal.kind];
-    return { invalid: false, own: null, result: refusal, status };
+    return {
+      invalid: false,
+      own: null,
+      result: refusal,
+      status: statusOf(refusal),
+    };
   }
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
@@ -130,37 +152,57 @@ async function validateAndRun<S extends z.ZodType>(
     return { invalid: true, own: raw, result, status: 422 };
   }
   const result = await run(parsed.data);
-  return { invalid: false, own: raw, result, status: STATUS[result.kind] };
+  return { invalid: false, own: raw, result, status: statusOf(result) };
 }
 
-/** The page a script opens next: the one the action named, or, for a form that
- * answers its own refusals, the page a plain post would have opened. */
-function scriptTarget(result: ActionResult, page: string, always: boolean) {
-  if (always) return page;
-  return result.kind === "ok" ? result.to : undefined;
+/** The cookie belongs to the page, without its query or fragment. */
+const pagePath = (target: string) => target.split(AFTER_PATH, 1)[0] ?? "/";
+
+function scriptTarget(
+  result: ActionResult,
+  form: FormKind,
+  back: string | undefined,
+  home: string,
+  withFlash: boolean
+) {
+  if (result.kind !== "ok") return;
+  if (result.to) return result.to;
+  return withFlash || FLASH_ON_SUCCESS.has(form) ? back || home : undefined;
 }
 
 /** The answer to a script. With `to` it also names the page to open next. */
 function answerJson(
   request: Request,
   form: FormKind,
-  result: ActionResult,
-  status: number,
-  to?: string
+  { result, status }: Outcome,
+  page: { back?: string; home: string; flash: boolean },
+  draft: { about?: string; by: string }
 ) {
-  const next = result.kind === "ok" ? to : undefined;
+  const next = scriptTarget(result, form, page.back, page.home, page.flash);
   const answer = NextResponse.json(
     {
       kind: result.kind,
-      message: messageOf(result),
+      message: sentence(messageOf(result)),
       ...(result.kind === "conflict" && result.again
         ? { again: result.again }
         : {}),
       ...(next ? { to: next } : {}),
+      ...(result.kind === "ok" && result.gone ? { gone: true } : {}),
     },
     { headers: NO_STORE, status }
   );
-  if (next) setFlash(answer, request, "ok", form, next);
+  if (next && result.kind === "ok") {
+    const path = pagePath(next);
+    setFlash(answer, request, result.notice ?? "ok", form, path);
+    if (draft.about && page.back) {
+      keepDraft(answer, request, null, {
+        about: draft.about,
+        by: draft.by,
+        path: page.back === next ? path : pagePath(page.back),
+        reason: null,
+      });
+    }
+  }
   return answer;
 }
 
@@ -205,23 +247,23 @@ export async function handleAction<S extends z.ZodType>(
     }
     return tooLarge(request, org, form, json, back);
   }
-  const { invalid, own, result, status } = await validateAndRun(
-    schema,
-    raw,
-    session.userId,
-    (input) => run(session.accessToken, org, input)
+  const outcome = await validateAndRun(schema, raw, session.userId, (input) =>
+    run(session.accessToken, org, input)
   );
-  const page =
-    (result.kind === "ok" && result.to) ||
-    back ||
-    `/${encodeURIComponent(org)}`;
+  const home = `/${encodeURIComponent(org)}`;
   if (json) {
-    const to = scriptTarget(result, page, Boolean(answerRefused));
-    return answerJson(request, form, result, status, to);
+    return answerJson(
+      request,
+      form,
+      outcome,
+      { back, home, flash: Boolean(answerRefused) || keep !== undefined },
+      { about: keep, by: session.userId }
+    );
   }
+  const { invalid, own, result, status } = outcome;
   if (answerRefused && result.kind !== "ok" && result.kind !== "signed-out") {
     return answerRefused({
-      message: NOT_SHOWN[result.kind] ?? messageOf(result),
+      message: sentence(NOT_SHOWN[result.kind] ?? messageOf(result)),
       now: nowOf(result),
       // Never show one person's words to another.
       raw: own,
@@ -232,7 +274,7 @@ export async function handleAction<S extends z.ZodType>(
     request,
     form,
     invalid ? { kind: "invalid" } : result,
-    page
+    (result.kind === "ok" && result.to) || back || home
   );
   // Never keep one person's words for another.
   if (keep !== undefined && own !== null) {
@@ -240,7 +282,7 @@ export async function handleAction<S extends z.ZodType>(
       about: keep,
       by: session.userId,
       // `back` is our own path; only the part before the query names the page.
-      path: (back ?? "/").split(AFTER_PATH, 1)[0] ?? "/",
+      path: pagePath(back ?? "/"),
       reason: result.kind === "ok" ? null : messageOf(result),
     });
   }
@@ -251,12 +293,13 @@ export async function handleAction<S extends z.ZodType>(
 function answerForm(
   request: Request,
   form: FormKind,
-  { kind }: { kind: ActionResult["kind"] | "invalid" },
+  result: ActionResult | { kind: "invalid" },
   back: string
 ) {
-  return kind === "signed-out"
+  const code = result.kind === "ok" ? (result.notice ?? "ok") : result.kind;
+  return code === "signed-out"
     ? signInAfterPost(request)
-    : redirectBack(request, form, kind, back);
+    : redirectBack(request, form, code, back);
 }
 
 /** Keeps what was typed when the post was refused; clears it once it went in. */
@@ -290,7 +333,7 @@ function keepDraft(
     });
   }
   const marker = draft.reason === null ? "" : draft.path;
-  response.cookies.set(DRAFT_PATH_COOKIE, marker, {
+  response.cookies.set(draftCookieNames(draft.about).marker, marker, {
     ...options,
     maxAge: marker ? DRAFT_MAX_AGE : 0,
     path: "/",
@@ -332,7 +375,8 @@ function setFlash(
   form: FormKind,
   path: string
 ) {
-  response.cookies.set(FLASH_COOKIE, flashValue(code, form), {
+  const cookie = form === "log-start" ? LOG_START_FLASH_COOKIE : FLASH_COOKIE;
+  response.cookies.set(cookie, flashValue(code, form), {
     httpOnly: true,
     maxAge: FLASH_MAX_AGE,
     path,

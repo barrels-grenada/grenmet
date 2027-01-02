@@ -95,6 +95,46 @@ def app_label(app_key: str | None) -> str | None:
     return app.label if app else None
 
 
+#: What a staff app needs on top of being set up as staff.
+_STAFF_EXTRA = {
+    "cap": "The warning desk also needs a warning role.",
+    "ops": (
+        "The picture, log and incidents also need a role in the organisation: "
+        "ask Barrels for it."
+    ),
+}
+
+
+def _staff_app(app_key: str | None) -> apps.AppDefinition | None:
+    """A staff app that a yes does not open: access comes from the staff record or a
+    role, never from membership. A superuser-only app has nothing to give."""
+    app = apps.find_app(app_key)
+    return app if app and app.scope == "staff" and not app.superuser_only else None
+
+
+def staff_setup_url(app_key: str | None) -> str | None:
+    """Where an administrator gives that access (GMS Admin, Users), or None. Not for
+    Operations: its screens need a role in the organisation, which that page cannot
+    give."""
+    app = _staff_app(app_key)
+    if app is None or app.key == "ops":
+        return None
+    return f"{auth_settings.GAA_ADMIN_APP_URL.rstrip('/')}/users"
+
+
+def staff_setup_note(app_key: str | None) -> str | None:
+    """What an administrator still has to do for a staff app, as one text for the
+    email and both screens, or None."""
+    app = _staff_app(app_key)
+    if app is None:
+        return None
+    words = (
+        "If this person should use it, a platform administrator must add them with "
+        "Add staff, under Users in GMS Admin."
+    )
+    return " ".join(filter(None, (words, _STAFF_EXTRA.get(app.key))))
+
+
 def _plain(value: str) -> str:
     """Letters and digits only, so spacing, case and punctuation do not matter."""
     return re.sub(r"[\W_]+", "", value).casefold()
@@ -214,6 +254,8 @@ async def _tell_the_people_who_answer(
         app_label=app_label(app),
         url=url,
         by_barrels=by_barrels,
+        staff_setup_url=staff_setup_url(app),
+        staff_setup_note=staff_setup_note(app),
     )
     for person in people:
         # They did not ask for it, so outside production it follows the test list.
@@ -448,10 +490,17 @@ async def _close(
 
 
 def _say_yes(
-    session: AsyncSession, user: User, organisation: PlatformOrganisation
+    session: AsyncSession,
+    user: User,
+    organisation: PlatformOrganisation,
+    app_key: str | None,
 ) -> None:
+    staff_app = _staff_app(app_key)
     card = join_emails.accepted(
-        organisation=organisation.name, url=_account_url("/organisations")
+        organisation=organisation.name,
+        url=_account_url("/organisations"),
+        staff_app_label=staff_app.label if staff_app else None,
+        staff_extra=_STAFF_EXTRA.get(staff_app.key) if staff_app else None,
     )
     _send(session, user, card, organisation.id, kind="requested")
 
@@ -509,7 +558,7 @@ async def decide(
     )
     if accept:
         await _add_member(session, context, user)
-        _say_yes(session, user, context.organisation)
+        _say_yes(session, user, context.organisation, request.app_key)
     else:
         _say_no(session, user, request)
 
@@ -547,7 +596,7 @@ async def admin_decide(
         session, request_id, actor, "accept" if accept else "decline"
     )
     if accept:
-        _say_yes(session, user, organisation)
+        _say_yes(session, user, organisation, request.app_key)
     else:
         _say_no(session, user, request)
 

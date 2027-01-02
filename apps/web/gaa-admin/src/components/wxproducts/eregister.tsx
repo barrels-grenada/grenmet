@@ -48,6 +48,7 @@ import { LatestReports, latestEntry } from "./eregister-reports";
 import {
   describeSends,
   failedReason,
+  partialEmail,
   useObservationSends,
 } from "./eregister-send";
 import type { SendingResult, SendingState } from "./eregister-sending-switch";
@@ -359,10 +360,10 @@ export function holdsReadings(values: Record<string, string>): boolean {
   );
 }
 
-/** A form of its own for each account: nothing typed by one passes to the next. */
+/** Each account and station gets its own form and sending state. */
 export function ERegister(props: { keepsTyped: boolean }) {
   const { id } = useSessionUser();
-  return <Register key={id} {...props} />;
+  return <Register key={JSON.stringify([id, STATION.number])} {...props} />;
 }
 
 function Register({ keepsTyped }: { keepsTyped: boolean }) {
@@ -378,6 +379,8 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     RegisterObservationRead[]
   >([]);
   const liveObservationsRef = useRef(liveObservations);
+  // A decision or restore read applies to the hour as it was when requested.
+  const hourRevisions = useRef(new Map<number, number>());
   const [observationsMayBeStale, setObservationsMayBeStale] = useState(false);
   // A QC decision can complete after the list has rendered again.
   useLayoutEffect(() => {
@@ -450,7 +453,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   // The METAR of the last check, and whether it was asked for with COR.
   const [checkedMetar, setCheckedMetar] = useState<{
     correction: boolean;
-    text: string;
+    text: string | null;
   } | null>(null);
   const [validationState, setValidationState] = useState<
     "idle" | "checking" | "valid" | "invalid" | "error"
@@ -474,7 +477,10 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   // The station's fixed pressure amounts (78958: owner confirmed, seeded).
   const [stationSettings, setStationSettings] =
     useState<StationSettings | null>(null);
+  const sendingStation = STATION.number;
+  const sendingRequest = useRef(0);
   const [sending, setSendingState] = useState<SendingState>("loading");
+  const [sendFrom, setSendFrom] = useState<string | null>();
   const shownKey = JSON.stringify([formKey, stationSettings]);
   const [liveAviation, setLiveAviation] = useState<
     Record<"METAR" | "SPECI", ReportList>
@@ -519,22 +525,23 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   }, []);
 
   useEffect(() => {
-    let active = true;
+    const request = ++sendingRequest.current;
     eregisterGetStationSettings({
-      path: { station_id: STATION.number },
+      path: { station_id: sendingStation },
       throwOnError: false,
     })
       .then((result) => {
-        if (!active) return;
+        if (request !== sendingRequest.current) return;
         // A failed read is "unknown": the page must never say "on" for it.
         setSendingState(toSendingState(result.data?.sends_enabled));
+        setSendFrom(result.data?.send_from);
         if (result.data) setStationSettings(toSettings(result.data));
       })
       .catch(() => {
-        if (active) setSendingState("unknown");
+        if (request === sendingRequest.current) setSendingState("unknown");
       });
     return () => {
-      active = false;
+      sendingRequest.current += 1;
     };
   }, []);
 
@@ -583,36 +590,66 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   }
 
   async function readSendingAgain() {
+    const request = ++sendingRequest.current;
     setSendingState("loading");
     try {
       const result = await eregisterGetStationSettings({
-        path: { station_id: STATION.number },
+        path: { station_id: sendingStation },
         throwOnError: false,
       });
+      if (request !== sendingRequest.current) return;
       setSendingState(toSendingState(result.data?.sends_enabled));
+      setSendFrom(result.data?.send_from);
     } catch {
-      setSendingState("unknown");
+      if (request === sendingRequest.current) setSendingState("unknown");
     }
   }
 
-  async function setSending(enabled: boolean): Promise<SendingResult> {
+  async function readFirstHour(isCurrent: () => boolean) {
+    const request = ++sendingRequest.current;
+    const result = await eregisterGetStationSettings({
+      path: { station_id: sendingStation },
+      throwOnError: false,
+    });
+    if (!result.data || request !== sendingRequest.current || !isCurrent()) {
+      return null;
+    }
+    setSendingState(toSendingState(result.data.sends_enabled));
+    setSendFrom(result.data.send_from);
+    return { sendFrom: result.data.send_from ?? null };
+  }
+
+  async function setSending(
+    enabled: boolean,
+    firstHour?: string,
+    readHour?: string | null
+  ): Promise<SendingResult> {
+    const request = ++sendingRequest.current;
     try {
       const result = await eregisterPutStationSending({
         client,
-        body: { enabled },
-        path: { station_id: STATION.number },
+        body: enabled
+          ? { enabled, expected_send_from: readHour, send_from: firstHour }
+          : { enabled },
+        path: { station_id: sendingStation },
         throwOnError: false,
       });
+      if (request !== sendingRequest.current) return "error";
       if (result.data) {
         setSendingState(toSendingState(result.data.sends_enabled));
+        setSendFrom(result.data.send_from);
         return "saved";
       }
       if (result.response?.status === 403) return "forbidden";
+      if (result.response?.status === 409) {
+        await readSendingAgain();
+        return "changed";
+      }
     } catch {
       // Offline or cut off: handled like any other failure below.
     }
     // The switch can have changed although the answer failed or never came.
-    await readSendingAgain();
+    if (request === sendingRequest.current) await readSendingAgain();
     return "error";
   }
 
@@ -656,8 +693,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     // The checks run again: that they could not is over.
     setSaveState((current) => (current === "unchecked" ? "idle" : current));
     if (!edited) {
-      const text = result.data.expected_metar;
-      setCheckedMetar(text ? { correction, text } : null);
+      setCheckedMetar({ correction, text: result.data.expected_metar || null });
     }
     // After an edit only the errors that stop the save are still shown.
     if (!(edited && valid)) {
@@ -834,6 +870,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
   // rejected that one. The next save makes a new entry, so the observer hears it first.
   function rejectedSince(): SaveOutcome {
     forgetKept();
+    advanceHourRevision(iso);
     setLiveObservations((current) =>
       current.map((item) =>
         holdsHour(item) &&
@@ -971,10 +1008,21 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
       : { kind: "stop", outcome: { kind: "confirm", holder } };
   }
 
+  function hourRevision(observedAt: string): number {
+    return hourRevisions.current.get(Date.parse(observedAt)) ?? 0;
+  }
+
+  function advanceHourRevision(observedAt: string): number {
+    const revision = hourRevision(observedAt) + 1;
+    hourRevisions.current.set(Date.parse(observedAt), revision);
+    return revision;
+  }
+
   // The list gives way to what the register holds now, also when it did not show that
   // entry yet: another entry of the hour is no longer the approved one.
   function showHolder(holder: RegisterObservationRead) {
     const hour = Date.parse(holder.observed_at);
+    advanceHourRevision(holder.observed_at);
     setLiveObservations((current) =>
       withEntry(current, holder).map((item) =>
         item.id !== holder.id &&
@@ -986,7 +1034,8 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     );
   }
 
-  function showQcDecision(updated: RegisterObservationRead) {
+  /** Puts the API's reply over the row of the same entry. */
+  function showReply(updated: RegisterObservationRead) {
     setLiveObservations((current) =>
       current.map((item) =>
         item.id === updated.id
@@ -1003,6 +1052,31 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
           : item
       )
     );
+  }
+
+  function showQcDecision(
+    updated: RegisterObservationRead,
+    submittedRevision?: number
+  ) {
+    const observedAt = updated.observed_at;
+    const currentRevision = hourRevision(observedAt);
+    if (
+      submittedRevision !== undefined &&
+      submittedRevision !== currentRevision
+    ) {
+      void hourHolder(observedAt).then(
+        (holder) => {
+          if (hourRevision(observedAt) !== currentRevision) return;
+          // Keep the decision on its own entry before applying the current holder.
+          if (holder || updated.state === "rejected") showReply(updated);
+          if (holder) showHolder(holder);
+        },
+        () => setObservationsMayBeStale(true)
+      );
+      return;
+    }
+    const revision = advanceHourRevision(updated.observed_at);
+    showReply(updated);
     if (updated.state !== "rejected" || !updated.supersedes_id) return;
     // The reject reply contains only the correction. Read the restored row.
     const superseded = liveObservationsRef.current.find(
@@ -1012,16 +1086,18 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
       (restored) => {
         // The API gives versions as fixed-width UTC strings with microseconds.
         if (
-          !(restored && superseded) ||
-          restored.id !== superseded.id ||
-          restored.updated_at < superseded.updated_at
+          !restored ||
+          restored.id !== updated.supersedes_id ||
+          hourRevision(updated.observed_at) !== revision ||
+          (superseded && restored.updated_at < superseded.updated_at)
         ) {
           return;
         }
+        advanceHourRevision(updated.observed_at);
         setLiveObservations((current) =>
-          current.includes(superseded)
-            ? current.map((item) => (item === superseded ? restored : item))
-            : current
+          superseded && !current.includes(superseded)
+            ? current
+            : withEntry(current, restored)
         );
       },
       () => setObservationsMayBeStale(true)
@@ -1064,6 +1140,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
       return null;
     }
     const saved = result.data;
+    advanceHourRevision(saved.observed_at);
     setSaveState("saved");
     markKept();
     savedRef.current = { key: formKey, record: saved };
@@ -1160,6 +1237,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     storedRef.current.set(key, approved.body);
     unconfirmedRef.current = null;
     // An hour outside the newest 24 comes in too, or it could never be emailed.
+    advanceHourRevision(approved.observed_at);
     setLiveObservations((current) => withEntry(current, approved));
   }
 
@@ -1183,7 +1261,10 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     setApprovalStatus("approved");
     const failure = history ? failedReason(history) : null;
     if (failure) {
-      setApprovalMessage(`Approved, but a send was not queued: ${failure}`);
+      const partial = history && partialEmail(history);
+      setApprovalMessage(
+        `Approved, but a send was not queued: ${failure}${partial ? `. ${partial}.` : ""}`
+      );
     } else if (history && history.length > 0) {
       setApprovalMessage(`Approved. ${describeSends(history)}.`);
     } else {
@@ -1564,7 +1645,7 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
     );
     // A check made before the answer on COR changed no longer counts.
     const expectedMetar =
-      checkedMetar?.correction === correction ? checkedMetar.text : null;
+      checkedMetar?.correction === correction ? checkedMetar.text : undefined;
     // The register sends only accepted observations by email (the default).
     const emailBlocked = approvedAsKeyed() ? null : EMAIL_NEEDS_APPROVAL;
 
@@ -1776,9 +1857,11 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
 
       {can("eregister.stations.sending") ? (
         <SendingSwitchCard
+          onRead={readFirstHour}
           onSet={setSending}
+          sendFrom={sendFrom}
           sending={sending}
-          station={STATION.number}
+          station={sendingStation}
         />
       ) : null}
 
@@ -1828,7 +1911,11 @@ function Register({ keepsTyped }: { keepsTyped: boolean }) {
       </div>
 
       {live ? (
-        <QcQueue onDecided={showQcDecision} userId={sessionUser.id} />
+        <QcQueue
+          hourRevision={hourRevision}
+          onDecided={showQcDecision}
+          userId={sessionUser.id}
+        />
       ) : null}
 
       {/* Daily summaries beside the latest reports */}

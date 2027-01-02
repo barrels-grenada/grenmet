@@ -194,7 +194,16 @@ def cells_of(row: Sequence[str]) -> list[str]:
 
 
 def _peak(content: bytes, message: str) -> int:
-    """The most memory, in bytes, that refusing ``content`` takes."""
+    """The most memory, in bytes, that refusing ``content`` takes.
+
+    The lowest of three tries: tracemalloc also counts what other threads and the test
+    tools allocate meanwhile, and only the cost of the reading itself comes back in
+    every try.
+    """
+    return min(_peak_once(content, message) for _ in range(3))
+
+
+def _peak_once(content: bytes, message: str) -> int:
     tracemalloc.start()
     try:
         with pytest.raises(Cl1FormatError, match=message):
@@ -226,7 +235,8 @@ def test_the_limit_of_what_is_unpacked_covers_all_parts_together() -> None:
     padding = " " * (sheet_file.MAX_UNPACKED_BYTES // 3)
     content = raw_book(*cells_of(old_row()), padding, sheets=4)
     assert len(content) < 200_000
-    assert _peak(content, "too large") < MEGABYTE
+    # Each part unpacks to a third of the limit, and none is ever held as a whole.
+    assert _peak(content, "too large") < sheet_file.MAX_UNPACKED_BYTES // 4
 
 
 @pytest.mark.parametrize(

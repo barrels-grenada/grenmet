@@ -343,6 +343,23 @@ def test_hazard_and_grenada_times_are_on_the_picture(
     assert "Issued 21 Dec 2026, 3:00 pm. Expiry not stated (Grenada time)" in open_ended
 
 
+def test_map_distinguishes_the_warning_start_from_the_hazard(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    info = CapInfo(
+        event="Flood",
+        severity=CapSeverity.SEVERE,
+        effective=_SENT + timedelta(hours=2),
+        onset=_SENT + timedelta(hours=3),
+        expires=_ENDS,
+    )
+    area = CapArea(info_id=info.id, area_desc="Grenada", polygons=[_SEA_BOX])
+    drawn = _drawn_text(monkeypatch, *map_blocks([info], [area], sent=_SENT))
+    text = " ".join(drawn)
+    assert "Starts 21 Dec 2026, 5:00 pm" in text
+    assert "Expected from 21 Dec 2026, 6:00 pm" in text
+
+
 def test_area_outside_the_map_is_mentioned(monkeypatch: pytest.MonkeyPatch) -> None:
     near = _area(polygons=[_SEA_BOX])
     far = _area(polygons=[_box(-58.0, 12.0, -57.0, 13.0)])
@@ -820,6 +837,22 @@ def _card(
     return " ".join(words), img.convert("RGB").getpixel((5, 5))
 
 
+def test_social_card_names_the_expected_hazard_time(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    part = picture.Part(
+        severity="Severe",
+        headline="Flood warning",
+        areas=("Grenada",),
+        expires=_ENDS,
+        expected_from=_SENT + timedelta(hours=3),
+    )
+    text, colour = _card(monkeypatch, part)
+    assert "Expected from 21 Dec 2026, 6:00 pm (Grenada time)" in text
+    assert "Until 21 Dec 2026, 9:00 pm" in text
+    assert colour == picture.SEVERITY_COLORS["Severe"]
+
+
 @pytest.mark.parametrize(
     ("message_type", "standing", "title"),
     [
@@ -1205,3 +1238,52 @@ def test_a_part_that_has_ended_leaves_the_card_and_the_map(
         now=now,
     )
     assert _open(png).getpixel((5, 5)) == want
+
+
+@pytest.mark.parametrize(
+    ("message_type", "standing"), [("Cancel", "current"), ("Alert", "cancelled")]
+)
+def test_withdrawn_all_clear_on_both_pictures(
+    monkeypatch: pytest.MonkeyPatch, message_type: str, standing: picture.Standing
+) -> None:
+    card, colour = _card(
+        monkeypatch,
+        _part(all_clear=True, headline="Flood over"),
+        message_type=message_type,
+        standing=standing,
+    )
+    assert colour == picture.GREY
+    assert "Flood over" not in card
+    block = InfoBlock(
+        severity="Minor",
+        event="Flood",
+        expires=_ENDS,
+        areas=(_area(polygons=[_SEA_BOX]),),
+        all_clear=True,
+    )
+    blocks = [block]
+    seen: list[str] = []
+    real = ImageDraw.ImageDraw.text
+
+    def record(
+        self: ImageDraw.ImageDraw, xy: tuple[float, float], text: str, **kwargs: object
+    ) -> None:
+        real(self, xy, text, **kwargs)
+        seen.append(text)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(ImageDraw.ImageDraw, "text", record)
+        png = render_area_map(
+            identifier=_IDENTIFIER,
+            sent=_SENT,
+            message_type=message_type,
+            blocks=blocks,
+            standing=standing,
+            now=_NOW,
+        )
+
+    assert png
+    for words in (card, " ".join(seen)):
+        assert "ALL CLEAR WITHDRAWN" in words
+        assert "Check the warnings now in force" in words
+        assert "CANCELLED" not in words

@@ -27,6 +27,7 @@ from tests.stores.budget_support import (
     deputy_admin,
     manager,
     person,
+    put_deputy,
     requester,
     with_role,
 )
@@ -153,8 +154,6 @@ async def test_somebody_who_was_deleted_meanwhile_is_not_named_deputy(
     admin = await deputy_admin(db_async)
     chosen = await person(db_async, "dept_hq", "stores.budget_request.read")
     _deleted_before_the_lock(monkeypatch, chosen.id)
-    late = await async_client.put(
-        f"{API}/budget-deputy", headers=auth(admin), json={"user_id": str(chosen.id)}
-    )
+    late = await put_deputy(async_client, admin, chosen.id)
     assert late.status_code == 409, late.text
     assert (await db_async.scalars(select(BudgetDeputy))).all() == []

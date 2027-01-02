@@ -10,6 +10,7 @@ import {
   exchangeSessionForAccessToken as _exchangeSessionForAccessToken,
   logoutSession as _logoutSession,
   readSessionCookie as _readSessionCookie,
+  releaseSession as _releaseSession,
   requestApiClient,
 } from "@barrelsgd/auth/server";
 import { cookies } from "next/headers";
@@ -78,6 +79,11 @@ export const exchangeSessionForAccessToken = cache(
       background: background || (await isBackgroundRender()),
     })
 );
+
+/** For a session that no longer works: the person's other everyday apps stay open. */
+export function releaseSession(sessionToken: string): Promise<void> {
+  return _releaseSession(getAuthConfig(), sessionToken);
+}
 
 export function logoutSession(sessionToken: string): Promise<void> {
   return _logoutSession(getAuthConfig(), sessionToken);

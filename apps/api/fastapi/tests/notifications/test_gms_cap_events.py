@@ -1,6 +1,8 @@
 """GMS notifications raised by the CAP lifecycle: review requested, warning changed."""
 
 import copy
+import uuid
+from datetime import UTC, date, datetime
 from urllib.parse import quote
 
 import pytest
@@ -9,8 +11,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import RoleAssignmentScope, User
 from src.baseline.models import ApprovalPolicy
-from src.cap.models import CapAlert, CapLifecycleState, CapMessageType, CapScope
-from src.cap.notifications import notify_warning_changed
+from src.cap.models import (
+    CapAlert,
+    CapAuditEvent,
+    CapLifecycleState,
+    CapMessageType,
+    CapScope,
+)
+from src.cap.notifications import notify_review_requested, notify_warning_changed
 from src.cap.publish.content import format_time
 from src.cap.schemas import CapAlertAction, CapAlertCreate, CapPublishAction
 from src.cap.service import (
@@ -21,10 +29,11 @@ from src.cap.service import (
     submit_alert,
 )
 from src.hazard_library.cap_codes import CapSeverity
-from src.notifications import gms
+from src.notifications import events, gms
 from src.notifications.models import Notification, NotificationSetting
 from src.utils.datetime import utc_now
-from tests.cap.parts import add_part, message, now_and_later, refer
+from src.utils.timezones import GRENADA
+from tests.cap.parts import add_part, cancel_of_two, message, now_and_later, refer
 from tests.cap.test_cap_state_machine import _VALID_PAYLOAD_DICT
 from tests.factories import (
     assign_role,
@@ -33,6 +42,19 @@ from tests.factories import (
     make_role_with_permission,
     make_user,
 )
+from tests.notifications.test_gms_sweeps import _on_roster
+
+
+@pytest.fixture
+def roster_day(monkeypatch: pytest.MonkeyPatch) -> date:
+    now = datetime(2026, 12, 30, 12, tzinfo=UTC)
+    duty_roster = gms.duty_roster
+
+    async def roster(session: AsyncSession) -> tuple[set[uuid.UUID], bool]:
+        return await duty_roster(session, now)
+
+    monkeypatch.setattr(gms, "duty_roster", roster)
+    return now.astimezone(GRENADA).date()
 
 
 async def _gms_staff(db: AsyncSession) -> User:
@@ -189,13 +211,48 @@ async def test_a_test_warning_does_not_notify(db_async: AsyncSession) -> None:
     assert await _inbox(db_async, staff, gms.WARNING_CHANGED) == []
 
 
-async def test_submitting_asks_approvers_other_than_the_author_to_review(
+def test_review_requested_audience_describes_eligibility_for_added_roles() -> None:
+    event = events.get(gms.REVIEW_REQUESTED)
+
+    assert (
+        "people in added roles are told about a warning only if they can "
+        "read and approve that warning" in event.audience
+    )
+
+
+async def test_a_review_request_without_eligible_reviewers_logs_one_warning(
+    db_async: AsyncSession, caplog: pytest.LogCaptureFixture
+) -> None:
+    author = await make_user(db_async, superuser=True)
+    alert = await _alert(db_async, author)
+    stored = await db_async.get_one(CapAlert, alert.id)
+
+    sent = await notify_review_requested(
+        session=db_async, alert=stored, actor=author, ineligible_authors=(author.id,)
+    )
+
+    assert sent == 0
+    assert [
+        (record.levelname, record.getMessage())
+        for record in caplog.records
+        if record.name == "src.cap.notifications"
+    ] == [("WARNING", "No eligible reviewers for a warning review request")]
+
+
+async def test_submitting_asks_approvers_who_can_open_the_warning(
     db_async: AsyncSession,
 ) -> None:
     author = await make_user(db_async, superuser=True)
-    role, _ = await make_role_with_permission(db_async, "cap.alert.approve")
+    role, _ = await make_role_with_permission(
+        db_async, "cap.alert.approve", "cap.alert.read"
+    )
     approver = await make_user(db_async)
     await assign_role(db_async, user=approver, role=role, scope=RoleAssignmentScope.ALL)
+    approve_only, _ = await make_role_with_permission(db_async, "cap.alert.approve")
+    other = await make_user(db_async)
+    await assign_role(
+        db_async, user=other, role=approve_only, scope=RoleAssignmentScope.ALL
+    )
     alert = await _alert(db_async, author)
 
     await submit_alert(
@@ -210,6 +267,105 @@ async def test_submitting_asks_approvers_other_than_the_author_to_review(
     # Not public yet: the public page would say "not found", so open the staff page.
     assert asked.link_path == f"/cap/admin/{alert.id}"
     assert await _inbox(db_async, author, gms.REVIEW_REQUESTED) == []
+    assert await _inbox(db_async, other, gms.REVIEW_REQUESTED) == []
+
+
+@pytest.mark.parametrize(
+    ("other_on_duty", "off_duty_count"),
+    [
+        pytest.param(False, 2, id="falls-back-to-off-duty-approvers"),
+        pytest.param(True, 2, id="only-tells-other-on-duty-approver"),
+        pytest.param(False, 0, id="no-other-approver"),
+    ],
+)
+async def test_review_notice_prefers_on_duty_colleagues(
+    db_async: AsyncSession, other_on_duty: bool, off_duty_count: int, roster_day: date
+) -> None:
+    submitter = await make_user(db_async, superuser=True)
+    role, _ = await make_role_with_permission(
+        db_async, "cap.alert.approve", "cap.alert.read"
+    )
+    on_duty = [await make_user(db_async)] if other_on_duty else []
+    off_duty = [await make_user(db_async) for _ in range(off_duty_count)]
+    for approver in [submitter, *on_duty, *off_duty]:
+        await assign_role(
+            db_async, user=approver, role=role, scope=RoleAssignmentScope.ALL
+        )
+    for approver in [submitter, *on_duty]:
+        await _on_roster(db_async, approver, roster_day, "00:00", "00:00")
+    alert = await _alert(db_async, submitter)
+    stored = await db_async.get_one(CapAlert, alert.id)
+
+    sent = await notify_review_requested(
+        session=db_async, alert=stored, actor=submitter, ineligible_authors=()
+    )
+
+    expected = {approver.id for approver in on_duty or off_duty or [submitter]}
+    recipients = await db_async.scalars(
+        select(Notification.recipient_user_id).where(
+            Notification.event_key == gms.REVIEW_REQUESTED,
+            Notification.entity_id == str(alert.id),
+        )
+    )
+    assert sent == len(expected)
+    assert set(recipients) == expected
+
+
+async def test_review_notice_falls_back_to_an_eligible_off_duty_approver(
+    db_async: AsyncSession, roster_day: date
+) -> None:
+    author = await make_user(db_async, superuser=True)
+    alert = await _alert(db_async, author)
+    policy = await db_async.get_one(ApprovalPolicy, "cap")
+    policy.allow_self_approval = False
+
+    role, _ = await make_role_with_permission(
+        db_async, "cap.alert.approve", "cap.alert.read"
+    )
+    editor = await make_user(db_async)
+    off_duty = await make_user(db_async)
+    for approver in (editor, off_duty):
+        await assign_role(
+            db_async, user=approver, role=role, scope=RoleAssignmentScope.ALL
+        )
+    db_async.add(
+        CapAuditEvent(alert_id=alert.id, actor_user_id=editor.id, action="update")
+    )
+    scoped = await _gms_staff(db_async)
+    await assign_role(
+        db_async,
+        user=scoped,
+        role=role,
+        scope=RoleAssignmentScope.DEPARTMENT,
+        department_id="gms",
+    )
+    for approver in (editor, scoped):
+        await _on_roster(db_async, approver, roster_day, "00:00", "00:00")
+
+    extra_role, _ = await make_role_with_permission(db_async, "cap.alert.read")
+    extra = await make_user(db_async)
+    await assign_role(
+        db_async, user=extra, role=extra_role, scope=RoleAssignmentScope.ALL
+    )
+    db_async.add(
+        NotificationSetting(
+            organisation_id=gms.organisation_id(),
+            event_key=gms.REVIEW_REQUESTED,
+            recipient_roles=[extra_role.name],
+        )
+    )
+    await db_async.commit()
+
+    await submit_alert(
+        session=db_async,
+        current_user=author,
+        alert_id=alert.id,
+        payload=CapAlertAction(),
+    )
+
+    assert len(await _inbox(db_async, off_duty, gms.REVIEW_REQUESTED)) == 1
+    for user in (author, editor, scoped, extra):
+        assert await _inbox(db_async, user, gms.REVIEW_REQUESTED) == []
 
 
 @pytest.mark.parametrize("msg_type", [CapMessageType.ACK, CapMessageType.ERROR])
@@ -315,3 +471,39 @@ async def test_tell_reaches_configured_roles_when_no_recipient_is_found(
 
     assert told == 1
     assert len(await _inbox(db_async, holder, gms.FORECAST_OVERDUE)) == 1
+
+
+async def test_staff_hear_every_warning_that_one_cancel_ended(
+    db_async: AsyncSession,
+) -> None:
+    author = await make_user(db_async, superuser=True)
+    staff = await _gms_staff(db_async)
+    cancel = await cancel_of_two(db_async)
+
+    await notify_warning_changed(session=db_async, alert=cancel, actor=author)
+
+    (told,) = await _inbox(db_async, staff, gms.WARNING_CHANGED)
+    assert told.title == (
+        "Warning cancelled: Severe rain in the South; Moderate rain in the North"
+    )
+    assert "Also cancelled: Heavy rain for North." in told.body
+
+
+async def test_staff_hear_that_the_all_clear_was_withdrawn(
+    db_async: AsyncSession,
+) -> None:
+    author = await make_user(db_async, superuser=True)
+    staff = await _gms_staff(db_async)
+    clear = await message(db_async)
+    await add_part(db_async, clear, "North", CapSeverity.MINOR, -1, 6, all_clear=True)
+    cancel = await message(db_async, CapMessageType.CANCEL)
+    await refer(db_async, cancel, clear, hours_ago=0)
+
+    await notify_warning_changed(
+        session=db_async, alert=cancel, actor=author, about=clear
+    )
+
+    (told,) = await _inbox(db_async, staff, gms.WARNING_CHANGED)
+    assert "All Clear withdrawn: Heavy rain" in told.title
+    assert "Minor rain" not in told.title
+    assert "Check the warnings now in force" in told.body

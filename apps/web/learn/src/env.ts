@@ -18,6 +18,13 @@ function originOf(value: string | undefined, fallback: string): string {
   }
 }
 
+/** Off unless the value is exactly "true": a typing error publishes nothing. */
+const isOn = (value: string | undefined) => value === "true";
+
+/** Cloudflare Pages names the branch it builds: any but `main` is a test copy. */
+const isTestBranch = (branch: string | undefined) =>
+  Boolean(branch) && branch !== "main";
+
 export interface LearnEnv {
   /** The account app, for the menu of a signed-in visitor. */
   readonly ACCOUNT_APP_URL: string;
@@ -25,6 +32,17 @@ export interface LearnEnv {
   readonly AUTH_APP_URL: string;
   /** Public origin of this site, for metadata and the sign-in return address. */
   readonly LEARN_SITE_URL: string;
+  /**
+   * The Digital Grenada game and every link to it. On for `next dev` and for
+   * Pages test copies (staging). Off on live, and in any other build, until
+   * `LEARN_SHOW_ISLAND` is "true": the owner reviews its questions first.
+   */
+  readonly SHOW_ISLAND: boolean;
+}
+
+/** The game's page is `page.island.tsx`: a route only when this lists it. */
+export function pageExtensions(showIsland: boolean): string[] {
+  return showIsland ? ["island.tsx", "tsx", "ts"] : ["tsx", "ts"];
 }
 
 export function parseEnv(source: Record<string, string | undefined>): LearnEnv {
@@ -35,11 +53,18 @@ export function parseEnv(source: Record<string, string | undefined>): LearnEnv {
     ACCOUNT_APP_URL: auth.replace(AUTH_LABEL, "//account."),
     AUTH_APP_URL: auth,
     LEARN_SITE_URL: originOf(source.LEARN_SITE_URL, DEFAULT_SITE_URL),
+    SHOW_ISLAND:
+      isOn(source.LEARN_SHOW_ISLAND) ||
+      isTestBranch(source.CF_PAGES_BRANCH) ||
+      (source.NODE_ENV === "development" && !source.CF_PAGES_BRANCH),
   };
 }
 
 // Literal reads so the build can inline the public value.
 export const env = parseEnv({
+  CF_PAGES_BRANCH: process.env.CF_PAGES_BRANCH,
+  LEARN_SHOW_ISLAND: process.env.LEARN_SHOW_ISLAND,
+  NODE_ENV: process.env.NODE_ENV,
   LEARN_SITE_URL: process.env.LEARN_SITE_URL,
   NEXT_PUBLIC_AUTH_APP_URL: process.env.NEXT_PUBLIC_AUTH_APP_URL,
 });

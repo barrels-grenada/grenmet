@@ -25,7 +25,7 @@ const PASSKEY_PROMPT = `${AUTH_ORIGIN}/passkeys/new`;
 
 const CONTINUE = /^continue$/iu;
 const RESEND = /^send a new code$/iu;
-const NEW_CODE_SENT = /new code sent/iu;
+const NEW_CODE_SENT = /we sent a new email/iu;
 const CODE_SUBJECT = /is your Barrels code/iu;
 const USE_DEVICE = /^use face id or fingerprint$/iu;
 const NOT_NOW = /^not now$/iu;

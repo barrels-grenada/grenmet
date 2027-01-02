@@ -5,6 +5,7 @@ import { STORY_IMAGES } from "@/lib/story-images";
 export interface ArticleForData {
   readonly author: string;
   readonly dek: string;
+  readonly picture?: { readonly src: string } | null;
   readonly publishedAt: string;
   readonly section: string;
   readonly slug: string;
@@ -27,7 +28,12 @@ export function newsArticleJsonLd(
   article: ArticleForData
 ): Record<string, unknown> {
   const path = `/${article.section}/${article.slug}`;
-  const image = articleImageUrl(siteUrl, article.section, article.slug);
+  let image: string | undefined;
+  if (article.picture === undefined) {
+    image = articleImageUrl(siteUrl, article.section, article.slug);
+  } else if (article.picture) {
+    image = absoluteUrl(siteUrl, article.picture.src);
+  }
   return {
     "@context": "https://schema.org",
     "@type": "NewsArticle",

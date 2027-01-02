@@ -35,7 +35,8 @@ public address: `https://park.barrels.gd`. API: `apps/api/fastapi/src/carpark/AG
 - `src/env.ts` is the only place that reads `process.env`. `NEXT_PUBLIC_API_URL`
   is the API origin; unset means "not connected".
 - Errors: catch, show a fallback, call `reportError` (`src/lib/report-error.ts`).
-- Colours: the `--color-pwa-*` names in `src/styles/app.css`, never `--gm-*`. When
+- Colours: the shared Plain phone palette, with the shared action colour and the kit’s
+  other light fallbacks. Use `--color-pwa-*` names. When
   the look is decided, write `docs/design/carpark.md` and map it in
   `scripts/docs/design-md.test.mjs`.
 - `public/_headers` allows the production API origin in `connect-src` and nothing

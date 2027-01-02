@@ -96,6 +96,18 @@ describe("useStepUpRetry prompt", () => {
     expect(screen.getByRole("region", { name: "Change" })).toHaveFocus();
   });
 
+  it("returns focus to the button that opened the code prompt on cancel", () => {
+    render(<Host />);
+    const save = screen.getByRole("button", { name: "Save" });
+    save.focus();
+    fireEvent.click(save);
+    expect(screen.getByLabelText("Authenticator code")).toHaveFocus();
+    const cancel = screen.getByRole("button", { name: "Cancel this change" });
+    cancel.focus();
+    fireEvent.click(cancel);
+    expect(save).toHaveFocus();
+  });
+
   it("leaves the keyboard where the person has moved it meanwhile", () => {
     render(<Host />);
     fireEvent.click(screen.getByRole("button", { name: "Save" }));

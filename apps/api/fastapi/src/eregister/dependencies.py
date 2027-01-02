@@ -1,30 +1,52 @@
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from typing import Annotated
 
-from fastapi import Depends
+import asyncpg
+from fastapi import Depends, Header
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.browser import BrowserUser
 from src.auth.models import User
 from src.auth.policy import has_permission, require_permission
+from src.baseline.organisation_root import GAA_ORGANISATION_ID
+from src.baseline.product_author import AuthorDep
 from src.eregister.exceptions import RegisterDatabaseUnavailableError
+from src.exceptions import AuthorizationError, NotFoundError
+from src.organisations.dependencies import ORGANISATION_HEADER
+from src.organisations.push_agents_router import UploadAgent, UploadDevice
 
 from . import database
 
 
 async def get_session() -> AsyncGenerator[AsyncSession]:
-    session = database.create_session()
-    if session is None:
-        raise RegisterDatabaseUnavailableError()
     try:
+        session = database.create_session()
+        if session is None:
+            raise RegisterDatabaseUnavailableError()
         async with session:
             yield session
-    except (SQLAlchemyError, OSError, TimeoutError) as exc:
+    except (
+        SQLAlchemyError,
+        asyncpg.PostgresError,
+        asyncpg.InterfaceError,
+        OSError,
+    ) as exc:
         raise RegisterDatabaseUnavailableError() from exc
 
 
 RegisterSession = Annotated[AsyncSession, Depends(get_session)]
+
+
+async def station_device(binding_id: str, device: UploadAgent) -> UploadDevice:
+    if device.purpose != "station_readings":
+        raise AuthorizationError()
+    if device.binding_id != binding_id:
+        raise NotFoundError("Not found")
+    return device
+
+
+StationDevice = Annotated[UploadDevice, Depends(station_device)]
 
 
 def key_holder(permission_key: str) -> Callable[[User], Awaitable[User]]:
@@ -97,3 +119,17 @@ ObservationCorrecter = Annotated[
 ObservationRejecter = Annotated[
     User, Depends(key_holder("eregister.observations.reject"))
 ]
+
+
+async def require_climate_bulletin_author(
+    author: AuthorDep,
+    organisation: Annotated[str | None, Header(alias=ORGANISATION_HEADER)] = None,
+) -> User:
+    author.require_key("wxproducts.products.draft")
+    author.require_kind("climate-bulletin")
+    if organisation is not None and organisation.strip() != GAA_ORGANISATION_ID:
+        raise NotFoundError("Not found")
+    return author.user
+
+
+ClimateBulletinAuthor = Annotated[User, Depends(require_climate_bulletin_author)]

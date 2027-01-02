@@ -34,7 +34,10 @@
       // Payload regenerates these on every CMS dev start in its own format;
       // linting them fails check:ci with no real change.
       "!apps/web/cms/src/payload-types.ts",
-      "!apps/web/cms/src/app/(payload)/admin/importMap.js"
+      "!apps/web/cms/src/app/(payload)/admin/importMap.js",
+      // Digital Grenada, moved as written from the owner's prototype. Exempt until
+      // its lessons have been reviewed, then tidied (owner, 1 Jan 2027).
+      "!apps/web/learn/src/island"
     ]
   },
   // Biome 2.6 formats YAML by default. Keep .yml/.yaml files unformatted as
@@ -58,7 +61,10 @@
         "useImportsFirst": "off", // adopt separately
         "useNamedCaptureGroup": "off", // adopt separately
         "useDomQuerySelector": "off", // adopt separately
-        "noDescendingSpecificity": "off" // arrived in Biome 2.6.10; adopt separately
+        "noDescendingSpecificity": "off", // arrived in Biome 2.6.10; adopt separately
+        // Ultracite 8.4 expects Biome 2.6.11, where this fix is safe. In 2.6.10
+        // adding `u` can change what a pattern matches: drop with that update.
+        "useUnicodeRegex": { "level": "error", "fix": "unsafe" }
       },
       "performance": {
         "noAwaitInLoops": "off",

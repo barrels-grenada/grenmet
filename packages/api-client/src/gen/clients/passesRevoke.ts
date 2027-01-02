@@ -27,8 +27,8 @@ type PassesRevokeResponses = {
 
 /**
  * `POST /api/v1/passes/org/applications/{pass_id}/revoke`
- * @description Invalidate the pass immediately and notify the operations log.
- * @summary Revoke an issued pass
+ * @description Invalidate issued passes in the chain and notify the operations log. An expired or replaced predecessor keeps its state.
+ * @summary Revoke an issued pass or its issued successors
  */
 export function passesRevoke<ThrowOnError extends boolean = true>(
   options: Options<

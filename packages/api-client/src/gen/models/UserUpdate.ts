@@ -11,6 +11,10 @@ export type UserUpdate = {
    * @default 'none'
    */
   cms_access?: StaffMePublicPropertiesCmsAccessEnum;
+  /**
+   * @default 'none'
+   */
+  cms_signal_access?: StaffMePublicPropertiesCmsAccessEnum;
   email?: string | null;
   username?: string | null;
   title?: Title | null;
@@ -23,4 +27,13 @@ export type UserUpdate = {
   password?: string | null;
   is_active?: boolean | null;
   is_superuser?: boolean | null;
+  /**
+   * @description Only with `is_active: true` on an account that its owner closed (`closed_until`): also remove the authenticator and its recovery codes. Without it they stay and the owner needs them to sign in. 409 otherwise.
+   * @default false
+   */
+  remove_authenticator?: boolean;
+  /**
+   * @description With `is_active: true`: the `closure_id` that the administrator was shown. Needed to restore an account that its owner closed. 409, and nothing is changed, without it or when that closing has ended meanwhile, for example because somebody else restored the account.
+   */
+  restore_closure_id?: string | null;
 };

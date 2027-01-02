@@ -27,7 +27,7 @@ type HrCreateDeductionTypeResponses = {
 
 /**
  * `POST /api/v1/hr/payroll/deduction-types`
- * @description Percentage of basic or gross, fixed, or a split premium; may require the employee's authorisation. Needs organisation-wide hr.payroll.rates.manage and two-step verification.
+ * @description Percentage of basic or gross, fixed, or a split premium; may require the employee's authorisation. Needs organisation-wide hr.payroll.rates.manage and a fresh step-up (403 code step_up_required).
  * @summary Add a dated deduction type
  */
 export function hrCreateDeductionType<ThrowOnError extends boolean = true>(

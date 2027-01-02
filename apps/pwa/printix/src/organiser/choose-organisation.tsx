@@ -1,5 +1,6 @@
 import type { TicketingOrganiserOrganisation } from "@barrelsgd/api-client";
 import { AskToJoin } from "@barrelsgd/pwa-kit/components/ask-to-join";
+import { APP_NAME } from "@/app-name";
 import { env } from "@/env";
 import type { Problem } from "@/organiser/errors";
 import { problemMessage } from "@/organiser/errors";
@@ -21,7 +22,7 @@ interface ChooseOrganisationProps {
 }
 
 /**
- * Lists the organisations this person can run Printix for. Only shown when the
+ * Lists the organisations this person can run the scanner for. Only shown when the
  * person has several: one organisation is opened straight away by the app.
  */
 export function ChooseOrganisation({
@@ -53,7 +54,7 @@ export function ChooseOrganisation({
     return (
       <section className="flex flex-col gap-4">
         <p className={NOTE} role="status">
-          Your account has no Printix role yet. Ask to join, and your
+          Your account has no {APP_NAME} role yet. Ask to join, and your
           organisation decides.
         </p>
         <AskToJoin

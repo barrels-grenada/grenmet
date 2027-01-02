@@ -1,5 +1,5 @@
+from datetime import UTC, datetime, timedelta
 from datetime import date as CalendarDate
-from datetime import datetime
 from typing import Annotated, Any, Literal, Self
 from uuid import UUID, uuid4
 
@@ -14,14 +14,68 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+from pydantic_core import PydanticCustomError
 
 from src.auth import shown_names
 from src.models import BaseModel, UtcDateTime, datetime_to_gmt_str
+from src.utils.datetime import device_timestamp
+from src.utils.query_types import SqlText
 
 from . import transitions
+from .exceptions import ReadingBatchTooLargeError
 from .transitions import RegisterState
 
 ObservationKind = Literal["SYNOP", "METAR", "SPECI"]
+MAX_STATION_READINGS = 500
+
+
+class StationReading(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    observed_at: UtcDateTime
+    tag: str = Field(pattern=r"^[A-Z0-9_]{1,16}$")
+    value: SqlText = Field(max_length=256)
+    status: list[Annotated[SqlText, Field(max_length=64)]] = Field(max_length=32)
+    raw: SqlText = Field(max_length=2048)
+
+    @field_validator("observed_at", mode="before")
+    @classmethod
+    def _observed_at(cls, value: object) -> datetime:
+        # The time is part of the reading's permanent key.
+        observed_at = device_timestamp(value)
+        now = datetime.now(UTC)
+        if observed_at < now - timedelta(days=90):
+            raise PydanticCustomError(
+                "reading_too_old", "Reading is more than 90 days old."
+            )
+        if observed_at > now + timedelta(minutes=10):
+            raise PydanticCustomError(
+                "reading_too_early",
+                "Reading is more than 10 minutes ahead of the server clock.",
+            )
+        return observed_at.astimezone(UTC)
+
+
+class StationReadingBatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    readings: list[StationReading] = Field(
+        min_length=1, max_length=MAX_STATION_READINGS
+    )
+
+    @field_validator("readings", mode="before")
+    @classmethod
+    def _limit_before_validating_rows(cls, value: object) -> object:
+        if isinstance(value, list) and len(value) > MAX_STATION_READINGS:
+            raise ReadingBatchTooLargeError()
+        return value
+
+
+class StationReadingReceipt(BaseModel):
+    received_at: UtcDateTime
+    stored: int = Field(ge=0)
+    duplicates: int = Field(ge=0)
+    conflicts: int = Field(ge=0)
 
 
 class SynopWorkbook(BaseModel):
@@ -457,6 +511,13 @@ class StationSettings(BaseModel):
             "While false, hand WIS2 and email sends are refused too."
         ),
     )
+    send_from: UtcDateTime | None = Field(
+        default=None,
+        description=(
+            "First UTC hour eRegister may send; earlier hours are record only. "
+            "Null until a person sets it."
+        ),
+    )
     updated_at: UtcDateTime | None = None
     updated_by: str | None = None
 
@@ -474,6 +535,32 @@ class StationSendingUpdate(BaseModel):
     """Turn the sends queued on approval on or off for one station."""
 
     enabled: bool
+    send_from: AwareDatetime | None = Field(
+        default=None,
+        description=(
+            "First whole UTC hour eRegister may send. Omitted keeps the stored one."
+        ),
+    )
+    expected_send_from: AwareDatetime | None = Field(
+        default=None,
+        description=(
+            "The first hour the caller read, null for none. When present and no "
+            "longer the stored one, nothing changes (409). Omitted is not checked."
+        ),
+    )
+
+    @field_validator("send_from")
+    @classmethod
+    def whole_hour(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return None
+        try:
+            value = value.astimezone(UTC)
+        except OverflowError as error:
+            raise ValueError("send_from is outside the calendar") from error
+        if value.minute or value.second or value.microsecond:
+            raise ValueError("send_from must be a whole hour")
+        return value
 
 
 StationSourceKind = Literal["manual", "automatic"]
@@ -664,6 +751,24 @@ class PublicMonthSummaryResponse(BaseModel):
     summary: PublicMonthSummary | None = None
 
 
+class ClimateSeasonMetric(BaseModel):
+    value: float | None
+    days_counted: int
+    days_expected: int
+    incomplete_months: list[str]
+    reason: str | None
+
+
+class ClimateSeasonSummary(BaseModel):
+    period_start: CalendarDate
+    period_end: CalendarDate
+    rainfall: ClimateSeasonMetric
+    wet_days: ClimateSeasonMetric
+    tmax: ClimateSeasonMetric
+    tmin: ClimateSeasonMetric
+    provisional: bool
+
+
 class ClimateIndices(BaseModel):
     """Core ETCCDI / Climpact indices for one period; null when not reported."""
 
@@ -788,8 +893,9 @@ class WmoDeliveryDay(BaseModel):
     sending_off: int = Field(
         default=0,
         description=(
-            "Unsent hours while the station's sending switch was off: record only "
-            "by design, so not counted as expected, late or missing."
+            "Unsent hours while the station's sending switch was off, or before its "
+            "`send_from`: record only by design, so not counted as expected, late or "
+            "missing."
         ),
     )
 

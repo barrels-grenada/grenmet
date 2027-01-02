@@ -728,6 +728,7 @@ describe("BookingFlow wording and announcements", () => {
 });
 
 const ADA = {
+  accountId: "ada",
   email: "ada@example.com",
   name: "Ada Lovelace",
   phone: "+1 473 555 0100",
@@ -789,6 +790,7 @@ describe("signed-in visitor", () => {
     const signOut = screen.getByRole("button", { name: "Sign out" });
     expect(signOut.closest("form")).toHaveAttribute("action", "/auth/logout");
     expect(signOut.closest("form")).toHaveAttribute("method", "post");
+    expect(signOut.closest("form")).toHaveFormValues({ account: "ada" });
     // The sign-out form is not inside the booking form (forms cannot nest).
     expect(
       screen.getByRole("form", { name: "Book an appointment" })

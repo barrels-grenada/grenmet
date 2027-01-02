@@ -4,9 +4,10 @@
 // checks the same table as those tests (issue #1622). Keep the three in step.
 //
 // A colour is usable when it is six-digit hex and reaches 4.5:1 against white
-// (the text on buttons). Otherwise mail prints the Barrels navy.
+// (the text on buttons). Otherwise mail prints the Barrels blue.
 
-export const NAVY = "#0b132b";
+// The light action copy is maintained by design-system-sync.mjs.
+export const DEFAULT_ACCENT = "#0a66ff";
 export const MIN_CONTRAST = 4.5;
 const HEX = /^#[0-9a-fA-F]{6}$/u;
 
@@ -40,9 +41,9 @@ export function pageAccent(value: string | null | undefined): string | null {
   return null;
 }
 
-/** The accent the emails print: lower-case hex that passes, else navy. */
+/** The accent the emails print: lower-case hex that passes, else the default. */
 export function safeAccent(value: string | null | undefined): string {
-  return pageAccent(value) ?? NAVY;
+  return pageAccent(value) ?? DEFAULT_ACCENT;
 }
 
 /**

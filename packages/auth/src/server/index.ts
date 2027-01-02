@@ -1,6 +1,7 @@
 export {
   type AccountStatus,
   accountStatusResponse,
+  browserSignOutResponse,
   noticeCookieName,
   refuseSignOutOfOther,
   signOutOfAllAppsResponse,
@@ -31,6 +32,7 @@ export { isCloudflareWorker } from "./cloudflare-worker";
 export { type ApiRequest, requestApiClient } from "./request-api-client";
 export {
   createSession,
+  endReplacedSession,
   exchangeSessionForAccessToken,
   getEffectiveAccess,
   loginWithPassword,
@@ -38,9 +40,12 @@ export {
   logoutSession,
   readSessionState,
   refreshSession,
+  releaseSession,
   requestPasswordRecovery,
   resetPassword,
+  type SignOutOfBrowser,
   sessionAccountId,
+  signOutOfBrowser,
 } from "./session";
 export {
   isLockedAnswer,

@@ -127,6 +127,7 @@ function NewAction({
       <KeptForm
         action={`/api/org/${encodeURIComponent(org)}/actions`}
         className="bg-card mt-3 space-y-4 rounded-md border p-4"
+        comesBack
         once={randomUUID()}
       >
         {from ? (
@@ -186,7 +187,7 @@ function StepButton({
   version: string;
 }) {
   return (
-    <form action={api} method="post">
+    <form action={api} autoComplete="off" method="post">
       <WriterField />
       <input name="change" type="hidden" value={change} />
       <input name="version" type="hidden" value={version} />
@@ -255,13 +256,13 @@ function ActionRow({
         </p>
         <p className="text-lg font-semibold break-words whitespace-pre-wrap">
           <a
-            className="underline-offset-2 hover:underline"
+            className="underline-offset-2 hover:underline max-lg:inline-block max-lg:min-h-11 max-lg:max-w-full max-lg:content-center"
             href={`${base}/log/entries/${encodeURIComponent(action.id)}`}
           >
             {action.text}
           </a>
         </p>
-        <p className="text-muted-foreground flex flex-wrap gap-x-4 break-words">
+        <p className="text-muted-foreground flex flex-wrap gap-x-4">
           <span>{who || "Nobody named"}</span>
           {action.airport ? <span>{airportName(action.airport)}</span> : null}
           {action.location ? <span>{action.location}</span> : null}
@@ -315,7 +316,7 @@ function ActionRow({
               <summary className={SUMMARY}>
                 Who and when<span className="sr-only">: {action.text}</span>
               </summary>
-              <KeptForm action={api} className="mt-3 space-y-4">
+              <KeptForm action={api} className="mt-3 space-y-4" comesBack>
                 <input name="change" type="hidden" value="assign" />
                 <input name="version" type="hidden" value={action.updated_at} />
                 <input
@@ -343,7 +344,7 @@ function ActionRow({
               <summary className={SUMMARY}>
                 Drop<span className="sr-only">: {action.text}</span>
               </summary>
-              <KeptForm action={api} className="mt-3 space-y-4">
+              <KeptForm action={api} className="mt-3 space-y-4" comesBack>
                 <input name="change" type="hidden" value="drop" />
                 <input name="version" type="hidden" value={action.updated_at} />
                 <label className="block">

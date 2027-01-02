@@ -22,10 +22,14 @@ const ANONYMOUS_VIEWER: Profile = {
   visibility: "public",
 };
 
+/** The signed-in member. `accountId` goes with a sign-out; a guest has none. */
+export type Viewer = Profile & { readonly accountId?: string };
+
 /** A signed-in member with no API profile yet (e.g. the Events DB is down). */
-function profileFromSession(session: EventsSession): Profile {
+function profileFromSession(session: EventsSession): Viewer {
   return {
     ...ANONYMOUS_VIEWER,
+    accountId: session.userId,
     id: session.userId,
     name: session.fullName || session.email,
   };
@@ -35,7 +39,7 @@ function profileFromSession(session: EventsSession): Profile {
  * The current viewer: the signed-in member's profile, or a guest stand-in so
  * public pages render without branching. Use `isSignedIn` to tell them apart.
  */
-export const getViewer = cache(async (): Promise<Profile> => {
+export const getViewer = cache(async (): Promise<Viewer> => {
   const session = await getSession();
   if (!session) {
     return ANONYMOUS_VIEWER;
@@ -46,6 +50,7 @@ export const getViewer = cache(async (): Promise<Profile> => {
     ).unwrap();
     return {
       ...ANONYMOUS_VIEWER,
+      accountId: session.userId,
       id: mine.handle,
       handle: mine.handle,
       name: mine.display_name,
@@ -63,7 +68,7 @@ export const getViewer = cache(async (): Promise<Profile> => {
 });
 
 /** For member-only pages: send visitors to sign in, then back here. */
-export async function requireViewer(returnTo: string): Promise<Profile> {
+export async function requireViewer(returnTo: string): Promise<Viewer> {
   const viewer = await getViewer();
   if (!isSignedIn(viewer)) {
     redirect(`/sign-in?returnTo=${encodeURIComponent(returnTo)}`);

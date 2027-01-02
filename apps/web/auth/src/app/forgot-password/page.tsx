@@ -17,7 +17,8 @@ export default async function ForgotPasswordPage({ searchParams }: PageProps) {
   return (
     <AuthShell>
       <AuthHeading title="Reset your password">
-        Enter the email linked to your account and we'll send a reset link.
+        Enter the email linked to your account. We'll send an email that says
+        how to get back in.
       </AuthHeading>
       <ForgotPasswordForm returnTo={returnTo} />
     </AuthShell>

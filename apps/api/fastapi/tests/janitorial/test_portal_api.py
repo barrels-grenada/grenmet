@@ -571,7 +571,7 @@ async def test_writes_refuse_a_viewer_who_lacks_the_route_key(
 
 
 async def test_each_manage_key_opens_only_its_own_area(
-    api: Callable[..., httpx.AsyncClient],
+    api: Callable[..., httpx.AsyncClient], accounts: Accounts
 ) -> None:
     pattern = {"siteId": 1, "name": "Day", "startsAt": "06:00", "endsAt": "14:00"}
     # Staff and shifts managers are not catalogue managers, and vice versa.
@@ -582,7 +582,12 @@ async def test_each_manage_key_opens_only_its_own_area(
         assert (
             await client.post(f"{BASE}/contractors", json={"name": "A"})
         ).status_code == 201
-    async with api("janitorial.view", "janitorial.shifts.manage") as client:
+    supervisor = accounts.add("sup@gaa.example.com", "Sam", "Supervisor")
+    async with api(*MANAGER) as client:
+        await client.post(
+            f"{BASE}/grants", json={"email": supervisor.email, "buildingIds": [1]}
+        )
+    async with api(*SUPERVISOR, user_id=supervisor.id) as client:
         assert (
             await client.post(f"{BASE}/contractors", json={"name": "B"})
         ).status_code == 403

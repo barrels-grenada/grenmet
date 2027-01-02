@@ -10,7 +10,7 @@ anti-pattern table and the long testing notes: `docs/api/fastapi-conventions.md`
 ## Commands (from `apps/api/fastapi`; host stack uses `docker compose exec api …`)
 
 ```bash
-uv run --frozen --package fast-back pytest [tests/<domain>/]  # tests
+uv run --frozen --package fast-back pytest tests/<domain>/  # tests
 uv run --frozen --package fast-back alembic [-c src/<domain>/alembic.ini] upgrade head  # migrations
 ./scripts/lint.sh  # Ruff + format check + mypy
 ```
@@ -52,7 +52,7 @@ Import modules, not symbols, across and within domains (`from . import service`,
 
 ## Observability
 
-Structured JSON logging (`src/logging_config.py`; `LOG_FORMAT=text` locally). Every service file has `logger = logging.getLogger(__name__)`; log business events at `INFO` with `extra={}`, permission denials at `WARNING`. Never swallow an unexpected exception: log or re-raise (`logger.error`/`exception` reach Sentry). No APM agent (ddtrace): uptime is Better Stack, errors and cron check-ins are Sentry, counters are `src/operational_metrics.py` (`docs/operations/analytics-monitoring.md`).
+Structured JSON logging (`src/logging_config.py`; `LOG_FORMAT=text` locally). Never log passwords, codes, tokens, typed text, or HR and security report contents; name people by internal ID. Every service file has `logger = logging.getLogger(__name__)`; log business events at `INFO` with `extra={}`, permission denials at `WARNING`. Never swallow an unexpected exception: log or re-raise (`logger.error`/`exception` reach Sentry). No APM agent (ddtrace): uptime is Better Stack, errors and cron check-ins are Sentry, counters are `src/operational_metrics.py` (`docs/operations/analytics-monitoring.md`).
 
 Sentry content is minimised by `src/telemetry.py`; only `area`, `digest` and `request_id` tags survive. `WARNING` and above also go to Sentry Logs: pass values as `%s` arguments, never f-strings (text arguments become `<text>`; emails and long numbers are redacted). From `extra=` only `user_id`, `organisation_id`, `actor_id`, `subject_id`, `target_id`, `request_id`, `area` and `error_type` survive; put a technical value in one of those (`error_type` for an exception class name).
 
@@ -61,7 +61,7 @@ Sentry content is minimised by `src/telemetry.py`; only `area`, `digest` and `re
 - Async tests with `async_client` and `db_async` from `conftest.py`; never a sync `TestClient` or the legacy `client`/`db`. Use a real database and real JWTs (`superuser_token_headers_async`, `normal_user_token_headers_async`); `app.dependency_overrides` only for external services or forced error paths (`TESTING.md`). Do not mock `AsyncSession`.
 - No network: `tests/network_guard.py` allows only loopback, the database and Redis; mock the call (`@pytest.mark.allow_network` is the rare exception).
 - Default seed data (`init_db_async`, e.g. sites `barrels` and `signal`) exists only after `db_async` runs; a test posting to the API without it needs `@pytest.mark.usefixtures("db_async")`.
-- Fresh worktree on the host: run through `scripts/agents/api-env.sh` from the repo root; the optional RAM-backed Postgres via `scripts/agents/test-db.sh up` (host only, 127.0.0.1:5433, used automatically while running). The agent dev container has no Docker CLI, so `test-db.sh up` fails there; use the host-database override in `docs/api/fastapi-conventions.md` ("Running from the agent dev container"). Cloud sessions are bootstrapped by `scripts/agents/cloud-bootstrap.sh`; sync both `fast-back` and `gms-ingest`. Env block, worker counts and `pytest --shard i/n`: `docs/api/fastapi-conventions.md`, `docs/api/development.md`.
+- Fresh worktree on the host: run through `scripts/agents/api-env.sh` from the repo root; the optional RAM-backed Postgres via `scripts/agents/test-db.sh up` (host only, 127.0.0.1:5433, used automatically while running). The agent dev container has no Docker CLI, so `test-db.sh up` fails there; use the host-database override in `docs/api/fastapi-conventions.md` ("Running from the agent dev container"). Cloud sessions are bootstrapped by `scripts/agents/cloud-bootstrap.sh`; sync both `fast-back` and `gms-ingest`. Env block and worker counts: `docs/api/fastapi-conventions.md`, `docs/api/development.md`.
 - Format only files you own (`ruff format <files>`); a bare `ruff format src alembic` rewrites unrelated migrations.
 - After any `schemas.py` edit run `pytest tests/test_schema_datetime_guard.py -q` (seconds, #4119): a new `dict[str, Any]` or `dict[str, str]` field fails it in CI otherwise. Prefer a typed model; add a `MAP_TYPE_EXEMPTIONS` entry only for genuinely opaque data. More CI-only checks to run locally: `api-change` skill step 7.
-- Run the touched domains' tests (`pytest tests/<domain>/`) before pushing; the pre-push hook does not run pytest. Never point a test database at a development or production database.
+- Run the touched domains' tests (`pytest tests/<domain>/`) before pushing; the pre-push hook does not run pytest. Leave several large domains or the whole suite to CI: such a run stops at the start (`docs/testing.md`, "Locally"). Never point a test database at a development or production database.

@@ -1,6 +1,18 @@
-import type { CollectionConfig } from "payload";
+import type { Access, CollectionConfig } from "payload";
 import { isEditor } from "../access";
+import { hasPermission, SIGNAL_PUBLISH_KEY } from "../lib/permissions";
 import type { PUBLICATION_ACTIONS } from "../lib/publication-log";
+
+const SIGNAL_COLLECTIONS = ["signal-stories", "signal-briefs"];
+
+/** Each publication's editors read its own records; somebody in both, all. */
+const readLog: Access = ({ req }) => {
+  const weather = isEditor(req.user);
+  const signal = hasPermission(req.user, SIGNAL_PUBLISH_KEY);
+  if (weather && signal) return true;
+  if (weather) return { collection: { not_in: SIGNAL_COLLECTIONS } };
+  return signal ? { collection: { in: SIGNAL_COLLECTIONS } } : false;
+};
 
 /**
  * Who published, unpublished or scheduled each item, and when. Written by the
@@ -18,7 +30,7 @@ export const PublicationLog: CollectionConfig = {
   },
   access: {
     create: () => false,
-    read: ({ req }) => isEditor(req.user),
+    read: readLog,
     update: () => false,
     delete: () => false,
   },

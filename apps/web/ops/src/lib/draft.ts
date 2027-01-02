@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { env } from "@/lib/env";
+import { LOG_START_WORDS } from "@/lib/log-start-words";
 
 /**
  * What a refused plain form post keeps: the typed fields and why it was
@@ -33,12 +34,24 @@ export const DRAFT_COOKIES = [0, 1, 2].map(
 export const DRAFT_MAX_AGE = 300;
 /** Which page holds a draft, on "/" so that sign-out can clear it. */
 export const DRAFT_PATH_COOKIE = `${DRAFT_COOKIES_SECURE ? "__Host-" : ""}ops_draft_at`;
+export const LOG_DRAFT_COOKIES = [0, 1, 2].map(
+  (i) => `${CHUNK_PREFIX}ops_log_draft${i}`
+);
+export const LOG_DRAFT_PATH_COOKIE = `${DRAFT_COOKIES_SECURE ? "__Host-" : ""}ops_log_draft_at`;
+
+export function draftCookieNames(about: string) {
+  return about.endsWith("/log")
+    ? { chunks: LOG_DRAFT_COOKIES, marker: LOG_DRAFT_PATH_COOKIE }
+    : { chunks: DRAFT_COOKIES, marker: DRAFT_PATH_COOKIE };
+}
+
 export const SIGNED_OUT_REASON = "Your session ended. Sign in again.";
 /**
  * The only sentences a kept reason may be. A cookie value is never shown as
  * written: anything else is dropped, and the page says its own words.
  */
 export const DRAFT_REASONS: readonly string[] = [
+  ...Object.values(LOG_START_WORDS),
   "This shift already has a handover. Open it, or withdraw it first.",
   "That log is archived, or this shift already has a handover. Check the list.",
   "This log is archived",
@@ -52,6 +65,13 @@ export const DRAFT_REASONS: readonly string[] = [
   "Organisation not found.",
   SIGNED_OUT_REASON,
 ];
+const ENDED = /[.!?]$/u;
+
+/** The API's sentences and those of the field checks come without a full stop. */
+export function sentence(text: string): string {
+  return ENDED.test(text) ? text : `${text}.`;
+}
+
 /** The only typed fields worth keeping; anything else posted is dropped. */
 const KEPT = ["from", "to", "note"];
 const CHUNK = 3500;
@@ -94,17 +114,19 @@ function encode(draft: Signed): string {
 
 /** One value for each cookie name; "" for a cookie to clear. */
 export function draftCookies(draft: Draft): [string, string][] {
+  const { chunks } = draftCookieNames(draft.about);
+  const allowed = draft.about.endsWith("/log") ? ["name", "edit_rule"] : KEPT;
   const fields = Object.fromEntries(
-    Object.entries(draft.fields).filter(([name]) => KEPT.includes(name))
+    Object.entries(draft.fields).filter(([name]) => allowed.includes(name))
   );
   const at = Date.now();
   let text = encode({ ...draft, fields, at });
-  if (text.length + SEAL_LENGTH > CHUNK * DRAFT_COOKIES.length) {
+  if (text.length + SEAL_LENGTH > CHUNK * chunks.length) {
     // Far over any field's limit: keep the reason, not the text.
     text = encode({ ...draft, fields: {}, at });
   }
   const sealed = seal(text);
-  return DRAFT_COOKIES.map((name, i) => [
+  return chunks.map((name, i) => [
     name,
     sealed.slice(i * CHUNK, (i + 1) * CHUNK),
   ]);
@@ -125,8 +147,12 @@ function isFresh(at: unknown): boolean {
 
 type ReadCookie = (name: string) => string | undefined;
 
-function readDraft(read: ReadCookie, by: string): Draft | null {
-  const text = unseal(DRAFT_COOKIES.map((name) => read(name) ?? "").join(""));
+function readDraft(
+  read: ReadCookie,
+  by: string,
+  chunks = DRAFT_COOKIES
+): Draft | null {
+  const text = unseal(chunks.map((name) => read(name) ?? "").join(""));
   if (!text) return null;
   try {
     const bytes = Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
@@ -140,7 +166,9 @@ function readDraft(read: ReadCookie, by: string): Draft | null {
       isFields(value.fields)
       ? {
           ...value,
-          reason: DRAFT_REASONS.includes(value.reason) ? value.reason : "",
+          reason: DRAFT_REASONS.includes(value.reason)
+            ? sentence(value.reason)
+            : "",
         }
       : null;
   } catch {
@@ -159,6 +187,6 @@ export function draftFor(
   read: ReadCookie,
   { about, by }: { about: string; by: string }
 ): Draft | null {
-  const draft = readDraft(read, by);
+  const draft = readDraft(read, by, draftCookieNames(about).chunks);
   return draft?.about === about ? draft : null;
 }

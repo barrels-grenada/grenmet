@@ -82,8 +82,13 @@ export const answerPublicSchema = z.object({
   known_finding_id: z.union([z.string(), z.null().nullable()]),
   /**
    * Answered By
+   * All zeroes when the caller may not read the words of the answer.
    */
   answered_by: z.uuid(),
+  /**
+   * Answered By Name
+   */
+  answered_by_name: z.union([z.string(), z.null().nullable()]).optional(),
   /**
    * Client Time
    */

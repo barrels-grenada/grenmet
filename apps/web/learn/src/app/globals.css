@@ -3,25 +3,25 @@
 @import "@barrelsgd/ui/styles/app-feel";
 @import "@barrelsgd/ui/styles/globals";
 @import "@barrelsgd/ui/styles/layout";
+@import "@barrelsgd/ui/styles/barrels";
 
 /* Tailwind v4 only auto-scans this app's own source; scan the shared package
    so the reused primitives' utilities are generated (docs/design-system.md). */
 @source "../../node_modules/@barrelsgd/ui/src";
 
-/* Barrels "Plain" (docs/design/barrels.md): the values of
-   apps/web/barrels/brand.css on the shared semantic layer. Light by default;
-   dark follows the device, with no switch and no script. */
+/* Map the shared Barrels "Plain" palette to Learn semantics.
+   Both stylesheets follow the device colour scheme (docs/design/barrels.md). */
 :root {
-  --learn-ground: #ffffff;
-  --learn-ink: #111111;
-  --learn-muted: #5c5c5c;
-  --learn-mist: #f5f5f5;
-  --learn-line: #e3e3e3;
-  --learn-field-line: #767676;
-  --learn-blue: #0a66ff;
-  --learn-on-blue: #ffffff;
-  --learn-positive: #00843d;
-  --learn-negative: #cc0033;
+  --learn-ground: var(--barrels-ground);
+  --learn-ink: var(--barrels-ink);
+  --learn-muted: var(--barrels-muted);
+  --learn-mist: var(--barrels-mist);
+  --learn-line: var(--barrels-line);
+  --learn-field-line: var(--barrels-field-line);
+  --learn-blue: var(--barrels-blue);
+  --learn-on-blue: var(--barrels-on-blue);
+  --learn-positive: var(--barrels-positive);
+  --learn-negative: var(--barrels-negative);
 
   --brand-font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
   --background: var(--learn-ground);
@@ -45,16 +45,6 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --learn-ground: #0d0d0f;
-    --learn-ink: #ffffff;
-    --learn-muted: #c9c9c9;
-    --learn-mist: #1a1a1d;
-    --learn-line: #2e2e33;
-    --learn-field-line: #8a8a8a;
-    --learn-blue: #4d94ff;
-    --learn-on-blue: #0d0d0f;
-    --learn-positive: #3ecf7a;
-    --learn-negative: #ff6b81;
     /* A menu lies above the page, so it is a step lighter than the ground. */
     --popover: var(--learn-mist);
     --accent: var(--learn-line);

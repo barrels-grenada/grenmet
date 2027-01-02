@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Profile } from "@/domain/types";
 import { SiteHeader } from "./site-chrome";
@@ -15,6 +15,7 @@ vi.mock("next/link", () => ({
     </a>
   ),
 }));
+vi.mock("@/env", () => ({ env: { AUTH_APP_URL: "https://auth.test" } }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/" }));
 vi.mock("./nav-link", () => ({
   BottomNav: () => null,
@@ -23,9 +24,6 @@ vi.mock("./nav-link", () => ({
 }));
 vi.mock("@barrelsgd/ui/components/consent-prompt", () => ({
   PrivacyChoicesButton: () => null,
-}));
-vi.mock("@/components/community/person-avatar", () => ({
-  PersonAvatar: () => null,
 }));
 
 const GUEST: Profile = {
@@ -55,5 +53,31 @@ describe("events site header", () => {
     render(<SiteHeader viewer={{ ...GUEST, id: "member-1", name: "Ann" }} />);
 
     expect(screen.queryByRole("link", { name: "Sign in" })).toBeNull();
+  });
+
+  it("gives a member the shared account menu, with their plans and Sign out", async () => {
+    render(
+      <SiteHeader
+        account={{ email: "ann@example.test", userId: "ann" }}
+        viewer={{ ...GUEST, id: "member-1", name: "Ann" }}
+      />
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Account menu for Ann" })
+    );
+
+    expect(await screen.findByText("ann@example.test")).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "My plans" })).toHaveAttribute(
+      "href",
+      "/me"
+    );
+    expect(
+      screen.getByRole("menuitem", { name: "Manage your Barrels account" })
+    ).toBeInTheDocument();
+    const form = screen
+      .getByRole("menuitem", { name: "Sign out" })
+      .closest("form");
+    expect(form).toHaveAttribute("action", "/auth/logout");
+    expect(form).toHaveFormValues({ account: "ann" });
   });
 });

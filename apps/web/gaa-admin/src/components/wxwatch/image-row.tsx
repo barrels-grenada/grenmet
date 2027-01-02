@@ -1,8 +1,8 @@
 "use client";
 
 import type { WeatherImage } from "@barrelsgd/api-client";
-import Image from "next/image";
 import { getImageUrl } from "@/lib/wxwatch/utils";
+import { RetryingImage } from "./retrying-image";
 
 interface ImageRowProps {
   onImageClick: (image: WeatherImage) => void;
@@ -90,10 +90,16 @@ function SynopticImageSlot({
       onClick={() => onImageClick(image)}
       type="button"
     >
-      <Image
+      <RetryingImage
         alt={image.name || `Weather image at ${hour}z`}
         className="object-cover transition-transform duration-200 group-hover:scale-105"
+        fallback={() => (
+          <span className="text-muted-foreground absolute inset-0 flex items-center justify-center text-xs">
+            Could not load
+          </span>
+        )}
         fill
+        key={imageUrl}
         sizes="(max-width: 640px) 50vw, (max-width: 1280px) 25vw, 12.5vw"
         src={imageUrl}
         unoptimized={

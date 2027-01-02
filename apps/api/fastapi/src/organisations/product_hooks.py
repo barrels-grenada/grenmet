@@ -15,8 +15,10 @@ here from its manifest's ``registrations``:
   organiser verified and notify the owners).
 """
 
-from collections.abc import Awaitable, Callable
+import uuid
+from collections.abc import Awaitable, Callable, Collection
 from dataclasses import dataclass
+from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -43,9 +45,131 @@ VerificationListener = Callable[[AsyncSession, VerificationDecided], Awaitable[N
 #: ``(session, organisation_id, role)``: raises to refuse an invitation or its acceptance.
 InvitationGuard = Callable[[AsyncSession, str, str], Awaitable[None]]
 
+#: Session, organisation, source kind and id, observed order id and version, lock,
+#: observed request id when the source no longer stores the order id.
+OrderSettlement = Callable[
+    [AsyncSession, str, str, str, str | None, int | None, bool, str | None],
+    Awaitable[bool],
+]
+
+OrderCompletion = Callable[
+    [AsyncSession, str, str, str, uuid.UUID, datetime | None, bool], Awaitable[bool]
+]
+
+#: Status, assignee and number of the current order for a source.
+OrderAssignment = tuple[str, uuid.UUID | None, str]
+OrderAssignmentCheck = Callable[
+    [AsyncSession, str, str, str, bool], Awaitable[OrderAssignment | None]
+]
+
+#: Session, organisation, source kind, source ids and account: those sources this person
+#: worked for last, on an order that names no repairer or not the newest one.
+UnnamedWork = Callable[
+    [AsyncSession, str, str, Collection[str], uuid.UUID], Awaitable[set[str]]
+]
+
 _access_watchers: dict[str, AccessWatcher] = {}
 _invitation_guards: dict[str, InvitationGuard] = {}
 _verification_listeners: list[VerificationListener] = []
+_order_settlement: OrderSettlement | None = None
+_order_completion: OrderCompletion | None = None
+_order_assignment: OrderAssignmentCheck | None = None
+_unnamed_work: UnnamedWork | None = None
+
+
+def register_order_settlement(check: OrderSettlement) -> None:
+    global _order_settlement
+    _order_settlement = check
+
+
+def register_order_completion(check: OrderCompletion) -> None:
+    global _order_completion
+    _order_completion = check
+
+
+def register_order_assignment(check: OrderAssignmentCheck) -> None:
+    global _order_assignment
+    _order_assignment = check
+
+
+async def current_order_assignment(
+    session: AsyncSession,
+    organisation_id: str,
+    source_kind: str,
+    source_id: str,
+    *,
+    lock: bool,
+) -> OrderAssignment | None:
+    """Read the source's order even when its product is switched off."""
+    if _order_assignment is None:
+        return None
+    return await _order_assignment(
+        session, organisation_id, source_kind, source_id, lock
+    )
+
+
+async def completed_order_since(
+    session: AsyncSession,
+    organisation_id: str,
+    source_kind: str,
+    source_id: str,
+    user_id: uuid.UUID,
+    since: datetime | None,
+    *,
+    lock: bool,
+) -> bool | None:
+    """Did this person complete work for this source? None means unavailable."""
+    if _order_completion is None:
+        return None
+    return await _order_completion(
+        session, organisation_id, source_kind, source_id, user_id, since, lock
+    )
+
+
+def register_unnamed_work(find: UnnamedWork) -> None:
+    global _unnamed_work
+    _unnamed_work = find
+
+
+async def did_unnamed_work(
+    session: AsyncSession,
+    organisation_id: str,
+    source_kind: str,
+    source_ids: Collection[str],
+    user_id: uuid.UUID,
+) -> set[str]:
+    """A source knows one repairer, so ask Work orders who else was busy with it."""
+    if _unnamed_work is None or not source_ids:
+        return set()
+    return await _unnamed_work(
+        session, organisation_id, source_kind, source_ids, user_id
+    )
+
+
+async def order_is_settled(
+    session: AsyncSession,
+    organisation_id: str,
+    source_kind: str,
+    source_id: str,
+    order_id: str | None,
+    version: int | None,
+    *,
+    lock: bool,
+    request_id: str | None = None,
+) -> bool:
+    """Ask Work orders to confirm the source's view. An unavailable check refuses."""
+    if _order_settlement is None:
+        return False
+    return await _order_settlement(
+        session,
+        organisation_id,
+        source_kind,
+        source_id,
+        order_id,
+        version,
+        lock,
+        request_id,
+    )
 
 
 def watch_access(app_key: str, watcher: AccessWatcher) -> None:

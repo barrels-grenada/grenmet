@@ -314,15 +314,19 @@ export function visibleSidebarGroups(
 
 export const sidebarItems: NavGroup[] = visibleSidebarGroups(allSidebarItems);
 
-/** Hidden modules that the signed-in person has rights in. */
+/** The menu entries that depend on the signed-in person's rights. */
 export interface MenuRights {
   readonly janitor: boolean;
   readonly janitorProblems: boolean;
+  readonly qualityLimits: boolean;
+  readonly qualityMetrics: boolean;
 }
 
 export const NO_MENU_RIGHTS: MenuRights = {
   janitor: false,
   janitorProblems: false,
+  qualityLimits: false,
+  qualityMetrics: false,
 };
 
 /** What the layout asks the API: the switches of unfinished features in the menu. */
@@ -330,8 +334,9 @@ export const MENU_SWITCHES: readonly string[] =
   releaseSwitchesIn(allSidebarItems);
 
 /**
- * One person's sidebar: Janitor comes back for who has the janitor rights, and an
- * item with a `releaseSwitch` shows only while that is in `switchedOn`.
+ * One person's sidebar: Janitor comes back for who has the janitor rights, the two
+ * quality pages show only with their rights, and an item with a `releaseSwitch`
+ * shows only while that is in `switchedOn`.
  */
 export function sidebarFor(
   rights: MenuRights,
@@ -341,10 +346,13 @@ export function sidebarFor(
 }
 
 function groupsFor(rights: MenuRights): NavGroup[] {
-  if (!rights.janitor) return sidebarItems;
   const hidden = new Set(HIDDEN_SIDEBAR_ITEM_IDS);
-  hidden.delete("janitor");
-  if (!rights.janitorProblems) hidden.add("janitor-problems");
+  if (rights.janitor) {
+    hidden.delete("janitor");
+    if (!rights.janitorProblems) hidden.add("janitor-problems");
+  }
+  if (!rights.qualityMetrics) hidden.add("quality-metrics");
+  if (!rights.qualityLimits) hidden.add("quality-limits");
   return visibleSidebarGroups(allSidebarItems, hidden);
 }
 

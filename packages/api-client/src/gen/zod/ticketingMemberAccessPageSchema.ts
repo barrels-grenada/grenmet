@@ -28,7 +28,7 @@ export const ticketingMemberAccessPageSchema = z.object({
   size: z.int(),
   /**
    * Entitled
-   * Whether the organisation has the Printix app turned on.
+   * Whether the organisation has the Scanner app turned on.
    */
   entitled: z.boolean(),
 });

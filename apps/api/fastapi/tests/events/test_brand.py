@@ -2,7 +2,7 @@
 
 The owner or an admin sets ``brand_color`` with the profile edit. The buyer's and the
 reminder mails then carry the accent and the organiser's logo (the same ``logo_file_id``
-the organiser already has). A pale colour falls back to the Barrels navy.
+the organiser already has). A pale colour falls back to the Barrels blue.
 """
 
 import uuid
@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email_layout as layout
 from src.config import settings
+from src.email_colour import DEFAULT_ACCENT
 from src.events import emails
 from tests.events.support import BASE, SessionFactory, client_with_real_roles
 from tests.events.test_organiser_profile import _organiser, _setup
@@ -140,7 +141,7 @@ def test_every_buyer_mail_uses_the_brand(
     assert "Crew" in layout.render_text(card)
 
     pale = build(emails.brand("Crew", PALE, None))
-    assert pale.accent == layout.NAVY  # the pale colour never reaches the mail
+    assert pale.accent == DEFAULT_ACCENT  # the pale colour never reaches the mail
     assert PALE not in layout.render_html(pale)
     assert "<img" not in layout.render_html(pale)
 
@@ -153,5 +154,5 @@ def test_a_buyer_mail_without_a_brand_is_the_barrels_look() -> None:
         venue="Pier",
         tickets_url="https://events.example.test/me/tickets",
     )
-    assert card.accent == layout.NAVY
+    assert card.accent == DEFAULT_ACCENT
     assert card.logo is None

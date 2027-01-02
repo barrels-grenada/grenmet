@@ -6,16 +6,20 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   on: new Set<string>(),
   accept: vi.fn(),
+  add: vi.fn(),
   catalogue: vi.fn(),
   handovers: vi.fn(),
   refill: vi.fn(),
+  refresh: vi.fn(),
   remove: vi.fn(),
   replace: vi.fn(),
   write: vi.fn(),
@@ -28,15 +32,19 @@ vi.mock("@barrelsgd/auth", () => ({
   }),
 }));
 vi.mock("server-only", () => ({}));
+vi.mock("@/components/account-changed/own-page", () => ({
+  ownPage: async (body: ReactNode) => body,
+}));
 vi.mock("@/lib/switched-on", () => ({ switchedOn: async () => mocks.on }));
 vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("not found");
   },
-  useRouter: () => ({ replace: mocks.replace }),
+  useRouter: () => ({ refresh: mocks.refresh, replace: mocks.replace }),
 }));
 vi.mock("./actions", () => ({
   acceptHandover: mocks.accept,
+  addHandoverCorrection: mocks.add,
   refill: mocks.refill,
   removeFromHandover: mocks.remove,
   writeHandover: mocks.write,
@@ -86,6 +94,9 @@ const REMOVED_BY =
   /^Words removed in 2 places .* by Example Admin, 24 Dec 15:00/u;
 const ANOTHER = /^Night shift/u;
 const CANNOT_UNDO = /cannot be undone/u;
+const REMARK = /^What you agreed/u;
+const NO_ROLE = /Signing one needs the role/u;
+const NOT_COMPARED = /not compared with the records again/u;
 const WEATHER = /^Weather: your note/u;
 
 const NEWEST: HandoverPublic = {
@@ -115,6 +126,7 @@ const NEWEST: HandoverPublic = {
   period_to: "2026-12-24T18:00:00Z",
   remark: null,
   removals: [],
+  corrections: [],
   shift_code: "M",
   shift_title: "Morning shift",
 };
@@ -319,6 +331,74 @@ it("keeps the shift and the text when the page would offer another shift", async
   await waitFor(() =>
     expect(screen.queryByRole("button", { name: SIGN })).toBeNull()
   );
+});
+
+it("keeps the typed handover when the record cannot be read again", async () => {
+  const page = () => Page({ searchParams: Promise.resolve({}) });
+  const { rerender } = render(await page());
+  fireEvent.change(screen.getByLabelText(WEATHER), {
+    target: { value: "Showers" },
+  });
+  mocks.handovers.mockResolvedValue({ message: "No answer.", ok: false });
+  rerender(await page());
+  expect(screen.getByText("No answer.")).toBeTruthy();
+  expect(screen.getByLabelText<HTMLTextAreaElement>(WEATHER).value).toBe(
+    "Showers"
+  );
+  mocks.handovers.mockResolvedValue(pageOf([NEWEST]));
+  rerender(await page());
+  expect(screen.getByLabelText<HTMLTextAreaElement>(WEATHER).value).toBe(
+    "Showers"
+  );
+});
+
+it("asks before a remark is lost, and is empty again once it is signed", async () => {
+  await open();
+  const asks = () =>
+    !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
+  const remark = screen.getByLabelText<HTMLTextAreaElement>(REMARK);
+  fireEvent.change(remark, { target: { value: "Agreed" } });
+  expect(asks()).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: ACCEPT }));
+  await waitFor(() => expect(remark.value).toBe(""));
+  expect(asks()).toBe(false);
+});
+
+it("tells a reader without the shift role that they cannot sign", async () => {
+  await open();
+  expect(screen.queryByText(NO_ROLE)).toBeNull();
+  cleanup();
+  mocks.handovers.mockResolvedValue({
+    data: { ...pageOf([NEWEST]).data, can_accept: false, can_write: false },
+    ok: true,
+  });
+  await open();
+  expect(screen.getByText(NO_ROLE)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: ACCEPT })).toBeNull();
+  expect(screen.queryByLabelText(WEATHER)).toBeNull();
+});
+
+it("says that the filled-in lines were not compared again", async () => {
+  await open();
+  expect(screen.queryByText(NOT_COMPARED)).toBeNull();
+  cleanup();
+  mocks.handovers.mockResolvedValue(
+    pageOf([
+      {
+        ...NEWEST,
+        lines: [
+          {
+            as_of: null,
+            heading: "weather",
+            source: "Latest METAR",
+            text: "No METAR found",
+          },
+        ],
+      },
+    ])
+  );
+  await open();
+  expect(screen.getByText(NOT_COMPARED)).toBeTruthy();
 });
 
 it("leaves every way off the page to the browser once something is typed", async () => {
@@ -624,4 +704,375 @@ it("does not exist while its switch is off", async () => {
   mocks.handovers.mockClear();
   await expect(open({})).rejects.toThrow("not found");
   expect(mocks.handovers).not.toHaveBeenCalled();
+});
+
+const SIGNED = {
+  ...NEWEST,
+  created_by_me: true,
+  accepted_at: "2026-12-24T18:00:00Z",
+  accepted_by_name: "Ben",
+};
+const LATER = {
+  created_at: "2026-12-25T02:10:00Z",
+  created_by_name: "Ann",
+  text: "Mast checked",
+};
+const ADD = "Add a correction";
+
+it("offers additions after both signatures even on the old correction link", async () => {
+  mocks.handovers.mockResolvedValue(
+    pageOf([
+      {
+        ...SIGNED,
+        corrections: [
+          LATER,
+          {
+            ...LATER,
+            created_at: "2026-12-25T02:20:00Z",
+            text: "Cable replaced",
+          },
+        ],
+      },
+    ])
+  );
+  await open({ correct: "1" });
+  expect(screen.queryByText("Correct this handover")).toBeNull();
+  const content = document.body.textContent ?? "";
+  expect(content.indexOf("Taken over by")).toBeLessThan(
+    content.indexOf("Mast checked")
+  );
+  expect(content.indexOf("Mast checked")).toBeLessThan(
+    content.indexOf("Cable replaced")
+  );
+  expect(content).toContain("Ann, 24 Dec 2026 22:10");
+  expect(screen.getByLabelText(ADD)).toBeTruthy();
+});
+
+it("shows earlier additions and requires the write key", async () => {
+  for (const write of [true, false]) {
+    const found = pageOf(
+      [NEWEST, { ...SIGNED, id: "avh_2", corrections: [LATER] }],
+      write
+    );
+    found.data.can_accept = !write;
+    mocks.handovers.mockResolvedValue(found);
+    await open({ open: "avh_2" });
+    expect(document.querySelector("summary")?.textContent).toContain(
+      "correction added"
+    );
+    expect(screen.getByText("Mast checked")).toBeTruthy();
+    if (write) {
+      expect(screen.getByLabelText(ADD).closest("details")?.id).toBe("avh_2");
+    } else {
+      expect(screen.queryByLabelText(ADD)).toBeNull();
+    }
+    cleanup();
+  }
+});
+
+it("hides additions while waiting, after replacement, at capacity and for readers", async () => {
+  for (const found of [
+    pageOf([NEWEST]),
+    pageOf([{ ...SIGNED, corrected_by_id: "avh_3" }]),
+    pageOf([
+      {
+        ...SIGNED,
+        corrections: Array.from({ length: 50 }, (_, i) => ({
+          ...LATER,
+          created_at: new Date(i).toISOString(),
+        })),
+      },
+    ]),
+    pageOf([SIGNED], false, true),
+  ]) {
+    mocks.handovers.mockResolvedValue(found);
+    await open();
+    expect(screen.queryByLabelText(ADD)).toBeNull();
+    cleanup();
+  }
+});
+
+it("keeps a correction after a refusal and a lost answer", async () => {
+  mocks.handovers.mockResolvedValue(
+    pageOf([{ ...SIGNED, corrections: [LATER] }])
+  );
+  mocks.add
+    .mockResolvedValueOnce({ error: "Read it again." })
+    .mockRejectedValueOnce(new Error("lost"));
+  await open();
+  const field = screen.getByLabelText<HTMLTextAreaElement>(ADD);
+  fireEvent.change(field, { target: { value: "New detail" } });
+  for (const message of ["Read it again.", DROPPED]) {
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Save correction" })
+    );
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(field.value).toBe("New detail");
+    expect(mocks.add).toHaveBeenCalledWith(ANN, "avh_1", {
+      text: "New detail",
+      seen_corrections: 1,
+      seen_removals: 0,
+    });
+  }
+});
+
+it("shows an older API response without a corrections list", async () => {
+  const { corrections: _missing, ...legacy } = SIGNED;
+  mocks.handovers.mockResolvedValue(pageOf([legacy as HandoverPublic]));
+  await open();
+  expect(screen.queryByText("Corrections added after signing")).toBeNull();
+  expect(screen.getByLabelText(ADD)).toBeTruthy();
+});
+
+it("keeps the draft and uses refreshed counts after a correction conflict", async () => {
+  mocks.handovers.mockResolvedValue(pageOf([SIGNED]));
+  mocks.add
+    .mockRejectedValueOnce(new Error("lost"))
+    .mockResolvedValueOnce({
+      error: "Read the new correction.",
+      conflict: true,
+    })
+    .mockResolvedValueOnce({ ok: true });
+  const { rerender } = await open();
+  const field = screen.getByLabelText<HTMLTextAreaElement>(ADD);
+  fireEvent.change(field, { target: { value: "New detail" } });
+  for (const message of [DROPPED, "Read the new correction."]) {
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Save correction" })
+    );
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(field.value).toBe("New detail");
+  }
+
+  mocks.handovers.mockResolvedValue(
+    pageOf([{ ...SIGNED, corrections: [LATER] }])
+  );
+  rerender(await Page({ searchParams: Promise.resolve({}) }));
+  expect(screen.getByText("Mast checked")).toBeTruthy();
+  expect(field.value).toBe("New detail");
+  expect(mocks.add.mock.calls.map((call) => call[2].seen_corrections)).toEqual([
+    0, 0,
+  ]);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Save correction" })
+  );
+  await waitFor(() => expect(field.value).toBe(""));
+  expect(mocks.add).toHaveBeenLastCalledWith(ANN, "avh_1", {
+    text: "New detail",
+    seen_corrections: 1,
+    seen_removals: 0,
+  });
+});
+
+const SAVED = "This correction is already saved.";
+const SAVE = "Save correction";
+const UNREAD = "We could not read the shift handovers.";
+const LAST_READ = /last read/iu;
+const CONFLICT = "Read the new correction.";
+
+it.each([
+  ["the newest correction", [LATER], LATER.text],
+  [
+    "text with surrounding spaces",
+    [{ ...LATER, text: " Mast checked " }],
+    "  Mast checked  ",
+  ],
+  [
+    "a correction before a colleague's",
+    [
+      LATER,
+      { ...LATER, created_at: "2026-12-25T02:20:00Z", text: "Cable replaced" },
+    ],
+    LATER.text,
+  ],
+] as const)(
+  "does not resend %s after a lost answer and a conflict",
+  async (_label, corrections, text) => {
+    mocks.handovers.mockResolvedValue(pageOf([SIGNED]));
+    mocks.add
+      .mockRejectedValueOnce(new Error("lost"))
+      .mockResolvedValueOnce({ error: CONFLICT, conflict: true })
+      .mockResolvedValue({ ok: true });
+    const { rerender } = await open();
+    const field = screen.getByLabelText<HTMLTextAreaElement>(ADD);
+    fireEvent.change(field, { target: { value: text } });
+    for (const message of [DROPPED, CONFLICT]) {
+      fireEvent.click(await screen.findByRole("button", { name: SAVE }));
+      expect(await screen.findByText(message)).toBeTruthy();
+    }
+    mocks.handovers.mockResolvedValue(
+      pageOf([{ ...SIGNED, corrections: [...corrections] }])
+    );
+    rerender(await Page({ searchParams: Promise.resolve({}) }));
+    fireEvent.click(await screen.findByRole("button", { name: SAVE }));
+    expect(mocks.add).toHaveBeenCalledTimes(2);
+    expect(field.value).toBe("");
+    expect(screen.getByRole("status").textContent).toBe(SAVED);
+    expect(screen.queryByText(CONFLICT)).toBeNull();
+    fireEvent.change(field, { target: { value: "Another detail" } });
+    expect(screen.queryByText(SAVED)).toBeNull();
+  }
+);
+
+it.each([
+  ["newest", {}, [SIGNED], false],
+  ["newest after an organisation read failure", {}, [SIGNED], true],
+  ["earlier", { open: "avh_1" }, [{ ...NEWEST, id: "avh_new" }, SIGNED], false],
+  ["page 2", { open: "avh_1", page: "2" }, [SIGNED], false],
+] as const)(
+  "keeps the %s correction through a failed reread and recovery",
+  async (_label, search, rows, organisationReadFailed) => {
+    const found = { ...pageOf([...rows]), organisationId: "org" };
+    found.data.page = "page" in search ? 2 : 1;
+    mocks.handovers.mockResolvedValue(found);
+    mocks.add
+      .mockResolvedValueOnce({ error: CONFLICT, conflict: true })
+      .mockResolvedValue({ ok: true });
+    const { rerender } = await open(search);
+    const field = screen.getByLabelText<HTMLTextAreaElement>(ADD);
+    fireEvent.change(field, { target: { value: "New detail" } });
+    fireEvent.click(screen.getByRole("button", { name: SAVE }));
+    expect(await screen.findByText(CONFLICT)).toBeTruthy();
+    mocks.handovers.mockResolvedValue({
+      message: UNREAD,
+      ok: false,
+      organisationId: organisationReadFailed ? undefined : "org",
+      retryable: true,
+    });
+    rerender(await Page({ searchParams: Promise.resolve(search) }));
+    expect(screen.getByText(UNREAD)).toBeTruthy();
+    expect(
+      within(field.closest("fieldset") as HTMLElement).getByText(LAST_READ)
+    ).toBeTruthy();
+    expect(screen.getByLabelText(ADD)).toBe(field);
+    expect(field.value).toBe("New detail");
+    expect(screen.getByText(CONFLICT)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: SAVE }));
+    expect(mocks.add).toHaveBeenCalledTimes(1);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Read handovers again" })
+    );
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
+
+    mocks.handovers.mockResolvedValue({
+      ...found,
+      data: {
+        ...found.data,
+        data: rows.map((row) =>
+          row.id === SIGNED.id ? { ...row, corrections: [LATER] } : row
+        ),
+      },
+    });
+    rerender(await Page({ searchParams: Promise.resolve(search) }));
+    expect(screen.queryByText(UNREAD)).toBeNull();
+    expect(screen.queryByText(LAST_READ)).toBeNull();
+    expect(screen.getByLabelText(ADD)).toBe(field);
+    expect(field.value).toBe("New detail");
+    fireEvent.click(screen.getByRole("button", { name: SAVE }));
+    await waitFor(() => expect(field.value).toBe(""));
+    expect(mocks.add).toHaveBeenLastCalledWith(ANN, SIGNED.id, {
+      seen_corrections: 1,
+      seen_removals: 0,
+      text: "New detail",
+    });
+  }
+);
+
+it("drops the last record and forms on a refused organisation read", async () => {
+  mocks.handovers.mockResolvedValue({
+    ...pageOf([{ ...SIGNED, corrections: [LATER] }]),
+    organisationId: "org",
+  });
+  const { rerender } = await open();
+  expect(screen.getByText(LATER.text)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText(WEATHER), {
+    target: { value: "Handover draft" },
+  });
+  mocks.handovers.mockResolvedValue({
+    message: "Your account cannot read your organisations.",
+    ok: false,
+    organisationId: null,
+    retryable: false,
+  });
+  rerender(await Page({ searchParams: Promise.resolve({}) }));
+  expect(screen.queryByText(LATER.text)).toBeNull();
+  expect(screen.queryByLabelText(ADD)).toBeNull();
+  expect(screen.queryByLabelText(WEATHER)).toBeNull();
+});
+
+it("drops the last record on a refused read", async () => {
+  mocks.handovers.mockResolvedValue(
+    pageOf([{ ...SIGNED, corrections: [LATER] }])
+  );
+  const { rerender } = await open();
+  expect(screen.getByText(LATER.text)).toBeTruthy();
+  mocks.handovers.mockResolvedValue({
+    message: "Your account cannot read the shift handovers.",
+    ok: false,
+    retryable: false,
+  });
+  rerender(await Page({ searchParams: Promise.resolve({}) }));
+  expect(screen.queryByText(LATER.text)).toBeNull();
+  expect(screen.queryByLabelText(ADD)).toBeNull();
+});
+
+it("does not carry a failed read's records to another page", async () => {
+  mocks.handovers.mockResolvedValue(
+    pageOf([{ ...SIGNED, corrections: [LATER] }])
+  );
+  const { rerender } = await open();
+  mocks.handovers.mockResolvedValue({
+    message: UNREAD,
+    ok: false,
+    retryable: true,
+  });
+  rerender(await Page({ searchParams: Promise.resolve({ page: "2" }) }));
+  expect(screen.queryByText(LATER.text)).toBeNull();
+  expect(screen.queryByLabelText(ADD)).toBeNull();
+});
+
+it("opens fresh forms for another organisation after recovery", async () => {
+  const page = () => Page({ searchParams: Promise.resolve({}) });
+  const found = { ...pageOf([SIGNED]), organisationId: "org" };
+  mocks.handovers.mockResolvedValue(found);
+  const { rerender } = render(await page());
+  const correction = screen.getByLabelText<HTMLTextAreaElement>(ADD);
+  const weather = screen.getByLabelText<HTMLTextAreaElement>(WEATHER);
+  fireEvent.change(correction, { target: { value: "Correction draft" } });
+  fireEvent.change(weather, { target: { value: "Handover draft" } });
+
+  mocks.handovers.mockResolvedValue({
+    message: UNREAD,
+    ok: false,
+    retryable: true,
+  });
+  rerender(await page());
+  mocks.handovers.mockResolvedValue(found);
+  rerender(await page());
+  expect(screen.getByLabelText(WEATHER)).toBe(weather);
+
+  mocks.handovers.mockResolvedValue({ ...found, organisationId: "other" });
+  rerender(await page());
+  expect(screen.getByLabelText<HTMLTextAreaElement>(ADD).value).toBe("");
+  expect(screen.getByLabelText<HTMLTextAreaElement>(WEATHER).value).toBe("");
+});
+
+it("drops the old forms when a failed read names another organisation", async () => {
+  mocks.handovers.mockResolvedValue({
+    ...pageOf([SIGNED]),
+    organisationId: "org",
+  });
+  const { rerender } = await open();
+  fireEvent.change(screen.getByLabelText(WEATHER), {
+    target: { value: "Handover draft" },
+  });
+  mocks.handovers.mockResolvedValue({
+    message: UNREAD,
+    ok: false,
+    organisationId: "other",
+    retryable: true,
+  });
+  rerender(await Page({ searchParams: Promise.resolve({}) }));
+  expect(screen.queryByLabelText(ADD)).toBeNull();
+  expect(screen.queryByLabelText(WEATHER)).toBeNull();
 });

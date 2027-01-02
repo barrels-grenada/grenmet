@@ -22,6 +22,7 @@ it("searches locally, links to original URLs and explains empty results", async 
           label: "Weather",
         },
       ]}
+      preview={false}
     />
   );
   const input = screen.getByRole("searchbox", {

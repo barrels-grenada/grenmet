@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
+  cancelPairingCode: vi.fn(),
   createPairingCode: vi.fn(),
   revokeDevice: vi.fn(),
 }));
@@ -23,11 +24,11 @@ vi.mock("@barrelsgd/auth", () => ({
 vi.mock("next/navigation", () => ({ redirect: nav.redirect }));
 vi.mock("next/cache", () => ({ revalidatePath: nav.revalidatePath }));
 
-const { createPairingCodeAction, revokeDeviceAction } = await import(
-  "./actions"
-);
+const { cancelPairingCodeAction, createPairingCodeAction, revokeDeviceAction } =
+  await import("./actions");
 
 const CODE = "bpc_test-pairing-code-01";
+const CODE_ID = "pair_0123456789abcdef";
 const STAFF = {
   status: "staff",
   accessToken: "tok",
@@ -50,6 +51,7 @@ function pairForm(values: Record<string, string> = {}): FormData {
     organisation_id: "org_0123456789abcdef",
     label: "Terminal 1",
     minutes: "60",
+    use: "other",
     ...values,
   };
   for (const [name, value] of Object.entries(all)) data.set(name, value);
@@ -71,6 +73,7 @@ describe("createPairingCodeAction", () => {
   it("returns the code and never puts it in an address or a report", async () => {
     api.createPairingCode.mockResolvedValue({
       code: CODE,
+      id: CODE_ID,
       label: "Terminal 1",
       created_at: "2026-12-21T18:00:00Z",
       expires_at: "2026-12-21T19:00:00Z",
@@ -79,6 +82,7 @@ describe("createPairingCodeAction", () => {
     expect(result).toEqual({
       status: "created",
       code: CODE,
+      id: CODE_ID,
       label: "Terminal 1",
       lifetimeMs: 3_600_000,
       expiresText: expect.stringContaining("15:00"),
@@ -89,7 +93,29 @@ describe("createPairingCodeAction", () => {
       expires_in_minutes: 60,
     });
     expect(nav.redirect).not.toHaveBeenCalled();
+    expect(nav.revalidatePath).toHaveBeenCalledWith("/devices");
     expect(report.reportError).not.toHaveBeenCalled();
+  });
+
+  it("makes a code for one station and says which", async () => {
+    api.createPairingCode.mockResolvedValue({
+      binding_id: "AWS-1",
+      code: CODE,
+      label: "Terminal 1",
+      created_at: "2026-12-21T18:00:00Z",
+      expires_at: "2026-12-21T19:00:00Z",
+    });
+    const result = await createPairingCodeAction(
+      pairForm({ station: "AWS-1", use: "station_readings" })
+    );
+    expect(result).toMatchObject({ station: "AWS-1", status: "created" });
+    expect(api.createPairingCode).toHaveBeenCalledWith("tok", {
+      organisation_id: "org_0123456789abcdef",
+      label: "Terminal 1",
+      expires_in_minutes: 60,
+      purpose: "station_readings",
+      binding_id: "AWS-1",
+    });
   });
 
   it("refuses a person without the pair key before calling the API", async () => {
@@ -102,6 +128,8 @@ describe("createPairingCodeAction", () => {
   it.each<Record<string, string>>([
     { label: "  " },
     { minutes: "5000" },
+    { use: "" },
+    { station: "a/b", use: "station_readings" },
     { organisation_id: "../x" },
   ])("refuses bad input %o", async (values) => {
     const result = await createPairingCodeAction(pairForm(values));
@@ -149,6 +177,47 @@ describe("createPairingCodeAction", () => {
     await expect(createPairingCodeAction(pairForm())).rejects.toThrow(
       "/signin?sign_in=expired"
     );
+  });
+});
+
+describe("cancelPairingCodeAction", () => {
+  function form(codeId = CODE_ID) {
+    const data = new FormData();
+    data.set("code_id", codeId);
+    return data;
+  }
+
+  it("cancels the selected code for a staff account with the revoke key", async () => {
+    gate.requireGate.mockResolvedValue({
+      ...READER,
+      keys: [...READER.keys, "organisations.push_agents.revoke"],
+    });
+    api.cancelPairingCode.mockResolvedValue({});
+    await expect(cancelPairingCodeAction(form())).resolves.toEqual({
+      status: "cancelled",
+    });
+    expect(api.cancelPairingCode).toHaveBeenCalledExactlyOnceWith(
+      "tok",
+      CODE_ID
+    );
+  });
+
+  it("refuses a reader and a malformed code ID before calling the API", async () => {
+    gate.requireGate.mockResolvedValueOnce(READER);
+    await expect(cancelPairingCodeAction(form())).resolves.toMatchObject({
+      status: "failed",
+    });
+    await expect(
+      cancelPairingCodeAction(form("../invalid"))
+    ).resolves.toMatchObject({ status: "failed" });
+    expect(api.cancelPairingCode).not.toHaveBeenCalled();
+  });
+
+  it("asks for a fresh code when the API requires it", async () => {
+    api.cancelPairingCode.mockRejectedValue(failure(403, "step_up_required"));
+    await expect(cancelPairingCodeAction(form())).resolves.toEqual({
+      status: "step-up",
+    });
   });
 });
 

@@ -78,6 +78,7 @@ export default async function JanitorShiftsPage({
 
       <nav aria-label="Week" className="flex flex-wrap items-center gap-2">
         <Button
+          className="any-pointer-coarse:h-11"
           render={<Link href={weekHref(addDays(start, -7)) as Route} />}
           size="sm"
           variant="outline"
@@ -86,6 +87,7 @@ export default async function JanitorShiftsPage({
           Previous week
         </Button>
         <Button
+          className="any-pointer-coarse:h-11"
           render={
             <Link href={weekHref(weekStart(undefined, today)) as Route} />
           }
@@ -95,6 +97,7 @@ export default async function JanitorShiftsPage({
           This week
         </Button>
         <Button
+          className="any-pointer-coarse:h-11"
           render={<Link href={weekHref(addDays(start, 7)) as Route} />}
           size="sm"
           variant="outline"
@@ -109,6 +112,9 @@ export default async function JanitorShiftsPage({
         buildings={catalogue.buildings}
         canManage={access.canManageShifts}
         days={days}
+        hasBuilding={
+          access.buildingIds === null || catalogue.buildings.length > 0
+        }
         patterns={board.patterns}
         siteId={current.id}
         staff={people.staff}

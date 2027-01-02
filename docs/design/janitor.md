@@ -8,7 +8,7 @@ colors:
   blue: "#0a66ff"
   stop: "#b42318"
   dark-background: "#0e0e0f"
-  dark-blue: "#4d8dff"
+  dark-blue: "#4d94ff"
 ---
 
 # Janitor
@@ -18,9 +18,9 @@ The cleaners' phone app (ADR-0079 decision 2, `apps/pwa/janitor`,
 zone and shift for today, and later scans area codes with photo proof and
 reports problems (#2893). It is a Barrels product any cleaning organisation can
 use (its first customer is a janitorial contractor that serves several client
-sites), so it uses the Barrels **Plain** brand, the same palette and type as
-Salesbus (`docs/design/salesbus.md`), set once in
-`apps/pwa/janitor/src/styles/app.css`. No client marks, no `--gm-*`.
+sites), so it uses the Barrels **Plain** brand. It shares Salesbus's type and
+reads its colours from `packages/pwa-kit/src/styles/plain.css`. No client marks,
+no `--gm-*`.
 
 ## Who and where
 

@@ -6,13 +6,16 @@ import { Textarea } from "@barrelsgd/ui/components/ui/textarea";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { COMPACT_LINK } from "@/components/controls";
 import { FlashNotice } from "@/components/flash-notice";
+import { KeptForm } from "@/components/kept-form";
 import { IncidentSafety } from "@/components/safety/incident-issues";
 import { Shell } from "@/components/shell";
 import { WriterField, WriterProvider } from "@/components/writer";
 import { loadIncident } from "@/lib/actions";
+import { menuFor } from "@/lib/menu";
 import { flashOn, noticeFromFlash } from "@/lib/notice";
-import { hasSafety, loadIssuesOfIncident } from "@/lib/safety/load";
+import { loadIssuesOfIncident } from "@/lib/safety/load";
 import { requireSession } from "@/lib/session";
 import { IncidentForms, IncidentSubmit } from "./incident-forms";
 
@@ -20,8 +23,8 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "Incident" };
 
-const CARD = "bg-card min-w-0 space-y-2 rounded-md border p-4 wrap-anywhere";
-const FIELD = "bg-background max-h-64 rounded-md";
+const CARD = "bg-card min-w-0 space-y-2 rounded-md border p-4";
+const FIELD = "bg-background max-h-64 rounded-md md:text-base lg:text-sm";
 
 function when(iso: string) {
   return new Date(iso).toLocaleString("en-GB", {
@@ -67,7 +70,7 @@ function Checklist({
                 ) : null}
               </span>
               {action ? (
-                <form action={action} method="post">
+                <form action={action} autoComplete="off" method="post">
                   <WriterField />
                   <input name="check_id" type="hidden" value={check.id} />
                   <input
@@ -116,8 +119,7 @@ function Notes({ notes }: { notes: IncidentNotePublic[] }) {
 function OpenForms({ api }: { api: string }) {
   return (
     <div className="grid gap-4 md:grid-cols-2">
-      <form action={`${api}/action`} className={CARD} method="post">
-        <WriterField />
+      <KeptForm action={`${api}/action`} className={CARD} comesBack>
         <h2 className="font-semibold">Record an action</h2>
         <label className="block text-sm">
           What was done
@@ -130,15 +132,15 @@ function OpenForms({ api }: { api: string }) {
           />
         </label>
         <IncidentSubmit>Record action</IncidentSubmit>
-      </form>
-      <form action={`${api}/note`} className={CARD} method="post">
-        <WriterField />
+      </KeptForm>
+      <KeptForm action={`${api}/note`} className={CARD} comesBack>
         <h2 className="font-semibold">Add a note</h2>
         {/* Post privacy first so a truncated body cannot lose it after the text. */}
         <label className="flex min-h-11 items-center gap-2 text-sm">
           <input
             aria-describedby="private-note-warning"
             className="size-5 shrink-0"
+            data-draft-privacy=""
             name="private"
             type="checkbox"
             value="true"
@@ -160,9 +162,10 @@ function OpenForms({ api }: { api: string }) {
           />
         </label>
         <IncidentSubmit>Add note</IncidentSubmit>
-      </form>
+      </KeptForm>
       <form
         action={`${api}/close`}
+        autoComplete="off"
         className="bg-card flex flex-wrap items-center justify-between gap-3 rounded-md border p-4 md:col-span-2"
         method="post"
       >
@@ -189,9 +192,9 @@ export default async function IncidentPage({
   const here = `/${org}/incidents/${id}`;
   const flash = flashOn(await cookies(), here);
   const session = await requireSession(here);
-  const safetyMenu = hasSafety(session.accessToken, org);
+  const menuRead = menuFor(session.accessToken, org);
   const result = await loadIncident(session.accessToken, org, id);
-  const safety = await safetyMenu;
+  const menu = await menuRead;
   if (result.kind === "signed-out")
     redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
   if (result.kind === "not-found") notFound();
@@ -233,9 +236,9 @@ export default async function IncidentPage({
       <Shell
         account={session.userId}
         email={session.email}
+        menu={menu}
         name={session.name}
         org={org}
-        safety={safety}
         title="Incident"
       >
         <FlashNotice notice={notice} />
@@ -248,7 +251,7 @@ export default async function IncidentPage({
     );
   }
   const { incident } = result;
-  const issues = safety
+  const issues = menu.safety
     ? await loadIssuesOfIncident(session.accessToken, org, incident.id)
     : null;
   const writable = incident.status === "open";
@@ -257,19 +260,19 @@ export default async function IncidentPage({
     <Shell
       account={session.userId}
       email={session.email}
+      menu={menu}
       name={session.name}
       org={org}
-      safety={safety}
       title={`${result.organisationName}, ${incident.reference}`}
     >
       <a
-        className="hover:bg-muted inline-block rounded-md border px-3 py-1.5 text-sm"
+        className={`hover:bg-muted ${COMPACT_LINK}`}
         href={`${base}/incidents`}
       >
         All incidents
       </a>{" "}
       <a
-        className="hover:bg-muted inline-block rounded-md border px-3 py-1.5 text-sm"
+        className={`hover:bg-muted ${COMPACT_LINK}`}
         href={`${base}/actions?kind=incidents.incident&id=${encodeURIComponent(id)}#new`}
       >
         Write an action
@@ -296,8 +299,7 @@ export default async function IncidentPage({
           />
           {writable ? <OpenForms api={api} /> : null}
           {incident.status === "closed" ? (
-            <form action={`${api}/reopen`} className={CARD} method="post">
-              <WriterField />
+            <KeptForm action={`${api}/reopen`} className={CARD} comesBack>
               <h2 className="font-semibold">Reopen the incident</h2>
               <p className="text-muted-foreground text-sm">
                 This incident is locked. Reopening records your reason on the
@@ -314,7 +316,7 @@ export default async function IncidentPage({
                 />
               </label>
               <IncidentSubmit>Reopen incident</IncidentSubmit>
-            </form>
+            </KeptForm>
           ) : null}
         </IncidentForms>
       </WriterProvider>

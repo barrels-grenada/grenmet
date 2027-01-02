@@ -23,6 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session, selectinload
 
+from src.auth.constants import SCANNER_APP_NAME
 from src.auth.models import Permission, Role
 from src.domain_manifest import PermissionDef
 from src.domains import DOMAINS, declared_domains, permission_catalogue
@@ -647,7 +648,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
     ),
     # Printix app access. Not self-service (no sign-up): a Barrels admin grants it.
     "ticketing-member": (
-        "Printix app member: sign in to Printix; organisation roles are separate",
+        f"{SCANNER_APP_NAME} app member: sign in to {SCANNER_APP_NAME}; organisation roles are separate",
         ("app.ticketing.access",),
     ),
     # Shop Keeper app access (ADR-0063). Not self-service: a Barrels admin grants it.
@@ -768,7 +769,7 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         ("stores.view", "stores.request", "stores.manage"),
     ),
     "stores-budget-requester": (
-        "Not in use yet. Asks for budget items for own department",
+        "Asks for budget items for own department",
         (
             "stores.budget_request.read",
             "stores.budget_request.write",
@@ -776,28 +777,36 @@ DEFAULT_ROLES: dict[str, tuple[str, tuple[str, ...]]] = {
         ),
     ),
     "stores-budget-manager": (
-        "Not in use yet. Signs the department manager step of budget requests",
+        "Signs the department manager step of budget requests",
         ("stores.budget_request.read", "stores.budget_request.approve_manager"),
     ),
     "stores-budget-director": (
-        "Not in use yet. Signs the director step of budget requests",
+        "Signs the director step of budget requests",
         ("stores.budget_request.read", "stores.budget_request.approve_director"),
     ),
     "stores-budget-general-manager": (
-        "Not in use yet. Signs the general manager step of budget requests",
+        "Signs the general manager step of budget requests",
         ("stores.budget_request.read", "stores.budget_request.approve_general"),
     ),
     "stores-budget-accounts": (
-        "Not in use yet. Accounts office: takes over approved budget requests",
+        "Accounts office: takes over approved budget requests",
         ("stores.budget_request.read", "stores.budget_request.receive"),
     ),
     "stores-budget-deputy": (
-        "Not in use yet. Deputy who signs the last budget step when its holder asks",
+        "Deputy who signs the last budget step when its holder asks",
         ("stores.budget_request.read_as_deputy",),
     ),
     "stores-budget-deputy-admin": (
-        "Not in use yet. Names the budget deputy of the organisation",
+        "Names the budget deputy of the organisation",
         ("stores.budget_deputy.manage",),
+    ),
+    "staff-tickets-it": (
+        "IT Services: handles tickets about computers and phones",
+        ("staff_tickets.computers.handle",),
+    ),
+    "staff-tickets-duty-manager": (
+        "Duty Manager: sorts the tickets that have no team of their own",
+        ("staff_tickets.other.handle",),
     ),
     "workflow-admin": (
         "Workflow administrator",

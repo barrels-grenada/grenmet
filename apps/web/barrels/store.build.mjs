@@ -1,5 +1,5 @@
 // The apps on the barrels.gd home page (#2475), rendered at build time from the
-// one shared app catalogue in packages/ui: three bands, then "Coming soon".
+// one shared app catalogue in packages/ui: the bands, then "Coming soon".
 // Nothing here ships to the browser: build.mjs writes the HTML into the page.
 //
 // The catalogue is TypeScript. Node 24 strips the types (the same
@@ -54,10 +54,11 @@ export const NOTIFY_HREF = "#newsletter";
 // is a tile in its band, a coming-soon app is a circle, and an app that is not
 // listed is left out. So opening an app is one edit, in the catalogue.
 // An entry with a `path` is a page of an app: it shows while that app is live.
+// Four groups by what a visitor wants to do (owner decision, 30 Dec 2026).
 export const AREAS = [
   {
-    id: "everyone",
-    title: "For everyone",
+    id: "news",
+    title: "Weather and news",
     entries: [
       {
         app: "weather",
@@ -67,28 +68,10 @@ export const AREAS = [
         tone: "sky",
       },
       {
-        app: "events",
-        icon: "ticket",
-        line: "See what’s on and get tickets",
-        tone: "coral",
-      },
-      {
-        app: "bookings",
-        icon: "calendar",
-        line: "Book an appointment with a business",
-        tone: "deep",
-      },
-      {
         app: "alert-hub",
         icon: "alert",
         line: "Public warnings, map and history",
         tone: "night",
-      },
-      {
-        app: "games",
-        icon: "bingo",
-        line: "Barrels Bingo, for a room full of people",
-        tone: "paper",
       },
       {
         app: "signal",
@@ -102,18 +85,48 @@ export const AREAS = [
         line: "Election coverage and history",
         tone: "coral",
       },
+    ],
+  },
+  {
+    id: "everyday",
+    title: "Everyday life",
+    entries: [
+      {
+        app: "events",
+        icon: "ticket",
+        line: "See what’s on and get tickets",
+        picture: "ticket",
+        tone: "deep",
+      },
+      {
+        app: "bookings",
+        icon: "calendar",
+        line: "Book an appointment with a business",
+        tone: "sun",
+      },
       {
         app: "education",
         icon: "book",
         line: "Free short courses in Maths, Social Studies and IT",
         tone: "sky",
-        weight: 1.2,
+      },
+      {
+        app: "games",
+        icon: "bingo",
+        line: "Barrels Bingo, for a room full of people",
+        tone: "paper",
+      },
+      {
+        app: "babydoll",
+        icon: "lash",
+        line: "A lash, brow and skin studio in St. George’s. We made the website.",
+        tone: "paper",
       },
     ],
   },
   {
-    id: "airport",
-    title: "At the airport",
+    id: "travel",
+    title: "Travel",
     // ADR-0033: the Authority owns the service, Barrels makes the software.
     note: "These services belong to the Grenada Airports Authority. Barrels Grenada makes the software.",
     entries: [
@@ -134,18 +147,18 @@ export const AREAS = [
       },
       {
         app: "mbia",
-        icon: "parking",
-        line: "Where to park at the airport",
-        name: "Parking",
-        path: "/travel/parking-at-mbia",
+        icon: "taxi",
+        line: "Ground transport to and from the airport",
+        name: "Taxis and transport",
+        path: "/travel/ground-transportation",
         tone: "paper",
       },
       {
         app: "mbia",
-        icon: "taxi",
-        line: "Ground transport to and from the airport",
-        name: "Getting there",
-        path: "/travel/ground-transportation",
+        icon: "parking",
+        line: "Where to park at the airport",
+        name: "Parking",
+        path: "/travel/parking-at-mbia",
         tone: "paper",
       },
       {
@@ -156,8 +169,10 @@ export const AREAS = [
         path: "/travel/lost-and-found",
         tone: "paper",
       },
+      // Few travellers need these two, so they are small links under the tiles.
       {
         app: "gaa",
+        foot: true,
         icon: "tower",
         line: "The Authority’s own website: airports, projects and notices",
         tone: "paper",
@@ -165,12 +180,12 @@ export const AREAS = [
       // Everybody sees this one link: the page never knows who is staff.
       {
         app: "account",
+        foot: true,
         icon: "people",
         line: "Sign in to find your staff apps",
         name: "Airport staff",
         path: "/apps",
         tone: "night",
-        wide: true,
       },
     ],
   },
@@ -201,12 +216,6 @@ export const AREAS = [
         line: "Software built for your business",
         name: "Work with us",
         tone: "night",
-      },
-      {
-        app: "babydoll",
-        icon: "lash",
-        line: "A lash, brow and skin studio in St. George’s. We made the website.",
-        tone: "paper",
       },
       {
         app: "shop-keeper",
@@ -305,14 +314,14 @@ const searchData = ({ name, line, tone, id }) =>
 const forecastText = (line) =>
   `<strong data-forecast-line>${escapeHtml(line)}</strong>
 <span>Forecast by the Grenada Meteorological Service</span>
-<span data-forecast-alerts-status role="status"></span>`;
+<span data-forecast-alerts-status>See the Alert hub for current warnings.</span>`;
 
 const tile = (entry) => {
-  const { href, icon, line, name, picture, tone, wide } = entry;
+  const { href, icon, line, name, picture, tone } = entry;
   const isForecast = entry.id === LEAD_ID;
   // The picture tile stands beside the list of the others, or above it.
   const element = picture ? "div" : "li";
-  const kind = `${picture ? " is-lead" : ""}${wide ? " is-wide" : ""}`;
+  const kind = picture ? " is-lead" : "";
   const text = isForecast
     ? forecastText(line)
     : `<span>${escapeHtml(line)}</span>`;
@@ -322,6 +331,7 @@ const tile = (entry) => {
   return `<${element} class="tile-item${kind}"${searchData(entry)}>
 <a class="tile ${tone}"${isForecast ? " data-forecast" : ""} href="${escapeHtml(href)}">${picture ? PICTURES[picture] : ""}${ICONS[icon]}${high}<b>${escapeHtml(name)}</b>
 ${text}</a>
+${isForecast ? '<button class="forecast-retry" data-forecast-retry hidden type="button">Try again</button>' : ""}
 </${element}>`;
 };
 
@@ -330,7 +340,7 @@ export const iconHtml = ({ icon, tone }) => {
   return `<span aria-hidden="true" class="icon ${tone}">${ICONS[icon]}</span>`;
 };
 // The pictures behind the page name, at home in home.css by their order. Each
-// is one of the app pictures; the pills are the bars of the mark.
+// is one of the app pictures or a decorative pill.
 const BACKDROP = [
   ["weather", "sky"],
   ["ticket", "coral"],
@@ -372,23 +382,30 @@ const peek = (entries) =>
     .map(iconHtml)
     .join("")}</span>`;
 
+// A small link under the tiles. Search finds it like a tile.
+const footLink = (entry) =>
+  `<li${searchData(entry)}><a href="${escapeHtml(entry.href)}">${ICONS[entry.icon]}${escapeHtml(entry.name)}</a></li>`;
+
 // A band is a native details, so it opens with scripts off. The shared name
 // keeps one open at a time.
 const band = (area, apps, index) => {
   const tiles = placed(area, apps).filter(({ status }) => status === "live");
   const lead = tiles.filter(({ picture }) => picture);
-  const others = tiles.filter(({ picture }) => !picture);
-  const names = tiles.map(({ name }) => escapeHtml(name)).join(", ");
-  const note = area.note
-    ? `<p class="band-note">${escapeHtml(area.note)}</p>`
+  const others = tiles.filter(({ foot, picture }) => !(foot || picture));
+  const names = [...lead, ...others]
+    .map(({ name }) => escapeHtml(name))
+    .join(", ");
+  const links = tiles.filter(({ foot }) => foot).map(footLink);
+  const foot = area.note
+    ? `<div class="band-foot"><p>${escapeHtml(area.note)}</p>
+<ul>${links.join("")}</ul></div>`
     : "";
   return `<details class="band band-${area.id}" id="${area.id}" name="band"${index === 0 ? " open" : ""}>
-<summary><h2>${escapeHtml(area.title)}<small>${names}</small></h2>${peek(
-    tiles.filter(({ picture, wide }) => !(picture || wide))
-  )}<span aria-hidden="true" class="band-sign"></span></summary>
-<div class="band-body">${note}
+<summary><h2>${escapeHtml(area.title)}<small>${names}</small></h2>${peek(others)}<span aria-hidden="true" class="band-sign"></span></summary>
+<div class="band-body">
 ${lead.map(tile).join("")}
 <ul class="tiles">${others.map(tile).join("\n")}</ul>
+${foot}
 </div>
 </details>`;
 };
@@ -404,7 +421,7 @@ const notifyForm = (
 ) => `<form class="notify-form" data-notify-form="${id}" hidden id="notify-${id}" novalidate>
 <div class="field">
 <label for="notify-${id}-email">Email address</label>
-<input autocomplete="email" aria-describedby="notify-${id}-note" data-validate id="notify-${id}-email" maxlength="254" name="email" required type="email">
+<input autocomplete="email" aria-describedby="notify-${id}-note notify-${id}-email-error notify-${id}-status" data-validate id="notify-${id}-email" maxlength="254" name="email" required type="email">
 <p class="error" hidden id="notify-${id}-email-error"></p>
 </div>
 <p class="form-note" id="notify-${id}-note">We send a confirmation link first. Every email we send has an unsubscribe link.</p>

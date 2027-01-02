@@ -1,8 +1,10 @@
 """Ask to join: a person names an organisation, an administrator answers."""
 
 import asyncio
+import re
 from datetime import timedelta
 from functools import partial
+from pathlib import Path
 
 import httpx
 import pytest
@@ -11,6 +13,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit.models import AuditEntry
+from src.auth import apps
 from src.auth import service as auth_service
 from src.auth.config import auth_settings
 from src.auth.models import User
@@ -30,6 +33,7 @@ from src.rate_limit import limiter
 from src.utils.datetime import utc_now
 from src.worker import retention
 from tests.auth.test_account_app_session import _direct_token
+from tests.dependency_policy import missing_dependency
 from tests.factories import make_user
 from tests.organisations import support
 from tests.organisations.support import headers_for
@@ -495,6 +499,62 @@ async def test_a_member_may_ask_for_an_app_only(
     assert done.status_code == 204
     # An accepted request never lowers the role somebody already has.
     assert await _role(db_async, org.id, guest) == "admin"
+
+
+@pytest.mark.parametrize("app", ["hr", "ops", "cap", "gaa-admin"])
+async def test_a_yes_for_a_staff_app_says_what_is_still_to_do(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, app: str
+):
+    owner, guest = await make_user(db_async), await make_user(db_async)
+    org = await make_org(db_async, "Desk Co", members=((owner, MembershipRole.OWNER),))
+    users = f"{auth_settings.GAA_ADMIN_APP_URL.rstrip('/')}/users"
+
+    assert (await _ask(async_client, guest, "Desk Co", app)).status_code == 200
+    (mail,) = await _mails(db_async, owner)
+    assert "A yes does not open" in str(mail.props)
+    link = None if app == "ops" else users
+    assert (users in str(mail.props)) == (link is not None)
+    (row,) = (
+        await async_client.get(_to(org.id), headers=headers_for(owner, org.id))
+    ).json()
+    assert row["staff_setup_url"] == link
+    note = row["staff_setup_note"]
+    assert note == join_requests.staff_setup_note(app)
+    assert note in str(mail.props)
+    # A self-made account also waits for staff approval, which Add staff gives, and
+    # only a platform administrator may place one that has no department.
+    assert "a platform administrator must add them with Add staff" in note
+    assert ("warning role" in note) == (app == "cap")
+    assert ("role in the organisation" in note) == (app == "ops")
+
+    done = await _decide(async_client, owner, org.id, row["id"], True)
+    assert done.status_code == 204, done.text
+    (answer,) = await _mails(db_async, guest)
+    # Access may have been given before "Done", so it never says the app is closed.
+    assert "still says no" in str(answer.props)
+    assert "not open to you" not in str(answer.props)
+    assert ("warning role" in str(answer.props)) == (app == "cap")
+    assert ("role in the organisation" in str(answer.props)) == (app == "ops")
+
+
+def test_the_join_page_knows_the_same_staff_apps():
+    page = Path(__file__).parents[5] / "apps/web/account/src/lib/join-app-name.ts"
+    if not page.exists():
+        missing_dependency("monorepo packages not mounted (API-only container, #4341)")
+    words = page.read_text(encoding="utf-8")
+    listed = words.split("const STAFF_APPS", 1)[1].split("]);", 1)[0]
+    assert set(re.findall(r'"([a-z-]+)"', listed)) == {
+        app.key
+        for app in apps.all_apps()
+        if join_requests.staff_setup_note(app.key) is not None
+    }
+    for key, extra in join_requests._STAFF_EXTRA.items():
+        assert f'"{extra}"' in words, key
+
+
+@pytest.mark.parametrize("app", [None, "shopkeeper", "barrels-admin", "no-such-app"])
+def test_only_staff_apps_have_a_staff_setup_step(app: str | None):
+    assert join_requests.staff_setup_url(app) is None
 
 
 async def test_only_owners_and_admins_of_that_organisation_answer(

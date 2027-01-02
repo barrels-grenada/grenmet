@@ -15,6 +15,11 @@ export const keyPublicSchema = z.object({
    */
   holder_user_id: z.union([z.uuid(), z.null().nullable()]),
   /**
+   * Holder Member Name
+   * Filled when reading. Null when the account shows no name.
+   */
+  holder_member_name: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Holder Name
    */
   holder_name: z.union([z.string(), z.null().nullable()]),
@@ -49,13 +54,18 @@ export const keyPublicSchema = z.object({
   loan_id: z.union([z.uuid(), z.null().nullable()]),
   /**
    * Custody Id
-   * The movement that gave the key to its present holder
+   * The move that brought the key where it is; null in storage. The next step sends it back.
    */
   custody_id: z.union([z.uuid(), z.null().nullable()]),
   /**
    * Offered To
    */
   offered_to: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Offered To Name
+   * Filled when reading. Null when the account shows no name.
+   */
+  offered_to_name: z.union([z.string(), z.null().nullable()]).optional(),
   /**
    * Offered At
    */
@@ -80,6 +90,11 @@ export const keyPublicSchema = z.object({
    * Signed Out By
    */
   signed_out_by: z.union([z.uuid(), z.null().nullable()]),
+  /**
+   * Signed Out By Name
+   * Filled when reading. Null when the account shows no name.
+   */
+  signed_out_by_name: z.union([z.string(), z.null().nullable()]).optional(),
   /**
    * With Tenant
    */

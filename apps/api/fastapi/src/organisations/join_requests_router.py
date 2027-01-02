@@ -75,6 +75,8 @@ def _asked(row: join_requests.Asked) -> dict[str, Any]:
         "full_name": row.user.full_name,
         "email": row.user.email,
         "app_label": join_requests.app_label(row.request.app_key),
+        "staff_setup_url": join_requests.staff_setup_url(row.request.app_key),
+        "staff_setup_note": join_requests.staff_setup_note(row.request.app_key),
         "already_member": row.already_member,
         "created_at": row.request.created_at,
     }
@@ -216,8 +218,9 @@ async def list_org_join_requests(
     status_code=204,
     summary="Accept or decline a request to join",
     description=(
-        "Owners and admins only. Accepting makes the person a plain member; app access "
-        "and roles are given separately. The person gets an email. 409 when the "
+        "Owners and admins only. Accepting makes the person a plain member, who sees "
+        "what the organisation's apps share with every member; other access and roles "
+        "are given separately. The person gets an email. 409 when the "
         "request was already answered; 402 `LOGINS_REQUIRED` when a Bookings business "
         "has no paid login for another person."
     ),

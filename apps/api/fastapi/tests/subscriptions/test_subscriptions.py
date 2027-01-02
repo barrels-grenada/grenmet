@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import email as email_module
 from src import outbox
+from src.email_colour import CLIENT_ACCENT, DEFAULT_ACCENT
 from src.email_config import email_settings
 from src.notifications import service as notification_service
 from src.notifications.models import (
@@ -108,6 +109,7 @@ async def test_barrels_list_uses_its_own_site_for_confirmation(
     mails = await _outbox(db_async, address)
     assert len(mails) == 1
     assert mails[0].props["listName"] == "Barrels Grenada"
+    assert mails[0].props["accent"] == DEFAULT_ACCENT
 
     confirm = await async_client.get(
         "/api/v1/subscriptions/confirm",
@@ -474,6 +476,7 @@ async def test_site_route_subscribes_to_a_site_list_and_redirects_to_its_origin(
     assert row.list_key == key
     mails = await _outbox(db_async, address)
     assert mails[0].props["listName"] == "Site List"
+    assert mails[0].props["accent"] == CLIENT_ACCENT
     confirm = await async_client.get(
         "/api/v1/subscriptions/confirm",
         params={"token": _token(mails[0].props["confirmLink"])},

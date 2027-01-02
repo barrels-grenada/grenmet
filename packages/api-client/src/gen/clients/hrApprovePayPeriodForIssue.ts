@@ -26,7 +26,7 @@ type HrApprovePayPeriodForIssueResponses = {
 
 /**
  * `POST /api/v1/hr/payroll/periods/{period_id}/issue-approval`
- * @description Needs organisation-wide hr.payroll.approve and two-step verification; never the preparer. Refused (409) while an income tax or social insurance table used is provisional, or a line is unpriced.
+ * @description Needs organisation-wide hr.payroll.approve and a fresh step-up (403 code step_up_required); never the preparer. Refused (409) while an income tax or social insurance table used is provisional, or a line is unpriced.
  * @summary Approve a pay period's money figures for issue
  */
 export function hrApprovePayPeriodForIssue<ThrowOnError extends boolean = true>(

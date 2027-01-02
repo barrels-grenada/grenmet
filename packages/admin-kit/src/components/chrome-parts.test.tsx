@@ -27,7 +27,7 @@ describe("NavUser", () => {
             {
               action: "/auth/logout-all",
               fields: { account: "ann" },
-              label: "Sign out of all apps",
+              label: "Sign out everywhere",
             },
           ]}
           user={{ email: "ada@example.com", name: "Ada Lovelace" }}
@@ -47,7 +47,7 @@ describe("NavUser", () => {
       screen.getByRole("menuitem", { name: "Sign out" })
     ).toBeInTheDocument();
     const form = screen
-      .getByRole("menuitem", { name: "Sign out of all apps" })
+      .getByRole("menuitem", { name: "Sign out everywhere" })
       .closest("form");
     expect(form).toHaveAttribute("action", "/auth/logout-all");
     expect(form).toHaveFormValues({ account: "ann" });

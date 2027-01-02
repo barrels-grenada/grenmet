@@ -3,8 +3,8 @@ import {
   contactText,
   deviceState,
   EXPIRY_CHOICES,
-  parseDeviceId,
   parsePairingFields,
+  parsePushAgentId,
 } from "@/lib/push-agents";
 
 const NOW = new Date("2026-12-21T18:30:00.000Z");
@@ -16,8 +16,10 @@ const heard = (last: string) => ({
   revoked_at: null,
 });
 
-function fields(label: string, minutes: string) {
+function fields(label: string, minutes: string, use = "other", station = "") {
   const data = new FormData();
+  data.set("use", use);
+  data.set("station", station);
   data.set("label", label);
   data.set("minutes", minutes);
   return parsePairingFields(data);
@@ -45,6 +47,20 @@ describe("parsePairingFields", () => {
     expect(fields("   ", "60").ok).toBe(false);
   });
 
+  it("needs to know what the device sends, and a station for readings", () => {
+    const readings = (station: string) =>
+      fields("a", "60", "station_readings", station);
+    expect(fields("a", "60", "").ok).toBe(false);
+    expect(readings(" AWS-1.b ")).toMatchObject({
+      ok: true,
+      station: "AWS-1.b",
+    });
+    expect(readings("a".repeat(64)).ok).toBe(true);
+    for (const bad of ["", ".a", "a/b", "a b", "a".repeat(65)]) {
+      expect(readings(bad).ok).toBe(false);
+    }
+  });
+
   it("takes only the offered times, at most 24 hours", () => {
     expect(Math.max(...EXPIRY_CHOICES.map((c) => c.minutes))).toBe(1440);
     expect(fields("a", "1440").ok).toBe(true);
@@ -54,12 +70,17 @@ describe("parsePairingFields", () => {
   });
 });
 
-describe("parseDeviceId", () => {
-  it("takes an id and nothing that could change a path", () => {
-    expect(parseDeviceId("dev_0123456789abcdef")).toBe("dev_0123456789abcdef");
-    expect(parseDeviceId("a".repeat(100))).toBe("a".repeat(100));
+describe("parsePushAgentId", () => {
+  it("accepts device and pairing code IDs", () => {
+    expect(parsePushAgentId("dev_0123456789abcdef")).toBe(
+      "dev_0123456789abcdef"
+    );
+    expect(parsePushAgentId("pair_0123456789abcdef")).toBe(
+      "pair_0123456789abcdef"
+    );
+    expect(parsePushAgentId("a".repeat(100))).toBe("a".repeat(100));
     for (const bad of ["", "a".repeat(101), "../x", "a/b", "a b", "a?b"]) {
-      expect(parseDeviceId(bad)).toBeUndefined();
+      expect(parsePushAgentId(bad)).toBeUndefined();
     }
   });
 });

@@ -9,13 +9,41 @@ from src.dependencies import SessionDep
 from src.openapi_responses import AUTHENTICATED, BAD_REQUEST, CONFLICT, NOT_FOUND
 from src.pagination import PaginatedResponse, PaginationDep
 
-from . import checks, defects, keys, vehicles
+from . import checks, defects, keys, people, vehicles
 from . import dependencies as deps
 from . import schemas as s
 
 router = APIRouter(prefix="/fleet", tags=["fleet"])
 READ_ERRORS = {**AUTHENTICATED, **BAD_REQUEST, **NOT_FOUND}
 WRITE_ERRORS = {**READ_ERRORS, **CONFLICT}
+
+
+@router.get(
+    "/org/me",
+    response_model=s.FleetMe,
+    status_code=200,
+    summary="What the signed-in person may do here",
+    description="The account id and the fleet keys held now; none for a member without a role.",
+    operation_id="fleetGetMe",
+    responses=READ_ERRORS,
+)
+async def read_me(*, session: SessionDep, org: deps.Mine) -> Any:
+    return await people.me(session, org)
+
+
+@router.get(
+    "/org/colleagues",
+    response_model=PaginatedResponse[s.Colleague],
+    status_code=200,
+    summary="List people who can receive a key",
+    description="Active members of the organisation: account id and name only.",
+    operation_id="fleetListColleagues",
+    responses=READ_ERRORS,
+)
+async def list_colleagues(
+    *, session: SessionDep, org: deps.HandOver, paging: PaginationDep
+) -> Any:
+    return await people.colleagues(session, org, paging)
 
 
 @router.get(
@@ -134,7 +162,7 @@ async def update_key(
     response_model=PaginatedResponse[s.KeyEventPublic],
     status_code=200,
     summary="Read key history",
-    description="Changes never repeat what a key opens.",
+    description="Key movements and changes. Names and remarks are always empty, and what a key opens is never repeated.",
     operation_id="fleetKeyHistory",
     responses=READ_ERRORS,
 )
@@ -166,7 +194,7 @@ async def signed_out_key(
     response_model=s.KeyEventPublic,
     status_code=200,
     summary="Hand over a key",
-    description="A holder offers their key to an active member. Officers send loan_id to transfer directly for another holder or to a contractor.",
+    description="A holder offers their key to an active member. Officers send custody_id, as the key showed it, to transfer it directly for another holder or to a contractor.",
     operation_id="fleetHandedOverKey",
     responses=WRITE_ERRORS,
 )
@@ -251,7 +279,7 @@ async def taken_back_key(
     response_model=s.KeyEventPublic,
     status_code=200,
     summary="Report a missing key",
-    description="Send the current loan_id or null if the key was in storage.",
+    description="Send custody_id as the key showed it, including in storage.",
     operation_id="fleetReportedLostKey",
     responses=WRITE_ERRORS,
 )
@@ -273,7 +301,7 @@ async def reported_lost_key(
     responses=WRITE_ERRORS,
 )
 async def found_key(
-    *, session: SessionDep, org: deps.Lost, key_id: UUID, body: s.KeyStep
+    *, session: SessionDep, org: deps.Lost, key_id: UUID, body: s.Custody
 ) -> Any:
     result = await keys.move(session, org, key_id, "found", body)
     await session.commit()

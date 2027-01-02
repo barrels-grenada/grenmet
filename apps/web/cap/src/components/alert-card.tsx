@@ -38,10 +38,20 @@ export function AlertTimes({ view }: { view: AlertView }) {
     <dl className="text-body-sm grid grid-cols-2 gap-2">
       <div>
         <dt className="text-gm-text-muted text-label tracking-wide uppercase">
-          Effective
+          {view.expectedFrom ? "Warning valid from" : "Effective"}
         </dt>
         <dd className="text-gm-text-primary">{formatWhen(view.effective)}</dd>
       </div>
+      {view.expectedFrom ? (
+        <div>
+          <dt className="text-gm-text-muted text-label tracking-wide uppercase">
+            Expected from
+          </dt>
+          <dd className="text-gm-text-primary">
+            {formatWhen(view.expectedFrom)}
+          </dd>
+        </div>
+      ) : null}
       <div>
         <dt className="text-gm-text-muted text-label tracking-wide uppercase">
           Expires

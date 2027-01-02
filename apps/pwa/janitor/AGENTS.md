@@ -108,7 +108,7 @@ Lane spec: `docs/design/janitor.md` (Plain brand). API: the `janitor` app in
 - Never name a customer organisation in code, tests or docs.
 - Words a cleaner reads never carry issue numbers; keep issue references in code
   comments (`src/components/janitor-app.test.tsx` checks the screens).
-- Colours: `--color-pwa-*` in `src/styles/app.css` only. Never `--gm-*`.
+- Use `--color-pwa-*` from `@barrelsgd/pwa-kit/styles/plain`. Never `--gm-*`.
 - `public/_headers` allows the production API origin and the object store
   (`https://nyc3.digitaloceanspaces.com`, photo upload) in `connect-src` and nothing
   else (`scripts/guardrails/catalogue-install.test.mjs` pins the list); the build ends with `pwa-kit-pages-headers`, which writes the build's API

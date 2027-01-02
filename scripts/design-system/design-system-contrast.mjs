@@ -11,11 +11,12 @@ const sourcePath = join(rootDir, "packages/gms/src/styles/foundation.css");
 const minimumNormalTextContrast = 4.5;
 const warningLevels = ["green", "yellow", "amber", "red", "grey"];
 const hexColorPattern = /^#([0-9a-f]{3}|[0-9a-f]{6})$/iu;
-const variableRefPattern = /^var\((--gm-[a-z0-9-]+)\)$/iu;
+const variableRefPattern = /^var\((--[a-z0-9-]+)\)$/iu;
 
-function parseVariables(source) {
+const gmsVariablePattern = /^\s*(--gm-[a-z0-9-]+)\s*:\s*([^;]+);/gimu;
+
+function parseVariables(source, variablePattern = gmsVariablePattern) {
   const variables = new Map();
-  const variablePattern = /^\s*(--gm-[a-z0-9-]+)\s*:\s*([^;]+);/gimu;
 
   for (const match of source.matchAll(variablePattern)) {
     variables.set(match[1], match[2].trim());
@@ -83,6 +84,171 @@ function contrastRatio(foreground, background) {
   return (light + 0.05) / (dark + 0.05);
 }
 
+const barrelsDarkRoles = [
+  "background",
+  "foreground",
+  "muted-foreground",
+  "surface",
+  "border",
+  "field-border",
+  "action",
+  "action-hover",
+  "on-action",
+  "link",
+  "focus",
+  "positive",
+  "negative",
+];
+
+const barrelsRoles = [
+  ...barrelsDarkRoles,
+  "green",
+  "on-green",
+  "sun",
+  "coral",
+  "sky",
+  "deep",
+  "night",
+  "paper",
+  "print",
+  "coral-print",
+  "sky-print",
+];
+
+// Distinct pairs from apps/web/barrels/site.test.mjs, using shared role names.
+const barrelsPairs = [
+  ["foreground", "background"],
+  ["muted-foreground", "background"],
+  ["link", "background"],
+  ["on-action", "action"],
+  ["on-action", "action-hover"],
+  ["foreground", "surface"],
+  ["muted-foreground", "surface"],
+  ["link", "surface"],
+  ["background", "foreground"],
+  ["focus", "background", 3],
+  ["focus", "surface", 3],
+  ["field-border", "background", 3],
+  ["negative", "background", 3],
+  ["positive", "background", 3],
+  ["action", "background", 3],
+  ["on-green", "green"],
+  ["print", "sun"],
+  ["coral-print", "coral"],
+  ["sky-print", "sky"],
+  ["paper", "deep"],
+  ["paper", "night"],
+  ["print", "paper"],
+  ["sky-print", "paper"],
+  // home.css: newsletter fields and status rules are surrounded by mist.
+  ["field-border", "surface", 3],
+  ["negative", "surface", 3],
+  ["positive", "surface", 3],
+  // style.css: .sky .bubble overrides the default ring on the sky offer.
+  ["print", "sky", 3],
+];
+
+const barrelsRootPattern = /:root\s*\{([^{}]*)\}/u;
+const barrelsDarkPattern =
+  /@media\s*\(\s*prefers-color-scheme\s*:\s*dark\s*\)\s*\{\s*:root:not\(\.barrels-theme\)\s*\{([^{}]*)\}\s*\}/u;
+const barrelsClassPattern = /:root\.barrels-theme\.dark\s*\{([^{}]*)\}/u;
+const barrelsVariablePattern = /(--[\w-]+)\s*:\s*([^;{}]+);/gu;
+const cssCommentPattern = /\/\*[\s\S]*?\*\//gu;
+
+function resolveBarrelsRoles(theme, variables) {
+  const values = new Map();
+  for (const role of barrelsRoles) {
+    const token = `--barrels-color-${role}`;
+    try {
+      const value = resolveVariable(variables, token);
+      const channels = parseHexColor(value);
+      values.set(
+        role,
+        `#${channels
+          .map((channel) =>
+            Math.round(channel * 255)
+              .toString(16)
+              .padStart(2, "0")
+          )
+          .join("")}`
+      );
+    } catch (error) {
+      throw new Error(`Barrels ${theme} ${token}: ${error.message}`, {
+        cause: error,
+      });
+    }
+  }
+  return values;
+}
+
+function checkBarrelsTheme(theme, values) {
+  let failed = false;
+  for (const [
+    foreground,
+    background,
+    minimum = minimumNormalTextContrast,
+  ] of barrelsPairs) {
+    const fg = values.get(foreground);
+    const bg = values.get(background);
+    const ratio = contrastRatio(fg, bg);
+    const passed = ratio >= minimum;
+    console.log(
+      `${passed ? "PASS" : "FAIL"} Barrels ${theme} --barrels-color-${foreground} on --barrels-color-${background} = ${ratio.toFixed(2)}:1 (needs ${minimum}:1)`
+    );
+    failed ||= !passed;
+  }
+  return failed;
+}
+
+async function runBarrels() {
+  const path = join(rootDir, "packages/ui/src/styles/barrels.css");
+  const source = (await readFile(path, "utf8")).replace(cssCommentPattern, "");
+  const readBlock = (pattern, theme) => {
+    const block = source.match(pattern)?.[1];
+    if (block === undefined) {
+      throw new Error(`Missing Barrels ${theme} block`);
+    }
+    const variables = parseVariables(block, barrelsVariablePattern);
+    if (theme !== "light") {
+      for (const role of barrelsDarkRoles) {
+        const token = `--barrels-color-${role}`;
+        if (!variables.has(token)) {
+          throw new Error(`Barrels ${theme} is missing ${token}`);
+        }
+      }
+    }
+    return variables;
+  };
+  const base = readBlock(barrelsRootPattern, "light");
+  const device = readBlock(barrelsDarkPattern, "device dark");
+  const manual = readBlock(barrelsClassPattern, "class dark");
+  const themes = [
+    ["light", resolveBarrelsRoles("light", base)],
+    [
+      "device dark",
+      resolveBarrelsRoles("device dark", new Map([...base, ...device])),
+    ],
+    [
+      "class dark",
+      resolveBarrelsRoles("class dark", new Map([...base, ...manual])),
+    ],
+  ];
+  console.log("\nBarrels colour and contrast check");
+  for (const [theme, values] of themes) {
+    if (checkBarrelsTheme(theme, values)) {
+      process.exitCode = 1;
+    }
+  }
+  for (const role of barrelsRoles) {
+    if (themes[1][1].get(role) !== themes[2][1].get(role)) {
+      console.log(
+        `FAIL Barrels dark palettes differ for --barrels-color-${role}`
+      );
+      process.exitCode = 1;
+    }
+  }
+}
+
 async function run() {
   const source = await readFile(sourcePath, "utf8");
   const variables = parseVariables(source);
@@ -123,7 +289,9 @@ async function run() {
   }
 }
 
-run().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+run()
+  .then(runBarrels)
+  .catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });

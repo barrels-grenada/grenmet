@@ -15,6 +15,7 @@ import enum
 import json
 import logging
 import os
+import re
 import traceback
 from types import TracebackType
 from typing import Any
@@ -27,6 +28,48 @@ _RECORD_ATTRS = frozenset(logging.LogRecord("", 0, "", 0, "", None, None).__dict
     "asctime",
 }
 _BASE_FIELDS = ("asctime", "levelname", "name", "message")
+# A safety net for `extra=` fields and dict messages, by field name. It does not
+# read message text or traceback text, so callers still never pass those values.
+# Numbers stay under the second pattern, because they are counts
+# (`booking_tokens`, `phone_requests_removed`).
+_SECRET_KEY = re.compile(r"otp|passcode|reset_?code|(^|[_-])pin($|[_-])")
+_SENSITIVE_KEY = re.compile(
+    r"password|passwd|secret|token|authorization|cookie|credential|api[_-]?key"
+    r"|email|phone|body|payload"
+)
+REDACTED = "[redacted]"
+# Deeper than any real field; also ends a structure that contains itself.
+_MAX_DEPTH = 6
+
+
+def _safe(key: str, value: Any, depth: int = 0) -> Any:
+    name = key.lower()
+    if _SECRET_KEY.search(name):
+        return REDACTED
+    if _SENSITIVE_KEY.search(name) and not isinstance(value, int | float):
+        return REDACTED
+    if not isinstance(value, dict | list | tuple):
+        return value
+    if depth >= _MAX_DEPTH:
+        return "[too deep]"
+    if isinstance(value, dict):
+        return {k: _safe(str(k), v, depth + 1) for k, v in value.items()}
+    return [_safe(key, item, depth + 1) for item in value]
+
+
+class _ProcessFilter(logging.Filter):
+    """Which process and which build wrote the line."""
+
+    def __init__(self, service: str) -> None:
+        super().__init__()
+        self.service = service
+        self.release = os.getenv("SENTRY_RELEASE", "")
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.service = self.service
+        if self.release:
+            record.release = self.release
+        return True
 
 
 def _json_default(value: object) -> Any:
@@ -80,10 +123,10 @@ class _ContextJsonFormatter(logging.Formatter):
         line: dict[str, Any] = {
             field: record.__dict__.get(field) for field in _BASE_FIELDS
         }
-        line.update(message_dict)
+        line.update({k: _safe(str(k), v) for k, v in message_dict.items()})
         for key, value in record.__dict__.items():
             if key not in _RECORD_ATTRS and not key.startswith("_"):
-                line[key] = value
+                line[key] = _safe(key, value)
         # The request filter stores "-" outside a request; that value is kept.
         request_id = record.__dict__.get("request_id")
         if request_id and request_id != "-":
@@ -94,7 +137,7 @@ class _ContextJsonFormatter(logging.Formatter):
         return json.dumps(line, default=_json_default, ensure_ascii=True)
 
 
-def configure_logging(level: str = "INFO") -> None:
+def configure_logging(level: str = "INFO", *, service: str = "api") -> None:
     """Configure the root logger with structured JSON output.
 
     Call once at application startup. In local development, set
@@ -105,6 +148,7 @@ def configure_logging(level: str = "INFO") -> None:
 
     handler = logging.StreamHandler()
     handler.addFilter(RequestIdFilter())
+    handler.addFilter(_ProcessFilter(service))
 
     if log_format == "text":
         handler.setFormatter(

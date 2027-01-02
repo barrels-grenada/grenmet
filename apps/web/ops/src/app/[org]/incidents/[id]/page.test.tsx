@@ -29,6 +29,7 @@ import { POST as check } from "@/app/api/org/[org]/incidents/[id]/check/route";
 import { POST as close } from "@/app/api/org/[org]/incidents/[id]/close/route";
 import { POST as note } from "@/app/api/org/[org]/incidents/[id]/note/route";
 import { POST as reopen } from "@/app/api/org/[org]/incidents/[id]/reopen/route";
+import { dropAllWords } from "@/lib/kept-words";
 import { signInAfterPost } from "@/lib/request-guards";
 import IncidentPage from "./page";
 
@@ -36,7 +37,7 @@ const at = "2026-12-22T12:00:00Z";
 const actor = "00000000-0000-4000-8000-000000000001";
 const item = {
   id: "chk_1",
-  label: "Inspect apron",
+  label: "Example first check",
   required: true,
   position: 1,
   done_at: null,
@@ -79,6 +80,8 @@ beforeEach(() => {
     const request = input instanceof Request ? input : new Request(input, init);
     if (request.method !== "GET") return write(request);
     if (request.url.includes("/cases/org/")) return safety(request.url);
+    if (request.url.includes("/requests/org/"))
+      return Response.json({ detail: "No right" }, { status: 403 });
     if (!request.url.endsWith("/organisations/mine")) return read();
     return Response.json([
       {
@@ -100,6 +103,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  dropAllWords();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -132,10 +136,24 @@ async function post(name: string, route: typeof check, code: string) {
   const cookie = response.cookies.get("ops_flash");
   expect(cookie).toMatchObject({ value: code, path: "/gaa/incidents/inc_1" });
   flash.mockReturnValue(cookie);
+  dropAllWords();
   await show();
 }
 
 describe("the incident page", () => {
+  it("keeps the page links and form controls sized for phone and tablet", async () => {
+    await show();
+    for (const name of ["All incidents", "Write an action"]) {
+      expect(screen.getByRole("link", { name })).toHaveClass("max-lg:min-h-11");
+    }
+    for (const button of screen.getAllByRole("button")) {
+      expect(button).toHaveClass("min-h-11");
+    }
+    for (const field of screen.getAllByRole("textbox")) {
+      expect(field).toHaveClass("text-base", "md:text-base", "lg:text-sm");
+    }
+  });
+
   it.each(["open", "closed"] as const)(
     "says in every form who opened it (%s)",
     async (status) => {
@@ -172,38 +190,70 @@ describe("the incident page", () => {
     );
   });
 
-  it.each([
-    { name: "Mark done Inspect apron", field: "check_id", value: item.id },
-    { name: "Add note", field: "text", value: "Apron clear" },
-  ])("allows only one post while $name is pending", async (postForm) => {
-    const second = { ...item, id: "chk_2", label: "Check lighting" };
+  it("allows one native check post while it is pending", async () => {
+    const second = { ...item, id: "chk_2", label: "Example second check" };
     read.mockReturnValueOnce(
       Response.json({ ...incident, checks: [item, second] })
     );
     await show();
-    fireEvent.change(screen.getByLabelText("Note"), {
-      target: { value: "Apron clear" },
-    });
     const button = screen.getByRole<HTMLButtonElement>("button", {
-      name: postForm.name,
+      name: "Mark done Example first check",
     });
     const form = button.form;
     if (!form) throw new Error("Missing form");
     expect(fireEvent.submit(form)).toBe(true);
-    for (const submit of screen.getAllByRole("button")) {
+    for (const submit of screen.getAllByRole("button"))
       expect(submit).toBeDisabled();
-    }
-    expect(new FormData(form).get(postForm.field)).toBe(postForm.value);
+    expect(new FormData(form).get("check_id")).toBe(item.id);
     expect(fireEvent.submit(form)).toBe(false);
     fireEvent(window, new PageTransitionEvent("pageshow", { persisted: true }));
     expect(button).toBeEnabled();
+  });
+
+  it("allows one enhanced send while the note is pending", async () => {
+    await show();
+    let finish: (response: Response) => void = () => undefined;
+    const send = vi.fn<(path: string, init: RequestInit) => Promise<Response>>(
+      () =>
+        new Promise<Response>((resolve) => {
+          finish = resolve;
+        })
+    );
+    vi.stubGlobal("fetch", send);
+    fireEvent.input(screen.getByLabelText("Note"), {
+      target: { value: "Example note" },
+    });
+    const noteForm = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Add note",
+    }).form;
+    const checkForm = screen.getByRole<HTMLButtonElement>("button", {
+      name: "Mark done Example first check",
+    }).form;
+    if (!(noteForm && checkForm)) throw new Error("Missing form");
+    expect(fireEvent.submit(noteForm)).toBe(false);
+    expect(fireEvent.submit(noteForm)).toBe(false);
+    expect(fireEvent.submit(checkForm)).toBe(false);
+    expect(send).toHaveBeenCalledOnce();
+    expect(JSON.parse(String(send.mock.calls[0]?.[1].body))).toMatchObject({
+      text: "Example note",
+    });
+    await act(async () =>
+      finish(
+        Response.json(
+          { kind: "conflict", message: "Example refusal" },
+          { status: 409 }
+        )
+      )
+    );
+    expect(await screen.findByText("Example refusal")).toBeVisible();
+    expect(fireEvent.submit(checkForm)).toBe(true);
   });
 
   it("releases the buttons when a post is stopped and the page stays", async () => {
     await show();
     vi.useFakeTimers();
     const button = screen.getByRole<HTMLButtonElement>("button", {
-      name: "Mark done Inspect apron",
+      name: "Mark done Example first check",
     });
     if (!button.form) throw new Error("Missing form");
     fireEvent.submit(button.form);
@@ -231,8 +281,12 @@ describe("the incident page", () => {
     await show();
     const button = screen.getByRole<HTMLButtonElement>("button");
     if (!button.form) throw new Error("Missing form");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise(() => undefined))
+    );
     fireEvent.change(screen.getByLabelText("Reason for reopening"), {
-      target: { value: "More debris" },
+      target: { value: "Example reason" },
     });
     fireEvent.submit(button.form);
     expect(button).toBeDisabled();
@@ -278,7 +332,7 @@ describe("the incident page", () => {
     const done = { ...item, done_at: "2026-12-23T01:15:00Z", done_by: actor };
     write.mockResolvedValueOnce(Response.json(done));
     read.mockReturnValueOnce(Response.json({ ...incident, checks: [done] }));
-    await post("Mark done Inspect apron", check, "ok.check");
+    await post("Mark done Example first check", check, "ok.check");
     const request = write.mock.calls[0]?.[0];
     expect(request?.method).toBe("PATCH");
     expect(request?.url).toContain("/incidents/inc_1/checks/chk_1");
@@ -291,7 +345,7 @@ describe("the incident page", () => {
     expect(checklist).toHaveTextContent("21:15");
     expect(screen.getByRole("status")).toHaveTextContent("Checklist updated.");
     write.mockResolvedValueOnce(Response.json(item));
-    await post("Undo Inspect apron", check, "ok.check");
+    await post("Undo Example first check", check, "ok.check");
     expect(await write.mock.calls[1]?.[0].json()).toEqual({ done: false });
   });
 
@@ -339,7 +393,7 @@ describe("the incident page", () => {
   it("asks for a check when a checklist update is unconfirmed", async () => {
     await show();
     write.mockRejectedValueOnce(new TypeError("Connection lost"));
-    await post("Mark done Inspect apron", check, "failed.check");
+    await post("Mark done Example first check", check, "failed.check");
     expect(screen.getByRole("alert")).toHaveTextContent(
       "We could not confirm the change. Check the list below."
     );

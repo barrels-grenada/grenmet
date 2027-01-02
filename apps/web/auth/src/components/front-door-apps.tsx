@@ -89,7 +89,7 @@ export const FRONT_DOOR_APPS = {
     colour: "bg-success text-success-foreground",
     continueAs: false,
     icon: ScanLine,
-    label: "Events Scanner",
+    label: "Scanner",
     listed: false,
   },
 } as const satisfies Record<string, FrontDoorApp>;

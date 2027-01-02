@@ -11,16 +11,20 @@ import { Media } from "./collections/media";
 import { PublicationLog } from "./collections/publication-log";
 import { Questions } from "./collections/questions";
 import { ReportNotes } from "./collections/report-notes";
+import { SignalBriefs, SignalStories } from "./collections/signal";
 import { Stories } from "./collections/stories";
+import { Tenants } from "./collections/tenants";
 import { Users } from "./collections/users";
 import { getEnv } from "./env";
 import { CardPictures } from "./globals/card-pictures";
 import { Homepage } from "./globals/homepage";
 import { WeatherNow } from "./globals/weather-now";
 import { brokenLinksEndpoint } from "./lib/broken-links";
+import { limitLockedDocuments } from "./lib/locked-documents";
 import { reportPayloadError } from "./lib/report-payload-error";
 import { limitSignedOut } from "./lib/signed-out";
 import { socialAttachmentEndpoint } from "./lib/social-attachments";
+import { pickerIgnoresSelector, tenantsPlugin } from "./lib/tenants";
 
 const env = getEnv();
 const baseDir = path.dirname(fileURLToPath(import.meta.url));
@@ -51,7 +55,7 @@ export default buildConfig({
       logout: { Button: "/components/logout-button#LogoutButton" },
     },
     importMap: { baseDir },
-    meta: { titleSuffix: " | GMS Content" },
+    meta: { titleSuffix: " | Content" },
   },
   // Sidebar order mirrors the weather site's homepage, top to bottom.
   collections: [
@@ -61,7 +65,10 @@ export default buildConfig({
     Stories,
     Questions,
     Discover,
+    SignalStories,
+    SignalBriefs,
     Media,
+    Tenants,
     Users,
     PublicationLog,
   ],
@@ -81,6 +88,7 @@ export default buildConfig({
   ],
   hooks: { afterError: [reportPayloadError] },
   graphQL: { disable: true },
+  plugins: [tenantsPlugin()],
   typescript: {
     postProcess: [
       ({ compiledTypes }) =>
@@ -89,4 +97,7 @@ export default buildConfig({
     ],
     outputFile: path.resolve(baseDir, "payload-types.ts"),
   },
-}).then(limitSignedOut);
+})
+  .then(limitSignedOut)
+  .then(limitLockedDocuments)
+  .then(pickerIgnoresSelector);

@@ -27,7 +27,8 @@ function resultLink(item) {
     : item.querySelector("a").href;
   const icon = document.createElement("span");
   icon.className = `icon ${item.dataset.tone}`;
-  icon.append(item.querySelector("svg").cloneNode(true));
+  // By class: a lead tile's large picture comes before its icon.
+  icon.append(item.querySelector("svg.glyph").cloneNode(true));
   const text = document.createElement("span");
   const line = document.createElement("small");
   line.textContent = item.dataset.line;
@@ -41,7 +42,8 @@ function resultLink(item) {
 }
 
 function search() {
-  const words = input.value.trim().toLowerCase().split(WHITESPACE);
+  const query = input.value.trim();
+  const words = query.toLowerCase().split(WHITESPACE);
   if (words[0] === "") {
     results.hidden = true;
     status.textContent = "";
@@ -51,14 +53,26 @@ function search() {
     words.every((word) => item.dataset.search.includes(word))
   );
   results.replaceChildren(...found.slice(0, MAX_RESULTS).map(resultLink));
+  let message =
+    found.length === 1 ? "1 app matches" : `${found.length} apps match`;
   if (found.length === 0) {
     const none = document.createElement("p");
-    none.textContent = "No app matches that. Try “weather” or “tickets”.";
+    const reset = document.createElement("button");
+    reset.type = "button";
+    reset.className = "search-reset";
+    reset.textContent = "See all apps";
+    reset.addEventListener("click", () => {
+      input.value = "";
+      search();
+      input.focus();
+    });
+    const noMatch = `No apps match "${query}".`;
+    none.append(`${noMatch} Check the spelling, or `, reset);
     results.append(none);
+    message = `${noMatch} Check the spelling, or see all apps.`;
   }
   results.hidden = false;
-  status.textContent =
-    found.length === 1 ? "1 app matches" : `${found.length} apps match`;
+  if (status.textContent !== message) status.textContent = message;
 }
 
 if (input && status && results) {
@@ -95,7 +109,7 @@ function setupCircles() {
     button.className = "circle";
     const name = document.createElement("span");
     name.textContent = entry.dataset.name;
-    button.append(entry.querySelector("svg").cloneNode(true), name);
+    button.append(entry.querySelector("svg.glyph").cloneNode(true), name);
     return button;
   });
   pool.append(...buttons);

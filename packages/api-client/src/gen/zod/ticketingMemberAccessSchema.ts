@@ -9,7 +9,7 @@ import { ticketingAccessSchema } from "./ticketingAccessSchema.js";
 
 /**
  * TicketingMemberAccess
- * One member of an organisation and what they can do in Printix.
+ * One member of an organisation and what they can do in Scanner.
  */
 export const ticketingMemberAccessSchema = z.object({
   /**
@@ -34,17 +34,17 @@ export const ticketingMemberAccessSchema = z.object({
   role: membershipRoleSchema,
   /**
    * TicketingAccess
-   * The Printix bundle the member holds: none, gate_lead or organiser. Owners and admins hold every Printix permission through their role and show none here; see full_access.
+   * The Scanner bundle the member holds: none, gate_lead or organiser. Owners and admins hold every Scanner permission through their role and show none here; see full_access.
    */
   access: ticketingAccessSchema,
   /**
    * Full Access
-   * True for owners and admins, who need no Printix bundle.
+   * True for owners and admins, who need no Scanner bundle.
    */
   full_access: z.boolean(),
   /**
    * Can Sign In
-   * True when the account may sign in to the Printix app now.
+   * True when the account may sign in to the Scanner app now.
    */
   can_sign_in: z.boolean(),
 });

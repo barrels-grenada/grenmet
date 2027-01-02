@@ -7,6 +7,7 @@ requests, and naming the other kinds would give those away.
 """
 
 from src import email_layout as layout
+from src.email_colour import CLIENT_ACCENT
 
 from .models import RequestAction, RequestKind
 
@@ -46,6 +47,7 @@ def _rows(kind: str, reference: str) -> tuple[layout.Row, ...]:
 
 def received(*, site_name: str, kind: str, reference: str) -> layout.EmailCard:
     card = layout.EmailCard(
+        accent=CLIENT_ACCENT,
         eyebrow=site_name,
         title="We received your request",
         rows=_rows(kind, reference),
@@ -61,14 +63,16 @@ def received(*, site_name: str, kind: str, reference: str) -> layout.EmailCard:
     return layout.with_subject(f"We received your request {reference}", card)
 
 
-def for_staff(*, reference: str) -> layout.EmailCard:
+def for_staff() -> layout.EmailCard:
+    """No reference: a reader who then does not find it in the inbox would know that it
+    is a request for assistance."""
     card = layout.EmailCard(
+        accent=CLIENT_ACCENT,
         title="New request",
-        rows=(layout.Row("Reference", reference),),
         paragraphs=("Sign in to read it. This email holds no personal details.",),
         footer="Automatic notice for the requests inbox.",
     )
-    return layout.with_subject(f"New request {reference}", card)
+    return layout.with_subject("New request", card)
 
 
 def answer(
@@ -87,6 +91,7 @@ def answer(
     )
     lines = tuple(line.strip() for line in (text or "").splitlines() if line.strip())
     card = layout.EmailCard(
+        accent=CLIENT_ACCENT,
         eyebrow=organisation_name,
         title=_TITLES[action],
         rows=_rows(kind, reference),

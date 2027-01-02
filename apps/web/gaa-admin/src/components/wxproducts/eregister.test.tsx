@@ -66,7 +66,7 @@ vi.mock("@barrelsgd/auth", () => ({
 
 import { OLD_REGISTER_PAGE } from "@/lib/page-account";
 import { codedReport } from "@/test/coded-report";
-import { ERegister } from "./eregister";
+import { ERegister, STATION } from "./eregister";
 
 const UNAVAILABLE_NOTE = /The eRegister service is unavailable/u;
 const NO_ACCESS_NOTE = /Ask an administrator for the eRegister observer role/u;
@@ -399,6 +399,117 @@ it.each([
   }
 );
 
+const FIRST_SEND_HOUR = "2027-01-01T12:00:00Z";
+const NEXT_SEND_HOUR = "2027-01-01T13:00:00Z";
+
+function switchReading(sendFrom: string, sendsEnabled = false) {
+  return {
+    data: {
+      ...SWITCH_SETTINGS,
+      send_from: sendFrom,
+      sends_enabled: sendsEnabled,
+      station_id: STATION.number,
+    },
+  };
+}
+
+async function openTurnOn() {
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Turn sending on" })
+  );
+}
+
+async function confirmTurnOn() {
+  const confirm = screen.getByRole<HTMLButtonElement>("button", {
+    name: "Turn on sending",
+  });
+  await waitFor(() => expect(confirm.disabled).toBe(false));
+  fireEvent.click(confirm);
+}
+
+it("sends the read hour and refreshes the unchanged switch after a 409", async () => {
+  mocks.settings
+    .mockResolvedValueOnce(switchReading(FIRST_SEND_HOUR))
+    .mockResolvedValueOnce(switchReading(FIRST_SEND_HOUR))
+    .mockResolvedValueOnce(switchReading(NEXT_SEND_HOUR));
+  mocks.putSending.mockResolvedValue({
+    error: { detail: "Switch sending off before changing the first hour." },
+    response: { status: 409 },
+  });
+  render(<ERegister keepsTyped />);
+
+  await openTurnOn();
+  await confirmTurnOn();
+
+  expect(mocks.putSending).toHaveBeenCalledWith({
+    body: {
+      enabled: true,
+      expected_send_from: FIRST_SEND_HOUR,
+      send_from: FIRST_SEND_HOUR,
+    },
+    client: "page-client",
+    path: { station_id: STATION.number },
+    throwOnError: false,
+  });
+  expect((await screen.findByTestId("sending-result")).textContent).toContain(
+    "Nothing was changed. Check the current setting above and try again."
+  );
+  expect(mocks.settings).toHaveBeenCalledTimes(3);
+  expect(screen.getByTestId("sending-first-hour").textContent).toContain(
+    "13:00"
+  );
+  expect(screen.getByRole("button", { name: "Turn sending on" })).toBeTruthy();
+});
+
+it.each(["cancelled", "reopened", "saved", "another station"] as const)(
+  "ignores a late sending read when the dialog is %s",
+  async (stage) => {
+    const originalStation = STATION.number;
+    const old = Promise.withResolvers<ReturnType<typeof switchReading>>();
+    mocks.settings
+      .mockResolvedValueOnce(switchReading(FIRST_SEND_HOUR))
+      .mockReturnValueOnce(old.promise)
+      .mockResolvedValue(switchReading(NEXT_SEND_HOUR));
+    mocks.putSending.mockResolvedValue(switchReading(NEXT_SEND_HOUR, true));
+
+    const page = render(<ERegister keepsTyped />);
+    try {
+      await openTurnOn();
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      if (stage === "reopened" || stage === "saved") {
+        await openTurnOn();
+        await waitFor(() =>
+          expect(
+            screen.getByTestId("sending-first-hour").textContent
+          ).toContain("13:00")
+        );
+      }
+      if (stage === "saved") {
+        await confirmTurnOn();
+        await screen.findByRole("button", { name: "Turn sending off" });
+      }
+      if (stage === "another station") {
+        STATION.number = "99999";
+        mocks.settings.mockResolvedValue(switchReading(NEXT_SEND_HOUR));
+        page.rerender(<ERegister keepsTyped />);
+      }
+      await act(async () => old.resolve(switchReading("2027-01-01T11:00:00Z")));
+      const firstHour = stage === "cancelled" ? "12:00" : "13:00";
+      expect(screen.getByTestId("sending-first-hour").textContent).toContain(
+        firstHour
+      );
+      expect(
+        screen.getByRole("button", {
+          name: stage === "saved" ? "Turn sending off" : "Turn sending on",
+          hidden: stage === "reopened",
+        })
+      ).toBeTruthy();
+    } finally {
+      STATION.number = originalStation;
+    }
+  }
+);
+
 it("shows the sending switch only to an account with the sending key", async () => {
   mocks.list.mockResolvedValue({
     data: { observations: [] },
@@ -609,6 +720,53 @@ it("sends the observation time with the check and drops the checked METAR when a
   expect(screen.queryByText("Checked")).toBeNull();
 });
 
+it("copies vertical visibility only from the checked METAR for the current readings", async () => {
+  userEvent.setup();
+  const writeText = vi.spyOn(navigator.clipboard, "writeText");
+  const incompleteReport = "METAR TGPY 081200Z /////KT //// VV/// ///// Q////=";
+  const checkedReport = "METAR TGPY 081200Z /////KT //// VV002 ///// Q////=";
+  mocks.validate
+    .mockResolvedValueOnce({
+      data: { expected_metar: null, issues: [], valid: true },
+    })
+    .mockResolvedValueOnce({
+      data: { expected_metar: incompleteReport, issues: [], valid: true },
+    })
+    .mockResolvedValueOnce({
+      data: { expected_metar: checkedReport, issues: [], valid: true },
+    });
+  await openEntryForm();
+
+  fireEvent.change(screen.getByLabelText("Total Cloud (N)"), {
+    target: { value: "9" },
+  });
+  const [amount] = screen.getAllByLabelText("Amt of Layer (Ns)");
+  fireEvent.change(amount as HTMLElement, { target: { value: "9" } });
+  const height = screen.getByLabelText("Height of Lowest Layer (hshs)");
+  fireEvent.change(height, { target: { value: "02" } });
+  const copy = screen.getByRole("button", { name: "Copy" });
+  expect(copy).toBeDisabled();
+
+  clickButton("Validate observation");
+  expect(await screen.findByText(TYPE_BY_HAND)).toBeVisible();
+  expect(copy).toBeDisabled();
+
+  clickButton("Validate observation");
+  await screen.findByText("Checked");
+  expect(copy).toBeDisabled();
+  expect(writeText).not.toHaveBeenCalled();
+
+  clickButton("Validate observation");
+  await screen.findByText(codedReport(checkedReport));
+  expect(copy).toBeEnabled();
+  await act(async () => fireEvent.click(copy));
+  expect(writeText).toHaveBeenCalledExactlyOnceWith(checkedReport);
+
+  fireEvent.change(height, { target: { value: "03" } });
+  expect(copy).toBeDisabled();
+  writeText.mockRestore();
+});
+
 // Save and approve on the entry screen.
 const SAVED = {
   body: {},
@@ -671,7 +829,8 @@ const restoreResult = (original = ORIGINAL) => ({
 });
 
 async function rejectArchiveCorrection(
-  readRestored: () => Promise<unknown> = () => Promise.resolve(restoreResult())
+  readRestored: () => Promise<unknown> = () => Promise.resolve(restoreResult()),
+  originalListed = true
 ) {
   const correction = {
     ...SAVED,
@@ -690,11 +849,14 @@ async function rejectArchiveCorrection(
     let observations: object[] = [];
     if (query.kind === "SYNOP") {
       if (query.limit === 24) {
-        observations = [
-          correction,
-          { ...ORIGINAL, state: "superseded" },
-          earlier,
-        ];
+        observations = originalListed
+          ? [correction, { ...ORIGINAL, state: "superseded" }, earlier]
+          : [
+              ...newerHours()
+                .slice(0, 23)
+                .map((item) => ({ ...item, state: "rejected" })),
+              correction,
+            ];
       } else if (query.observed_at) {
         return readRestored();
       } else if (
@@ -722,6 +884,13 @@ async function rejectArchiveCorrection(
 it("shows the restored entry after rejecting a correction from the archive", async () => {
   await rejectArchiveCorrection();
   expect(await screen.findByText("1215")).toBeVisible();
+  expect(screen.getByText(codedReport(ORIGINAL.coded))).toBeVisible();
+});
+
+it("shows the restored readings and SYNOP when the original was outside the archive page", async () => {
+  await rejectArchiveCorrection(undefined, false);
+
+  expect(screen.getByText("1215")).toBeVisible();
   expect(screen.getByText(codedReport(ORIGINAL.coded))).toBeVisible();
 });
 
@@ -813,6 +982,171 @@ it("keeps a restored observation superseded if it was corrected again during the
     .getByText(codedReport(ORIGINAL.coded))
     .closest("tr");
   expect(originalRow).toHaveTextContent("Superseded");
+});
+
+it("keeps a superseded entry's approval details and COR note when a correction holds the hour", async () => {
+  const draft = { ...SAVED, coded: "AAXX original draft" };
+  const accepted = {
+    ...draft,
+    coded: "AAXX approved original",
+    qc_at: "2026-11-08T12:04:00Z",
+    state: "accepted",
+    updated_at: "2026-11-08T12:04:00Z",
+  };
+  const correction = {
+    ...draft,
+    id: "new-correction",
+    created_at: "2026-11-08T12:05:00Z",
+    updated_at: "2026-11-08T12:05:00Z",
+    supersedes_id: draft.id,
+    coded: "AAXX new correction",
+  };
+  const delayed = Promise.withResolvers<{ data: typeof accepted }>();
+  let holder = draft;
+  mocks.list.mockImplementation(({ query }) =>
+    Promise.resolve({
+      data: {
+        observations:
+          query.kind === "SYNOP" && query.state !== "accepted" ? [holder] : [],
+      },
+    })
+  );
+  mocks.accept.mockReturnValue(delayed.promise);
+  mocks.correct.mockImplementation(() => {
+    holder = correction;
+    return Promise.resolve({ data: correction });
+  });
+  checked([]);
+  render(<ERegister keepsTyped />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
+  clickButton("Accept observation");
+  expect(mocks.accept).toHaveBeenCalledTimes(1);
+  clickButton("Cancel");
+  clickButton("New observation");
+  editAirTemperature();
+  clickButton("Save draft");
+  fireEvent.click(await screen.findByRole("button", { name: REPLACE }));
+  await screen.findByText(DRAFT_SAVED);
+
+  mocks.list.mockClear();
+  await act(async () => delayed.resolve({ data: accepted }));
+
+  expect(screen.getByText(ADD_BY_HAND)).toBeVisible();
+  clickButton("Observation archive");
+  expect(mocks.list).toHaveBeenCalledWith(
+    expect.objectContaining({
+      query: expect.objectContaining({ observed_at: draft.observed_at }),
+    })
+  );
+  const synop = screen.getByRole("tabpanel", { name: "SYNOP" });
+  expect(within(synop).getByText(codedReport(correction.coded))).toBeVisible();
+  clickButton("View all (2)");
+  const history = screen.getByRole("table", { name: "SYNOP history" });
+  expect(
+    within(history).getByText(codedReport(accepted.coded)).closest("tr")
+  ).toHaveTextContent("Superseded");
+});
+
+it("keeps a late rejection on its row when another draft holds the hour", async () => {
+  const draft = { ...SAVED, coded: "AAXX original draft" };
+  const rejected = {
+    ...draft,
+    state: "rejected",
+    updated_at: "2026-11-08T12:04:00Z",
+  };
+  const holder = {
+    ...SAVED,
+    id: "new-draft",
+    coded: "AAXX current draft",
+    created_at: "2026-11-08T12:05:00Z",
+  };
+  const delayed = Promise.withResolvers<{ data: typeof rejected }>();
+  let held = draft;
+  mocks.list.mockImplementation(({ query }) =>
+    Promise.resolve({
+      data: { observations: query.kind === "SYNOP" ? [held] : [] },
+    })
+  );
+  mocks.reject.mockReturnValue(delayed.promise);
+  checked([]);
+  render(<ERegister keepsTyped />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
+  fireEvent.change(screen.getByLabelText("Reason (required)"), {
+    target: { value: "Wrong hour" },
+  });
+  clickButton("Reject observation");
+  expect(mocks.reject).toHaveBeenCalledTimes(1);
+  clickButton("Cancel");
+  held = holder;
+  clickButton("New observation");
+  editAirTemperature();
+  clickButton("Save draft");
+  await screen.findByRole("button", { name: REPLACE });
+  clickButton("Go back");
+  clickButton("Observation archive");
+
+  mocks.list.mockClear();
+  await act(async () => delayed.resolve({ data: rejected }));
+
+  expect(mocks.list).toHaveBeenCalledWith(
+    expect.objectContaining({
+      query: expect.objectContaining({ observed_at: draft.observed_at }),
+    })
+  );
+  const synop = screen.getByRole("tabpanel", { name: "SYNOP" });
+  expect(within(synop).getByText(codedReport(holder.coded))).toBeVisible();
+  clickButton("View all (2)");
+  const history = screen.getByRole("table", { name: "SYNOP history" });
+  expect(
+    within(history).getByText(codedReport(draft.coded)).closest("tr")
+  ).toHaveTextContent("Rejected");
+});
+
+it("shows a draft as rejected when the reply arrives after the hour was read again", async () => {
+  const draft = { ...SAVED, coded: "AAXX original draft" };
+  const rejected = {
+    ...draft,
+    state: "rejected",
+    updated_at: "2026-11-08T12:04:00Z",
+  };
+  const delayed = Promise.withResolvers<{ data: typeof rejected }>();
+  let held = [draft];
+  mocks.list.mockImplementation(({ query }) =>
+    Promise.resolve({
+      data: {
+        observations:
+          query.kind === "SYNOP" && query.state !== "accepted" ? held : [],
+      },
+    })
+  );
+  mocks.reject.mockReturnValue(delayed.promise);
+  checked([]);
+  render(<ERegister keepsTyped />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
+  const [reason] = screen.getAllByRole("textbox");
+  fireEvent.change(reason as HTMLElement, { target: { value: "Wrong hour" } });
+  clickButton("Reject observation");
+  expect(mocks.reject).toHaveBeenCalledTimes(1);
+  clickButton("Cancel");
+  clickButton("New observation");
+  editAirTemperature();
+  clickButton("Save draft");
+  await screen.findByRole("button", { name: REPLACE });
+  clickButton("Go back");
+  clickButton("Observation archive");
+
+  held = [];
+  await act(async () => delayed.resolve({ data: rejected }));
+
+  expect(screen.getByText("No current SYNOP report.")).toBeVisible();
+  clickButton("View all (1)");
+  const history = screen.getByRole("table", { name: "SYNOP history" });
+  expect(
+    within(history).getByText(codedReport(draft.coded)).closest("tr")
+  ).toHaveTextContent("Rejected");
 });
 
 it("shows generated SYNOP text and only the raw text for aviation reports", async () => {
@@ -1294,6 +1628,7 @@ const REPLACE = "Replace it with my values";
 const DRAFT_SAVED = /Draft saved\./u;
 const SUGGESTED_METAR = /^METAR (?:COR )?TGPY 081200Z .*=$/u;
 const ALREADY_APPROVED = /already approved with these values/u;
+const TYPE_BY_HAND = /type the report by hand/iu;
 const ADD_BY_HAND = /add COR after METAR/u;
 const OTHERS_APPROVED =
   "Your values are not approved: a colleague or another tab changed the entry after you saved it, and those values were approved. Look at the observation list, then try again.";

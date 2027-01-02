@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseEnv, signInUrl } from "@/env";
+import { pageExtensions, parseEnv, signInUrl } from "@/env";
 
 describe("learn env", () => {
   it("defaults to the production origins", () => {
@@ -7,6 +7,7 @@ describe("learn env", () => {
       ACCOUNT_APP_URL: "https://account.barrels.gd",
       AUTH_APP_URL: "https://auth.barrels.gd",
       LEARN_SITE_URL: "https://learn.barrels.gd",
+      SHOW_ISLAND: false,
     });
   });
 
@@ -16,6 +17,29 @@ describe("learn env", () => {
         "https://learn.barrels.gd"
       );
     }
+  });
+
+  it("keeps the 3D game off live and off by default", () => {
+    for (const source of [
+      {},
+      { CF_PAGES_BRANCH: "main", NODE_ENV: "production" },
+      { CF_PAGES_BRANCH: "main", LEARN_SHOW_ISLAND: "yes" },
+      { CF_PAGES_BRANCH: "main", NODE_ENV: "development" },
+    ]) {
+      expect(parseEnv(source).SHOW_ISLAND, JSON.stringify(source)).toBe(false);
+    }
+    expect(pageExtensions(false)).not.toContain("island.tsx");
+  });
+
+  it("shows the 3D game on staging, in development and when switched on", () => {
+    for (const source of [
+      { CF_PAGES_BRANCH: "staging" },
+      { NODE_ENV: "development" },
+      { CF_PAGES_BRANCH: "main", LEARN_SHOW_ISLAND: "true" },
+    ]) {
+      expect(parseEnv(source).SHOW_ISLAND, JSON.stringify(source)).toBe(true);
+    }
+    expect(pageExtensions(true)).toContain("island.tsx");
   });
 
   it("builds the shared sign-in link with a return address", () => {

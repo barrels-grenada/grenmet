@@ -4,12 +4,12 @@
 import { llmsText } from "@barrelsgd/ui/lib/llms-txt";
 import { absoluteUrl } from "@barrelsgd/ui/lib/seo";
 import { SECTIONS } from "@/lib/nav";
-import { PREVIEW_NOTICE } from "@/lib/preview";
+import { IS_PREVIEW, PREVIEW_NOTICE } from "@/lib/preview";
 
 /** Daily editions listed; older ones stay reachable from the archive page. */
 export const LLMS_BRIEF_LIMIT = 30;
 
-type ReviewStatus = "sample" | "editorial-preview";
+type ReviewStatus = "sample" | "editorial-preview" | "published";
 
 /** The same label the reader page shows above a story that is not final. */
 function reviewLabel(status: ReviewStatus | undefined): string | undefined {
@@ -55,7 +55,7 @@ export function buildLlmsText(
     name: "Grenada Signal",
     summary:
       "Clear signal through the noise: what happened, why it matters, who is affected, and what to do next. Grenada news, weather and verification in five minutes.",
-    details: `${PREVIEW_NOTICE} Grenada Signal is an editorial site made by Barrels Grenada (https://barrels.gd/). Articles are grouped by section; a short daily edition summarises the day.`,
+    details: `${IS_PREVIEW ? `${PREVIEW_NOTICE} ` : ""}Grenada Signal is an editorial site made by Barrels Grenada (https://barrels.gd/). Articles are grouped by section; a short daily edition summarises the day.`,
     sections: [
       {
         heading: "Sections",

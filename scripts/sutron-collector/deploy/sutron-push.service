@@ -1,0 +1,21 @@
+[Unit]
+Description=Send archived station readings
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+User=data
+WorkingDirectory=/home/data/sutron-ng
+ExecStart=/home/data/sutron-ng/venv/bin/sutron-collector push \
+    --store archive/observations.db \
+    --state-file private/device.json
+TimeoutStartSec=4min
+UMask=0077
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/data/sutron-ng/archive /home/data/sutron-ng/private
+PrivateDevices=true
+PrivateTmp=true
+NoNewPrivileges=true
+StandardOutput=journal
+StandardError=journal

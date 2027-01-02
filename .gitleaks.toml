@@ -24,6 +24,7 @@ regexes = [
   '''^invite-secret-for-tests-0123456789$''',
   '''^abcdefghijklmnop1234$''',
   '''^YOUR_TOKEN$''',
+  '''^include_ops=True$''',
   '''^CAP_SIGNING_KEY_REF=cap-signing-key$''',
   '''^SQLAlchemy/Alembic$''',
   '''^eyJzZWNyZXQtdG9rZW4tZm9yLXByZXZpZXc$''',

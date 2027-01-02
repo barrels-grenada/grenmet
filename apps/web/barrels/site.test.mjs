@@ -31,10 +31,17 @@ import {
   withToken,
 } from "./form-logic.mjs";
 
+import { loadSharedHeader } from "./store.build.mjs";
+
 // Every test below reads dist/, so build it first. A test key is used so the
 // Notify me forms are built; the no-key build is tested on its own.
 const CONNECT_SRC = /connect-src ([^;]*);/u;
 const QUOTED = /"([^"]+)"/u;
+const RETIRED_MARK_ROLE = /--barrels-(?:(?:color|dark)-)?mark-bar\b/u;
+const BARRELS_STYLES = new URL(
+  "../../../packages/ui/src/styles/barrels.css",
+  import.meta.url
+);
 const BUILD = new URL("./build.mjs", import.meta.url).pathname;
 const TEST_SITE_KEY = "0xTESTKEY";
 // The tests read the live site (branch main) unless they name another branch.
@@ -429,10 +436,10 @@ test("a test copy links to no live app; the main build only to live ones", () =>
   }
 });
 
-test("the Authority's website is an open tile in the airport band", () => {
+test("the Authority's website is a link in the travel band", () => {
   const html = read("index.html");
   const airport = html.slice(
-    html.indexOf('id="airport"'),
+    html.indexOf('id="travel"'),
     html.indexOf('id="business"')
   );
   assert.ok(airport.includes('href="https://gaa.barrels.gd"'));
@@ -790,6 +797,9 @@ const tilesIn = (html) =>
     name: tile.match(TILE_NAME)?.[1],
     tile,
   }));
+const FOOT_LINK = /<li data-[^>]*data-name="([^"]+)"[^>]*><a href="([^"]+)">/gu;
+const footLinksIn = (html) =>
+  [...html.matchAll(FOOT_LINK)].map(([, name, href]) => ({ href, name }));
 const homeWith = (statuses) =>
   renderStore({
     apps: appCatalogue.apps.map((app) => ({
@@ -802,7 +812,8 @@ const homeWith = (statuses) =>
   });
 
 test("every live app the home page names is a tile that opens its own address", () => {
-  const tiles = tilesIn(read("index.html"));
+  const html = read("index.html");
+  const tiles = [...tilesIn(html), ...footLinksIn(html)];
   const hrefs = tiles.map(({ href }) => href);
   for (const { app: id, path = "" } of AREAS.flatMap((area) => area.entries)) {
     const app = storeApps.find((entry) => entry.id === id);
@@ -846,14 +857,12 @@ const SCRIPT_TAG = /<script/iu;
 const ABOUT_NAME = /about ([^<]+)<\/span>/u;
 const EMPTY_KEY_WARNING = /NEXT_PUBLIC_TURNSTILE_SITE_KEY is empty/u;
 const FORM_STATUS_FOCUS = /\.form-status:focus \{[^}]*\}/u;
-const LIGHT_FOCUS = /--barrels-focus: #0a66ff;/u;
-const DARK_FOCUS = /--barrels-focus: #4d94ff;/u;
 const TOGGLE_LINK =
   /<a aria-controls="notify-([\w-]+)" aria-expanded="false" class="button-link button-link-quiet" data-notify-open="([\w-]+)" href="([^"]+)" id="notify-open-([\w-]+)">/gu;
 const NOTIFY_FAILURES = [
   [0, "We could not reach the server. Check your connection and try again."],
   [400, "Verification failed. Please try again."],
-  [404, "This app is not taking sign-ups right now."],
+  [404, "This app is not taking sign-ups right now. Check back later."],
   [422, "Enter a valid email address and try again."],
   [429, "Too many attempts from this connection. Wait a minute and try again."],
   [500, "We could not send this right now. Please try again later."],
@@ -899,7 +908,9 @@ test("each coming-soon app has a Notify me form with a labelled email field and 
       `${id} error line`
     );
     assert.ok(
-      form.includes(`aria-describedby="notify-${id}-note"`),
+      field.includes(
+        `aria-describedby="notify-${id}-note notify-${id}-email-error notify-${id}-status"`
+      ),
       `${id} described`
     );
     assert.ok(form.includes(`id="notify-${id}-note"`), `${id} described note`);
@@ -1064,10 +1075,12 @@ test("the result line shows a focus ring in both themes", () => {
   const ring = css.match(FORM_STATUS_FOCUS)?.[0] ?? "";
   assert.ok(ring.includes("var(--barrels-focus)"), "ring uses the focus token");
   assert.ok(!ring.includes("outline: none"), "the ring is not removed");
-  // The focus token is set in light and dark, so the ring meets contrast in both.
-  const brand = readFileSync(new URL("./brand.css", import.meta.url), "utf8");
-  assert.match(brand, LIGHT_FOCUS);
-  assert.match(brand, DARK_FOCUS);
+  const { light, dark } = laneThemes();
+  for (const palette of [light, dark]) {
+    assert.ok(
+      contrast(palette["barrels-focus"], palette["barrels-ground"]) >= 3
+    );
+  }
 });
 
 test("the token gate waits only when Turnstile is on and no token is held", () => {
@@ -1171,7 +1184,7 @@ test("only catalogue apps appear: no hidden or unlisted id is in the built site"
   }
 });
 
-test("the home page has a name, a search, three bands and Coming soon", () => {
+test("the home page has a name, a search, four bands and Coming soon", () => {
   const html = read("index.html");
   assert.ok(html.includes("<h1>Apps for Grenada</h1>"));
   assert.ok(html.includes('id="store-search-input"'), "search entry");
@@ -1181,7 +1194,7 @@ test("the home page has a name, a search, three bands and Coming soon", () => {
     )
   );
   const bands = html.match(BAND) ?? [];
-  assert.equal(bands.length, 3);
+  assert.equal(bands.length, 4);
   for (const [index, { title }] of AREAS.entries())
     assert.ok(bands[index].includes(`<h2>${title}<`), title);
   assert.ok(html.includes(">Coming soon</h2>"));
@@ -1200,13 +1213,22 @@ test("bands open without a script, one at a time, the first one open", () => {
 test("an app moves by itself when its status changes in the catalogue", () => {
   const soonIds = (html) => [...html.matchAll(SOON_ENTRY)].map(([, id]) => id);
   const names = (html) => tilesIn(html).map(({ name }) => name);
-  assert.ok(soonIds(homeWith({})).includes("education"));
-  const opened = homeWith({ education: "live" });
-  assert.ok(!soonIds(opened).includes("education"), "no circle once live");
-  assert.ok(names(opened).includes("Learn"), "a tile once live");
-  const removed = homeWith({ education: "hidden", games: "hidden" });
-  assert.ok(!soonIds(removed).includes("education"));
+  assert.ok(soonIds(homeWith({})).includes("janitor"));
+  const opened = homeWith({ janitor: "live" });
+  assert.ok(!soonIds(opened).includes("janitor"), "no circle once live");
+  assert.ok(names(opened).includes("Janitor"), "a tile once live");
+  const removed = homeWith({ games: "hidden", janitor: "hidden" });
+  assert.ok(!soonIds(removed).includes("janitor"));
   assert.ok(!names(removed).includes("Games"), "a hidden app has no tile");
+});
+
+test("Learn is open: a tile in everyday life, and no Notify me", () => {
+  const html = read("index.html");
+  const band = html.match(BAND)?.[1] ?? "";
+  assert.ok(
+    tilesIn(band).some(({ href }) => href === "https://learn.barrels.gd")
+  );
+  assert.ok(!html.includes('data-soon-id="education"'));
 });
 
 test("pages of an app show only while that app is live", () => {
@@ -1215,16 +1237,20 @@ test("pages of an app show only while that app is live", () => {
   assert.ok(!homeWith({ events: "soon" }).includes(path));
 });
 
-test("the airport band says who owns the service, and staff get one sign-in link", () => {
+test("the travel band says who owns the service, and staff get one sign-in link", () => {
   const html = read("index.html");
-  const band = html.match(BAND)?.[1] ?? "";
+  const band = html.match(BAND)?.[2] ?? "";
   assert.ok(
     band.includes(
       "These services belong to the Grenada Airports Authority. Barrels Grenada makes the software."
     )
   );
+  assert.deepEqual(
+    footLinksIn(band).map(({ name }) => name),
+    ["Airports Authority", "Airport staff"]
+  );
+  assert.equal(footLinksIn(html).length, 2, "no other band has these links");
   assert.ok(band.includes('href="https://account.barrels.gd/apps"'));
-  assert.equal(html.split("Airport staff</b>").length, 2, "one staff tile");
 });
 
 const pointer = (values) => ({
@@ -1288,7 +1314,6 @@ test("every size has its own band layout, and a last row is always full", () => 
   const tablet = mediaRules(rules, "(min-width: 40rem)");
   const desktop = mediaRules(rules, "(min-width: 64rem)");
   assert.equal(across(rules), "2");
-  assert.equal(across(desktop), "3");
   assert.ok(columns(tablet), "the picture stands beside the tiles on a tablet");
   assert.notEqual(columns(tablet), columns(desktop));
   assert.ok(
@@ -1352,9 +1377,31 @@ test("the build refuses a catalogue with no live apps, no lead app or a non-http
 test("search finds every tile and every coming-soon app by name and by line", () => {
   const html = read("index.html");
   const items = [...html.matchAll(/data-search="([^"]+)"/gu)];
-  assert.equal(items.length, tilesIn(html).length + SOON_APPS.length);
+  assert.equal(
+    items.length,
+    tilesIn(html).length + footLinksIn(html).length + SOON_APPS.length
+  );
+  assert.ok(items.some(([, text]) => text.startsWith("airports authority")));
   assert.ok(items.some(([, text]) => text.includes("credit book")));
   assert.ok(html.includes("data-search-results hidden"), "results start shut");
+});
+
+test("a search result shows the app's icon, never a lead tile's picture", () => {
+  // One piece per app that search can find, the lead tiles included.
+  const pieces = read("index.html").split('data-search="').slice(1);
+  const lead = pieces.filter((piece) =>
+    piece.slice(0, piece.indexOf("</li>")).includes('class="picture')
+  );
+  assert.ok(lead.length > 0, "a lead tile can be found by search");
+  for (const piece of pieces) {
+    const icons = piece
+      .slice(0, piece.indexOf("</li>"))
+      .match(/<svg[^>]* class="glyph"/gu);
+    assert.equal(icons?.length, 1, piece.slice(0, 40));
+  }
+  const script = read("store.mjs");
+  assert.ok(script.includes('item.querySelector("svg.glyph")'));
+  assert.ok(!script.includes('querySelector("svg")'), "the first svg is used");
 });
 
 // Every pair apart and every circle inside, with a pixel for rounding.
@@ -1433,7 +1480,7 @@ const WORK_WITH_US_SITEMAP =
 const SIGNUP_ACTION =
   /class="button-link"\s+href="https:\/\/bookings\.barrels\.gd\/studio\/signup"\s*>Start taking bookings/u;
 test("the business sections lead with self-serve bookings signup (#3348)", () => {
-  const band = read("index.html").match(BAND)?.[2] ?? "";
+  const band = read("index.html").match(BAND)?.[3] ?? "";
   const [first] = tilesIn(band);
   assert.equal(first.name, "Start taking bookings");
   assert.equal(first.href, "https://bookings.barrels.gd/studio/signup");
@@ -1567,13 +1614,14 @@ test("every panel sets its own text colour (known .package regression)", () => {
   assert.match(card, PANEL_BG_DECL);
 });
 
-// WCAG 2.x contrast. Pairs are Barrels lane token names (brand.css, appended
+// WCAG 2.x contrast. Pairs are Barrels lane token names (barrels.css, appended
 // to tokens.css); each rule states the minimum (4.5 for body-size text, 3 for
 // large text, focus rings and field borders). Every pair is checked in the
 // light theme and in the dark theme.
 const TOKEN_VALUE = /--([\w-]+):\s*(#[0-9a-f]{6});/giu;
+const TOKEN_ALIAS = /--(barrels-[\w-]+): var\(--(barrels-[\w-]+)\);/gu;
 const DARK_BLOCK =
-  /@media \(prefers-color-scheme: dark\) \{\s*:root \{([\s\S]*?)\}\s*\}/u;
+  /@media \(prefers-color-scheme: dark\) \{\s*:root:not\(\.barrels-theme\) \{([\s\S]*?)\}\s*\}/u;
 const LANE_BLOCK =
   /\/\* Barrels lane tokens[\s\S]*?\*\/\s*:root \{([\s\S]*?)\}/u;
 const srgbChannel = (value) => {
@@ -1603,45 +1651,82 @@ const hexTokens = (block) =>
 // prefers-color-scheme block.
 const laneThemes = () => {
   const tokens = read("tokens.css");
-  const light = hexTokens(tokens.match(LANE_BLOCK)?.[1] ?? "");
-  const darkOverrides = hexTokens(tokens.match(DARK_BLOCK)?.[1] ?? "");
+  const lightBlock = tokens.match(LANE_BLOCK)?.[1] ?? "";
+  const aliases = [...lightBlock.matchAll(TOKEN_ALIAS)];
+  const legacyColors = (block) => {
+    const roles = hexTokens(block);
+    const base = hexTokens(lightBlock);
+    for (const [, role, target] of block.matchAll(TOKEN_ALIAS)) {
+      if (target.startsWith("barrels-dark-")) {
+        roles[role] = base[target];
+      }
+    }
+    return Object.fromEntries(
+      aliases
+        .filter(([, , role]) => role.startsWith("barrels-color-"))
+        .filter(([, , role]) => Object.hasOwn(roles, role))
+        .map(([, alias, role]) => [alias, roles[role]])
+    );
+  };
+  const light = legacyColors(lightBlock);
+  const darkOverrides = legacyColors(tokens.match(DARK_BLOCK)?.[1] ?? "");
   return { light, dark: { ...light, ...darkOverrides }, darkOverrides };
 };
 
-test("the Barrels lane tokens carry the decided brand colours, light and dark", () => {
+test("the Barrels lane has a light palette and device dark overrides", () => {
   const { light, darkOverrides } = laneThemes();
-  assert.deepEqual(
-    {
-      ground: light["barrels-ground"],
-      ink: light["barrels-ink"],
-      muted: light["barrels-muted"],
-      mist: light["barrels-mist"],
-      line: light["barrels-line"],
-      blue: light["barrels-blue"],
-      link: light["barrels-link"],
-    },
-    {
-      ground: "#ffffff",
-      ink: "#111111",
-      muted: "#5c5c5c",
-      mist: "#f5f5f5",
-      line: "#e3e3e3",
-      blue: "#0a66ff",
-      link: "#0a57d6",
-    }
-  );
-  assert.equal(darkOverrides["barrels-ground"], "#0d0d0f");
-  assert.equal(darkOverrides["barrels-ink"], "#ffffff");
-  assert.equal(darkOverrides["barrels-muted"], "#c9c9c9");
-  assert.equal(darkOverrides["barrels-blue"], "#4d94ff");
-  // Every colour token has a dark value: none is left at its light value by
-  // omission.
-  for (const name of Object.keys(light))
-    assert.ok(name in darkOverrides, `${name} has a dark value`);
+  assert.equal(Object.keys(light).length, 22);
+  for (const name of [
+    "ground",
+    "ink",
+    "muted",
+    "mist",
+    "line",
+    "field-line",
+    "blue",
+    "blue-hover",
+    "on-blue",
+    "link",
+    "focus",
+    "positive",
+    "negative",
+  ]) {
+    assert.ok(darkOverrides[`barrels-${name}`], `${name} has a dark value`);
+  }
   const tokens = read("tokens.css");
-  assert.ok(tokens.includes('--barrels-font-sans: "Manrope",'));
-  assert.ok(tokens.includes("--barrels-weight-heading: 800;"));
-  assert.ok(tokens.includes("--barrels-tracking-wordmark: -0.045em;"));
+  assert.ok(tokens.includes('--barrels-font-family-sans: "Manrope",'));
+  assert.ok(tokens.includes("--barrels-font-weight-heading: 800;"));
+  assert.ok(tokens.includes("--barrels-letter-spacing-wordmark: -0.045em;"));
+});
+
+test("the shared source defines every legacy name as an alias to a role", () => {
+  const source = readFileSync(BARRELS_STYLES, "utf8");
+  assert.doesNotMatch(source, RETIRED_MARK_ROLE);
+  const light = source.match(LANE_BLOCK)?.[1] ?? "";
+  const aliases = [...light.matchAll(TOKEN_ALIAS)];
+  const roles = [...light.matchAll(/--(barrels-[\w-]+): (?!var\()[^;]+;/gu)]
+    .map(([, name]) => name)
+    .filter((name) => !name.startsWith("barrels-dark-"));
+
+  assert.equal(aliases.length, 33);
+  const greenRoles = ["barrels-color-green", "barrels-color-on-green"];
+  assert.deepEqual(
+    [...aliases.map(([, , role]) => role), ...greenRoles].sort(),
+    roles.sort()
+  );
+  for (const [, alias] of aliases) {
+    assert.equal(source.split(`--${alias}:`).length, 2, alias);
+  }
+});
+
+test("the build appends the shared Barrels stylesheet once after the foundation", () => {
+  const source = readFileSync(BARRELS_STYLES, "utf8");
+  const tokens = read("tokens.css");
+  assert.ok(tokens.endsWith(source));
+  const [foundation, tail] = tokens.split(source);
+  assert.equal(tail, "");
+  assert.ok(foundation.includes("--brand-primary:"));
+  assert.ok(!foundation.includes("--barrels-"));
 });
 
 test("light is the default and dark follows the device", () => {
@@ -1684,8 +1769,6 @@ test("text and focus pairs meet WCAG AA in the light and the dark theme", () => 
     ["field invalid border", "barrels-negative", "barrels-ground", 3],
     ["error rule", "barrels-negative", "barrels-ground", 3],
     ["success rule", "barrels-positive", "barrels-ground", 3],
-    ["logo middle bar", "barrels-blue", "barrels-ground", 3],
-    ["logo outer bars", "barrels-mark-bar", "barrels-ground", 3],
     // Home page tones: each fill has its own text colour in both themes.
     ["yellow band and tile text", "barrels-print", "barrels-sun", 4.5],
     ["coral band and tile text", "barrels-coral-print", "barrels-coral", 4.5],
@@ -1708,11 +1791,11 @@ test("text and focus pairs meet WCAG AA in the light and the dark theme", () => 
     }
   }
   // Positive controls: the contrast function separates light from dark, and
-  // catches the pair the dark theme must avoid (white on the lifted blue).
-  assert.ok(contrast("#ffffff", "#111111") > 15);
+  // rejects a low-contrast pair.
+  assert.ok(contrast("#ffffff", "#000000") > 15);
   assert.ok(
-    contrast("#ffffff", "#4d94ff") < 4.5,
-    "white on the dark-theme blue is too low for a button label"
+    contrast("#ffffff", "#aaaaaa") < 4.5,
+    "white on light grey is too low for a button label"
   );
 });
 
@@ -1890,11 +1973,17 @@ test("every page links the favicon, and the built site ships it as an ICO", () =
     );
   }
   const icon = readFileSync(new URL("./dist/favicon.ico", import.meta.url));
-  // ICO header: reserved 0, type 1 (icon), at least one image.
-  assert.deepEqual([...icon.subarray(0, 4)], [0, 0, 1, 0]);
+  assert.deepEqual([...icon.subarray(0, 6)], [0, 0, 1, 0, 3, 0]);
+  for (const [index, size] of [16, 32, 48].entries()) {
+    const entry = 6 + 16 * index;
+    assert.deepEqual([...icon.subarray(entry, entry + 2)], [size, size]);
+    const image = icon.readUInt32LE(entry + 12);
+    assert.equal(icon.readUInt32BE(image + 16), size);
+    assert.equal(icon.readUInt32BE(image + 20), size);
+  }
 });
 
-// Brand foundation (#2475): the Bands mark, the lockup, the icons and Manrope.
+// Brand foundation (#2475): the cask mark, the lockup, the icons and Manrope.
 const BRAND_SVGS = [
   "favicon.svg",
   "brand/mark.svg",
@@ -1906,23 +1995,14 @@ const BRAND_SVGS = [
 ];
 const SVG_ACTIVE_CONTENT =
   /<(?:script|style|foreignObject|image|use)\b|\sstyle=|\son[a-z]+=|href=/iu;
-const SVG_FILL = /fill="(#[0-9A-Fa-f]{6})"/gu;
-const BAND_GEOMETRY = [
-  'height="10" rx="5" width="28" x="10" y="6" />',
-  'height="10" rx="5" width="38" x="5" y="19" />',
-  'height="10" rx="5" width="28" x="10" y="32" />',
-];
-const ICON_TRANSFORM = /translate\((\d+) (\d+)\) scale\((\d+)\)/u;
+const SVG_PATH = /<path fill="([^"]+)" d="([^"]+)"\s*\/>/gu;
 const SITE_HEADER =
   /<header class="site-header shared-header">[\s\S]*?<\/header>/u;
-const MARK_BAR_CLASS = /class="brand-mark-bar"/gu;
-const MARK_BAND_CLASS = /class="brand-mark-band"/gu;
-const MARK_BAR_RULE = /\.brand-mark-bar \{\s*fill: var\(--barrels-mark-bar\);/u;
-const MARK_BAND_RULE = /\.brand-mark-band \{\s*fill: var\(--barrels-blue\);/u;
+const INLINE_MARK = /<svg [^>]*class="brand-mark"[^>]*>[\s\S]*?<\/svg>/gu;
 const WORDMARK_RULE =
   /\.wordmark \{[^}]*font-weight: var\(--barrels-weight-heading\);[^}]*letter-spacing: var\(--barrels-tracking-wordmark\);/u;
-const fillsOf = (svg) =>
-  [...svg.matchAll(SVG_FILL)].map(([, fill]) => fill.toUpperCase());
+const pathsOf = (svg) =>
+  [...svg.matchAll(SVG_PATH)].map(([, fill, d]) => ({ d, fill }));
 
 test("the built site ships the logo files, each a self-contained SVG", () => {
   for (const file of BRAND_SVGS) {
@@ -1932,64 +2012,51 @@ test("the built site ships the logo files, each a self-contained SVG", () => {
         svg.includes('xmlns="http://www.w3.org/2000/svg"'),
       `${file} is an SVG`
     );
-    assert.ok(svg.includes("<title>Barrels</title>"), `${file} has a title`);
     // The CSP (style-src 'self', default-src 'none') also applies to an SVG
     // opened on its own, so the files carry no style, script or reference.
     assert.doesNotMatch(svg, SVG_ACTIVE_CONTENT, `${file} active content`);
     // No live text: the word is outlined, so no font is needed to draw it.
     assert.ok(!svg.includes("<text"), `${file} has no live text`);
-    for (const bar of BAND_GEOMETRY)
-      assert.ok(svg.includes(bar), `${file} keeps the Bands geometry: ${bar}`);
   }
 });
 
-test("the Bands mark uses the decided colours on light, dark and blue", () => {
-  assert.deepEqual(fillsOf(read("brand/mark.svg")), [
-    "#111111",
-    "#0A66FF",
-    "#111111",
-  ]);
-  assert.deepEqual(fillsOf(read("brand/mark-dark.svg")), [
-    "#FFFFFF",
-    "#4D94FF",
-    "#FFFFFF",
-  ]);
-  assert.deepEqual(fillsOf(read("brand/mark-white.svg")), [
-    "#FFFFFF",
-    "#FFFFFF",
-    "#FFFFFF",
-  ]);
-  // Lockups: the mark, then the outlined word in the outer-bar colour.
-  assert.deepEqual(fillsOf(read("brand/lockup.svg")), [
-    "#111111",
-    "#0A66FF",
-    "#111111",
-    "#111111",
-  ]);
-  assert.deepEqual(fillsOf(read("brand/lockup-dark.svg")), [
-    "#FFFFFF",
-    "#4D94FF",
-    "#FFFFFF",
-    "#FFFFFF",
-  ]);
-  // App icon: a full-bleed blue square (maskable) with an all-white mark,
-  // scaled to sit inside the central safe zone (radius 40% of the icon).
-  const icon = read("brand/app-icon.svg");
-  assert.ok(icon.includes('<rect fill="#0A66FF" height="512" width="512" />'));
-  assert.deepEqual(fillsOf(icon).slice(1), ["#FFFFFF", "#FFFFFF", "#FFFFFF"]);
-  const [, dx, dy, scale] = icon.match(ICON_TRANSFORM).map(Number);
-  const corners = [
-    [10, 6],
-    [38, 6],
-    [5, 19],
-    [43, 29],
-    [10, 42],
-    [38, 42],
-  ];
-  for (const [x, y] of corners) {
-    const distance = Math.hypot(dx + x * scale - 256, dy + y * scale - 256);
-    assert.ok(distance <= 0.4 * 512, `corner ${x},${y} is in the safe zone`);
+test("published cask artwork agrees with the shared paths and palette", async () => {
+  const { BARRELS_CASK_PATHS } = await loadSharedHeader();
+  // SVG files cannot read the stylesheet, so their copy must match its tokens.
+  const tokens = read("tokens.css");
+  for (const [index, name] of ["coral", "sun", "green"].entries()) {
+    const values = [
+      ...tokens.matchAll(
+        new RegExp(`--barrels-color-${name}:\\s*(#[0-9a-f]{6});`, "gu")
+      ),
+    ].map(([, value]) => value);
+    assert.ok(values.length > 0, `${name} token`);
+    for (const value of values)
+      assert.equal(BARRELS_CASK_PATHS[index].fill, value, name);
   }
+  for (const file of BRAND_SVGS) {
+    const expected =
+      file === "brand/mark-white.svg"
+        ? BARRELS_CASK_PATHS.map(({ d }) => ({ d, fill: "#ffffff" }))
+        : BARRELS_CASK_PATHS;
+    const paths = pathsOf(read(file));
+    assert.deepEqual(paths.slice(0, 3), expected, file);
+    assert.equal(paths.length, file.includes("lockup") ? 4 : 3, file);
+  }
+  assert.equal(read("favicon.svg"), read("brand/mark.svg"));
+  assert.equal(read("brand/mark-dark.svg"), read("brand/mark.svg"));
+  for (const [file, fill] of [
+    ["brand/lockup.svg", "#111111"],
+    ["brand/lockup-dark.svg", "#ffffff"],
+  ]) {
+    const svg = read(file);
+    assert.ok(svg.includes('viewBox="0 0 179 48"'), file);
+    assert.ok(svg.includes('transform="translate(-6 0)"'), file);
+    assert.equal(pathsOf(svg)[3].fill, fill, file);
+  }
+  const icon = read("brand/app-icon.svg");
+  assert.ok(icon.includes('<rect width="48" height="48" fill="#0d0d0f"/>'));
+  assert.ok(icon.includes('transform="translate(8.16 8.16) scale(.66)"'));
 });
 
 test("every page links the SVG favicon and the touch icon, and both ship", () => {
@@ -2115,22 +2182,16 @@ test("every image declares its size, and inline logos and icons reserve their bo
     );
 });
 
-test("the header shows the lockup: the Bands mark, then the word Barrels", () => {
+test("the header and footer use the shared cask paths", () => {
   const css = read("style.css");
   for (const page of PAGES) {
     const header = read(page).match(SITE_HEADER)?.[0];
     assert.ok(header, `${page} header`);
     assert.ok(header.includes('viewBox="0 0 48 48"'), `${page} mark`);
-    assert.equal(
-      (header.match(MARK_BAR_CLASS) ?? []).length,
-      2,
-      `${page} two outer bars`
-    );
-    assert.equal(
-      (header.match(MARK_BAND_CLASS) ?? []).length,
-      1,
-      `${page} one middle bar`
-    );
+    const marks = read(page).match(INLINE_MARK) ?? [];
+    assert.equal(marks.length, 2, `${page} header and footer marks`);
+    for (const mark of marks)
+      assert.deepEqual(pathsOf(mark), pathsOf(read("brand/mark.svg")), page);
     // Decorative inside the home link: the word carries the name.
     assert.ok(header.includes('aria-hidden="true"'), `${page} mark is hidden`);
     assert.ok(
@@ -2152,9 +2213,6 @@ test("the header shows the lockup: the Bands mark, then the word Barrels", () =>
       `${page} shared header Sign in`
     );
   }
-  // The bars follow the theme: outer bars the text colour, middle the blue.
-  assert.match(css, MARK_BAR_RULE);
-  assert.match(css, MARK_BAND_RULE);
   assert.match(css, WORDMARK_RULE);
 });
 
@@ -3037,8 +3095,12 @@ test("the Weather tile shows the GMS forecast, attributed and linked", () => {
   // Each place forecast.mjs fills is in the page.
   for (const [name] of read("forecast.mjs").matchAll(/data-forecast[\w-]*/gu))
     assert.ok(html.includes(name), `${name} is on the page`);
-  // The warnings card is there, hidden until a warning is in force.
-  assert.ok(html.includes("data-forecast-alerts-card\n          hidden"));
+  assert.ok(html.includes("data-forecast-alerts-card\n        hidden"));
+  assert.ok(weather.tile.includes("See the Alert hub for current warnings."));
+  assert.ok(
+    !weather.tile.includes('data-forecast-alerts-status role="status"')
+  );
+  assert.ok(!html.includes("No active warnings from GMS."));
   assert.ok(html.includes('src="/forecast.mjs"'));
   assert.ok(existsSync(new URL("./dist/forecast.mjs", import.meta.url)));
   assert.ok(existsSync(new URL("./dist/forecast-logic.mjs", import.meta.url)));
@@ -3049,55 +3111,171 @@ test("the Weather tile shows the GMS forecast, attributed and linked", () => {
 // `back` holds the answers after the visitor comes back with the Back button,
 // and `late` what the slow first read answers after that.
 let forecastRuns = 0;
-const forecastPage = async ({ back, late, ...first }) => {
+const forecastPage = async ({
+  back,
+  late,
+  random = 0,
+  retry,
+  steps,
+  ...first
+}) => {
   let answers = first;
-  const waiting = [];
+  const waiting = new Map();
+  const feedReads = [];
+  const warningReadTimes = [];
   const listeners = {};
-  const part = () => ({ hidden: true, textContent: "" });
+  const timers = new Map();
+  let visible = true;
+  let reads = 0;
+  let activeElement;
+  let forecastReads = 0;
+  let elapsed = 0;
+  let wall = 0;
+  const wallClock = class extends Date {
+    static now() {
+      return wall;
+    }
+  };
+  const part = () => ({
+    hidden: true,
+    dataset: {},
+    children: [],
+    get textContent() {
+      return (
+        this.text ??
+        this.children
+          .map((child) =>
+            typeof child === "string" ? child : child.textContent
+          )
+          .join(" ")
+      );
+    },
+    set textContent(text) {
+      this.text = text;
+      this.writes += 1;
+    },
+    writes: 0,
+    append(...children) {
+      this.children.push(...children);
+    },
+    replaceChildren(...children) {
+      this.text = undefined;
+      this.writes += 1;
+      this.children = children;
+    },
+    setAttribute(name, value) {
+      this[name] = value;
+    },
+    removeAttribute(name) {
+      delete this[name];
+    },
+  });
   const tileParts = {
     "[data-forecast-high]": part(),
     "[data-forecast-line]": part(),
     "[data-forecast-alerts-status]": part(),
   };
-  let headlines = [];
+  const cardParts = {
+    "[data-forecast-alerts]": part(),
+    "[data-forecast-alerts-title]": part(),
+    "[data-forecast-alerts-note]": part(),
+  };
+  const list = cardParts["[data-forecast-alerts]"];
+  const replaceList = list.replaceChildren;
+  const staleHidesGuidance = declarationsFor(
+    read("home.css"),
+    ".gms-alerts[data-warning-stale] .warning-guidance"
+  ).some(({ prop, value }) => prop === "display" && value === "none");
   const card = {
     hidden: true,
-    querySelector: () => ({
-      replaceChildren: (...items) => {
-        headlines = items.map((item) => item.textContent);
-      },
-    }),
+    contains: (element) => Object.values(cardParts).includes(element),
+    toggleAttribute(name, enabled) {
+      this[name] = enabled;
+    },
+    querySelector: (name) => cardParts[name],
   };
   const tile = {
     dataset: { forecast: "" },
+    focus() {
+      activeElement = tile;
+      listeners.blur?.();
+    },
     querySelector: (name) => tileParts[name],
   };
   const page = {
     get "[data-forecast]"() {
       return "forecast" in tile.dataset ? tile : null;
     },
+    "[data-forecast-retry]": {
+      ...part(),
+      addEventListener: (name, callback) => {
+        listeners[name] = callback;
+      },
+    },
     "[data-forecast-alerts-card]": card,
+    "[data-forecast-alerts-announcement]": part(),
+    "[data-forecast-announcement]": part(),
   };
   const stand = {
     document: {
       querySelector: (name) => page[name],
-      createElement: () => ({ dataset: {}, textContent: "" }),
+      get activeElement() {
+        return activeElement;
+      },
+      get visibilityState() {
+        return visible ? "visible" : "hidden";
+      },
+      addEventListener: (name, listener) => {
+        listeners[name] = listener;
+      },
+      createElement: part,
+      createElementNS: part,
     },
     location: { hostname: "barrels.gd" },
+    Date: wallClock,
+    Math: Object.create(Math, { random: { value: () => random } }),
+    performance: { now: () => elapsed },
+    setTimeout: (callback, delay) => {
+      timers.set(callback, delay);
+      return callback;
+    },
+    clearTimeout: (callback) => timers.delete(callback),
     addEventListener: (name, listener) => {
       listeners[name] = listener;
     },
-    fetch: (url) => {
+    fetch: (url, options) => {
+      if (options?.method === "HEAD") {
+        return Promise.resolve({
+          ok: true,
+          headers: { get: () => answers.clock ?? null },
+        });
+      }
       const feed = String(url).includes("latest-active")
         ? "alerts"
         : "forecast";
+      feedReads.push(feed);
+      if (feed === "alerts") {
+        reads += 1;
+        warningReadTimes.push(elapsed);
+      } else forecastReads += 1;
       const answer = (body) =>
         body
-          ? Promise.resolve({ ok: true, json: () => Promise.resolve(body) })
+          ? Promise.resolve({
+              ok: true,
+              json: () =>
+                Promise.resolve(
+                  feed === "alerts" &&
+                    body.data &&
+                    !Object.hasOwn(body, "count")
+                    ? { count: body.data.length, ...body }
+                    : body
+                ),
+            })
           : Promise.reject(new TypeError("no connection"));
       if (answers[feed] !== "slow") return answer(answers[feed]);
       return new Promise((resolve) => {
-        waiting.push(() => resolve(answer(late[feed])));
+        assert.ok(!waiting.has(feed), `Overlapping ${feed} requests`);
+        waiting.set(feed, () => resolve(answer(late[feed])));
       });
     },
   };
@@ -3107,23 +3285,70 @@ const forecastPage = async ({ back, late, ...first }) => {
   ]);
   for (const [name, value] of Object.entries(stand))
     Object.defineProperty(globalThis, name, { configurable: true, value });
+  const snapshots = [];
   try {
     forecastRuns += 1;
     await import(`./dist/forecast.mjs?run=${forecastRuns}`);
-    // The script loads by itself; its answers here are already settled.
+    // Allow immediate mock answers to settle without advancing the fake timer.
     const settled = () =>
       new Promise((resolve) => {
-        setTimeout(resolve, 20);
+        setImmediate(resolve);
       });
+    const visibility = (next) => {
+      visible = next;
+      listeners.visibilitychange?.();
+    };
     await settled();
-    listeners.pageshow({ persisted: false });
-    if (back) {
-      answers = back;
-      listeners.pageshow({ persisted: true });
+    listeners.pageshow?.({ persisted: false });
+    if (retry) {
+      answers = retry;
+      listeners.click?.();
       await settled();
     }
+    if (back) {
+      answers = back;
+      listeners.pagehide?.({ persisted: true });
+      listeners.pageshow?.({ persisted: true });
+      await settled();
+    }
+    for (const step of steps ?? []) {
+      elapsed += step.elapsed ?? (step.event === "tick" ? 300_000 : 0);
+      wall +=
+        step.wall ?? step.elapsed ?? (step.event === "tick" ? 300_000 : 0);
+      if (step.answers) answers = step.answers;
+      if (step.event === "hidden") visibility(false);
+      if (step.event === "visible") visibility(true);
+      if (step.event === "pagehide") listeners.pagehide?.({ persisted: true });
+      if (step.event === "pageshow") listeners.pageshow?.({ persisted: true });
+      if (step.event === "focusRetry")
+        activeElement = page["[data-forecast-retry]"];
+      if (step.event === "blur") tile.focus();
+      if (step.event === "click") listeners.click();
+      if (step.event === "focus") listeners.focus?.();
+      if (step.failDraw) {
+        list.replaceChildren = function () {
+          this.replaceChildren = replaceList;
+          throw new Error("Invented list drawing failure");
+        };
+      }
+      if (step.event === "release")
+        for (const [feed, arrive] of waiting) {
+          if (step.feed && step.feed !== feed) continue;
+          waiting.delete(feed);
+          arrive();
+        }
+      if (step.event === "tick") {
+        for (const tick of [...timers.keys()]) {
+          timers.delete(tick);
+          tick();
+        }
+      }
+      await settled();
+      snapshots.push(snapshot());
+    }
     if (late) {
-      for (const arrive of waiting) arrive();
+      for (const arrive of waiting.values()) arrive();
+      waiting.clear();
       await settled();
     }
   } finally {
@@ -3131,13 +3356,58 @@ const forecastPage = async ({ back, late, ...first }) => {
       if (descriptor) Object.defineProperty(globalThis, name, descriptor);
       else delete globalThis[name];
   }
-  return {
-    card,
-    headlines,
-    line: tileParts["[data-forecast-line]"].textContent,
-    status: tileParts["[data-forecast-alerts-status]"].textContent,
-    unavailable: tile.dataset.forecast === "unavailable",
-  };
+  return { ...snapshot(), snapshots };
+
+  function snapshot() {
+    return {
+      card,
+      headlines: cardParts["[data-forecast-alerts]"].children.map(
+        (item) =>
+          item.children[0]?.children[1]?.textContent ??
+          item.children[1]?.textContent ??
+          item.textContent
+      ),
+      title: cardParts["[data-forecast-alerts-title]"].textContent,
+      note: cardParts["[data-forecast-alerts-note]"].textContent,
+      announcement: page["[data-forecast-alerts-announcement]"].textContent,
+      forecastAnnouncement: page["[data-forecast-announcement]"].textContent,
+      forecastAnnouncementWrites: page["[data-forecast-announcement]"].writes,
+      reads,
+      warningReadTimes: [...warningReadTimes],
+      feedReads: [...feedReads],
+      retryHidden: page["[data-forecast-retry]"].hidden,
+      retryBusy: page["[data-forecast-retry]"]["aria-disabled"] === "true",
+      retryFocused: activeElement === page["[data-forecast-retry]"],
+      tileFocused: activeElement === tile,
+      forecastReads,
+      titleLanguages: list.children.flatMap((item) =>
+        item.children
+          .filter((node) => node.className === "warning-part")
+          .map((node) => node.children[1].lang)
+      ),
+      interval: [...timers.values()],
+      announcementWrites: page["[data-forecast-alerts-announcement]"].writes,
+      renderedList: cardParts["[data-forecast-alerts]"].children
+        .map(visibleText)
+        .join(" "),
+      listText: list.textContent,
+      listWrites: cardParts["[data-forecast-alerts]"].writes,
+      line: tileParts["[data-forecast-line]"].textContent,
+      status: tileParts["[data-forecast-alerts-status]"].textContent,
+      unavailable: tile.dataset.forecast === "unavailable",
+    };
+  }
+
+  function visibleText(node) {
+    if (typeof node === "string") return node;
+    if (
+      staleHidesGuidance &&
+      card["data-warning-stale"] &&
+      node.className === "warning-guidance"
+    )
+      return "";
+    return node.text ?? node.children.map(visibleText).join(" ");
+  }
 };
 const FORECAST_BODY = {
   as_of: "2026-12-27T10:00:00Z",
@@ -3153,20 +3423,22 @@ const FORECAST_BODY = {
     },
   ],
 };
-const NOT_CHECKED = /warnings could not be checked/iu;
+const NOT_CHECKED = /could not check for warnings/iu;
+const NEWEST_FAILED = /newest check failed/iu;
 const NO_WARNINGS = /No active warnings/u;
 const NO_FORECAST = /forecast is not available right now/u;
 
 test("warnings that could not be read are never shown as calm weather", async () => {
   const failed = await forecastPage({ forecast: FORECAST_BODY, alerts: null });
   assert.equal(failed.line, "High for Sunday. Mostly sunny");
-  assert.match(failed.status, NOT_CHECKED);
-  assert.doesNotMatch(failed.status, NO_WARNINGS);
+  assert.match(failed.title, NOT_CHECKED);
+  assert.ok(!failed.card.hidden);
+  assert.equal(failed.status, "Weather warnings could not be checked.");
   // An answer that is not a list of warnings is a failed read too.
   const odd = await forecastPage({ forecast: FORECAST_BODY, alerts: {} });
-  assert.match(odd.status, NOT_CHECKED);
+  assert.match(odd.title, NOT_CHECKED);
   const nothing = await forecastPage({ forecast: null, alerts: null });
-  assert.match(nothing.status, NOT_CHECKED);
+  assert.match(nothing.title, NOT_CHECKED);
   assert.ok(nothing.unavailable, "no sunny picture without a forecast");
   assert.ok(!failed.unavailable, "the forecast itself was read");
 
@@ -3176,6 +3448,7 @@ test("warnings that could not be read are never shown as calm weather", async ()
   });
   assert.match(calm.status, NO_WARNINGS);
   assert.ok(calm.card.hidden, "no card without a warning");
+  assert.equal(calm.announcement, calm.status);
   const warned = await forecastPage({
     forecast: FORECAST_BODY,
     alerts: {
@@ -3188,7 +3461,7 @@ test("warnings that could not be read are never shown as calm weather", async ()
       ],
     },
   });
-  assert.equal(warned.status, "");
+  assert.equal(warned.status, "See the warnings above.");
   assert.ok(!warned.card.hidden, "the card shows");
   assert.deepEqual(warned.headlines, ["Small craft warning"]);
 });
@@ -3209,9 +3482,10 @@ test("a warning waits for no forecast, and is read again after Back", async () =
   const worse = await forecastPage({ ...quiet, back: storm });
   assert.deepEqual(worse.headlines, ["Storm warning"]);
   assert.ok(!worse.card.hidden);
-  assert.equal(worse.status, "");
-  assert.ok(worse.unavailable);
-  assert.match(worse.line, NO_FORECAST);
+  assert.equal(worse.status, "See the alerts above.");
+  assert.ok(!worse.unavailable);
+  assert.equal(worse.line, "High for Sunday. Mostly sunny");
+  assert.equal(worse.forecastReads, 1);
   const over = await forecastPage({ ...storm, back: quiet });
   assert.deepEqual(over.headlines, []);
   assert.ok(over.card.hidden, "an ended warning goes away");
@@ -3221,7 +3495,13 @@ test("a warning waits for no forecast, and is read again after Back", async () =
     ...storm,
     back: { forecast: null, alerts: null },
   });
-  assert.match(lost.status, NOT_CHECKED);
+  assert.match(lost.note, NEWEST_FAILED);
+  assert.deepEqual(lost.headlines, ["Storm warning"]);
+  assert.ok(!lost.card.hidden);
+  assert.equal(lost.listWrites, 1);
+
+  const unchanged = await forecastPage({ ...storm, back: storm });
+  assert.equal(unchanged.listWrites, 1);
 });
 
 test("an older answer that arrives last never replaces a newer one", async () => {
@@ -3244,7 +3524,7 @@ test("an older answer that arrives last never replaces a newer one", async () =>
     });
     assert.deepEqual(page.headlines, ["Storm warning"]);
     assert.ok(!page.card.hidden, "the warning stays");
-    assert.equal(page.status, "");
+    assert.equal(page.status, "See the alerts above.");
     assert.equal(page.line, "High for Sunday. Mostly sunny");
     assert.ok(!page.unavailable);
   }
@@ -3255,4 +3535,863 @@ test("an older answer that arrives last never replaces a newer one", async () =>
     late: { forecast: FORECAST_BODY, alerts: storm },
   });
   assert.deepEqual(alone.headlines, ["Storm warning"]);
+});
+
+const PAGE_CLOCK = "Fri, 01 Jan 2027 13:15:00 GMT";
+const warningAnswer = (...data) => ({
+  forecast: FORECAST_BODY,
+  alerts: { data, count: data.length },
+  clock: PAGE_CLOCK,
+});
+const liveAlert = (identifier, severity) => ({
+  identifier,
+  status: "Actual",
+  msg_type: "Alert",
+  info: [{ severity, headline: identifier, effective: "2027-01-01T10:00:00Z" }],
+});
+
+test("a warning title gets a language only for a readable non-English tag", async () => {
+  const alerts = [
+    ["Alerte de houle", "fr-GP"],
+    ["Heavy surf", "EN-gd"],
+    ["Gusts", "fr--GP"],
+    ["Lightning", 'fr" onclick="alert(1)'],
+    ["Swells", undefined],
+  ].map(([headline, language]) => {
+    const alert = liveAlert(headline, "Moderate");
+    alert.info[0].language = language;
+    return alert;
+  });
+  const page = await forecastPage(warningAnswer(...alerts));
+  assert.deepEqual(page.titleLanguages, [
+    "fr-GP",
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+  ]);
+});
+
+test("visible ticks and returns read once, moving from quiet to new, raised, updated and ended", async () => {
+  const initial = warningAnswer();
+  const first = warningAnswer(liveAlert("Surf", "Moderate"));
+  const raised = warningAnswer(liveAlert("Surf", "Severe"));
+  const update = warningAnswer({
+    ...liveAlert("Surge", "Extreme"),
+    msg_type: "Update",
+  });
+  const {
+    snapshots: [one, same, hidden, idle, away, back, shown, updated, ended],
+  } = await forecastPage({
+    ...initial,
+    steps: [
+      { event: "tick", answers: first },
+      { event: "tick" },
+      { event: "hidden" },
+      { event: "tick", answers: raised },
+      { event: "pagehide" },
+      { event: "visible" },
+      { event: "pageshow" },
+      { event: "tick", answers: update },
+      { event: "tick", answers: initial },
+    ],
+  });
+  assert.deepEqual(one.interval, [30_000]);
+  assert.equal(one.announcement, same.announcement);
+  assert.equal(one.listWrites, same.listWrites);
+  assert.equal(one.announcementWrites, same.announcementWrites);
+  assert.deepEqual(hidden.interval, []);
+  assert.equal(idle.reads, same.reads);
+  assert.equal(away.reads, idle.reads);
+  assert.equal(back.reads, idle.reads + 1);
+  assert.equal(shown.reads, back.reads);
+  assert.equal(back.announcementWrites, one.announcementWrites + 1);
+  assert.ok(one.announcement.includes("Yellow · Be aware"));
+  assert.ok(back.announcement.includes("Orange · Be prepared"));
+  assert.ok(updated.announcement.includes("Red · Take action now"));
+  assert.deepEqual(updated.headlines, ["Surge"]);
+  assert.equal(ended.status, "No active warnings from GMS.");
+});
+
+test("a successful site clock separates current and coming parts and reads their start aloud", async () => {
+  const current = liveAlert("Yellow water", "Moderate");
+  current.info.push({
+    severity: "Extreme",
+    headline: "Red water",
+    effective: "2027-01-01T16:00:00Z",
+  });
+  const page = await forecastPage(warningAnswer(current));
+  assert.deepEqual(page.headlines, ["Yellow water"]);
+  assert.ok(page.renderedList.includes("Red water"));
+  assert.ok(
+    page.announcement.includes("Starts 1 Jan 2027, 12:00 Grenada time")
+  );
+  const withoutClock = await forecastPage({
+    ...warningAnswer(current),
+    clock: null,
+  });
+  assert.deepEqual(withoutClock.headlines, ["Red water"]);
+  assert.ok(!withoutClock.title.includes("in force"));
+});
+
+test("each warning shows and speaks its own areas, or says that none are named", async () => {
+  const one = liveAlert("Surge", "Extreme");
+  one.info[0].areas = [{ area_desc: "Saint George" }];
+  const several = liveAlert("Surf", "Severe");
+  several.info[0].areas = [
+    { area_desc: "Carriacou" },
+    { area_desc: "Petite Martinique" },
+  ];
+  const none = liveAlert("Haze", "Moderate");
+  none.info[0].areas = [];
+  const page = await forecastPage(warningAnswer(one, several, none));
+  assert.deepEqual(page.headlines, ["Surge", "Surf", "Haze"]);
+  for (const output of [page.renderedList, page.announcement]) {
+    const order = [
+      "Surge",
+      "Areas: Saint George",
+      "Surf",
+      "Areas: Carriacou, Petite Martinique",
+      "Haze",
+      "Areas: none named",
+    ].map((words) => output.indexOf(words));
+    assert.ok(!order.includes(-1), output);
+    assert.deepEqual(
+      order,
+      [...order].sort((a, b) => a - b)
+    );
+  }
+});
+
+test("an All Clear for one area keeps warnings in the heading while one is in force", async () => {
+  const ended = liveAlert("Advisory ends for the south", "Severe");
+  ended.info[0].response_types = ["AllClear"];
+  ended.info[0].areas = [{ area_desc: "South" }];
+  const both = await forecastPage(
+    warningAnswer(ended, liveAlert("Surge", "Extreme"))
+  );
+  assert.equal(both.title, "Weather warnings and updates");
+  assert.deepEqual(both.headlines, ["Surge", "Advisory ends for the south"]);
+  assert.ok(both.renderedList.includes("Areas: South"));
+  assert.ok(!both.renderedList.includes("The danger has passed"));
+  assert.ok(!both.announcement.includes("The danger has passed"));
+  const only = await forecastPage(warningAnswer(ended));
+  assert.equal(only.title, "Weather alerts and updates");
+});
+
+test("a listed alert contradicting the site clock keeps neutral times and cannot confirm calm", async () => {
+  const ended = liveAlert("Still listed", "Severe");
+  ended.info[0].expires = "2027-01-01T13:13:59Z";
+  const ahead = liveAlert("Sent ahead", "Extreme");
+  ahead.sent = "2027-01-01T13:16:01Z";
+  for (const alert of [ended, ahead]) {
+    const page = await forecastPage(warningAnswer(alert));
+    assert.deepEqual(page.headlines, [alert.identifier]);
+    assert.equal(page.status, "See the warnings above.");
+    assert.equal(page.title, "Weather warnings");
+    assert.ok(page.renderedList.includes("Start 1 Jan"));
+    assert.ok(!page.announcement.includes("Started"));
+    assert.doesNotMatch(page.announcement, NO_WARNINGS);
+  }
+});
+
+test("a failed list draw is retried with the same answer", async () => {
+  const warning = warningAnswer(liveAlert("Surf", "Moderate"));
+  const {
+    snapshots: [failed, redrawn],
+  } = await forecastPage({
+    ...warningAnswer(),
+    steps: [
+      { event: "tick", answers: warning, failDraw: true },
+      { event: "tick", elapsed: 30_000 },
+    ],
+  });
+  assert.match(failed.title, NOT_CHECKED);
+  assert.equal(failed.listWrites, 0);
+  assert.deepEqual(redrawn.headlines, ["Surf"]);
+  assert.equal(redrawn.listWrites, 1);
+});
+
+test("a first failed check retries after 30 seconds, then waits five minutes", async () => {
+  const first = warningAnswer(liveAlert("Surf", "Moderate"));
+  const { snapshots } = await forecastPage({
+    ...first,
+    steps: [
+      { event: "tick", answers: { ...first, alerts: null } },
+      { event: "tick", elapsed: 29_999 },
+      { event: "tick", elapsed: 1 },
+      ...Array.from({ length: 9 }, () => ({ event: "tick", elapsed: 30_000 })),
+      { event: "tick", elapsed: 29_999 },
+      { event: "tick", elapsed: 1, answers: first },
+      { event: "tick", answers: { ...first, alerts: null } },
+      { event: "tick", elapsed: 30_000, answers: first },
+    ],
+  });
+  assert.deepEqual(
+    snapshots.map(({ reads }) => reads),
+    [2, 2, 3, ...new Array(10).fill(3), 4, 5, 6]
+  );
+});
+
+test("the quick retry spreads the first follow-up within 30 to 35 seconds", async () => {
+  const first = warningAnswer();
+  const { snapshots } = await forecastPage({
+    ...first,
+    alerts: null,
+    random: 0.9998,
+    steps: [
+      { event: "tick", elapsed: 30_000 },
+      { event: "tick", elapsed: 4998 },
+      { event: "tick", elapsed: 1 },
+      { event: "tick", elapsed: 35_000 },
+    ],
+  });
+  assert.deepEqual(
+    snapshots.map(({ reads }) => reads),
+    [1, 1, 2, 2]
+  );
+  assert.deepEqual(snapshots[0].interval, [4999]);
+});
+
+test("the stale mark hides All Clear guidance while waiting and after failure", async () => {
+  const clear = liveAlert("All Clear for South", "Severe");
+  Object.assign(clear.info[0], {
+    response_types: ["AllClear"],
+    areas: [{ area_desc: "South" }],
+    expires: "2027-01-01T18:00:00Z",
+  });
+  const first = warningAnswer(clear);
+  const {
+    snapshots: [fresh, pending, failed, recovered],
+  } = await forecastPage({
+    ...first,
+    late: { alerts: null },
+    steps: [
+      {},
+      { event: "tick", answers: { ...first, alerts: "slow" } },
+      { event: "release" },
+      { event: "tick", elapsed: 30_000, answers: first },
+    ],
+  });
+  assert.ok(fresh.renderedList.includes("The danger has passed"));
+  assert.ok(fresh.announcement.includes("The danger has passed"));
+  assert.ok(fresh.announcement.includes("Areas: South"));
+  assert.equal(fresh.announcement.split("Areas: South").length, 2);
+  assert.ok(!fresh.announcement.includes("these areas: South"));
+  for (const page of [fresh, pending, failed, recovered])
+    assert.ok(page.renderedList.includes("Areas: South"));
+  assert.ok(failed.announcement.includes("Areas: South"));
+  for (const page of [pending, failed]) {
+    assert.ok(page.renderedList.includes("All Clear for South"));
+    assert.ok(!page.renderedList.includes("The danger has passed"));
+    assert.ok(!page.announcement.includes("The danger has passed"));
+  }
+  assert.ok(recovered.renderedList.includes("The danger has passed"));
+});
+
+test("a partial answer keeps an earlier All Clear without its guidance", async () => {
+  const clear = liveAlert("All Clear for South", "Severe");
+  Object.assign(clear.info[0], {
+    response_types: ["AllClear"],
+    areas: [{ area_desc: "South" }],
+    expires: "2027-01-01T18:00:00Z",
+  });
+  const first = warningAnswer(clear);
+  const partial = warningAnswer(liveAlert("Surf", "Moderate"));
+  partial.alerts.count += 1;
+  const {
+    snapshots: [fresh, incomplete],
+  } = await forecastPage({
+    ...first,
+    steps: [{}, { event: "tick", answers: partial }],
+  });
+  assert.ok(fresh.listText.includes("The danger has passed"));
+  assert.deepEqual(incomplete.headlines, ["Surf", "All Clear for South"]);
+  assert.ok(incomplete.listText.includes("Areas: South"));
+  assert.ok(incomplete.announcement.includes("Areas: South"));
+  assert.ok(!incomplete.listText.includes("The danger has passed"));
+  assert.ok(!incomplete.announcement.includes("The danger has passed"));
+});
+
+test("partial and failed rereads keep prior alerts and the last good check time", async () => {
+  const first = warningAnswer(liveAlert("Surf", "Moderate"));
+  const partial = warningAnswer(liveAlert("Surge", "Extreme"));
+  partial.alerts.count = 2;
+  const failure = { ...first, alerts: null };
+  const {
+    snapshots: [incomplete, failed, stillFailed, calm, lostCalm],
+  } = await forecastPage({
+    ...first,
+    steps: [
+      { event: "tick", answers: partial },
+      { event: "tick", answers: failure },
+      { event: "tick" },
+      { event: "tick", answers: warningAnswer() },
+      { event: "tick", answers: failure },
+    ],
+  });
+  assert.deepEqual(incomplete.headlines, ["Surge", "Surf"]);
+  assert.ok(incomplete.note.includes("incomplete"));
+  assert.ok(
+    failed.note.includes("Last checked 1 Jan 2027, 09:15 Grenada time")
+  );
+  assert.ok(!failed.title.includes("in force"));
+  assert.deepEqual(stillFailed.headlines, failed.headlines);
+  assert.equal(stillFailed.note, failed.note);
+  assert.equal(stillFailed.announcementWrites, failed.announcementWrites);
+  assert.match(calm.status, NO_WARNINGS);
+  assert.match(lostCalm.title, NOT_CHECKED);
+  assert.equal(lostCalm.status, "Weather warnings could not be checked.");
+});
+
+test("collapsed homepage rows wrap app names and preserve generous native summaries", () => {
+  const css = read("home.css");
+  const summary = declarationsFor(css, ".band > summary");
+  const names = declarationsFor(css, ".band h2 small");
+  assert.ok(
+    summary.some(
+      ({ prop, value }) => prop === "min-height" && value === "5.5rem"
+    )
+  );
+  assert.ok(
+    declarationsFor(css, ".band h2").some(
+      ({ prop, value }) => prop === "overflow-wrap" && value === "anywhere"
+    )
+  );
+  assert.ok(
+    !names.some(
+      ({ prop }) => prop === "white-space" || prop === "text-overflow"
+    )
+  );
+});
+
+test("empty search uses literal terms, a reset control, and a single live message", () => {
+  const html = read("index.html");
+  const store = read("store.mjs");
+  assert.ok(!html.includes('aria-describedby="store-search-status"'));
+  assert.ok(store.includes(`No apps match "\${query}".`));
+  assert.ok(store.includes("See all apps"));
+  assert.ok(store.includes('input.value = ""'));
+  assert.ok(store.includes("input.focus()"));
+});
+
+test("weather retry sits outside the official source link and reads both failed feeds once", async () => {
+  const html = read("index.html");
+  const [weather] = tilesIn(html);
+  assert.ok(!weather.tile.split("</a>")[0].includes("data-forecast-retry"));
+  assert.ok(html.includes("data-forecast-retry"));
+  const page = await forecastPage({
+    forecast: null,
+    alerts: null,
+    retry: {
+      forecast: FORECAST_BODY,
+      alerts: {
+        data: [
+          {
+            status: "Actual",
+            msg_type: "Alert",
+            info: [{ headline: "Storm after retry" }],
+          },
+        ],
+      },
+    },
+  });
+  assert.deepEqual(page.feedReads, [
+    "forecast",
+    "alerts",
+    "forecast",
+    "alerts",
+  ]);
+  assert.deepEqual(page.headlines, ["Storm after retry"]);
+  assert.ok(!page.unavailable);
+  assert.ok(page.retryHidden);
+});
+
+test("sign-up email fields describe their inline error and delivery result", () => {
+  const html = read("index.html");
+  assert.ok(
+    html.includes('aria-describedby="newsletter-email-error newsletter-status"')
+  );
+  for (const id of SOON_APPS.map(({ id }) => id)) {
+    assert.ok(html.includes(`notify-${id}-email-error notify-${id}-status`));
+  }
+  assert.ok(read("forms.mjs").includes("Your sign-up was not sent."));
+});
+
+test("a lost sign-up response is unconfirmed and a refusal keeps its wording", async (t) => {
+  const noop = () => undefined;
+  const submitButton = { before: noop, disabled: false };
+  const result = {};
+  const email = {
+    id: "newsletter-email",
+    minLength: -1,
+    maxLength: -1,
+    value: "weather@example.com",
+    addEventListener: noop,
+    setAttribute: noop,
+  };
+  let submit;
+  const form = {
+    elements: { namedItem: () => email },
+    reset: () => assert.fail("A failed sign-up must keep its form"),
+    addEventListener: (_, listener) => {
+      submit = listener;
+    },
+    querySelector: (selector) =>
+      ({
+        ".form-status": result,
+        'button[type="submit"]': submitButton,
+      })[selector],
+    querySelectorAll: () => [email],
+  };
+  let provideToken;
+  const globals = {
+    document: {
+      getElementById: (id) => (id === "newsletter-form" ? form : null),
+      querySelectorAll: () => [],
+      createElement: () => ({}),
+      head: { append: (script) => script.onload() },
+    },
+    location: { hostname: "barrels.gd" },
+    window: {
+      matchMedia: () => ({ matches: false }),
+      turnstile: {
+        render: (_, options) => {
+          provideToken = options.callback;
+          provideToken("mock-token");
+          return "widget";
+        },
+        reset: () => provideToken("mock-token"),
+      },
+    },
+  };
+  for (const [name, value] of Object.entries(globals)) {
+    const saved = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => {
+      if (saved) Object.defineProperty(globalThis, name, saved);
+      else delete globalThis[name];
+    });
+  }
+  let respond;
+  t.mock.method(globalThis, "fetch", () => respond());
+  await import("./dist/forms.mjs");
+  for (const failure of [
+    new TypeError("Connection dropped"),
+    new DOMException("Request timed out", "TimeoutError"),
+    504,
+    null,
+  ]) {
+    respond = () =>
+      failure instanceof Error || failure instanceof DOMException
+        ? Promise.reject(failure)
+        : { status: failure ?? 422 };
+    await submit({ preventDefault: noop });
+    assert.equal(
+      result.textContent,
+      failure
+        ? "We could not confirm your sign-up. You can try again."
+        : "Your sign-up was not sent. Check the email address and try again."
+    );
+    assert.equal(email.value, "weather@example.com");
+  }
+});
+
+test("homepage fills have inset focus and the send buttons use green roles", () => {
+  const css = read("home.css");
+  const foot = declarationsFor(css, ".band-foot a:focus-visible");
+  assert.ok(
+    foot.some(
+      ({ prop, value }) =>
+        prop === "outline" && value.includes("var(--barrels-print)")
+    )
+  );
+  assert.ok(
+    foot.some(
+      ({ prop, value }) => prop === "outline-offset" && value.startsWith("-")
+    )
+  );
+  const cssTokens = read("tokens.css");
+  const light = hexTokens(cssTokens.match(LANE_BLOCK)?.[1] ?? "");
+  const dark = {
+    ...light,
+    ...hexTokens(cssTokens.match(DARK_BLOCK)?.[1] ?? ""),
+  };
+  for (const tokens of [light, dark]) {
+    assert.equal(tokens["barrels-color-green"], "#5fd68a");
+    assert.equal(tokens["barrels-color-on-green"], "#06230f");
+    assert.ok(
+      contrast(
+        tokens["barrels-color-green"],
+        tokens["barrels-color-on-green"]
+      ) >= 4.5
+    );
+  }
+  const business = declarationsFor(css, ".band-business").flat();
+  assert.ok(
+    business.some(({ value }) => value === "var(--barrels-color-green)"),
+    "the business row is green"
+  );
+  const soon = declarationsFor(css, ".soon-panel").flat();
+  assert.ok(
+    soon.some(({ value }) => value === "var(--barrels-sky)"),
+    "the Coming soon panel is light blue"
+  );
+});
+
+test("manual warning retries keep the last warning and announce each result once", async () => {
+  const first = warningAnswer(liveAlert("Surf", "Moderate"));
+  const failure = { ...first, alerts: null };
+  const {
+    snapshots: [failed, , busy, repeatPress, failedRetry, recovered],
+  } = await forecastPage({
+    ...first,
+    late: failure,
+    steps: [
+      { event: "tick", answers: failure },
+      { event: "focusRetry" },
+      { event: "click", answers: { ...first, alerts: "slow" } },
+      { event: "click" },
+      { event: "release", answers: failure },
+      { event: "click", answers: first },
+    ],
+  });
+  assert.ok(busy.retryBusy);
+  assert.ok(busy.retryFocused);
+  assert.deepEqual(busy.interval, [30_000]);
+  assert.deepEqual(busy.feedReads, [...failed.feedReads, "alerts"]);
+  assert.deepEqual(repeatPress.feedReads, busy.feedReads);
+  assert.deepEqual(busy.headlines, ["Surf"]);
+  assert.equal(busy.announcementWrites, failed.announcementWrites);
+  assert.deepEqual(failedRetry.headlines, busy.headlines);
+  assert.equal(failedRetry.listWrites, failed.listWrites);
+  assert.equal(failedRetry.status, "Weather warnings could not be checked.");
+  assert.match(failedRetry.note, NEWEST_FAILED);
+  assert.ok(!failedRetry.title.includes("in force"));
+  assert.ok(!failedRetry.retryHidden);
+  assert.ok(!failedRetry.retryBusy);
+  assert.equal(failedRetry.reads, busy.reads);
+  assert.equal(failedRetry.announcementWrites, failed.announcementWrites + 1);
+  assert.ok(recovered.retryHidden);
+  assert.ok(recovered.tileFocused);
+  assert.equal(
+    recovered.announcementWrites,
+    failedRetry.announcementWrites + 1
+  );
+});
+
+test("automatic warning checks keep retry focus and queue one announced press", async () => {
+  const quiet = warningAnswer();
+  const failure = { ...quiet, alerts: null };
+  const {
+    snapshots: [manual, , running, pressed, , unchanged, recovered, blurred],
+  } = await forecastPage({
+    ...failure,
+    late: failure,
+    steps: [
+      { event: "click" },
+      { event: "focusRetry" },
+      { event: "tick", answers: { ...quiet, alerts: "slow" } },
+      { event: "click" },
+      { event: "click" },
+      { event: "release", answers: failure },
+      { event: "tick", answers: quiet },
+      { event: "blur" },
+    ],
+  });
+  assert.ok(running.retryBusy);
+  assert.ok(running.retryFocused);
+  assert.deepEqual(pressed.feedReads, running.feedReads);
+  assert.equal(unchanged.reads, running.reads + 1);
+  assert.equal(unchanged.announcementWrites, manual.announcementWrites + 1);
+  assert.ok(unchanged.retryFocused);
+  assert.ok(!unchanged.retryBusy);
+  assert.equal(recovered.announcementWrites, unchanged.announcementWrites + 1);
+  assert.ok(recovered.retryFocused);
+  assert.ok(!recovered.retryHidden);
+  assert.ok(blurred.retryHidden);
+});
+
+test("when only the forecast failed, retry reads both feeds and announces both results", async () => {
+  const first = warningAnswer(liveAlert("Surf", "Moderate"));
+  const {
+    snapshots: [recovered, unchanged],
+  } = await forecastPage({
+    ...first,
+    forecast: null,
+    steps: [{ event: "click", answers: first }, { event: "tick" }],
+  });
+  assert.deepEqual(recovered.feedReads, [
+    "forecast",
+    "alerts",
+    "forecast",
+    "alerts",
+  ]);
+  assert.ok(recovered.announcement.startsWith("Weather warnings in force. "));
+  assert.equal(recovered.forecastAnnouncement, "Forecast updated.");
+  assert.ok(recovered.announcement.includes("Surf"));
+  assert.deepEqual(recovered.headlines, ["Surf"]);
+  assert.equal(unchanged.announcementWrites, recovered.announcementWrites);
+});
+
+test("a press announces warnings while its forecast is still being read", async () => {
+  const first = warningAnswer();
+  const storm = warningAnswer(liveAlert("Storm at sea", "Extreme"));
+  const {
+    snapshots: [warnings, forecast],
+  } = await forecastPage({
+    ...first,
+    forecast: null,
+    late: storm,
+    steps: [
+      { event: "click", answers: { ...storm, forecast: "slow" } },
+      { event: "release", feed: "forecast" },
+    ],
+  });
+  assert.ok(warnings.announcement.includes("Storm at sea"));
+  assert.equal(warnings.forecastAnnouncementWrites, 0);
+  assert.ok(warnings.retryBusy);
+  assert.equal(forecast.announcementWrites, warnings.announcementWrites);
+  assert.equal(forecast.forecastAnnouncement, "Forecast updated.");
+  assert.equal(forecast.forecastAnnouncementWrites, 1);
+  assert.ok(!forecast.retryBusy);
+});
+
+test("presses on a slow line never hold back a warning that has arrived", async () => {
+  const quiet = warningAnswer();
+  const storm = warningAnswer(liveAlert("Storm at sea", "Extreme"));
+  const press = { event: "click", elapsed: 2000 };
+  const arrives = { event: "release", answers: { ...storm, alerts: "slow" } };
+  const { snapshots } = await forecastPage({
+    ...quiet,
+    alerts: null,
+    late: storm,
+    steps: [
+      { event: "click", answers: { ...storm, alerts: "slow" } },
+      press,
+      press,
+      arrives,
+      press,
+      arrives,
+    ],
+  });
+  assert.deepEqual(snapshots[3].headlines, ["Storm at sea"]);
+  assert.equal(snapshots[2].reads, snapshots[0].reads);
+});
+
+test("a press during an automatic check keeps the warning on its way", async () => {
+  const first = warningAnswer();
+  const storm = warningAnswer(liveAlert("Storm at sea", "Extreme"));
+  const {
+    snapshots: [, , arrived],
+  } = await forecastPage({
+    ...first,
+    alerts: null,
+    late: storm,
+    steps: [
+      { event: "tick", elapsed: 30_000, answers: { ...first, alerts: "slow" } },
+      { event: "click" },
+      { event: "release", answers: { ...first, alerts: null } },
+    ],
+  });
+  assert.deepEqual(arrived.headlines, ["Storm at sea"]);
+  assert.equal(arrived.reads, 3);
+});
+
+for (const presses of [1, 3]) {
+  test(`forecast failures cannot postpone warnings with ${presses} near-due presses`, async () => {
+    const quiet = { ...warningAnswer(), forecast: null };
+    const warning = {
+      ...warningAnswer(liveAlert("Storm since the last check", "Extreme")),
+      forecast: null,
+    };
+    const probes = Array.from({ length: 9 }, () => ({
+      event: "tick",
+      elapsed: 30_000,
+    }));
+    const nearDue = { event: "click", elapsed: 29_999 };
+    const steps = [
+      { event: "tick", elapsed: 30_000 },
+      ...probes,
+      { ...nearDue, answers: { ...warning, alerts: "slow" } },
+      { event: "click" },
+      { event: "release", answers: warning },
+    ];
+    for (let press = 1; press < presses; press += 1)
+      steps.push(...probes, nearDue);
+    steps.push(...probes, { event: "tick", elapsed: 30_000 });
+    const page = await forecastPage({ ...quiet, late: warning, steps });
+    const [before, pending, duplicate, appeared] = page.snapshots.slice(
+      probes.length
+    );
+    assert.match(before.status, NO_WARNINGS);
+    assert.equal(pending.status, "See the Alert hub for current warnings.");
+    assert.doesNotMatch(pending.announcement, NO_WARNINGS);
+    assert.deepEqual(duplicate.feedReads, pending.feedReads);
+    assert.deepEqual(appeared.headlines, ["Storm since the last check"]);
+    assert.match(appeared.forecastAnnouncement, NO_FORECAST);
+    assert.ok(appeared.announcement.includes("Storm since the last check"));
+    const expected = [
+      0,
+      30_000,
+      ...Array.from({ length: presses }, (_, i) => 30_000 + (i + 1) * 299_999),
+    ];
+    assert.deepEqual(page.warningReadTimes, [
+      ...expected,
+      expected.at(-1) + 300_000,
+    ]);
+    const gaps = page.warningReadTimes
+      .slice(1)
+      .map((time, index) => time - page.warningReadTimes[index]);
+    assert.ok(Math.max(...gaps) <= 300_000);
+    // The next automatic check clears an old forecast result.
+    assert.equal(page.snapshots.at(-1).forecastAnnouncement, "");
+  });
+}
+
+test("a check queued during a press still announces the forecast and fresh warnings", async () => {
+  const first = warningAnswer();
+  const fresh = warningAnswer(liveAlert("New storm", "Extreme"));
+  const {
+    snapshots: [pending, queued, answered],
+  } = await forecastPage({
+    ...first,
+    forecast: null,
+    late: first,
+    steps: [
+      { event: "click", answers: { ...first, alerts: "slow" } },
+      { event: "focus", elapsed: 100, wall: 700_000 },
+      { event: "release", answers: fresh },
+    ],
+  });
+  assert.deepEqual(queued.feedReads, pending.feedReads);
+  assert.equal(answered.forecastReads, 2);
+  assert.deepEqual(answered.headlines, ["New storm"]);
+  assert.equal(answered.forecastAnnouncement, "Forecast updated.");
+  assert.ok(answered.announcement.includes("New storm"));
+  assert.equal(answered.announcementWrites, queued.announcementWrites + 1);
+});
+
+test("a queued press reads a good forecast that ages past 30 minutes", async () => {
+  const first = warningAnswer();
+  const fresh = warningAnswer(liveAlert("New storm", "Extreme"));
+  const {
+    snapshots: [press, queued, answered],
+  } = await forecastPage({
+    ...first,
+    alerts: null,
+    late: first,
+    steps: [
+      {
+        event: "click",
+        elapsed: 30 * 60_000 - 100,
+        answers: { ...first, alerts: "slow" },
+      },
+      { event: "focus", elapsed: 101 },
+      { event: "release", answers: fresh },
+    ],
+  });
+  assert.equal(press.forecastReads, 1);
+  assert.deepEqual(queued.feedReads, press.feedReads);
+  assert.equal(answered.forecastReads, 2);
+  assert.equal(answered.forecastAnnouncement, "Forecast updated.");
+  assert.ok(answered.announcement.includes("New storm"));
+});
+
+test("warnings get a quick retry even after a persistent forecast failure used its own", async () => {
+  const quiet = { ...warningAnswer(), forecast: null };
+  const bothFail = { ...quiet, alerts: null };
+  const { snapshots } = await forecastPage({
+    ...quiet,
+    steps: [
+      { event: "tick", elapsed: 30_000 },
+      { event: "tick", answers: bothFail },
+      { event: "tick", elapsed: 29_999 },
+      { event: "tick", elapsed: 1 },
+      { event: "tick", elapsed: 30_000 },
+      { event: "tick", elapsed: 270_000, answers: quiet },
+      { event: "tick", answers: bothFail },
+      { event: "tick", elapsed: 30_000, answers: quiet },
+    ],
+  });
+  assert.deepEqual(
+    snapshots.map(({ reads }) => reads),
+    [2, 3, 3, 4, 4, 5, 6, 7]
+  );
+  assert.match(snapshots.at(-1).status, NO_WARNINGS);
+  assert.ok(snapshots.at(-1).unavailable);
+});
+
+test("a next moment gets one extra check even when the feed and site time repeat", async () => {
+  const coming = liveAlert("Later", "Severe");
+  coming.info[0].effective = "2027-01-01T13:16:00Z";
+  const first = warningAnswer(coming);
+  const {
+    snapshots: [probe, early, due, again],
+  } = await forecastPage({
+    ...first,
+    steps: [
+      { event: "tick", elapsed: 30_000 },
+      { event: "tick", elapsed: 30_000 },
+      { event: "tick", elapsed: 5000 },
+      { event: "tick", elapsed: 30_000 },
+    ],
+  });
+  assert.deepEqual(
+    [probe.reads, early.reads, due.reads, again.reads],
+    [1, 1, 2, 2]
+  );
+  assert.equal(due.forecastReads, 1);
+  assert.equal(again.announcementWrites, early.announcementWrites);
+});
+
+test("after sleep or a wall-clock jump, a pending check withdraws calm without announcing", async () => {
+  const first = warningAnswer();
+  const {
+    snapshots: [waking, refreshed, back],
+  } = await forecastPage({
+    ...first,
+    late: { alerts: first.alerts },
+    steps: [
+      {
+        event: "focus",
+        elapsed: 100,
+        wall: 700_000,
+        answers: { ...first, alerts: "slow" },
+      },
+      { event: "release", answers: first },
+      { event: "focus", elapsed: 100, wall: -500_000 },
+    ],
+  });
+  assert.equal(waking.reads, 2);
+  assert.equal(waking.status, "See the Alert hub for current warnings.");
+  assert.doesNotMatch(waking.announcement, NO_WARNINGS);
+  assert.equal(refreshed.status, "No active warnings from GMS.");
+  assert.equal(refreshed.announcementWrites, waking.announcementWrites);
+  assert.equal(back.reads, 3);
+  assert.equal(back.forecastReads, 1);
+});
+
+test("automatic checks reuse a good forecast for 30 minutes and retry a failure", async () => {
+  const first = warningAnswer();
+  const {
+    snapshots: [fresh, due, retried],
+  } = await forecastPage({
+    ...first,
+    steps: [
+      {
+        event: "tick",
+        elapsed: 25 * 60_000,
+        answers: { ...first, forecast: null },
+      },
+      { event: "tick", elapsed: 5 * 60_000 },
+      { event: "tick", answers: first },
+    ],
+  });
+  assert.deepEqual(
+    [fresh.forecastReads, due.forecastReads, retried.forecastReads],
+    [1, 2, 3]
+  );
+  assert.match(due.line, NO_FORECAST);
+  assert.ok(!retried.unavailable);
 });

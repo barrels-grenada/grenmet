@@ -264,6 +264,12 @@ async def test_each_step_is_told_in_turn_and_the_asker_at_the_end(
     db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:
     team = await _setup_roles(db_async)
+    scoped_accounts = await with_role(
+        db_async,
+        await person(db_async, "dept_a"),
+        "stores-budget-accounts",
+        department="dept_a",
+    )
     user = await requester(db_async)
     created = await asked(async_client, user, submit=True)
 
@@ -284,6 +290,7 @@ async def test_each_step_is_told_in_turn_and_the_asker_at_the_end(
     await act(async_client, team["general"], created["id"], "approve")
     assert len(await told(db_async, user, n.BUDGET_APPROVED)) == 1
     assert len(await told(db_async, team["accounts"], n.BUDGET_WAITING_ACCOUNTS)) == 1
+    assert await told(db_async, scoped_accounts, n.BUDGET_WAITING_ACCOUNTS) == []
 
     await act(async_client, team["accounts"], created["id"], "receive")
     assert len(await told(db_async, user, n.BUDGET_RECEIVED)) == 1

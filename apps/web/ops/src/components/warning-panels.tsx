@@ -213,7 +213,7 @@ function PublicWarningItem({
               warning.event
             ) : (
               <a
-                className="underline underline-offset-4"
+                className="underline underline-offset-4 max-lg:inline-flex max-lg:min-h-11 max-lg:items-center"
                 href={publicPage(
                   site,
                   `/${encodeURIComponent(warning.identifier)}`

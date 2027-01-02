@@ -100,6 +100,11 @@ COPY --from=source /app/packages/gms/src ./node_modules/@barrelsgd/gms/src
 COPY --from=source /app/apps/web/cms/package.json /app/apps/web/cms/tsconfig.json ./
 COPY --from=source /app/apps/web/cms/src ./src
 COPY --from=source /app/apps/web/cms/scripts ./scripts
+# What scripts/import-signal.ts reads, so a server can run it once. Drop these three
+# lines when Signal's stories are in the CMS (docs/web/cms-reference.md).
+COPY apps/web/signal/content /app/apps/web/signal/content
+COPY apps/web/signal/public/images /app/apps/web/signal/public/images
+COPY apps/web/signal/src/lib/story-images.ts /app/apps/web/signal/src/lib/story-images.ts
 USER node
 CMD ["node", "scripts/migrate.mjs"]
 

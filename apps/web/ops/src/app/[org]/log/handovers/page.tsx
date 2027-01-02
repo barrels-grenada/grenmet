@@ -3,15 +3,16 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { HandoverWarnings } from "@/components/handover-warnings";
+import { KeptForm } from "@/components/kept-form";
 import { Shell } from "@/components/shell";
-import { WriterField, WriterProvider } from "@/components/writer";
+import { WriterProvider } from "@/components/writer";
 import type { Draft } from "@/lib/draft";
 import { draftFor, draftLogAfterSignIn } from "@/lib/draft";
 import type { HandoverListLoad } from "@/lib/handover";
 import { HANDOVER_CONFLICTS, loadHandoverList } from "@/lib/handover";
 import { toLocalInput } from "@/lib/log-day";
+import { menuFor } from "@/lib/menu";
 import { flashOn, noticeFromFlash, SIGNED_OUT_FLASH } from "@/lib/notice";
-import { hasSafety } from "@/lib/safety/load";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +20,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Shift handover" };
 
 const FIELD =
-  "bg-background block w-full min-h-11 rounded-md border px-2 py-1.5 text-base sm:text-sm";
+  "bg-background block w-full min-h-11 rounded-md border px-2 py-1.5 text-base lg:text-sm";
 const LINK =
   "hover:bg-muted inline-flex min-h-11 items-center rounded-md border px-3 text-sm";
 const BUTTON =
@@ -59,7 +60,7 @@ function Handovers({
       {handovers.map((h) => (
         <li className="bg-card rounded-md border p-3" key={h.id}>
           <a
-            className="inline-block py-1 font-medium underline underline-offset-2"
+            className="inline-block py-1 font-medium underline underline-offset-2 max-lg:min-h-11 max-lg:content-center"
             href={`${base}/log/handovers/${encodeURIComponent(h.id)}`}
           >
             {when(h.period_from)} to {when(h.period_to)}
@@ -92,12 +93,11 @@ function HandoverForm({
     ? new Date(nextFrom)
     : new Date(now.getTime() - FIRST_SHIFT_MS);
   return (
-    <form
+    <KeptForm
       action={action}
       className="bg-card max-w-xl space-y-3 rounded-md border p-4"
-      method="post"
+      comesBack
     >
-      <WriterField />
       <h2 className="font-semibold">Hand over {logName}</h2>
       <p className="text-muted-foreground text-sm">
         Every open item is included, and the items closed during your shift.
@@ -143,7 +143,7 @@ function HandoverForm({
       <button className={BUTTON} type="submit">
         Make handover
       </button>
-    </form>
+    </KeptForm>
   );
 }
 
@@ -157,10 +157,11 @@ function LogPicker({
   return (
     <form
       action={action}
+      autoComplete="off"
       className="flex flex-wrap items-end gap-3"
       method="get"
     >
-      <label className="block text-sm">
+      <label className="block max-w-full min-w-0 text-sm">
         Log
         <select className={FIELD} defaultValue={list.logId ?? ""} name="log">
           {list.logs.map((l) => (
@@ -246,7 +247,7 @@ export default async function HandoverListPage({
   const jar = await cookies();
   const flash = flashOn(jar, here);
   const session = await requireSession(here);
-  const safetyMenu = hasSafety(session.accessToken, org);
+  const menuRead = menuFor(session.accessToken, org);
   const read = (name: string) => jar.get(name)?.value;
   const returningLog =
     flash === SIGNED_OUT_FLASH
@@ -258,7 +259,7 @@ export default async function HandoverListPage({
     log ?? returningLog,
     Number(page ?? "1")
   );
-  const safety = await safetyMenu;
+  const menu = await menuRead;
   if (result.kind === "signed-out")
     redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
   if (result.kind === "not-found") notFound();
@@ -289,15 +290,16 @@ export default async function HandoverListPage({
     <Shell
       account={session.userId}
       email={session.email}
+      menu={menu}
       name={session.name}
       org={org}
-      safety={safety}
       title={
         result.kind === "ok"
           ? `${result.organisationName}, shift handover`
           : "Shift handover"
       }
     >
+      <h1 className="text-2xl font-semibold">Shift handover</h1>
       <a className={LINK} href={`${base}/log`}>
         Back to the log
       </a>

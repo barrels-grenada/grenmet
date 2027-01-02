@@ -70,6 +70,14 @@ describe("SignInForm (password)", () => {
     ).toBeNull();
   });
 
+  it("links to the way back when the account is closed", () => {
+    setState({ closed: true, error: "This account is closed." });
+    render(<SignInForm appName={null} codeHref={CODE_HREF} returnTo={null} />);
+    expect(
+      screen.getByRole("link", { name: "Restore your account" })
+    ).toHaveAttribute("href", "/restore");
+  });
+
   it("offers Google after the email form, the order of the first screen", () => {
     render(<SignInForm appName={null} codeHref={CODE_HREF} returnTo={null} />);
     const google = screen.getByRole("link", {
@@ -197,7 +205,7 @@ describe("what the sign-in forms send about asking who is signing in", () => {
 });
 
 describe("ForgotPasswordForm", () => {
-  it("says to check your email once the reset link is sent", () => {
+  it("says to check your email once the email is sent", () => {
     setState({ email: "jane@example.com", error: null, success: true });
     render(<ForgotPasswordForm />);
 
@@ -553,7 +561,7 @@ describe("EmailCodeForm resend and focus", () => {
     completeResend(() => rerender(<EmailCodeForm returnTo={null} />));
 
     expect(
-      screen.getByText("New code sent. Check your email.")
+      screen.getByText("We sent a new email. Check your inbox.")
     ).toBeInTheDocument();
     expect(document.getElementById("code")).toHaveFocus();
   });
@@ -572,7 +580,9 @@ describe("EmailCodeForm resend and focus", () => {
     setState({ ...sentState, error: "Try again in a moment." });
     rerender(<EmailCodeForm returnTo={null} />);
 
-    expect(screen.queryByText("New code sent. Check your email.")).toBeNull();
+    expect(
+      screen.queryByText("We sent a new email. Check your inbox.")
+    ).toBeNull();
     expect(document.getElementById("code")).not.toHaveFocus();
   });
 

@@ -1,7 +1,5 @@
 import {
-  clearSessionCookieOnResponse,
-  logoutSession,
-  readSessionCookie,
+  browserSignOutResponse,
   refuseSignOutOfOther,
 } from "@barrelsgd/auth/server";
 import { NextResponse } from "next/server";
@@ -10,8 +8,11 @@ import {
   DRAFT_COOKIES,
   DRAFT_COOKIES_SECURE,
   DRAFT_PATH_COOKIE,
+  LOG_DRAFT_COOKIES,
+  LOG_DRAFT_PATH_COOKIE,
 } from "@/lib/draft";
-import { HANDOVER_LIST_PATH } from "@/lib/notice";
+import { HANDOVER_LIST_PATH, LOG_PAGE_PATH } from "@/lib/notice";
+import { reportError } from "@/lib/report-error";
 import { isSameOrigin } from "@/lib/request-guards";
 
 const CLEARED = { maxAge: 0, secure: DRAFT_COOKIES_SECURE };
@@ -28,40 +29,54 @@ export async function POST(request: Request): Promise<NextResponse> {
   const config = getAuthConfig();
   const refused = await refuseSignOutOfOther(config, request);
   if (refused) return refused;
-  const sessionToken = await readSessionCookie(config);
-
-  if (sessionToken) {
-    try {
-      await logoutSession(config, sessionToken);
-    } catch {
-      // Clearing the local cookie still signs the browser out when the session
-      // has already expired or been revoked upstream.
-    }
-  }
-
-  const response = NextResponse.redirect(getSignedOutUrl(), 303);
-  clearSessionCookieOnResponse(config, response);
-  try {
-    clearDraft(request, response);
-  } catch {
-    // The cookie is the visitor's to set. Nothing in it may stop a sign-out,
-    // and the draft is only ever shown to the person who typed it.
-  }
+  const response = await browserSignOutResponse(config, {
+    // Also logged until the Worker has its Sentry key. Nothing about the session.
+    reportError: (error, area) => {
+      process.stderr.write(`${area} sign-out was not confirmed\n`);
+      reportError(error, area);
+    },
+    signedOutUrl: getSignedOutUrl(),
+  });
+  clearDraft(
+    request,
+    response,
+    DRAFT_PATH_COOKIE,
+    DRAFT_COOKIES,
+    HANDOVER_LIST_PATH
+  );
+  clearDraft(
+    request,
+    response,
+    LOG_DRAFT_PATH_COOKIE,
+    LOG_DRAFT_COOKIES,
+    LOG_PAGE_PATH
+  );
   return response;
 }
 
 /** A refused form's text must not wait for the next person at a shared desk. */
-function clearDraft(request: Request, response: NextResponse) {
+function clearDraft(
+  request: Request,
+  response: NextResponse,
+  marker: string,
+  chunks: string[],
+  validPath: RegExp
+) {
   const header = request.headers.get("cookie") ?? "";
   const found = header
     .split(";")
     .map((part) => part.trim())
-    .find((part) => part.startsWith(`${DRAFT_PATH_COOKIE}=`));
+    .find((part) => part.startsWith(`${marker}=`));
   if (!found) return;
-  const path = decodeURIComponent(found.slice(DRAFT_PATH_COOKIE.length + 1));
-  if (!HANDOVER_LIST_PATH.test(path)) return;
-  for (const name of DRAFT_COOKIES) {
+  response.cookies.set(marker, "", { ...CLEARED, path: "/" });
+  let path: string;
+  try {
+    path = decodeURIComponent(found.slice(marker.length + 1));
+  } catch {
+    return;
+  }
+  if (!validPath.test(path)) return;
+  for (const name of chunks) {
     response.cookies.set(name, "", { ...CLEARED, path });
   }
-  response.cookies.set(DRAFT_PATH_COOKIE, "", { ...CLEARED, path: "/" });
 }

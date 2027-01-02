@@ -8,21 +8,29 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const goTo = vi.hoisted(() => vi.fn());
+const leaveFor = vi.hoisted(() => vi.fn());
+const readAgain = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/next-page", async () => ({
   ...(await vi.importActual<typeof import("@/lib/next-page")>(
     "@/lib/next-page"
   )),
   goTo,
+  leaveFor,
+  readAgain,
 }));
 
+import { dropAllWords } from "@/lib/kept-words";
 import { KeptForm } from "./kept-form";
 import { WriterProvider } from "./writer";
 
 afterEach(() => {
   cleanup();
+  dropAllWords();
+  goTo.mockClear();
   vi.unstubAllGlobals();
 });
 
+const STOPPED = /^This is not saved yet/u;
 const NEW_TAB = /in a new tab$/u;
 
 /** Whether the browser would ask before the page is left. */
@@ -70,6 +78,7 @@ describe("KeptForm", () => {
     answer(502, { kind: "unsure", message: UNSURE });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(UNSURE);
+    // The focus follows the text a moment later.
     await waitFor(() => expect(screen.getByRole("alert")).toHaveFocus());
     expect(screen.getByRole("link", { name: NEW_TAB })).toBeInTheDocument();
     expect(field).toHaveValue("A long day");
@@ -97,6 +106,43 @@ describe("KeptForm", () => {
       remark: "A long day",
       intent: "send",
     });
+  });
+
+  it("leaves a page that the person may not see any more, whatever is typed there", async () => {
+    goTo.mockClear();
+    render(
+      <>
+        <KeptForm action="/api/tickets/1/write">
+          <textarea aria-label="Message" name="text" />
+        </KeptForm>
+        <KeptForm action="/api/tickets/1/pass-on">
+          <input aria-label="Reason" name="reason" />
+          <button type="submit">Pass on</button>
+        </KeptForm>
+      </>
+    );
+    const message = screen.getByLabelText("Message");
+    const reason = screen.getByLabelText("Reason");
+    fireEvent.input(message, { target: { value: "Which printer?" } });
+    fireEvent.input(reason, { target: { value: "Not ours" } });
+    expect(leaving()).toBe(true);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(() => {
+        // Typed while the answer was on its way.
+        fireEvent.input(reason, { target: { value: "Not ours at all" } });
+        const said = { gone: true, kind: "ok", message: "Ok", to: "/tickets" };
+        return Promise.resolve(Response.json(said, { status: 201 }));
+      })
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Pass on" }));
+    await waitFor(() =>
+      expect(leaveFor).toHaveBeenCalledWith(
+        new URL("/tickets", window.location.href).href
+      )
+    );
+    expect(goTo).not.toHaveBeenCalled();
+    expect(leaving()).toBe(false);
   });
 
   it("leaves the page after a success, also when it stands on #new", async () => {
@@ -201,12 +247,152 @@ describe("KeptForm", () => {
     const save = screen.getByRole("button", { name: "Save" });
     fireEvent.click(save);
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "Another form on this page"
+      "Another part of this page"
     );
     fireEvent.click(save);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(save.closest("[inert]")).not.toBeNull();
     expect(goTo).not.toHaveBeenCalled();
+  });
+
+  it("keeps the page open while another save finishes", async () => {
+    let finish: (response: Response) => void = () => undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((action: string) =>
+        action === "/check"
+          ? new Promise<Response>((resolve) => {
+              finish = resolve;
+            })
+          : Promise.resolve(Response.json({ kind: "ok" }))
+      )
+    );
+    render(
+      <>
+        <KeptForm
+          action="/check"
+          stay={{ prepare: () => undefined, saved: () => "Check saved" }}
+        >
+          <button type="submit">Save check</button>
+        </KeptForm>
+        <KeptForm action="/note">
+          <button type="submit">Add note</button>
+        </KeptForm>
+      </>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Save check" }));
+    const note = screen.getByRole("button", { name: "Add note" });
+    fireEvent.click(note);
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "still being saved"
+    );
+    expect(note.closest("[inert]")).not.toBeNull();
+    expect(goTo).not.toHaveBeenCalled();
+    finish(Response.json({ kind: "ok" }));
+    expect(await screen.findByText("Check saved")).toBeInTheDocument();
+  });
+
+  it("does not end the record while another form is on its way", async () => {
+    let finish: (response: Response) => void = () => undefined;
+    const fetchMock = vi.fn().mockReturnValue(
+      new Promise<Response>((resolve) => {
+        finish = resolve;
+      })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    render(
+      <>
+        <KeptForm
+          action="/answer"
+          stay={{ prepare: () => undefined, saved: () => "Kept" }}
+        >
+          <button type="submit">In order</button>
+        </KeptForm>
+        <KeptForm action="/pause" last>
+          <button type="submit">Pause</button>
+        </KeptForm>
+      </>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "In order" }));
+    const pause = screen.getByRole("button", { name: "Pause" });
+    fireEvent.click(pause);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "still being saved"
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    finish(Response.json({ kind: "ok" }));
+    await screen.findByText("Kept");
+    fireEvent.click(pause);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    // The other way round: the page is about to go, so an answer would be lost.
+    fireEvent.click(screen.getByRole("button", { name: "In order" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "still being saved"
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("says that a record has ended when other text keeps the page open", async () => {
+    goTo.mockClear();
+    answer(201, { kind: "ok" });
+    render(
+      <>
+        <KeptForm action="/other">
+          <input aria-label="Other" name="other" />
+        </KeptForm>
+        <KeptForm action="/pause" last>
+          <button type="submit">Pause</button>
+        </KeptForm>
+      </>
+    );
+    fireEvent.input(screen.getByLabelText("Other"), {
+      target: { value: "Not saved" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Saved.");
+    expect(
+      screen.getByRole("button", { name: "Read the page again" })
+    ).toBeVisible();
+    expect(goTo).not.toHaveBeenCalled();
+  });
+
+  it("keeps text typed in another form while a decision is being saved", async () => {
+    goTo.mockClear();
+    let finish: (response: Response) => void = () => undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockReturnValue(
+        new Promise<Response>((resolve) => {
+          finish = resolve;
+        })
+      )
+    );
+    render(
+      <KeptForm action="/approve" ends>
+        <input aria-label="Approval note" name="note" />
+        <button type="submit">Approve</button>
+      </KeptForm>
+    );
+    const other = render(
+      <KeptForm action="/refuse" ends>
+        <input aria-label="Reason" name="note" />
+      </KeptForm>
+    );
+    fireEvent.input(screen.getByLabelText("Approval note"), {
+      target: { value: "Agreed" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    const reason = screen.getByLabelText("Reason");
+    fireEvent.input(reason, {
+      target: { value: "Too dear" },
+    });
+    finish(Response.json({ kind: "ok", to: "/gaa/work" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Saved.");
+    expect(goTo).not.toHaveBeenCalled();
+    expect(reason).toHaveValue("Too dear");
+    expect(leaving()).toBe(true);
+    other.unmount();
+    expect(leaving()).toBe(false);
   });
 
   it("sends once when pressed twice, and can be tried again", async () => {
@@ -241,4 +427,511 @@ describe("KeptForm", () => {
     expect(goTo).not.toHaveBeenCalled();
     expect(field.value).toBe("A long day and a night");
   });
+});
+
+describe("a link on an iPhone, which never asks before a page is left", () => {
+  function pressLink() {
+    const link = document.createElement("a");
+    link.href = "/gaa/work";
+    document.body.append(link);
+    return { link, press: () => fireEvent.click(link) };
+  }
+
+  it("stops once at text that is not saved, and then lets the person go", () => {
+    vi.stubGlobal("navigator", { maxTouchPoints: 5, userAgent: "iPhone" });
+    const field = draw();
+    fireEvent.input(field, { target: { value: "A longer day" } });
+    const { link, press } = pressLink();
+    expect(press()).toBe(false);
+    expect(screen.getByText(STOPPED)).toHaveFocus();
+    expect(press()).toBe(true);
+    // What is typed after that is new.
+    fireEvent.input(field, { target: { value: "The longest day" } });
+    expect(press()).toBe(false);
+    link.remove();
+  });
+
+  it("leaves a link alone when nothing is typed, or the browser asks itself", () => {
+    vi.stubGlobal("navigator", { maxTouchPoints: 5, userAgent: "iPhone" });
+    render(<KeptForm action="/x">{null}</KeptForm>);
+    const { link, press } = pressLink();
+    expect(press()).toBe(true);
+    cleanup();
+    vi.stubGlobal("navigator", { maxTouchPoints: 0, userAgent: "Macintosh" });
+    fireEvent.input(draw(), { target: { value: "A longer day" } });
+    expect(press()).toBe(true);
+    link.remove();
+  });
+});
+
+describe("a form that comes back", () => {
+  const KEPT = "What you filled in was kept. It is not sent yet.";
+  const ACTION = "/api/tickets/new";
+
+  function open(who: string, once: string, action = ACTION) {
+    render(
+      <WriterProvider id={who}>
+        <KeptForm action={action} comesBack once={once}>
+          <input name="version" type="hidden" value={once} />
+          <label>
+            Computers
+            <input name="kind" type="radio" value="computers" />
+          </label>
+          <label>
+            Other
+            <input name="kind" type="radio" value="other" />
+          </label>
+          <textarea aria-label="What" name="what" />
+          <select aria-label="Who" defaultValue="" name="who">
+            <option value="">Choose</option>
+            {who === "ana" && once === "2" ? null : (
+              <option value="ben">Ben</option>
+            )}
+          </select>
+          <button type="submit">Send</button>
+        </KeptForm>
+      </WriterProvider>
+    );
+    return screen.getByLabelText<HTMLTextAreaElement>("What");
+  }
+
+  function fill(what: HTMLTextAreaElement) {
+    fireEvent.click(screen.getByLabelText("Other"));
+    fireEvent.input(screen.getByLabelText("Who"), { target: { value: "ben" } });
+    fireEvent.input(what, { target: { value: "No light" } });
+  }
+
+  const sent = (fetchMock: ReturnType<typeof answer>) =>
+    JSON.parse(fetchMock.mock.calls[0]?.[1].body);
+
+  it("shows the words again, and sends them as the same form", async () => {
+    fill(open("ana", "1"));
+    cleanup();
+    expect(leaving()).toBe(false);
+    expect(open("ana", "2")).toHaveValue("No light");
+    expect(screen.getByRole("status")).toHaveTextContent(KEPT);
+    expect(screen.getByLabelText("Other")).toBeChecked();
+    // Ben is no choice any more.
+    expect(screen.getByLabelText("Who")).toHaveValue("");
+    expect(leaving()).toBe(true);
+    expect(JSON.stringify({ ...sessionStorage, ...localStorage })).toBe("{}");
+    const fetchMock = answer(201, { kind: "ok", message: "Done." });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(goTo).toHaveBeenCalled());
+    // The page's own field is new; the form's id is the one of the first try.
+    expect(sent(fetchMock)).toMatchObject({
+      kind: "other",
+      request: "1",
+      version: "2",
+      what: "No light",
+    });
+    cleanup();
+    expect(open("ana", "3")).toHaveValue("");
+  });
+
+  it("never shows them to somebody else, nor to the first one after that", () => {
+    fill(open("ana", "1"));
+    cleanup();
+    expect(open("ben", "2")).toHaveValue("");
+    expect(screen.queryByRole("status")).toBeNull();
+    cleanup();
+    expect(open("ana", "3")).toHaveValue("");
+  });
+
+  it("forgets them when a page without a form is opened by somebody else", () => {
+    fill(open("ana", "1"));
+    cleanup();
+    render(<WriterProvider id="ben">The list</WriterProvider>);
+    cleanup();
+    expect(open("ana", "2")).toHaveValue("");
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("gives another form nothing", () => {
+    fill(open("ana", "1"));
+    cleanup();
+    expect(open("ana", "2", "/api/tickets/1/write")).toHaveValue("");
+  });
+
+  it("can be emptied, and is a new form then", async () => {
+    fill(open("ana", "1"));
+    cleanup();
+    const what = open("ana", "2");
+    fireEvent.click(screen.getByRole("button", { name: "Clear the form" }));
+    expect(what).toHaveValue("");
+    expect(screen.getByLabelText("Other")).not.toBeChecked();
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(leaving()).toBe(false);
+    const fetchMock = answer(201, { kind: "ok", message: "Done." });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(goTo).toHaveBeenCalled());
+    const { request } = sent(fetchMock);
+    expect(request).toHaveLength(36);
+    expect(["1", "2"]).not.toContain(request);
+    cleanup();
+    expect(open("ana", "3")).toHaveValue("");
+  });
+
+  it("leaves nothing for the browser to show again once it is sent", async () => {
+    const what = open("ana", "1");
+    fill(what);
+    expect(what.form).toHaveAttribute("autocomplete", "off");
+    const shown = () =>
+      window.dispatchEvent(
+        new PageTransitionEvent("pageshow", { persisted: true })
+      );
+    shown();
+    expect(readAgain).not.toHaveBeenCalled();
+    answer(201, { kind: "ok", message: "Done." });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(goTo).toHaveBeenCalled());
+    expect(what).toHaveValue("");
+    expect(screen.getByLabelText("Other")).not.toBeChecked();
+    shown();
+    expect(readAgain).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the words of a refused form", async () => {
+    fill(open("ana", "1"));
+    answer(502, { kind: "unsure", message: UNSURE });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByRole("alert");
+    cleanup();
+    expect(open("ana", "2")).toHaveValue("No light");
+  });
+});
+
+describe("page drafts", () => {
+  function open(
+    id = "one",
+    changed = false,
+    privacy?: "on" | "disabled",
+    stay = false,
+    version = changed ? "v2" : "v1"
+  ) {
+    return render(
+      <WriterProvider id="fixture-account">
+        <KeptForm
+          action="/api/example"
+          comesBack
+          once="request"
+          stay={
+            stay
+              ? { prepare: () => undefined, saved: () => "Saved here" }
+              : undefined
+          }
+        >
+          <input name="record" type="hidden" value={id} />
+          {[
+            "version",
+            "revision",
+            "round",
+            "seen",
+            "seen_key",
+            "state_key",
+            "list_version",
+          ].map((name) => (
+            <input key={name} name={name} type="hidden" value={version} />
+          ))}
+          <input name="was_team" type="hidden" value={changed ? "v2" : "v1"} />
+          <input
+            aria-label="Title"
+            defaultValue={changed ? "Server title" : "First title"}
+            name="title"
+          />
+          <textarea
+            aria-label="Note"
+            defaultValue={changed ? "Server note" : ""}
+            name="note"
+          />
+          <label>
+            Shift
+            <select defaultValue={changed ? "evening" : "morning"} name="shift">
+              <option value="morning">Morning shift</option>
+              <option value="evening">Evening shift</option>
+              <option value="night">Night shift</option>
+            </select>
+          </label>
+          <label>
+            Radio call
+            <input defaultValue={changed ? "" : "Tower"} name="call" />
+          </label>
+          <input aria-label="Signature" data-no-draft="" name="signature" />
+          <input aria-label="Password" name="password" type="password" />
+          <input
+            aria-label="Confirm"
+            data-no-draft=""
+            name="confirmed"
+            type="checkbox"
+          />
+          <input
+            aria-label="Choice"
+            defaultChecked
+            name="choice"
+            type="checkbox"
+            value="yes"
+          />
+          {privacy ? (
+            <input
+              aria-label="Private"
+              data-draft-privacy=""
+              disabled={privacy === "disabled"}
+              name="private"
+              type="checkbox"
+              value="true"
+            />
+          ) : null}
+          <button type="submit">Save</button>
+        </KeptForm>
+      </WriterProvider>
+    );
+  }
+  const type = (label: string, value: string) =>
+    fireEvent.input(screen.getByLabelText(label), { target: { value } });
+
+  it("restores only edits on the matching record and sends the current version", () => {
+    open();
+    type("Title", "");
+    fireEvent.click(screen.getByLabelText("Choice"));
+    cleanup();
+    open("two", true);
+    expect(screen.getByLabelText("Title")).toHaveValue("Server title");
+    cleanup();
+    open("one", true);
+    expect(screen.getByLabelText("Title")).toHaveValue("");
+    expect(screen.getByLabelText("Note")).toHaveValue("Server note");
+    expect(screen.getByLabelText("Choice")).not.toBeChecked();
+    expect(screen.getByRole("definition")).toHaveTextContent("Server title");
+    const form = screen.getByLabelText<HTMLInputElement>("Title").form;
+    expect(form && new FormData(form).get("version")).toBe("v2");
+  });
+
+  it.each(["Use the current text", "Keep my text"])(
+    "sends the current version after choosing %s",
+    async (choice) => {
+      open();
+      type("Title", "My title");
+      type("Radio call", "Approach");
+      fireEvent.input(screen.getByLabelText("Shift"), {
+        target: { value: "night" },
+      });
+      fireEvent.click(screen.getByLabelText("Choice"));
+      cleanup();
+      open("one", true);
+
+      expect(
+        screen.getAllByRole("term").map((term) => term.textContent)
+      ).toEqual(["Title", "Shift", "Radio call"]);
+      expect(
+        screen.getAllByRole("definition").map((value) => value.textContent)
+      ).toEqual(["Server title", "Evening shift", "empty"]);
+      const sent = answer(422, { message: "Example response." });
+      const save = screen.getByRole("button", { name: "Save" });
+      fireEvent.click(save);
+      expect(sent).not.toHaveBeenCalled();
+      expect(document.activeElement).toHaveTextContent(
+        "Choose which text to use before sending."
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: choice }));
+      fireEvent.click(save);
+      await screen.findByText("Example response.");
+      expect(JSON.parse(sent.mock.calls[0]?.[1].body)).toMatchObject({
+        title: choice === "Keep my text" ? "My title" : "Server title",
+        shift: choice === "Keep my text" ? "night" : "evening",
+        call: choice === "Keep my text" ? "Approach" : "",
+        note: "Server note",
+        version: "v2",
+      });
+      expect(screen.getByLabelText("Choice")).not.toBeChecked();
+    }
+  );
+
+  it("compares with the first field values until a choice is made", () => {
+    open();
+    type("Title", "My title");
+    cleanup();
+    open("one", true);
+    type("Title", "My latest title");
+    cleanup();
+    open("one", true);
+    expect(screen.getByRole("definition")).toHaveTextContent("Server title");
+    expect(screen.getByLabelText("Title")).toHaveValue("My latest title");
+    fireEvent.click(screen.getByRole("button", { name: "Keep my text" }));
+    cleanup();
+    open("one", true);
+    expect(screen.getByLabelText("Title")).toHaveValue("My latest title");
+    expect(screen.queryByRole("definition")).toBeNull();
+  });
+
+  it("keeps the first version values and sends without a choice for a version change alone", async () => {
+    open();
+    type("Note", "My note");
+    cleanup();
+    open("one", false, undefined, false, "v2");
+    const sentence = "The record has changed since you started editing.";
+    expect(screen.getByRole("status")).toHaveTextContent(sentence);
+    type("Note", "My latest note");
+    cleanup();
+    open("one", false, undefined, false, "v2");
+    expect(screen.getByRole("status")).toHaveTextContent(sentence);
+    expect(screen.queryByRole("button", { name: "Keep my text" })).toBeNull();
+    const sent = answer(422, { message: "Example response." });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("Example response.");
+    expect(JSON.parse(sent.mock.calls[0]?.[1].body)).toMatchObject({
+      note: "My latest note",
+      version: "v2",
+      revision: "v2",
+      round: "v2",
+      seen: "v2",
+      seen_key: "v2",
+      state_key: "v2",
+      list_version: "v2",
+    });
+  });
+
+  it("keeps and restores text with the usual Map methods", () => {
+    const groupBy = Map.groupBy;
+    Map.groupBy = undefined as unknown as typeof Map.groupBy;
+    try {
+      open();
+      type("Note", "Example note");
+      cleanup();
+      open();
+      expect(screen.getByLabelText("Note")).toHaveValue("Example note");
+    } finally {
+      Map.groupBy = groupBy;
+    }
+  });
+
+  it("keeps a typed note and asks for each declaration again", () => {
+    open();
+    type("Note", "Example note");
+    type("Signature", "Fixture signature");
+    type("Password", "Fixture password");
+    fireEvent.click(screen.getByLabelText("Confirm"));
+    cleanup();
+    open();
+    expect(screen.getByLabelText("Note")).toHaveValue("Example note");
+    expect(screen.getByLabelText("Signature")).toHaveValue("");
+    expect(screen.getByLabelText("Password")).toHaveValue("");
+    expect(screen.getByLabelText("Confirm")).not.toBeChecked();
+  });
+
+  it("does not restore a named file input", () => {
+    function showFile() {
+      return render(
+        <WriterProvider id="fixture-account">
+          <KeptForm action="/api/example-file" comesBack>
+            <input aria-label="Example file" name="attachment" type="file" />
+          </KeptForm>
+        </WriterProvider>
+      );
+    }
+    showFile();
+    const input = screen.getByLabelText<HTMLInputElement>("Example file");
+    Object.defineProperty(input, "value", {
+      value: "C:\\fakepath\\example.txt",
+    });
+    fireEvent.input(input);
+    cleanup();
+    showFile();
+    expect(screen.getByLabelText("Example file")).toHaveValue("");
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it.each(["on", "disabled", undefined] as const)(
+    "restores a private note with its available privacy choice (%s)",
+    (privacy) => {
+      open("one", false, "on");
+      fireEvent.click(screen.getByLabelText("Private"));
+      type("Note", "Example private note");
+      cleanup();
+      open("one", false, privacy);
+      if (privacy === "on")
+        expect(screen.getByLabelText("Private")).toBeChecked();
+      expect(screen.getByLabelText("Note")).toHaveValue(
+        privacy === "on" ? "Example private note" : ""
+      );
+    }
+  );
+
+  it("asks for a fresh private note after the form is cleared", async () => {
+    open("one", false, "on");
+    fireEvent.click(screen.getByLabelText("Private"));
+    type("Note", "Example private note");
+    answer(403, { message: "Send this again." });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The private note was not kept. Write it again."
+    );
+    expect(screen.getByLabelText("Note")).toHaveValue("");
+    cleanup();
+    open("one", false, "on");
+    expect(screen.getByLabelText("Note")).toHaveValue("");
+    expect(screen.getByLabelText("Private")).not.toBeChecked();
+  });
+
+  it("clears drafts on sign-out", () => {
+    open();
+    type("Note", "Example note");
+    const { container } = render(<form action="/auth/logout" method="post" />);
+    fireEvent.submit(container.querySelector("form") as HTMLFormElement);
+    cleanup();
+    open();
+    expect(screen.getByLabelText("Note")).toHaveValue("");
+  });
+
+  it("keeps the next edit after a save in place", async () => {
+    open("one", false, undefined, true);
+    type("Note", "First words");
+    const sent = answer(201, { kind: "ok" });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Saved here")).toBeVisible();
+    expect(JSON.parse(sent.mock.calls[0]?.[1].body)).toMatchObject({
+      note: "First words",
+      request: "request",
+    });
+    type("Title", "Next edit");
+    cleanup();
+    open("one", true, undefined, true);
+    const field = screen.getByLabelText<HTMLInputElement>("Title");
+    expect(field).toHaveValue("Next edit");
+    expect(screen.getByLabelText("Note")).toHaveValue("Server note");
+    expect(field.form && new FormData(field.form).get("request")).toHaveLength(
+      36
+    );
+  });
+
+  it.each([false, true])(
+    "keeps later typing only on a form that stays usable (stay %s)",
+    async (stay) => {
+      open("one", false, undefined, stay);
+      type("Note", "First words");
+      let finish: (response: Response) => void = () => undefined;
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(
+          () =>
+            new Promise<Response>((resolve) => {
+              finish = resolve;
+            })
+        )
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      type("Note", "Later words");
+      finish(Response.json({ kind: "ok" }, { status: 201 }));
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "is not saved"
+      );
+      cleanup();
+      open("one", false, undefined, stay);
+      const note = screen.getByLabelText<HTMLTextAreaElement>("Note");
+      expect(note).toHaveValue(stay ? "Later words" : "");
+      const request = note.form && new FormData(note.form).get("request");
+      if (stay) expect(request).toHaveLength(36);
+      else expect(request).toBe("request");
+    }
+  );
 });

@@ -391,6 +391,10 @@ class ApiKey(Base):
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
 
+class PushAgentPurpose(str, Enum):
+    STATION_READINGS = "station_readings"
+
+
 def new_push_agent_pairing_code_id() -> str:
     return f"pair_{secrets.token_hex(8)}"
 
@@ -417,12 +421,15 @@ class PushAgentPairingCode(Base):
         ForeignKey("org.organisation.id", ondelete="CASCADE")
     )
     label: Mapped[str] = mapped_column(String(120))
+    purpose: Mapped[str | None] = mapped_column(String(40))
+    binding_id: Mapped[str | None] = mapped_column(sa.Text)
     code_hash: Mapped[str] = mapped_column(String(64), unique=True)
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("user.id", ondelete="SET NULL"), nullable=True
     )
     expires_at: Mapped[datetime]
     used_at: Mapped[datetime | None]
+    cancelled_at: Mapped[datetime | None]
     device_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
 
@@ -447,6 +454,8 @@ class PushAgentDevice(Base):
         ForeignKey("org.organisation.id", ondelete="CASCADE")
     )
     label: Mapped[str] = mapped_column(String(120))
+    purpose: Mapped[str | None] = mapped_column(String(40))
+    binding_id: Mapped[str | None] = mapped_column(sa.Text)
     token_prefix: Mapped[str] = mapped_column(String(8))
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     pairing_code_id: Mapped[str | None] = mapped_column(
@@ -459,6 +468,9 @@ class PushAgentDevice(Base):
     agent_version: Mapped[str | None] = mapped_column(String(40), nullable=True)
     expires_at: Mapped[datetime]
     last_heartbeat_at: Mapped[datetime | None]
+    last_upload_at: Mapped[datetime | None]
+    pending_count: Mapped[int | None]
+    oldest_pending_at: Mapped[datetime | None]
     revoked_at: Mapped[datetime | None]
     revoked_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("user.id", ondelete="SET NULL"), nullable=True

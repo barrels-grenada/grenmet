@@ -67,7 +67,7 @@ export function fleetHandedOverKeyMutationOptions<TContext = unknown>(
 
 /**
  * `POST /api/v1/fleet/org/keys/{key_id}/hand-over`
- * @description A holder offers their key to an active member. Officers send loan_id to transfer directly for another holder or to a contractor.
+ * @description A holder offers their key to an active member. Officers send custody_id, as the key showed it, to transfer it directly for another holder or to a contractor.
  * @summary Hand over a key
  */
 export function useFleetHandedOverKey<TContext>(

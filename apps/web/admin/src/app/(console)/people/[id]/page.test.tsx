@@ -33,6 +33,10 @@ vi.mock("@/app/(console)/step-up-actions", () => ({
 const { default: PersonPage } = await import("./page");
 
 const PATTERN_GRANT_REVOKE = /Grant|Revoke/u;
+const PATTERN_CLOSED_UNTIL = /29 January 2027/u;
+const PATTERN_SUPERUSER_CAN = /A superuser can restore it/u;
+const PATTERN_NOT_IN_ROLE = /Your role does not show/u;
+const PATTERN_ROLES = /roles/u;
 const PATTERN_CONSOLE_STAFF = /console-staff/u;
 
 const ROW_PATTERN_0 = PATTERN_CONSOLE_STAFF;
@@ -49,6 +53,14 @@ const USER = {
   registration_pending: false,
 };
 
+const STAFF = {
+  status: "staff",
+  accessToken: "tok",
+  email: "me@barrels.gd",
+  isSuperuser: true,
+  name: "Me",
+};
+
 function params(id: string) {
   return { params: Promise.resolve({ id }), searchParams: Promise.resolve({}) };
 }
@@ -56,12 +68,7 @@ function params(id: string) {
 describe("person page", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    gate.requireGate.mockResolvedValue({
-      status: "staff",
-      accessToken: "tok",
-      email: "me@barrels.gd",
-      name: "Me",
-    });
+    gate.requireGate.mockResolvedValue(STAFF);
     api.getUser.mockResolvedValue(USER);
     api.listRoles.mockResolvedValue({
       count: 1,
@@ -96,6 +103,97 @@ describe("person page", () => {
         },
       ],
     });
+  });
+
+  it("offers to restore an account that its owner deleted", async () => {
+    api.getUser.mockResolvedValue({
+      ...USER,
+      closed_until: "2027-01-30T01:00:00Z",
+      closure_id: "5b0c4f0a-3a55-4a0e-9a53-5b8d1f0e7c21",
+      is_active: false,
+    });
+    render(await PersonPage(params(ID)));
+    expect(
+      screen.getByRole("heading", { name: "Deleted by its owner" })
+    ).toBeTruthy();
+    // Grenada's date, not UTC's.
+    expect(screen.getByText(PATTERN_CLOSED_UNTIL)).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLInputElement>("checkbox", {
+        name: "Also remove the authenticator",
+      }).checked
+    ).toBe(false);
+    expect(
+      screen.getByRole("button", { name: "Restore account" })
+    ).toBeTruthy();
+  });
+
+  it("tells an administrator who may not restore who can", async () => {
+    gate.requireGate.mockResolvedValueOnce({
+      ...STAFF,
+      isSuperuser: false,
+    });
+    api.getUser.mockResolvedValue({
+      ...USER,
+      closed_until: "2027-01-30T01:00:00Z",
+      closure_id: "5b0c4f0a-3a55-4a0e-9a53-5b8d1f0e7c21",
+      is_active: false,
+    });
+    render(await PersonPage(params(ID)));
+    expect(
+      screen.queryByRole("button", { name: "Restore account" })
+    ).toBeNull();
+    expect(screen.getByText(PATTERN_SUPERUSER_CAN)).toBeTruthy();
+  });
+
+  it.each([
+    [false, 0, 1],
+    [true, 2, 0],
+  ])(
+    "asks only a superuser (%s) to sign in again when the role lists are refused",
+    async (isSuperuser, alerts, quiet) => {
+      gate.requireGate.mockResolvedValueOnce({ ...STAFF, isSuperuser });
+      const refused = Object.assign(new Error("api"), {
+        detail: "Not enough permissions",
+        status: 403,
+      });
+      api.listRoles.mockRejectedValueOnce(refused);
+      api.listRoleAssignments.mockRejectedValueOnce(refused);
+      render(await PersonPage(params(ID)));
+      expect(screen.queryAllByRole("alert")).toHaveLength(alerts);
+      expect(screen.queryAllByText(PATTERN_NOT_IN_ROLE)).toHaveLength(quiet);
+      expect(
+        screen.queryAllByRole("heading", { name: PATTERN_ROLES })
+      ).toHaveLength(alerts);
+    }
+  );
+
+  it.each([
+    [false, 0, 1],
+    [true, 1, 0],
+  ])(
+    "asks only a superuser (%s) to sign in again when the person is refused",
+    async (isSuperuser, alerts, quiet) => {
+      gate.requireGate.mockResolvedValueOnce({ ...STAFF, isSuperuser });
+      api.getUser.mockRejectedValueOnce(
+        Object.assign(new Error("api"), { detail: "x", status: 403 })
+      );
+      render(await PersonPage(params(ID)));
+      expect(screen.queryAllByRole("alert")).toHaveLength(alerts);
+      expect(screen.queryAllByText(PATTERN_NOT_IN_ROLE)).toHaveLength(quiet);
+    }
+  );
+
+  it("offers no restore for an account that was switched off", async () => {
+    api.getUser.mockResolvedValue({
+      ...USER,
+      closed_until: null,
+      is_active: false,
+    });
+    render(await PersonPage(params(ID)));
+    expect(
+      screen.queryByRole("button", { name: "Restore account" })
+    ).toBeNull();
   });
 
   it("shows the held role with a revoke control", async () => {

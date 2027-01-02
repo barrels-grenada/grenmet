@@ -1,6 +1,7 @@
 import { EmptyState, PageIntro, StoryCard } from "@/components/editorial";
 import { getCurrentArticles } from "@/lib/content";
 import { GUIDE_PATHS, selectStories } from "@/lib/discovery";
+import { IS_PREVIEW } from "@/lib/preview";
 export const metadata = {
   title: "Guides & explainers",
   description:
@@ -17,7 +18,10 @@ export default function LearnPage() {
       >
         <p>
           Guides and explainers that make a complicated subject easier to
-          follow. These sourced summaries are awaiting human editorial review.
+          follow.
+          {IS_PREVIEW
+            ? " These sourced summaries are awaiting human editorial review."
+            : null}
         </p>
       </PageIntro>
       {guides.length ? (

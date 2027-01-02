@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { COMPACT_FIELD, COMPACT_LINK } from "@/components/controls";
 import { FlashNotice } from "@/components/flash-notice";
+import { KeptForm } from "@/components/kept-form";
 import { Shell } from "@/components/shell";
 import { WriterField, WriterProvider } from "@/components/writer";
 import { loadLogEntry } from "@/lib/actions";
 import { HANDOVER_CONFLICTS } from "@/lib/handover";
+import { menuFor } from "@/lib/menu";
 import { flashOn, noticeFromFlash } from "@/lib/notice";
-import { hasSafety } from "@/lib/safety/load";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -31,9 +33,9 @@ export default async function LogEntryPage({
   const here = `/${org}/log/entries/${id}`;
   const flash = flashOn(await cookies(), here);
   const session = await requireSession(here);
-  const safetyMenu = hasSafety(session.accessToken, org);
+  const menuRead = menuFor(session.accessToken, org);
   const result = await loadLogEntry(session.accessToken, org, id);
-  const safety = await safetyMenu;
+  const menu = await menuRead;
   if (result.kind === "signed-out")
     redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
   if (result.kind === "not-found") notFound();
@@ -50,11 +52,12 @@ export default async function LogEntryPage({
       <Shell
         account={session.userId}
         email={session.email}
+        menu={menu}
         name={session.name}
         org={org}
-        safety={safety}
         title="Ops log entry"
       >
+        <h1 className="sr-only">Ops log entry</h1>
         <FlashNotice notice={notice} />
         <p role="alert">
           {result.kind === "no-access"
@@ -71,17 +74,15 @@ export default async function LogEntryPage({
     <Shell
       account={session.userId}
       email={session.email}
+      menu={menu}
       name={session.name}
       org={org}
-      safety={safety}
       title={`${result.organisationName}, ops log`}
     >
-      <a
-        className="hover:bg-muted inline-block rounded-md border px-3 py-1.5 text-sm"
-        href={`${base}/log`}
-      >
+      <a className={`hover:bg-muted ${COMPACT_LINK}`} href={`${base}/log`}>
         Back to the log
       </a>
+      <h1 className="sr-only">Ops log entry</h1>
       <FlashNotice notice={notice} />
       <section
         aria-label="Entry"
@@ -98,6 +99,7 @@ export default async function LogEntryPage({
       <WriterProvider id={session.userId}>
         <form
           action={`/api/org/${encodeURIComponent(org)}/log/entries/${encodeURIComponent(id)}/follow-up`}
+          autoComplete="off"
           className="bg-card flex flex-wrap items-center gap-3 rounded-md border p-4"
           method="post"
         >
@@ -131,10 +133,10 @@ export default async function LogEntryPage({
             <ol className="space-y-1 text-sm">
               {entry.comments.map((c) => (
                 <li className="flex gap-3" key={c.id}>
-                  <span className="text-muted-foreground tabular-nums">
+                  <span className="text-muted-foreground shrink-0 tabular-nums">
                     {when(c.created_at)}
                   </span>
-                  <span className="whitespace-pre-wrap">
+                  <span className="min-w-0 whitespace-pre-wrap">
                     {c.text}
                     {c.author_name ? ` (${c.author_name})` : ""}
                   </span>
@@ -143,17 +145,16 @@ export default async function LogEntryPage({
             </ol>
           )}
         </section>
-        <form
+        <KeptForm
           action={`/api/org/${encodeURIComponent(org)}/log/entries/${encodeURIComponent(id)}/comment`}
           className="bg-card space-y-2 rounded-md border p-4"
-          method="post"
+          comesBack
         >
-          <WriterField />
           <h2 className="font-semibold">Add an update</h2>
           <label className="block text-sm">
             Update
             <textarea
-              className="bg-background w-full rounded-md border px-2 py-1.5 text-sm"
+              className={`${COMPACT_FIELD} w-full`}
               maxLength={5000}
               name="text"
               required
@@ -166,7 +167,7 @@ export default async function LogEntryPage({
           >
             Add update
           </button>
-        </form>
+        </KeptForm>
       </WriterProvider>
     </Shell>
   );

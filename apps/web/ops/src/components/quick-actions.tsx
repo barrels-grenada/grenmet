@@ -2,7 +2,9 @@
 
 import { checkSignIn } from "@barrelsgd/admin-kit/lib/session-lock";
 import type { FormEvent } from "react";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { COMPACT_FIELD } from "@/components/controls";
+import { KeptWordsNotice, useKeptWords } from "@/components/use-kept-words";
 import { WriterField } from "@/components/writer";
 
 interface Choice {
@@ -23,9 +25,9 @@ interface QuickActionsProps {
 
 type Status = { good: boolean; text: string } | null;
 
-const FIELD = "bg-background w-full rounded-md border px-2 py-1.5 text-sm";
+const FIELD = `${COMPACT_FIELD} w-full`;
 const BUTTON =
-  "bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm font-medium disabled:opacity-60";
+  "bg-primary text-primary-foreground rounded-md px-3 py-1.5 text-sm font-medium disabled:opacity-60 max-lg:min-h-11";
 
 /**
  * Two small forms on the Now view: add an ops log entry, report an incident.
@@ -44,23 +46,51 @@ export function QuickActions({
   const [busy, setBusy] = useState(false);
   const base = `/api/org/${encodeURIComponent(org)}`;
 
+  const logForm = useRef<HTMLFormElement>(null);
+  const incidentForm = useRef<HTMLFormElement>(null);
+  const log = useKeptWords(logForm, `${base}/log-entry`, true, () => undefined);
+  const incident = useKeptWords(
+    incidentForm,
+    `${base}/incident`,
+    true,
+    () => undefined
+  );
+
+  function saved(
+    form: HTMLFormElement,
+    data: FormData,
+    path: string,
+    success: string
+  ) {
+    const draft = path === "log-entry" ? log : incident;
+    const same =
+      JSON.stringify([...data]) === JSON.stringify([...new FormData(form)]);
+    if (same) {
+      form.reset();
+    } else {
+      setStatus({
+        good: true,
+        text: `${success} What you typed afterward is still here.`,
+      });
+    }
+    draft.savedInPlace(same);
+    onDone?.();
+  }
+
   async function submit(
     event: FormEvent<HTMLFormElement>,
     path: string,
     success: string
   ) {
     event.preventDefault();
+    if (!(path === "log-entry" ? log : incident).allowsSubmit()) return;
     const form = event.currentTarget;
     const data = new FormData(form);
-    const body: Record<string, string | boolean> = {};
-    for (const [key, value] of data.entries()) {
-      if (typeof value === "string") body[key] = value;
-    }
     setBusy(true);
     setStatus(null);
     try {
       const response = await fetch(`${base}/${path}`, {
-        body: JSON.stringify(body),
+        body: JSON.stringify(Object.fromEntries(data)),
         headers: { "content-type": "application/json" },
         method: "POST",
       });
@@ -76,10 +106,7 @@ export function QuickActions({
         good,
         text: good ? success : (result.message ?? "That did not go through."),
       });
-      if (good) {
-        form.reset();
-        onDone?.();
-      }
+      if (good) saved(form, data, path, success);
     } catch {
       setStatus({ good: false, text: "That did not go through. Try again." });
     } finally {
@@ -104,12 +131,18 @@ export function QuickActions({
       <div className="grid gap-4 md:grid-cols-2">
         <form
           action={`${base}/log-entry`}
-          className="bg-card space-y-2 rounded-md border p-4"
+          autoComplete="off"
+          className="bg-card min-w-0 space-y-2 rounded-md border p-4"
+          data-keeps-words=""
           method="post"
+          noValidate={log.needsChoice}
+          onInput={log.keep}
           onSubmit={(e) => submit(e, "log-entry", "Entry added.")}
+          ref={logForm}
         >
           <WriterField />
           <h2 className="font-semibold">Add a log entry</h2>
+          <KeptWordsNotice draft={log} />
           {logs.length > 1 ? (
             <label className="block text-sm">
               Log
@@ -142,12 +175,18 @@ export function QuickActions({
         </form>
         <form
           action={`${base}/incident`}
-          className="bg-card space-y-2 rounded-md border p-4"
+          autoComplete="off"
+          className="bg-card min-w-0 space-y-2 rounded-md border p-4"
+          data-keeps-words=""
           method="post"
+          noValidate={incident.needsChoice}
+          onInput={incident.keep}
           onSubmit={(e) => submit(e, "incident", "Incident opened.")}
+          ref={incidentForm}
         >
           <WriterField />
           <h2 className="font-semibold">Open an incident</h2>
+          <KeptWordsNotice draft={incident} />
           <label className="block text-sm">
             Title
             <input className={FIELD} maxLength={200} name="title" required />
@@ -178,7 +217,7 @@ export function QuickActions({
             Location (optional)
             <input className={FIELD} maxLength={200} name="location" />
           </label>
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex items-center gap-2 text-sm max-lg:min-h-11">
             <input name="exercise" type="checkbox" value="true" />
             This is an exercise
           </label>

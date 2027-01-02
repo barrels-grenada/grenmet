@@ -3,7 +3,7 @@
 The studio sets ``brand_color`` (``#rrggbb``) and ``logo_file_id`` (a completed
 ``booking-logo`` upload) on the profile. Every booking mail carries them: the accent
 colours the chip and buttons, the logo sits at the top of the card with the business
-name as alt text, and a colour too pale for white text falls back to the Barrels navy.
+name as alt text, and a colour too pale for white text falls back to the Barrels blue.
 """
 
 import uuid
@@ -18,6 +18,7 @@ from src import email_layout as layout
 from src.bookings import emails, service
 from src.bookings.models import BookingProfile
 from src.config import settings
+from src.email_colour import DEFAULT_ACCENT
 from src.organisations import service as organisation_service
 from src.organisations.models import MembershipRole
 from src.storage.models import OrgUpload
@@ -226,13 +227,13 @@ async def test_booking_mail_carries_the_brand_and_the_logo(
         }
 
 
-async def test_a_pale_brand_falls_back_to_navy_in_the_mail(
+async def test_a_pale_brand_falls_back_to_blue_in_the_mail(
     db_async: AsyncSession, async_client: httpx.AsyncClient
 ) -> None:
     studio, _receipt, _slots = await _booked(db_async, async_client, brand_color=PALE)
     props = [row.payload["props"] for row in await _emails(db_async, studio.org_id)]
     assert props
-    assert all(mail["accent"] == layout.NAVY for mail in props)
+    assert all(mail["accent"] == DEFAULT_ACCENT for mail in props)
     assert all(mail["logo"] is None for mail in props)
 
 
@@ -265,7 +266,7 @@ def test_the_logo_card_shows_the_name_in_alt_text_and_the_text() -> None:
     assert "Studio" in layout.render_text(card)
 
 
-def test_a_mail_without_a_brand_uses_navy_and_no_image() -> None:
+def test_a_mail_without_a_brand_uses_the_default_accent_and_no_image() -> None:
     mail = emails.BookingEmail(
         business="Studio",
         customer_name="Ann Example",
@@ -276,7 +277,7 @@ def test_a_mail_without_a_brand_uses_navy_and_no_image() -> None:
     )
     html = layout.render_html(emails.customer_confirmed(mail))
     assert "<img" not in html
-    assert layout.NAVY in html
+    assert DEFAULT_ACCENT in html
 
 
 # --- the public storefront (issue #1622, web follow-up) ----------------------------------

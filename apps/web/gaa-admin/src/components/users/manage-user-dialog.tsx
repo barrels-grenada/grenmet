@@ -47,11 +47,19 @@ import {
 import { reportError } from "@/lib/report-error";
 
 import { AccountActivation } from "./account-activation";
+import {
+  ClosedAccountNotice,
+  isClosedByOwner,
+  isDeletedForGood,
+  RESTORE_CLOSED_LABEL,
+  restoredClosing,
+} from "./closed-account-notice";
 import { CmsAccessControl } from "./cms-access-control";
 import { EmploymentSection } from "./employment-section";
 import { OneChangeAtATime, useOneChange } from "./one-change";
 import { RetryNotice } from "./pages-notice";
 import { SignInSetup } from "./sign-in-setup";
+import { SignalCmsAccess } from "./signal-cms";
 import {
   isRefusal,
   isStepUpRequired,
@@ -70,6 +78,11 @@ import {
 } from "./use-all-pages";
 import { useDateField } from "./use-date-field";
 import { useStepUpRetry } from "./use-step-up-retry";
+
+function accountActionLabel(user: UserPublic): string {
+  if (user.is_active) return "Deactivate account";
+  return isClosedByOwner(user) ? RESTORE_CLOSED_LABEL : "Reactivate account";
+}
 
 /** Shown while the person has no department record: roles cannot be assigned yet. */
 export const NO_EMPLOYMENT_NOTICE =
@@ -780,7 +793,11 @@ function ManageUser({
     try {
       const changed = await updateUserMutation.mutateAsync({
         path: { user_id: user.id },
-        body: { is_active: !user.is_active },
+        body: {
+          is_active: !user.is_active,
+          // Refused when somebody else has restored it meanwhile (#5140).
+          ...restoredClosing(user),
+        },
       });
       remember(changed, "is_active");
     } catch (error) {
@@ -838,8 +855,13 @@ function ManageUser({
             <AccountActivation open={open} user={user} />
             <SignInSetup open={open} user={user} />
           </div>
-          <div className="min-w-0">
+          <div className="flex min-w-0 flex-col gap-6">
             <CmsAccessControl key={user.id} open={open} user={user} />
+            <SignalCmsAccess
+              key={`signal-${user.id}`}
+              open={open}
+              user={user}
+            />
           </div>
           <div className="min-w-0">
             <EmploymentSection
@@ -1031,9 +1053,15 @@ function ManageUser({
             ) : null}
           </div>
 
-          <div className="md:col-span-2">
+          <div className="flex flex-col gap-4 md:col-span-2">
             <Separator />
-            {isSuperuser && (
+            {isSuperuser && <ClosedAccountNotice user={user} />}
+            {isDeletedForGood(user) ? (
+              <p className="text-muted-foreground text-sm">
+                This account was deleted for good and cannot be opened again.
+              </p>
+            ) : null}
+            {isSuperuser && !isDeletedForGood(user) && (
               <DialogFooter>
                 <Button
                   disabled={locked}
@@ -1042,7 +1070,7 @@ function ManageUser({
                   variant={user.is_active ? "destructive" : "default"}
                 >
                   <ShieldMinus data-icon="inline-start" />
-                  {user.is_active ? "Deactivate account" : "Reactivate account"}
+                  {accountActionLabel(user)}
                 </Button>
               </DialogFooter>
             )}

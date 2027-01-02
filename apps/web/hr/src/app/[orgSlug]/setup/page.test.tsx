@@ -15,6 +15,9 @@ vi.mock("@/lib/session", () => ({
   })),
 }));
 vi.mock("@/lib/hr-organisations", () => ({ loadMyOrganisations: vi.fn() }));
+vi.mock("@/lib/hr-job-roles", () => ({
+  jobRolesOffered: vi.fn(async () => false),
+}));
 vi.mock("@/lib/hr-setup", () => ({ loadSetupDepartments: vi.fn() }));
 vi.mock("@/lib/hr-staff", () => ({
   loadOrganisationGrades: vi.fn(),

@@ -134,7 +134,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Sign in to Printix"
+      "description": "Sign in to Scanner"
     },
     "app.weather.access": {
       "binding": "global",
@@ -1216,6 +1216,22 @@
       "audit_reads": false,
       "description": "Publish Stories"
     },
+    "cms.signal.publish": {
+      "binding": "global",
+      "entitlement": "cms",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Publish and take down Grenada Signal content"
+    },
+    "cms.signal.write": {
+      "binding": "global",
+      "entitlement": "cms",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Write Grenada Signal content in the CMS"
+    },
     "cms.weather-now.note": {
       "binding": "global",
       "entitlement": "cms",
@@ -1903,6 +1919,134 @@
       "grant_only": false,
       "audit_reads": false,
       "description": "Read raw model guidance meteograms without an organisation entitlement"
+    },
+    "guarding.board.read": {
+      "binding": "organisation",
+      "entitlement": "guarding",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Security shifts: see the shift, the posts, the rounds and handovers"
+    },
+    "guarding.duties.assign": {
+      "binding": "organisation",
+      "entitlement": "guarding",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Security shifts: place another person and take them off a post"
+    },
+    "guarding.duties.write": {
+      "binding": "organisation",
+      "entitlement": "guarding",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Security shifts: take a post and leave it"
+    },
+    "guarding.history.read": {
+      "binding": "organisation",
+      "entitlement": "guarding",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Security shifts: read the change history"
+    },
+    "guarding.people.read": {
+      "binding": "organisation",
+      "entitlement": "guarding",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Security shifts: see who can be placed on a post"
+    },
+    "guarding.reports.close": {
+      "binding": "organisation",
+      "entitlement": "guarding",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Security shifts: close a security report"
+    },
+    "guarding.reports.link": {
+      "binding": "organisation",
+      "entitlement": "guarding",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Security shifts: link a security report to an airport incident"
+    },
+    "guarding.reports.read": {
+      "binding": "organisation",
+      "entitlement": "guarding",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Security shifts: read all security reports"
+    },
+    "guarding.reports.write": {
+      "binding": "organisation",
+      "entitlement": "guarding",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Security shifts: write security reports and read your own"
+    },
+    "guarding.rounds.write": {
+      "binding": "organisation",
+      "entitlement": "guarding",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Security shifts: walk a patrol round"
+    },
+    "guarding.setup.manage": {
+      "binding": "organisation",
+      "entitlement": "guarding",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Security shifts: change posts, patrols and who works where"
+    },
+    "guarding.setup.read": {
+      "binding": "organisation",
+      "entitlement": "guarding",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Security shifts: see posts, patrols and records of every airport"
+    },
+    "guarding.shifts.accept": {
+      "binding": "organisation",
+      "entitlement": "guarding",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Security shifts: accept a handover"
+    },
+    "guarding.shifts.handover": {
+      "binding": "organisation",
+      "entitlement": "guarding",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Security shifts: hand a shift over"
+    },
+    "guarding.shifts.start": {
+      "binding": "organisation",
+      "entitlement": "guarding",
+      "risk": "standard",
+      "grant_only": true,
+      "audit_reads": false,
+      "description": "Security shifts: start a shift"
+    },
+    "guarding.team.manage": {
+      "binding": "organisation",
+      "entitlement": "guarding",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Security shifts: manage these roles"
     },
     "hr.approval_policy.weaken": {
       "binding": "global",
@@ -2990,7 +3134,7 @@
       "risk": "standard",
       "grant_only": true,
       "audit_reads": false,
-      "description": "Save an access level"
+      "description": "Save access levels and publish the conditions"
     },
     "passes.team.manage": {
       "binding": "organisation",
@@ -3688,6 +3832,22 @@
       "audit_reads": false,
       "description": "Create own shift swap request"
     },
+    "staff_tickets.computers.handle": {
+      "binding": "global",
+      "entitlement": "staff_tickets",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Tickets: handle what staff report about computers and phones"
+    },
+    "staff_tickets.other.handle": {
+      "binding": "global",
+      "entitlement": "staff_tickets",
+      "risk": "standard",
+      "grant_only": false,
+      "audit_reads": false,
+      "description": "Tickets: sort what staff report under Something else"
+    },
     "status.report.create": {
       "binding": "global",
       "entitlement": "status",
@@ -4062,7 +4222,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Printix: set up events, import tickets, void and restore tickets, close events and read them"
+      "description": "Scanner: set up events, import tickets, void and restore tickets, close events and read them"
     },
     "ticketing.gates.manage": {
       "binding": "organisation",
@@ -4070,7 +4230,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Printix: make, list and cancel gate QR codes and read the live summary"
+      "description": "Scanner: make, list and cancel gate QR codes and read the live summary"
     },
     "ticketing.manage": {
       "binding": "global",
@@ -4078,7 +4238,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Printix ticket registry: events, ticket import, gate pairings (superuser with two-step sign-in only)"
+      "description": "Scanner ticket registry: events, ticket import, gate pairings (superuser with two-step sign-in only)"
     },
     "ticketing.team.manage": {
       "binding": "organisation",
@@ -4086,7 +4246,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Give organisation members Printix roles you hold yourself"
+      "description": "Give organisation members Scanner roles you hold yourself"
     },
     "timesheet.approve": {
       "binding": "global",
@@ -4598,7 +4758,7 @@
       "risk": "standard",
       "grant_only": false,
       "audit_reads": false,
-      "description": "Start or resume work"
+      "description": "Take an open order, start or resume work"
     },
     "workorders.photos.attach": {
       "binding": "organisation",
@@ -5364,6 +5524,18 @@
         "workflow.instance.view"
       ]
     },
+    "staff-tickets-duty-manager": {
+      "description": "Duty Manager: sorts the tickets that have no team of their own",
+      "keys": [
+        "staff_tickets.other.handle"
+      ]
+    },
+    "staff-tickets-it": {
+      "description": "IT Services: handles tickets about computers and phones",
+      "keys": [
+        "staff_tickets.computers.handle"
+      ]
+    },
     "stores-approver": {
       "description": "Approves stores requisitions for the departments in scope",
       "keys": [
@@ -5373,47 +5545,47 @@
       ]
     },
     "stores-budget-accounts": {
-      "description": "Not in use yet. Accounts office: takes over approved budget requests",
+      "description": "Accounts office: takes over approved budget requests",
       "keys": [
         "stores.budget_request.read",
         "stores.budget_request.receive"
       ]
     },
     "stores-budget-deputy": {
-      "description": "Not in use yet. Deputy who signs the last budget step when its holder asks",
+      "description": "Deputy who signs the last budget step when its holder asks",
       "keys": [
         "stores.budget_request.read_as_deputy"
       ]
     },
     "stores-budget-deputy-admin": {
-      "description": "Not in use yet. Names the budget deputy of the organisation",
+      "description": "Names the budget deputy of the organisation",
       "keys": [
         "stores.budget_deputy.manage"
       ]
     },
     "stores-budget-director": {
-      "description": "Not in use yet. Signs the director step of budget requests",
+      "description": "Signs the director step of budget requests",
       "keys": [
         "stores.budget_request.approve_director",
         "stores.budget_request.read"
       ]
     },
     "stores-budget-general-manager": {
-      "description": "Not in use yet. Signs the general manager step of budget requests",
+      "description": "Signs the general manager step of budget requests",
       "keys": [
         "stores.budget_request.approve_general",
         "stores.budget_request.read"
       ]
     },
     "stores-budget-manager": {
-      "description": "Not in use yet. Signs the department manager step of budget requests",
+      "description": "Signs the department manager step of budget requests",
       "keys": [
         "stores.budget_request.approve_manager",
         "stores.budget_request.read"
       ]
     },
     "stores-budget-requester": {
-      "description": "Not in use yet. Asks for budget items for own department",
+      "description": "Asks for budget items for own department",
       "keys": [
         "stores.budget_request.read",
         "stores.budget_request.submit",
@@ -5436,7 +5608,7 @@
       ]
     },
     "ticketing-member": {
-      "description": "Printix app member: sign in to Printix; organisation roles are separate",
+      "description": "Scanner app member: sign in to Scanner; organisation roles are separate",
       "keys": [
         "app.ticketing.access"
       ]

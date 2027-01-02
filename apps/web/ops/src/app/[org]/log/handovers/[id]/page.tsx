@@ -10,9 +10,9 @@ import { HandoverWarnings } from "@/components/handover-warnings";
 import { Shell } from "@/components/shell";
 import { WriterField, WriterProvider } from "@/components/writer";
 import { HANDOVER_CONFLICTS, loadHandover } from "@/lib/handover";
+import { menuFor } from "@/lib/menu";
 import { flashOn, noticeFromFlash } from "@/lib/notice";
 import { shortDay } from "@/lib/report-format";
-import { hasSafety } from "@/lib/safety/load";
 import { requireSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -83,7 +83,7 @@ function HandoverRow({
     <li className="bg-card rounded-md border p-3">
       <p className="text-muted-foreground text-xs">{facts(item)}</p>
       <a
-        className="block py-1 text-sm break-words whitespace-pre-wrap underline underline-offset-2"
+        className="block py-1 text-sm whitespace-pre-wrap underline underline-offset-2 max-lg:min-h-11 max-lg:content-center"
         href={`${base}/log/entries/${encodeURIComponent(item.entry_id)}`}
       >
         {item.text}
@@ -174,7 +174,12 @@ function Acknowledgement({
   }
   if (handover.created_by_me) {
     return (
-      <form action={`${api}/take-back`} className="space-y-2" method="post">
+      <form
+        action={`${api}/take-back`}
+        autoComplete="off"
+        className="space-y-2"
+        method="post"
+      >
         <WriterField />
         <p className="text-muted-foreground text-sm">
           Waiting for the next shift to acknowledge. Someone else has to do it.
@@ -187,7 +192,12 @@ function Acknowledgement({
     );
   }
   return (
-    <form action={`${api}/acknowledge`} className="space-y-2" method="post">
+    <form
+      action={`${api}/acknowledge`}
+      autoComplete="off"
+      className="space-y-2"
+      method="post"
+    >
       <WriterField />
       <p className="text-sm">
         Acknowledging records your name and the time. It cannot be undone.
@@ -208,9 +218,9 @@ export default async function HandoverPage({
   const here = `/${org}/log/handovers/${id}`;
   const flash = flashOn(await cookies(), here);
   const session = await requireSession(here);
-  const safetyMenu = hasSafety(session.accessToken, org);
+  const menuRead = menuFor(session.accessToken, org);
   const result = await loadHandover(session.accessToken, org, id);
-  const safety = await safetyMenu;
+  const menu = await menuRead;
   if (result.kind === "signed-out")
     redirect(`/signin?returnTo=${encodeURIComponent(here)}`);
   if (result.kind === "not-found") notFound();
@@ -231,9 +241,9 @@ export default async function HandoverPage({
       <Shell
         account={session.userId}
         email={session.email}
+        menu={menu}
         name={session.name}
         org={org}
-        safety={safety}
         title="Shift handover"
       >
         <FlashNotice notice={notice} />
@@ -251,9 +261,9 @@ export default async function HandoverPage({
     <Shell
       account={session.userId}
       email={session.email}
+      menu={menu}
       name={session.name}
       org={org}
-      safety={safety}
       title={`${result.organisationName}, shift handover`}
     >
       <div className="flex flex-wrap gap-2">

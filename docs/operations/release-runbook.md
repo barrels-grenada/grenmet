@@ -57,7 +57,7 @@ both finish successfully.
 | Journeys | Why they skip | What clears them |
 | --- | --- | --- |
 | Admin console: audit, people, sign-in (3) | The staging admin sign-in secrets are not set | The owner sets the secrets and the journeys pass, or the date is renewed |
-| Events Scanner (`printix`) rehearsal (1) | It is run by hand, never by the release gate | The date is renewed |
+| Scanner (`printix`) rehearsal (1) | It is run by hand, never by the release gate | The date is renewed |
 
 So setting the secrets is not enough: the rehearsal entry needs a new date too.
 
@@ -1070,6 +1070,14 @@ schema rollback. Operator procedure:
 
 Checked against the two migrations on `dev` (the guard and the counts) and the rehearsal
 test. Not run against a production database.
+
+### Reverting the station readings migration (eRegister)
+
+Going back below `eregister_0017` by hand (`alembic -c src/eregister/alembic.ini downgrade`)
+refuses while the table `station_readings` holds readings, because it would remove them. Copy the
+readings and empty the table first. A rollback of the images does not run this step.
+`eregister_0018` holds only how much each device stored on its latest day, so its own step back
+does not refuse.
 
 ### CMS migrations (Payload, database `gms_cms`)
 

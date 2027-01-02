@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PAIRING_CODE_CANCELLED } from "@/lib/push-agents";
 
 const actions = vi.hoisted(() => ({ createPairingCodeAction: vi.fn() }));
 
@@ -22,6 +23,7 @@ const CODE = "bpc_test-pairing-code-01";
 const MADE = {
   status: "created",
   code: CODE,
+  id: "pair_0123456789abcdef",
   lifetimeMs: 3_600_000,
   expiresText: "15:00",
   label: "Terminal 1",
@@ -78,6 +80,49 @@ describe("PairingCodeForm", () => {
     );
     expect(shown()).toBe(false);
     expect(screen.getByLabelText("What the device is")).toHaveFocus();
+  });
+
+  it("hides the displayed code when that pairing code is cancelled", async () => {
+    render(<PairingCodeForm organisationId="org_1" />);
+    await submit();
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent(PAIRING_CODE_CANCELLED, { detail: "pair_other" })
+      );
+    });
+    expect(screen.getByText(CODE)).toBeInTheDocument();
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent(PAIRING_CODE_CANCELLED, { detail: MADE.id })
+      );
+    });
+    expect(screen.queryByText(CODE)).toBeNull();
+  });
+
+  it("asks for the station of a weather station and names it with the code", async () => {
+    actions.createPairingCodeAction.mockResolvedValue({
+      ...MADE,
+      station: "AWS-1",
+    });
+    render(<PairingCodeForm organisationId="org_1" />);
+    expect(screen.queryByLabelText("Station number")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("What it sends"), {
+      target: { value: "station_readings" },
+    });
+    const station = screen.getByLabelText("Station number");
+    expect(station).toBeRequired();
+    // Refused, never cut off: a shorter number would be another station.
+    expect(station).not.toHaveAttribute("maxlength");
+    fireEvent.change(station, { target: { value: "1".repeat(65) } });
+    expect(station).toBeInvalid();
+    fireEvent.change(station, { target: { value: "1".repeat(64) } });
+    expect(station).toBeValid();
+    fireEvent.change(station, { target: { value: "AWS-1" } });
+    await submit();
+    const sent = actions.createPairingCodeAction.mock.calls[0]?.[0] as FormData;
+    expect(sent.get("use")).toBe("station_readings");
+    expect(sent.get("station")).toBe("AWS-1");
+    expect(screen.getByRole("region")).toHaveTextContent("station AWS-1 only");
   });
 
   it("says when the code could not be copied", async () => {

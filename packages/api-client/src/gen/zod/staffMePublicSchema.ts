@@ -44,6 +44,9 @@ export const staffMePublicSchema = z.object({
   cms_access: staffMePublicPropertiesCmsAccessEnumSchema
     .optional()
     .default("none"),
+  cms_signal_access: staffMePublicPropertiesCmsAccessEnumSchema
+    .optional()
+    .default("none"),
   /**
    * Registration Pending
    */
@@ -74,6 +77,16 @@ export const staffMePublicSchema = z.object({
    * Full Name
    */
   full_name: z.string(),
+  /**
+   * Closed Until
+   * The owner closed this account and can restore it until then (#5140). Null for an open account and for one that an administrator switched off.
+   */
+  closed_until: z.union([z.iso.datetime(), z.null().nullable()]).optional(),
+  /**
+   * Closure Id
+   * The closing that `closed_until` is about. Send it back to restore.
+   */
+  closure_id: z.union([z.uuid(), z.null().nullable()]).optional(),
   /**
    * Console Keys
    */

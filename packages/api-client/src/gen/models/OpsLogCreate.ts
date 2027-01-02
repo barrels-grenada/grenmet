@@ -19,6 +19,11 @@ export type OpsLogCreate = {
   edit_rule?: OpsLogEditRule;
   edit_window_minutes?: number | null;
   /**
+   * @description Refuse creation if the organisation already has an open log.
+   * @default false
+   */
+  only_if_no_open_log?: boolean;
+  /**
    * @default true
    */
   automatic_entries?: boolean;

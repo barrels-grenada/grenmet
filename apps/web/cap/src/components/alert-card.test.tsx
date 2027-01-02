@@ -97,6 +97,7 @@ describe("AlertCard", () => {
     const other = {
       description: "Strong wind",
       effective: null,
+      expectedFrom: null,
       expires: null,
       headline: "High wind warning",
       id: "other",

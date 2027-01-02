@@ -93,13 +93,14 @@ def test_links_and_the_reset_preview_are_signed_as_before() -> None:
     unsubscribe = subscriptions._make_token(
         subscription_id=subscription, purpose="subscription-unsubscribe", ttl=None
     )
-    assert list(_signed_as_today(unsubscribe)) == ["sub", "purpose", "typ"]
+    assert list(_signed_as_today(unsubscribe)) == ["sub", "purpose", "typ", "sent"]
     confirm = subscriptions._make_token(
         subscription_id=subscription,
         purpose="subscription-confirm",
         ttl=timedelta(days=1),
     )
-    assert list(_signed_as_today(confirm)) == ["sub", "purpose", "typ", "exp"]
+    # ``sent`` (#5140) is extra: a release that does not know it reads the rest.
+    assert list(_signed_as_today(confirm)) == ["sub", "purpose", "typ", "exp", "sent"]
     reset = generate_password_reset_token("someone@example.com")
     assert list(_signed_as_today(reset)) == ["exp", "nbf", "sub", "typ"]
 

@@ -15,22 +15,26 @@ from socket import gethostname
 from typing import Any
 
 from arq import cron
-from arq.connections import RedisSettings
 
 from src import operational_metrics
 from src.domains import installed, job_schedule, worker_jobs, worker_modules
 from src.logging_config import configure_logging
-from src.redis_config import redis_config
+from src.request_context import bind_job_context
 from src.telemetry import sentry_options
+from src.worker.closed_accounts import sweep_closed_accounts
 from src.worker.config import worker_settings
 from src.worker.cron_monitor import monitored
+from src.worker.redis_settings import keep_connecting, worker_redis_settings
 
 logger = logging.getLogger(__name__)
 
-configure_logging()
+configure_logging(service="worker")
 
 
-async def startup(ctx: dict[str, Any]) -> None:  # noqa: ARG001 - arq passes ctx
+async def startup(ctx: dict[str, Any]) -> None:
+    # arq always passes its connection; callers that only load modules do not.
+    if "redis" in ctx:
+        keep_connecting(ctx["redis"])
     # Imported here, not at module level: the health CLI loads this module and
     # must not pull in SQLAlchemy through db_timeouts.
     from src import db_timeouts
@@ -46,6 +50,7 @@ async def startup(ctx: dict[str, Any]) -> None:  # noqa: ARG001 - arq passes ctx
         "src.notifications.scheduler",
         "src.billing.reminders",
         "src.worker.retention",
+        "src.auth.closures",
         "src.worker.outbox_health",
         "src.outbox",
         "src.auth.outbox_handlers",
@@ -622,8 +627,9 @@ class WorkerSettings:
     # Bound heartbeat staleness and prevent another worker masking this one.
     health_check_interval = 30
     health_check_key = f"grenmet:worker:{gethostname()}:health"
-    redis_settings = RedisSettings.from_dsn(redis_config.redis_dsn)
+    redis_settings = worker_redis_settings()
     on_startup = startup
+    on_job_start = bind_job_context
     functions = [
         send_notification_emails,
         send_outbound_emails,
@@ -638,6 +644,7 @@ class WorkerSettings:
         sweep_booking_uploads,
         backfill_erased_contact_copies,
         purge_superuser_invitations,
+        sweep_closed_accounts,
         check_alert_outbox,
         check_outbox_backlog,
         fetch_marine_environment,
@@ -692,6 +699,8 @@ class WorkerSettings:
         cron(sweep_booking_uploads, minute=20, run_at_startup=False),
         # Superuser invitations ended over 90 days ago, 04:25 UTC (00:25 Grenada).
         cron(purge_superuser_invitations, hour=4, minute=25, run_at_startup=False),
+        # Closed accounts (#5140): the reminder, and the wipe on the final date, hourly.
+        cron(sweep_closed_accounts, minute=52, run_at_startup=False),
         # Is the email outbox draining? Every 15 minutes.
         cron(check_alert_outbox, minute={0, 15, 30, 45}, run_at_startup=False),
         # Dead and overdue rows in the platform outbox, every 15 minutes.

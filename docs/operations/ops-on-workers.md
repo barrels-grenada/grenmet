@@ -15,13 +15,14 @@ lists what differs.
 
 ## What is in the repository
 
-- `apps/web/ops/body-limit-worker.mjs` (#2351): the Worker entry (`main` in `wrangler.jsonc`). It bounds request bodies on Ops at 65 KiB and hands the rest to `.open-next/worker.js`. Roll back by pointing `main` at `.open-next/worker.js`.
+- `apps/web/ops/body-limit-worker.mjs` (#2351) caps request bodies at 65 KiB before handing them to `.open-next/worker.js`. A same-origin post with a session cookie gets a 2 MiB photo cap or a form-specific cap for inspection sign-off, tenancy checks and checklist templates, security reports, vehicle checks, and pass conditions. `largeFormBodyLimit` gives the Worker and form handler the same cap for each of those forms, with room for JSON and URL-encoded fields at their maximum lengths. Roll back by pointing `main` at `.open-next/worker.js`.
 - `apps/web/ops/wrangler.jsonc`: Workers `ops-web` (production) and
   `ops-web-staging`; R2 incremental-cache buckets; public vars
   (`AUTH_API_URL`, `AUTH_APP_URL`, `AUTH_API_V1_STR`, `BARRELS_RUNTIME=workers`,
-  `VISITOR_IP_PROXY_HOPS=1`). Secrets are never in the file.
+  `VISITOR_IP_PROXY_HOPS=1`, `JANITOR_APP_URL` for the QR labels). Secrets are never in the file.
 - `apps/web/ops/open-next.config.ts`: R2 cache, OpenNext's default build. Ops has
-  no instrumentation chunks or MapLibre worker, so it needs no copy script.
+  no instrumentation chunks. The `build` script copies the MapLibre worker of the bus
+  stops map to `public/` (`scripts/copy-maplibre-worker.mjs`).
 - `package.json`: `build:cf` and `preview:cf` (port 3044). Both use the
   `@opennextjs/cloudflare` and `wrangler` catalog pins.
 - `apps/web/ops/public/_headers`: the baseline security headers for static files,
@@ -35,8 +36,15 @@ lists what differs.
   observability logs request URLs. Account and bookings do the same. Turn it on
   only after a check finds no codes in logged URLs.
 - **No build script.** `build:cf` runs OpenNext's default `next build`.
-- **No Sentry and no `RESEND_API_KEY`.** Ops does not send mail, so the build and
-  the Worker need no placeholder key (gaa-admin needs one).
+- **No `RESEND_API_KEY`.** Ops does not send mail, so the build and the Worker
+  need no placeholder key (gaa-admin needs one).
+- **Sentry needs one secret on each Worker.** Without it nothing is reported. The
+  value is public, but keeping it out of `wrangler.jsonc` keeps it out of this
+  public repository, and a secret survives each deploy:
+  `wrangler secret put NEXT_PUBLIC_SENTRY_DSN --env staging` (the
+  `grenmet-staging` key) and the same without `--env` (the `grenmet-production`
+  key). The deploy workflow uploads no source maps for Ops, so reports show
+  bundled file names.
 - **The nonce CSP runs on workerd as on Node.** `src/proxy.ts` sets a per-request
   nonce CSP (enforced, `ENFORCED_APPS`) and turns off Cloudflare's HTML
   rewrites with `Cache-Control: ... no-transform`, so the rewrites do not add
@@ -177,8 +185,7 @@ This list is the source of truth for hr and ops (`hr-on-workers.md` and
    ([R2](https://dash.cloudflare.com/?to=/:account/r2/overview)). Confirm the production
    `CLOUDFLARE_API_TOKEN` has Workers and R2 edit scope. Check: `wrangler r2 bucket list`.
 2. **Sentry.** Set `SENTRY_DSN_HR` in the `production` GitHub environment so HR reports
-   errors. Ops has no Sentry (`apps/web/ops/AGENTS.md`): the owner decides whether to accept
-   that for day one or defer ops by a day.
+   errors, and the `NEXT_PUBLIC_SENTRY_DSN` secret on the `ops-web` Worker so Ops does.
 3. **Release.** Cut the first release after `v1.28.1`, or a later one (it must contain their
    production deploy jobs), approve
    `production` once on the `Production Pipeline` run (the Docker deploy and every Worker), and wait for
@@ -273,7 +280,7 @@ limit. CSP enforcement came after this check (`docs/security.md`).
 
 ## Deploy workflow and edge (#1887)
 
-`.github/workflows/deploy-ops-workers.yml` builds and deploys on a `staging` push and, called by the `Production Pipeline`, on a published release (needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in each environment; no Sentry). `ops` is on the redirect rule's allowlist (`scripts/production/cloudflare-hosts.json`) and the staging host has an Access application in `infra/cloudflare/tofu/staging`.
+`.github/workflows/deploy-ops-workers.yml` builds and deploys on a `staging` push and, called by the `Production Pipeline`, on a published release (needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in each environment; no source map upload). `ops` is on the redirect rule's allowlist (`scripts/production/cloudflare-hosts.json`) and the staging host has an Access application in `infra/cloudflare/tofu/staging`.
 
 ## Later slices (not in O1)
 

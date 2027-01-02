@@ -73,7 +73,14 @@ receiver_router = APIRouter(
     prefix="/wxwatch", tags=["wxwatch"], dependencies=[Depends(authenticate_receiver)]
 )
 Source = Literal[
-    "goes19", "sfcana", "cimss", "trackthetropics", "uwyo", "gnca", "ecmwf_charts"
+    "goes19",
+    "sfcana",
+    "cimss",
+    "trackthetropics",
+    "uwyo",
+    "gnca",
+    "ecmwf_charts",
+    "model_monitoring",
 ]
 
 
@@ -112,6 +119,7 @@ class ImageInput(BaseModel):
         "source_modified",
         "unknown",
         "legacy_unknown",
+        "sheet_date",
     ] = "legacy_unknown"
     raw_metadata: dict[str, JsonValue] = Field(default_factory=dict)
     run_id: UUID
@@ -233,6 +241,14 @@ async def ingest(body: ImageInput, session: ImageSession) -> ImageResult:
         raise AppException("Collection lease expired or closed", 409)
     if not body.storage_path.startswith(source + "/"):
         raise AppValidationError("Archive path does not match collection source")
+    # Model Monitoring pictures were pasted into dated sheets. That date is when
+    # someone looked, never an observation or model time, and no other source has one.
+    dated = body.observation_time is not None
+    if source == "model_monitoring":
+        if dated and body.time_basis != "sheet_date":
+            raise AppValidationError("Model Monitoring pictures take a sheet date only")
+    elif body.time_basis == "sheet_date":
+        raise AppValidationError("Sheet dates belong to Model Monitoring pictures")
     values = body.model_dump()
     values.update(
         spider_name=source,
@@ -255,13 +271,16 @@ async def ingest(body: ImageInput, session: ImageSession) -> ImageResult:
         text("SELECT pg_advisory_xact_lock(hashtextextended(:identity,0))"),
         {"identity": body.image_url + "\x1f" + body.checksum},
     )
+    base_time = body.raw_metadata.get("base_time") if source == "ecmwf_charts" else None
     existing = await session.scalar(
         text(
             """SELECT id FROM weather_images WHERE spider_name=:source AND name=:name
             AND image_url=:url AND checksum=:checksum
             AND observation_time IS NOT DISTINCT FROM :observed
             AND source_modified IS NOT DISTINCT FROM :modified
-            AND time_basis=:basis ORDER BY id LIMIT 1"""
+            AND time_basis=:basis
+            AND (CAST(:base_time AS text) IS NULL OR raw_metadata->>'base_time' = :base_time)
+            ORDER BY id LIMIT 1"""
         ),
         {
             "url": body.image_url,
@@ -271,6 +290,7 @@ async def ingest(body: ImageInput, session: ImageSession) -> ImageResult:
             "observed": body.observation_time,
             "modified": body.source_modified,
             "basis": values["time_basis"],
+            "base_time": base_time if isinstance(base_time, str) else None,
         },
     )
     values.update(

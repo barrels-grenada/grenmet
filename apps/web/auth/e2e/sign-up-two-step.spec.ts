@@ -31,7 +31,7 @@ const CANT_SCAN = /can't scan it/iu;
 const SECRET_KEY = /^[A-Z2-7]{16,}$/u;
 const ENABLED_BADGE = /^on$/iu;
 const RESEND = /^send a new code$/iu;
-const NEW_CODE_SENT = /new code sent/iu;
+const NEW_CODE_SENT = /we sent a new email/iu;
 // The first visit to the account app signs in through auth; a dev server compiles each page then.
 const ACCOUNT_FIRST_LOAD_MS = 60_000;
 const COOLDOWN_WAIT_MS = 75_000;

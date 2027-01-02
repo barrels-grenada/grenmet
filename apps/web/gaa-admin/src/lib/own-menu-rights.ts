@@ -10,7 +10,7 @@ type ReadMyAccess = (
 ) => Promise<Pick<EffectiveAccess, "is_superuser" | "permission_keys">>;
 
 /**
- * Which hidden modules come back into the signed-in person's menu. Only a hint:
+ * Which rights-dependent entries are in the signed-in person's menu. Only a hint:
  * every page and every API call checks the right itself. Never rejects, because a
  * failure may only leave a menu entry out, not stop the portal.
  */
@@ -32,6 +32,8 @@ export async function ownMenuRights(
       janitor: may("janitorial.view"),
       janitorProblems:
         may("janitorial.view") && may("janitorial.shifts.manage"),
+      qualityLimits: may("eregister.qc_limits.read"),
+      qualityMetrics: may("eregister.qms.read"),
     };
   } catch (error) {
     report(error, "menu-rights");

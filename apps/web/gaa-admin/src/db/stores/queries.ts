@@ -49,8 +49,14 @@ async function storesGet<T extends z.ZodType>(
   return schema.parse(await response.json());
 }
 
+// Not used here, and an API from before this field does not send it: a page must
+// still open while the two versions meet.
+const accessSchema = storesGetAccessResponseSchema.omit({
+  department_name: true,
+});
+
 export function getStoresAccess() {
-  return storesGet("/access", storesGetAccessResponseSchema);
+  return storesGet("/access", accessSchema);
 }
 
 /** Active catalogue items (every page up to the API maximum). */

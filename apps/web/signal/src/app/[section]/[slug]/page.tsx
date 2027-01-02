@@ -6,7 +6,7 @@ import { notFound } from "next/navigation";
 import { ArticleMeta } from "@/components/article-meta";
 import { ArchiveInvitation, DemoNote } from "@/components/editorial";
 import { Eyebrow } from "@/components/eyebrow";
-import { MdxContent } from "@/components/mdx-content";
+import { StoryBody } from "@/components/story-body";
 import { StoryImage } from "@/components/story-image";
 import {
   articleBreadcrumbJsonLd,
@@ -23,10 +23,12 @@ interface Props {
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return getPublishedArticles().map((article) => ({
+  const params = getPublishedArticles().map((article) => ({
     section: article.section,
     slug: article.slug,
   }));
+  // A static export needs one address; with no stories it is a "not found" one.
+  return params.length ? params : [{ section: "sport", slug: "_none" }];
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -86,7 +88,7 @@ export default async function ArticlePage({ params }: Props) {
         <StoryImage article={article} className="mt-6" priority />
 
         <div className="prose prose-lg prose-neutral prose-headings:font-serif prose-a:text-signal-green mt-8 max-w-none">
-          <MdxContent code={article.body} />
+          <StoryBody text={article} />
         </div>
 
         {article.sources.length > 0 ? (

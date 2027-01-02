@@ -114,6 +114,12 @@ linking (`identify()`) and GA4 cookies. Autocapture, session replay and
 person profiles for anonymous visitors stay off; replay is a separate later
 decision.
 
+PostHog's Web analytics screen counts only its own `$pageview` and
+`$pageleave` events, so the consent provider sends them too (1 January 2027).
+Their address is the constructed one above (origin plus reviewed section), with
+the SDK's random `$session_id` and `$window_id`. No referrer, device or
+location is sent.
+
 IP rule: the PostHog project discards client IPs (since 5 December 2026) and
 location lookup stays disabled (`$geoip_disable`). Any new PostHog project
 must have the same setting before it gets a key.
@@ -122,8 +128,9 @@ must have the same setting before it gets a key.
 
 Table `analytics.daily_count`, one row per day, app, event, one dimension
 (name and value), organisation and source, with a count. Sources: `server`
-(nightly rollup from service tables: bookings confirmed, orders, sign-ups),
-`posthog` (daily totals pulled from PostHog) and later `ingest` (slice 4).
+(nightly rollup from service tables: booking business events, completed orders,
+RSVPs and completed sign-ups), `posthog` (daily totals pulled from PostHog) and
+later `ingest` (slice 4).
 Rows are upserted on that key, so a rerun is safe.
 
 - **No personal data:** no device id, user reference, account id, IP or

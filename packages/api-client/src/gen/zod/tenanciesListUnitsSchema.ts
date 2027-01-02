@@ -16,6 +16,13 @@ export const tenanciesListUnitsQueryQSchema = z
   .optional();
 
 /**
+ * Unit Id
+ */
+export const tenanciesListUnitsQueryUnitIdSchema = z
+  .union([z.uuid(), z.null().nullable()])
+  .optional();
+
+/**
  * Page
  * Page number (1-indexed)
  */
@@ -94,6 +101,7 @@ export const tenanciesListUnitsErrorSchema = z.union([
 
 export const tenanciesListUnitsQuerySchema = z.object({
   q: tenanciesListUnitsQueryQSchema,
+  unit_id: tenanciesListUnitsQueryUnitIdSchema,
   page: tenanciesListUnitsQueryPageSchema,
   size: tenanciesListUnitsQuerySizeSchema,
 });

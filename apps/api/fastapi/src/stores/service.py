@@ -60,13 +60,16 @@ def reference(number: int) -> str:
 # --- Access --------------------------------------------------------------------
 
 
-async def get_access(session: AsyncSession, user: User) -> StoresAccessPublic:
-    ctx = await access.context_for(session, user)
+async def get_access(session: AsyncSession, ctx: Context) -> StoresAccessPublic:
+    department = await session.get(Department, ctx.department_id)
     return StoresAccessPublic(
+        department_name=department.name if department else ctx.department_id,
         organisation_id=ctx.organisation_id,
         department_id=ctx.department_id,
-        can_view=has_permission(current_user=user, permission_key=access.VIEW),
-        can_request=has_permission(current_user=user, permission_key=access.REQUEST),
+        can_view=has_permission(current_user=ctx.user, permission_key=access.VIEW),
+        can_request=has_permission(
+            current_user=ctx.user, permission_key=access.REQUEST
+        ),
         can_approve=bool(await access.scoped_departments(session, ctx, access.APPROVE)),
         can_manage=await access.has_organisation_wide_manage(session, ctx),
     )
@@ -260,7 +263,6 @@ async def list_stock(
 async def record_movement(
     session: AsyncSession, ctx: Context, payload: StockMovementCreate
 ) -> StockMovement:
-    await access.require_organisation_wide_manage(session, ctx)
     item = await _item_in_org(session, ctx, payload.item_id)
     location = await _location_in_org(session, ctx, payload.location_id)
     if not item.is_active or not location.is_active:
@@ -294,8 +296,7 @@ async def record_movement(
         reason=reason,
     )
     assert movement is not None
-    await session.commit()
-    await session.refresh(movement)
+    await session.flush()
     logger.info(
         "Stock movement recorded",
         extra={"item_id": str(item.id), "kind": payload.kind.value, "delta": delta},
@@ -581,15 +582,18 @@ async def reject_requisition(
     return req
 
 
-async def deliver_requisition(
-    session: AsyncSession,
-    ctx: Context,
-    requisition_id: uuid.UUID,
-    payload: RequisitionDeliver,
+async def lock_for_delivery(
+    session: AsyncSession, ctx: Context, requisition_id: uuid.UUID
 ) -> Requisition:
     req, _, manage = await _load(session, ctx, requisition_id, lock=True)
     if req.department_id not in manage:
         raise StoresPermissionError("No stores authority for this department")
+    return req
+
+
+async def deliver_requisition(
+    session: AsyncSession, ctx: Context, req: Requisition, payload: RequisitionDeliver
+) -> Requisition:
     if req.status not in OPEN_FOR_DELIVERY:
         raise StoresStateError("Only an approved requisition can be delivered")
     location = await _location_in_org(session, ctx, payload.location_id)
@@ -638,8 +642,7 @@ async def deliver_requisition(
     await notifications.delivered(
         session, req, reference(req.number), complete=complete, actor_id=ctx.user.id
     )
-    await session.commit()
-    await session.refresh(req)
+    await session.flush()
     logger.info(
         "Requisition delivered",
         extra={"requisition_id": str(req.id), "status": req.status.value},

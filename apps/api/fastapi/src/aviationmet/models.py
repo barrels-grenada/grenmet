@@ -523,6 +523,25 @@ class ShiftHandoverAcceptance(Base):
     names_until: Mapped[datetime]
 
 
+class ShiftHandoverCorrection(Base):
+    """A later note under both signatures. It never replaces the signed text."""
+
+    __tablename__ = "shift_handover_correction"
+    __table_args__ = (
+        sa.Index("shift_handover_correction_handover_idx", "handover_id"),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    handover_id: Mapped[str] = mapped_column(
+        String(100), ForeignKey(f"{SCHEMA}.shift_handover.id", ondelete="RESTRICT")
+    )
+    text: Mapped[str] = mapped_column(Text)
+    created_by: Mapped[uuid.UUID | None]
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    names_until: Mapped[datetime]
+
+
 class ShiftHandoverRemoval(Base):
     """An administrator removed words about a person from one handover. Insert only.
 

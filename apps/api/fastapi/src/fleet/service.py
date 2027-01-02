@@ -15,6 +15,7 @@ from src.pagination import PaginatedResponse, PaginationParams
 from src.utils.datetime import utc_now
 
 from . import models as m
+from . import people
 from . import schemas as s
 from .transitions import Conflict
 
@@ -90,12 +91,37 @@ async def page[T, P: BaseModel](
         select(func.count()).select_from(query.order_by(None).subquery())
     )
     rows = await session.scalars(query.offset(paging.skip).limit(paging.size))
+    data = [schema.model_validate(row) for row in rows]
+    await people.fill_names(session, data)
     return PaginatedResponse(
-        data=[schema.model_validate(row) for row in rows],
+        data=data,
         count=count or 0,
         page=paging.page,
         size=paging.size,
     )
+
+
+#: The details of a key or a vehicle as its page names them.
+FIELD_WORDS = {
+    "asset_code": "the asset code",
+    "home_place": "where it belongs",
+    "insurance_until": "the insurance date",
+    "licence_until": "the licence date",
+    "name": "the name",
+    "note": "the note",
+    "opens": "what it opens",
+    "registration": "the registration",
+    "service_due_on": "the service date",
+    "vehicle_id": "its vehicle",
+}
+
+
+def refuse_overtaken(fields: list[str], what: str) -> None:
+    if fields:
+        raise Conflict(
+            f"Somebody else changed {' and '.join(FIELD_WORDS[one] for one in fields)} meanwhile. "
+            f"Nothing was saved. Open the {what} again to see what stands there now."
+        )
 
 
 async def register(

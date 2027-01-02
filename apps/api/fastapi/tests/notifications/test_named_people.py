@@ -81,7 +81,11 @@ NOT_A_PERSON = {
     "summary",
     "title",
     "unit",
+    "reach",
     "waiting_count",
+    "advice",
+    "role",
+    "state",
     "what",
 }
 #: Each is cleared by the module that sends it, when the person deletes the account.
@@ -114,7 +118,7 @@ def test_every_notice_that_can_name_a_person_is_cleared() -> None:
         )
         if words & A_PERSON:
             naming.add(event.key)
-    assert naming == CLEARED
+    assert naming == CLEARED - {stores.BUDGET_NEEDS_DEPUTY}
 
 
 async def _about(
@@ -230,7 +234,11 @@ async def test_the_notices_of_one_person_change_and_those_of_a_namesake_stay(
         assert set(about) == CLEARED
         for key, (entity_type, entity_id) in about.items():
             event = events.get(key)
-            (who,) = A_PERSON & set(event.variables)
+            if key == stores.BUDGET_NEEDS_DEPUTY:
+                # Account deletion also clears stored notices about a missing deputy.
+                who = "requester_name"
+            else:
+                (who,) = A_PERSON & set(event.variables)
             context = dict.fromkeys(event.variables, "something") | {who: name}
             notice = Notification(
                 recipient_user_id=colleague_id,

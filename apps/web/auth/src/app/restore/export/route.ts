@@ -19,6 +19,17 @@ function refusal(status: number, retryAfter?: string) {
   return new Response(null, { status, headers });
 }
 
+function apiRefusal(status: number, retryAfter?: string) {
+  // An erased account is rare here; a 404 can also mean that the API lacks the route.
+  if (status === 404) {
+    reportError(
+      new Error("Closed account download not found"),
+      "auth-restore-export"
+    );
+  }
+  return refusal(status, retryAfter);
+}
+
 export async function POST(request: Request) {
   if (!isSameOrigin(request.headers)) return refusal(403);
   let raw: string | null | undefined;
@@ -77,7 +88,7 @@ export async function POST(request: Request) {
       return refusal(499);
     }
     if (isAuthApiError(error) && [400, 404, 409, 429].includes(error.status)) {
-      return refusal(error.status, error.retryAfter);
+      return apiRefusal(error.status, error.retryAfter);
     }
     reportError(
       new Error("Closed account download failed"),

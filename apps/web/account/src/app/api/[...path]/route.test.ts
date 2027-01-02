@@ -151,7 +151,7 @@ describe("API proxy route: the download of your data", () => {
       expect((await response).status).toBe(200);
       expect(upstream.mock.calls[0]?.[1].signal).toBe(signal);
     }
-    for (const path of ["profile", "export/other"]) {
+    for (const path of ["profile", "export/", "exports", "export/other"]) {
       const { response, upstream } = download(ANN, path);
       expect((await response).status).toBe(200);
       expect(upstream.mock.calls[0]?.[1].signal).toBeUndefined();

@@ -173,7 +173,17 @@ it.each([4096, 4097])(
 it.each([400, 404, 409, 429])("passes through refusal %i", async (status) => {
   api.mockRejectedValue(new AuthApiError(status, "private"));
   expect((await post()).status).toBe(status);
-  expect(reportError).not.toHaveBeenCalled();
+  // Nothing of the API's answer goes into the report.
+  expect(reportError.mock.calls).toEqual(
+    status === 404
+      ? [
+          [
+            new Error("Closed account download not found"),
+            "auth-restore-export",
+          ],
+        ]
+      : []
+  );
 });
 
 it.each(["failure", "wrong type"])(

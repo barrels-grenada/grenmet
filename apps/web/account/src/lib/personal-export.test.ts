@@ -44,9 +44,9 @@ describe("retryInWords", () => {
 });
 
 describe("limitMessage", () => {
-  it("says five downloads a day and when the next one is", () => {
+  it("gives both limits and the retry time", () => {
     expect(limitMessage("10800", NOW)).toBe(
-      "You can make five downloads a day. The next one is possible in about 3 hours."
+      "You can make 20 requests an hour and five downloads a day. The next one is possible in about 3 hours."
     );
   });
 });

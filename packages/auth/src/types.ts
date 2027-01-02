@@ -57,6 +57,7 @@ export class AuthApiError extends Error {
    * validate them. Undefined for a non-JSON body.
    */
   body: unknown;
+  retryAfter?: string;
 
   constructor(
     status: number,

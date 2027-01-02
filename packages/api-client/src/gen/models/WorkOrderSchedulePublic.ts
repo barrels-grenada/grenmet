@@ -23,6 +23,8 @@ export type WorkOrderSchedulePublic = {
    * Format: `date`
    */
   first_due: string;
+  version: number;
+  ended: boolean;
   id: string;
   /**
    * Format: `date`

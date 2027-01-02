@@ -4,6 +4,7 @@
  */
 
 export type WorkOrderAssetUpdate = {
+  version?: number | null;
   name?: string | null;
   kind?: string | null;
   place?: string | null;

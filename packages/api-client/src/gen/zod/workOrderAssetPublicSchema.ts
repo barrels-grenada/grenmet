@@ -38,6 +38,10 @@ export const workOrderAssetPublicSchema = z.strictObject({
    */
   note: z.union([z.string().max(2000), z.null().nullable()]).optional(),
   /**
+   * Version
+   */
+  version: z.int(),
+  /**
    * Id
    */
   id: z.string(),

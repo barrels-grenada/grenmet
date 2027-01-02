@@ -4,13 +4,49 @@
  */
 
 import * as z from "zod";
+import { workOrderPeriodSchema } from "./workOrderPeriodSchema.js";
 
 /**
  * WorkOrderScheduleUpdate
  */
 export const workOrderScheduleUpdateSchema = z.strictObject({
   /**
+   * Version
+   */
+  version: z
+    .union([z.int().min(1).max(2147483647), z.null().nullable()])
+    .optional(),
+  /**
    * Active
    */
-  active: z.boolean(),
+  active: z.union([z.boolean(), z.null().nullable()]).optional(),
+  /**
+   * Ended
+   */
+  ended: z.union([z.literal(true), z.null().nullable()]).optional(),
+  /**
+   * Template Id
+   */
+  template_id: z
+    .union([z.string().min(1).max(100), z.null().nullable()])
+    .optional(),
+  /**
+   * Asset Id
+   */
+  asset_id: z
+    .union([z.string().min(1).max(100), z.null().nullable()])
+    .optional(),
+  /**
+   * Place
+   */
+  place: z.union([z.string().min(1).max(200), z.null().nullable()]).optional(),
+  /**
+   * Every
+   */
+  every: z.union([z.int().min(1).max(1000), z.null().nullable()]).optional(),
+  unit: z.union([workOrderPeriodSchema, z.null().nullable()]).optional(),
+  /**
+   * First Due
+   */
+  first_due: z.union([z.iso.date(), z.null().nullable()]).optional(),
 });

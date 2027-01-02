@@ -2,7 +2,7 @@
 
 **Status:** Active reference
 **Owner:** Barrels Grenada
-**Last updated:** 2026-12-23
+**Last updated:** 2027-01-02
 
 [ADR-0067](../adr/0067-airport-operations-modules.md) · #1880
 
@@ -114,6 +114,19 @@ The organisation audit retains actor ids and status changes, excluding free text
 
 ## Assets and prevention
 
+Send an `Idempotency-Key` on POST to assets, templates and schedules. Retry a
+lost answer with the same key and body within 24 hours. The key belongs to the
+person, organisation and kind of record. The server stores the id and returns
+the current record with `Idempotency-Replayed: true`. Reading later edits on
+replay needs the corresponding read permission. Different content with the same
+key returns 409. Older clients may omit the key.
+
+Assets and schedules start at `version` 1. Send the version you read on PATCH.
+Reload after a 409. A PATCH that changes the record raises the version, as does
+the job when it creates an order. A no-op PATCH returns the current record and
+version. Older clients can still omit the version and will miss the stale edit
+check.
+
 - GET or POST `/assets` with name, code, kind, place and optional note and
   `in_service`. Search with `q`. Read by id at `/assets/{asset_id}` or scan a
   label and GET `/assets/by-code/{code}`. Codes are stable, unique per organisation
@@ -125,8 +138,21 @@ The organisation audit retains actor ids and status changes, excluding free text
   category and ordered checks with `label` and `required`.
 - GET or POST `/schedules`. Supply `template_id`, `asset_id` or a place,
   `first_due`, `every` and `unit` (days, weeks or months). An omitted place
-  comes from the asset. PATCH `/schedules/{schedule_id}` with `active` to pause
-  or resume.
+  comes from the asset. Lists sort by `next_due` then `id`, both ascending.
+  Filter with `asset_id`, `active=true` (active) or `active=false` (paused).
+  Omit `active` to include ended schedules.
+- GET `/schedules/{schedule_id}` for one schedule. PATCH that path with the
+  fields to change. A new asset supplies its place unless you give a place.
+  A null `asset_id` detaches it and keeps the place. Naming an asset or
+  template on PATCH needs its read permission. Issued orders keep their
+  original text, place, asset and checklist.
+- Changing `first_due`, `every` or `unit` selects the first occurrence on or
+  after today in Grenada that is later than every date already issued for
+  this schedule. This also applies while paused. Setting `active` to pause
+  or resume keeps the due date unless the calendar changes.
+- PATCH with `ended=true` to stop permanently. The schedule becomes inactive,
+  retains its last due date for reference and refuses further changes (409).
+  Its orders remain available.
 - The hourly job runs five minutes past the hour. It creates one order for the
   oldest outstanding date, due at 23:59:59 Grenada time, and advances to the
   first occurrence after today. Monthly dates clamp to the last available day

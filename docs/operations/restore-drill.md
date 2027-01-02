@@ -447,11 +447,10 @@ one that staging runs, `ghcr.io/barrels-grenada/grenmet:staging-sha-<commit of t
 Check it and take its digest as under [Optional API check](#optional-api-check), with that commit
 in place of the release. The script refuses a tag.
 
-The copy is restored into the PostgreSQL version that production runs, the reviewed 17 image
-of `restore-live-rehearsal.sh`, whatever `CORE_POSTGRES_IMAGE` says: a migration that needs 18
-must fail here first. Production's [upgrade to 18](postgres-18-upgrade.md) changes
-`REHEARSAL_POSTGRES_IMAGE` in the script. Until that is done the rehearsal stops, because 17
-cannot read a dump of 18.
+The copy is restored into the PostgreSQL version that production runs, the reviewed 18 image
+of `restore-live-rehearsal.sh`, whatever `CORE_POSTGRES_IMAGE` says: a migration that needs a
+newer major must fail here first. Production's next major changes `REHEARSAL_POSTGRES_IMAGE`
+in the script.
 
 What is checked is who owns the objects. Each of the five domain databases gets an ordinary owner of
 its own, restores with it and is migrated with it, as `infra/postgres/init-databases.sh` sets them

@@ -15,6 +15,10 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/u;
 const NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 const WEB_ADDRESS = /^https?:\/\//u;
 
+/** Only web addresses become links. */
+const webAddress = (value) =>
+  WEB_ADDRESS.test(value ?? "") ? String(value) : undefined;
+
 const fail = (message) => {
   throw new Error(`Signal content from the CMS: ${message}`);
 };
@@ -49,6 +53,9 @@ async function list(fetchImpl, base, kind) {
     const body = await (await get(fetchImpl, url)).json();
     if (!Array.isArray(body?.items)) fail(`the ${kind} feed has no items`);
     items.push(...body.items);
+    // Anything else would loop, or publish part of the list as if it were all.
+    if (body.nextPage !== null && body.nextPage !== page + 1)
+      fail(`the ${kind} feed does not say which page is next`);
     page = body.nextPage;
   }
   return items;
@@ -70,7 +77,15 @@ async function savePicture(fetchImpl, base, directory, picture) {
   return {
     src: `/cms/${name}`,
     alt: String(picture.alt ?? ""),
+    caption: picture.caption ? String(picture.caption) : null,
     credit: picture.credit ? String(picture.credit) : null,
+    source: webAddress(picture.sourceUrl),
+    license: webAddress(picture.licence?.url)
+      ? {
+          label: String(picture.licence.label),
+          url: picture.licence.url,
+        }
+      : undefined,
   };
 }
 

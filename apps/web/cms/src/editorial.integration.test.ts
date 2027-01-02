@@ -1,4 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { deletedAccountsRequestSchema } from "@barrelsgd/api-client";
 import { postgresAdapter } from "@payloadcms/db-postgres";
 import { sql } from "@payloadcms/db-postgres/drizzle";
@@ -1883,7 +1886,12 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
       ]);
       expect(item).toMatchObject({
         bodyMarkdown: "The story.",
-        picture: { alt: "feed-picture" },
+        picture: {
+          alt: "feed-picture",
+          caption: null,
+          sourceUrl: null,
+          licence: null,
+        },
         sources: [{ label: "The release", url: "https://example.test/a" }],
       });
       const brief = await payload.create({
@@ -2112,6 +2120,59 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
         sources: [{ label: "The release" }],
       });
       expect(JSON.stringify(docs[0]?.body)).toContain("/sport/other");
+    });
+
+    it("imports each story's photo once, with its credit and licence", async () => {
+      const source = [
+        "---",
+        'title: "With a photo"',
+        'dek: "A standfirst."',
+        'author: "Source: an office"',
+        'publishedAt: "2026-10-03"',
+        'reviewStatus: "editorial-preview"',
+        "---",
+        "",
+        "Text.",
+      ].join("\n");
+      const files = ["photo-one", "photo-two"].map((name) => ({
+        folder: "sport",
+        name,
+        source,
+      }));
+      // A one-pixel PNG of the test's own, not a file of the Signal app.
+      const picturePath = join(tmpdir(), "signal-import-photo.png");
+      await writeFile(
+        picturePath,
+        Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpXHwAAAABJRU5ErkJggg==",
+          "base64"
+        )
+      );
+      const photo = {
+        alt: "A market stall",
+        caption: "File photo. Not the event.",
+        credit: "A. Photographer",
+        filePath: picturePath,
+        source: "https://example.test/original",
+        license: { label: "CC BY 4.0", url: "https://example.test/licence" },
+      };
+      await importSignal(payload, publisher, files, {
+        "sport/photo-one": photo,
+        "sport/photo-two": photo,
+      });
+      const stored = await payload.count({
+        collection: "media",
+        where: { sourceUrl: { equals: photo.source } },
+      });
+      expect(stored.totalDocs).toBe(1);
+      const { docs } = await payload.find({
+        collection: "signal-stories",
+        where: { slug: { in: ["sport/photo-one", "sport/photo-two"] } },
+      });
+      expect(docs).toMatchObject([
+        { heroImage: { caption: photo.caption, tenant: { slug: "signal" } } },
+        { heroImage: { licenceName: "CC BY 4.0" } },
+      ]);
     });
 
     const signedOut = (path: string) => {

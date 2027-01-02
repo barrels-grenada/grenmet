@@ -28,6 +28,7 @@ import * as migration_20261222_001655_card_pictures from "./20261222_001655_card
 import * as migration_20261222_044728_media_uploader from "./20261222_044728_media_uploader";
 import * as migration_20261222_211901_desk_pin_until from "./20261222_211901_desk_pin_until";
 import * as migration_20270101_163124_tenants_and_signal from "./20270101_163124_tenants_and_signal";
+import * as migration_20270101_212650_signal_picture_licence from "./20270101_212650_signal_picture_licence";
 
 export const migrations = [
   {
@@ -179,5 +180,10 @@ export const migrations = [
     up: migration_20270101_163124_tenants_and_signal.up,
     down: migration_20270101_163124_tenants_and_signal.down,
     name: "20270101_163124_tenants_and_signal",
+  },
+  {
+    up: migration_20270101_212650_signal_picture_licence.up,
+    down: migration_20270101_212650_signal_picture_licence.down,
+    name: "20270101_212650_signal_picture_licence",
   },
 ];

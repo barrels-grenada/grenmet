@@ -30,9 +30,21 @@ const shared = (doc: Doc) => ({
 
 function toPicture(value: unknown) {
   if (!value || typeof value !== "object") return null;
-  const { url, alt, credit } = value as Doc;
+  const { url, alt, credit, caption, sourceUrl, licenceName, licenceUrl } =
+    value as Doc;
+  const optional = (field: unknown) => (field ? text(field) : null);
   return typeof url === "string"
-    ? { url, alt: text(alt), credit: (credit as string | undefined) || null }
+    ? {
+        url,
+        alt: text(alt),
+        credit: optional(credit),
+        caption: optional(caption),
+        sourceUrl: optional(sourceUrl),
+        licence:
+          licenceName && licenceUrl
+            ? { label: text(licenceName), url: text(licenceUrl) }
+            : null,
+      }
     : null;
 }
 

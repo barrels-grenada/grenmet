@@ -18,7 +18,10 @@ export interface StoryText {
 
 export interface Picture {
   alt: string;
+  caption: string | null;
   credit: string | null;
+  license?: { label: string; url: string };
+  source?: string;
   src: string;
 }
 

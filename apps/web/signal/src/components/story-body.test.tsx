@@ -1,6 +1,17 @@
-import { render, screen } from "@testing-library/react";
-import { expect, it } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, expect, it } from "vitest";
 import { StoryBody } from "./story-body";
+
+afterEach(cleanup);
+
+it("keeps a phone link, and puts nothing extra on a link", () => {
+  render(
+    <StoryBody text={{ body: "", markdown: "[Call](tel:+14730000000)" }} />
+  );
+  const link = screen.getByRole("link", { name: "Call" });
+  expect(link.getAttribute("href")).toBe("tel:+14730000000");
+  expect(link.hasAttribute("node")).toBe(false);
+});
 
 it("shows CMS text as Markdown, never as markup or code", () => {
   const { container } = render(

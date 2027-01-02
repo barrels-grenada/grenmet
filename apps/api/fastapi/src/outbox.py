@@ -550,10 +550,10 @@ def _forget_message(session: AsyncSession, run_info: dict[Any, Any]) -> None:
 
 
 def _failure_log(error: Exception, **fields: Any) -> dict[str, Any]:
-    """Email errors are logged by class. Provider and database errors can quote mail."""
+    """Log by class where provider or database errors can quote a message."""
     extra = {**fields, "error_type": type(error).__name__}
     if fields.get("topic", "").startswith(
-        "email."
+        ("email.", "event:notifications:aviationmet.")
     ) or email_module.is_mail_provider_error(error):
         return {"extra": extra}
     return {"extra": extra, "exc_info": error}

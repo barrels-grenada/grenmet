@@ -123,10 +123,11 @@ fi
 checks only that the person named has signed in to that CMS once. It does not check
 their role, so name somebody who holds a Signal role; they become the author.
 
-Nothing is published. To undo an import, delete in the CMS admin only the drafts whose
-address matches a file in `apps/web/signal/content`, and only the pictures that run
-added, keeping any that another item uses. A run that stopped partway prints no list.
-Running the import again brings back each file's text, not edits made since.
+Nothing is published. To undo an import, delete in the CMS admin only the drafts the
+run listed, and only the pictures that run added, keeping any that another item uses.
+A run that stopped partway prints no list: delete only drafts whose address matches a
+file in `apps/web/signal/content` and that were created during that run. Running the
+import again brings back each file's text, not edits made since.
 
 A Signal change does not rebuild the migration image, so it holds Signal's files as
 they were at the last CMS build: compare the list the import prints with

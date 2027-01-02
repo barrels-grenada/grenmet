@@ -69,4 +69,5 @@ it("makes links only of the addresses the CMS does", () => {
   expect(
     [...container.querySelectorAll("a")].map((a) => a.getAttribute("href"))
   ).toEqual(["mailto:news@example.test", "#dates"]);
+  expect(container.textContent).toContain("a b c d e f");
 });

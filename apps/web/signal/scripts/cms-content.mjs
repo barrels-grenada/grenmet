@@ -66,14 +66,17 @@ async function list(fetchImpl, base, kind) {
 }
 
 /** A copy in the site itself, so that readers never depend on the CMS. */
-async function savePicture(fetchImpl, base, directory, picture) {
+async function savePicture(fetchImpl, base, directory, { slug, picture }) {
   if (!picture) return;
   // The error would repeat what it was given, and the log is kept.
-  if (!URL.canParse(picture.url, base)) fail("a picture address is unreadable");
+  // So the story is named, never the address.
+  const refused = (why) => fail(`${slug ?? "an item"}: its picture ${why}`);
+  if (!URL.canParse(picture.url, base)) refused("address is unreadable");
   const url = new URL(picture.url, base);
   const extension = PICTURE.exec(url.pathname)?.[0].toLowerCase();
+  if (url.username || url.password) refused("address holds a sign-in");
   if (url.origin !== new URL(base).origin || !extension)
-    fail(`${picture.url} is not a picture on the CMS`);
+    refused("is not a picture on the CMS");
   const name = `${createHash("sha256").update(url.href).digest("hex").slice(0, 16)}${extension}`;
   const response = await get(fetchImpl, url);
   await writeFile(
@@ -177,12 +180,7 @@ export async function writeCmsContent({
     await mkdir(pictures, { recursive: true });
     const stories = [];
     for (const item of await list(fetchImpl, origin, "stories")) {
-      const picture = await savePicture(
-        fetchImpl,
-        origin,
-        pictures,
-        item.picture
-      );
+      const picture = await savePicture(fetchImpl, origin, pictures, item);
       // null, not left out: no file picture may stand in for one taken down.
       stories.push({ ...toStory(item, sections), picture: picture ?? null });
     }

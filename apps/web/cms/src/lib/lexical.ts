@@ -61,11 +61,15 @@ function inline(node: LexicalNode): string {
   const content = nodesOf(node).map(inline).join("");
   // A bracket would end the link early, so it travels in its coded form.
   const url = node.fields?.url?.replaceAll("(", "%28").replaceAll(")", "%29");
+  // What the page will read: a backslash would escape the character after it.
+  const read = url?.replaceAll("\\", "%5C");
   return (node.type === "link" || node.type === "autolink") &&
     url &&
     SAFE_URL.test(url) &&
-    !carriesSignIn(url)
-    ? `[${content}](${url})`
+    read &&
+    !carriesSignIn(read)
+    ? // Markdown decodes character codes, so "&" is written as one itself.
+      `[${content}](${read.replaceAll("&", "&amp;")})`
     : content;
 }
 

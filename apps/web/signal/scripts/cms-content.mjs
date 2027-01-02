@@ -16,8 +16,12 @@ const NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 const WEB_ADDRESS = /^https?:\/\//u;
 
 /** Only web addresses become links. */
-const webAddress = (value) =>
-  WEB_ADDRESS.test(value ?? "") ? String(value) : undefined;
+const webAddress = (value) => {
+  if (!(WEB_ADDRESS.test(value ?? "") && URL.canParse(value))) return;
+  const { username, password } = new URL(value);
+  // A link with a sign-in written in it is never shown to readers.
+  return username || password ? undefined : String(value);
+};
 
 const fail = (message) => {
   throw new Error(`Signal content from the CMS: ${message}`);
@@ -106,7 +110,7 @@ function toStory(item, sections) {
     tags: (item.tags ?? []).map(String),
     // Only web addresses become links.
     sources: (item.sources ?? [])
-      .filter((source) => WEB_ADDRESS.test(source?.url ?? ""))
+      .filter((source) => webAddress(source?.url))
       .map(({ label, url }) => ({ label: String(label), url })),
     body: "",
     markdown: text(item, "bodyMarkdown"),
@@ -129,7 +133,9 @@ function toBrief(item) {
 
 /** https only, so nothing on the way can change the news; http for this machine. */
 function checkAddress(base) {
-  const { protocol, hostname } = new URL(base);
+  const { protocol, hostname, username, password } = new URL(base);
+  // Not repeated in the message, which goes into the build log.
+  if (username || password) fail("the CMS address must not hold a sign-in");
   const local = ["localhost", "127.0.0.1"].includes(hostname);
   if (!(protocol === "https:" || (protocol === "http:" && local)))
     fail(`${base} is not an https address`);

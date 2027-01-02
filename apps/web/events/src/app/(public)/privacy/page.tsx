@@ -54,16 +54,17 @@ export default function PrivacyPage() {
         </p>
         <p className="text-body-base text-muted-foreground">
           Further analytics is yours to accept or decline. Outside the European
-          Union and the United Kingdom it is on until you decline; inside them,
-          or where we cannot tell, it is off until you accept. It runs only on
-          the home page and the event and group pages. While it is on, Google
-          Analytics and PostHog count which section of the site was opened and
-          the version of the site. PostHog also receives a random visit id and
-          tab id, and the time you leave the page. If you are signed in, none of
-          this further analytics runs, whatever you chose: your visit is only
-          counted as described above, and your account is not identified to
-          either service. Neither service receives your name, your email address
-          or anything you type, and member and organiser pages are left out.
+          Union, Iceland, Liechtenstein, Norway and the United Kingdom it is on
+          until you decline; inside them, or where we cannot tell, it is off
+          until you accept. It runs only on the home page and the event and
+          group pages. While it is on, Google Analytics and PostHog count which
+          section of the site was opened and the version of the site. PostHog
+          also receives a random visit id and tab id, and the time you leave the
+          page. If you are signed in, none of this further analytics runs,
+          whatever you chose: your visit is only counted as described above, and
+          your account is not identified to either service. Neither service
+          receives your name, your email address or anything you type, and
+          member and organiser pages are left out.
         </p>
         <p className="text-body-base text-muted-foreground">
           Both services receive your IP address, because your browser contacts

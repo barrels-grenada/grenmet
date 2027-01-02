@@ -240,7 +240,10 @@ export const CONSENT_PURPOSES = [
 ] as const;
 export type ConsentPurpose = (typeof CONSENT_PURPOSES)[number];
 
-/** Cloudflare `CF-IPCountry` codes where the popup starts denied: the EU and the UK. */
+/**
+ * Cloudflare `CF-IPCountry` codes where the popup starts denied: the EU, the
+ * other EEA states (the same law applies there) and the UK.
+ */
 export const OPT_IN_COUNTRIES: ReadonlySet<string> = new Set([
   "AT",
   "BE",
@@ -278,6 +281,10 @@ export const OPT_IN_COUNTRIES: ReadonlySet<string> = new Set([
   "MQ",
   "RE",
   "YT",
+  // The rest of the EEA.
+  "IS",
+  "LI",
+  "NO",
   "GB",
 ]);
 

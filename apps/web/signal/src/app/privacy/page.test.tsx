@@ -6,7 +6,8 @@ const TURNSTILE = /Cloudflare Turnstile/u;
 const THIRTY = /deleted 7 days after the last confirmation email/u;
 const BOTH_SERVICES = /Google Analytics and PostHog/u;
 const COUNTED = /whether or not you accept\s+analytics/u;
-const REGIONS = /Outside the European\s+Union and the United Kingdom it is on/u;
+const REGIONS =
+  /Outside the European\s+Union, Iceland,\s+Liechtenstein, Norway and the United Kingdom it is on/u;
 const IP_ADDRESS = /receive your IP address/u;
 const IDENTIFIER = /stores an anonymous identifier there/u;
 

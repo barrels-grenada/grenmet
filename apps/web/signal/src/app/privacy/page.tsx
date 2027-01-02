@@ -39,15 +39,16 @@ export default function PrivacyPage() {
         </p>
         <p>
           Further analytics is yours to accept or decline. Outside the European
-          Union and the United Kingdom it is on until you decline; inside them,
-          or where we cannot tell, it is off until you accept. To know which,
-          your browser asks Cloudflare, which serves this site, for your
-          country. While analytics is on, Google Analytics and PostHog count the
-          section of the site you opened (for example &ldquo;news&rdquo;), a few
-          named actions such as opening a category or a download, and the
-          version of the site. PostHog also receives a random visit id and tab
-          id, and the time you leave the page. Neither receives your name, your
-          email address or anything you type.
+          Union, Iceland, Liechtenstein, Norway and the United Kingdom it is on
+          until you decline; inside them, or where we cannot tell, it is off
+          until you accept. To know which, your browser asks Cloudflare, which
+          serves this site, for your country. While analytics is on, Google
+          Analytics and PostHog count the section of the site you opened (for
+          example &ldquo;news&rdquo;), a few named actions such as opening a
+          category or a download, and the version of the site. PostHog also
+          receives a random visit id and tab id, and the time you leave the
+          page. Neither receives your name, your email address or anything you
+          type.
         </p>
         <p>
           Both services receive your IP address, because your browser contacts

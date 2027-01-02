@@ -438,9 +438,20 @@ describe("the starting point by country (#3995)", () => {
     }
   );
 
-  it("covers the 27 EU members, their own-code territories and the UK", () => {
-    expect(OPT_IN_COUNTRIES.size).toBe(35);
-    for (const code of ["AX", "GF", "GP", "MF", "MQ", "RE", "YT"])
+  it("covers the EEA, the EU's own-code territories and the UK", () => {
+    expect(OPT_IN_COUNTRIES.size).toBe(38);
+    for (const code of [
+      "AX",
+      "GF",
+      "GP",
+      "MF",
+      "MQ",
+      "RE",
+      "YT",
+      "IS",
+      "LI",
+      "NO",
+    ])
       expect(defaultConsentForCountry(code)).toBe("declined");
   });
 });

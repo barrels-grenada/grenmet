@@ -142,6 +142,7 @@ export function SafetyForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!draft.allowsSubmit()) return;
     if (state.kind === "busy" || state.kind === "saved") return;
     const own = event.currentTarget;
     if (afterOthers && [...unsaved].some((other) => other !== own)) {
@@ -190,6 +191,7 @@ export function SafetyForm({
       autoComplete="off"
       data-keeps-words={comesBack ? "" : undefined}
       method="post"
+      noValidate={draft.needsChoice}
       onInput={() => {
         if (form.current) unsaved.add(form.current);
         draft.keep();
@@ -200,11 +202,7 @@ export function SafetyForm({
       <WriterField />
       {request ? <input name="request" type="hidden" value={request} /> : null}
       {shown ? <input name="seen" type="hidden" value={shown} /> : null}
-      {draft.returned ? (
-        <p role="status">
-          <KeptWordsNotice changed={draft.returned === "changed"} />
-        </p>
-      ) : null}
+      <KeptWordsNotice draft={draft} />
       <div
         className={className}
         inert={state.kind === "busy" || state.kind === "saved"}

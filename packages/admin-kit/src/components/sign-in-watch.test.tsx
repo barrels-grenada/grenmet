@@ -733,6 +733,79 @@ describe("checking the sign-in on return", () => {
     expect(veil()).not.toBeVisible();
   });
 
+  it("holds Tab and Escape and leaves browser shortcuts available", async () => {
+    await show(true);
+    api.mockImplementationOnce(() => new Promise(() => undefined));
+    const field = screen.getByLabelText("Remarks");
+    const behind = vi.fn();
+    field.addEventListener("keydown", behind);
+    field.focus();
+    persisted();
+    expect(veil()).toBeVisible();
+    for (const init of [
+      { key: "Tab" },
+      { key: "Tab", shiftKey: true },
+      { key: "Escape" },
+      { key: "r" },
+    ]) {
+      expect(fireEvent.keyDown(field, init)).toBe(false);
+    }
+    for (const init of [
+      { key: "r", ctrlKey: true },
+      { key: "r", metaKey: true },
+      { key: "ArrowLeft", altKey: true },
+      { key: "F5" },
+    ]) {
+      expect(fireEvent.keyDown(field, init)).toBe(true);
+    }
+    expect(field).toHaveFocus();
+    expect(behind).not.toHaveBeenCalled();
+  });
+
+  it("keeps the checking cover in place until the modal opens", async () => {
+    await show(true);
+    const covers: boolean[] = [];
+    vi.spyOn(HTMLDialogElement.prototype, "showModal").mockImplementation(
+      function (this: HTMLDialogElement) {
+        covers.push(!veil().hasAttribute("hidden"));
+        this.open = true;
+      }
+    );
+    api.mockImplementationOnce(() => locked());
+    persisted();
+    await wait(0);
+    expect(covers).toEqual([true]);
+    expect(screen.getByRole("dialog", { name: "Locked" })).toBeVisible();
+    expect(veil()).not.toBeVisible();
+  });
+
+  it.each(["absent", "throws"])(
+    "shows the lock screen when the modal method is %s",
+    async (method) => {
+      await show(true);
+      if (method === "throws") {
+        vi.spyOn(HTMLDialogElement.prototype, "showModal").mockImplementation(
+          () => {
+            throw new Error("Dialog unavailable");
+          }
+        );
+      } else {
+        Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
+          value: undefined,
+          writable: true,
+          configurable: true,
+        });
+      }
+      api.mockImplementationOnce(() => locked());
+      persisted();
+      await wait(0);
+      const dialog = screen.getByRole("dialog", { name: "Locked" });
+      expect(dialog).toBeVisible();
+      expect(dialog).toContainElement(document.activeElement as HTMLElement);
+      expect(veil()).not.toBeVisible();
+    }
+  );
+
   it("keeps a short look at another tab clear", async () => {
     await show(true);
     visibility(true);

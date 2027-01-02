@@ -8,6 +8,7 @@ interface Words {
   fields: [string, Change][];
   privacy?: boolean;
   request: string | null;
+  versions: string;
 }
 
 const words = new Map<string, Words>();
@@ -34,6 +35,16 @@ function fieldsOf(form: HTMLFormElement) {
       Boolean(field.name) &&
       !field.matches(EXCLUDED)
   );
+}
+
+function groupFields(form: HTMLFormElement) {
+  const groups = new Map<string, Field[]>();
+  for (const field of fieldsOf(form)) {
+    const group = groups.get(field.name);
+    if (group) group.push(field);
+    else groups.set(field.name, [field]);
+  }
+  return groups;
 }
 
 function fieldValues(field: Field): Values {
@@ -77,6 +88,21 @@ function canFill(field: Field, value: Values) {
   );
 }
 
+const VERSION =
+  /^(?:version|revision|round|seen(?:_key)?|state_key|list_version)$/u;
+
+function versionsOf(form: HTMLFormElement) {
+  return JSON.stringify(
+    [...form.elements].flatMap((field) =>
+      field instanceof HTMLInputElement &&
+      field.type === "hidden" &&
+      VERSION.test(field.name)
+        ? [[field.name, field.value]]
+        : []
+    )
+  );
+}
+
 const PAGE_STATE =
   /^(?:writer|request|version|revision|round|seen(?:_key)?|was_.*|shown(?:\..*)?|state_key|latest|replaces|items|conditions_version|list_version|page)$/u;
 
@@ -101,22 +127,68 @@ function formKey(form: HTMLFormElement) {
   ]);
 }
 
+const SPACE = /\s+/gu;
+const tidy = (text: string) => text.replace(SPACE, " ").trim();
+
+function fieldLabel(field: Field) {
+  const ids = field.getAttribute("aria-labelledby")?.trim().split(SPACE);
+  const referred = ids?.map((id) => document.getElementById(id)?.textContent);
+  const labels = [...(field.labels ?? [])].map((label) => {
+    const copy = label.cloneNode(true) as HTMLLabelElement;
+    for (const control of copy.querySelectorAll(
+      'input, select, textarea, [aria-hidden="true"]'
+    )) {
+      control.remove();
+    }
+    return copy.textContent;
+  });
+  return (
+    tidy(referred?.join(" ") ?? "") ||
+    tidy(field.getAttribute("aria-label") ?? "") ||
+    tidy(labels.join(" ")) ||
+    field.name.split("_").join(" ")
+  );
+}
+
+function currentText(field: Field) {
+  if (field instanceof HTMLSelectElement) {
+    return [...field.selectedOptions].map((option) => option.label || "empty");
+  }
+  if (field.matches(CHOICE)) {
+    return fieldValues(field).map(() => fieldLabel(field));
+  }
+  return [field.value || "empty"];
+}
+
+function currentField(fields: Field[]) {
+  const [first] = fields;
+  const legend =
+    fields.length > 1 && first?.matches(CHOICE)
+      ? first.closest("fieldset")?.querySelector("legend")?.textContent
+      : null;
+  return {
+    label: tidy(legend ?? "") || fields.map(fieldLabel).join(" / "),
+    text: fields.flatMap(currentText).join(", ") || "empty",
+  };
+}
+
 function restoreFields(
-  kept: Words,
+  edits: Words["fields"],
   groups: Map<string, Field[]>,
   baseline: Map<string, Values>
 ) {
-  let returned: "restored" | "changed" | undefined;
-  for (const [name, { before, value }] of kept.fields) {
+  const restored = new Map<string, Values>();
+  const conflicts = new Map<string, ReturnType<typeof currentField>>();
+  for (const [name, { before, value }] of edits) {
     const fields = groups.get(name);
     const shown = baseline.get(name);
     if (!(fields && shown && fields.every((field) => canFill(field, value))))
       continue;
+    restored.set(name, before);
+    if (!equal(shown, before)) conflicts.set(name, currentField(fields));
     for (const field of fields) fillField(field, value);
-    if (equal(shown, before)) returned ??= "restored";
-    else returned = "changed";
   }
-  return returned;
+  return { conflicts, restored };
 }
 
 /** Capture what this render showed, then overlay only the person's edits. */
@@ -130,60 +202,99 @@ export function openWords(form: HTMLFormElement, writer: string) {
     ].some((other) => other !== form && formKey(other) === key)
   )
     return;
-  const groups = Map.groupBy(fieldsOf(form), ({ name }) => name);
+  const groups = groupFields(form);
   let baseline = snapshot(groups);
+  const pageVersions = versionsOf(form);
   const privacy = form.querySelector<HTMLInputElement>("[data-draft-privacy]");
   const canKeepPrivacy = () =>
     privacy?.matches(
       'input[type="checkbox"]:enabled[name="private"][value="true"]'
     );
   const kept = words.get(key);
-  let returned: "restored" | "changed" | undefined;
-  if (kept && (kept.privacy === undefined || canKeepPrivacy())) {
-    if (privacy && kept.privacy !== undefined) privacy.checked = kept.privacy;
-    returned = restoreFields(kept, groups, baseline);
+  const canRestore = kept && (kept.privacy === undefined || canKeepPrivacy());
+  const { conflicts, restored } = restoreFields(
+    canRestore ? kept.fields : [],
+    groups,
+    baseline
+  );
+  if (canRestore && privacy && kept.privacy !== undefined) {
+    privacy.checked = kept.privacy;
   }
+  let firstVersions = restored.size
+    ? (kept?.versions ?? pageVersions)
+    : pageVersions;
+  const returned = restored.size
+    ? {
+        conflicts: [...conflicts].map(([name, current]) => ({
+          name,
+          ...current,
+        })),
+        recordChanged: firstVersions !== pageVersions,
+      }
+    : undefined;
   if (kept && !returned) words.delete(key);
+
+  function drop() {
+    if (owner !== writer) return;
+    words.delete(key);
+    restored.clear();
+    conflicts.clear();
+    firstVersions = versionsOf(form);
+  }
+
+  function keep(nextRequest?: string) {
+    if (owner !== writer) return;
+    if (privacy && !canKeepPrivacy()) {
+      drop();
+      return;
+    }
+    const fields: Words["fields"] = [];
+    for (const [name, group] of groupFields(form)) {
+      const before = restored.get(name) ?? baseline.get(name);
+      const value = group.flatMap(fieldValues);
+      if (before && (conflicts.has(name) || !equal(value, before))) {
+        fields.push([name, { before, value }]);
+      }
+    }
+    if (fields.length === 0) {
+      drop();
+      return;
+    }
+    const request = form.querySelector<HTMLInputElement>(
+      'input[type="hidden"][name="request"]'
+    );
+    words.set(key, {
+      fields,
+      privacy: privacy?.checked,
+      request: nextRequest ?? request?.value ?? null,
+      versions: firstVersions,
+    });
+  }
 
   return {
     returned,
     request: returned ? kept?.request : null,
-    drop() {
-      if (owner === writer) words.delete(key);
+    get needsChoice() {
+      return conflicts.size > 0;
     },
+    choose(useCurrent: boolean) {
+      if (owner !== writer) return;
+      if (useCurrent) {
+        for (const name of conflicts.keys()) {
+          const value = baseline.get(name);
+          if (!value) continue;
+          for (const field of groups.get(name) ?? []) fillField(field, value);
+        }
+      }
+      drop();
+      keep();
+    },
+    drop,
     restart() {
       if (owner !== writer) return;
-      words.delete(key);
-      baseline = snapshot(Map.groupBy(fieldsOf(form), ({ name }) => name));
+      drop();
+      baseline = snapshot(groupFields(form));
     },
-    keep() {
-      if (owner !== writer) return;
-      if (privacy && !canKeepPrivacy()) {
-        words.delete(key);
-        return;
-      }
-      const fields: Words["fields"] = [];
-      for (const [name, group] of Map.groupBy(
-        fieldsOf(form),
-        (field) => field.name
-      )) {
-        const before = baseline.get(name);
-        const value = group.flatMap(fieldValues);
-        if (before && !equal(value, before))
-          fields.push([name, { before, value }]);
-      }
-      if (fields.length === 0) {
-        words.delete(key);
-        return;
-      }
-      const request = form.querySelector<HTMLInputElement>(
-        'input[type="hidden"][name="request"]'
-      );
-      words.set(key, {
-        fields,
-        privacy: privacy?.checked,
-        request: request?.value ?? null,
-      });
-    },
+    keep,
   };
 }

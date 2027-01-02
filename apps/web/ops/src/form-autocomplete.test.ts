@@ -17,12 +17,16 @@ const DIALOG_FORMS: Record<string, number> = {
   "components/salesbus/settlements/ActionDialogs.tsx": 3,
 };
 
-it("sets autocomplete off on forms present at page load", () => {
+function sources() {
   const root = import.meta.dirname;
+  return readdirSync(root, { encoding: "utf8", recursive: true })
+    .filter((file) => file.endsWith(".tsx") && !file.includes(".test."))
+    .map((file) => [file, readFileSync(join(root, file), "utf8")] as const);
+}
+
+it("sets autocomplete off on forms present at page load", () => {
   const missing: Record<string, number> = {};
-  for (const file of readdirSync(root, { encoding: "utf8", recursive: true })) {
-    if (!file.endsWith(".tsx") || file.includes(".test.")) continue;
-    const source = readFileSync(join(root, file), "utf8");
+  for (const [file, source] of sources()) {
     const forms = source.matchAll(/<form\b(?:=>|[^>])*>/gu);
     const count = [...forms].filter(
       ([tag]) => !tag.includes('autoComplete="off"')
@@ -30,4 +34,18 @@ it("sets autocomplete off on forms present at page load", () => {
     if (count) missing[file] = count;
   }
   expect(missing).toEqual(DIALOG_FORMS);
+});
+
+it("keeps Ops field autocomplete off where a field supplies its own setting", () => {
+  const overrides: string[] = [];
+  for (const [file, source] of sources()) {
+    if (file === "components/users/code-form.tsx") continue;
+    for (const [setting] of source.matchAll(
+      /\bautocomplete\s*=\s*(?:"[^"]*"|'[^']*'|\{[^}]*\})/giu
+    )) {
+      if (setting !== 'autoComplete="off"')
+        overrides.push(`${file} ${setting}`);
+    }
+  }
+  expect(overrides).toEqual([]);
 });

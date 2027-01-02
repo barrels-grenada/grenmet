@@ -354,9 +354,21 @@ export function KeptForm({
     if (status === 403 && data.get("private") === "true") {
       form.reset();
       unsaved.delete(form);
+      setSaid({ text: "The private note was not kept. Write it again." });
+      return false;
     }
     setSaid(notSaved(status, answer, data, form));
     return false;
+  }
+
+  function keepAfterSave(form: HTMLFormElement, answer: Answer, same: boolean) {
+    if (!(stay && form.isConnected && answer.kind === "ok" && !answer.gone)) {
+      draft.saved();
+      return;
+    }
+    const next = comesBack && once ? crypto.randomUUID() : undefined;
+    if (next) setRequest(next);
+    draft.savedInPlace(same, next);
   }
 
   async function send(event: React.SubmitEvent<HTMLFormElement>) {
@@ -381,15 +393,7 @@ export function KeptForm({
       );
       const same = typed() === before;
       if (answer?.kind === "ok" || answer?.kind === "partial") {
-        const restart = Boolean(
-          stay &&
-            same &&
-            form.isConnected &&
-            answer.kind === "ok" &&
-            !answer.gone
-        );
-        draft.saved(restart);
-        if (restart && comesBack && once) setRequest(crypto.randomUUID());
+        keepAfterSave(form, answer, same);
       }
       if (form.isConnected && finish(form, data, answer, status, same)) return;
     } catch {
@@ -400,6 +404,10 @@ export function KeptForm({
   }
 
   function start(event: React.SubmitEvent<HTMLFormElement>) {
+    if (!draft.allowsSubmit()) {
+      event.preventDefault();
+      return;
+    }
     const others = [...underWay].some(
       ([form, ends]) => form !== event.currentTarget && (last || ends)
     );
@@ -422,6 +430,7 @@ export function KeptForm({
       data-draft-key={draftKey}
       data-keeps-words={comesBack ? "" : undefined}
       method="post"
+      noValidate={draft.needsChoice}
       onInput={(event) => {
         holdUnsaved(event.currentTarget);
         draft.keep();
@@ -438,18 +447,7 @@ export function KeptForm({
     >
       <WriterField />
       {request ? <input name="request" type="hidden" value={request} /> : null}
-      {draft.returned && !done ? (
-        <p className="text-muted-foreground" role="status">
-          <KeptWordsNotice changed={draft.returned === "changed"} />{" "}
-          <button
-            className="inline-flex min-h-11 items-center underline underline-offset-2"
-            onClick={startEmpty}
-            type="button"
-          >
-            Clear the form
-          </button>
-        </p>
-      ) : null}
+      {done ? null : <KeptWordsNotice draft={draft} onClear={startEmpty} />}
       <div className="space-y-4" inert={done || (busy && stay !== undefined)}>
         <KeptFormBusy value={busy}>{children}</KeptFormBusy>
       </div>

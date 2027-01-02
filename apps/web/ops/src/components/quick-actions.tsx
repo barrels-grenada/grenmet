@@ -62,8 +62,10 @@ export function QuickActions({
     path: string,
     success: string
   ) {
-    (path === "log-entry" ? log : incident).drop();
-    if (JSON.stringify([...data]) === JSON.stringify([...new FormData(form)])) {
+    const draft = path === "log-entry" ? log : incident;
+    const same =
+      JSON.stringify([...data]) === JSON.stringify([...new FormData(form)]);
+    if (same) {
       form.reset();
     } else {
       setStatus({
@@ -71,6 +73,7 @@ export function QuickActions({
         text: `${success} What you typed afterward is still here.`,
       });
     }
+    draft.savedInPlace(same);
     onDone?.();
   }
 
@@ -80,6 +83,7 @@ export function QuickActions({
     success: string
   ) {
     event.preventDefault();
+    if (!(path === "log-entry" ? log : incident).allowsSubmit()) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     setBusy(true);
@@ -131,17 +135,14 @@ export function QuickActions({
           className="bg-card min-w-0 space-y-2 rounded-md border p-4"
           data-keeps-words=""
           method="post"
+          noValidate={log.needsChoice}
           onInput={log.keep}
           onSubmit={(e) => submit(e, "log-entry", "Entry added.")}
           ref={logForm}
         >
           <WriterField />
           <h2 className="font-semibold">Add a log entry</h2>
-          {log.returned ? (
-            <p role="status">
-              <KeptWordsNotice changed={log.returned === "changed"} />
-            </p>
-          ) : null}
+          <KeptWordsNotice draft={log} />
           {logs.length > 1 ? (
             <label className="block text-sm">
               Log
@@ -178,17 +179,14 @@ export function QuickActions({
           className="bg-card min-w-0 space-y-2 rounded-md border p-4"
           data-keeps-words=""
           method="post"
+          noValidate={incident.needsChoice}
           onInput={incident.keep}
           onSubmit={(e) => submit(e, "incident", "Incident opened.")}
           ref={incidentForm}
         >
           <WriterField />
           <h2 className="font-semibold">Open an incident</h2>
-          {incident.returned ? (
-            <p role="status">
-              <KeptWordsNotice changed={incident.returned === "changed"} />
-            </p>
-          ) : null}
+          <KeptWordsNotice draft={incident} />
           <label className="block text-sm">
             Title
             <input className={FIELD} maxLength={200} name="title" required />

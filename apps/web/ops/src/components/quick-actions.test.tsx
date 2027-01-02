@@ -174,18 +174,76 @@ describe("noticeFromFlash", () => {
 });
 
 describe("Now drafts", () => {
-  const show = () =>
+  const show = (logs = [{ id: "example", name: "Example log" }]) =>
     render(
       <WriterProvider id="fixture-a">
         <QuickActions
           {...props}
           categories={[{ id: "example", name: "Example category" }]}
-          logs={[{ id: "example", name: "Example log" }]}
+          logs={logs}
         />
       </WriterProvider>
     );
   const type = (label: string | RegExp, value: string) =>
     fireEvent.input(screen.getByLabelText(label), { target: { value } });
+
+  it("shows the current log before sending the restored entry", async () => {
+    const desk = { id: "desk", name: "Desk log" };
+    const tower = { id: "tower", name: "Tower log" };
+    const apron = { id: "apron", name: "Apron log" };
+    show([desk, tower, apron]);
+    type("Log", "apron");
+    type(WHAT_HAPPENED, "Example entry");
+    cleanup();
+    show([tower, desk, apron]);
+    expect(screen.getByRole("term")).toHaveTextContent("Log");
+    expect(screen.getByRole("definition")).toHaveTextContent("Tower log");
+    const sent = vi.fn().mockResolvedValue(Response.json({}, { status: 201 }));
+    vi.stubGlobal("fetch", sent);
+    const save = screen.getByRole("button", { name: "Add entry" });
+    fireEvent.click(save);
+    expect(sent).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Use the current text" })
+    );
+    fireEvent.click(save);
+    await screen.findByText("Entry added.");
+    expect(JSON.parse(sent.mock.calls[0]?.[1].body)).toMatchObject({
+      logId: "tower",
+      text: "Example entry",
+    });
+  });
+
+  it.each([
+    [WHAT_HAPPENED, "Add entry", "Entry added."],
+    ["Title", "Open incident", "Incident opened."],
+  ])(
+    "keeps later typing as soon as %s is saved",
+    async (field, button, result) => {
+      show();
+      type(field, "First words");
+      let finish: (response: Response) => void = () => undefined;
+      const sent = vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            finish = resolve;
+          })
+      );
+      vi.stubGlobal("fetch", sent);
+      fireEvent.click(screen.getByRole("button", { name: button }));
+      expect(sent).toHaveBeenCalledOnce();
+      type(field, "Later words");
+      finish(Response.json({}, { status: 201 }));
+      expect(
+        await screen.findByText(
+          `${result} What you typed afterward is still here.`
+        )
+      ).toBeVisible();
+      cleanup();
+      show();
+      expect(screen.getByLabelText(field)).toHaveValue("Later words");
+    }
+  );
 
   it("restores both entries independently and clears only the saved one", async () => {
     const initial = show();

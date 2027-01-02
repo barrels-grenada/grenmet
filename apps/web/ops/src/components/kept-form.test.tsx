@@ -606,7 +606,8 @@ describe("page drafts", () => {
     id = "one",
     changed = false,
     privacy?: "on" | "disabled",
-    stay = false
+    stay = false,
+    version = changed ? "v2" : "v1"
   ) {
     return render(
       <WriterProvider id="fixture-account">
@@ -621,7 +622,17 @@ describe("page drafts", () => {
           }
         >
           <input name="record" type="hidden" value={id} />
-          <input name="version" type="hidden" value={changed ? "v2" : "v1"} />
+          {[
+            "version",
+            "revision",
+            "round",
+            "seen",
+            "seen_key",
+            "state_key",
+            "list_version",
+          ].map((name) => (
+            <input key={name} name={name} type="hidden" value={version} />
+          ))}
           <input name="was_team" type="hidden" value={changed ? "v2" : "v1"} />
           <input
             aria-label="Title"
@@ -633,6 +644,18 @@ describe("page drafts", () => {
             defaultValue={changed ? "Server note" : ""}
             name="note"
           />
+          <label>
+            Shift
+            <select defaultValue={changed ? "evening" : "morning"} name="shift">
+              <option value="morning">Morning shift</option>
+              <option value="evening">Evening shift</option>
+              <option value="night">Night shift</option>
+            </select>
+          </label>
+          <label>
+            Radio call
+            <input defaultValue={changed ? "" : "Tower"} name="call" />
+          </label>
           <input aria-label="Signature" data-no-draft="" name="signature" />
           <input aria-label="Password" name="password" type="password" />
           <input
@@ -678,11 +701,108 @@ describe("page drafts", () => {
     expect(screen.getByLabelText("Title")).toHaveValue("");
     expect(screen.getByLabelText("Note")).toHaveValue("Server note");
     expect(screen.getByLabelText("Choice")).not.toBeChecked();
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "A field you edited has changed"
-    );
+    expect(screen.getByRole("definition")).toHaveTextContent("Server title");
     const form = screen.getByLabelText<HTMLInputElement>("Title").form;
     expect(form && new FormData(form).get("version")).toBe("v2");
+  });
+
+  it.each(["Use the current text", "Keep my text"])(
+    "sends the current version after choosing %s",
+    async (choice) => {
+      open();
+      type("Title", "My title");
+      type("Radio call", "Approach");
+      fireEvent.input(screen.getByLabelText("Shift"), {
+        target: { value: "night" },
+      });
+      fireEvent.click(screen.getByLabelText("Choice"));
+      cleanup();
+      open("one", true);
+
+      expect(
+        screen.getAllByRole("term").map((term) => term.textContent)
+      ).toEqual(["Title", "Shift", "Radio call"]);
+      expect(
+        screen.getAllByRole("definition").map((value) => value.textContent)
+      ).toEqual(["Server title", "Evening shift", "empty"]);
+      const sent = answer(422, { message: "Example response." });
+      const save = screen.getByRole("button", { name: "Save" });
+      fireEvent.click(save);
+      expect(sent).not.toHaveBeenCalled();
+      expect(document.activeElement).toHaveTextContent(
+        "Choose which text to use before sending."
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: choice }));
+      fireEvent.click(save);
+      await screen.findByText("Example response.");
+      expect(JSON.parse(sent.mock.calls[0]?.[1].body)).toMatchObject({
+        title: choice === "Keep my text" ? "My title" : "Server title",
+        shift: choice === "Keep my text" ? "night" : "evening",
+        call: choice === "Keep my text" ? "Approach" : "",
+        note: "Server note",
+        version: "v2",
+      });
+      expect(screen.getByLabelText("Choice")).not.toBeChecked();
+    }
+  );
+
+  it("compares with the first field values until a choice is made", () => {
+    open();
+    type("Title", "My title");
+    cleanup();
+    open("one", true);
+    type("Title", "My latest title");
+    cleanup();
+    open("one", true);
+    expect(screen.getByRole("definition")).toHaveTextContent("Server title");
+    expect(screen.getByLabelText("Title")).toHaveValue("My latest title");
+    fireEvent.click(screen.getByRole("button", { name: "Keep my text" }));
+    cleanup();
+    open("one", true);
+    expect(screen.getByLabelText("Title")).toHaveValue("My latest title");
+    expect(screen.queryByRole("definition")).toBeNull();
+  });
+
+  it("keeps the first version values and sends without a choice for a version change alone", async () => {
+    open();
+    type("Note", "My note");
+    cleanup();
+    open("one", false, undefined, false, "v2");
+    const sentence = "The record has changed since you started editing.";
+    expect(screen.getByRole("status")).toHaveTextContent(sentence);
+    type("Note", "My latest note");
+    cleanup();
+    open("one", false, undefined, false, "v2");
+    expect(screen.getByRole("status")).toHaveTextContent(sentence);
+    expect(screen.queryByRole("button", { name: "Keep my text" })).toBeNull();
+    const sent = answer(422, { message: "Example response." });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("Example response.");
+    expect(JSON.parse(sent.mock.calls[0]?.[1].body)).toMatchObject({
+      note: "My latest note",
+      version: "v2",
+      revision: "v2",
+      round: "v2",
+      seen: "v2",
+      seen_key: "v2",
+      state_key: "v2",
+      list_version: "v2",
+    });
+  });
+
+  it("keeps and restores text with the usual Map methods", () => {
+    const groupBy = Map.groupBy;
+    Map.groupBy = undefined as unknown as typeof Map.groupBy;
+    try {
+      open();
+      type("Note", "Example note");
+      cleanup();
+      open();
+      expect(screen.getByLabelText("Note")).toHaveValue("Example note");
+    } finally {
+      Map.groupBy = groupBy;
+    }
   });
 
   it("keeps a typed note and asks for each declaration again", () => {
@@ -737,6 +857,22 @@ describe("page drafts", () => {
     }
   );
 
+  it("asks for a fresh private note after the form is cleared", async () => {
+    open("one", false, "on");
+    fireEvent.click(screen.getByLabelText("Private"));
+    type("Note", "Example private note");
+    answer(403, { message: "Send this again." });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The private note was not kept. Write it again."
+    );
+    expect(screen.getByLabelText("Note")).toHaveValue("");
+    cleanup();
+    open("one", false, "on");
+    expect(screen.getByLabelText("Note")).toHaveValue("");
+    expect(screen.getByLabelText("Private")).not.toBeChecked();
+  });
+
   it("clears drafts on sign-out", () => {
     open();
     type("Note", "Example note");
@@ -769,7 +905,7 @@ describe("page drafts", () => {
   });
 
   it.each([false, true])(
-    "clears a saved draft even with later typing (stay %s)",
+    "keeps later typing only on a form that stays usable (stay %s)",
     async (stay) => {
       open("one", false, undefined, stay);
       type("Note", "First words");
@@ -789,11 +925,13 @@ describe("page drafts", () => {
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "is not saved"
       );
-      type("Note", "More words");
       cleanup();
       open("one", false, undefined, stay);
-      expect(screen.getByLabelText("Note")).toHaveValue("");
-      expect(screen.queryByRole("status")).toBeNull();
+      const note = screen.getByLabelText<HTMLTextAreaElement>("Note");
+      expect(note).toHaveValue(stay ? "Later words" : "");
+      const request = note.form && new FormData(note.form).get("request");
+      if (stay) expect(request).toHaveLength(36);
+      else expect(request).toBe("request");
     }
   );
 });

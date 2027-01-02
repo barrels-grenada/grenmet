@@ -40,4 +40,8 @@ export const sessionAccessTokenResponseSchema = z.object({
    * it; null means not granted. Staff apps and the account keep this projection.
    */
   user: sessionUserPublicSchema,
+  /**
+   * Recorded Under 13
+   */
+  recorded_under_13: z.union([z.boolean(), z.null().nullable()]).optional(),
 });

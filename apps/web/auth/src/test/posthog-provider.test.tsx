@@ -672,7 +672,7 @@ it.each([
   }
 );
 
-it("only counts a signed-in account of unknown age, even after an Accept", async () => {
+it("only counts when told to count only, even after an Accept", async () => {
   state.pathname = "/";
   accept();
   render(
@@ -723,4 +723,14 @@ it("clears a stored identifier on a Decline made on a member page", () => {
   });
   expect(localStorage.getItem("ph_test")).toBeNull();
   expect(posthog.capture).not.toHaveBeenCalled();
+});
+
+it("keeps the opt-in after a sign-out resets the identity", async () => {
+  accept();
+  await startAnalytics(config);
+  posthog.get_property.mockReturnValue("identified");
+  posthog.opt_in_capturing.mockClear();
+  resetIdentity();
+  expect(posthog.reset).toHaveBeenCalled();
+  expect(posthog.opt_in_capturing).toHaveBeenCalled();
 });

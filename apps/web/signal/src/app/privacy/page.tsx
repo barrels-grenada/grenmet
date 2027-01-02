@@ -39,16 +39,16 @@ export default function PrivacyPage() {
         </p>
         <p>
           Further analytics is yours to accept or decline. Outside the European
-          Union, Iceland, Liechtenstein, Norway and the United Kingdom it is on
-          until you decline; inside them, or where we cannot tell, it is off
-          until you accept. To know which, your browser asks Cloudflare, which
-          serves this site, for your country. While analytics is on, Google
-          Analytics and PostHog count the section of the site you opened (for
-          example &ldquo;news&rdquo;), a few named actions such as opening a
-          category or a download, and the version of the site. PostHog also
-          receives a random visit id and tab id, and the time you leave the
-          page. Neither receives your name, your email address or anything you
-          type.
+          Union, Iceland, Liechtenstein, Norway, the United Kingdom, Gibraltar,
+          Jersey, Guernsey and the Isle of Man it is on until you decline;
+          inside them, or where we cannot tell, it is off until you accept. To
+          know which, your browser asks Cloudflare, which serves this site, for
+          your country. While analytics is on, Google Analytics and PostHog
+          count the section of the site you opened (for example
+          &ldquo;news&rdquo;), a few named actions such as opening a category or
+          a download, and the version of the site. PostHog also receives a
+          random visit id and tab id, and the time you leave the page. Neither
+          receives your name, your email address or anything you type.
         </p>
         <p>
           Both services receive your IP address, because your browser contacts
@@ -56,7 +56,8 @@ export default function PrivacyPage() {
           analytics is on, Google Analytics sets cookies in your browser and
           PostHog stores an anonymous identifier there. There is no advertising
           and no recording of your screen. If you accept, we ask again after six
-          months. A Decline is kept until you change it.
+          months. A Decline is kept until you change it or your browser clears
+          it.
         </p>
         <p>
           You can change your choice at any time; declining removes those

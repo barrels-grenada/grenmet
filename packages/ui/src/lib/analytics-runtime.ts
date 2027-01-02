@@ -204,6 +204,17 @@ function identifyEvent(
 }
 
 /**
+ * A new anonymous id. The SDK's `reset()` also forgets the opt-in, and then it
+ * sends nothing until the next start, so the state of this page is said again.
+ */
+function forgetStoredIdentity(posthog: PostHog): void {
+  posthog.reset();
+  if (mode === "consented")
+    posthog.opt_in_capturing({ captureEventName: false });
+  else posthog.opt_out_capturing();
+}
+
+/**
  * Links this browser to the opaque Barrels user ID (ADR-0075 decision 6).
  * Only an accepted choice identifies, and only a UUID is sent: never an email,
  * name or phone number. Never calls Sentry.
@@ -219,7 +230,7 @@ export function identifyUser(userId: string): void {
       (client.get_property("$user_state") === "identified" &&
         client.get_distinct_id() !== id)
     )
-      client.reset();
+      forgetStoredIdentity(client);
     identifiedId = id;
     client.identify(id);
   } catch {
@@ -231,7 +242,8 @@ export function identifyUser(userId: string): void {
 export function resetIdentity(): void {
   identifiedId = null;
   try {
-    if (client?.get_property("$user_state") === "identified") client.reset();
+    if (client?.get_property("$user_state") === "identified")
+      forgetStoredIdentity(client);
   } catch {
     /* Best effort SDK cleanup. */
   }

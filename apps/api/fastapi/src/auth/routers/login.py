@@ -23,6 +23,7 @@ from src.auth import (
     breached_passwords,
     closed_accounts,
     closures,
+    dob,
     modern_service,
     service,
     sessions,
@@ -380,7 +381,7 @@ async def exchange_session_for_access_token(
         )
 
     db_session, user, access_token, access_token_expires_at = exchange
-    return _session_auth_response(
+    response = _session_auth_response(
         access_token=access_token,
         access_token_expires_at=access_token_expires_at,
         session_token=None,
@@ -388,6 +389,9 @@ async def exchange_session_for_access_token(
         user=user,
         user_public=await app_consent.session_user(session, user, db_session.app_name),
     )
+    if db_session.app_name == "events":
+        response.recorded_under_13 = dob.recorded_under_13(user)
+    return response
 
 
 @router.post(

@@ -15,7 +15,7 @@ the corporate website.
 3. For a cover, choose a GAA image with alt text and a credit. Add missing details in Media first.
 4. Save as **Draft** to keep working or **Ready for review** to submit it. A writer can change their own unpublished articles.
 5. A publisher can edit any GAA article and change a reviewed article to **Published**. The address follows the title until first publication, then stays fixed.
-6. Leave the two scheduling fields empty to show it immediately and keep it up. To take it down, change its status to **Draft** and save. Publishers can check the publication log.
+6. Leave the two scheduling fields empty to show it with the next build of the website and keep it up. A time in them counts from the next build after it, because the website is built and then read. To take it down, change its status to **Draft** and save. Publishers can check the publication log.
 
 ## From the Desk posts
 

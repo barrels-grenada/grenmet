@@ -24,6 +24,14 @@ import { isFeedRead } from "../lib/reader-fields";
 import { limitCmsReaderSort } from "../lib/reader-sort";
 import { assignTenant } from "../lib/tenants";
 
+/** The corporate website is built once and then read, so a time counts from the next build. */
+const GAA_WHEN: Partial<Record<string, string>> = {
+  publishAt:
+    "Optional. The article appears when the website is next built after this time. Leave empty to show it with the next build.",
+  unpublishAt:
+    "Optional. The article leaves the website when it is next built after this time, not at the time itself. It stays in the CMS.",
+};
+
 interface PublicationOptions {
   description?: string;
   fields: Field[];
@@ -64,6 +72,11 @@ export function publicationCollection({
   const workflow = workflowFields.flatMap((field): Field[] => {
     if (!("name" in field)) return [field];
     if (field.name === "authorName") return [];
+    const when = publication === GAA && GAA_WHEN[field.name];
+    if (when)
+      return [
+        { ...field, admin: { ...field.admin, description: when } } as Field,
+      ];
     if (
       publication === GAA &&
       field.name === "publishedAt" &&
@@ -162,9 +175,9 @@ export const addressHook =
     return data;
   };
 
-export const titleField: Field = {
+export const titleField = {
   name: "title",
   type: "text",
   required: true,
   maxLength: 160,
-};
+} satisfies Field;

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Grenmet server health check. READ ONLY: changes nothing, restarts nothing.
 # Run from your own machine, so nothing is copied to the server:
-#   ssh -t deploy@<host> "$(cat scripts/ops/server-check.sh)" | tee check.txt
+#   ssh -t deploy@<host> "$(cat scripts/ops/server-check.sh)" | tee ~/server-check.txt
 # The output describes a live server: keep it out of this public repository.
 # Prints names, counts and sizes. Never prints environment values or file contents. Error messages
 # can carry secrets, so they are only counted; the one log text shown is proxy certificate errors.
@@ -9,9 +9,14 @@ export LC_ALL=C TERM=dumb
 # Ask for the sudo password once (some checks need it). Skipping it is fine.
 sudo -n true 2>/dev/null || sudo -v -p 'sudo password (Enter 3 times to skip): ' || true
 
-s() { sudo -n "$@" 2>/dev/null; }
+s() { sudo -n timeout 40 "$@" 2>/dev/null; }
 t() { timeout 40 "$@" 2>/dev/null; }
 h() { printf '\n== %s ==\n' "$1"; }
+# Lines matching a pattern in a command's output, or "?" if the command could not be run.
+count() {
+  local p=$1 o; shift
+  if o=$("$@" 2>&1); then printf '%s' "$o" | grep -ciE -- "$p"; else echo '?'; fi
+}
 D=docker; t docker ps -q >/dev/null || D="sudo -n docker"
 d() { timeout 40 $D "$@" 2>/dev/null; }
 
@@ -23,7 +28,7 @@ mask() {
     -e 's/[[:alnum:]._%+-]+@[[:alnum:]-]+(\.[[:alnum:]-]+)*\.[[:alpha:]]{2,}/<email>/g' \
     -e 's/\b(127\.[0-9]+\.[0-9]+\.[0-9]+|0\.0\.0\.0)\b/qQz\1qQz/g' \
     -e 's/\b(10\.[0-9]+|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\.[0-9]+\.[0-9]+\b/<private-ip>/g' \
-    -e 's/\b100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]+\.[0-9]+\b/<tailnet-ip>/g' \
+    -e 's/\b100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]+\.[0-9]+\b/<private-ip>/g' \
     -e 's/\b([0-9]{1,3}\.){3}[0-9]{1,3}\b/<public-ip>/g' \
     -e 's/\b([0-9a-fA-F]{1,4}:){3,7}[0-9a-fA-F:]*[0-9a-fA-F]{1,4}\b/<ip6>/g' \
     -e 's/\b[0-9a-fA-F]{1,4}(:[0-9a-fA-F]{1,4})*::([0-9a-fA-F]{1,4}(:[0-9a-fA-F]{1,4})*)?/<ip6>/g' \
@@ -67,12 +72,16 @@ main() {
     d stats --no-stream --format '{{.Name}} {{.MemPerc}} {{.CPUPerc}}' | sort
     echo "-- error-like log lines in 24h (counts only)"
     for n in $(d ps -a --format '{{.Names}}' | sort); do
-      c=$(timeout 40 $D logs --since 24h "$n" 2>&1 | grep -ciE '\berror\b|exception|traceback|critical|fatal')
+      c=$(count '\berror\b|exception|traceback|critical|fatal' timeout 40 $D logs --since 24h "$n")
       [ "$c" = 0 ] || printf '%s=%s ' "$n" "$c"
     done; echo
     echo "-- database error lines 24h (counts only)"
     n=$(d ps --filter label=com.docker.compose.service=db --format '{{.Names}}' | head -1)
-    [ -z "$n" ] || echo "$(timeout 40 $D logs --since 24h "$n" 2>&1 | grep -oE '(ERROR|FATAL|PANIC):' | tr -d ':' | sort | uniq -c | awk '{printf "%s=%s ",$2,$1}')"
+    if [ -n "$n" ]; then
+      if o=$(timeout 40 $D logs --since 24h "$n" 2>&1); then
+        printf '%s' "$o" | grep -oE '(ERROR|FATAL|PANIC):' | tr -d ':' | sort | uniq -c | awk '{printf "%s=%s ",$2,$1}'; echo
+      else echo '?'; fi
+    fi
     echo "-- docker disk"
     d system df --format '{{.Type}}: total={{.TotalCount}} size={{.Size}} reclaimable={{.Reclaimable}}'
   fi
@@ -80,7 +89,7 @@ main() {
   h DATABASE
   db=$(d ps --filter label=com.docker.compose.service=db --format '{{.Names}}' | head -1)
   if [ -z "$db" ]; then echo "db container not found"; else
-    q() { d exec "$db" sh -c 'psql -U "$POSTGRES_USER" -d postgres -XAt -c "$1"' sh "$1"; }
+    q() { d exec "$db" sh -c 'PGOPTIONS="-c statement_timeout=30000" psql -U "$POSTGRES_USER" -d postgres -XAt -c "$1"' sh "$1"; }
     echo "version=$(q 'show server_version') connections=$(q 'select count(*) from pg_stat_activity')/$(q 'show max_connections')"
     echo "sizes: $(q "select string_agg(datname||'='||pg_size_pretty(pg_database_size(datname)), ' ' order by datname) from pg_database where not datistemplate")"
     echo "cache_hit_pct=$(q 'select round(100*sum(blks_hit)/nullif(sum(blks_hit+blks_read),0),2) from pg_stat_database') deadlocks=$(q 'select sum(deadlocks) from pg_stat_database') temp=$(q 'select pg_size_pretty(sum(temp_bytes)) from pg_stat_database')"
@@ -97,7 +106,7 @@ main() {
 
   h "UNITS AND TIMERS"
   echo "failed: $(t systemctl --failed --no-legend --plain | awk '{printf "%s ",$1}')"
-  for u in docker unattended-upgrades fail2ban tailscaled probes.timer; do printf '%s=%s ' "$u" "$(systemctl is-active "$u" 2>/dev/null)"; done; echo
+  for u in docker unattended-upgrades fail2ban probes.timer; do printf '%s=%s ' "$u" "$(systemctl is-active "$u" 2>/dev/null)"; done; echo
   echo "runners: $(t systemctl list-units --all 'actions.runner*' --no-legend --plain | awk '{printf "%s(%s) ",$1,$4}')"
   echo "timers (name, last run):"
   for u in $(t systemctl list-timers --all --no-legend --plain | grep -oE '[^ ]+\.timer'); do
@@ -113,9 +122,9 @@ main() {
   echo "ufw: $(s ufw status verbose | grep -E '^(Status|Default)' | tr '\n' ' ')"
   echo "ufw rules (port action from):"
   s ufw status | awk '/ALLOW|DENY|LIMIT|REJECT/' | mask | sed 's/ *#.*//' | sort | uniq -c | head -20
-  echo "DOCKER-USER rules: $(s iptables -S DOCKER-USER | grep -c '^-A')"
+  echo "DOCKER-USER rules: $(count '^-A' s iptables -S DOCKER-USER)"
   s sshd -T | grep -E '^(permitrootlogin|passwordauthentication|kbdinteractiveauthentication) ' | tr '\n' ' '; echo
-  echo "failed ssh logins 24h: $(s journalctl -u ssh --since -24h -q | grep -cE 'Failed|Invalid user')"
+  echo "failed ssh logins 24h: $(count 'Failed|Invalid user' s journalctl -u ssh --since -24h -q)"
 
   h CERTIFICATES
   hosts=$(for id in $(d ps -q); do d inspect --format '{{range $k,$v := .Config.Labels}}{{println $v}}{{end}}' "$id" | grep -oE 'Host(SNI)?\(`[a-z0-9.-]+`\)' | cut -d'`' -f2; done | sort -u)
@@ -126,18 +135,21 @@ main() {
   done | sort -k1n
   px=$(d ps --filter label=com.docker.compose.service=proxy --format '{{.Names}}' | head -1)
   if [ -n "$px" ]; then
-    errs=$(timeout 40 $D logs --since 336h "$px" 2>&1 | grep -v '^{' | grep -iE 'acme|certificate' | grep -E 'ERR|level=error')
-    echo "proxy certificate errors, 14d of kept log: $(printf '%s' "$errs" | grep -c .) (last 3 below)"
-    printf '%s\n' "$errs" | tail -3 | cut -c1-300
+    if o=$(timeout 40 $D logs --since 336h "$px" 2>&1); then
+      errs=$(printf '%s\n' "$o" | grep -v '^{' | grep -iE 'acme|certificate' | grep -E 'ERR|level=error')
+      echo "proxy certificate errors, 14d of kept log: $(printf '%s' "$errs" | grep -c .) (last 3 below)"
+      printf '%s\n' "$errs" | tail -3 | mask | cut -c1-300
+    else echo "proxy certificate errors: ?"; fi
     echo "proxy log starts: $(timeout 40 $D logs -t "$px" 2>&1 | head -1 | cut -c1-16)"
   fi
 
   h "ERRORS, 24h and 7d"
-  echo "system err lines 24h: $(s journalctl -p err --since -24h -q --no-pager | wc -l)"
+  echo "system err lines 24h: $(count . s journalctl -p err --since -24h -q --no-pager)"
   echo "by source: $(s journalctl -p err --since -24h -q -o json --output-fields=SYSLOG_IDENTIFIER | grep -oE '"SYSLOG_IDENTIFIER":"[^"]*"' | cut -d'"' -f4 | sort | uniq -c | sort -rn | head -6 | awk '{printf "%s=%s ",$2,$1}')"
-  echo "kernel out-of-memory kills 7d: $(s journalctl -k --since -7d -q | grep -ciE 'out of memory|oom-kill')"
+  echo "kernel out-of-memory kills 7d: $(count 'out of memory|oom-kill' s journalctl -k --since -7d -q)"
   echo "sudo used: $(sudo -n true 2>/dev/null && echo yes || echo 'NO, some lines above are empty')"
   echo "== END =="
 }
 
-main 2>/dev/null | mask
+# Control characters from log text must not reach the reader's terminal.
+main 2>/dev/null | mask | tr -d '\000-\010\013-\037\177'

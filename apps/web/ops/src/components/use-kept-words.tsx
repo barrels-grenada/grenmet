@@ -134,9 +134,11 @@ const NOTICE_BUTTON =
 export function KeptWordsNotice({
   draft,
   onClear,
+  onChoose,
 }: {
   draft: ReturnType<typeof useKeptWords>;
   onClear?: () => void;
+  onChoose?: () => void;
 }) {
   const late = draft.late ? <p role="status">{draft.late}</p> : null;
   if (!draft.returned) return late;
@@ -173,14 +175,20 @@ export function KeptWordsNotice({
           <div className="flex flex-wrap gap-x-4">
             <button
               className={NOTICE_BUTTON}
-              onClick={() => draft.choose(true)}
+              onClick={() => {
+                draft.choose(true);
+                onChoose?.();
+              }}
               type="button"
             >
               Use the current text
             </button>
             <button
               className={NOTICE_BUTTON}
-              onClick={() => draft.choose(false)}
+              onClick={() => {
+                draft.choose(false);
+                onChoose?.();
+              }}
               type="button"
             >
               Keep my text

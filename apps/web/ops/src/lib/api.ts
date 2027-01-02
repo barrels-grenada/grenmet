@@ -61,11 +61,14 @@ export class OpsApiError extends Error {
   /** The API's own words for a refusal, when it sent a sentence. */
   readonly detail?: string;
 
-  constructor(status: number, detail?: string) {
+  readonly code?: string;
+
+  constructor(status: number, detail?: string, code?: string) {
     super(`Request failed (${status})`);
     this.name = "OpsApiError";
     this.status = status;
     this.detail = detail;
+    this.code = code;
   }
 }
 
@@ -85,10 +88,14 @@ export function safeId(id: string): string {
 /** An API refusal as this app's error, with the API's sentence when it sent one. */
 function refusal(error: unknown): unknown {
   if (!isAuthApiError(error)) return error;
-  const detail = (error.body as { detail?: unknown } | undefined)?.detail;
+  const { detail, code } = (error.body ?? {}) as {
+    detail?: unknown;
+    code?: unknown;
+  };
   return new OpsApiError(
     error.status,
-    typeof detail === "string" ? detail.slice(0, 300) : undefined
+    typeof detail === "string" ? detail.slice(0, 300) : undefined,
+    typeof code === "string" ? code : undefined
   );
 }
 

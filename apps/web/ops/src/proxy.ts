@@ -25,6 +25,7 @@ import {
   lostCookie,
 } from "@/lib/notice";
 import { PASS_PAGE } from "@/lib/passes/pages";
+import { PURCHASE_PAGE } from "@/lib/purchase/pages";
 import { REPORT_PAGE } from "@/lib/report-pages";
 import {
   isSameOrigin,
@@ -143,6 +144,7 @@ function spendFlash(request: NextRequest, response: NextResponse) {
     BUDGET_PAGE,
     WORK_PAGE,
     MAINTENANCE_PAGE,
+    PURCHASE_PAGE,
     REQUEST_PAGE,
     TICKET_PAGE,
   ];

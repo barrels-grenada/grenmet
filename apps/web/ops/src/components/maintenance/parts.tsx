@@ -73,12 +73,14 @@ export function SaveForm({
   action,
   label,
   once,
+  uncertain,
   children,
 }: {
   back: string;
   action: string;
   label: string;
   once?: string;
+  uncertain?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -87,6 +89,8 @@ export function SaveForm({
       className="max-w-xl space-y-3"
       comesBack={Boolean(once)}
       once={once}
+      uncertain={uncertain}
+      uncertainRead={uncertain ? back : undefined}
     >
       {children}
       <div className="flex flex-wrap gap-2">

@@ -25,6 +25,9 @@ vi.mock("@/lib/budget/switch", () => ({ budgetOn }));
 const budgetAccess = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/budget/data", () => ({ budgetAccess }));
 
+const purchaseAccess = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/purchase/data", () => ({ purchaseAccess }));
+
 import { fieldMenu, NO_FIELD_WORK } from "./field-menu";
 
 beforeEach(() => {
@@ -37,6 +40,7 @@ beforeEach(() => {
   guardingMe.mockRejectedValue(new Error("403"));
   tenancyMe.mockRejectedValue(new Error("403"));
   budgetOn.mockResolvedValue(true);
+  purchaseAccess.mockRejectedValue(new Error("404"));
   budgetAccess.mockRejectedValue(new Error("403"));
 });
 
@@ -144,4 +148,15 @@ it("offers Security to who may see the board, not to an owner without a role", a
   expect(await fieldMenu("gaa")).toEqual({ ...NO_FIELD_WORK, security: true });
   guardingMe.mockResolvedValue({ can: ["guarding.team.manage"] });
   expect(await fieldMenu("mbia")).toEqual(NO_FIELD_WORK);
+});
+
+it("offers purchase orders only when its API admits the account", async () => {
+  purchaseAccess.mockResolvedValueOnce({ data: [] });
+  expect(await fieldMenu("fictional")).toEqual({
+    ...NO_FIELD_WORK,
+    purchases: true,
+  });
+  purchaseAccess.mockRejectedValueOnce(new Error("403"));
+  expect(await fieldMenu("fictional")).toEqual(NO_FIELD_WORK);
+  expect(await fieldMenu("fictional")).toEqual(NO_FIELD_WORK);
 });

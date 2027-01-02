@@ -55,7 +55,7 @@ export type ActionResult =
   | { kind: "partial"; message: string }
   | { kind: "signed-out" }
   | { kind: "not-found" }
-  | { kind: "forbidden"; message: string }
+  | { kind: "forbidden"; message: string; code?: "step_up_required" }
   /** Another person signed in since the form was opened. */
   | { kind: "other-person"; message: string }
   /** The form did not say who opened it, as on a page from before an update. */
@@ -97,7 +97,14 @@ export function isRefusal(error: unknown): boolean {
 export function failure(error: unknown): ActionResult {
   if (error instanceof OpsApiError) {
     if (error.status === 401) return { kind: "signed-out" };
-    if (error.status === 403) return { kind: "forbidden", message: FORBIDDEN };
+    if (error.status === 403)
+      return {
+        kind: "forbidden",
+        message: FORBIDDEN,
+        ...(error.code === "step_up_required"
+          ? { code: "step_up_required" as const }
+          : {}),
+      };
     if (error.status === 409) return { kind: "conflict", message: CONFLICT };
   }
   const failed = {

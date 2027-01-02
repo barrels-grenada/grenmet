@@ -72,6 +72,9 @@ const STEPS = [
 const paramsOf = (path: string) =>
   Promise.resolve({
     ...shared,
+    ...(path.includes("/purchase-orders/")
+      ? { action: "approve", id: "10000000-0000-4000-8000-000000000001" }
+      : {}),
     step: STEPS.find(([part]) => path.includes(part))?.[1] ?? "pause",
   });
 const api = vi.fn();

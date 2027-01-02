@@ -10,6 +10,7 @@ import { INSPECTION_SUBJECT, INSPECTION_TYPED } from "@/lib/inspections/pages";
 import { LOG_START_WORDS } from "@/lib/log-start-words";
 import { MAINTENANCE_SUBJECT } from "@/lib/maintenance/pages";
 import { PASS_SUBJECT } from "@/lib/passes/pages";
+import { PURCHASE_SUBJECT } from "@/lib/purchase/pages";
 import { REPORT_SUBJECT, REPORT_TYPED } from "@/lib/report-pages";
 import { REQUEST_SUBJECT, REQUEST_TYPED } from "@/lib/requests/pages";
 import { TENANCY_SUBJECT } from "@/lib/tenancies/pages";
@@ -88,6 +89,7 @@ const SUBJECT = {
   ...TENANCY_SUBJECT,
   ...WORK_SUBJECT,
   ...MAINTENANCE_SUBJECT,
+  ...PURCHASE_SUBJECT,
   // Safety (one code for each change of an issue).
   "issue-new": "The issue is reported.",
   "issue-stage": "The issue moved to its next step.",

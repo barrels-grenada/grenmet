@@ -55,6 +55,8 @@ function statusOf(result: ActionResult): number {
 
 /** As the API or the field check worded it: a draft keeps only listed reasons. */
 export function messageOf(result: ActionResult): string {
+  if (result.kind === "forbidden" && result.code)
+    return "This change needs a fresh two-step check. Open the form with scripts on to enter your authenticator code.";
   if ("message" in result) return result.message;
   if (result.kind === "not-found") return "Organisation not found.";
   return SIGNED_OUT_REASON;
@@ -182,6 +184,9 @@ function answerJson(
   const answer = NextResponse.json(
     {
       kind: result.kind,
+      ...(result.kind === "forbidden" && result.code
+        ? { code: result.code }
+        : {}),
       message: sentence(messageOf(result)),
       ...(result.kind === "conflict" && result.again
         ? { again: result.again }

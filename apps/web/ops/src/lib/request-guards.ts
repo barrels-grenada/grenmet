@@ -8,6 +8,7 @@ import { inspectionFormPage } from "@/lib/inspections/pages";
 import { maintenanceFormPage } from "@/lib/maintenance/pages";
 import { lostCookie, SIGNED_OUT_FLASH } from "@/lib/notice";
 import { passFormPage } from "@/lib/passes/pages";
+import { purchaseFormPage } from "@/lib/purchase/pages";
 import { reportFormPage } from "@/lib/report-pages";
 import { requestFormPage } from "@/lib/requests/pages";
 import { tenancyFormPage } from "@/lib/tenancies/pages";
@@ -82,6 +83,7 @@ function formPage(pathname: string): string {
     budgetFormPage(org, route) ??
     workFormPage(org, route) ??
     maintenanceFormPage(org, route) ??
+    purchaseFormPage(org, route) ??
     requestFormPage(org, route) ??
     "/"
   );

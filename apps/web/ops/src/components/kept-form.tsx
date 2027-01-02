@@ -45,6 +45,7 @@ export interface Stay {
 
 interface Answer {
   again?: Again;
+  code?: string;
   /** Saving it took the page away from this person. */
   gone?: boolean;
   kind?: string;
@@ -176,7 +177,8 @@ function putBack(form: HTMLFormElement, action: string, name: string) {
 function Way({
   next,
   onReload,
-}: Readonly<{ next: Said["next"]; onReload: () => void }>) {
+  readTo,
+}: Readonly<{ next: Said["next"]; onReload: () => void; readTo?: string }>) {
   if (next === "reload") {
     return (
       <button
@@ -194,7 +196,7 @@ function Way({
   return next === "look" ? (
     <a
       className="inline-flex min-h-11 items-center underline underline-offset-2"
-      href={`${window.location.pathname}${window.location.search}`}
+      href={readTo ?? `${window.location.pathname}${window.location.search}`}
       rel="noopener"
       target="_blank"
     >
@@ -222,6 +224,12 @@ export function KeptForm({
   last = false,
   stay,
   overtaken = stay?.overtaken,
+  onStepUp,
+  onUnknown,
+  onDraftRestore,
+  uncertain,
+  uncertainRead,
+  paused = false,
 }: Readonly<{
   action: string;
   children: React.ReactNode;
@@ -241,6 +249,12 @@ export function KeptForm({
   last?: boolean;
   stay?: Stay;
   overtaken?: Stay["overtaken"];
+  onStepUp?: (retry: () => void) => void;
+  onUnknown?: () => void;
+  onDraftRestore?: (form: HTMLFormElement) => void;
+  uncertain?: string;
+  uncertainRead?: string;
+  paused?: boolean;
 }>) {
   const [said, setSaid] = useState<Said | null>(null);
   const [busy, setBusy] = useState(false);
@@ -263,6 +277,7 @@ export function KeptForm({
     (form, id) => {
       if (id) setRequest(id);
       holdUnsaved(form);
+      onDraftRestore?.(form);
     },
     (form, clear, id) => {
       if (clear) unsaved.delete(form);
@@ -362,6 +377,8 @@ export function KeptForm({
       overtaken(answer.again, data, form);
       return { text: answer.message ?? "" };
     }
+    if (uncertain && answer?.kind === "unsure")
+      return { next: "look", text: uncertain };
     if (once && answer?.kind === "unsure") return { text: SEND_AGAIN };
     return refused(status, answer);
   }
@@ -413,14 +430,28 @@ export function KeptForm({
     draft.savedInPlace(same, next);
   }
 
-  async function send(event: React.SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (sending.current || used.current || done) return;
+  function challenge(answer: Answer, verified: boolean, retry: () => void) {
+    if (answer.code !== "step_up_required" || verified || !onStepUp)
+      return false;
+    onStepUp(retry);
+    return true;
+  }
+
+  function noAnswer() {
+    onUnknown?.();
+    if (uncertain) return { next: "look" as const, text: uncertain };
+    return once ? { text: SEND_AGAIN } : NO_ANSWER;
+  }
+
+  async function send(
+    form: HTMLFormElement,
+    submitter: HTMLElement | null,
+    verified = false
+  ) {
+    if (!form.isConnected || sending.current || used.current || done) return;
     sending.current = true;
     setBusy(true);
     setSaid(null);
-    const form = event.currentTarget;
-    const { submitter } = event.nativeEvent;
     const typed = () => JSON.stringify([...new FormData(form, submitter)]);
     const data = new FormData(form, submitter);
     const before = typed();
@@ -438,10 +469,16 @@ export function KeptForm({
       if (!form.isConnected) return;
       const same = typed() === before;
       if (answer.kind === "ok") keepAfterSave(form, answer, same);
-      if (finish(form, data, answer, status, same)) return;
+      if (answer.kind === "unsure") onUnknown?.();
+      const challenged =
+        same &&
+        challenge(answer, verified, () => {
+          if (typed() === before) void send(form, submitter, true);
+        });
+      if (!challenged && finish(form, data, answer, status, same)) return;
     } catch {
       settle();
-      setSaid(once ? { text: SEND_AGAIN } : NO_ANSWER);
+      setSaid(noAnswer());
     }
     sending.current = false;
     setBusy(false);
@@ -457,7 +494,8 @@ export function KeptForm({
     );
     const waits = others ? STILL_SENDING : PHOTO_WAITS;
     if (!(others || (last && unsentPhotos.size > 0))) {
-      send(event);
+      event.preventDefault();
+      if (!paused) void send(event.currentTarget, event.nativeEvent.submitter);
       return;
     }
     event.preventDefault();
@@ -492,8 +530,17 @@ export function KeptForm({
     >
       <WriterField />
       {request ? <input name="request" type="hidden" value={request} /> : null}
-      {done ? null : <KeptWordsNotice draft={draft} onClear={startEmpty} />}
-      <div className="space-y-4" inert={done || (busy && stay !== undefined)}>
+      {done ? null : (
+        <KeptWordsNotice
+          draft={draft}
+          onChoose={() => own.current && onDraftRestore?.(own.current)}
+          onClear={startEmpty}
+        />
+      )}
+      <div
+        className="space-y-4"
+        inert={done || paused || (busy && stay !== undefined)}
+      >
         <KeptFormBusy value={busy}>{children}</KeptFormBusy>
       </div>
       {said ? (
@@ -510,6 +557,7 @@ export function KeptForm({
               if (keep && own.current && (!used.current || said.keepField))
                 holdField(own.current, action, keep);
             }}
+            readTo={uncertainRead}
           />
         </p>
       ) : null}

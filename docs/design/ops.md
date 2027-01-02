@@ -524,3 +524,21 @@ HH:MM" so a stale screen never passes for a live one. Loading, an ended session
 (back to sign-in) and an organisation the person does not belong to ("not found")
 are separate screens. If a session ends during a plain form post, sign-in
 returns the officer to the page that held the form without resubmitting it.
+
+## Purchase orders
+
+Purchase orders appear in the Ops menu when the Stores purchase-order list
+admits the account. The API checks the release switch and the department's
+keys for every read and write. The list shows orders waiting for the account
+first and department orders below, with separate pages. The record shows
+the current terms and step, the people who can sign, any block and each
+frozen round.
+
+The draft keeps the requisition it started with. Saving an older edit shows
+the current terms beside the retained edit. Approval confirms the displayed
+supplier, total, round and step, and sends their displayed version. A fresh
+two-step check uses the Ops authenticator code form. An unanswered order send
+can be repeated from the same form after a fresh read. Approval levels apply
+to later submissions. After an unanswered settings save, open current levels
+and compare before making a new change. The approved order has an A4 print
+view for manual dispatch.

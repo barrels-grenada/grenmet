@@ -45,7 +45,7 @@ const escaped = (text: string) =>
   text.replace(/[&<>"']/gu, (c) => ESCAPES[c] ?? "");
 
 const STYLE =
-  "body{font:16px/1.5 system-ui,sans-serif;max-width:42rem;margin:0 auto;padding:1.5rem}textarea{display:block;box-sizing:border-box;width:100%;font:inherit;margin:.25rem 0 1rem}dd{margin:0 0 .75rem;white-space:pre-wrap;overflow-wrap:anywhere}a{display:inline-block;padding:.6rem 0}:root{color-scheme:light dark}";
+  "body{font:16px/1.5 system-ui,sans-serif;max-width:42rem;margin:0 auto;padding:1.5rem}textarea{display:block;box-sizing:border-box;width:100%;font:inherit;margin:.25rem 0 1rem}dd{margin:0 0 .75rem;white-space:pre-wrap;overflow-wrap:anywhere}a{display:inline-block;padding:.6rem 0}button{min-height:44px}:root{color-scheme:light dark}";
 
 /** How every sentence for a lost answer starts. */
 const NOT_SURE = "We could not confirm";
@@ -69,7 +69,8 @@ export function keptTextPage(
   labelOf: (
     name: string,
     form: Record<string, unknown>
-  ) => string | undefined = labelled
+  ) => string | undefined = labelled,
+  replay?: { post: string; read: string }
 ) {
   return ({ message, now, raw, status }: Refusal): NextResponse => {
     const address = typeof back === "string" ? back : back(raw);
@@ -89,7 +90,25 @@ export function keptTextPage(
           `<dt><strong>${escaped(label)}</strong></dt><dd>${escaped(text)}</dd>`
       )
       .join("");
-    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${heading}</title><style>${STYLE}</style></head><body><main><h1>${heading}</h1><p>${escaped(message)}</p>${current ? `<h2>What it says now</h2><dl>${current}</dl>` : ""}${typed ? "<h2>What you typed</h2><p>Copy what you need before you go back.</p>" : ""}${typed}<p><a href="${escaped(address)}">Back to the page</a></p></main></body></html>`;
+    const retry =
+      replay && status === 502 && message.startsWith(NOT_SURE)
+        ? `<form method="post" action="${escaped(replay.post)}">${Object.entries(
+            form
+          )
+            .map(([name, value]) =>
+              typeof value === "string"
+                ? `<input type="hidden" name="${escaped(name)}" value="${escaped(value)}">`
+                : ""
+            )
+            .join(
+              ""
+            )}<button type="submit">Repeat the same send</button></form>`
+        : "";
+    const link =
+      status === 502 && message.startsWith(NOT_SURE)
+        ? `<a href="${escaped(replay?.read ?? address)}" target="_blank" rel="noopener">Read current information in a new tab</a>`
+        : `<a href="${escaped(address)}">Back to the page</a>`;
+    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${heading}</title><style>${STYLE}</style></head><body><main><h1>${heading}</h1><p>${escaped(message)}</p>${current ? `<h2>What it says now</h2><dl>${current}</dl>` : ""}${typed ? "<h2>What you typed</h2><p>Copy what you need before you go back.</p>" : ""}${typed}<p>${link}</p>${retry}</main></body></html>`;
     return new NextResponse(html, {
       headers: {
         "Cache-Control": "no-store",

@@ -190,6 +190,18 @@ function orgNavigation(
               },
             ]
           : []),
+        ...(field.purchases
+          ? [
+              {
+                id: "purchase-orders",
+                title: "Purchase orders",
+                url: `${base}/purchase-orders`,
+                icon: <HandCoins />,
+                requires: "org",
+                tab: true,
+              },
+            ]
+          : []),
         ...(field.work
           ? [
               {

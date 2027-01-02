@@ -142,3 +142,17 @@
     print-color-adjust: exact;
   }
 }
+
+@media print {
+  @page purchase-order {
+    size: A4;
+    margin: 16mm;
+  }
+
+  .purchase-paper {
+    color: CanvasText;
+    color-scheme: light;
+    border-color: currentColor;
+    page: purchase-order;
+  }
+}

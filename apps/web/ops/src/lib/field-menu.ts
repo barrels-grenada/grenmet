@@ -10,6 +10,7 @@ import { rightsOf } from "@/lib/fleet/data";
 import { guardingMe } from "@/lib/guarding/data";
 import { workRights } from "@/lib/maintenance/data";
 import { passMe } from "@/lib/passes/data";
+import { purchaseAccess } from "@/lib/purchase/data";
 import { getSession } from "@/lib/session";
 import { tenancyMe } from "@/lib/tenancies/data";
 
@@ -21,6 +22,7 @@ export interface FieldMenu {
   /** Everybody can hold a key, so this follows the product, not a role. */
   keys: boolean;
   passes: boolean;
+  purchases: boolean;
   schedules: boolean;
   security: boolean;
   tenancies: boolean;
@@ -32,6 +34,7 @@ export const NO_FIELD_WORK: FieldMenu = {
   assets: false,
   schedules: false,
   budget: false,
+  purchases: false,
   inspections: false,
   keys: false,
   passes: false,
@@ -76,28 +79,38 @@ export const fieldMenu = cache(async (slug: string): Promise<FieldMenu> => {
     const { id } = membership.organisation;
     // Each product answers for itself: one that is off or slow hides only its
     // own items.
-    const [inspections, work, fleet, passes, tenancies, security, budget] =
-      await Promise.all([
-        held(
-          rights(
-            orgRequest(accessToken, id, inspectionMeSchema, (client) =>
-              inspectionsGetMe({ client }).unwrap()
-            )
+    const [
+      inspections,
+      work,
+      fleet,
+      passes,
+      tenancies,
+      security,
+      budget,
+      purchases,
+    ] = await Promise.all([
+      held(
+        rights(
+          orgRequest(accessToken, id, inspectionMeSchema, (client) =>
+            inspectionsGetMe({ client }).unwrap()
           )
-        ),
-        held(workRights(accessToken, id)),
-        held(rightsOf(accessToken, id)),
-        held(rights(passMe(accessToken, id))),
-        held(rights(tenancyMe(accessToken, id))),
-        held(rights(guardingMe(accessToken, id))),
-        held(
-          budgetOn().then((on) => (on ? budgetAccess(accessToken, id) : null))
-        ),
-      ]);
+        )
+      ),
+      held(workRights(accessToken, id)),
+      held(rightsOf(accessToken, id)),
+      held(rights(passMe(accessToken, id))),
+      held(rights(tenancyMe(accessToken, id))),
+      held(rights(guardingMe(accessToken, id))),
+      held(
+        budgetOn().then((on) => (on ? budgetAccess(accessToken, id) : null))
+      ),
+      held(purchaseAccess(accessToken, id)),
+    ]);
     return {
       budget:
         budget !== null &&
         (budget.can_read_budget_requests || budget.can_manage_budget_deputy),
+      purchases: Boolean(purchases),
       inspections: inspections?.has("inspections.inspections.read") ?? false,
       keys: fleet !== null,
       passes: (passes?.size ?? 0) > 0,

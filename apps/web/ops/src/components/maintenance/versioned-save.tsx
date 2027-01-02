@@ -11,6 +11,8 @@ export function VersionedSave({
   label,
   version,
   names,
+  once,
+  uncertain,
   children,
 }: {
   action: string;
@@ -18,6 +20,8 @@ export function VersionedSave({
   label: string;
   version: number;
   names?: Record<string, string>;
+  once?: string;
+  uncertain?: string;
   children: React.ReactNode;
 }) {
   const [seen, setSeen] = useState(String(version));
@@ -27,10 +31,14 @@ export function VersionedSave({
     <KeptForm
       action={action}
       className="max-w-xl space-y-3"
+      comesBack={Boolean(once)}
+      once={once}
       overtaken={(again) => {
         setReview(again);
         setAccepted(false);
       }}
+      uncertain={uncertain}
+      uncertainRead={uncertain ? back : undefined}
     >
       <input name="version" type="hidden" value={seen} />
       {children}

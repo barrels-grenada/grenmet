@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { ErrorEvent, ErrorHint } from "./sentry-privacy";
 import {
   scrubSentryEvent,
   scrubSentryTransaction,
@@ -132,5 +133,34 @@ describe("scrubSentryEvent text of a runtime error", () => {
   it("keeps the code name an engine puts in single quotes", () => {
     const text = "Cannot read properties of undefined (reading 'name')";
     expect(sentText("TypeError", text)).toBe(text);
+  });
+});
+
+describe("scrubSentryEvent and the API request ID", () => {
+  const ID = "0123456789abcdef0123456789abcdef";
+  const answer = (id: string) => ({
+    originalException: Object.assign(new Error("failed"), {
+      headers: new Headers({ "X-Request-ID": id }),
+    }),
+  });
+
+  const tagsOf = (event: ErrorEvent, hint: ErrorHint) =>
+    scrubSentryEvent(event, hint).tags;
+
+  it("tags an error with the ID of the API answer that raised it", () => {
+    expect(tagsOf({ tags: { area: "x" } }, answer(ID))).toEqual({
+      area: "x",
+      request_id: ID,
+    });
+    const uuid = "01234567-89ab-cdef-0123-456789abcdef";
+    expect(tagsOf({}, answer(uuid))).toEqual({
+      request_id: uuid,
+    });
+  });
+
+  it("leaves out an ID a caller worded, and errors without an answer", () => {
+    expect(tagsOf({}, answer("jane.doe-1990"))).toBeUndefined();
+    expect(tagsOf({}, { originalException: "text" })).toBeUndefined();
+    expect(tagsOf({}, {})).toBeUndefined();
   });
 });

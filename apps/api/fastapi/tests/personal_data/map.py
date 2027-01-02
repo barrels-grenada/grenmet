@@ -508,7 +508,7 @@ NOT_PERSONAL: dict[str, tuple[str, ...]] = {
     "outbound_email": ("template", "organisation_id", "status"),
     # The error of a queued message is the name of its type only.
     # request_id is kept only in a random ID's shape (storable_request_id), so a
-    # caller cannot put words in it; the row goes after 30 days.
+    # caller cannot put words in it; the row goes 30 days after it is finished.
     "platform.outbox": ("topic", "status", "last_error", "request_id"),
     "platform.idempotency_key": ("scope", "key", "request_hash"),
     "list_subscription": ("list_key", "status", "set_aside"),

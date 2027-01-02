@@ -18,7 +18,7 @@ from src.requests import router
 from src.requests.models import RequestSettings, SenderRequest
 from tests.factories import make_user
 from tests.organisations.support import headers_for
-from tests.requests.support import API, ITEM, PAST, Desk, open_desk
+from tests.requests.support import API, ITEM, PAST, Desk, open_desk, site_of
 
 REASON = {"answer": "Because of the example rule."}
 
@@ -232,7 +232,9 @@ async def test_assistance_is_hidden_without_its_own_key(
     helper = await desk.member("requests-assistance")
     url = f"{API}/org/requests"
     hidden = await async_client.get(url, headers=officer)
-    assert hidden.json() == {"data": [], "count": 0}
+    assert hidden.json()["data"] == []
+    assert hidden.json()["count"] == 0
+    assert "assistance" not in hidden.json()["visible_kinds"]
     asked = await async_client.get(url, headers=officer, params={"kind": "assistance"})
     assert asked.json()["count"] == 0
     assert (
@@ -852,3 +854,129 @@ async def test_a_reader_is_told_whether_the_items_can_be_opened(
         assert read.json()["can_open_found_items"] is opens
         items = await async_client.get(f"{API}/org/found-items", headers=headers)
         assert (items.status_code == 200) is opens
+
+
+@pytest.mark.parametrize(
+    ("step", "decision"), [("approve", "approved"), ("reject", "declined")]
+)
+async def test_footage_needs_a_named_grant_and_an_approver(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, step: str, decision: str
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    address = f"{desk.site_key}@example.com"
+    sent = await desk.send("footage", email=address)
+    reference = sent.json()["reference"]
+    url = f"{API}/org/requests"
+    decider = await desk.member("requests-footage", "requests-approver")
+    listed = (await async_client.get(url, headers=decider)).json()
+    assert listed["count"] == 1
+    assert "footage" in listed["visible_kinds"]
+    request_id = listed["data"][0]["id"]
+    base = f"/requests/{request_id}"
+    for reader in (
+        desk.owner_headers,
+        await desk.member(
+            "requests-approver", "requests-assistance", "requests-manager"
+        ),
+    ):
+        for suffix in ("", "?kind=footage", "?mine=true"):
+            hidden = await async_client.get(url + suffix, headers=reader)
+            assert hidden.json()["count"] == 0
+            assert hidden.json()["data"] == []
+            assert "footage" not in hidden.text
+        for suffix in ("", "/assignees"):
+            assert (
+                await async_client.get(f"{url}/{request_id}{suffix}", headers=reader)
+            ).status_code == 404
+        assert (
+            await async_client.put(
+                f"{url}/{request_id}/assignment", headers=reader, json={}
+            )
+        ).status_code == 404
+        for action, body in [
+            ("approve", {}),
+            ("reject", REASON),
+            ("wait", REASON),
+            ("complete", {}),
+            ("decline", REASON),
+            ("start", {}),
+            ("notes", {"text": "Internal"}),
+            ("reopen", {"reason": "Check again"}),
+        ]:
+            assert (
+                await desk.post(f"{base}/{action}", reader, body)
+            ).status_code == 404
+
+    officer = await desk.member("requests-footage", "requests-officer")
+    shown = (await async_client.get(f"{url}/{request_id}", headers=officer)).json()
+    assert not {"approve", "reject", "wait", "complete", "decline"} & set(
+        shown["steps"]
+    )
+    assert (await desk.post(f"{base}/{step}", officer, REASON)).status_code == 403
+    for action in ("complete", "decline", "wait"):
+        assert (await desk.post(f"{base}/{action}", officer, REASON)).status_code == 409
+    give = f"{url}/{request_id}/assignment"
+    assert (
+        await async_client.put(
+            give, headers=officer, json={"assignee_user_id": str(desk.owner.id)}
+        )
+    ).status_code == 422
+    colleague = await make_user(db_async)
+    await desk.join(colleague, "requests-footage", "requests-approver")
+    assert (
+        await async_client.put(
+            give, headers=officer, json={"assignee_user_id": str(colleague.id)}
+        )
+    ).status_code == 200
+    notice = await db_async.scalar(
+        select(Notification).where(Notification.recipient_user_id == colleague.id)
+    )
+    assert notice is not None
+    assert "footage" not in (notice.title + notice.body).lower()
+
+    reply = await desk.post(
+        f"{base}/{step}", decider, {"answer": "Example private link"}
+    )
+    assert reply.status_code == 200, reply.text
+    assert "Example private link" not in reply.text
+    status = await async_client.post(
+        f"{API}/public/{desk.site_key}/status",
+        json={"email": address, "reference": reference},
+    )
+    assert status.json()["decision"] == decision
+    texts = await _texts(db_async, desk, address)
+    assert len(texts) == 1
+    assert "next steps" in texts[0]
+    assert "Example private link" not in texts[0]
+    inbox = (await site_of(db_async, desk.site_key)).contact_recipient
+    assert inbox
+    staff = await _texts(db_async, desk, inbox)
+    assert staff
+    assert "footage" not in staff[0].lower()
+    assert reference not in staff[0]
+    rows = (
+        await db_async.scalars(
+            select(AuditEntry).where(
+                AuditEntry.organisation_id == desk.org_id,
+                AuditEntry.record_type == "request",
+            )
+        )
+    ).all()
+    assert rows
+    changes = json.dumps([row.changes for row in rows])
+    for hidden_field in ("footage", "promised_days", "Example Square", address):
+        assert hidden_field not in changes
+
+
+async def test_officer_can_answer_noise_but_cannot_approve_it(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    desk = await open_desk(db_async, async_client)
+    base = f"/requests/{await desk.request_id('noise')}"
+    assert (
+        await desk.post(f"{base}/approve", desk.owner_headers, {})
+    ).status_code == 409
+    officer = await desk.member("requests-officer")
+    assert (await desk.post(f"{base}/complete", officer, REASON)).json()[
+        "state"
+    ] == "done"

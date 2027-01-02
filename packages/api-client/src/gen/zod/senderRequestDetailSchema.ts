@@ -8,8 +8,10 @@ import { assistanceDetailsSchema } from "./assistanceDetailsSchema.js";
 import { coldStorageDetailsSchema } from "./coldStorageDetailsSchema.js";
 import { feedbackDetailsSchema } from "./feedbackDetailsSchema.js";
 import { filmingDetailsSchema } from "./filmingDetailsSchema.js";
+import { footageDetailsSchema } from "./footageDetailsSchema.js";
 import { lateOpeningDetailsSchema } from "./lateOpeningDetailsSchema.js";
 import { lostPropertyDetailsSchema } from "./lostPropertyDetailsSchema.js";
+import { noiseDetailsSchema } from "./noiseDetailsSchema.js";
 import { requestHistoryEntrySchema } from "./requestHistoryEntrySchema.js";
 import { requestKindSchema } from "./requestKindSchema.js";
 import { requestStateSchema } from "./requestStateSchema.js";
@@ -88,6 +90,12 @@ export const senderRequestDetailSchema = z.object({
       }),
       feedbackDetailsSchema.extend({
         kind: z.enum(["feedback"]),
+      }),
+      noiseDetailsSchema.extend({
+        kind: z.enum(["noise"]),
+      }),
+      footageDetailsSchema.extend({
+        kind: z.enum(["footage"]),
       }),
       filmingDetailsSchema.extend({
         kind: z.enum(["filming"]),

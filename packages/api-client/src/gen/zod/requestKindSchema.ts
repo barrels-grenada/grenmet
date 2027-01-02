@@ -12,6 +12,8 @@ export const requestKindSchema = z.enum([
   "lost_property",
   "assistance",
   "feedback",
+  "noise",
+  "footage",
   "filming",
   "late_opening",
   "cold_storage",

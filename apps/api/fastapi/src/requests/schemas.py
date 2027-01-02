@@ -135,6 +135,7 @@ class SenderRequestSummary(BaseModel):
 
 
 class SenderRequestPage(BaseModel):
+    visible_kinds: list[RequestKind] | None = None
     data: list[SenderRequestSummary]
     count: int
 

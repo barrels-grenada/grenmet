@@ -1,8 +1,8 @@
 """The staff inbox: settings, reading, assignment and the way to an answer (#1892).
 
 Functions flush; the router commits. Every read and write is limited to the caller's
-organisation and to the kinds the caller may see (``visible_kinds``): an assistance
-request can say something about a person's health, so it needs a key of its own.
+organisation and to the kinds the caller may see (``visible_kinds``). Assistance and
+camera footage each require a separate key.
 """
 
 import uuid
@@ -60,7 +60,10 @@ from .schemas import (
 from .transitions import is_closed, move_request
 
 READ_KEY = "requests.requests.read"
-ASSISTANCE_KEY = "requests.assistance.read"
+_EXTRA_KEYS = {
+    RequestKind.ASSISTANCE.value: "requests.assistance.read",
+    RequestKind.FOOTAGE.value: "requests.footage.read",
+}
 ITEMS_KEY = "requests.found_items.read"
 MANAGE_KEY = "requests.settings.manage"
 ANSWERED_FIRST = "Answered before the confirmation was sent"
@@ -148,12 +151,12 @@ async def update_settings(
 async def visible_kinds(
     session: AsyncSession, membership: Membership
 ) -> frozenset[str]:
-    kinds = {kind.value for kind in RequestKind}
-    if ASSISTANCE_KEY not in await grants.effective_keys(
-        session, membership=membership
-    ):
-        kinds.discard(RequestKind.ASSISTANCE.value)
-    return frozenset(kinds)
+    held = await grants.effective_keys(session, membership=membership)
+    return frozenset(
+        kind.value
+        for kind in RequestKind
+        if kind.value not in _EXTRA_KEYS or _EXTRA_KEYS[kind.value] in held
+    )
 
 
 async def find(
@@ -205,10 +208,11 @@ async def inbox(
     mine: bool,
     skip: int,
     limit: int,
-) -> tuple[list[SenderRequestSummary], int]:
+) -> tuple[list[SenderRequestSummary], int, frozenset[str]]:
+    kinds = await visible_kinds(session, context.membership)
     where = [
         SenderRequest.organisation_id == context.organisation_id,
-        SenderRequest.kind.in_(await visible_kinds(session, context.membership)),
+        SenderRequest.kind.in_(kinds),
     ]
     if kind is not None:
         where.append(SenderRequest.kind == kind.value)
@@ -233,7 +237,7 @@ async def inbox(
     names = await shown_names.names_of(
         session, {row.assignee_user_id for row in rows if row.assignee_user_id}
     )
-    return [_summary(row, names) for row in rows], count or 0
+    return [_summary(row, names) for row in rows], count or 0, kinds
 
 
 async def events_of(session: AsyncSession, request_id: str) -> Sequence[RequestEvent]:
@@ -417,6 +421,8 @@ async def wait_for_sender(
     body: RequestAnswerRequired,
 ) -> None:
     request = await _find_as_seen(session, context, request_id, body.seen)
+    if request.kind == RequestKind.FOOTAGE.value:
+        raise RequestConflictError("Only a decision can be sent for camera footage")
     question = body.answer
     if request.email is None:
         raise RequestConflictError("The sender's contact details were removed")
@@ -458,6 +464,12 @@ async def finish(
         raise RequestConflictError(
             "The sender's contact details were removed, so it can only be refused"
         )
+    if request.kind == RequestKind.FOOTAGE.value:
+        # No staff text or link can reach the sender, even via a direct API call.
+        answer = (
+            "Call the airport and give your reference to discuss the next steps. "
+            "No footage is sent by email."
+        )
     granted = action in (RequestAction.APPROVED, RequestAction.COMPLETED)
     move_request(request, RequestState.DONE if granted else RequestState.DECLINED)
     await _drop_earlier_mail(session, request)
@@ -497,9 +509,8 @@ async def write_note(
 
 
 def _reader_keys(kind: str) -> frozenset[str]:
-    if kind == RequestKind.ASSISTANCE.value:
-        return frozenset({READ_KEY, ASSISTANCE_KEY})
-    return frozenset({READ_KEY})
+    extra = _EXTRA_KEYS.get(kind)
+    return frozenset({READ_KEY, extra} if extra else {READ_KEY})
 
 
 async def readers(

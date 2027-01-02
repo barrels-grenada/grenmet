@@ -131,6 +131,71 @@ describe("RequestForm", () => {
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
+  it("keeps a closed footage form away from the shared inbox", async () => {
+    open(["noise"]);
+    render(<RequestForm slug="camera-footage" />);
+    expect(await screen.findByText(CLOSED)).toHaveTextContent(
+      "call the airport"
+    );
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it.each(["noise", "footage"])(
+    "sends %s and keeps its retention promise",
+    async (kind) => {
+      open([kind]);
+      const footage = kind === "footage";
+      api.sendRequest.mockResolvedValue({
+        ok: true,
+        data: { reference: REFERENCE },
+      });
+      const user = userEvent.setup();
+      const view = render(
+        <RequestForm slug={footage ? "camera-footage" : "noise-complaint"} />
+      );
+      await screen.findByLabelText("Date");
+      if (footage) {
+        expect(view.container).toHaveTextContent("does not guarantee");
+        expect(view.container).toHaveTextContent("90 days after we receive");
+        expect(view.container).toHaveTextContent("identity documents");
+        expect(view.container.querySelector('input[type="file"]')).toBeNull();
+      }
+      const details = footage
+        ? {
+            from_time: "09:45",
+            to_time: "10:45",
+            reason: "Find a missing case",
+            case_reference: "EX-42",
+          }
+        : { heard_at: "11:00", sound: "A low rumble", frequency: "Twice" };
+      const day = new Date(Date.now() - 172_800_000).toISOString().slice(0, 10);
+      const fields = { occurred_on: day, place: "Example Square", ...details };
+      for (const [name, value] of Object.entries({
+        ...fields,
+        name: "Jane Example",
+        email: "jane@example.test",
+      })) {
+        const input = view.container.querySelector<HTMLInputElement>(
+          `[name="${name}"]`
+        );
+        if (!input) throw new Error(name);
+        await user.type(input, value);
+      }
+      if (footage)
+        await user.selectOptions(
+          screen.getByLabelText("Are you in the footage yourself?"),
+          "no"
+        );
+      await user.click(screen.getByRole("button", { name: "Solve check" }));
+      await user.click(screen.getByRole("button", { name: "Send request" }));
+      expect(await screen.findByText(REFERENCE)).toBeInTheDocument();
+      expect(api.sendRequest.mock.calls[0]?.[1]).toMatchObject({
+        retention_days: footage ? 90 : 180,
+        details: { kind, ...fields, ...(footage ? { in_footage: "no" } : {}) },
+      });
+    }
+  );
+
   it("sends the answers and shows the reference", async () => {
     open(["feedback"]);
     api.sendRequest.mockResolvedValue({

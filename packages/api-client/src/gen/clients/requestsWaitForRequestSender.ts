@@ -27,7 +27,7 @@ type RequestsWaitForRequestSenderResponses = {
 
 /**
  * `POST /api/v1/requests/org/requests/{request_id}/wait`
- * @description Mails the question and waits for the sender. The mail points to the site's contact form for the answer, except for passenger assistance: there the question itself must say how to answer, for example with a phone number.
+ * @description Mails the question and waits for the sender. The mail points to the site's contact form for the answer, except for passenger assistance: there the question itself must say how to answer. Camera footage requests refuse questions (409).
  * @summary Ask the sender a question
  */
 export function requestsWaitForRequestSender<

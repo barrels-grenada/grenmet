@@ -560,6 +560,7 @@ ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
                 "requests.settings.manage",
             }
         ),
+        "requests-footage": frozenset({"requests.footage.read"}),
         "requests-privacy": frozenset(
             {"requests.people.export", "requests.people.erase"}
         ),
@@ -1097,6 +1098,10 @@ BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
         "requests-manager": (
             "Requests manager",
             "Open forms, assign and reopen requests and dispose of found items.",
+        ),
+        "requests-footage": (
+            "Camera footage requests",
+            "See camera footage requests with inbox access. Decisions also need the approver role.",
         ),
         "requests-privacy": (
             "Requests privacy officer",

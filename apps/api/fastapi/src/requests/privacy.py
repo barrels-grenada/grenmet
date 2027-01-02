@@ -30,6 +30,7 @@ from .models import (
     FoundItem,
     RequestAction,
     RequestEvent,
+    RequestKind,
     RequestSettings,
     SenderRequest,
 )
@@ -79,20 +80,20 @@ async def _remove(
 async def export_person(
     session: AsyncSession, context: OrgContext, email: str
 ) -> RequestPersonExport:
-    """Everything held, but an assistance request only for a holder of its own key:
-    this export must not be a way around it. It says how many it left out."""
+    """Count omitted assistance requests only. Hidden footage leaves no trace."""
     organisation_id = context.organisation_id
+    kinds = await service.visible_kinds(session, context.membership)
     rows = (
         await session.scalars(
             select(SenderRequest)
             .where(
                 SenderRequest.organisation_id == organisation_id,
                 SenderRequest.email == normalise_email(email),
+                SenderRequest.kind.in_(kinds | {RequestKind.ASSISTANCE.value}),
             )
             .order_by(SenderRequest.created_at, SenderRequest.id)
         )
     ).all()
-    kinds = await service.visible_kinds(session, context.membership)
     shown = [request for request in rows if request.kind in kinds]
     records = []
     for request in shown:
@@ -143,9 +144,8 @@ def record_privacy_action(
     organisation_id: str,
     actor_id: uuid.UUID,
     action: str,
-    requests: int,
 ) -> None:
-    """One audit row per export or erasure: who and how many, never whose."""
+    """Record who exported or erased data without exposing a protected count."""
     audit_service.stage_entry(
         session,
         entity_type=AUDIT_SUBJECT,
@@ -155,9 +155,7 @@ def record_privacy_action(
         action=action,
         organisation_id=organisation_id,
         actor_user_id=actor_id,
-        changes=[
-            {"field": "requests", "old": None, "new": requests, "sensitive": False}
-        ],
+        changes=[],
     )
 
 
@@ -174,9 +172,11 @@ async def _requests_of(
     ).all()
 
 
-async def erase_person(session: AsyncSession, organisation_id: str, email: str) -> int:
+async def erase_person(session: AsyncSession, context: OrgContext, email: str) -> int:
     """Remove one person's details and the mail this organisation sent them about those
     requests. A request that arrives meanwhile stays, and so does its confirmation."""
+    organisation_id = context.organisation_id
+    kinds = await service.visible_kinds(session, context.membership)
     requests = await _requests_of(session, email, organisation_id)
     removed = await _remove(session, requests, utc_now())
     if removed:
@@ -186,7 +186,10 @@ async def erase_person(session: AsyncSession, organisation_id: str, email: str) 
             email=email,
             key_prefixes=[mail.sender_prefix(request) for request in requests],
         )
-    return removed
+    # Erasure always covers all kinds, even when the caller cannot see them.
+    return sum(
+        row.kind != RequestKind.FOOTAGE.value or row.kind in kinds for row in requests
+    )
 
 
 async def on_account_deleted(session: AsyncSession, deletion: AccountDeletion) -> None:
@@ -230,6 +233,11 @@ async def remove_expired_batch(session: AsyncSession, now: datetime) -> int:
                         SenderRequest.closed_at + func.make_interval(0, 0, 0, promised)
                         < now,
                     ),
+                    and_(
+                        SenderRequest.kind == RequestKind.FOOTAGE.value,
+                        SenderRequest.created_at
+                        <= now - timedelta(days=MIN_RETENTION_DAYS),
+                    ),
                     SenderRequest.updated_at < now - timedelta(days=STALE_DAYS),
                 ),
             )
@@ -238,6 +246,14 @@ async def remove_expired_batch(session: AsyncSession, now: datetime) -> int:
             .with_for_update(of=SenderRequest, skip_locked=True)
         )
     ).all()
+    for request in requests:
+        if request.kind == RequestKind.FOOTAGE.value and request.email:
+            await address_log.clear_contact_mail(
+                session,
+                organisation_id=request.organisation_id,
+                email=request.email,
+                key_prefixes=[mail.sender_prefix(request)],
+            )
     removed = await _remove(session, requests, now)
     # What was written about an item goes with the item: a passport carries a name.
     items = (

@@ -25,8 +25,10 @@ from .exceptions import FormNotOpenError, LookupFailedError, RequestConflictErro
 from .kinds import check_dates
 from .models import (
     DEFAULT_RETENTION_DAYS,
+    MIN_RETENTION_DAYS,
     RequestAction,
     RequestEvent,
+    RequestKind,
     RequestSettings,
     SenderRequest,
 )
@@ -241,7 +243,9 @@ async def submit(
         phone=body.phone,
         details=body.details.model_dump(mode="json"),
         # The setting may have changed since the page was read: the shorter one holds.
-        promised_days=min(body.retention_days, open_forms.retention_days),
+        promised_days=MIN_RETENTION_DAYS
+        if body.details.kind == RequestKind.FOOTAGE
+        else min(body.retention_days, open_forms.retention_days),
     )
     session.add(request)
     await session.flush()

@@ -10672,6 +10672,9 @@ export type { FlightBoardResponse } from "./models/FlightBoardResponse.js";
 export type { FlightBoardResponsePropertiesBoardEnum } from "./models/FlightBoardResponsePropertiesBoardEnum.js";
 export { flightBoardResponsePropertiesBoardEnum } from "./models/FlightBoardResponsePropertiesBoardEnum.js";
 export type { FlightRow } from "./models/FlightRow.js";
+export type { FootageDetails } from "./models/FootageDetails.js";
+export type { FootageDetailsPropertiesInFootageEnum } from "./models/FootageDetailsPropertiesInFootageEnum.js";
+export { footageDetailsPropertiesInFootageEnum } from "./models/FootageDetailsPropertiesInFootageEnum.js";
 export type { ForecastCondition } from "./models/ForecastCondition.js";
 export type { ForecastConditionPropertiesQuantityAnyOfEnum } from "./models/ForecastConditionPropertiesQuantityAnyOfEnum.js";
 export { forecastConditionPropertiesQuantityAnyOfEnum } from "./models/ForecastConditionPropertiesQuantityAnyOfEnum.js";
@@ -11173,6 +11176,7 @@ export type { NhcPrefillRequestPropertiesKindEnum } from "./models/NhcPrefillReq
 export { nhcPrefillRequestPropertiesKindEnum } from "./models/NhcPrefillRequestPropertiesKindEnum.js";
 export type { NhcPullRequest } from "./models/NhcPullRequest.js";
 export type { NhcSourceCheck } from "./models/NhcSourceCheck.js";
+export type { NoiseDetails } from "./models/NoiseDetails.js";
 export type { NoticeCreate } from "./models/NoticeCreate.js";
 export type { NoticeDepartmentOption } from "./models/NoticeDepartmentOption.js";
 export type { NoticeRoleOption } from "./models/NoticeRoleOption.js";
@@ -21711,6 +21715,8 @@ export {
   flightsGetFlightBoardStatus200Schema,
   flightsGetFlightBoardStatus422Schema,
 } from "./zod/flightsGetFlightBoardSchema.js";
+export { footageDetailsPropertiesInFootageEnumSchema } from "./zod/footageDetailsPropertiesInFootageEnumSchema.js";
+export { footageDetailsSchema } from "./zod/footageDetailsSchema.js";
 export { forecastConditionPropertiesQuantityAnyOfEnumSchema } from "./zod/forecastConditionPropertiesQuantityAnyOfEnumSchema.js";
 export { forecastConditionSchema } from "./zod/forecastConditionSchema.js";
 export { forecastObservationSchema } from "./zod/forecastObservationSchema.js";
@@ -27096,6 +27102,7 @@ export { nhcPrefillRequestSchema } from "./zod/nhcPrefillRequestSchema.js";
 export { nhcPrefillSchema } from "./zod/nhcPrefillSchema.js";
 export { nhcPullRequestSchema } from "./zod/nhcPullRequestSchema.js";
 export { nhcSourceCheckSchema } from "./zod/nhcSourceCheckSchema.js";
+export { noiseDetailsSchema } from "./zod/noiseDetailsSchema.js";
 export { noticeCreateSchema } from "./zod/noticeCreateSchema.js";
 export { noticeDepartmentOptionSchema } from "./zod/noticeDepartmentOptionSchema.js";
 export { noticeRoleOptionSchema } from "./zod/noticeRoleOptionSchema.js";

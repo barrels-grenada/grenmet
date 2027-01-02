@@ -4,8 +4,10 @@ import {
   coldStorageDetailsSchema,
   feedbackDetailsSchema,
   filmingDetailsSchema,
+  footageDetailsSchema,
   lateOpeningDetailsSchema,
   lostPropertyDetailsSchema,
+  noiseDetailsSchema,
   senderRequestCreateSchema,
 } from "@barrelsgd/api-client";
 import type { RequestField, RequestForm } from "@/lib/request-kinds";
@@ -25,6 +27,8 @@ const DETAILS_SCHEMAS = {
   assistance: assistanceDetailsSchema,
   feedback: feedbackDetailsSchema,
   filming: filmingDetailsSchema,
+  footage: footageDetailsSchema,
+  noise: noiseDetailsSchema,
   late_opening: lateOpeningDetailsSchema,
   cold_storage: coldStorageDetailsSchema,
 };
@@ -144,6 +148,32 @@ function outOfOrder(values: Record<string, unknown>): string[] {
   }).map(([, high]) => high);
 }
 
+function minutes(time: string) {
+  return Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+}
+
+function timeProblems(values: Record<string, unknown>, now: Date | null) {
+  const wrong: string[] = [];
+  const { from_time, to_time } = values;
+  if (typeof from_time === "string" && typeof to_time === "string") {
+    const duration = minutes(to_time) - minutes(from_time);
+    if (duration <= 0 || duration > 60) wrong.push("to_time");
+  }
+  if (now && values.occurred_on === grenadaDay(now)) {
+    const clock = new Intl.DateTimeFormat("en-GB", {
+      timeZone: TIME_ZONE,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(now);
+    for (const field of ["heard_at", "from_time", "to_time"]) {
+      const value = values[field];
+      if (typeof value === "string" && value > clock) wrong.push(field);
+    }
+  }
+  return wrong;
+}
+
 const senderSchema = senderRequestCreateSchema.omit({
   details: true,
   request_key: true,
@@ -186,6 +216,7 @@ export function parseRequest(
       .filter((field) => now && outsideLimits(field, answers, now))
       .map((field) => field.name),
     ...outOfOrder(answers),
+    ...timeProblems(answers, now),
   ]);
   if (airports.length > 0 && !senderAnswers.airport) {
     wrong.add("airport");

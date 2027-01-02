@@ -58,6 +58,31 @@ const FLIGHT_NUMBER: RequestField = {
   problem: "Enter the flight number, 2 to 10 letters and numbers.",
 };
 
+const OCCURRED_ON: RequestField = {
+  name: "occurred_on",
+  label: "Date",
+  type: "past-date",
+  required: true,
+  problem: "Enter today or a day in the past year.",
+};
+
+const TIME: RequestField = {
+  name: "heard_at",
+  label: "When did you hear it?",
+  type: "time",
+  required: true,
+  hint: "Grenada time.",
+  problem: "Enter a time that has already passed.",
+};
+
+const PLACE: RequestField = {
+  name: "place",
+  label: "Where did you hear it?",
+  type: "text",
+  required: true,
+  problem: "Describe the place in 2 to 200 characters.",
+};
+
 const START_DATE: RequestField = {
   name: "start_date",
   label: "First day",
@@ -204,6 +229,82 @@ export const REQUEST_FORMS: readonly RequestForm[] = [
         label: "Day of your visit",
         type: "past-date",
         problem: "Enter today or a day in the past year.",
+      },
+    ],
+  },
+  {
+    kind: "noise",
+    slug: "noise-complaint",
+    title: "Noise complaint",
+    dek: "Tell us about a noise you heard near the airport.",
+    fields: [
+      OCCURRED_ON,
+      TIME,
+      PLACE,
+      {
+        name: "sound",
+        label: "What did it sound like?",
+        type: "textarea",
+        required: true,
+        problem: "Describe the noise in 5 to 500 characters.",
+      },
+      {
+        name: "frequency",
+        label: "How often did you hear it?",
+        type: "text",
+        hint: "For example, once or every morning.",
+        required: true,
+        problem: "Tell us how often in 2 to 100 characters.",
+      },
+    ],
+  },
+  {
+    kind: "footage",
+    slug: "camera-footage",
+    title: "Camera footage request",
+    dek: "Ask about camera footage for one place and a short time.",
+    notice:
+      "Sending this request does not guarantee that footage exists or that you can see it. Do not send identity documents or describe a health condition.",
+    fields: [
+      OCCURRED_ON,
+      { ...TIME, name: "from_time", label: "From" },
+      {
+        ...TIME,
+        name: "to_time",
+        label: "To",
+        hint: "Grenada time. Choose up to one hour on the same day.",
+        problem:
+          "Enter a later time on the same day, within one hour of the start and no later than now.",
+      },
+      {
+        ...PLACE,
+        label: "Where did it happen?",
+        hint: "Use a public place name or a nearby landmark.",
+      },
+      {
+        name: "reason",
+        label: "Why do you need the footage?",
+        type: "textarea",
+        required: true,
+        problem: "Give the reason in 5 to 500 characters.",
+      },
+      {
+        name: "in_footage",
+        label: "Are you in the footage yourself?",
+        type: "select",
+        required: true,
+        options: [
+          { value: "yes", label: "Yes" },
+          { value: "no", label: "No" },
+          { value: "unsure", label: "I'm not sure" },
+        ],
+        problem: "Choose whether you are in the footage.",
+      },
+      {
+        name: "case_reference",
+        label: "Police or insurance reference",
+        type: "text",
+        problem: "Enter the reference in 2 to 80 characters or leave it blank.",
       },
     ],
   },

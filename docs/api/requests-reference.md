@@ -2,7 +2,7 @@
 
 **Status:** Active reference  
 **Owner:** Barrels Grenada engineering  
-**Last updated:** 2026-12-23
+**Last updated:** 2027-01-02
 
 Public request forms and the staff inbox behind them (#1892). Domain rules:
 `apps/api/fastapi/src/requests/AGENTS.md`. Every route starts with `/api/v1/requests`.
@@ -11,8 +11,14 @@ Public request forms and the staff inbox behind them (#1892). Domain rules:
 
 | Kind | Ends with |
 | --- | --- |
-| `lost_property`, `assistance`, `feedback` | `complete` or `decline` |
-| `filming`, `late_opening`, `cold_storage` | `approve` or `reject` (key `requests.requests.approve`) |
+| `lost_property`, `assistance`, `feedback`, `noise` | `complete` or `decline` |
+| `filming`, `late_opening`, `cold_storage`, `footage` | `approve` or `reject` (key `requests.requests.approve`) |
+
+Noise complaints record the day, Grenada time, place in words, sound and frequency.
+The system makes no attribution. Camera footage requests record one place in public
+words, a reason, whether the sender appears (yes, no or unsure) and an optional police
+or insurance reference. Both use a past occurrence within 365 days. Footage takes one
+interval of 1 to 60 minutes on that day, ending no later than now in Grenada.
 
 States: `new`, `in_progress`, `waiting_for_sender`, `done`, `declined`.
 
@@ -75,8 +81,18 @@ organisation is 404.
 | `GET /org/settings`, `PUT /org/settings` | `requests.settings.read`, `.manage` |
 | `POST /org/people/export`, `/org/people/erase` (email in the body, audited, account session with two-step sign-in) | `requests.people.export`, `.erase` |
 
+The inbox returns `visible_kinds` for its filter. Every footage read and action
+also needs `requests.footage.read`. Without it, inbox rows and totals omit footage
+even with a kind filter, and a direct lookup returns 404. Only readers with both
+keys can be assigned. Opening a public form grants no access to submissions.
+
+Footage requires `approve` or `reject` and refuses `wait` (409). Both decisions
+use fixed instructions to call the airport with the reference. The API substitutes
+those instructions for any supplied answer, including the required field on refusal.
+There is no upload or delivery of footage.
+
 A move the state refuses is 409. Answers of `wait`, `complete`, `decline`, `approve`
-and `reject` are mailed to the sender, and the subject names the decision. `reopen` mails
+and `reject` for the other kinds are mailed to the sender, and the subject names the decision. `reopen` mails
 that the request is looked at again, without the reason. After the contact details are
 removed a request can still be closed: nothing is mailed and the text is not stored.
 Nobody decides on a request sent from their own address (409). A request of an approval kind
@@ -94,10 +110,12 @@ whose request it is. A found item has its own `steps` (`edit`, `match`, `unmatch
 offers those; each route still decides. `assignee_name` and
 `actor_name` are names only, never an address, and null for an account without a name.
 
-Notices to staff (the site's inbox, the bell) and the organisation's history never name the
-kind, because their readers may not have `requests.assistance.read`. The mail to the site's
-inbox leaves the reference out for the same reason. A reader who finds nothing new after such a
-mail can still guess that it was about assistance: accepted, because staff have to be told.
+Notices to staff (the site's inbox, the bell) leave out the kind. The site's inbox also
+gets no reference. The organisation audit records a generic receipt for each kind. State,
+assignment, mail scheduling and removal timing can identify a protected kind and stay in
+the access-checked request record or its history. The shared audit records who ran a
+person export or erasure and leaves out the count. A reader who can see a receipt or a
+notice and finds nothing new in the inbox may infer that a restricted request arrived.
 
 A step on a request (assign, `start`, `wait`, the four that close it, `reopen`) takes `seen`: the
 number of `history` lines, `found_item_ids` and `collected_item_ids` that were shown. It is
@@ -127,10 +145,11 @@ again, also when that request's contact details were removed: whoever collects i
 recorded, and that name goes with the retention period.
 
 Bundles: `requests-officer`, `requests-assistance`, `requests-approver`,
-`requests-manager`, `requests-privacy`, `requests-team`. Members get nothing without
-one. Organisation owners and admins hold every key except `requests.people.export` and
-`requests.people.erase`: those two need the role `requests-privacy`, which an owner with
-two-step sign-in gives by name.
+`requests-manager`, `requests-privacy`, `requests-footage`, `requests-team`. Members get
+nothing without one. Even owners and admins need named grants for
+`requests-privacy` (export and erase) and `requests-footage` (footage access only).
+An owner with two-step sign-in grants each separately to another member.
+A job template cannot suggest either role. Pair the latter with `requests-approver` for a member who decides footage requests.
 
 ## Settings
 
@@ -138,12 +157,17 @@ two-step sign-in gives by name.
 settings saved, no form is open. A request keeps the period its form showed, or
 today's setting if that is shorter. The page sends the period it showed as `retention_days`,
 so a setting raised while somebody fills in the form does not lengthen it.
+For footage the server caps the promise at 90 days. The daily job clears contact
+details, answers, history text and sender mail 90 days from receipt, even while
+open. The normal reference, kind, state and dates remain.
 
 ## One person's data
 
 The export holds everything stored under the address, internal notes and requests other
 people sent with it included. Without `requests.assistance.read` it leaves assistance
-requests out and gives their number in `assistance_left_out`. `collected_by` can name
+requests out and gives their number in `assistance_left_out`. Without the footage
+grant, footage is absent from the export and all counts, including the erasure
+response. Erasure still clears the person's footage requests. `collected_by` can name
 somebody else, who came for the item: decide on that name before you pass the export on.
 A matched item that is still held is left out, and so is the log of the mail sent to the
 person about these requests.

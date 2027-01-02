@@ -269,8 +269,11 @@ function OpenForm({
       </fieldset>
       <p className="text-gaa-muted text-sm">
         We use your answers only to handle this request. We remove them and your
-        contact details {retentionDays} days after the request is closed. More
-        in our{" "}
+        contact details {retentionDays} days after{" "}
+        {definition.kind === "footage"
+          ? "we receive your request"
+          : "the request is closed"}
+        . More in our{" "}
         <Link className="py-3.5 underline underline-offset-4" href="/privacy">
           privacy notice
         </Link>
@@ -319,7 +322,9 @@ export function RequestForm({ slug }: { slug: string }) {
       airports={state.forms.airports}
       definition={definition}
       key={definition.slug}
-      retentionDays={state.forms.retention_days}
+      retentionDays={
+        definition.kind === "footage" ? 90 : state.forms.retention_days
+      }
     />
   );
 }

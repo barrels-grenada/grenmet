@@ -65,6 +65,21 @@ beforeEach(() => orgRequest.mockReset());
 afterEach(cleanup);
 
 describe("the settings of the requests", () => {
+  it("leaves both new forms closed until selected", async () => {
+    await show(NOW);
+    for (const name of ["Noise complaint", "Camera footage request"]) {
+      expect(screen.getByRole("checkbox", { name })).not.toBeChecked();
+    }
+    expect(
+      saveSettingsSchema.parse({
+        ...posted(),
+        open_noise: "1",
+        open_footage: "1",
+        staffed: "1",
+      }).body.open_kinds
+    ).toEqual(["feedback", "noise", "footage"]);
+  });
+
   it("goes back unchanged when nothing was touched", async () => {
     await show(NOW);
     const { can_change: _can, ...rest } = NOW;

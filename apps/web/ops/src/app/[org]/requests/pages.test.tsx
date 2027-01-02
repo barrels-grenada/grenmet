@@ -70,6 +70,16 @@ beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
 describe("the inbox", () => {
+  it("offers only the kinds the reader may see", async () => {
+    loads.loadInbox.mockResolvedValue(
+      ok({ count: 0, data: [], visible_kinds: ["noise"] })
+    );
+    await list();
+    expect(
+      screen.getByRole("option", { name: "Noise complaint" })
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Camera footage request")).toBeNull();
+  });
   it("wraps a long team name in the inbox", async () => {
     loads.loadInbox.mockResolvedValue(
       ok({ count: 1, data: [summary({ team: LONG_TEAM })] })
@@ -133,6 +143,49 @@ describe("the inbox", () => {
 });
 
 describe("one request", () => {
+  it("shows the noise report without attribution", async () => {
+    await one(
+      detail({
+        kind: "noise",
+        details: {
+          kind: "noise",
+          occurred_on: "2026-12-22",
+          heard_at: "10:00",
+          place: "Example Hill",
+          sound: "A rumble",
+          frequency: "Twice",
+        },
+      })
+    );
+    expect(screen.getByText("Twice")).toBeVisible();
+    expect(screen.getByText("A rumble")).toBeVisible();
+    expect(screen.queryByText("Airline or operator")).toBeNull();
+  });
+
+  it("shows a footage decision without a free text reply", async () => {
+    await one(
+      detail({
+        kind: "footage",
+        needs_approval: true,
+        steps: ["approve", "reject"],
+        details: {
+          kind: "footage",
+          occurred_on: "2026-12-22",
+          from_time: "09:45",
+          to_time: "10:00",
+          place: "Example Square",
+          reason: "Find a case",
+          in_footage: "unsure",
+          case_reference: "EX-42",
+        },
+      })
+    );
+    expect(screen.getByText("The sender is not sure")).toBeVisible();
+    expect(screen.getByText("EX-42")).toBeVisible();
+    expect(screen.getByText("Approve and mail it")).toBeInTheDocument();
+    expect(screen.getByText("Refuse and mail it")).toBeInTheDocument();
+    expect(document.querySelector("textarea")).toBeNull();
+  });
   it("wraps a long team name in the request header", async () => {
     await one(detail({ team: LONG_TEAM }));
     expect(

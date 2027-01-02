@@ -45,6 +45,21 @@ DETAILS: dict[str, dict[str, Any]] = {
         "travel_date": COMING,
         "flight_number": "XX 123",
     },
+    "noise": {
+        "occurred_on": PAST,
+        "heard_at": "08:10",
+        "place": "Example Hill",
+        "sound": "A low rumble",
+        "frequency": "Twice today",
+    },
+    "footage": {
+        "occurred_on": PAST,
+        "from_time": "08:45",
+        "to_time": "09:45",
+        "place": "Example Square",
+        "reason": "Find a missing case",
+        "in_footage": "no",
+    },
     "feedback": {"type": "compliment", "message": "The staff were very kind."},
     "filming": {
         "project": "A short travel film",
@@ -148,12 +163,18 @@ class Desk:
             f"{API}/public/{self.site_key}/requests", json=form(kind, **overrides)
         )
 
-    async def request_id(self, kind: str = "lost_property", **overrides: Any) -> str:
-        """Send a request and find its id as the owner."""
+    async def request_id(
+        self,
+        kind: str = "lost_property",
+        *,
+        reader: dict[str, str] | None = None,
+        **overrides: Any,
+    ) -> str:
+        """Send a request and find its id as a reader with access."""
         sent = await self.send(kind, **overrides)
         assert sent.status_code == 201, sent.text
         listed = await self.client.get(
-            f"{API}/org/requests", headers=headers_for(self.owner, self.org_id)
+            f"{API}/org/requests", headers=reader or self.owner_headers
         )
         return next(
             str(row["id"])

@@ -1,8 +1,8 @@
 """Request change history, under the organisation's history subject.
 
-Audit rows are append-only and outlive the removal of a sender's details, so no
-column that can hold personal data is tracked at all. The kind is left out too: the
-organisation's history has readers who may not see that somebody asked for assistance.
+Audit rows are append-only and outlive the removal of a sender's details. The
+shared organisation history records a generic receipt for any kind. Each request's
+permission-checked history holds the later steps and the removal event.
 """
 
 from src.audit import registry
@@ -20,12 +20,25 @@ def register() -> None:
         entity_id_attr="organisation_id",
         exclude=(
             "kind",
+            "reference",
+            "site_key",
+            "airport",
             "name",
             "email",
             "sender_hash",
             "request_key",
             "phone",
             "details",
+            # The timing and sequence of updates can give away a protected kind.
+            # created_at and updated_at are excluded by the shared registry.
+            "state",
+            "state_changed_at",
+            "closed_at",
+            "assignee_user_id",
+            "team",
+            "mails_at",
+            "promised_days",
+            "contact_removed_at",
         ),
         label="Request",
     )

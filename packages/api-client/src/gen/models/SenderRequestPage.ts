@@ -3,9 +3,11 @@
  * Do not edit manually.
  */
 
+import type { RequestKind } from "./RequestKind.js";
 import type { SenderRequestSummary } from "./SenderRequestSummary.js";
 
 export type SenderRequestPage = {
+  visible_kinds?: RequestKind[] | null;
   data: SenderRequestSummary[];
   count: number;
 };

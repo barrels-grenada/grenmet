@@ -88,7 +88,8 @@ function SettingsForm({
         </legend>
         <p className="text-muted-foreground">
           A ticked form takes requests from the public as soon as you save.
-          Closing one keeps the requests that came in.
+          Closing one keeps the requests that came in. Camera footage requests
+          need a named reader who can also make decisions.
         </p>
         {(Object.keys(KINDS) as RequestKind[]).map((kind) => (
           <Tick
@@ -121,7 +122,8 @@ function SettingsForm({
         <span className="text-muted-foreground block text-sm">
           Counted from the day a request is closed, {MIN_DAYS} to {MAX_DAYS}.
           The forms tell the sender. A shorter time also applies to the requests
-          that are here already.
+          that are here already. We remove camera footage request details{" "}
+          {MIN_DAYS} days after receipt.
         </span>
         <input
           className={FIELD}
@@ -153,7 +155,8 @@ function ReadOnly({ settings }: { settings: RequestSettingsPublic }) {
       </p>
       <p>
         Contact details and answers are removed {retention_days} days after a
-        request is closed.
+        request is closed. We remove camera footage request details {MIN_DAYS}{" "}
+        days after receipt.
       </p>
       <p className="text-muted-foreground">
         Your role can read these settings, not change them.

@@ -31,6 +31,8 @@ class RequestKind(str, Enum):
     LOST_PROPERTY = "lost_property"
     ASSISTANCE = "assistance"
     FEEDBACK = "feedback"
+    NOISE = "noise"
+    FOOTAGE = "footage"
     FILMING = "filming"
     LATE_OPENING = "late_opening"
     COLD_STORAGE = "cold_storage"
@@ -38,7 +40,12 @@ class RequestKind(str, Enum):
 
 #: Kinds that end with a decision, which needs ``requests.requests.approve``.
 APPROVAL_KINDS = frozenset(
-    {RequestKind.FILMING, RequestKind.LATE_OPENING, RequestKind.COLD_STORAGE}
+    {
+        RequestKind.FILMING,
+        RequestKind.LATE_OPENING,
+        RequestKind.COLD_STORAGE,
+        RequestKind.FOOTAGE,
+    }
 )
 
 

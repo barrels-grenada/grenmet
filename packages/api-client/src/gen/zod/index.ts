@@ -9010,6 +9010,8 @@ export {
   flightsGetFlightBoardStatus200Schema,
   flightsGetFlightBoardStatus422Schema,
 } from "./flightsGetFlightBoardSchema.js";
+export { footageDetailsPropertiesInFootageEnumSchema } from "./footageDetailsPropertiesInFootageEnumSchema.js";
+export { footageDetailsSchema } from "./footageDetailsSchema.js";
 export { forecastConditionPropertiesQuantityAnyOfEnumSchema } from "./forecastConditionPropertiesQuantityAnyOfEnumSchema.js";
 export { forecastConditionSchema } from "./forecastConditionSchema.js";
 export { forecastObservationSchema } from "./forecastObservationSchema.js";
@@ -14395,6 +14397,7 @@ export { nhcPrefillRequestSchema } from "./nhcPrefillRequestSchema.js";
 export { nhcPrefillSchema } from "./nhcPrefillSchema.js";
 export { nhcPullRequestSchema } from "./nhcPullRequestSchema.js";
 export { nhcSourceCheckSchema } from "./nhcSourceCheckSchema.js";
+export { noiseDetailsSchema } from "./noiseDetailsSchema.js";
 export { noticeCreateSchema } from "./noticeCreateSchema.js";
 export { noticeDepartmentOptionSchema } from "./noticeDepartmentOptionSchema.js";
 export { noticeRoleOptionSchema } from "./noticeRoleOptionSchema.js";

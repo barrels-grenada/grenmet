@@ -281,7 +281,8 @@ it waits for text that is not saved yet.
    "What to do now" holds only the steps this person may take. "Take it" assigns the
    request to oneself and starts the work in one press. The answer has one box and two
    buttons (done or decline, approve or refuse), each saying that it mails. Nothing is
-   filled in for the officer: an answer, a reason and a decision are always their own.
+   filled in for the officer. For camera footage, the officer chooses the decision
+   only. The server supplies fixed next steps. There is no reply box or file field.
 
 14. **Found items (`/<org>/requests/found-items`, `.../<id>`):** what is in storage, with
    a choice of state, kind and day, and a form to record one. The day is filled with
@@ -423,7 +424,7 @@ its notes and photos.
   FastAPI compares them under its lock, so two people
   who press in the same second cannot both go through. The settings
   and the edit of an item are compared there with what was shown as well.
-- FastAPI leaves passenger assistance out for a person who may not read it. Never say
+- FastAPI omits protected kinds from rows, counts and `visible_kinds` without their keys. Never say
   here how many are left out.
 - No name or text of a request in an address, browser title, cookie or log.
 - The pages read on the server for each request and keep no client cache, so one

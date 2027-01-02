@@ -7,6 +7,21 @@ const NOW = new Date("2027-02-10T15:00:00Z");
 const SENDER = { name: "Jane Reader", email: "jane@example.test" };
 
 const ANSWERS: Record<string, Record<string, string | string[]>> = {
+  "noise-complaint": {
+    occurred_on: "2027-02-10",
+    heard_at: "11:00",
+    place: "Example Hill",
+    sound: "A low rumble",
+    frequency: "Twice",
+  },
+  "camera-footage": {
+    occurred_on: "2027-02-10",
+    from_time: "09:45",
+    to_time: "10:45",
+    place: "Example Square",
+    reason: "Find a missing case",
+    in_footage: "no",
+  },
   "lost-property": {
     category: "bag",
     description: "Blue backpack",
@@ -86,6 +101,21 @@ describe("parseRequest", () => {
       });
     }
   );
+
+  it("requires a past time and a single short window in Grenada time", () => {
+    expect(problems("noise-complaint", { heard_at: "11:01" })).toEqual([
+      "heard_at",
+    ]);
+    for (const to_time of ["09:45", "09:40", "10:46", "11:01"]) {
+      expect(problems("camera-footage", { to_time })).toEqual(["to_time"]);
+    }
+    expect(
+      problems("camera-footage", { from_time: "10:45", to_time: "11:01" })
+    ).toEqual(["to_time"]);
+    expect(problems("camera-footage", { in_footage: "" })).toEqual([
+      "in_footage",
+    ]);
+  });
 
   it("sends numbers as numbers and leaves empty answers out", () => {
     const parsed = parse("filming-photography", { equipment: "  " });

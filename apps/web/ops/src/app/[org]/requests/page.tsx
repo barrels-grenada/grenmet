@@ -44,7 +44,13 @@ function address(filters: InboxFilters, change: Partial<InboxFilters>): string {
   return `?${query}`;
 }
 
-function Filters({ filters }: { filters: InboxFilters }) {
+function Filters({
+  filters,
+  kinds,
+}: {
+  filters: InboxFilters;
+  kinds: RequestKind[];
+}) {
   return (
     <div className="space-y-4">
       <nav aria-label="Requests by state" className="flex flex-wrap gap-2">
@@ -77,9 +83,9 @@ function Filters({ filters }: { filters: InboxFilters }) {
             name="kind"
           >
             <option value="">Every kind</option>
-            {Object.entries(KINDS).map(([kind, words]) => (
+            {kinds.map((kind) => (
               <option key={kind} value={kind}>
-                {words}
+                {KINDS[kind]}
               </option>
             ))}
           </select>
@@ -157,7 +163,7 @@ export default async function RequestsPage({
       title="requests"
       what="The requests"
     >
-      {({ count, data }) => (
+      {({ count, data, visible_kinds }) => (
         <>
           <header>
             <h1 className="text-2xl font-semibold">Requests</h1>
@@ -174,7 +180,7 @@ export default async function RequestsPage({
               </a>
             </p>
           </header>
-          <Filters filters={filters} />
+          <Filters filters={filters} kinds={visible_kinds ?? []} />
           {data.length === 0 ? (
             <p className="text-muted-foreground">
               {filters.page > 1

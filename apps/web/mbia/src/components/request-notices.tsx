@@ -19,6 +19,8 @@ export function ContactLink() {
  * travel tips ask for 48 hours.
  */
 export function OtherWay({ kind }: { kind?: RequestKind }) {
+  if (kind === "footage")
+    return <>call the airport to ask how to make your request privately</>;
   return kind === "assistance" ? (
     <>
       tell your airline, travel agent or tour organizer which help you need, as

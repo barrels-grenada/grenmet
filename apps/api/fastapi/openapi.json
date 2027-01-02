@@ -151740,7 +151740,7 @@
           "requests"
         ],
         "summary": "List requests",
-        "description": "Newest first. Assistance requests are left out for a reader without `requests.assistance.read`.",
+        "description": "Newest first. Assistance requests are left out for a reader without `requests.assistance.read`. Camera footage requires the named grant `requests.footage.read`.",
         "operationId": "requestsListRequests",
         "security": [
           {
@@ -152150,7 +152150,7 @@
           "requests"
         ],
         "summary": "Ask the sender a question",
-        "description": "Mails the question and waits for the sender. The mail points to the site's contact form for the answer, except for passenger assistance: there the question itself must say how to answer, for example with a phone number.",
+        "description": "Mails the question and waits for the sender. The mail points to the site's contact form for the answer, except for passenger assistance: there the question itself must say how to answer. Camera footage requests refuse questions (409).",
         "operationId": "requestsWaitForRequestSender",
         "security": [
           {
@@ -152917,7 +152917,7 @@
           "requests"
         ],
         "summary": "Approve a request",
-        "description": "Filming, late opening and cold storage only. Mails the answer. 409 for a request sent from your own email address, and once the contact details are removed: such a request can only be refused.",
+        "description": "Filming, late opening and cold storage mail the answer. Camera footage requires the named grant and sends fixed next steps instead. 409 for a request sent from your own email address, and once the contact details are removed: such a request can only be refused.",
         "operationId": "requestsApproveRequest",
         "security": [
           {
@@ -153045,7 +153045,7 @@
           "requests"
         ],
         "summary": "Refuse a request that needs approval",
-        "description": "Filming, late opening and cold storage only. Mails the reason. 409 for a request sent from your own email address.",
+        "description": "Filming, late opening and cold storage mail the reason. Camera footage requires the named grant and sends fixed next steps instead. 409 for a request sent from your own email address.",
         "operationId": "requestsRejectRequest",
         "security": [
           {
@@ -154345,7 +154345,7 @@
           "requests"
         ],
         "summary": "Export what is held about a sender",
-        "description": "Every request sent with the email in the body, internal notes included. Without `requests.assistance.read` it leaves assistance requests out and says how many. Anybody can type an address, so requests others sent with it are in it too. Check that the person asking owns the address first. `collected_by` can name somebody else, who came for the item: decide on that name before you pass the export on. It is audited and needs an account session with two-step sign-in.",
+        "description": "Every request sent with the email in the body, internal notes included. Without `requests.assistance.read` it leaves assistance requests out and says how many. Footage is omitted without its named grant, with no count. Anybody can type an address, so requests others sent with it are in it too. Check that the person asking owns the address first. `collected_by` can name somebody else, who came for the item: decide on that name before you pass the export on. It is audited and needs an account session with two-step sign-in.",
         "operationId": "requestsExportRequestPerson",
         "security": [
           {
@@ -154442,7 +154442,7 @@
           "requests"
         ],
         "summary": "Erase a sender's details",
-        "description": "Removes the contact details, answers and texts of every request sent with the email in the body, assistance included, and the request mail sent to it. Irreversible. Needs an account session with two-step sign-in.",
+        "description": "Removes the contact details, answers and texts of every request sent with the email in the body, including restricted kinds, and the request mail sent to it. Footage counts only with its named grant. Irreversible. Needs an account session with two-step sign-in.",
         "operationId": "requestsEraseRequestPerson",
         "security": [
           {
@@ -190485,6 +190485,70 @@
         "title": "FlightRow",
         "description": "One recent movement. Not a schedule: `time` is when the aircraft was seen."
       },
+      "FootageDetails": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "footage",
+            "title": "Kind"
+          },
+          "occurred_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Occurred On"
+          },
+          "from_time": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "From Time"
+          },
+          "to_time": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "To Time"
+          },
+          "place": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Place"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 5,
+            "title": "Reason"
+          },
+          "in_footage": {
+            "$ref": "#/components/schemas/FootageDetailsPropertiesInFootageEnum"
+          },
+          "case_reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case Reference"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "occurred_on",
+          "from_time",
+          "to_time",
+          "place",
+          "reason",
+          "in_footage"
+        ],
+        "title": "FootageDetails"
+      },
       "ForecastCondition": {
         "properties": {
           "icon": {
@@ -210660,6 +210724,54 @@
           "status"
         ],
         "title": "NhcSourceCheck"
+      },
+      "NoiseDetails": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "noise",
+            "title": "Kind"
+          },
+          "occurred_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Occurred On"
+          },
+          "heard_at": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "title": "Heard At"
+          },
+          "place": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Place"
+          },
+          "sound": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 5,
+            "title": "Sound"
+          },
+          "frequency": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Frequency"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kind",
+          "occurred_on",
+          "heard_at",
+          "place",
+          "sound",
+          "frequency"
+        ],
+        "title": "NoiseDetails"
       },
       "NoticeCreate": {
         "properties": {
@@ -233071,6 +233183,8 @@
           "lost_property",
           "assistance",
           "feedback",
+          "noise",
+          "footage",
           "filming",
           "late_opening",
           "cold_storage"
@@ -233237,6 +233351,12 @@
                     "$ref": "#/components/schemas/FeedbackDetails"
                   },
                   {
+                    "$ref": "#/components/schemas/NoiseDetails"
+                  },
+                  {
+                    "$ref": "#/components/schemas/FootageDetails"
+                  },
+                  {
                     "$ref": "#/components/schemas/FilmingDetails"
                   },
                   {
@@ -233253,8 +233373,10 @@
                     "cold_storage": "#/components/schemas/ColdStorageDetails",
                     "feedback": "#/components/schemas/FeedbackDetails",
                     "filming": "#/components/schemas/FilmingDetails",
+                    "footage": "#/components/schemas/FootageDetails",
                     "late_opening": "#/components/schemas/LateOpeningDetails",
-                    "lost_property": "#/components/schemas/LostPropertyDetails"
+                    "lost_property": "#/components/schemas/LostPropertyDetails",
+                    "noise": "#/components/schemas/NoiseDetails"
                   }
                 }
               },
@@ -233433,7 +233555,7 @@
               "$ref": "#/components/schemas/RequestKind"
             },
             "type": "array",
-            "maxItems": 6,
+            "maxItems": 8,
             "title": "Open Kinds"
           },
           "airports": {
@@ -233490,7 +233612,7 @@
               "$ref": "#/components/schemas/RequestKind"
             },
             "type": "array",
-            "maxItems": 6,
+            "maxItems": 8,
             "title": "Open Kinds"
           },
           "airports": {
@@ -240441,6 +240563,12 @@
                 "$ref": "#/components/schemas/FeedbackDetails"
               },
               {
+                "$ref": "#/components/schemas/NoiseDetails"
+              },
+              {
+                "$ref": "#/components/schemas/FootageDetails"
+              },
+              {
                 "$ref": "#/components/schemas/FilmingDetails"
               },
               {
@@ -240458,8 +240586,10 @@
                 "cold_storage": "#/components/schemas/ColdStorageDetails",
                 "feedback": "#/components/schemas/FeedbackDetails",
                 "filming": "#/components/schemas/FilmingDetails",
+                "footage": "#/components/schemas/FootageDetails",
                 "late_opening": "#/components/schemas/LateOpeningDetails",
-                "lost_property": "#/components/schemas/LostPropertyDetails"
+                "lost_property": "#/components/schemas/LostPropertyDetails",
+                "noise": "#/components/schemas/NoiseDetails"
               }
             }
           },
@@ -240615,6 +240745,12 @@
                     "$ref": "#/components/schemas/FeedbackDetails"
                   },
                   {
+                    "$ref": "#/components/schemas/NoiseDetails"
+                  },
+                  {
+                    "$ref": "#/components/schemas/FootageDetails"
+                  },
+                  {
                     "$ref": "#/components/schemas/FilmingDetails"
                   },
                   {
@@ -240631,8 +240767,10 @@
                     "cold_storage": "#/components/schemas/ColdStorageDetails",
                     "feedback": "#/components/schemas/FeedbackDetails",
                     "filming": "#/components/schemas/FilmingDetails",
+                    "footage": "#/components/schemas/FootageDetails",
                     "late_opening": "#/components/schemas/LateOpeningDetails",
-                    "lost_property": "#/components/schemas/LostPropertyDetails"
+                    "lost_property": "#/components/schemas/LostPropertyDetails",
+                    "noise": "#/components/schemas/NoiseDetails"
                   }
                 }
               },
@@ -240728,6 +240866,20 @@
       },
       "SenderRequestPage": {
         "properties": {
+          "visible_kinds": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/RequestKind"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visible Kinds"
+          },
           "data": {
             "items": {
               "$ref": "#/components/schemas/SenderRequestSummary"
@@ -270905,6 +271057,14 @@
         "enum": [
           "arrivals",
           "departures"
+        ]
+      },
+      "FootageDetailsPropertiesInFootageEnum": {
+        "type": "string",
+        "enum": [
+          "yes",
+          "no",
+          "unsure"
         ]
       },
       "ForecastConditionPropertiesQuantityAnyOfEnum": {

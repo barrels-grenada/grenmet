@@ -25,7 +25,7 @@ type RequestsEraseRequestPersonResponses = {
 
 /**
  * `POST /api/v1/requests/org/people/erase`
- * @description Removes the contact details, answers and texts of every request sent with the email in the body, assistance included, and the request mail sent to it. Irreversible. Needs an account session with two-step sign-in.
+ * @description Removes the contact details, answers and texts of every request sent with the email in the body, including restricted kinds, and the request mail sent to it. Footage counts only with its named grant. Irreversible. Needs an account session with two-step sign-in.
  * @summary Erase a sender's details
  */
 export function requestsEraseRequestPerson<ThrowOnError extends boolean = true>(

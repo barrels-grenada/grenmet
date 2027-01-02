@@ -72,6 +72,21 @@ async def test_the_request_log_line_names_the_id(
     assert any(f"request_id={request_id}" in line for line in caplog.messages)
 
 
+async def test_the_request_log_line_has_fields_and_never_the_path_asked_for(
+    client: httpx.AsyncClient, caplog: pytest.LogCaptureFixture
+) -> None:
+    logging.getLogger("src.request").disabled = False
+    with caplog.at_level(logging.INFO, logger="src.request"):
+        await client.get(f"{settings.API_V1_STR}/no-such/typed-text?token=abc")
+    [record] = [r for r in caplog.records if r.name == "src.request"]
+    assert record.__dict__["method"] == "GET"
+    assert record.__dict__["route_template"] == "unmatched"
+    assert record.__dict__["status"] == 404
+    assert record.__dict__["duration_ms"] >= 0
+    assert "typed-text" not in str(record.__dict__)
+    assert "token=abc" not in str(record.__dict__)
+
+
 async def test_the_id_does_not_leak_into_the_next_request(
     client: httpx.AsyncClient,
 ) -> None:

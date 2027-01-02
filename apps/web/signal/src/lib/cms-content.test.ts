@@ -170,6 +170,17 @@ describe("Signal content from the CMS", () => {
     await expect(
       write(cms([story()]), "https://name:word@cms.example.test")
     ).rejects.toThrow("must not hold a sign-in");
+    for (const mistyped of [
+      "name:word@cms.example.test",
+      "https://name:word@cms example test",
+    ]) {
+      const refused = await write(cms([story()]), mistyped).then(
+        (): Error & { input?: string } => new Error("the site was built"),
+        (error: Error & { input?: string }) => error
+      );
+      expect(refused.message).toContain("the CMS address");
+      expect(`${refused.message}${refused.input ?? ""}`).not.toContain("word");
+    }
     await expect(write(cms([story({ bodyMarkdown: " " })]))).rejects.toThrow(
       "bodyMarkdown"
     );
@@ -185,6 +196,19 @@ describe("Signal content from the CMS", () => {
       await expect(
         write(cms([story({ picture: { url, alt: "x" } })]))
       ).rejects.toThrow("not a picture");
+    for (const [url, why] of [
+      ["http://[", "address is unreadable"],
+      ["https://name:word@cms.example.test/api/media/file/a.webp", "sign-in"],
+    ]) {
+      const refused = await write(
+        cms([story({ picture: { url, alt: "x" } })])
+      ).then(
+        () => new Error("the site was built"),
+        (error: Error) => error
+      );
+      expect(refused.message).toContain(why);
+      expect(refused.message).not.toContain(url);
+    }
   });
 });
 

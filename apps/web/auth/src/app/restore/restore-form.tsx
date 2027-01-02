@@ -22,6 +22,7 @@ import { SIGN_IN_HREF } from "@/lib/sign-in-links";
 import { useHydrated } from "@/lib/use-hydrated";
 import { useResendCountdown } from "@/lib/use-resend-countdown";
 import { restoreAction } from "./actions";
+import { Download } from "./download";
 import type { RestoreIntent, RestoreState } from "./restore-state";
 import {
   CONFIRM_FIELD,
@@ -61,7 +62,7 @@ function EmailStep({ action, busy, state }: StepProps) {
       intro={
         <AuthHeading title="Restore your account">
           Deleted your Barrels account by mistake, or changed your mind? Until
-          its final date you can bring it back, with your details as they were.
+          its final date you can bring it back or download your data.
         </AuthHeading>
       }
     >
@@ -245,7 +246,7 @@ function ChooseStep(props: StepProps) {
         <AuthHeading title="Bring your account back?">
           Your details are still here.
           {state.restorableUntil
-            ? ` You can restore the account until ${finalDate(state.restorableUntil)}. After that they are deleted for good.`
+            ? ` You can restore the account or download your data until ${finalDate(state.restorableUntil)}. After that they are deleted for good.`
             : null}
         </AuthHeading>
       }
@@ -283,6 +284,15 @@ function ChooseStep(props: StepProps) {
           Restore my account
         </button>
       </form>
+      {state.restorableUntil ? (
+        <Download
+          busy={busy}
+          closing={{
+            email: state.email,
+            restorableUntil: state.restorableUntil,
+          }}
+        />
+      ) : null}
     </AuthColumns>
   );
 }

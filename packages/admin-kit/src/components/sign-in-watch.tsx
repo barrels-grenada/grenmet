@@ -637,7 +637,7 @@ export function SignInWatch(props: SignInWatchProps) {
   );
   const checking = props.coverOthers ? (
     <div
-      className="bg-background text-foreground fixed inset-0 z-60 m-0 size-full max-h-none max-w-none place-items-center border-0 text-sm print:hidden! [&:not([hidden])]:grid"
+      className="bg-background text-foreground fixed inset-0 z-60 m-0! size-full max-h-none max-w-none! place-items-center border-0 text-sm print:hidden! [&:not([hidden])]:grid"
       hidden
       ref={veil}
       role="status"

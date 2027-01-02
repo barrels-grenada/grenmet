@@ -37,6 +37,7 @@ function StartForm({ list, org }: { list: OpsLogReportList; org: string }) {
           Day
           <input
             className={FIELD}
+            data-draft-start=""
             defaultValue={offered}
             max={list.today}
             min="2000-01-01"
@@ -48,7 +49,7 @@ function StartForm({ list, org }: { list: OpsLogReportList; org: string }) {
         {airports.length > 1 ? (
           <label className="block">
             Airport
-            <select className={FIELD} name="airport">
+            <select className={FIELD} data-draft-start="" name="airport">
               {airports.map((code) => (
                 <option key={code ?? ""} value={code ?? ""}>
                   {airportName(code)}
@@ -58,7 +59,13 @@ function StartForm({ list, org }: { list: OpsLogReportList; org: string }) {
             </select>
           </label>
         ) : (
-          <input name="airport" type="hidden" value={airports.at(0) ?? ""} />
+          <input
+            aria-label="Airport"
+            data-draft-start={airportName(airports.at(0))}
+            name="airport"
+            type="hidden"
+            value={airports.at(0) ?? ""}
+          />
         )}
       </div>
       {offered === list.today ? null : (

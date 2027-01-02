@@ -93,6 +93,16 @@ async function photoId(
 }
 
 /**
+ * The import writes picture files where this machine keeps media. Records that
+ * reach the CMS's database without their files would stop Signal's build once
+ * published, so the folder must be named.
+ */
+export function requireMediaFolder(folder: string | undefined): void {
+  if (!folder)
+    throw new Error("Set CMS_MEDIA_DIR to the CMS's own media folder.");
+}
+
+/**
  * Adds what is not there yet; samples are left out. A story already there is not
  * touched, so a picture an editor removed stays removed. Returns the new addresses.
  */

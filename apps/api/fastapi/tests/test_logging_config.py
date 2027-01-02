@@ -4,6 +4,7 @@ Pinned against python-json-logger's output before it was replaced by the small
 formatter in ``src/logging_config.py``; the same assertions passed on both.
 """
 
+import asyncio
 import datetime
 import decimal
 import enum
@@ -14,7 +15,12 @@ import sys
 import uuid
 from dataclasses import dataclass
 
-from src.logging_config import _ContextJsonFormatter
+import pytest
+
+from src.logging_config import _ContextJsonFormatter, configure_logging
+from src.nhc.worker import NhcWorkerSettings
+from src.request_context import RequestIdFilter, bind_job_context
+from src.worker.main import WorkerSettings
 
 ASCTIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}")
 
@@ -151,3 +157,101 @@ def test_non_ascii_is_escaped() -> None:
     formatter = _ContextJsonFormatter(fmt="%(message)s")
     record = logging.LogRecord("n", logging.INFO, "p", 1, "café", None, None)
     assert "\\u00e9" in formatter.format(record)
+
+
+def test_sensitive_fields_are_never_written() -> None:
+    line = _line(
+        extra={
+            "password": "hunter2",
+            "reset_token": "abc123",
+            "Authorization": "Bearer abc",
+            "user_email": "a@b.example",
+            "otp": 123456,
+            "detail": {"payload": "typed text", "count": 2},
+            "booking_tokens": 3,
+            "reset_code": 998877,
+            "gate_pin": 4321,
+            "mapping": "kept",
+            "footprint": 3,
+            "verification_code": "123",
+            "error_code": "E1",
+            "passphrase": "abc",
+            "status_code": 404,
+            "credentials": "abc",
+            "api-key": "abc",
+            "items": [{"token": "abc"}],
+            "error_type": "ValueError",
+        }
+    )
+    for key in ("password", "reset_token", "Authorization", "user_email", "otp"):
+        assert line[key] == "[redacted]", key
+    assert line["detail"] == {"payload": "[redacted]", "count": 2}
+    assert line["booking_tokens"] == 3
+    assert line["error_type"] == "ValueError"
+    assert (line["footprint"], line["error_code"]) == (3, "E1")
+    for key in (
+        "reset_code",
+        "verification_code",
+        "passphrase",
+        "gate_pin",
+        "credentials",
+        "api-key",
+    ):
+        assert line[key] == "[redacted]", key
+    assert (line["mapping"], line["status_code"]) == ("kept", 404)
+    assert line["items"] == [{"token": "[redacted]"}]
+
+
+def test_a_field_that_contains_itself_still_writes_a_line() -> None:
+    loop: dict[str, object] = {}
+    loop["again"] = loop
+    assert "[too deep]" in json.dumps(_line(extra={"detail": loop}))
+
+
+def test_lines_name_the_process_and_the_build(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = logging.getLogger()
+    before = (root.handlers[:], root.level)
+    monkeypatch.setenv("SENTRY_RELEASE", "abc123")
+    monkeypatch.setenv("LOG_FORMAT", "json")
+    try:
+        configure_logging(service="worker")
+        logging.getLogger("src.test").warning("hello")
+        line = json.loads(capsys.readouterr().err.strip().splitlines()[-1])
+    finally:
+        root.handlers[:], root.level = before
+    assert (line["service"], line["release"]) == ("worker", "abc123")
+
+
+async def test_each_job_run_gets_its_own_id_and_a_cron_job_its_name() -> None:
+    async def run(job_id: str) -> logging.LogRecord:
+        await bind_job_context({"job_id": job_id})
+        record = logging.LogRecord("src.test", 20, __file__, 1, "x", None, None)
+        RequestIdFilter().filter(record)
+        return record
+
+    cron, queued = await asyncio.gather(
+        asyncio.create_task(run("cron:drain_outbox:1790000000000")),
+        asyncio.create_task(run("0123456789abcdef0123456789abcdef")),
+    )
+    assert cron.job == "drain_outbox"
+    assert cron.request_id != "-"
+    assert ":" not in cron.request_id
+    assert queued.request_id == "0123456789abcdef0123456789abcdef"
+    assert not hasattr(queued, "job")
+
+
+def test_both_workers_give_each_job_run_an_id() -> None:
+    assert WorkerSettings.on_job_start is bind_job_context
+    assert NhcWorkerSettings.on_job_start is bind_job_context
+
+
+async def test_a_job_registered_by_path_is_named_by_its_function() -> None:
+    async def run() -> logging.LogRecord:
+        await bind_job_context({"job_id": "cron:src.nhc.worker.drain_requests:1"})
+        record = logging.LogRecord("src.test", 20, __file__, 1, "x", None, None)
+        RequestIdFilter().filter(record)
+        return record
+
+    assert (await asyncio.create_task(run())).job == "drain_requests"

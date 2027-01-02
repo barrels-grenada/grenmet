@@ -58,7 +58,7 @@ export function retryInWords(retryAfter: string | null, now: Date): string {
   return "in about a day";
 }
 
-/** The sentence for a 429: five a day, and when the next one is. */
+/** Both limits and the retry time for a 429. */
 export function limitMessage(retryAfter: string | null, now: Date): string {
-  return `You can make five downloads a day. The next one is possible ${retryInWords(retryAfter, now)}.`;
+  return `You can make 20 requests an hour and five downloads a day. The next one is possible ${retryInWords(retryAfter, now)}.`;
 }

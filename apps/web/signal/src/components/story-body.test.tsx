@@ -41,3 +41,33 @@ it("shows CMS text as Markdown, never as markup or code", () => {
   );
   expect(container.innerHTML).not.toContain("javascript:");
 });
+
+it("leaves out a link that has a sign-in in it", () => {
+  const { container } = render(
+    <StoryBody
+      text={{
+        body: "",
+        markdown:
+          "[One](https://name:word@example.test/) [Two](//name@example.test/) https://name:word@example.test/",
+      }}
+    />
+  );
+  expect(container.textContent).toContain("One");
+  expect(container.querySelector("a")).toBeNull();
+});
+
+it("makes links only of the addresses the CMS does", () => {
+  const { container } = render(
+    <StoryBody
+      text={{
+        body: "",
+        markdown:
+          "[a](//elsewhere.example.test/) [b](irc://example.test/) [c](xmpp:a@example.test) [d](http://[) [e](mailto:news@example.test) [f](#dates)",
+      }}
+    />
+  );
+  expect(
+    [...container.querySelectorAll("a")].map((a) => a.getAttribute("href"))
+  ).toEqual(["mailto:news@example.test", "#dates"]);
+  expect(container.textContent).toContain("a b c d e f");
+});

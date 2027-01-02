@@ -144,7 +144,7 @@ function NewProject({
       {airports.length > 1 ? (
         <label className="block">
           In the report of
-          <select className={FIELD} name="airport">
+          <select className={FIELD} data-draft-start="" name="airport">
             {airports.map((code) => (
               <option key={code ?? ""} value={code ?? ""}>
                 {airportName(code)}
@@ -153,7 +153,13 @@ function NewProject({
           </select>
         </label>
       ) : (
-        <input name="airport" type="hidden" value={airports.at(0) ?? ""} />
+        <input
+          aria-label="Airport"
+          data-draft-start={airportName(airports.at(0))}
+          name="airport"
+          type="hidden"
+          value={airports.at(0) ?? ""}
+        />
       )}
       <button className={LINK} type="submit">
         Add the project

@@ -1,9 +1,16 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { SafetyForm, SafetySubmit } from "@/components/safety/safety-form";
 import { WriterProvider } from "@/components/writer";
 import { dropAllWords } from "@/lib/kept-words";
 
+const SENDING = /still being sent/u;
 const KEPT_NOTICE = /What you filled in was kept/u;
 const SAVED_NOTICE = /Saved\. Another form/u;
 
@@ -110,4 +117,89 @@ it("asks which safety note to send and uses the current seen value", async () =>
     note: "My safety note",
     seen: "page-two",
   });
+});
+
+it("shows a send awaiting an answer and clears the text when it is saved", async () => {
+  let resolve!: (response: Response) => void;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      () =>
+        new Promise<Response>((done) => {
+          resolve = done;
+        })
+    )
+  );
+  open("first");
+  type("First note", "An observation");
+  fireEvent.click(screen.getByRole("button", { name: "Save first" }));
+  cleanup();
+  open("second");
+  expect(screen.getByText(SENDING)).toBeVisible();
+  expect(screen.getByLabelText("First note")).toHaveValue("An observation");
+  resolve(Response.json({ to: "/example" }, { status: 201 }));
+  await waitFor(() =>
+    expect(screen.getByLabelText("First note")).toHaveValue("")
+  );
+  expect(screen.queryByText(KEPT_NOTICE)).toBeNull();
+});
+
+it("keeps the text and leave warning after a part save", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValue(
+        Response.json(
+          { kind: "partial", message: "The note was recorded." },
+          { status: 207 }
+        )
+      )
+  );
+  open("first");
+  type("First note", "An observation");
+  fireEvent.click(screen.getByRole("button", { name: "Save first" }));
+  await screen.findByText("The note was recorded.");
+  expect(
+    window.dispatchEvent(new Event("beforeunload", { cancelable: true }))
+  ).toBe(false);
+  type("First note", "A later observation");
+  cleanup();
+  open("second");
+  expect(screen.getByLabelText("First note")).toHaveValue(
+    "A later observation"
+  );
+});
+
+it("asks for a fresh page after a late save on a form that shows a record", async () => {
+  let finish!: (response: Response) => void;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      () =>
+        new Promise<Response>((done) => {
+          finish = done;
+        })
+    )
+  );
+  const show = () =>
+    render(
+      <WriterProvider id="example-account">
+        <SafetyForm action="/api/example" seen="print">
+          <textarea aria-label="Note" name="note" />
+          <SafetySubmit>Save</SafetySubmit>
+        </SafetyForm>
+      </WriterProvider>
+    );
+  show();
+  type("Note", "Example note");
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  cleanup();
+  show();
+  finish(Response.json({ to: "/example" }, { status: 201 }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Read the page again before you change this."
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(fetch).toHaveBeenCalledOnce();
 });

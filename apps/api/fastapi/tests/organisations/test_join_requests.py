@@ -33,6 +33,7 @@ from src.rate_limit import limiter
 from src.utils.datetime import utc_now
 from src.worker import retention
 from tests.auth.test_account_app_session import _direct_token
+from tests.dependency_policy import missing_dependency
 from tests.factories import make_user
 from tests.organisations import support
 from tests.organisations.support import headers_for
@@ -520,6 +521,9 @@ async def test_a_yes_for_a_staff_app_says_what_is_still_to_do(
     note = row["staff_setup_note"]
     assert note == join_requests.staff_setup_note(app)
     assert note in str(mail.props)
+    # A self-made account also waits for staff approval, which Add staff gives, and
+    # only a platform administrator may place one that has no department.
+    assert "a platform administrator must add them with Add staff" in note
     assert ("warning role" in note) == (app == "cap")
     assert ("role in the organisation" in note) == (app == "ops")
 
@@ -535,7 +539,9 @@ async def test_a_yes_for_a_staff_app_says_what_is_still_to_do(
 
 def test_the_join_page_knows_the_same_staff_apps():
     page = Path(__file__).parents[5] / "apps/web/account/src/lib/join-app-name.ts"
-    words = page.read_text()
+    if not page.exists():
+        missing_dependency("monorepo packages not mounted (API-only container, #4341)")
+    words = page.read_text(encoding="utf-8")
     listed = words.split("const STAFF_APPS", 1)[1].split("]);", 1)[0]
     assert set(re.findall(r'"([a-z-]+)"', listed)) == {
         app.key
@@ -543,7 +549,7 @@ def test_the_join_page_knows_the_same_staff_apps():
         if join_requests.staff_setup_note(app.key) is not None
     }
     for key, extra in join_requests._STAFF_EXTRA.items():
-        assert f'{key}: "{extra}"' in words
+        assert f'"{extra}"' in words, key
 
 
 @pytest.mark.parametrize("app", [None, "shopkeeper", "barrels-admin", "no-such-app"])

@@ -29,4 +29,5 @@ export type SessionAccessTokenResponse = {
    * it; null means not granted. Staff apps and the account keep this projection.
    */
   user: SessionUserPublic;
+  recorded_under_13?: boolean | null;
 };

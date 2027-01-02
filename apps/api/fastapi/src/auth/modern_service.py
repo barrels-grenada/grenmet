@@ -134,10 +134,12 @@ async def consume(session: AsyncSession, token: str, purpose: str) -> AuthChalle
 async def peek(session: AsyncSession, token: str, purpose: str) -> AuthChallenge:
     """Check that a link is usable, without spending it. Same refusal as ``consume``."""
     challenge = await session.scalar(
-        select(AuthChallenge).where(
+        select(AuthChallenge)
+        .where(
             AuthChallenge.token_hash == digest(token),
             AuthChallenge.purpose == purpose,
         )
+        .execution_options(populate_existing=True)
     )
     if challenge is None or challenge.expires_at < utc_now():
         raise AppException("Link expired or already used. Request a new link.", 400)

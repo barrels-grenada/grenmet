@@ -37,7 +37,7 @@ Lane spec: `docs/design/admin.md`. Plan: slice C1/C2 in
   shows every open request to join an organisation: who, their address, the app they could not
   open, and the organisation or the words that matched none. The organisation's own owners and
   admins answer in the account app; Barrels answers here when there is none. Notice codes:
-  `lib/join-request-form.ts`. Rules: `docs/api/organisations-reference.md`.
+  `lib/join-request-form.ts`. A request for a staff app shows the API's `staff_setup_note` and link, only when it matched an organisation. Rules: `docs/api/organisations-reference.md`.
 - **Scanner access (#1554).** When the organisation has `printix` on, the detail page shows
   "Scanner access" (`components/printix-access.tsx`): each member's level (none, gate lead,
   organiser), sign-in state, a save form and "Add person to Scanner". Server actions in

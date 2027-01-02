@@ -15,6 +15,7 @@ from uuid import uuid4
 from arq import cron
 
 from src import provider_health
+from src.request_context import bind_job_context
 from src.worker.main import startup
 from src.worker.redis_settings import worker_redis_settings
 
@@ -327,6 +328,7 @@ class NhcWorkerSettings:
     queue_name = "grenmet:nhc"
     redis_settings = worker_redis_settings()
     on_startup = startup
+    on_job_start = bind_job_context
     max_jobs = 1
     job_timeout = 3300
     health_check_interval = 30

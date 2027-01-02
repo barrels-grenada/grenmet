@@ -2293,7 +2293,7 @@
             }
           },
           "429": {
-            "description": "Five downloads in 24 hours are made; try again later",
+            "description": "20 requests in an hour or five downloads in 24 hours",
             "content": {
               "application/json": {
                 "schema": {
@@ -93589,7 +93589,7 @@
           "login"
         ],
         "summary": "Prove that a closed account is yours",
-        "description": "Checks the emailed code and, when the account uses one, the authenticator or recovery code. Without the second it answers 400 with `code: second_step_required` and the emailed code stays usable. The reply holds a proof for restore or wipe, good once and for ten minutes. It signs nobody in.",
+        "description": "Checks the emailed code and, when the account uses one, the authenticator or recovery code. Without the second it answers 400 with `code: second_step_required` and the emailed code stays usable. The reply holds a ten-minute proof for downloads, spent by restore or wipe. It signs nobody in.",
         "operationId": "authCheckClosedAccount",
         "requestBody": {
           "content": {
@@ -93836,6 +93836,91 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/closed-account/export": {
+      "post": {
+        "tags": [
+          "login"
+        ],
+        "summary": "Download your data while your account is closed",
+        "description": "Checks the proof without spending it. Shares the signed-in limits of 20 requests an hour and five downloads in 24 hours.",
+        "operationId": "authDownloadClosedAccountData",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PersonalExportWithProof"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "The file",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalExportFile"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The proof expired or was used",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The account can no longer be restored",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiError"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    }
+                  ],
+                  "title": "Response 429 Authdownloadclosedaccountdata"
                 }
               }
             }
@@ -224428,6 +224513,24 @@
         "title": "PersonalExportSection",
         "description": "One part of the download: a title, a note and rows of plain values."
       },
+      "PersonalExportWithProof": {
+        "properties": {
+          "format": {
+            "$ref": "#/components/schemas/PersonalExportRequestPropertiesFormatEnum"
+          },
+          "proof": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 32,
+            "title": "Proof"
+          }
+        },
+        "type": "object",
+        "required": [
+          "proof"
+        ],
+        "title": "PersonalExportWithProof"
+      },
       "PersonnelStatus": {
         "type": "string",
         "enum": [
@@ -241062,6 +241165,17 @@
           },
           "user": {
             "$ref": "#/components/schemas/SessionUserPublic"
+          },
+          "recorded_under_13": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded Under 13"
           }
         },
         "type": "object",

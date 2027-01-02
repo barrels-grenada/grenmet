@@ -83,3 +83,37 @@ describe("bodyToMarkdown", () => {
     expect(bodyToText(body(block("paragraph", [text("a *b*")])))).toBe("a *b*");
   });
 });
+
+it("keeps the words of a link that has a sign-in in it, not the link", () => {
+  const link = (url: string) =>
+    bodyToMarkdown(
+      body(
+        block("paragraph", [block("link", [text("here")], { fields: { url } })])
+      )
+    );
+  for (const url of [
+    "https://name:word@example.test/",
+    "HTTPS://name@example.test/",
+    "//name:word@example.test/",
+    "/\\elsewhere.example.test/",
+    "http://[",
+  ])
+    expect(link(url)).toBe("here");
+  expect(link("HTTPS://example.test/")).toBe("[here](HTTPS://example.test/)");
+});
+
+it("writes a link address so that the page reads what was checked", () => {
+  const link = (url: string) =>
+    bodyToMarkdown(
+      body(
+        block("paragraph", [block("link", [text("here")], { fields: { url } })])
+      )
+    );
+  expect(link("/&sol;elsewhere.example.test/")).toBe(
+    "[here](/&amp;sol;elsewhere.example.test/)"
+  );
+  expect(link("https://example.test/?a=1&b=2")).toBe(
+    "[here](https://example.test/?a=1&amp;b=2)"
+  );
+  expect(link("https://example.test\\@elsewhere.example.test/")).toBe("here");
+});

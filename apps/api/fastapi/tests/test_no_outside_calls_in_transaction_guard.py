@@ -190,12 +190,6 @@ EXCEPTIONS: dict[str, tuple[str, str]] = {
         "saves a cutoff of at most 23 hours if the mail could otherwise wait longer. It "
         "then claims the row again and runs the handler.",
     ),
-    "notifications/dispatch.py::_deliver": (
-        "notifications",
-        "Legacy notification email drain: the FOR UPDATE SKIP LOCKED row is the claim, "
-        "and a new claim state would need a migration. Goes with the legacy drain once "
-        "its backlog count stays 0 (docs/api/worker-reference.md).",
-    ),
     "notifications/dispatch.py::_deliver_outbound": (
         "notifications",
         "Legacy outbound email drain: the FOR UPDATE SKIP LOCKED row is the claim, and "

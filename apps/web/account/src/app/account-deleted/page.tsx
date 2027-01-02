@@ -50,15 +50,16 @@ export default async function AccountDeletedPage({
       {until ? (
         <>
           <p className="text-muted-foreground">
-            You have been signed out on every device. You can bring the account
-            back until <strong className="text-foreground">{until}</strong>,
-            Grenada time. After that your details are deleted for good.
+            You have been signed out on every device. You can restore your
+            account or download your data until{" "}
+            <strong className="text-foreground">{until}</strong>, Grenada time.
+            After that your details are deleted for good.
           </p>
           <p className="text-muted-foreground">
             We sent the date and the way back to your email address too.
           </p>
           <a className={LINK_CLASS} href={authPageUrl("/restore")}>
-            Restore my account
+            Restore my account or download my data
           </a>
         </>
       ) : (

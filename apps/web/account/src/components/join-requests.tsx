@@ -6,6 +6,7 @@ import {
   answerJoinRequestAction,
   withdrawJoinRequestAction,
 } from "@/app/organisations/join-actions";
+import { textLinkClass } from "@/components/form-styles";
 import { PageAccountField } from "@/components/page-account";
 import { SmallPendingButton } from "@/components/pending-button";
 import {
@@ -53,6 +54,36 @@ export function MyJoinRequests({
         );
       })}
     </SettingsSection>
+  );
+}
+
+/** The app the person was refused, and what still has to be done for it. */
+function AskedApp({ request }: { readonly request: JoinRequestPublic }) {
+  const { already_member, app_label, staff_setup_note, staff_setup_url } =
+    request;
+  if (!app_label) return null;
+  if (!staff_setup_note) {
+    return (
+      <p className="text-muted-foreground text-sm">
+        {already_member
+          ? `Already a member, and asks for ${app_label}. Switch it on for them first, then choose Done.`
+          : `Could not open ${app_label}. Accept makes them a member; you still switch the app on for them.`}
+      </p>
+    );
+  }
+  return (
+    <div className="text-muted-foreground text-sm">
+      <p>
+        {already_member
+          ? `Already a member, and asks for ${app_label}. ${staff_setup_note} Do that first, then choose Done.`
+          : `Could not open ${app_label}. Accept only makes them a member. ${staff_setup_note}`}
+      </p>
+      {staff_setup_url ? (
+        <a className={textLinkClass} href={staff_setup_url}>
+          Set it up in GMS Admin
+        </a>
+      ) : null}
+    </div>
   );
 }
 
@@ -118,13 +149,7 @@ export function JoinRequestsTo({
             key={request.id}
             title={who}
           >
-            {request.app_label ? (
-              <p className="text-muted-foreground text-sm">
-                {request.already_member
-                  ? `Already a member, and asks for ${request.app_label}. Switch it on for them first, then choose Done.`
-                  : `Could not open ${request.app_label}. Accept makes them a member; you still switch the app on for them.`}
-              </p>
-            ) : null}
+            <AskedApp request={request} />
           </SettingsRow>
         );
       })}

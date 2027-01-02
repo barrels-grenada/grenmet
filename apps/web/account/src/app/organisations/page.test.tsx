@@ -90,6 +90,8 @@ function rewardsLink(name: string) {
   });
 }
 
+const STAFF_STEP = /A GMS administrator must add a role/u;
+
 describe("/organisations", () => {
   it("lists my memberships with the role in each", async () => {
     listMyOrganisations.mockResolvedValue([
@@ -254,6 +256,43 @@ describe("/organisations", () => {
       ana.getByRole("button", { name: "Decline Ana Joseph" })
     ).toBeTruthy();
     expect(ana.getByText("ana@example.com")).toBeTruthy();
+  });
+
+  it("says that a staff app stays closed, and links to its set-up", async () => {
+    listMyOrganisations.mockResolvedValue([
+      membership(),
+      membership({
+        membership_id: "mem_2",
+        role: "member",
+        organisation: {
+          id: "org_2",
+          kind: "client",
+          name: "Grenada Airports",
+          slug: "gaa",
+          status: "active",
+          verified_at: null,
+        },
+      }),
+    ]);
+    listJoinRequestsTo.mockResolvedValue([
+      {
+        already_member: false,
+        app_label: "Operations picture",
+        staff_setup_note: "A GMS administrator must add a role.",
+        staff_setup_url: "https://gms.example.com/users",
+        created_at: "2027-01-05T12:00:00Z",
+        email: "ana@example.com",
+        full_name: "Ana Joseph",
+        id: "jreq_0123456789abcdef01234567",
+        user_id: "7f3c1c1e-0000-4000-8000-000000000001",
+      },
+    ]);
+    await show();
+    const ana = within(screen.getByTestId("Ana Joseph"));
+    expect(ana.getByText(STAFF_STEP)).toBeTruthy();
+    expect(
+      ana.getByRole("link", { name: "Set it up in GMS Admin" })
+    ).toHaveAttribute("href", "https://gms.example.com/users");
   });
 
   it("repeats my own request, and still opens when requests cannot be read", async () => {

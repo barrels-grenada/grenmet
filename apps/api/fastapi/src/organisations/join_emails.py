@@ -18,6 +18,8 @@ def asked(
     app_label: str | None,
     url: str,
     by_barrels: bool = False,
+    staff_setup_url: str | None = None,
+    staff_setup_note: str | None = None,
 ) -> layout.EmailCard:
     """To the people who may answer: the organisation's own, or Barrels' administrators
     (``by_barrels``) where it has none. The address is a verified one. The name is not
@@ -31,28 +33,53 @@ def asked(
         if by_barrels
         else f"you manage {organisation} on Barrels"
     )
+    paragraphs = [
+        "They have no access until you say yes. Then they are a member, and see "
+        "what every member sees, such as the customer list where you use Bookings. "
+        "If you do not know this person, decline the request."
+    ]
+    if staff_setup_note:
+        paragraphs.append(f"A yes does not open {app_label}. {staff_setup_note}")
+    secondary = (layout.Action("Set it up in GMS Admin", staff_setup_url),)
     card = layout.EmailCard(
         title=subject,
-        paragraphs=(
-            "They have no access until you say yes. Then they are a member, and see "
-            "what every member sees, such as the customer list where you use Bookings. "
-            "If you do not know this person, decline the request.",
-        ),
+        paragraphs=tuple(paragraphs),
         rows=tuple(rows),
         primary=layout.Action("Answer the request", url),
+        secondary=secondary if staff_setup_url else (),
         footer=f"You are getting this email because {why}.",
     )
     return layout.with_subject(subject, card)
 
 
-def accepted(*, organisation: str, url: str) -> layout.EmailCard:
+def accepted(
+    *,
+    organisation: str,
+    url: str,
+    staff_app_label: str | None = None,
+    staff_extra: str | None = None,
+) -> layout.EmailCard:
     """To the person who asked: they are a member now."""
     subject = f"You are now part of {organisation}"
+    # Access may already have been given, so this never says the app is closed.
+    next_step = (
+        " ".join(
+            filter(
+                None,
+                (
+                    f"If {staff_app_label} still says no, an administrator must also "
+                    "set you up as staff for it.",
+                    staff_extra,
+                ),
+            )
+        )
+        if staff_app_label
+        else "If an app still says no, ask your administrator to switch it on for you."
+    )
     card = layout.EmailCard(
         title=subject,
         paragraphs=(
-            "You can open what the organisation shares with its members. If an app "
-            "still says no, ask your administrator to switch it on for you.",
+            f"You can open what the organisation shares with its members. {next_step}",
         ),
         primary=layout.Action("Open your organisations", url),
         footer=_FOOTER,

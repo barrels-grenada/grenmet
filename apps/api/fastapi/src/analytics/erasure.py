@@ -66,12 +66,25 @@ async def _ask_posthog(user_ids: list[uuid.UUID]) -> None:
             headers={"Authorization": f"Bearer {key}"},
             json={
                 "distinct_ids": [str(user_id) for user_id in user_ids],
+                # No `delete_recordings`: recording is off, and the flag needs a
+                # second key scope, without which the whole request is refused.
                 "delete_events": True,
-                "delete_recordings": True,
             },
         )
     if not response.is_success:
         raise ErasureRefused(f"PostHog answered {response.status_code}")
+    _check_accepted(response)
+
+
+def _check_accepted(response: httpx.Response) -> None:
+    """A 202 can still carry failures, listed in `deletion_errors`."""
+    try:
+        errors = response.json().get("deletion_errors")
+    except (ValueError, AttributeError) as unreadable:
+        raise ErasureRefused("PostHog's answer could not be read") from unreadable
+    if errors:
+        # The count only: the entries name accounts.
+        raise ErasureRefused(f"PostHog could not delete {len(errors)} person(s)")
 
 
 async def send_pending(session: AsyncSession) -> int:

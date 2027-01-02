@@ -36,12 +36,14 @@ def with_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(analytics_settings, "POSTHOG_PROJECT_ID", "123")
 
 
-def _posthog(monkeypatch: pytest.MonkeyPatch, status: int) -> list[httpx.Request]:
+def _posthog(
+    monkeypatch: pytest.MonkeyPatch, status: int, body: str = "{}"
+) -> list[httpx.Request]:
     seen: list[httpx.Request] = []
 
     def answer(request: httpx.Request) -> httpx.Response:
         seen.append(request)
-        return httpx.Response(status)
+        return httpx.Response(status, text=body)
 
     client = httpx.AsyncClient
     monkeypatch.setattr(
@@ -94,6 +96,7 @@ async def test_an_accepted_request_leaves_the_queue(
     body = request.read().decode()
     assert str(user_id) in body
     assert '"delete_events":true' in body.replace(" ", "")
+    assert "delete_recordings" not in body
 
 
 @pytest.mark.usefixtures("with_key")
@@ -101,6 +104,20 @@ async def test_a_refused_request_stays_queued(
     db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _posthog(monkeypatch, 403)
+    user_id = await _queue(db_async)
+    with pytest.raises(erasure.ErasureRefused):
+        await erasure.send_pending(db_async)
+    assert await _queued(db_async) == {user_id}
+
+
+@pytest.mark.usefixtures("with_key")
+@pytest.mark.parametrize(
+    "body", ['{"deletion_errors": [{"person_uuid": "x"}]}', "not json", "[]"]
+)
+async def test_a_202_that_reports_a_failure_stays_queued(
+    db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch, body: str
+) -> None:
+    _posthog(monkeypatch, 202, body)
     user_id = await _queue(db_async)
     with pytest.raises(erasure.ErasureRefused):
         await erasure.send_pending(db_async)

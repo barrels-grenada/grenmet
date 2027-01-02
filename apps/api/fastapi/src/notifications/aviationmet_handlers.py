@@ -17,9 +17,13 @@ from .models import Notification, NotificationDelivery
 EXPIRED = "Warning expired before delivery"
 CANCELLED = "Warning cancelled before delivery"
 REPLACED = "Warning replaced before delivery"
+TOO_OLD = "Warning notice too old before delivery"
 INELIGIBLE = "Warning recipient no longer eligible"
 EVENT_KEY = "aviationmet.warning_changed"
 CANCELLATION_USEFUL_FOR = timedelta(days=1)
+# The service's own target for telling agencies, from the issue of the warning
+# (``docs/operations/quality-verification-framework.md``, "Agency notification lag").
+TOLD_WITHIN = timedelta(minutes=15)
 WARNING = "aviation_warning"
 _EXPIRY = "aviation_warning_expiry"
 CANCELLATION = "aviation_warning_cancellation"
@@ -45,6 +49,8 @@ class WarningDetails:
     superseded: bool
     cancelled: bool
     ended: bool
+    #: A cancellation or end that is too old to announce.
+    stale: bool
     link_path: str
 
 
@@ -55,13 +61,18 @@ _source: WarningSource | None = None
 
 
 ReplacementQuery = Callable[[], Select[tuple[str | None, str]]]
+IssueQuery = Callable[[], Select[tuple[str, datetime | None]]]
 replacements: ReplacementQuery | None = None
+issues: IssueQuery | None = None
 
 
-def set_warning_source(source: WarningSource, query: ReplacementQuery) -> None:
-    global _source, replacements
+def set_warning_source(
+    source: WarningSource, replaced: ReplacementQuery, issued: IssueQuery
+) -> None:
+    global _source, replacements, issues
     _source = source
-    replacements = query
+    replacements = replaced
+    issues = issued
 
 
 def register() -> None:
@@ -142,7 +153,7 @@ async def on_warning(session: AsyncSession, event: IntegrationEvent) -> None:
     step = event.name.rsplit("_", 1)[-1]
     warning_id = event.data.model_dump()["warning_id"]
     details = await _source(session, organisation_id, warning_id, step)
-    if details is None:
+    if details is None or details.stale:
         return
     recipients, known = await _recipients(session, organisation_id, warning_id, details)
     if not recipients:
@@ -225,6 +236,8 @@ async def email_skip_reason(session: AsyncSession, notice: Notification) -> str 
     )
     if notice.recipient_user_id not in recipients:
         return INELIGIBLE
+    if details.stale:
+        return TOO_OLD
     if step == "delivery":
         if details.superseded:
             return REPLACED

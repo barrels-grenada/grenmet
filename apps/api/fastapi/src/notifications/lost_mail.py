@@ -1,7 +1,7 @@
 """Count lost emails and dead aviation warning events. Read only.
 
 A dead warning event counts once, before any deliveries exist. Lost skips count
-at skip time. A follow-up sent soon after the first notice can cover a cancelled or
+at skip time. A follow-up sent soon after the warning was issued can cover a cancelled or
 replaced warning.
 
 An email is lost when its last try failed, or when its useful time ran out first. One the
@@ -19,7 +19,7 @@ Not counted, only logged as an error each: a mail the older drain gives up
 """
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime
 
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -55,12 +55,6 @@ def _warning_events() -> sa.ColumnElement[bool]:
     )
 
 
-# The service's own target for telling agencies of a warning
-# (``docs/operations/quality-verification-framework.md``, "Agency notification lag").
-# Later than this after the first notice, the person missed the warning while it counted.
-FOLLOW_UP_COVERS_WITHIN = timedelta(minutes=15)
-
-
 def _dead_since(since: datetime) -> sa.ColumnElement[bool]:
     return sa.and_(
         sa.or_(Outbox.topic.in_(EMAIL_TOPICS), _warning_events()),
@@ -70,28 +64,30 @@ def _dead_since(since: datetime) -> sa.ColumnElement[bool]:
 
 
 def _covered(since: datetime) -> sa.Select[tuple[uuid.UUID]]:
-    """Skipped warning notices whose follow-up reached the same person in time."""
+    """Skipped notices whose follow-up reached the same person soon after the issue."""
     warning = aviationmet_handlers
     first, later = aliased(Notification), aliased(Notification)
     skip, sent = aliased(NotificationDelivery), aliased(NotificationDelivery)
-    told = sa.and_(
+    if warning.replacements is None or warning.issues is None:
+        return sa.select(first.id).where(sa.false())
+    issue, chain = warning.issues().subquery(), warning.replacements().subquery()
+    cancelled = sa.and_(
         skip.last_error == warning.CANCELLED,
         later.entity_type == warning.CANCELLATION,
         later.entity_id == first.entity_id,
     )
-    if warning.replacements is not None:
-        chain = warning.replacements().subquery()
-        # A replacement, or the cancellation of a replacement.
-        told |= sa.and_(
-            skip.last_error == warning.REPLACED,
-            later.entity_type.in_([warning.WARNING, warning.CANCELLATION]),
-            later.entity_id.in_(
-                sa.select(chain.c.id).where(chain.c.supersedes_id == first.entity_id)
-            ),
-        )
+    # A replacement, or the cancellation of a replacement.
+    replaced = sa.and_(
+        skip.last_error == warning.REPLACED,
+        later.entity_type.in_([warning.WARNING, warning.CANCELLATION]),
+        later.entity_id.in_(
+            sa.select(chain.c.id).where(chain.c.supersedes_id == first.entity_id)
+        ),
+    )
     return (
         sa.select(first.id)
         .join(skip, skip.notification_id == first.id)
+        .join(issue, issue.c.id == first.entity_id)
         .join(
             later,
             sa.and_(
@@ -105,8 +101,8 @@ def _covered(since: datetime) -> sa.Select[tuple[uuid.UUID]]:
             first.event_key == warning.EVENT_KEY,
             skip.updated_at >= since,
             sent.channel == "email",
-            sent.sent_at <= first.created_at + FOLLOW_UP_COVERS_WITHIN,
-            told,
+            sent.sent_at <= issue.c.issued_at + warning.TOLD_WITHIN,
+            sa.or_(cancelled, replaced),
         )
     )
 
@@ -124,7 +120,8 @@ def _lost_skip(notice: type[Notification], since: datetime) -> sa.ColumnElement[
             notice.id.not_in(_covered(since)),
         ),
         else_=sa.or_(
-            failed_first, reason.in_([warning.EXPIRED, "Manual warning handoff"])
+            failed_first,
+            reason.in_([warning.EXPIRED, warning.TOO_OLD, "Manual warning handoff"]),
         ),
     )
 

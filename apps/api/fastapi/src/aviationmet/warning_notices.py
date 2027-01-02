@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,6 +30,7 @@ async def _warning_details(
         return None
     now = utc_now()
     cutoff = now - aviationmet_handlers.CANCELLATION_USEFUL_FOR
+    stale = False
     ended = warning.valid_to <= now or warning.status == WarningStatus.EXPIRED.value
     # At send time even a stale issue needs its original audience check.
     checking = step == "delivery"
@@ -43,18 +46,18 @@ async def _warning_details(
         if (
             warning.status != WarningStatus.CANCELLED.value
             or warning.cancelled_at is None
-            or warning.cancelled_at <= cutoff
         ):
             return None
+        stale = warning.cancelled_at <= cutoff
     elif ended:
         if (
             step not in ("amended", "expired")
             or not warning.supersedes_id
             or warning.status
             not in (WarningStatus.ISSUED.value, WarningStatus.EXPIRED.value)
-            or warning.valid_to <= cutoff
         ):
             return None
+        stale = warning.valid_to <= cutoff
     elif step == "expired" or warning.status != WarningStatus.ISSUED.value:
         return None
 
@@ -99,8 +102,13 @@ async def _warning_details(
         cancelled=warning.status == WarningStatus.CANCELLED.value,
         previous=previous,
         ended=ended,
+        stale=stale,
         link_path=WARNING_PATH,
     )
+
+
+def _issues() -> Select[tuple[str, datetime | None]]:
+    return select(AviationWarning.id, AviationWarning.issued_at)
 
 
 def _replacements() -> Select[tuple[str | None, str]]:
@@ -120,4 +128,4 @@ def _replacements() -> Select[tuple[str | None, str]]:
 
 
 def register() -> None:
-    aviationmet_handlers.set_warning_source(_warning_details, _replacements)
+    aviationmet_handlers.set_warning_source(_warning_details, _replacements, _issues)

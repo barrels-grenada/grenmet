@@ -1720,7 +1720,8 @@ check is proposed in a GitHub issue.
   manual handoff, expiry, cancellation or replacement. A cancellation of that
   warning, or an amendment in its replacement chain or that amendment's cancellation,
   clears the corresponding loss for that recipient and organisation when it was sent
-  within 15 minutes of the first notice, the service's target for telling agencies. Sent means
+  within 15 minutes of the warning's issue, the service's target for telling agencies.
+  A cancellation or end notice past its day counts as lost. Sent means
   provider acceptance. Loss of eligibility never counts for aviation notices.
   Older ambiguous skips retain the failed-try rule. `lost_warnings` counts dead
   CAP emails, dead aviation notice events and lost aviation emails in the window.

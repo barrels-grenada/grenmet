@@ -919,9 +919,10 @@ If both counts are zero, roll back immediately. Otherwise, with operator approva
    rollback the older health check does not count this work, so they are the only record.
 2. Have the duty team tell the affected people right away.
 3. Repeat the count. At two zeros, roll back.
-4. Confirm that the worker runs and public warnings go out again, then release the hold.
-   The older version sends no notice of later changes to aviation warnings: the duty team
-   keeps telling people by hand.
+
+After every rollback, confirm that the worker runs and public warnings go out again, then
+release the hold. The older version sends no notice of later changes to aviation warnings:
+the duty team keeps telling people by hand.
 
 Until the rollback, each settled event and email counts as a lost warning and health
 reports a fault.

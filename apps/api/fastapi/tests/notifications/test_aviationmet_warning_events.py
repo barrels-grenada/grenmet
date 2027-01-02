@@ -14,7 +14,7 @@ from src.aviationmet.models import AviationWarning
 from src.database import async_session_factory
 from src.db_io import assert_no_open_transaction
 from src.email_config import email_settings
-from src.notifications import dispatch, lost_mail, retry
+from src.notifications import aviationmet_handlers, dispatch, lost_mail, retry
 from src.notifications import service as notification_service
 from src.notifications.config import notification_settings
 from src.notifications.models import (
@@ -1077,8 +1077,13 @@ async def test_missed_warning(
         told = next(
             d for d in await _emails(db_async) if d.notification_id == followup.id
         )
-        # In time at the limit; a second later the warning was missed.
-        limit = first.created_at + lost_mail.FOLLOW_UP_COVERS_WITHIN
+        # In time at the limit; a second later the warning was missed. The time runs
+        # from the issue, not from our notice, which a slow queue makes later.
+        warning = await db_async.get(AviationWarning, original)
+        assert warning is not None
+        assert warning.issued_at is not None
+        limit = warning.issued_at + aviationmet_handlers.TOLD_WITHIN
+        first.created_at += timedelta(minutes=5)
         for sent_at, lost in (
             (limit, 0),
             (limit + timedelta(seconds=1), 1),
@@ -1089,11 +1094,82 @@ async def test_missed_warning(
             await db_async.flush()
             assert await lost_mail.count_warnings(db_async, since=since) == lost
             assert await lost_mail.count(db_async, since=since) == lost
-        # A sent follow-up for someone else cannot cover this recipient.
+        # Neither a follow-up in another organisation nor one for someone else covers it.
+        organisation_id = followup.organisation_id
+        followup.organisation_id = None
+        await db_async.flush()
+        assert await lost_mail.count_warnings(db_async, since=since) == 1
+        followup.organisation_id = organisation_id
         followup.recipient_user_id = world.checker.id
         await db_async.flush()
         assert await lost_mail.count_warnings(db_async, since=since) == 1
         assert await lost_mail.count(db_async, since=since) == 1
+
+
+@pytest.mark.usefixtures("chosen", "mail_enabled")
+async def test_each_missed_warning_is_judged_from_its_own_issue(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, world: World
+) -> None:
+    since = utc_now()
+    original = latest = await _issued(async_client, world)
+    for _ in range(2):
+        await outbox.drain(db_async, only_topics=TOPICS)
+        latest = (await _amend(async_client, world, latest)).json()["id"]
+        response = await _check_and_issue(async_client, world, latest)
+        assert response.status_code == 200
+    await dispatch.process_due_deliveries(session=db_async, sender=Mock())
+    await outbox.drain(db_async, only_topics=TOPICS)
+    await dispatch.process_due_deliveries(session=db_async, sender=Mock())
+    assert await lost_mail.count_warnings(db_async, since=since) == 0
+    # The last amendment came in time for the second warning, not for the first.
+    first = await db_async.get(AviationWarning, original)
+    assert first is not None
+    assert first.issued_at is not None
+    first.issued_at -= timedelta(minutes=20)
+    await db_async.flush()
+    assert await lost_mail.count_warnings(db_async, since=since) == 1
+
+
+@pytest.mark.usefixtures("chosen", "mail_enabled")
+@pytest.mark.parametrize("eligible", [True, False])
+async def test_a_cancellation_past_its_day_is_lost_unless_the_person_left(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    world: World,
+    monkeypatch: pytest.MonkeyPatch,
+    eligible: bool,
+) -> None:
+    since = utc_now()
+    original = await _issued(async_client, world)
+    await outbox.drain(db_async, only_topics=TOPICS)
+    await dispatch.process_due_deliveries(session=db_async, sender=Mock())
+    await _cancel(async_client, world, original)
+    await outbox.drain(db_async, only_topics=TOPICS)
+    await dispatch.process_due_deliveries(
+        session=db_async, sender=Mock(side_effect=TimeoutError)
+    )
+    delivery = next(d for d in await _emails(db_async) if d.sent_at is None)
+    assert delivery.attempts == 1
+    delivery.next_retry_at = utc_now()
+    if not eligible:
+        await db_async.execute(
+            update(Membership)
+            .where(Membership.user_id == world.plain.id)
+            .values(status=MembershipStatus.REMOVED.value)
+        )
+    await db_async.commit()
+    monkeypatch.setattr(
+        warning_notices, "utc_now", lambda: utc_now() + timedelta(days=1)
+    )
+    sender = Mock()
+    await dispatch.process_due_deliveries(session=db_async, sender=sender)
+    sender.assert_not_called()
+    assert delivery.status == DeliveryStatus.SKIPPED
+    assert delivery.last_error == (
+        aviationmet_handlers.TOO_OLD if eligible else aviationmet_handlers.INELIGIBLE
+    )
+    assert await lost_mail.count_warnings(db_async, since=since) == int(eligible)
+    assert await lost_mail.count(db_async, since=since) == int(eligible)
 
 
 @pytest.mark.usefixtures("chosen", "mail_enabled")

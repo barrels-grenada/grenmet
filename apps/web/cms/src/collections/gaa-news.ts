@@ -1,4 +1,6 @@
 import { lexicalEditor } from "@payloadcms/richtext-lexical";
+import type { TextFieldSingleValidation } from "payload";
+import { text } from "payload/shared";
 import { slugPart } from "../fields/slug";
 import { GAA } from "../lib/permissions";
 import { addressHook, publicationCollection, titleField } from "./publication";
@@ -14,6 +16,12 @@ export function articleDate(value: unknown) {
   }
   return "Give a calendar date as YYYY-MM-DD or leave it empty.";
 }
+
+/** The address is made of the title alone. */
+const checkTitle: TextFieldSingleValidation = (value, options) =>
+  value && !slugPart(value)
+    ? "Use letters or numbers in the title."
+    : text(value, options);
 
 export const GaaNews = publicationCollection({
   slug: "gaa-news",
@@ -35,7 +43,7 @@ export const GaaNews = publicationCollection({
   },
   slugHook: addressHook("gaa-news", ({ title }) => slugPart(title)),
   fields: [
-    titleField,
+    { ...titleField, validate: checkTitle },
     {
       name: "summary",
       type: "textarea",

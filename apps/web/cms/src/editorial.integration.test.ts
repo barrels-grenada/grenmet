@@ -2537,6 +2537,27 @@ describe.skipIf(!testDatabaseUrl)("CMS editorial workflow in Postgres", () => {
           vi.unstubAllGlobals();
         }
       });
+      it("asks for letters or numbers in a title, which makes the address", async () => {
+        await expect(draft(journalist, "???")).rejects.toMatchObject({
+          data: {
+            errors: expect.arrayContaining([
+              expect.objectContaining({
+                message: "Use letters or numbers in the title.",
+                path: "title",
+              }),
+            ]),
+          },
+        });
+      });
+      it("does not list its people to another publication", async () => {
+        const weather = await person("weather-manager", ["cms.article.manage"]);
+        const { docs } = await payload.find({
+          collection: "users",
+          where: { id: { in: [journalist.id, weather.id] } },
+          ...as(weather),
+        });
+        expect(docs.map(({ id }) => id)).toEqual([weather.id]);
+      });
       it("requires review and a publisher, and preserves an address after takedown", async () => {
         const article = await draft(journalist, "Fixture one");
         expect(article.tenant).toMatchObject({ slug: "gaa" });

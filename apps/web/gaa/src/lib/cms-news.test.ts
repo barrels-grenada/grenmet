@@ -9,19 +9,16 @@ import {
 } from "node:fs/promises";
 import type { Server, ServerResponse } from "node:http";
 import { createServer } from "node:http";
-import { createRequire } from "node:module";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import sharp from "sharp";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseEnv } from "@/env";
 import { CMS_SNAPSHOT, newestNewsFirst } from "@/lib/news";
 import { writeCmsNews } from "../../scripts/cms-content.mjs";
 
-const next = createRequire(
-  createRequire(import.meta.url).resolve("next/package.json")
-);
-const png: Buffer = await next("sharp")({
+const png = await sharp({
   create: { width: 4, height: 3, channels: 3, background: "#123456" },
 })
   .png()
@@ -77,6 +74,8 @@ describe("GAA CMS news build", () => {
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
+    server.closeAllConnections();
     server.close();
     await rm(root, { recursive: true, force: true });
   });
@@ -238,7 +237,10 @@ describe("GAA CMS news build", () => {
     ["decodable", 200, "image/png", "plain text"],
     ["decodable", 200, "image/jpeg", png],
     ["8 MiB", 200, "image/png", Buffer.alloc(8 * 1024 * 1024 + 1)],
-  ] as const)("rejects covers with %s", async (reason, status, type, body) => {
+  ] as const)("omits a cover with %s", async (reason, status, type, body) => {
+    const warning = vi
+      .spyOn(console, "warn")
+      .mockImplementation(() => undefined);
     respond = (url, response) => {
       if (url === first) page(response, [{ ...article, cover }], null);
       else
@@ -249,10 +251,90 @@ describe("GAA CMS news build", () => {
           })
           .end(body);
     };
-    await expect(read()).rejects.toThrow(
-      new RegExp(`test-article: cover .*${reason}`, "u")
+    await read();
+    expect(warning).toHaveBeenCalledExactlyOnceWith(
+      expect.stringMatching(
+        new RegExp(`test-article: cover omitted .*${reason}`, "u")
+      )
     );
-    await expect(snapshot()).resolves.toBe("null");
+    expect(JSON.parse(await snapshot())).toMatchObject([
+      { slug: article.slug, cover: null, markdown: article.content },
+    ]);
     expect(requests).toEqual([first, cover.url]);
+  });
+
+  it.each(["foreign redirect", "sign-in"])(
+    "fails the build for a cover with %s",
+    async (reason) => {
+      const foreign = base.replace("127.0.0.1", "localhost");
+      respond = (url, response) => {
+        if (url === first) {
+          const address =
+            reason === "sign-in"
+              ? base.replace("://", "://example:sample@") + cover.url
+              : cover.url;
+          page(
+            response,
+            [{ ...article, cover: { ...cover, url: address } }],
+            null
+          );
+        } else {
+          response.writeHead(302, { Location: foreign + cover.url }).end();
+        }
+      };
+      await expect(read()).rejects.toThrow(
+        "must be on the CMS origin without a sign-in"
+      );
+      expect(requests).toEqual(
+        reason === "sign-in" ? [first] : [first, cover.url]
+      );
+      expect(await snapshot()).toBe("null");
+    }
+  );
+
+  it("bounds simultaneous slow covers and still reads healthy covers queued behind them", async () => {
+    const warning = vi
+      .spyOn(console, "warn")
+      .mockImplementation(() => undefined);
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) =>
+      timeout(ms === 5000 ? 300 : ms)
+    );
+    const slowCount = 16;
+    let active = 0;
+    let peak = 0;
+    respond = (url, response) => {
+      if (url === first) {
+        page(
+          response,
+          Array.from({ length: slowCount + 2 }, (_, index) => ({
+            ...article,
+            slug: `example-${index}`,
+            cover: { ...cover, url: `/media/${index}` },
+          })),
+          null
+        );
+      } else if (Number(url.split("/").at(-1)) < slowCount) {
+        active += 1;
+        peak = Math.max(peak, active);
+        response.on("close", () => {
+          active -= 1;
+        });
+      } else {
+        response.setHeader("Content-Type", "image/png").end(png);
+      }
+    };
+    const started = performance.now();
+    await read();
+    expect(performance.now() - started).toBeLessThan(2500);
+    expect(peak).toBe(8);
+    expect(warning).toHaveBeenCalledTimes(slowCount);
+    const articles = JSON.parse(await snapshot());
+    expect(articles).toHaveLength(slowCount + 2);
+    expect(
+      articles
+        .filter((item: { cover: unknown }) => item.cover)
+        .map((item: { slug: string }) => item.slug)
+    ).toEqual(["example-16", "example-17"]);
   });
 });

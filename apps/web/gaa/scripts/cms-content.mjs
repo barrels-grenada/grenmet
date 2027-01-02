@@ -4,7 +4,7 @@ import { mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { CMS_SNAPSHOT } from "../src/lib/news.ts";
-import { readCover } from "./cms-cover.mjs";
+import { CoverAddressError, readCover } from "./cms-cover.mjs";
 
 const TIMEOUT_MS = 20_000;
 const LAST_PAGE = 99_999;
@@ -87,6 +87,55 @@ async function list(origin) {
   return [...articles.values()];
 }
 
+// Each slot holds at most one download and one decode. A stalled cover frees
+// its slot on timeout, so later healthy covers still get their own attempt.
+const COVER_WORKERS = 8;
+
+async function copyCovers(items, origin, stage) {
+  const articles = new Array(items.length);
+  const queue = items.entries();
+  const workers = Array.from(
+    { length: Math.min(COVER_WORKERS, items.length) },
+    async () => {
+      for (const [
+        index,
+        { slug, content, cover, publishedAt, title, summary },
+      ] of queue) {
+        const picture =
+          cover &&
+          (await readCover(origin, cover).catch((error) => {
+            if (error instanceof CoverAddressError)
+              fail(`${slug}: cover ${error.message}`);
+            console.warn(
+              `GAA news from the CMS: ${slug}: cover omitted (${error.message})`
+            );
+            return null;
+          }));
+        if (picture) {
+          await writeFile(path.join(stage, picture.name), picture.bytes, {
+            flag: "wx",
+          }).catch((error) => {
+            if (error.code !== "EEXIST") throw error;
+          });
+        }
+        articles[index] = {
+          slug,
+          title,
+          summary,
+          publishedAt: publishedAt ?? undefined,
+          markdown: content,
+          cover: picture ? picture.cover : null,
+        };
+      }
+    }
+  );
+  // Wait for the workers to stop writing before the caller cleans up the stage.
+  for (const result of await Promise.allSettled(workers)) {
+    if (result.status === "rejected") throw result.reason;
+  }
+  return articles;
+}
+
 export async function writeCmsNews(root, settings) {
   const pictures = path.join(root, "public/cms-news");
   const snapshot = path.join(root, CMS_SNAPSHOT);
@@ -98,27 +147,9 @@ export async function writeCmsNews(root, settings) {
 
   const origin = cmsOrigin(settings.GAA_CMS_URL);
   const items = await list(origin);
-  const { readMarkdown } = await import("./cms-markdown.mjs");
   const stage = await mkdtemp(path.join(path.dirname(snapshot), "gaa-news-"));
-  const articles = [];
   try {
-    for (const { slug, content, cover, publishedAt, title, summary } of items) {
-      const picture =
-        cover &&
-        (await readCover(origin, cover, get).catch((error) => {
-          fail(`${slug}: cover ${error.message}`);
-        }));
-      if (picture)
-        await writeFile(path.join(stage, picture.name), picture.bytes);
-      articles.push({
-        slug,
-        title,
-        summary,
-        publishedAt: publishedAt ?? undefined,
-        markdown: readMarkdown(content),
-        cover: picture ? picture.cover : null,
-      });
-    }
+    const articles = await copyCovers(items, origin, stage);
     await rename(stage, pictures);
     await writeFile(snapshot, JSON.stringify(articles));
   } finally {

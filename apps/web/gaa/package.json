@@ -29,6 +29,7 @@
     "next-themes": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "react-markdown": "catalog:",
     "remark-gfm": "catalog:",
     "zod": "catalog:"
   },
@@ -39,6 +40,7 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "babel-plugin-react-compiler": "catalog:",
+    "sharp": "0.35.6",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

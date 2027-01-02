@@ -2,7 +2,7 @@ import { MDXContent } from "@content-collections/mdx/react";
 import type { ComponentProps } from "react";
 import { slugify } from "@/lib/headings";
 
-const components = {
+export const components = {
   // Plain-text headings get the same id that `sectionHeadings` links to.
   h2: ({ children, ...props }: ComponentProps<"h2">) => (
     <h2

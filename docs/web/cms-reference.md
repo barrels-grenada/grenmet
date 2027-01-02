@@ -52,7 +52,9 @@ The editorial Postgres suite compares an already-read story with the stored-stor
 
 ## Grenada Airports Authority news (#4986)
 
-The site still builds from its own files. The CMS has a separate `gaa-news` collection
+The site uses the feed when news is enabled and a CMS address is configured
+for the [static build](../../apps/web/gaa/README.md#build-with-cms-news).
+Otherwise it uses its own files. The CMS has a separate `gaa-news` collection
 and tenant `gaa`. The publication list in `src/lib/permissions.ts` supplies the keys,
 files and collection names for the tenant picker, media, locks and publication log.
 Unrecognised collection names confer no access. GraphQL is disabled. There is no

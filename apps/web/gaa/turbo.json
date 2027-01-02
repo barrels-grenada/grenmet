@@ -5,6 +5,7 @@
     "build": {
       "env": [
         "CF_PAGES_BRANCH",
+        "GAA_CMS_URL",
         "GAA_LAUNCHED",
         "GAA_SHOW_CAREERS",
         "GAA_SHOW_NEWS",

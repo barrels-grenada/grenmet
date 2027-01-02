@@ -2,7 +2,6 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { NewsBody } from "@/components/news-body";
-import { readMarkdown } from "../../scripts/cms-markdown.mjs";
 
 const htmlOf = (text: string) =>
   renderToStaticMarkup(
@@ -12,7 +11,7 @@ const htmlOf = (text: string) =>
         title: "Example",
         summary: "Example",
         cover: null,
-        markdown: readMarkdown(text),
+        markdown: text,
       },
     })
   );
@@ -35,6 +34,17 @@ describe("NewsBody CMS Markdown", () => {
     expect(html).not.toContain("/x.png");
   });
 
+  it("renders tables and task lists", () => {
+    const html = htmlOf(
+      "| Name | Value |\n| --- | --- |\n| Example | One |\n\n- [x] Done\n- [ ] Pending"
+    );
+    expect(html).toContain("<th>Name</th>");
+    expect(html).toContain("<td>One</td>");
+    expect(html).toContain("contains-task-list");
+    expect(html).toContain('type="checkbox"');
+    expect(html).toContain('checked=""');
+  });
+
   it.each([
     "https://example.test/path",
     "http://example.test",
@@ -51,6 +61,9 @@ describe("NewsBody CMS Markdown", () => {
     "vbscript:msgbox(1)",
     "tel:000",
     "//example.test",
+    "/%2Fexample.test",
+    "https://example.test/%09x",
+    "/&#9;/example.test",
     "/\\example.test",
     "https://user@example.test",
     "https://user:pass@example.test",

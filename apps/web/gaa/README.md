@@ -22,15 +22,16 @@ the CMS is never contacted. Editor text is plain Markdown. Covers are copied
 to the site with their alt text and credit. Dates are calendar days.
 
 A successful empty feed hides News and all its links. A malformed or unreadable
-feed or cover stops the build. A CMS 404 also stops it because an off or unreadable
+feed, or a cover address pointing off the CMS origin or containing a sign-in,
+stops the build. If a cover cannot be fetched or decoded, the build logs the
+article slug and reason and publishes the article without its picture. A CMS 404 also stops it because an off or unreadable
 CMS switch does not establish that the Authority has withdrawn every article.
 To intentionally hide the section, turn off `GAA_SHOW_NEWS` and rebuild.
 
 For every feed build, run `pnpm --filter @barrelsgd/web-gaa build` as Pages does.
 Trigger a fresh build after editors publish, amend or withdraw news, and when a
 scheduled publication or withdrawal takes effect.
-Turbo strict mode currently drops the shell's `GAA_CMS_URL`. Adding
-`"GAA_CMS_URL",` to the GAA build task's `env` would forward it and hash address
-changes. The same origin can return different articles, so a feed build still
-needs to run fresh. If a pipeline moves to Turbo, disable caching for the GAA
-build task with `"cache": false,` as well.
+Publication changes reach the website on its next build. Nothing starts that
+build after an editorial change yet. If a pipeline moves to Turbo, disable
+caching for the GAA build task. The same feed origin can return different
+articles, even when the rest of the build inputs stay the same.

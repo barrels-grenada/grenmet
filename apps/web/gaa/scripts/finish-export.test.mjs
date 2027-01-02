@@ -110,7 +110,7 @@ test("the CMS snapshot supplies the article count when news reads the feed", () 
     GAA_SHOW_NEWS: "true",
     GAA_CMS_URL: "http://127.0.0.1:9123",
   };
-  const file = ".content-collections/gaa-news.json";
+  const file = ".content-collections/gaa-news-markdown.json";
   const cms = site({ [file]: '[{"slug":"example"}]' });
   assert.equal(finish(cms, settings).failed, false);
   assert.ok(has(cms, "news"));

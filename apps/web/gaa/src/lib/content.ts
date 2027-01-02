@@ -4,7 +4,7 @@
 import { env } from "@/env";
 import { newestNewsFirst } from "@/lib/news";
 import { newestNoticesFirst } from "@/lib/notices";
-import cmsNews from "../../.content-collections/gaa-news.json";
+import cmsNews from "../../.content-collections/gaa-news-markdown.json";
 import {
   allAirports,
   allNews,
@@ -16,10 +16,6 @@ import {
 export type Page = (typeof allPages)[number];
 export type Airport = (typeof allAirports)[number];
 export type Project = (typeof allProjects)[number];
-export type MarkdownNode =
-  | string
-  | { tag: string; props: Record<string, unknown>; children: MarkdownNode[] };
-
 interface CmsArticle {
   cover: {
     src: string;
@@ -28,7 +24,7 @@ interface CmsArticle {
     width: number;
     height: number;
   } | null;
-  markdown: MarkdownNode[];
+  markdown: string;
   publishedAt?: string;
   slug: string;
   summary: string;

@@ -1,7 +1,7 @@
 """Queue deleted accounts for erasure from PostHog (ADR-0075).
 
 Revision ID: posthogerasure20270123
-Revises: signalcmsaccess20270122
+Revises: outboxrequestid20270123
 """
 
 import sqlalchemy as sa
@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "posthogerasure20270123"
-down_revision = "signalcmsaccess20270122"
+down_revision = "outboxrequestid20270123"
 branch_labels = None
 depends_on = None
 

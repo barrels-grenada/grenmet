@@ -93,7 +93,7 @@ def test_links_and_the_reset_preview_are_signed_as_before() -> None:
     unsubscribe = subscriptions._make_token(
         subscription_id=subscription, purpose="subscription-unsubscribe", ttl=None
     )
-    assert list(_signed_as_today(unsubscribe)) == ["sub", "purpose", "typ"]
+    assert list(_signed_as_today(unsubscribe)) == ["sub", "purpose", "typ", "sent"]
     confirm = subscriptions._make_token(
         subscription_id=subscription,
         purpose="subscription-confirm",

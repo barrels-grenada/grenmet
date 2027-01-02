@@ -552,6 +552,24 @@ async def list_cases(
     ], int(count or 0)
 
 
+#: A device clock a little ahead of ours is not a future time (as for security reports).
+CLOCK_SKEW = timedelta(minutes=5)
+
+
+def _occurred(value: datetime | None) -> datetime | None:
+    """When it happened, as stored. Refused when it has not happened yet."""
+    if value is None:
+        return None
+    happened = naive_utc(value)
+    if happened > naive_utc(utc_now()) + CLOCK_SKEW:
+        raise AppValidationError("The time it happened cannot be in the future")
+    return happened
+
+
+def _to_minute(moment: datetime | None) -> datetime | None:
+    return moment.replace(second=0, microsecond=0) if moment else None
+
+
 async def create_case(
     session: AsyncSession,
     *,
@@ -590,7 +608,7 @@ async def create_case(
         title=_text(payload.title, "A case needs a title"),
         description=payload.description,
         location=payload.location,
-        occurred_at=naive_utc(payload.occurred_at) if payload.occurred_at else None,
+        occurred_at=_occurred(payload.occurred_at),
         status=CaseStatus.REPORTED.value,
         source_kind=source_kind,
         source_id=source_id,
@@ -626,9 +644,12 @@ async def update_case(
     if "location" in sent:
         case.location = payload.location
     if "occurred_at" in sent:
-        case.occurred_at = (
-            naive_utc(payload.occurred_at) if payload.occurred_at else None
-        )
+        given = naive_utc(payload.occurred_at) if payload.occurred_at else None
+        # A caller may send the time back unchanged, to the minute: one stored
+        # before this rule must not stop the other details from being saved,
+        # and the same minute leaves the stored time as it is.
+        if _to_minute(given) != _to_minute(case.occurred_at):
+            case.occurred_at = _occurred(payload.occurred_at)
     case.updated_at = _next_version(case.updated_at)
     await session.flush()
     return case

@@ -9,6 +9,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.auth.models import User
+from src.cases.models import Case
+from src.cases.service import naive_utc
 from src.notifications.models import Notification
 from src.organisations.models import (
     Membership,
@@ -577,3 +579,54 @@ async def test_a_reporter_without_a_name_never_shows_part_of_their_email(
     assert start not in listed.text
     assessment = await _assess(async_client, world, case["id"], "initial", 2, "D")
     assert assessment["assessed_by_name"] is None
+
+
+async def test_when_it_happened_cannot_be_in_the_future(
+    async_client: httpx.AsyncClient, db_async: AsyncSession
+) -> None:
+    world = await _world(db_async)
+    headers = world.h(world.officer)
+    tomorrow = (utc_now() + timedelta(days=1)).isoformat()
+
+    refused = await async_client.post(
+        f"{API}/cases",
+        headers=headers,
+        json={"title": "Not yet", "occurred_at": tomorrow},
+    )
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["detail"] == "The time it happened cannot be in the future"
+
+    # A device clock a little ahead of ours is let through.
+    made = await async_client.post(
+        f"{API}/cases",
+        headers=headers,
+        json={
+            "title": "Just now",
+            "occurred_at": (utc_now() + timedelta(minutes=2)).isoformat(),
+        },
+    )
+    assert made.status_code == 201, made.text
+    path = f"{API}/cases/{made.json()['id']}"
+
+    edit = await async_client.patch(
+        path, headers=headers, json={"occurred_at": tomorrow}
+    )
+    assert edit.status_code == 422, edit.text
+
+    # A time stored before the rule does not stop the other details being saved.
+    case = await db_async.get(Case, made.json()["id"])
+    assert case is not None
+    later = naive_utc(utc_now() + timedelta(days=30))
+    case.occurred_at = later
+    await db_async.commit()
+    stored = (await async_client.get(path, headers=headers)).json()["occurred_at"]
+    kept = await async_client.patch(
+        path,
+        headers=headers,
+        # Sent back to the minute, as a time field gives it.
+        json={"title": "Renamed", "occurred_at": stored[:16] + ":00Z"},
+    )
+    assert kept.status_code == 200, kept.text
+    await db_async.refresh(case)
+    assert case.occurred_at == later  # seconds and all
+    assert kept.json()["title"] == "Renamed"

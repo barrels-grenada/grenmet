@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayWindow, grenadaToday } from "@/lib/log-day";
+import { dayWindow, grenadaToday, isDay } from "@/lib/log-day";
 
 describe("dayWindow", () => {
   it("bounds a Grenada day (UTC-4) from inclusive to exclusive", () => {
@@ -17,9 +17,19 @@ describe("dayWindow", () => {
       "2026-13-01",
       "17-12-2026",
       "2026-12-17T00:00",
+      "9999-12-31",
+      "0000-06-15",
     ]) {
       expect(dayWindow(bad)).toBeNull();
     }
+  });
+});
+
+describe("isDay", () => {
+  it("takes the last day the API can read, which has no log window", () => {
+    expect(isDay("9999-12-31")).toBe(true);
+    expect(isDay("0000-06-15")).toBe(false);
+    expect(isDay("2026-02-31")).toBe(false);
   });
 });
 

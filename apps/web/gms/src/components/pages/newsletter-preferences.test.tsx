@@ -90,7 +90,9 @@ describe("NewsletterPreferences", () => {
   it("says so when no list is left", () => {
     render(<NewsletterPreferences initialLists={[]} token="tok" />);
     expect(
-      screen.getByText("You are not subscribed to any list at the moment.")
+      screen.getByText("There is no list left that this link can stop.", {
+        exact: false,
+      })
     ).toBeInTheDocument();
   });
 });

@@ -1028,7 +1028,7 @@ async def test_send_checks_only_its_recipient(
 
 @pytest.mark.usefixtures("chosen", "mail_enabled")
 @pytest.mark.parametrize("failed", [False, True])
-@pytest.mark.parametrize("step", ["amended", "cancelled", "expired"])
+@pytest.mark.parametrize("step", ["amended", "amended twice", "cancelled", "expired"])
 async def test_missed_warning(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
@@ -1047,10 +1047,15 @@ async def test_missed_warning(
         )
         delivery.next_retry_at = utc_now()
         await db_async.commit()
-    if step == "amended":
-        amendment = await _amend(async_client, world, original)
-        response = await _check_and_issue(async_client, world, amendment.json()["id"])
-        assert response.status_code == 200
+    if step.startswith("amended"):
+        latest = original
+        for _ in range(2 if step == "amended twice" else 1):
+            amendment = await _amend(async_client, world, latest)
+            response = await _check_and_issue(
+                async_client, world, amendment.json()["id"]
+            )
+            assert response.status_code == 200
+            latest = amendment.json()["id"]
     elif step == "cancelled":
         await _cancel(async_client, world, original)
     else:

@@ -112,13 +112,21 @@ export async function EditSchedule({ params, searchParams }: RecordProps) {
           edit && !confirming && hasScheduleState(schedule) && !schedule.ended
             ? await catalogs(api, has, pages)
             : undefined;
-        return { schedule, choices, end };
+        const templates =
+          schedule.ended && has("templates.read")
+            ? await api.templates().catch(() => null)
+            : null;
+        const endedTemplateTitle = templates?.data.find(
+          ({ id: templateId }) => templateId === schedule.template_id
+        )?.title;
+        return { schedule, choices, end, endedTemplateTitle };
       }}
       title={confirming ? "End schedule" : "Maintenance schedule"}
     >
-      {({ schedule, choices, end }) => (
+      {({ schedule, choices, end, endedTemplateTitle }) => (
         <ScheduleDetails
           {...{ schedule, choices, action, path, base, pages, confirming, end }}
+          endedTemplateTitle={endedTemplateTitle}
         />
       )}
     </MaintenanceFrame>
@@ -134,6 +142,7 @@ function ScheduleDetails({
   pages,
   confirming,
   end,
+  endedTemplateTitle,
 }: {
   schedule: ScheduleRead;
   choices?: Awaited<ReturnType<typeof catalogs>>;
@@ -143,6 +152,7 @@ function ScheduleDetails({
   pages: ReturnType<typeof catalogPages>;
   confirming: boolean;
   end: boolean;
+  endedTemplateTitle?: string;
 }) {
   const names = Object.fromEntries([
     ...(choices?.active ?? []).map((row) => [row.id, row.name]),
@@ -151,7 +161,7 @@ function ScheduleDetails({
   return (
     <>
       <p className="font-semibold wrap-anywhere">
-        {names[schedule.template_id] ?? schedule.place}
+        {names[schedule.template_id] ?? endedTemplateTitle ?? schedule.place}
       </p>
       <p>
         First due{" "}

@@ -20,7 +20,12 @@ export default async function PurchasePrintPage({ params }: OrderProps) {
     if (order.status !== "approved" || !order.can_print)
       throw new OpsApiError(404);
     const printed = await api.print(id);
-    const asset = await api.asset(printed.asset_id).catch(() => null);
+    // Whoever may not read assets prints the order without that line.
+    const asset = await api.asset(printed.asset_id).catch((error) => {
+      if (error instanceof OpsApiError && [403, 404].includes(error.status))
+        return null;
+      throw error;
+    });
     return { printed, asset };
   });
   if (result.kind === "signed-out")
@@ -62,10 +67,9 @@ export default async function PurchasePrintPage({ params }: OrderProps) {
         <Facts
           rows={[
             ...termsOf(order),
-            {
-              label: "Asset",
-              text: asset?.name || asset?.code || "Linked asset",
-            },
+            ...(asset
+              ? [{ label: "Asset", text: asset.name || asset.code }]
+              : []),
           ]}
         />
         <Lines lines={order.lines} />

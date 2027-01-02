@@ -364,6 +364,9 @@ async def render_email(notification: Notification) -> tuple[str, str]:
     return notification.title, html
 
 
+INACTIVE = "Recipient no longer active"
+
+
 async def _deliver(
     session: AsyncSession,
     delivery: NotificationDelivery,
@@ -389,7 +392,7 @@ async def _deliver(
             entity_id=notification.entity_id,
         )
     if notification is None or user is None or not user.is_active:
-        skip_reason = "Recipient no longer active"
+        skip_reason = INACTIVE
     elif not user.email:
         skip_reason = "No email address"
     elif recipients.held(kind, email=user.email):
@@ -419,7 +422,7 @@ async def _deliver(
     stopped = deferred = False
 
     async def still_wanted() -> bool:
-        nonlocal stopped, deferred
+        nonlocal stopped, deferred, skip_reason
         current_address = await session.scalar(
             select(User.email).where(
                 User.id == notification.recipient_user_id, User.is_active.is_(True)
@@ -436,13 +439,14 @@ async def _deliver(
             not current_address
             or recipients.held(kind, email=current_address)
             or not notification_settings.email_allowed(current_address)
-            or (
-                warning
-                and not await aviationmet_handlers.email_still_wanted(
+        )
+        if warning:
+            skip_reason = INACTIVE if not current_address else None
+            if not stopped:
+                skip_reason = await aviationmet_handlers.email_skip_reason(
                     session, notification
                 )
-            )
-        )
+                stopped = skip_reason is not None
         deferred = (
             active_lease is None or current_address != address or utc_now() >= lease
         )
@@ -486,7 +490,9 @@ async def _deliver(
     delivery.attempts += 1
     delivery.updated_at = utc_now()
     if stopped:
-        transitions.mark_skipped(delivery, "Warning or recipient no longer current")
+        transitions.mark_skipped(
+            delivery, skip_reason or "Warning or recipient no longer current"
+        )
         return False
     if error is not None:
         if is_refused(error):

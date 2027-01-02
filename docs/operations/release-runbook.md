@@ -880,10 +880,15 @@ by correcting the GitHub environment variable and redeploying; no rebuild.
 
 ### Aviation warning notices
 
-Before reverting to workers that predate these notices, pause warning changes and
-let current workers drain both queues. Older workers ignore the events but can
-send queued emails without checking warning state or roles. Check for two zeros,
-including future retries and leased mail.
+Before reverting to workers that predate these notices, ask the duty team to
+hold issues, amendments and cancellations. There is no warning pause switch.
+Keep the current worker running while the queues drain. Waiting events use the
+chosen roles **when processed**, plus eligible earlier recipients for follow-ups.
+Clearing roles does not pause them. Older workers ignore the events but can send
+queued emails without checking warning state or roles.
+
+Prepare the rollback and any manual handoff first. Check both counts, including
+future retries and leased mail.
 
 ```sql
 SELECT
@@ -895,18 +900,41 @@ SELECT
      AND (d.status = 'pending' OR (d.status = 'failed' AND d.next_retry_at IS NOT NULL))) AS emails;
 ```
 
-If waiting is impossible, stop the drains and let in-flight sends finish. With
-operator approval, settle the remaining work together. Keep the returned IDs,
-have the duty team notify affected people by hand and check for two zeros again.
+**Stopping the worker also stops public warnings.** It publishes them by email,
+push, WIS2 and webhook, and expires public and aviation warnings. Ask the duty team
+to hold public warnings too, and agree how an urgent one goes out by hand.
+Only at cutover, stop the Compose service `worker` on the Docker host.
+Use `grenmet-staging` for staging in place of the production project `grenmet`.
+
+```sh
+workers=$(docker ps -q --filter label=com.docker.compose.project=grenmet --filter label=com.docker.compose.service=worker)
+docker stop -t 60 $workers
+```
+
+Repeat the `docker ps` command and confirm no workers remain. Reconcile any
+interrupted sends with the provider and check both counts again.
+If both counts are zero, roll back immediately. Otherwise, with operator approval:
+
+1. Settle the outstanding work below and keep the returned IDs securely. After a
+   rollback the older health check does not count this work, so they are the only record.
+2. Have the duty team tell the affected people right away.
+3. Repeat the count. At two zeros, roll back.
+
+After every rollback, confirm that the worker runs and public warnings go out again, then
+release the hold. The older version sends no notice of later changes to aviation warnings:
+the duty team keeps telling people by hand.
+
+Until the rollback, each settled event and email counts as a lost warning and health
+reports a fault.
 
 ```sql
 BEGIN;
-UPDATE platform.outbox SET status = 'dead', last_error = 'Manual warning handoff', updated_at = now()
+UPDATE platform.outbox SET status = 'dead', last_error = 'Manual warning handoff', updated_at = timezone('utc', now())
 WHERE status = 'pending' AND starts_with(topic, 'event:notifications:aviationmet.')
 RETURNING id, organisation_id, payload->'data'->>'warning_id' AS warning_id;
 UPDATE public.notification_delivery d
 SET status = 'skipped', next_retry_at = NULL, attempts = d.attempts + 1,
-    last_error = 'Manual warning handoff', updated_at = now()
+    last_error = 'Manual warning handoff', updated_at = timezone('utc', now())
 FROM public.notification n
 WHERE n.id = d.notification_id AND n.event_key = 'aviationmet.warning_changed' AND d.channel = 'email'
   AND (d.status = 'pending' OR (d.status = 'failed' AND d.next_retry_at IS NOT NULL))
@@ -915,6 +943,10 @@ COMMIT;
 ```
 
 ### Automatic rollback
+
+If the previous worker lacks [aviation warning checks](#aviation-warning-notices),
+disable automatic rollback before deploying. Automatic rollback does not drain
+or settle warning mail.
 
 When a published release passes container health but fails external acceptance
 (the `smoke` phase of `core.sh`), the `rollback` job of `pipeline-prod.yml` can

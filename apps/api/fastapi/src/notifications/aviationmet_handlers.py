@@ -4,7 +4,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.integration_events import IntegrationEvent
@@ -14,11 +14,19 @@ from src.utils.timezones import GRENADA
 from . import events, service
 from .models import Notification, NotificationDelivery
 
+EXPIRED = "Warning expired before delivery"
+CANCELLED = "Warning cancelled before delivery"
+REPLACED = "Warning replaced before delivery"
+TOO_OLD = "Warning notice too old before delivery"
+INELIGIBLE = "Warning recipient no longer eligible"
 EVENT_KEY = "aviationmet.warning_changed"
 CANCELLATION_USEFUL_FOR = timedelta(days=1)
-_WARNING = "aviation_warning"
+# The service's own target for telling agencies, from the issue of the warning
+# (``docs/operations/quality-verification-framework.md``, "Agency notification lag").
+TOLD_WITHIN = timedelta(minutes=15)
+WARNING = "aviation_warning"
 _EXPIRY = "aviation_warning_expiry"
-_CANCELLATION = "aviation_warning_cancellation"
+CANCELLATION = "aviation_warning_cancellation"
 _KINDS = {"aerodrome": "Aerodrome warning", "wind_shear": "Wind-shear warning"}
 _PREFIXES = {
     "issued": "",
@@ -38,7 +46,11 @@ class WarningDetails:
     valid_to: datetime
     cancelled_at: datetime | None
     previous: dict[str, str]
+    superseded: bool
+    cancelled: bool
     ended: bool
+    #: A cancellation or end that is too old to announce.
+    stale: bool
     link_path: str
 
 
@@ -48,9 +60,19 @@ WarningSource = Callable[
 _source: WarningSource | None = None
 
 
-def set_warning_source(source: WarningSource) -> None:
-    global _source
+ReplacementQuery = Callable[[], Select[tuple[str | None, str]]]
+IssueQuery = Callable[[], Select[tuple[str, datetime | None]]]
+replacements: ReplacementQuery | None = None
+issues: IssueQuery | None = None
+
+
+def set_warning_source(
+    source: WarningSource, replaced: ReplacementQuery, issued: IssueQuery
+) -> None:
+    global _source, replacements, issues
     _source = source
+    replacements = replaced
+    issues = issued
 
 
 def register() -> None:
@@ -86,7 +108,7 @@ async def _recipients(
         history = select(Notification.recipient_user_id, Notification.entity_id).where(
             Notification.organisation_id == organisation_id,
             Notification.event_key == EVENT_KEY,
-            Notification.entity_type == _WARNING,
+            Notification.entity_type == WARNING,
             Notification.entity_id.in_(ids),
             Notification.in_bell.is_(True),
         )
@@ -131,16 +153,16 @@ async def on_warning(session: AsyncSession, event: IntegrationEvent) -> None:
     step = event.name.rsplit("_", 1)[-1]
     warning_id = event.data.model_dump()["warning_id"]
     details = await _source(session, organisation_id, warning_id, step)
-    if details is None:
+    if details is None or details.stale:
         return
     recipients, known = await _recipients(session, organisation_id, warning_id, details)
     if not recipients:
         return
     label = f"{details.aerodrome} {_KINDS[details.kind]} {details.reference}"
     validity = f"{_time(details.valid_from)} to {_time(details.valid_to)}"
-    entity_type = _WARNING
+    entity_type = WARNING
     if details.cancelled_at is not None:
-        entity_type = _CANCELLATION
+        entity_type = CANCELLATION
         summary = (
             f"This warning was cancelled at {_time(details.cancelled_at)}. "
             f"Original validity {validity}."
@@ -162,7 +184,7 @@ async def on_warning(session: AsyncSession, event: IntegrationEvent) -> None:
             .where(
                 Notification.organisation_id == organisation_id,
                 Notification.event_key == EVENT_KEY,
-                Notification.entity_type == _WARNING,
+                Notification.entity_type == WARNING,
                 Notification.entity_id == warning_id,
                 NotificationDelivery.sent_at.is_not(None),
             )
@@ -196,15 +218,15 @@ async def on_warning(session: AsyncSession, event: IntegrationEvent) -> None:
         )
 
 
-async def email_still_wanted(session: AsyncSession, notice: Notification) -> bool:
+async def email_skip_reason(session: AsyncSession, notice: Notification) -> str | None:
     if not notice.organisation_id or not notice.entity_id or _source is None:
-        return False
-    step = {_CANCELLATION: "cancelled", _EXPIRY: "expired"}.get(
-        notice.entity_type or "", "issued"
+        return INELIGIBLE
+    step = {CANCELLATION: "cancelled", _EXPIRY: "expired"}.get(
+        notice.entity_type or "", "delivery"
     )
     details = await _source(session, notice.organisation_id, notice.entity_id, step)
     if details is None:
-        return False
+        return INELIGIBLE
     recipients, _ = await _recipients(
         session,
         notice.organisation_id,
@@ -212,4 +234,15 @@ async def email_still_wanted(session: AsyncSession, notice: Notification) -> boo
         details,
         notice.recipient_user_id,
     )
-    return notice.recipient_user_id in recipients
+    if notice.recipient_user_id not in recipients:
+        return INELIGIBLE
+    if details.stale:
+        return TOO_OLD
+    if step == "delivery":
+        if details.superseded:
+            return REPLACED
+        if details.cancelled:
+            return CANCELLED
+        if details.ended:
+            return EXPIRED
+    return None

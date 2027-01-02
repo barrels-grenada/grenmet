@@ -20,13 +20,15 @@ export async function offersRoleAccess(
 export async function employmentEdits(
   accessToken: string,
   organisationId: string,
-  member: StaffRecord
+  member: StaffRecord,
+  /** The person signed in: nobody changes their own last day. */
+  account: string
 ) {
   if (!member.employment_status) return;
   const access = await loadMyPermissionKeys(accessToken);
   if (!mayDo(access, "hr.employment.manage")) return;
   return {
-    canEnd: mayDo(access, "hr.employment.end"),
+    canEnd: member.user_id !== account && mayDo(access, "hr.employment.end"),
     position:
       member.grade_id || member.grade_label
         ? undefined

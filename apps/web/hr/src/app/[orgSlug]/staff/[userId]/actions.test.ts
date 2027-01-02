@@ -289,6 +289,40 @@ describe("employment corrections", () => {
       end_date: null,
     });
   });
+  it("asks before a far day, and before a passed day is cleared or moved", async () => {
+    const record = (end_date: string | null, employment_status = "ACTIVE") =>
+      vi.mocked(loadStaffRecord).mockResolvedValue({
+        ok: true,
+        record: { user_id: "u-1", end_date, employment_status } as never,
+      });
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date("2026-03-02T12:00:00Z"));
+      record(null);
+      expect((await submit({ day: "2027-03-03" })).message).toContain("year");
+      expect((await submit({ day: "2027-03-02" })).status).toBe("done");
+      const previous = "2026-03-01";
+      record(previous);
+      const changes: Record<string, string>[] = [
+        { clear: "yes" },
+        { day: "2026-04-01" },
+      ];
+      for (const change of changes) {
+        expect((await submit({ previous, ...change })).message).toContain(
+          "work again at once"
+        );
+        expect(
+          (await submit({ previous, ...change, confirm: "yes" })).status
+        ).toBe("done");
+      }
+      // Ended for good: clearing gives nothing back.
+      record(previous, "TERMINATED");
+      expect((await submit({ previous, clear: "yes" })).status).toBe("done");
+      expect(correctEmployment).toHaveBeenCalledTimes(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("refuses an account switch before reading", async () => {
     expect(
       (await submit({ page_account: "other", day: "2030-01-01" })).status
@@ -327,7 +361,7 @@ describe("employment corrections", () => {
       message,
     });
     const day = "2030-01-03";
-    expect(await submit({ day })).toMatchObject({
+    expect(await submit({ day, confirm: "yes" })).toMatchObject({
       status: "error",
       message: expect.stringContaining(words),
       typed: day,

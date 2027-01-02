@@ -106,7 +106,8 @@ export default async function StaffRecordPage({ params }: StaffRecordProps) {
               ? await employmentEdits(
                   session.accessToken,
                   organisation.id,
-                  member
+                  member,
+                  session.userId
                 )
               : undefined
           }

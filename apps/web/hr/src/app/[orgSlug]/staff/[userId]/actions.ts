@@ -149,54 +149,74 @@ export async function moveStaffAction(
   return error(writeFailureMessage(outcome, "department and grade"));
 }
 
+/** What to confirm before the last day `saved` becomes `day` (null clears it). */
+function dayQuestion(
+  day: string | null,
+  saved: string | null | undefined,
+  active: boolean
+) {
+  const today = todayInGrenada();
+  if (active && saved && saved < today && !(day && day < today))
+    return "Confirm that the roles of this employment work again at once.";
+  if (!day || (day > today && day <= yearAfter(today))) return;
+  if (day > today) return "Confirm a last day more than a year ahead.";
+  return day === today
+    ? "Confirm that the roles of this employment end at midnight tonight."
+    : "Confirm that the roles of this employment end at once.";
+}
+
+function yearAfter(day: string) {
+  return `${Number(day.slice(0, 4)) + 1}${day.slice(4)}`;
+}
+
 function dayProblem(
   day: string,
-  start: string | null | undefined,
-  confirmed: boolean
-) {
+  start: string | null | undefined
+): string | undefined {
   if (!(day && employmentUpdateSchema.safeParse({ end_date: day }).success))
     return "Enter a complete last day of employment.";
   if (start && day < start)
     return `The last day cannot be before the start date (${formatRecordDate(start)}).`;
-  const today = todayInGrenada();
-  if (day > today || confirmed) return;
-  return day === today
-    ? "Confirm that roles and access end at midnight tonight."
-    : "Confirm that roles and access end immediately.";
+  return undefined;
 }
 
-async function correction(
-  found: Extract<Awaited<ReturnType<typeof findRecord>>, { ok: true }>,
-  data: FormData
-) {
+type Found = Extract<Awaited<ReturnType<typeof findRecord>>, { ok: true }>;
+
+/** The new position, or why it is refused. */
+async function positionChange(found: Found, data: FormData) {
   const { record, organisationId, accessToken } = found;
-  if (data.has("position")) {
-    if (record.grade_id || record.grade_label)
-      return "Position comes from the grade. Change the grade instead.";
-    const current = await readPosition(
-      accessToken,
-      organisationId,
-      record.user_id
-    );
-    if (current === undefined)
-      return "We could not check this position. Check your permission and try again.";
-    if (data.get("previous") !== current)
-      return `Someone else changed the position. It is now ${current || "not set"}.`;
-    const position = text(data, "position");
-    if (!position || position.length > 150)
-      return "Enter a position of up to 150 characters.";
-    return { position };
-  }
+  if (record.grade_id || record.grade_label)
+    return "Position comes from the grade. Change the grade instead.";
+  const current = await readPosition(
+    accessToken,
+    organisationId,
+    record.user_id
+  );
+  if (current === undefined)
+    return "We could not check this position. Check your permission and try again.";
+  if (data.get("previous") !== current)
+    return `Someone else changed the position. It is now ${current || "not set"}.`;
+  const position = text(data, "position");
+  if (!position || position.length > 150)
+    return "Enter a position of up to 150 characters.";
+  return { position };
+}
+
+/** The new last day (null clears it), or why it is refused. */
+function dayChange({ record }: Found, data: FormData) {
   if (data.get("previous") !== (record.end_date ?? "")) {
     return `Someone else changed the last day. It is now ${record.end_date ? formatRecordDate(record.end_date) : "not set"}.`;
   }
-  if (data.get("clear") === "yes") return { end_date: null };
-  const day = text(data, "day");
-  return (
-    dayProblem(day, record.start_date, data.get("confirm") === "yes") ?? {
-      end_date: day,
-    }
+  const day = data.get("clear") === "yes" ? null : text(data, "day");
+  const problem = day === null ? undefined : dayProblem(day, record.start_date);
+  if (problem) return problem;
+  const question = dayQuestion(
+    day,
+    record.end_date,
+    record.employment_status === "ACTIVE"
   );
+  if (question && data.get("confirm") !== "yes") return question;
+  return { end_date: day };
 }
 
 export async function correctEmploymentAction(
@@ -209,7 +229,9 @@ export async function correctEmploymentAction(
   );
   if (!found.ok) return { ...found.state, typed };
   const refuse = (message: string) => ({ ...error(message), typed });
-  const change = await correction(found, data);
+  const change = data.has("position")
+    ? await positionChange(found, data)
+    : dayChange(found, data);
   if (typeof change === "string") {
     revalidatePath(`/${found.orgSlug}/staff`, "layout");
     return refuse(change);

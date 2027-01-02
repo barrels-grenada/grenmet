@@ -79,6 +79,8 @@ const ADA = {
   employment_status: "ACTIVE" as const,
 };
 
+const OWN_ID = "22222222-2222-4222-8222-222222222222";
+const WHAT_STAYS = /Sign-in, their own HR pages/u;
 const NOT_ADMIN_NOTICE = /Staff records are for HR administrators/u;
 const UNAVAILABLE = /We could not load this staff record just now/u;
 
@@ -452,21 +454,45 @@ describe("employment fields", () => {
     ).toBeVisible();
   });
   it.each([
-    ["2099-03-04", "is 4 March 2099", "before then and the person keeps them"],
-    ["2026-01-05", "was 5 January 2026", "set the status to Active"],
-  ])("explains what a last day of %s means", async (day, words, rule) => {
+    ["2099-03-04", "ACTIVE", "is 4 March 2099", "and the person keeps them"],
+    ["2026-01-05", "ACTIVE", "was 5 January 2026", "work again at once"],
+    ["2026-01-05", "TERMINATED", "was 5 January 2026", "status to Active"],
+  ] as const)(
+    "explains what a last day of %s (%s) means",
+    async (day, status, words, rule) => {
+      vi.mocked(loadMyPermissionKeys).mockResolvedValue({
+        ok: true,
+        keys: new Set(["hr.employment.manage", "hr.employment.end"]),
+      });
+      vi.mocked(loadStaffRecord).mockResolvedValue({
+        ok: true,
+        record: { ...ADA, employment_status: status, end_date: day },
+      });
+      render(await StaffRecordPage(params("gaa", ADA_ID)));
+      expect(
+        screen.getByText(`Last day of employment ${words}.`)
+      ).toBeVisible();
+      fireEvent.click(screen.getByText("Edit"));
+      expect(screen.getByText(new RegExp(rule, "u"))).toBeVisible();
+      expect(screen.getByText(WHAT_STAYS)).toBeVisible();
+      expect(
+        screen.getByRole("link", { name: "End staff access" })
+      ).toHaveAttribute("href", `/gaa/staff/${ADA_ID}/manage`);
+    }
+  );
+  it("does not offer the last day on one's own record", async () => {
     vi.mocked(loadMyPermissionKeys).mockResolvedValue({
       ok: true,
       keys: new Set(["hr.employment.manage", "hr.employment.end"]),
     });
     vi.mocked(loadStaffRecord).mockResolvedValue({
       ok: true,
-      record: { ...ADA, end_date: day },
+      record: { ...ADA, user_id: OWN_ID },
     });
-    render(await StaffRecordPage(params("gaa", ADA_ID)));
-    expect(screen.getByText(`Last day of employment ${words}.`)).toBeVisible();
+    render(await StaffRecordPage(params("gaa", OWN_ID)));
     fireEvent.click(screen.getByText("Edit"));
-    expect(screen.getByText(new RegExp(rule, "u"))).toBeVisible();
+    expect(screen.getByLabelText("Employment status")).toBeVisible();
+    expect(screen.queryByLabelText("Last day of employment")).toBeNull();
   });
   it("keeps the entered day visible when the save is refused", async () => {
     vi.mocked(loadMyPermissionKeys).mockResolvedValue({

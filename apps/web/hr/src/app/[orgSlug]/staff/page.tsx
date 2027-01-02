@@ -162,7 +162,8 @@ export default async function OrganisationStaffPage({
                   ? await employmentEdits(
                       session.accessToken,
                       organisation.id,
-                      selectedMember
+                      selectedMember,
+                      session.userId
                     )
                   : undefined
               }

@@ -8,6 +8,8 @@ import type {
 import { Button, buttonVariants } from "@barrelsgd/ui/components/ui/button";
 import { cn } from "@barrelsgd/ui/lib/utils";
 import { Pencil } from "lucide-react";
+import type { Route } from "next";
+import Link from "next/link";
 import { useActionState, useId } from "react";
 import {
   changeStatusAction,
@@ -41,24 +43,50 @@ function useCorrection() {
   );
 }
 
+const RULES = {
+  ahead: [
+    "Through the last day, the person can do everything as now.",
+    "The roles of this employment end at midnight that night, Grenada time.",
+    "Change or clear the day before then and the person keeps them.",
+  ],
+  ended: [
+    "This employment and its roles have ended.",
+    "To bring the person back, clear the day, set the status to Active, then give the roles again.",
+  ],
+  passed: [
+    "This day has passed, so the roles of this employment have stopped.",
+    "Just after the next midnight they end for good. If you clear or move the day before then, they work again at once.",
+  ],
+} as const;
+
 /** What the API does with a last day, before it and after it. */
-function LastDayRules({ ended }: { ended: boolean }) {
-  if (ended)
-    return (
-      <p className="text-muted-foreground text-sm">
-        This day has passed, so roles and access here have ended. To bring the
-        person back, clear the day, set the status to Active, then give the
-        roles again.
-      </p>
-    );
+function LastDayRules({
+  manage,
+  state,
+}: {
+  manage: string;
+  state: keyof typeof RULES;
+}) {
   return (
     <ul className="text-muted-foreground list-disc space-y-1 pl-5 text-sm">
-      <li>Through the last day, the person can do everything as now.</li>
-      <li>Roles and access here end at midnight that night, Grenada time.</li>
-      <li>Change or clear the day before then and the person keeps them.</li>
-      <li>After that, roles must be given again. Records stay.</li>
+      {RULES[state].map((rule) => (
+        <li key={rule}>{rule}</li>
+      ))}
+      <li>
+        Sign-in, their own HR pages, roles from a membership and access to edit
+        websites stay. To stop sign-in and roles at once, use{" "}
+        <Link className="underline" href={manage as Route}>
+          End staff access
+        </Link>
+        .
+      </li>
     </ul>
   );
+}
+
+function lastDayState(member: StaffRecord, today: string): keyof typeof RULES {
+  if (!member.end_date || member.end_date >= today) return "ahead";
+  return member.employment_status === "ACTIVE" ? "passed" : "ended";
 }
 
 /** The API checks each permission over this person again on save. */
@@ -176,7 +204,10 @@ export function StaffEdit({
                 ? `Saved last day is ${formatRecordDate(saved)}.`
                 : "No last day set."}
             </p>
-            <LastDayRules ended={Boolean(saved) && saved < today} />
+            <LastDayRules
+              manage={`/${orgSlug}/staff/${member.user_id}/manage`}
+              state={lastDayState(member, today)}
+            />
             <label
               className="flex min-h-11 cursor-pointer items-center gap-3"
               htmlFor={`${id}-confirm`}
@@ -188,8 +219,8 @@ export function StaffEdit({
                 type="checkbox"
                 value="yes"
               />
-              If I choose today, I confirm that roles and access end tonight at
-              midnight. For a past date, they end immediately.
+              I have checked this day. Tick it for today, a day that has passed
+              (also to clear or move it) and a day more than a year ahead.
             </label>
             <div className="flex flex-wrap gap-2">
               <Button disabled={savingDay} type="submit">

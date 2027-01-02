@@ -109,13 +109,22 @@ async def test_a_last_day_changed_in_time_keeps_roles_and_later_does_not(
     await db_async.commit()
     # Tonight's job: the first person's day was moved or withdrawn in time.
     await employment_status.end_due_employments(db_async, today=date(2026, 10, 31))
+    await db_async.refresh(late)
+    assert late.status == EmploymentStatus.TERMINATED
     late.end_date = new_day
+    await employment_status.set_employment_status(
+        session=db_async,
+        employment=late,
+        status=EmploymentStatus.ACTIVE,
+        organisation_wide=True,
+        console_guard=TRUSTED,
+    )
     await db_async.commit()
 
     await db_async.refresh(record)
     await db_async.refresh(late)
     assert record.status == EmploymentStatus.ACTIVE
-    assert late.status == EmploymentStatus.TERMINATED
+    assert late.status == EmploymentStatus.ACTIVE
     live = {
         person: {
             a.id for a in await _active_assignments(session=db_async, user_id=person)

@@ -48,6 +48,7 @@ const ORIGIN = "https://ops.barrels.gd";
 const shared = {
   change: "stage",
   id: "x_1",
+  kind: "assets",
   logId: "olg_1",
   org: "gaa",
   part: "duties",

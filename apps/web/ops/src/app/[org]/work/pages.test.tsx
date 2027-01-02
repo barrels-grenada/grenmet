@@ -140,6 +140,17 @@ describe("the list of work orders", () => {
     return WorkOrdersPage({ params, searchParams: Promise.resolve({ show }) });
   };
 
+  it("offers the asset and schedule links according to their own read permissions", async () => {
+    await show(open({ ...ONLY_READS, assets: true, schedules: false }));
+    expect(screen.getByRole("link", { name: "Assets" })).toHaveAttribute(
+      "href",
+      "/gaa/assets"
+    );
+    expect(
+      screen.queryByRole("link", { name: "Maintenance schedules" })
+    ).not.toBeInTheDocument();
+  });
+
   it("offers the next step of each, with the version that was shown", async () => {
     await show(open(ALL));
     const mine = within(screen.getByRole("region", { name: "Yours" }));

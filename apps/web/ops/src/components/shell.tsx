@@ -8,6 +8,7 @@ import {
 } from "@barrelsgd/ui/components/ui/skip-link";
 import {
   Building2,
+  CalendarClock,
   CarFront,
   ClipboardCheck,
   ClipboardList,
@@ -16,6 +17,7 @@ import {
   IdCard,
   Inbox,
   KeyRound,
+  Package,
   Shield,
   ShieldCheck,
   Siren,
@@ -197,6 +199,28 @@ function orgNavigation(
                 icon: <Wrench />,
                 requires: "org",
                 tab: true,
+              },
+            ]
+          : []),
+        ...(field.assets
+          ? [
+              {
+                id: "assets",
+                title: "Assets",
+                url: `${base}/assets`,
+                icon: <Package />,
+                requires: "org",
+              },
+            ]
+          : []),
+        ...(field.schedules
+          ? [
+              {
+                id: "schedules",
+                title: "Maintenance schedules",
+                url: `${base}/schedules`,
+                icon: <CalendarClock />,
+                requires: "org",
               },
             ]
           : []),

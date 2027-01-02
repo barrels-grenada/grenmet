@@ -272,6 +272,23 @@ it waits for text that is not saved yet.
    list. The order offers them "close it" or "send it back" with a reason, never to the
    person who did the work; FastAPI refuses that too.
 
+   **Assets and maintenance.** From Work orders or the organisation menu, Assets
+   lists in-service and retired equipment. Search by name, label code or place.
+   Open an asset for its details, work history and maintenance schedules, where
+   the corresponding read permissions allow them. The code stays fixed.
+   Retiring an asset stops new work and preventive generation and keeps the history.
+
+   Maintenance schedules show the next due date, interval and state. An active
+   schedule is overdue when its due date is before today in Grenada. Paused
+   schedules and schedules on retired assets have their own states. Adding a
+   schedule requires an in-service asset and a work template. A template made here
+   supplies the title and optional work instructions for new orders.
+
+   A schedule can be paused indefinitely or resumed. To use another asset,
+   template, first date or interval, pause the old schedule and add a new one.
+   The API keeps the original calendar anchor on pause and resume. See the
+   [work orders API reference](../api/workorders-reference.md#assets-and-prevention).
+
 13. **Requests (`/<org>/requests`, `.../<id>`):** what the public sent with the website
    forms. The list opens on "New", with a link for each state, a choice of kind and
    "Only what is assigned to me". A row without a person or team says "Nobody has it

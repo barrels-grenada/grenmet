@@ -57,7 +57,11 @@ class WorkOrderAssetCreate(WorkOrderInput):
     note: str | None = Field(default=None, max_length=2000)
 
 
-class WorkOrderAssetUpdate(WorkOrderInput):
+class SetupUpdate(WorkOrderInput):
+    version: int | None = Field(default=None, ge=1, le=2147483647)
+
+
+class WorkOrderAssetUpdate(SetupUpdate):
     name: Label | None = None
     kind: Reference | None = None
     place: Label | None = None
@@ -66,6 +70,9 @@ class WorkOrderAssetUpdate(WorkOrderInput):
 
 
 class WorkOrderAssetPublic(WorkOrderAssetCreate):
+    model_config = ConfigDict(extra="ignore")
+
+    version: int
     id: str
     created_at: UtcDateTime
 
@@ -103,11 +110,33 @@ class WorkOrderScheduleCreate(WorkOrderInput):
         return self
 
 
-class WorkOrderScheduleUpdate(WorkOrderInput):
-    active: bool
+class WorkOrderScheduleUpdate(SetupUpdate):
+    active: bool | None = None
+    ended: Literal[True] | None = None
+    template_id: Reference | None = None
+    asset_id: Reference | None = None
+    place: Label | None = None
+    every: int | None = Field(default=None, ge=1, le=1000)
+    unit: WorkOrderPeriod | None = None
+    first_due: date | None = Field(default=None, le=date(9900, 12, 31))
+
+    @model_validator(mode="after")
+    def changes(self) -> Self:
+        fields = self.model_fields_set - {"version"}
+        if not fields:
+            raise ValueError("Choose a schedule change")
+        if any(getattr(self, name) is None for name in fields - {"asset_id"}):
+            raise ValueError("Only the asset can be cleared")
+        if self.ended and (self.active or fields - {"active", "ended"}):
+            raise ValueError("End the schedule separately from other changes")
+        return self
 
 
 class WorkOrderSchedulePublic(WorkOrderScheduleCreate):
+    model_config = ConfigDict(extra="ignore")
+
+    version: int
+    ended: bool
     id: str
     next_due: date
     active: bool

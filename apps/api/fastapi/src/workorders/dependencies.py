@@ -79,7 +79,12 @@ ScheduleCreator = Annotated[
     OrgContext, Depends(require_org_permission("workorders.schedules.create"))
 ]
 ScheduleEditor = Annotated[
-    OrgContext, Depends(require_org_permission("workorders.schedules.update"))
+    OrgContext,
+    Depends(
+        require_org_any_permission(
+            ("workorders.schedules.update", "workorders.schedules.end")
+        )
+    ),
 ]
 #: Anyone who holds at least one key of this product.
 Holder = Annotated[

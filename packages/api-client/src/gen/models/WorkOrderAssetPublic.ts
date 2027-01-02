@@ -30,6 +30,7 @@ export type WorkOrderAssetPublic = {
    */
   in_service?: boolean;
   note?: string | null;
+  version: number;
   id: string;
   /**
    * Format: `date-time`

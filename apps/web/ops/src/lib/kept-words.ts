@@ -456,6 +456,17 @@ export function openWords(form: HTMLFormElement, writer: string) {
     listeners.get(key)?.(clear, savedFields, answer, request);
   }
 
+  function empty(names: Iterable<string>) {
+    for (const name of names) {
+      restored.delete(name);
+      conflicts.delete(name);
+      unavailable.delete(name);
+      for (const field of groups.get(name) ?? []) {
+        fillField(field, baseline.get(name) ?? []);
+      }
+    }
+  }
+
   return {
     get sendState() {
       const sends = words.get(key)?.sends;
@@ -487,17 +498,17 @@ export function openWords(form: HTMLFormElement, writer: string) {
     },
     listen(settled: Listener) {
       const active: typeof settled = (clear, saved, answer, request) => {
-        for (const name of clear ? groups.keys() : saved) {
-          restored.delete(name);
-          conflicts.delete(name);
-          unavailable.delete(name);
-          for (const field of groups.get(name) ?? []) {
-            fillField(field, baseline.get(name) ?? []);
-          }
-        }
+        // The page may have been read before the save: its values can be old,
+        // so a form that holds them keeps showing what was sent.
+        const holds =
+          form.dataset.draftHolds !== undefined && answer?.kind !== "refused";
+        if (!holds) empty(clear ? groups.keys() : saved);
         if (request) ownOpening();
         // The private tick is left as it is.
-        if (clear) discard();
+        if (clear) {
+          discard();
+          if (holds) baseline = snapshot(groupFields(form));
+        }
         settled(clear, saved, answer, request);
       };
       listeners.set(key, active);

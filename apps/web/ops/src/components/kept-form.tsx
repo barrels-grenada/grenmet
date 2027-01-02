@@ -138,6 +138,12 @@ function refused(status: number, answer: Answer | null): Said {
   return LOOK_FIRST.has(answer?.kind) ? { next: "look", text } : { text };
 }
 
+const READ_AGAIN: Said = {
+  good: true,
+  next: "reload",
+  text: "Read the page again before you change this.",
+};
+
 /** Holds one typed field over a reload: the API stores the rest, not this one. */
 const keptKey = (action: string) => `kept:${action}`;
 
@@ -209,6 +215,7 @@ export function KeptForm({
   draftKey,
   comesBack = false,
   ends = false,
+  adds = false,
   keep,
   once,
   last = false,
@@ -220,6 +227,8 @@ export function KeptForm({
   draftKey?: string;
   /** What was typed is there again when the person comes back to the page. */
   comesBack?: boolean;
+  /** It only adds to a list, so it can be emptied again (as with `once`). */
+  adds?: boolean;
   /** Saving it leaves the other forms of the page without a purpose. */
   ends?: boolean;
   /** An input that a part save does not store, so a reload must bring it back. */
@@ -242,6 +251,8 @@ export function KeptForm({
   const own = useRef<HTMLFormElement>(null);
   const words = useRef<HTMLParagraphElement>(null);
   const [request, setRequest] = useState(once);
+  /** It may show values of a record, which a late save makes old. */
+  const holds = !(adds || once);
   const draft = useKeptWords(
     own,
     action,
@@ -252,6 +263,10 @@ export function KeptForm({
     },
     (form, clear, id) => {
       if (clear) unsaved.delete(form);
+      if (clear && holds) {
+        used.current = true;
+        setSaid(READ_AGAIN);
+      }
       if (id) setRequest(id);
     }
   );
@@ -367,6 +382,11 @@ export function KeptForm({
     if (answer?.kind === "partial" && !same) used.current = true;
     if (status === 403 && data.get("private") === "true") {
       form.reset();
+      // The text goes; the choice stays for the note written again.
+      const choice = form.querySelector<HTMLInputElement>(
+        "[data-draft-privacy]"
+      );
+      if (choice) choice.checked = true;
       unsaved.delete(form);
       setSaid({ text: PRIVATE_NOTE_REFUSED });
       return false;
@@ -447,6 +467,7 @@ export function KeptForm({
       aria-busy={busy}
       autoComplete="off"
       className={className ?? "space-y-3"}
+      data-draft-holds={holds ? "" : undefined}
       data-draft-key={draftKey}
       data-keeps-words={comesBack ? "" : undefined}
       method="post"

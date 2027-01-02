@@ -1347,6 +1347,19 @@ describe("page drafts", () => {
     }
   );
 
+  it("keeps the choice on the open form when a private note is refused", async () => {
+    open("one", false, "on");
+    fireEvent.click(screen.getByLabelText("Private"));
+    type("Note", "Example private note");
+    answer(403, { message: "Send this again." });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The private note was not kept. Write it again."
+    );
+    expect(screen.getByLabelText("Note")).toHaveValue("");
+    expect(screen.getByLabelText("Private")).toBeChecked();
+  });
+
   it("asks for a fresh private note after the form is cleared", async () => {
     open("one", false, "on");
     fireEvent.click(screen.getByLabelText("Private"));
@@ -1424,4 +1437,42 @@ describe("page drafts", () => {
       else expect(request).toBe("request");
     }
   );
+});
+
+describe("a late save on a form that shows a record", () => {
+  it("does not put back the values the page was read with", async () => {
+    let finish!: (response: Response) => void;
+    const fetchMock = vi.fn(
+      () =>
+        new Promise<Response>((done) => {
+          finish = done;
+        })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const open = () =>
+      render(
+        <WriterProvider id="ana">
+          <KeptForm action="/api/record" comesBack>
+            <input aria-label="Name" defaultValue="Old" name="name" />
+            <button type="submit">Send</button>
+          </KeptForm>
+        </WriterProvider>
+      );
+    const name = () => screen.getByLabelText<HTMLInputElement>("Name");
+    open();
+    fireEvent.input(name(), { target: { value: "New" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    cleanup();
+    // Read before the save, so the page still offers the old value.
+    open();
+    await act(async () =>
+      finish(Response.json({ kind: "ok" }, { status: 201 }))
+    );
+    expect(name()).toHaveValue("New");
+    expect(
+      screen.getByRole("button", { name: "Read the page again" })
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
 });

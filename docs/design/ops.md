@@ -153,7 +153,9 @@ Reading a daily report again after saving it can carry the reason for change.
 Text entered during a save remains in the draft when the form stays open for
 further work, as on Now. Signatures, confirmations, codes and attachments are
 entered afresh. A private note returns with its privacy choice. After a refusal
-that clears the note, the form asks the person to write it again. An answer that
+that clears the note, the form asks the person to write it again and keeps its
+choices. A late "saved" never puts the opened values back into a form that shows
+a record: it keeps what was sent and asks for the page to be read again. An answer that
 empties a note after the person left and returned does not untick Private.
 
 On return to the page, the checking cover holds focus in place. Escape stays

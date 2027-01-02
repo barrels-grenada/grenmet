@@ -197,6 +197,7 @@ export function SafetyForm({
       aria-describedby={state.kind === "kept" ? problemId : undefined}
       aria-label={label}
       autoComplete="off"
+      data-draft-holds={once ? undefined : ""}
       data-keeps-words={comesBack ? "" : undefined}
       method="post"
       noValidate={draft.needsChoice}

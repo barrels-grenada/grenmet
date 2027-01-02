@@ -37,3 +37,17 @@ async def rollup_daily_counts(_ctx: dict[str, Any]) -> int:
             f"Daily analytics rollup failed for: {', '.join(sorted(failed_sources))}"
         )
     return written
+
+
+@monitored(schedule="25 * * * *", checkin_margin=30, max_runtime=300)
+async def erase_posthog_records(_ctx: dict[str, Any]) -> int:
+    """Ask PostHog to erase deleted accounts. A refusal keeps them for next hour."""
+    from src.database import async_session_factory
+
+    from . import erasure
+
+    async with async_session_factory() as session:
+        sent = await erasure.send_pending(session)
+        # commit: PostHog has accepted these; drop them from the queue
+        await session.commit()
+    return sent

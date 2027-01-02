@@ -34,6 +34,7 @@ const NOT_IN_FILE = [
   "Bookings and business records from before the business's record was linked to your account, unless you claimed them. If we have no date for the link, none are in the file. Some older bookings that you claimed may be missing. Ask the business.",
   "What you paid for tickets or as a deposit, and refunds. Ask the organiser or the business.",
   "Files and records that belong to an organisation, and its billing. Ended roles show their end date. Removed staff roles without dates are missing. Ask the organisation.",
+  "Visit records kept under your account number from your use of Events while signed in, such as the pages you opened. PostHog, the service we use to count visits, keeps them for us, and this download does not read them. Ask Barrels Grenada.",
   "Sign-ins that have ended, and usernames that were given back.",
   "Anything found only by an email address you have not verified. Verify it in the Account app, then download again.",
   "The words of a notice, and the codes on your tickets. You can read notices and show tickets in the app.",

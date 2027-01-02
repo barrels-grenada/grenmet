@@ -25,8 +25,10 @@ export function NoAccess({
           <EmptyTitle id="no-access-heading">No HR access yet</EmptyTitle>
           <EmptyDescription>
             Your Barrels HR access has not been set up, or it has ended. Ask to
-            join, and your organisation&apos;s administrator decides. Signing
-            out can also end your other staff apps in this browser.
+            join, and your organisation&apos;s administrator decides. Joining
+            alone does not open HR: an administrator also has to set you up as
+            staff. Signing out can also end your other staff apps in this
+            browser.
           </EmptyDescription>
         </EmptyHeader>
         <Button

@@ -61,7 +61,8 @@ published items inside their show-from and take-off times, 100 to a page, as
 `{ items, nextPage }` (`nextPage` is null on the last). Every item has `slug` (its
 address on the site), `title`, `dek`, `bodyMarkdown`, `publishedAt` and `updatedAt`.
 A story adds `section`, `byline`, `tags`, `sources` (`label`, `url`) and `picture`
-(`url` on the CMS, `alt`, `credit`; or null); a brief adds `date` (`YYYY-MM-DD`) and
+(`url` on the CMS, `alt`, `credit`, `caption`, `sourceUrl` and `licence` with `label` and
+`url`, the last four each null when not given; or null); a brief adds `date` (`YYYY-MM-DD`) and
 `presenter`.
 
 `bodyMarkdown` is for a plain Markdown renderer: `{` and `}` are not escaped, so it must
@@ -87,7 +88,9 @@ SIGNAL_IMPORT_AS=<their email> node --env-file-if-exists=.env.local \
   node_modules/payload/bin.js run scripts/import-signal.ts
 ```
 
-Pictures are not imported. An item is skipped only while its address exists, so
+Each story brings the photo the site shows for its address, with its caption, source
+and licence (`apps/web/signal/src/lib/story-images.ts`); a photo is added once. An item
+is skipped only while its address exists: one already there gets no photo added, and
 running the import again brings back a draft that was deleted.
 
 ## Related

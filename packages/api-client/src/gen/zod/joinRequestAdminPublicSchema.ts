@@ -32,6 +32,14 @@ export const joinRequestAdminPublicSchema = z.object({
    */
   app_label: z.union([z.string(), z.null().nullable()]).optional(),
   /**
+   * Staff Setup Note
+   */
+  staff_setup_note: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
+   * Staff Setup Url
+   */
+  staff_setup_url: z.union([z.string(), z.null().nullable()]).optional(),
+  /**
    * Already Member
    */
   already_member: z.boolean(),

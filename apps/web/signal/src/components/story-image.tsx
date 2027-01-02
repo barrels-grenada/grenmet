@@ -3,15 +3,6 @@ import Image from "next/image";
 import type { Picture } from "@/lib/content";
 import { STORY_IMAGES } from "@/lib/story-images";
 
-interface StoryPicture {
-  alt: string;
-  caption: string | null;
-  credit: string | null;
-  license?: { label: string; url: string };
-  source?: string;
-  src: string;
-}
-
 export function StoryImage({
   article,
   compact = false,
@@ -27,11 +18,11 @@ export function StoryImage({
 }) {
   // A CMS story shows its editor's picture or none; a file story the archive one
   // chosen for its address.
-  let image: StoryPicture | undefined;
+  let image: Picture | undefined;
   if (article.picture === undefined) {
     image = STORY_IMAGES[`${article.section}/${article.slug}`];
   } else if (article.picture) {
-    image = { ...article.picture, caption: null };
+    image = article.picture;
   }
   if (!image) return null;
   return (
@@ -51,7 +42,7 @@ export function StoryImage({
           src={image.src}
         />
       </div>
-      {image.caption || image.credit ? (
+      {image.caption || image.credit || image.license ? (
         <figcaption className="text-signal-muted mt-2 text-xs leading-relaxed">
           {image.caption}{" "}
           {image.source ? (

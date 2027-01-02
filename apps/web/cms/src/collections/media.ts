@@ -24,6 +24,14 @@ export function mediaResponseHeaders({ headers }: { headers: Headers }) {
   return headers;
 }
 
+const WEB_ADDRESS = /^https?:\/\/\S+$/u;
+
+/** An empty link, or a full web address. */
+const webAddress = (value: unknown) =>
+  !value || (typeof value === "string" && WEB_ADDRESS.test(value))
+    ? true
+    : "Paste a full web address.";
+
 export const Media: CollectionConfig = {
   slug: "media",
   labels: { singular: "Media", plural: "Media" },
@@ -69,6 +77,47 @@ export const Media: CollectionConfig = {
         description:
           'Who made or supplied it, e.g. "GMS / A. Example" or "NOAA".',
       },
+    },
+    {
+      name: "caption",
+      type: "text",
+      maxLength: 200,
+      admin: {
+        description:
+          "Shown under the picture on Grenada Signal. Say so if it is a file or illustrative photo.",
+      },
+    },
+    {
+      name: "sourceUrl",
+      label: "Source link",
+      type: "text",
+      maxLength: 2000,
+      validate: webAddress,
+      admin: {
+        description: "Where the picture came from. The credit links to it.",
+      },
+    },
+    {
+      name: "licenceName",
+      label: "Licence",
+      type: "text",
+      maxLength: 60,
+      admin: {
+        description: 'For example "CC BY 4.0". Needs the licence link.',
+      },
+    },
+    {
+      name: "licenceUrl",
+      label: "Licence link",
+      type: "text",
+      maxLength: 2000,
+      validate: (
+        value: unknown,
+        { siblingData }: { siblingData: Partial<{ licenceName: string }> }
+      ) =>
+        siblingData.licenceName && !value
+          ? "A named licence needs its link."
+          : webAddress(value),
     },
     uploadedByField,
   ],

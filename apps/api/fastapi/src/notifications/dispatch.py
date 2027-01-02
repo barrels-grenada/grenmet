@@ -490,13 +490,21 @@ _OUTBOUND_JINJA = {
 
 
 #: Templates whose ``unsubscribeLink`` prop is a one-click (POST) target.
-UNSUBSCRIBE_TEMPLATES = frozenset({NEWSLETTER_TEMPLATE, email_layout.CARD_TEMPLATE})
+UNSUBSCRIBE_TEMPLATES = frozenset(
+    {"cap-alert", NEWSLETTER_TEMPLATE, email_layout.CARD_TEMPLATE}
+)
+
+#: Templates sent under their owner's name, not the platform's default. Keyed by
+#: template, so mail already queued gets the name too. The address never changes.
+TEMPLATE_SENDER_NAMES = {
+    "cap-alert": f"Grenada Meteorological Service{email_module.VIA_SUFFIX}",
+}
 
 
 def _list_headers(row: OutboundEmail) -> dict[str, str] | None:
     """One-click unsubscribe headers (RFC 2369, RFC 8058) for non-transactional mail
-    that carries an ``unsubscribeLink`` prop: the newsletter, and the reminder to
-    book again (#2075), whose link is a POST endpoint that accepts any body.
+    that carries an ``unsubscribeLink`` prop: weather warnings, the newsletter, and the
+    reminder to book again (#2075), whose link is a POST endpoint that accepts any body.
 
     Mail clients show their own unsubscribe button from these, so readers do not
     need to find the footer link."""
@@ -553,12 +561,17 @@ def drop_unsent(mail: OutboundEmail, *, reason: str, placeholder: str) -> bool:
 
 async def _no_longer_wanted(session: AsyncSession, row: OutboundEmail) -> bool:
     """A newsletter or "now open" mail (#2495) whose subscriber unsubscribed or was
-    erased since it was queued. Checked at send time, not at queue time."""
+    erased since it was queued, or a warnings-stopped note whose reader is confirmed
+    again. Checked at send time, not at queue time."""
     key = getattr(row, "dedupe_key", None) or ""
     if key.startswith(NEWSLETTER_KEY_PREFIX):
         from src.subscriptions import newsletter
 
         return not await newsletter.still_wanted(session, key)
+    if key.startswith("alerts-stopped:"):
+        from src.subscriptions import service as subscriptions_service
+
+        return not await subscriptions_service.stopped_note_wanted(session, key)
     if not key.startswith("app-open:"):
         return False
     # Local import: the subscriptions domain imports this module. The app_waitlists
@@ -589,10 +602,43 @@ async def _bring_up_to_date(session: AsyncSession, row: OutboundEmail) -> None:
         return
     from src.subscriptions import list_hooks
 
+    await _renew_list_links(session, row)
     fresh = await list_hooks.mail_refresh(session, key)
     if fresh is not None:
         row.subject, props = fresh
         row.props = {**row.props, **props}
+
+
+async def _renew_list_links(session: AsyncSession, row: OutboundEmail) -> None:
+    """Replace list links that stopped acting while the mail waited, so the footer
+    and the ``List-Unsubscribe`` header of a queued mail still work. The
+    ``quietLink`` of a "now open" mail is not renewed."""
+    links = {
+        name: link
+        for name in ("unsubscribeLink", "preferencesLink")
+        if isinstance(link := (row.props or {}).get(name), str)
+    }
+    if not links:
+        return
+    from src.subscriptions import service as subscriptions_service
+
+    try:
+        # A savepoint: a failed look-up must not stop a warning going out.
+        async with session.begin_nested():
+            renewed = {
+                name: fresh
+                for name, link in links.items()
+                if (
+                    fresh := await subscriptions_service.renewed_unsubscribe_link(
+                        session, link
+                    )
+                )
+            }
+    except Exception:
+        logger.exception("List links of a queued mail not renewed")
+        return
+    if renewed:
+        row.props = {**row.props, **renewed}
 
 
 async def _outbound_skip_reason(
@@ -665,8 +711,9 @@ async def send_outbound_row(
             extra["headers"] = headers
         if text:
             extra["text_content"] = text
-        if from_name:
-            extra["from_name"] = from_name
+        sender_name = from_name or TEMPLATE_SENDER_NAMES.get(row.template or "")
+        if sender_name:
+            extra["from_name"] = sender_name
         if reply_to:
             extra["reply_to"] = reply_to
         stopped: str | None = None
@@ -678,6 +725,14 @@ async def send_outbound_row(
                 stopped = await check()
             else:
                 stopped = await _withdrawn_reason(session, row)
+            key = getattr(row, "dedupe_key", None) or ""
+            # The wait for a send slot is long enough to sign up and confirm again.
+            if (
+                stopped is None
+                and key.startswith("alerts-stopped:")
+                and await _no_longer_wanted(session, row)
+            ):
+                stopped = "No longer subscribed to this list"
             if stopped is not None:
                 transitions.mark_skipped(row, stopped)
             return stopped is None

@@ -18,9 +18,11 @@ from src.database import async_session_factory
 from src.eregister import gms_sweeps, sends
 from src.eregister.models import ERegisterSend
 from src.notifications import gms
+from src.notifications import gms_sweeps as shared_sweeps
 from src.notifications.models import Notification
 from src.utils.datetime import utc_now
 from tests import test_eregister_send as send_tests
+from tests.test_eregister_correction_sent import _replace
 from tests.test_eregister_late_email import duty
 
 send_client = send_tests.send_client
@@ -157,3 +159,269 @@ async def test_an_unexpected_error_in_one_send_does_not_lose_either(
     ).one()
     assert failed.last_error == sends.HAND_OFF_FAILED_MESSAGE
     assert failed.refused_by_policy is False
+
+
+FIRST_HOUR = "2026-01-01T00:00:00Z"
+
+
+async def _switch(
+    client: httpx.AsyncClient, *, on: bool, first_hour: str | None = FIRST_HOUR
+) -> None:
+    body: dict[str, Any] = {"enabled": on}
+    if on and first_hour:
+        body["send_from"] = first_hour
+    response = await client.put(SENDING, json=body)
+    assert response.status_code == 200, response.text
+
+
+async def _not_queued(db: AsyncSession, user: User) -> list[str]:
+    return [text for text in await _told(db, user) if "not queued" in text]
+
+
+async def _send_by_hand(client: httpx.AsyncClient, observation: str) -> None:
+    for action in ("publish", "email"):
+        sent = await client.post(send_tests.qc_url(observation, action))
+        assert sent.status_code == 202, sent.text
+
+
+async def _second_hour(client: httpx.AsyncClient) -> str:
+    observation = await send_tests.save(
+        client,
+        {**send_tests.FULL_ROW, "time_utc": "13"},
+        observed_at=(send_tests.OBSERVED + timedelta(hours=1)).isoformat(),
+    )
+    accepted = await client.post(send_tests.qc_url(observation, "accept"))
+    assert accepted.status_code == 200, accepted.text
+    return observation
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
+async def test_the_first_switch_on_of_a_new_station_raises_nothing_for_earlier_hours(
+    send_client: tuple[httpx.AsyncClient, User], db_async: AsyncSession, duty: User
+) -> None:
+    client, _ = send_client
+    # A station added through the registry starts off, with no audit entry.
+    await send_tests.register_exec(
+        "UPDATE observations.stations SET sends_enabled = false"
+    )
+    await _accept(client)
+    await _switch(client, on=True)
+    await _sweep()
+    assert await _told(db_async, duty) == []
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
+async def test_a_failed_row_of_an_earlier_approval_does_not_count_as_queued(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    duty: User,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _ = send_client
+
+    async def broken(**_: Any) -> None:
+        raise RuntimeError("no")
+
+    monkeypatch.setattr(sends, "queue_wis2", broken)
+    monkeypatch.setattr(sends, "queue_email", broken)
+    observation = await _accept(client)
+    reopened = await client.post(
+        send_tests.qc_url(observation, "reopen"), json={"reason": "check again"}
+    )
+    assert reopened.status_code == 200, reopened.text
+    monkeypatch.setattr(sends, "dispatch_after_acceptance", _stopped)
+    again = await client.post(send_tests.qc_url(observation, "accept"))
+    assert again.status_code == 200, again.text
+    await _sweep()
+    assert len(await _not_queued(db_async, duty)) == 1
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
+async def test_an_hour_lost_before_a_pause_is_reported_after_it(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    duty: User,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _ = send_client
+    monkeypatch.setattr(sends, "dispatch_after_acceptance", _stopped)
+    await _accept(client)
+    await _switch(client, on=False)
+    await _sweep()
+    assert await _told(db_async, duty) == []
+    await _switch(client, on=True)
+    await _sweep()
+    assert len(await _not_queued(db_async, duty)) == 1
+
+
+@pytest.mark.parametrize("pause_and_move", [False, True])
+@pytest.mark.usefixtures("incoming", "recipients")
+async def test_an_hour_before_the_first_hour_at_its_approval_is_not_reported(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    duty: User,
+    pause_and_move: bool,
+) -> None:
+    client, _ = send_client
+    later = (send_tests.OBSERVED + timedelta(hours=2)).isoformat()
+    await _switch(client, on=False)
+    await _switch(client, on=True, first_hour=later)
+    await _accept(client)
+    if pause_and_move:
+        await _switch(client, on=False)
+        await _switch(client, on=True)
+    await _sweep()
+    assert await _told(db_async, duty) == []
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
+async def test_the_notice_says_the_register_can_explain_a_refusal(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    duty: User,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _ = send_client
+    monkeypatch.setattr(sends, "dispatch_after_acceptance", _stopped)
+    await _accept(client)
+    await _sweep()
+    notices = await _not_queued(db_async, duty)
+    assert "or read there why it cannot be sent" in notices[0]
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
+async def test_one_run_reports_a_limited_number_of_hours_newest_first(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    duty: User,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _ = send_client
+    monkeypatch.setattr(shared_sweeps, "MAX_ROWS", 1)
+    monkeypatch.setattr(sends, "dispatch_after_acceptance", _stopped)
+    await _accept(client)
+    await _second_hour(client)
+    await _sweep()
+    notices = await _not_queued(db_async, duty)
+    assert len(notices) == 1, notices
+    assert "13:00" in notices[0] or "1300" in notices[0]
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
+async def test_hours_already_told_do_not_use_up_the_limit(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    duty: User,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _ = send_client
+    monkeypatch.setattr(shared_sweeps, "MAX_ROWS", 1)
+    monkeypatch.setattr(sends, "dispatch_after_acceptance", _stopped)
+    await _accept(client)
+    await _second_hour(client)
+    await _sweep()
+    await _sweep()
+    notices = await _not_queued(db_async, duty)
+    assert len(notices) == 2, notices
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
+async def test_handled_hours_do_not_use_up_the_limit(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    duty: User,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _ = send_client
+    monkeypatch.setattr(shared_sweeps, "MAX_ROWS", 1)
+    with monkeypatch.context() as stopped:
+        stopped.setattr(sends, "dispatch_after_acceptance", _stopped)
+        await _accept(client)
+    await _second_hour(client)
+    await _sweep()
+    assert len(await _not_queued(db_async, duty)) == 1
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
+async def test_a_correction_that_was_never_queued_is_reported(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    duty: User,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _ = send_client
+    original = await _accept(client)
+    fixed = await _replace(client, original, "270")
+    monkeypatch.setattr(sends, "dispatch_after_acceptance", _stopped)
+    accepted = await client.post(send_tests.qc_url(fixed, "accept"))
+    assert accepted.status_code == 200, accepted.text
+    await _sweep()
+    assert len(await _not_queued(db_async, duty)) == 1
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
+async def test_an_acceptance_older_than_a_day_is_left_alone(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    duty: User,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _ = send_client
+    monkeypatch.setattr(sends, "dispatch_after_acceptance", _stopped)
+    await _accept(client)
+    await _sweep(timedelta(hours=25))
+    assert await _told(db_async, duty) == []
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
+async def test_nothing_is_reported_once_a_person_has_sent(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    duty: User,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _ = send_client
+    monkeypatch.setattr(sends, "dispatch_after_acceptance", _stopped)
+    observation = await _accept(client)
+    await _send_by_hand(client, observation)
+    await _sweep()
+    assert await _told(db_async, duty) == []
+
+
+@pytest.mark.usefixtures("send_client", "incoming", "recipients")
+async def test_the_next_step_still_runs_when_this_check_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    ran: list[str] = []
+
+    async def failing(*_: Any, **__: Any) -> int:
+        raise RuntimeError("no")
+
+    async def recorded(*_: Any) -> None:
+        ran.append("return_lost_emails")
+
+    monkeypatch.setattr(gms_sweeps, "hand_off_missing", failing)
+    monkeypatch.setattr(sends, "return_lost_emails", recorded)
+    await _sweep()
+    assert ran == ["return_lost_emails"]
+
+
+@pytest.mark.usefixtures("incoming", "recipients")
+async def test_a_second_approval_that_is_lost_is_told_again(
+    send_client: tuple[httpx.AsyncClient, User],
+    db_async: AsyncSession,
+    duty: User,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, _ = send_client
+    monkeypatch.setattr(sends, "dispatch_after_acceptance", _stopped)
+    observation = await _accept(client)
+    await _sweep()
+    first = await _not_queued(db_async, duty)
+    for action, body in (("reopen", {"reason": "check again"}), ("accept", None)):
+        done = await client.post(
+            send_tests.qc_url(observation, action), json=body or {}
+        )
+        assert done.status_code == 200, done.text
+    await _sweep()
+    assert len(await _not_queued(db_async, duty)) > len(first)

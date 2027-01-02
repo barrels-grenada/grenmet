@@ -450,6 +450,19 @@ export interface Media {
    * Who made or supplied it, e.g. "GMS / A. Example" or "NOAA".
    */
   credit?: string | null;
+  /**
+   * Shown under the picture on Grenada Signal. Say so if it is a file or illustrative photo.
+   */
+  caption?: string | null;
+  /**
+   * Where the picture came from. The credit links to it.
+   */
+  sourceUrl?: string | null;
+  /**
+   * For example "CC BY 4.0". Needs the licence link.
+   */
+  licenceName?: string | null;
+  licenceUrl?: string | null;
   uploadedBy?: (number | null) | User;
   updatedAt: string;
   createdAt: string;
@@ -1527,6 +1540,10 @@ export interface MediaSelect<T extends boolean = true> {
   tenant?: T;
   alt?: T;
   credit?: T;
+  caption?: T;
+  sourceUrl?: T;
+  licenceName?: T;
+  licenceUrl?: T;
   uploadedBy?: T;
   updatedAt?: T;
   createdAt?: T;

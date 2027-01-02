@@ -17,6 +17,8 @@ export type JoinRequestAdminPublic = {
   full_name?: string | null;
   email: string;
   app_label?: string | null;
+  staff_setup_note?: string | null;
+  staff_setup_url?: string | null;
   already_member: boolean;
   /**
    * Format: `date-time`

@@ -21,7 +21,7 @@ organisation key. There are no API key scopes or default grants.
 | --- | --- |
 | `workorders-reporter` | Report a need and receive the new order |
 | `workorders-officer` | Also read orders, assets, templates and schedules, take an open order, start, pause and complete work, tick checks and append comments, time, parts and photos |
-| `workorders-manager` | Also assign, edit, cancel, close, send back and reopen orders, hide a line, maintain assets, create templates and manage schedules |
+| `workorders-manager` | Also assign, edit, cancel, close, send back and reopen orders, hide a line, maintain assets, create templates and create, edit, pause, resume or end schedules |
 | `workorders-auditor` | Read orders, assets, templates and schedules; change nothing. Goes with `inspections-auditor` for an audit |
 
 ## Orders
@@ -150,9 +150,11 @@ check.
   after today in Grenada that is later than every date already issued for
   this schedule. This also applies while paused. Setting `active` to pause
   or resume keeps the due date unless the calendar changes.
-- PATCH with `ended=true` to stop permanently. The schedule becomes inactive,
+- Editing, pausing or resuming requires `workorders.schedules.update`.
+  PATCH with `ended=true` requires `workorders.schedules.end` and stops the
+  schedule permanently. The schedule becomes inactive,
   retains its last due date for reference and refuses further changes (409).
-  Its orders remain available.
+  Its orders remain available. An older server treats an ended schedule as paused.
 - The hourly job runs five minutes past the hour. It creates one order for the
   oldest outstanding date, due at 23:59:59 Grenada time, and advances to the
   first occurrence after today. Monthly dates clamp to the last available day

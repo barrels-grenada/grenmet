@@ -1,7 +1,7 @@
 """maintenance schedule changes
 
 Revision ID: woschedule20270123
-Revises: signalcmsaccess20270122
+Revises: outboxrequestid20270123
 Create Date: 2027-01-02 00:46:25.757963
 
 """
@@ -13,7 +13,7 @@ from src.migration_indexes import repair_invalid_index
 
 # revision identifiers, used by Alembic.
 revision = "woschedule20270123"
-down_revision = "signalcmsaccess20270122"
+down_revision = "outboxrequestid20270123"
 branch_labels = None
 depends_on = None
 
@@ -32,11 +32,6 @@ def upgrade() -> None:
             if_not_exists=True,
         )
     op.add_column(
-        "asset",
-        sa.Column("version", sa.Integer(), server_default="1", nullable=False),
-        schema="workorders",
-    )
-    op.add_column(
         "schedule",
         sa.Column("version", sa.Integer(), server_default="1", nullable=False),
         schema="workorders",
@@ -54,4 +49,3 @@ def downgrade() -> None:
     op.drop_index("wo_schedule_org_due_idx", table_name="schedule", schema="workorders")
     op.drop_column("schedule", "ended", schema="workorders")
     op.drop_column("schedule", "version", schema="workorders")
-    op.drop_column("asset", "version", schema="workorders")

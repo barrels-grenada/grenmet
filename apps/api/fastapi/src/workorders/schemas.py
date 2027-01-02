@@ -70,6 +70,8 @@ class WorkOrderAssetUpdate(SetupUpdate):
 
 
 class WorkOrderAssetPublic(WorkOrderAssetCreate):
+    model_config = ConfigDict(extra="ignore")
+
     version: int
     id: str
     created_at: UtcDateTime
@@ -131,6 +133,8 @@ class WorkOrderScheduleUpdate(SetupUpdate):
 
 
 class WorkOrderSchedulePublic(WorkOrderScheduleCreate):
+    model_config = ConfigDict(extra="ignore")
+
     version: int
     ended: bool
     id: str

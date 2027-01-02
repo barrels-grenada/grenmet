@@ -1079,7 +1079,8 @@ async def get_schedule(
     description=(
         "Send version to reject stale edits. Changing first_due, every or unit selects "
         "the first occurrence from today in Grenada after all issued dates. "
-        "Pause and resume keep the due date. Set ended to true to stop permanently."
+        "Pause and resume keep the due date. Set ended to true to stop permanently "
+        "with workorders.schedules.end. Other edits require workorders.schedules.update."
     ),
     operation_id="workordersUpdateSchedule",
     responses=WRITE_ERRORS,
@@ -1091,6 +1092,11 @@ async def update_schedule(
     schedule_id: str,
     body: schemas.WorkOrderScheduleUpdate,
 ) -> Any:
+    key = "workorders.schedules.end" if body.ended else "workorders.schedules.update"
+    if not await grants.has_org_permission(
+        session, membership=org.membership, permission_key=key
+    ):
+        raise AuthorizationError()
     await _may_name(session, org, body.template_id, body.asset_id)
     schedule = await schedules.update(session, org.organisation_id, schedule_id, body)
     await session.commit()

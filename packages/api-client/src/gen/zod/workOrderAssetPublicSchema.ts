@@ -8,7 +8,7 @@ import * as z from "zod";
 /**
  * WorkOrderAssetPublic
  */
-export const workOrderAssetPublicSchema = z.strictObject({
+export const workOrderAssetPublicSchema = z.object({
   /**
    * Name
    */

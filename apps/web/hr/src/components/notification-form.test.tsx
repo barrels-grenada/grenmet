@@ -46,3 +46,22 @@ it("shows fixed notification wording as read-only and other wording as editable"
   expect(title).not.toHaveAttribute("readonly");
   expect(message).not.toHaveAttribute("readonly");
 });
+
+it("explains how to stop warning notices by clearing the last role", () => {
+  render(
+    <NotificationForm
+      orgSlug="sample"
+      setting={{
+        ...setting,
+        event_key: "aviationmet.warning_changed",
+        recipient_roles: ["Duty"],
+        snoozable: false,
+      }}
+    />
+  );
+  const roles = screen.getByLabelText("Recipient roles (comma-separated)");
+  expect(roles).not.toBeRequired();
+  expect(roles).toHaveAccessibleDescription(
+    "If you leave this field empty, nobody will be notified."
+  );
+});

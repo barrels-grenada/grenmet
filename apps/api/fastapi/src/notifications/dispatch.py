@@ -28,7 +28,7 @@ from src.db_io import end_transaction
 from src.email_colour import CLIENT_ACCENT, DEFAULT_ACCENT
 from src.email_config import email_settings
 from src.organisations import service as organisations
-from src.outbox import Outbox, OutboxStatus
+from src.outbox import Outbox, OutboxStatus, RetryPolicy
 from src.push import service as push
 from src.push import staff
 from src.push.models import StaffDevice
@@ -62,7 +62,7 @@ OUTBOUND_KEY_PREFIX = "outbound-email/"
 # channels keep their place in the queue. Unclaimed rows spend no attempt.
 _STRIKES = 3
 # Covers rendering, the send-slot wait and the bounded provider call.
-_WARNING_SEND_LEASE = timedelta(minutes=5)
+_SEND_LEASE = timedelta(minutes=5)
 
 _templates = Environment(
     loader=FileSystemLoader(
@@ -148,7 +148,7 @@ async def _settle_used_up[MailT: (OutboundEmail, NotificationDelivery)](
     table: type[MailT],
     *,
     source: str,
-    max_attempts: int,
+    max_attempts: int | ColumnElement[int],
 ) -> None:
     """Give up the mails that wait for a retry but have no attempt left.
 
@@ -269,7 +269,13 @@ async def _settle_too_late[MailT: (OutboundEmail, NotificationDelivery)](
 
     For ``outbound_email`` only those without an outbox message, which carries a time
     of its own. ``notification_delivery.updated_at`` stays, as in ``_settle_used_up``."""
-    late = [transitions.waiting(table), table.created_at < now - usefulness.DEFAULT]
+    cutoff = now - usefulness.DEFAULT
+    late = [
+        transitions.waiting(table),
+        table.created_at <= cutoff
+        if table is NotificationDelivery
+        else table.created_at < cutoff,
+    ]
     if table is OutboundEmail:
         late.append(~exists().where(deliver_message()))
     rows = (
@@ -291,15 +297,12 @@ async def _settle_too_late[MailT: (OutboundEmail, NotificationDelivery)](
 
 
 def _next_try(
-    row: OutboundEmail | NotificationDelivery, max_attempts: int
+    row: OutboundEmail | NotificationDelivery,
+    policy: RetryPolicy,
 ) -> datetime | None:
     """When to try a failed mail again; None when no attempt is left, or when it would
     come too late to be useful."""
-    policy = replace(
-        retry.ORDINARY,
-        max_attempts=max_attempts,
-        until=row.created_at + usefulness.DEFAULT,
-    )
+    policy = replace(policy, until=row.created_at + usefulness.DEFAULT)
     return policy.next_try(row.attempts, utc_now())
 
 
@@ -389,13 +392,13 @@ async def _deliver(
     delivery: NotificationDelivery,
     sender: Sender,
     *,
-    max_attempts: int,
+    max_attempts: int | None,
 ) -> bool:
     """Handle a due row and report whether it needs a retry."""
     transitions.require_waiting(delivery)
     notification = await session.get(Notification, delivery.notification_id)
     user = (
-        await session.get(User, notification.recipient_user_id)
+        await session.get(User, notification.recipient_user_id, populate_existing=True)
         if notification
         else None
     )
@@ -433,17 +436,17 @@ async def _deliver(
     address = user.email
     delivery_id = delivery.id
     warning = notification.event_key == aviationmet_handlers.EVENT_KEY
-    lease = None
-    if warning or browser:
-        # Keep the row unavailable during the send after releasing its lock.
-        lease = utc_now() + _WARNING_SEND_LEASE
-        delivery.next_retry_at = lease
-        await end_transaction(session)
-
-    stopped = False
+    policy = retry.delivery_policy(
+        urgent=service.is_urgent(notification.event_key), max_attempts=max_attempts
+    )
+    # Keep the row unavailable after releasing its lock. Recovery reuses the key.
+    lease = min(utc_now() + _SEND_LEASE, delivery.created_at + usefulness.DEFAULT)
+    delivery.next_retry_at = lease
+    await end_transaction(session)
+    stopped = deferred = False
 
     async def still_wanted() -> bool:
-        nonlocal stopped
+        nonlocal stopped, deferred
         current_address = await session.scalar(
             select(User.email).where(
                 User.id == notification.recipient_user_id, User.is_active.is_(True)
@@ -453,19 +456,16 @@ async def _deliver(
             select(NotificationDelivery.id).where(
                 NotificationDelivery.id == delivery_id,
                 NotificationDelivery.next_retry_at == lease,
-                NotificationDelivery.next_retry_at > utc_now(),
                 transitions.waiting(NotificationDelivery),
             )
         )
         stopped = (
-            active_lease is None
-            or current_address is None
+            not current_address
             or (
                 recipients.held("push")
                 if browser
-                else current_address != address
-                or recipients.held(kind, email=address)
-                or not notification_settings.email_allowed(address)
+                else recipients.held(kind, email=current_address)
+                or not notification_settings.email_allowed(current_address)
             )
             or (
                 warning
@@ -474,8 +474,13 @@ async def _deliver(
                 )
             )
         )
+        deferred = (
+            active_lease is None
+            or (current_address != address and not browser)
+            or utc_now() >= lease
+        )
         await end_transaction(session)
-        return not stopped
+        return not stopped and not deferred
 
     error = None
     outcome = None
@@ -497,7 +502,7 @@ async def _deliver(
             subject, html = await render_email(notification)
             await email_module.run_send(
                 sender,
-                before_send=still_wanted if warning else None,
+                before_send=still_wanted,
                 email_to=address,
                 kind=kind,
                 subject=subject,
@@ -506,23 +511,25 @@ async def _deliver(
             )
     except Exception as exc:
         error = exc
-        if lease is not None:
-            await session.rollback()
+        await session.rollback()
 
-    if lease is not None:
-        current = await session.get(
-            NotificationDelivery,
-            delivery_id,
-            populate_existing=True,
-            with_for_update=True,
-        )
-        if (
-            current is None
-            or current.next_retry_at != lease
-            or not transitions.is_waiting(current)
-        ):
-            return False
-        delivery = current
+    current = await session.get(
+        NotificationDelivery,
+        delivery_id,
+        populate_existing=True,
+        with_for_update=True,
+    )
+    if (
+        current is None
+        or current.next_retry_at != lease
+        or not transitions.is_waiting(current)
+    ):
+        return False
+    delivery = current
+    if deferred and not stopped:
+        # The drain's due cutoff was fixed before this claim.
+        delivery.next_retry_at = utc_now()
+        return False
 
     delivery.attempts += 1
     delivery.updated_at = utc_now()
@@ -531,7 +538,7 @@ async def _deliver(
             session=session, subscription=device, outcome=outcome, table=StaffDevice
         )
         if result == "failed":
-            retry_at = _next_try(delivery, max_attempts)
+            retry_at = _next_try(delivery, policy)
             transitions.mark_failed(
                 delivery, "Browser delivery failed", retry_at=retry_at
             )
@@ -547,9 +554,9 @@ async def _deliver(
                 error, source=NOTIFICATION_DELIVERY, delivery_id=str(delivery.id)
             )
             return False
-        retry_at = _next_try(delivery, max_attempts)
+        retry_at = _next_try(delivery, policy)
         # Attempts are left but no useful time: the monitor (``lost_mail``) counts it.
-        out_of_time = retry_at is None and delivery.attempts < max_attempts
+        out_of_time = retry_at is None and delivery.attempts < policy.max_attempts
         reason = TOO_LATE_ERROR if out_of_time else failure_reason(error)
         transitions.mark_failed(delivery, reason, retry_at=retry_at)
         if retry_at is None:
@@ -577,13 +584,13 @@ async def process_due_deliveries(
 ) -> int:
     """Send pending notifications and due retries. Returns how many were handled."""
     limit = limit or notification_settings.NOTIFICATIONS_BATCH_SIZE
-    max_attempts = max_attempts or notification_settings.NOTIFICATIONS_MAX_ATTEMPTS
+    attempt_limit = retry.delivery_limit(max_attempts)
     send = sender or email_module.send_email
     await _settle_used_up(
         session,
         NotificationDelivery,
         source=NOTIFICATION_DELIVERY,
-        max_attempts=max_attempts,
+        max_attempts=attempt_limit,
     )
     now = utc_now()
     await _settle_too_late(
@@ -592,8 +599,8 @@ async def process_due_deliveries(
     due = (
         select(NotificationDelivery)
         .where(
-            transitions.due(NotificationDelivery, now=now, max_attempts=max_attempts),
-            NotificationDelivery.created_at >= now - usefulness.DEFAULT,
+            transitions.due(NotificationDelivery, now=now, max_attempts=attempt_limit),
+            NotificationDelivery.created_at > now - usefulness.DEFAULT,
         )
         .order_by(NotificationDelivery.created_at)
         .limit(1)
@@ -930,7 +937,7 @@ async def _deliver_outbound(
             transitions.mark_failed(row, failure_reason(exc), retry_at=None)
             await _report_refused(exc, source=LEGACY_OUTBOUND, email_id=str(row.id))
             return
-        retry_at = _next_try(row, max_attempts)
+        retry_at = _next_try(row, replace(retry.ORDINARY, max_attempts=max_attempts))
         transitions.mark_failed(row, failure_reason(exc), retry_at=retry_at)
         if retry_at is None:
             _log_gave_up(

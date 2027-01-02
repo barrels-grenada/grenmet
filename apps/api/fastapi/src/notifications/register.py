@@ -29,7 +29,7 @@ DOMAIN = Domain(
                 "src.notifications.aviationmet_handlers:on_warning",
             )
             for kind in ("aerodrome", "wind_shear")
-            for step in ("issued", "amended", "cancelled")
+            for step in ("issued", "amended", "cancelled", "expired")
         ),
     ),
     permissions=(

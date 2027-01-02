@@ -302,8 +302,7 @@ async def test_channel_outage(async_client, db_async, monkeypatch, broken):
     await db_async.commit()
     seen = []
 
-    async def deliver(_session, row, _sender, *, max_attempts):
-        assert max_attempts > 0
+    async def deliver(_session, row, _sender, **_kwargs):
         seen.append(row.id)
         row.next_retry_at = utc_now() + timedelta(minutes=1)
         return row.channel == broken

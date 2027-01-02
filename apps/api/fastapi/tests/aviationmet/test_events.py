@@ -119,7 +119,7 @@ async def test_only_the_real_consumers_get_a_row(
         route.event
         for route in live.routes
         if route.consumer == "notifications" and route.event in NAMES
-    } == {name for name in NAMES if not name.endswith("_expired")}
+    } == NAMES
     every = await db_async.scalars(
         select(outbox.Outbox).where(outbox.Outbox.topic.like("event:%aviationmet.%"))
     )

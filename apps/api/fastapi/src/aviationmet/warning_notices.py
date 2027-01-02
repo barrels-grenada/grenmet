@@ -6,6 +6,7 @@ from src.utils.datetime import utc_now
 
 from .approval_source import WARNING_PATH
 from .models import AviationWarning, WarningStatus
+from .rendering import trend_and_remarks
 
 
 def _reference(warning: AviationWarning) -> str:
@@ -13,33 +14,54 @@ def _reference(warning: AviationWarning) -> str:
 
 
 async def _warning_details(
-    session: AsyncSession, organisation_id: str, warning_id: str, cancelled: bool
+    session: AsyncSession, organisation_id: str, warning_id: str, step: str
 ) -> aviationmet_handlers.WarningDetails | None:
-    query = select(AviationWarning).where(
-        AviationWarning.id == warning_id,
-        AviationWarning.organisation_id == organisation_id,
-        AviationWarning.status
-        == (WarningStatus.CANCELLED.value if cancelled else WarningStatus.ISSUED.value),
-    )
-    now = utc_now()
-    if cancelled:
-        query = query.where(
-            AviationWarning.cancelled_at
-            > now - aviationmet_handlers.CANCELLATION_USEFUL_FOR
+    query = (
+        select(AviationWarning)
+        .where(
+            AviationWarning.id == warning_id,
+            AviationWarning.organisation_id == organisation_id,
         )
-    else:
-        query = query.where(AviationWarning.valid_to > now)
+        .execution_options(populate_existing=True)
+    )
     warning = await session.scalar(query)
     if warning is None:
         return None
-    prior = None
-    if warning.supersedes_id and not cancelled:
+    now = utc_now()
+    cutoff = now - aviationmet_handlers.CANCELLATION_USEFUL_FOR
+    ended = warning.valid_to <= now
+    if step == "cancelled":
+        if (
+            warning.status != WarningStatus.CANCELLED.value
+            or warning.cancelled_at is None
+            or warning.cancelled_at <= cutoff
+        ):
+            return None
+    elif ended:
+        if (
+            step not in ("amended", "expired")
+            or not warning.supersedes_id
+            or warning.status
+            not in (WarningStatus.ISSUED.value, WarningStatus.EXPIRED.value)
+            or warning.valid_to <= cutoff
+        ):
+            return None
+    elif step == "expired" or warning.status != WarningStatus.ISSUED.value:
+        return None
+
+    previous: dict[str, str] = {}
+    prior_id = warning.supersedes_id
+    while prior_id and prior_id not in previous:
         prior = await session.scalar(
             select(AviationWarning).where(
-                AviationWarning.id == warning.supersedes_id,
+                AviationWarning.id == prior_id,
                 AviationWarning.organisation_id == organisation_id,
             )
         )
+        if prior is None:
+            break
+        previous[prior_id] = _reference(prior)
+        prior_id = prior.supersedes_id
     conditions = warning.phenomenon.replace("_", " ")
     if warning.runway:
         conditions += f" on runway {warning.runway}"
@@ -55,13 +77,14 @@ async def _warning_details(
     description = "Observed" if warning.observed else "Forecast"
     return aviationmet_handlers.WarningDetails(
         reference=_reference(warning),
-        conditions=f"{description} {conditions}",
+        conditions=f"{description} {conditions}. {trend_and_remarks(warning)}",
         aerodrome=warning.aerodrome,
         kind=warning.kind,
         valid_from=warning.valid_from,
         valid_to=warning.valid_to,
         cancelled_at=warning.cancelled_at,
-        replaces=_reference(prior) if prior is not None else None,
+        previous=previous,
+        ended=ended,
         link_path=WARNING_PATH,
     )
 

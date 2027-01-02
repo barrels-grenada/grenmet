@@ -1,3 +1,4 @@
+import asyncio
 from datetime import timedelta
 from unittest.mock import Mock
 
@@ -7,9 +8,10 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src import integration_events, outbox, recipients
-from src.auth.models import Role, RoleAssignmentScope, User
-from src.aviationmet import warning_notices
+from src.auth.models import Role, RoleAssignmentScope, User, UserRoleAssignment
+from src.aviationmet import service, warning_notices
 from src.aviationmet.models import AviationWarning
+from src.database import async_session_factory
 from src.db_io import assert_no_open_transaction
 from src.email_config import email_settings
 from src.notifications import dispatch
@@ -35,7 +37,7 @@ BASE = "/api/v1/notifications"
 TOPICS = {
     f"event:notifications:aviationmet.{kind}_warning_{step}"
     for kind in ("aerodrome", "wind_shear")
-    for step in ("issued", "amended", "cancelled")
+    for step in ("issued", "amended", "cancelled", "expired")
 }
 ISSUE = "event:notifications:aviationmet.aerodrome_warning_issued"
 
@@ -352,21 +354,37 @@ async def test_a_queued_issue_email_is_skipped_after_cancellation(
 
 
 @pytest.mark.usefixtures("chosen", "mail_enabled")
-async def test_removing_membership_stops_a_queued_warning_email(
+@pytest.mark.parametrize("loss", ["membership", "role", "account"])
+async def test_lost_eligibility_stops_a_queued_warning_email(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
     world: World,
+    role: Role,
+    loss: str,
 ) -> None:
     await _issued(async_client, world)
     assert await outbox.drain(db_async, only_topics=TOPICS) == 1
-    await db_async.execute(
-        update(Membership)
-        .where(
-            Membership.organisation_id == world.org_id,
-            Membership.user_id == world.plain.id,
+    if loss == "role":
+        await db_async.execute(
+            update(UserRoleAssignment)
+            .where(
+                UserRoleAssignment.user_id == world.plain.id,
+                UserRoleAssignment.role_id == role.id,
+                UserRoleAssignment.organisation_id == world.org_id,
+            )
+            .values(effective_to=utc_now())
         )
-        .values(status=MembershipStatus.REMOVED.value)
-    )
+    elif loss == "account":
+        world.plain.is_active = False
+    else:
+        await db_async.execute(
+            update(Membership)
+            .where(
+                Membership.organisation_id == world.org_id,
+                Membership.user_id == world.plain.id,
+            )
+            .values(status=MembershipStatus.REMOVED.value)
+        )
     await db_async.commit()
     sender = Mock()
     assert await dispatch.process_due_deliveries(session=db_async, sender=sender) == 1
@@ -526,3 +544,212 @@ async def test_browser_warning(async_client, db_async, world, monkeypatch, stop)
     assert len(payloads) == int(stop == "none")
     if payloads:
         assert set(payloads[0]) == {"title", "url"}
+
+
+@pytest.mark.usefixtures("chosen", "mail_enabled")
+@pytest.mark.parametrize("cancel", [True, False])
+@pytest.mark.parametrize("middle_sent", [True, False])
+async def test_unannounced_amendments_close_the_announced_warning(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    world: World,
+    monkeypatch: pytest.MonkeyPatch,
+    cancel: bool,
+    middle_sent: bool,
+) -> None:
+    current = await _issued(async_client, world)
+    assert await outbox.drain(db_async, only_topics=TOPICS) == 1
+    assert await dispatch.process_due_deliveries(session=db_async, sender=Mock()) == 1
+    for index in range(2):
+        current = (await _amend(async_client, world, current)).json()["id"]
+        assert (await _check_and_issue(async_client, world, current)).status_code == 200
+        if index == 0 and middle_sent:
+            await outbox.drain(db_async, only_topics=TOPICS)
+            await dispatch.process_due_deliveries(session=db_async, sender=Mock())
+    if cancel:
+        await _cancel(async_client, world, current)
+    else:
+        later = utc_now() + timedelta(hours=5)
+        monkeypatch.setattr(warning_notices, "utc_now", lambda: later)
+        await service.expire_overdue(db_async, now=later)
+        await db_async.commit()
+    await outbox.drain(db_async, only_topics=TOPICS)
+    (end,) = [n for n in await _notices(db_async) if n.entity_id == current]
+    assert "No. 1 (" in end.body
+    assert ("No. 2 (" in end.body) is middle_sent
+    assert ("cancelled" if cancel else "ended") in end.body
+    sender = Mock()
+    await dispatch.process_due_deliveries(session=db_async, sender=sender)
+    sender.assert_called_once()
+    assert "No. 1 (" in sender.call_args.kwargs["html_content"]
+
+
+@pytest.mark.usefixtures("chosen", "mail_enabled")
+@pytest.mark.parametrize("sent", [True, False])
+async def test_expiry_repairs_only_a_missed_amendment_email(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    world: World,
+    monkeypatch: pytest.MonkeyPatch,
+    sent: bool,
+) -> None:
+    first = await _issued(async_client, world)
+    await outbox.drain(db_async, only_topics=TOPICS)
+    await dispatch.process_due_deliveries(session=db_async, sender=Mock())
+    replacement = (await _amend(async_client, world, first)).json()["id"]
+    assert (await _check_and_issue(async_client, world, replacement)).status_code == 200
+    await outbox.drain(db_async, only_topics=TOPICS)
+    if sent:
+        assert (
+            await dispatch.process_due_deliveries(session=db_async, sender=Mock()) == 1
+        )
+    later = utc_now() + timedelta(hours=5)
+    monkeypatch.setattr(warning_notices, "utc_now", lambda: later)
+    await service.expire_overdue(db_async, now=later)
+    await db_async.commit()
+    await outbox.drain(db_async, only_topics=TOPICS)
+    sender = Mock()
+    await dispatch.process_due_deliveries(session=db_async, sender=sender)
+    if sent:
+        sender.assert_not_called()
+    else:
+        sender.assert_called_once()
+        assert "ended" in sender.call_args.kwargs["html_content"]
+
+
+@pytest.mark.usefixtures("chosen", "mail_enabled")
+async def test_trend_and_plain_remarks(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, world: World
+) -> None:
+    await _issued(async_client, world, remarks="pilot's report")
+    await outbox.drain(db_async, only_topics=TOPICS)
+    (notice,) = await _notices(db_async)
+    assert "INTSF" in notice.body
+    assert "RMK PILOT'S REPORT" in notice.body
+    sender = Mock()
+    await dispatch.process_due_deliveries(session=db_async, sender=sender)
+    assert "PILOT&#39;S REPORT" in sender.call_args.kwargs["html_content"]
+
+
+@pytest.mark.usefixtures("chosen", "mail_enabled")
+async def test_clear_roles_stops_queued_and_future_notices(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, world: World
+) -> None:
+    await _issued(async_client, world)
+    await outbox.drain(db_async, only_topics=TOPICS)
+    response = await async_client.put(
+        f"{BASE}/settings/{EVENT}",
+        params={"organisation_id": world.org_id},
+        headers=world.h(world.owner),
+        json={"enabled": True, "email_enabled": True, "recipient_roles": []},
+    )
+    assert response.status_code == 200
+    await _issued(async_client, world)
+    await outbox.drain(db_async, only_topics=TOPICS)
+    sender = Mock()
+    await dispatch.process_due_deliveries(session=db_async, sender=sender)
+    sender.assert_not_called()
+    (delivery,) = await _emails(db_async)
+    assert delivery.status == DeliveryStatus.SKIPPED
+
+
+@pytest.mark.usefixtures("chosen", "mail_enabled")
+@pytest.mark.parametrize("change", ["address", "expired", "concurrent"])
+async def test_delivery_lease(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    world: World,
+    monkeypatch: pytest.MonkeyPatch,
+    change: str,
+) -> None:
+    await _issued(async_client, world)
+    await outbox.drain(db_async, only_topics=TOPICS)
+    sender = Mock()
+    render = dispatch.render_email
+    other_counts = []
+    later = utc_now() + timedelta(minutes=6)
+
+    async def during_render(notice: Notification) -> tuple[str, str]:
+        assert_no_open_transaction(db_async)
+        async with async_session_factory() as other:
+            if change == "address":
+                await other.execute(
+                    update(User)
+                    .where(User.id == world.plain.id)
+                    .values(email="new@example.com")
+                )
+                await other.commit()
+            elif change == "expired":
+                monkeypatch.setattr(dispatch, "utc_now", lambda: later)
+            else:
+                other_counts.append(
+                    await dispatch.process_due_deliveries(session=other, sender=sender)
+                )
+        return await render(notice)
+
+    monkeypatch.setattr(dispatch, "render_email", during_render)
+    assert await dispatch.process_due_deliveries(session=db_async, sender=sender) == 1
+    if change == "concurrent":
+        assert other_counts == [0]
+    else:
+        sender.assert_not_called()
+        monkeypatch.setattr(dispatch, "render_email", render)
+        assert (
+            await dispatch.process_due_deliveries(session=db_async, sender=sender) == 1
+        )
+    sender.assert_called_once()
+    assert sender.call_args.kwargs["email_to"] == (
+        "new@example.com" if change == "address" else world.plain.email
+    )
+
+
+@pytest.mark.usefixtures("chosen", "mail_enabled")
+async def test_urgent_warning_retries_past_the_ordinary_limit(
+    async_client: httpx.AsyncClient, db_async: AsyncSession, world: World
+) -> None:
+    await _issued(async_client, world)
+    await outbox.drain(db_async, only_topics=TOPICS)
+    (delivery,) = await _emails(db_async)
+    delivery.attempts = 10
+    await db_async.commit()
+    sender = Mock(side_effect=TimeoutError)
+    await dispatch.process_due_deliveries(session=db_async, sender=sender)
+    assert delivery.next_retry_at is not None
+    assert delivery.next_retry_at <= utc_now() + timedelta(minutes=15)
+    delivery.next_retry_at = utc_now()
+    await db_async.commit()
+    await dispatch.process_due_deliveries(session=db_async, sender=sender)
+    assert delivery.next_retry_at is not None
+    assert delivery.attempts == 12
+
+
+@pytest.mark.usefixtures("chosen", "mail_enabled")
+async def test_crashed_worker_leaves_a_recoverable_claim(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    world: World,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await _issued(async_client, world)
+    await outbox.drain(db_async, only_topics=TOPICS)
+    sender = Mock()
+
+    async def crash(_notice: Notification) -> tuple[str, str]:
+        raise asyncio.CancelledError
+
+    with monkeypatch.context() as patch:
+        patch.setattr(dispatch, "render_email", crash)
+        with pytest.raises(asyncio.CancelledError):
+            await dispatch.process_due_deliveries(session=db_async, sender=sender)
+    async with async_session_factory() as other:
+        (delivery,) = await _emails(other)
+        assert delivery.next_retry_at is not None
+        assert await dispatch.process_due_deliveries(session=other, sender=sender) == 0
+        later = delivery.next_retry_at + timedelta(seconds=1)
+        monkeypatch.setattr(dispatch, "utc_now", lambda: later)
+        assert await dispatch.process_due_deliveries(session=other, sender=sender) == 1
+        sender.assert_called_once()
+        assert (
+            sender.call_args.kwargs["idempotency_key"]
+            == f"notification-delivery/{delivery.id}"
+        )

@@ -21,8 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.outbox import Outbox, OutboxStatus
 
-from . import dispatch, outbox_handlers, service, transitions, usefulness
-from .config import notification_settings
+from . import dispatch, outbox_handlers, retry, service, transitions, usefulness
 from .models import NotificationDelivery, OutboundEmail
 
 EMAIL_TOPICS = (outbox_handlers.EMAIL_SEND, service.EMAIL_DELIVER)
@@ -64,8 +63,7 @@ async def count(session: AsyncSession, *, since: datetime) -> int:
                 ),
                 sa.and_(
                     sa.not_(late),
-                    NotificationDelivery.attempts
-                    >= notification_settings.NOTIFICATIONS_MAX_ATTEMPTS,
+                    NotificationDelivery.attempts >= retry.delivery_limit(),
                     NotificationDelivery.updated_at >= since,
                 ),
             ),

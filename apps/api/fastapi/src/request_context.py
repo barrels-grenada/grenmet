@@ -16,6 +16,8 @@ import sentry_sdk
 
 REQUEST_ID_HEADER = "X-Request-ID"
 _VALID_INCOMING = re.compile(r"[A-Za-z0-9._-]{8,64}")
+# The shape of an ID made by ``uuid4``, with or without hyphens.
+_RANDOM_ID = re.compile(r"[0-9a-f]{32}|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 _request_id: ContextVar[str | None] = ContextVar("request_id", default=None)
 _organisation_id: ContextVar[str | None] = ContextVar("organisation_id", default=None)
 _job_name: ContextVar[str | None] = ContextVar("job_name", default=None)
@@ -38,6 +40,17 @@ def reset_request_id(token: Token[str | None]) -> None:
 
 def current_request_id() -> str | None:
     return _request_id.get()
+
+
+def storable_request_id() -> str | None:
+    """The bound ID, only if it has a random ID's shape, for writing to a table.
+
+    A caller chooses ``X-Request-ID``, so other accepted values can be words.
+    """
+    request_id = current_request_id()
+    if request_id is None or not _RANDOM_ID.fullmatch(request_id):
+        return None
+    return request_id
 
 
 def bind_organisation_id(organisation_id: str) -> Token[str | None]:

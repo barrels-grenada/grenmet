@@ -50,8 +50,8 @@ from src import operational_metrics
 from src.orm import Base
 from src.request_context import (
     bind_request_id,
-    current_request_id,
     reset_request_id,
+    storable_request_id,
 )
 from src.utils.datetime import utc_now
 from src.utils.retry_state import RetryTable, backoff_seconds, is_exhausted
@@ -143,8 +143,9 @@ class Outbox(Base):
     status: Mapped[str] = mapped_column(String(10), default=OutboxStatus.PENDING.value)
     last_error: Mapped[str | None] = mapped_column(String(300))
     # The request or job that queued the row, so its handler logs the same ID.
+    # Only a random ID is kept (storable_request_id).
     request_id: Mapped[str | None] = mapped_column(
-        String(64), default=current_request_id
+        String(64), default=storable_request_id
     )
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)

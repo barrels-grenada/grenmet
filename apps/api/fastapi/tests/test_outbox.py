@@ -365,13 +365,14 @@ async def test_a_handler_logs_under_the_id_that_queued_the_message(
 ) -> None:
     topic, unqueued = _topic(), _topic()
     seen: dict[str, str | None] = {}
+    queued = uuid.uuid4().hex
 
     async def handle(_session: AsyncSession, message: OutboxMessage) -> None:
         seen[message.topic] = current_request_id()
 
     outbox.handler(topic)(handle)
     outbox.handler(unqueued)(handle)
-    token = bind_request_id("req-queued-123456")
+    token = bind_request_id(queued)
     try:
         row_id = await _enqueue(db_async, topic)
     finally:
@@ -384,5 +385,14 @@ async def test_a_handler_logs_under_the_id_that_queued_the_message(
     finally:
         reset_request_id(token)
 
-    assert (await _row(db_async, row_id)).request_id == "req-queued-123456"
-    assert seen == {topic: "req-queued-123456", unqueued: "drain-run-123456"}
+    assert (await _row(db_async, row_id)).request_id == queued
+    assert seen == {topic: queued, unqueued: "drain-run-123456"}
+
+
+async def test_an_id_a_caller_worded_is_not_stored(db_async: AsyncSession) -> None:
+    token = bind_request_id("jane.doe-1990")
+    try:
+        row_id = await _enqueue(db_async, _topic())
+    finally:
+        reset_request_id(token)
+    assert (await _row(db_async, row_id)).request_id is None

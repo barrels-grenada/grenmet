@@ -31,7 +31,7 @@ def final_date(moment: datetime) -> str:
 
 
 def _restore_action() -> layout.Action:
-    return layout.Action(label="Restore my account", url=restore_url())
+    return layout.Action(label="Review my closed account", url=restore_url())
 
 
 def closed(wipe_at: datetime) -> layout.EmailCard:
@@ -40,9 +40,9 @@ def closed(wipe_at: datetime) -> layout.EmailCard:
         paragraphs=(
             "You are signed out everywhere, and other people can no longer see your "
             "profile.",
-            f"You can restore the account until {final_date(wipe_at)}. After that we "
+            f"You can restore the account or download your data until {final_date(wipe_at)}. After that we "
             "delete your personal details, and nobody can bring them back.",
-            "To restore it, or to delete it now, open the page below. We will send you "
+            "To do either, or to delete it now, open the page below. We will send you "
             "a code to make sure it is you.",
             "If you did not close your account, restore it now and choose "
             f"“I did not delete it. Somebody else did”. If that does not work, {_HELP}",
@@ -57,7 +57,7 @@ def reminder(wipe_at: datetime) -> layout.EmailCard:
     card = layout.EmailCard(
         title=REMINDER_SUBJECT,
         paragraphs=(
-            "You closed your Barrels account. You can restore it until "
+            "You closed your Barrels account. You can restore it or download your data until "
             f"{final_date(wipe_at)}. After that we delete your personal details, and "
             "nobody can bring them back.",
             "If that is what you want, you do not have to do anything. To keep the "
@@ -98,7 +98,7 @@ def sign_in_attempt(
         paragraphs=(
             f"Someone asked to {asked} this address. The account is closed, so we "
             f"did not send a {not_sent}.",
-            f"You can restore the account until {final_date(wipe_at)}.",
+            f"You can restore the account or download your data until {final_date(wipe_at)}.",
             "If this was not you, you do not have to do anything.",
         ),
         primary=_restore_action(),

@@ -878,6 +878,42 @@ Two limits:
 **Web public settings.** A wrong site, API or Sentry value is fixed
 by correcting the GitHub environment variable and redeploying; no rebuild.
 
+### Aviation warning notices
+
+Before reverting to workers that predate these notices, pause warning changes and
+let current workers drain both queues. Older workers ignore the events but can
+send queued emails without checking warning state or roles. Check for two zeros,
+including future retries and leased mail.
+
+```sql
+SELECT
+  (SELECT count(*) FROM platform.outbox
+   WHERE status = 'pending' AND starts_with(topic, 'event:notifications:aviationmet.')) AS events,
+  (SELECT count(*) FROM public.notification_delivery d
+   JOIN public.notification n ON n.id = d.notification_id
+   WHERE n.event_key = 'aviationmet.warning_changed' AND d.channel = 'email'
+     AND (d.status = 'pending' OR (d.status = 'failed' AND d.next_retry_at IS NOT NULL))) AS emails;
+```
+
+If waiting is impossible, stop the drains and let in-flight sends finish. With
+operator approval, settle the remaining work together. Keep the returned IDs,
+have the duty team notify affected people by hand and check for two zeros again.
+
+```sql
+BEGIN;
+UPDATE platform.outbox SET status = 'dead', last_error = 'Manual warning handoff', updated_at = now()
+WHERE status = 'pending' AND starts_with(topic, 'event:notifications:aviationmet.')
+RETURNING id, organisation_id, payload->'data'->>'warning_id' AS warning_id;
+UPDATE public.notification_delivery d
+SET status = 'skipped', next_retry_at = NULL, attempts = d.attempts + 1,
+    last_error = 'Manual warning handoff', updated_at = now()
+FROM public.notification n
+WHERE n.id = d.notification_id AND n.event_key = 'aviationmet.warning_changed' AND d.channel = 'email'
+  AND (d.status = 'pending' OR (d.status = 'failed' AND d.next_retry_at IS NOT NULL))
+RETURNING n.organisation_id, n.entity_id, n.recipient_user_id;
+COMMIT;
+```
+
 ### Automatic rollback
 
 When a published release passes container health but fails external acceptance

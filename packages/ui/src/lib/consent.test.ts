@@ -438,8 +438,8 @@ describe("the starting point by country (#3995)", () => {
     }
   );
 
-  it("covers the EEA, the EU's own-code territories and the UK", () => {
-    expect(OPT_IN_COUNTRIES.size).toBe(38);
+  it("covers the EEA, the UK, Gibraltar and the Crown dependencies", () => {
+    expect(OPT_IN_COUNTRIES.size).toBe(43);
     for (const code of [
       "AX",
       "GF",
@@ -451,6 +451,11 @@ describe("the starting point by country (#3995)", () => {
       "IS",
       "LI",
       "NO",
+      "SJ",
+      "GI",
+      "GG",
+      "IM",
+      "JE",
     ])
       expect(defaultConsentForCountry(code)).toBe("declined");
   });

@@ -144,6 +144,7 @@ class EventConsumer:
 
     event: str
     handler: str
+    warning_priority: bool = False
 
 
 @dataclass(frozen=True)

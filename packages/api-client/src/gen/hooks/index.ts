@@ -336,6 +336,11 @@ export {
   useAuthDescribeStepUp,
 } from "./useAuthDescribeStepUp.js";
 export {
+  authDownloadClosedAccountDataMutationKey,
+  authDownloadClosedAccountDataMutationOptions,
+  useAuthDownloadClosedAccountData,
+} from "./useAuthDownloadClosedAccountData.js";
+export {
   authDownloadMyDataMutationKey,
   authDownloadMyDataMutationOptions,
   useAuthDownloadMyData,

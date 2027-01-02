@@ -40,10 +40,22 @@ describe("the public layout's analytics settings", () => {
     });
   });
 
-  it("only counts a signed-in member and passes no account id", async () => {
-    getSession.mockResolvedValue({ userId: "account-1" });
-    const props = await analytics();
-    expect(props.countOnly).toBe(true);
-    expect(props).not.toHaveProperty("userId");
+  it("identifies a signed-in member by account id", async () => {
+    getSession.mockResolvedValue({
+      recordedUnder13: false,
+      userId: "account-1",
+    });
+    expect(await analytics()).toMatchObject({
+      countOnly: false,
+      userId: "account-1",
+    });
+  });
+
+  it("only counts a member recorded as under 13 and passes no id", async () => {
+    getSession.mockResolvedValue({
+      recordedUnder13: true,
+      userId: "account-1",
+    });
+    expect(await analytics()).toMatchObject({ countOnly: true, userId: null });
   });
 });

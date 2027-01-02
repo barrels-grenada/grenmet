@@ -73,6 +73,16 @@ def kid_safe_defaults(user: User, *, today: date | None = None) -> bool:
     return age_on(user.date_of_birth, today or today_in_grenada()) < ADULT_AGE
 
 
+def recorded_under_13(user: User, *, today: date | None = None) -> bool:
+    """True only when a date of birth is on record and says under 13.
+
+    Analytics alone reads this: a missing date does not count as under 13 there
+    (owner, 2 Jan 2027). Everything else keeps ``kid_safe_defaults``."""
+    if user.date_of_birth is None:
+        return False
+    return age_on(user.date_of_birth, today or today_in_grenada()) < ADULT_AGE
+
+
 async def _audit(
     session: AsyncSession,
     *,

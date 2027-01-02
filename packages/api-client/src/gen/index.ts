@@ -75,6 +75,7 @@ export { authDeleteRoleAssignment } from "./clients/authDeleteRoleAssignment.js"
 export { authDeleteUser } from "./clients/authDeleteUser.js";
 export { authDeleteUserMe } from "./clients/authDeleteUserMe.js";
 export { authDescribeStepUp } from "./clients/authDescribeStepUp.js";
+export { authDownloadClosedAccountData } from "./clients/authDownloadClosedAccountData.js";
 export { authDownloadMyData } from "./clients/authDownloadMyData.js";
 export { authEmailConfirm } from "./clients/authEmailConfirm.js";
 export { authEmailRequest } from "./clients/authEmailRequest.js";
@@ -1870,6 +1871,11 @@ export {
   authDescribeStepUpMutationOptions,
   useAuthDescribeStepUp,
 } from "./hooks/useAuthDescribeStepUp.js";
+export {
+  authDownloadClosedAccountDataMutationKey,
+  authDownloadClosedAccountDataMutationOptions,
+  useAuthDownloadClosedAccountData,
+} from "./hooks/useAuthDownloadClosedAccountData.js";
 export {
   authDownloadMyDataMutationKey,
   authDownloadMyDataMutationOptions,
@@ -11516,6 +11522,7 @@ export type { PersonalExportRequest } from "./models/PersonalExportRequest.js";
 export type { PersonalExportRequestPropertiesFormatEnum } from "./models/PersonalExportRequestPropertiesFormatEnum.js";
 export { personalExportRequestPropertiesFormatEnum } from "./models/PersonalExportRequestPropertiesFormatEnum.js";
 export type { PersonalExportSection } from "./models/PersonalExportSection.js";
+export type { PersonalExportWithProof } from "./models/PersonalExportWithProof.js";
 export type { PersonChip } from "./models/PersonChip.js";
 export type { PersonnelStatus } from "./models/PersonnelStatus.js";
 export { personnelStatus } from "./models/PersonnelStatus.js";
@@ -13609,6 +13616,18 @@ export {
   authDescribeStepUpStatus422Schema,
   authDescribeStepUpStatus429Schema,
 } from "./zod/authDescribeStepUpSchema.js";
+export {
+  authDownloadClosedAccountDataBodySchema,
+  authDownloadClosedAccountDataErrorSchema,
+  authDownloadClosedAccountDataResponseSchema,
+  authDownloadClosedAccountDataStatus200Schema,
+  authDownloadClosedAccountDataStatus200SchemaHtml,
+  authDownloadClosedAccountDataStatus200SchemaJson,
+  authDownloadClosedAccountDataStatus400Schema,
+  authDownloadClosedAccountDataStatus409Schema,
+  authDownloadClosedAccountDataStatus422Schema,
+  authDownloadClosedAccountDataStatus429Schema,
+} from "./zod/authDownloadClosedAccountDataSchema.js";
 export {
   authDownloadMyDataBodySchema,
   authDownloadMyDataErrorSchema,
@@ -29504,6 +29523,7 @@ export { personalExportNotIncludedSchema } from "./zod/personalExportNotIncluded
 export { personalExportRequestPropertiesFormatEnumSchema } from "./zod/personalExportRequestPropertiesFormatEnumSchema.js";
 export { personalExportRequestSchema } from "./zod/personalExportRequestSchema.js";
 export { personalExportSectionSchema } from "./zod/personalExportSectionSchema.js";
+export { personalExportWithProofSchema } from "./zod/personalExportWithProofSchema.js";
 export { personChipSchema } from "./zod/personChipSchema.js";
 export { personnelStatusSchema } from "./zod/personnelStatusSchema.js";
 export { personSuggestionSchema } from "./zod/personSuggestionSchema.js";

@@ -270,7 +270,7 @@ birth, until the person adds one: unknown counts as under 13.
 | Referrals | They cannot send invites. That they can still be invited, and that the person who invited them is then rewarded, is proposed, awaiting owner confirmation |
 | Notifications | No marketing and no nudge notifications. Messages about their own activity, such as a redemption code or the expiry reminder, still arrive |
 | Points | A parent can see their Points activity, and can turn Points off for them |
-| Analytics | The account sends no individual analytics events |
+| Analytics | A person whose date of birth says under 13 sends no individual analytics events (a missing date does not count as under 13 here, amended 2 January 2027) |
 
 - **The alias is generated.** A typed alias is free text, so a child could
   type a name or a school. For a person under 13 the leaderboard shows only a
@@ -360,9 +360,7 @@ birth, until the person adds one: unknown counts as under 13.
   and follows the ordinary expiry rule. XP, badges and stamp cards carry on.
   (Proposed, awaiting owner confirmation.)
 - **No individual analytics events.** ADR-0075 sends no behavioural events
-  for anything aimed at children under 13. This record goes further for the
-  game: an account that is under 13, or has no date of birth, sends no
-  individual events at all, with or without consent (#3425). Its actions may still be counted in the
+  for anything aimed at children under 13. This record goes further for the game: an account whose date of birth says under 13 sends no individual events at all, with or without consent (#3425). **Amended 2 January 2027 (owner):** for analytics only, an account with no date of birth is no longer treated as under 13, because the owner does not expect people under 13 to use the sites. Every other default in this section still treats a missing date as under 13. Its actions may still be counted in the
   daily totals, which hold no personal data.
 - **The legal question about minors stays with the lawyer.** These defaults
   are the product position. They are not advice that minors may hold Points,
@@ -503,9 +501,7 @@ person under 13 can be credited Points (slices 7 and 8).
   (#3425), one more piece of personal data with its own line in the data map,
   the privacy notice, the retention table and the account-deletion step.
 - Until a person adds a date of birth they get the kid-safe defaults. That is
-  every account on the day this ships: a generated alias on leaderboards, no
-  sending invites, no nudges and no individual analytics events. Referrals
-  and consented analytics therefore depend on people adding a date of birth,
+  every account on the day this ships: a generated alias on leaderboards, no sending invites and no nudges. Referrals therefore depend on people adding a date of birth,
   and the profile page has to say why it is worth adding.
 - Minors can hold something of value, so Barrels needs a way to link a parent
   to a child's account, which does not exist, and the lawyer's answer on

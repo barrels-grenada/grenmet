@@ -8,7 +8,13 @@
   "compatibility_date": "2026-11-01",
   // nodejs_compat also fills process.env from vars and secrets, which env.ts and
   // readPublicEnv() read (same names as the Docker service).
-  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // enable_request_signal tells a route that the browser has left, so an abandoned
+  // data download stops (on by default from compatibility date 2026-11-17).
+  "compatibility_flags": [
+    "nodejs_compat",
+    "global_fetch_strictly_public",
+    "enable_request_signal"
+  ],
   // Custom domains are added by the owner (runbook), never from this file.
   "workers_dev": false,
   "preview_urls": false,

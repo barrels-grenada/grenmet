@@ -11,12 +11,31 @@ const WHITESPACE = /\s+/u;
 const MAX_RESULTS = 6;
 // About five seconds: the circles stop even if they still creep.
 const MAX_FRAMES = 300;
+// A half-typed name matches nothing for a moment; only a settled one counts.
+const EMPTY_AFTER_MS = 1500;
 
 const input = document.getElementById("store-search-input");
 const status = document.getElementById("store-search-status");
 const results = document.querySelector("[data-search-results]");
 const panel = document.querySelector("[data-soon]");
 let chooseSoon = () => undefined;
+let emptyTimer;
+let emptyCounted = false;
+
+// Tells analytics.mjs that a search found no app. No words go with it, and one
+// run of misses counts once: a match or an empty field starts the next.
+function noteMiss(missed) {
+  clearTimeout(emptyTimer);
+  if (!missed) {
+    emptyCounted = false;
+    return;
+  }
+  if (emptyCounted) return;
+  emptyTimer = setTimeout(() => {
+    emptyCounted = true;
+    window.dispatchEvent(new Event("barrels:search-empty"));
+  }, EMPTY_AFTER_MS);
+}
 
 // One result: the app's own icon, name and line, and its own link. A
 // coming-soon app leads to its entry further down.
@@ -45,6 +64,7 @@ function search() {
   const query = input.value.trim();
   const words = query.toLowerCase().split(WHITESPACE);
   if (words[0] === "") {
+    noteMiss(false);
     results.hidden = true;
     status.textContent = "";
     return;
@@ -71,6 +91,7 @@ function search() {
     results.append(none);
     message = `${noMatch} Check the spelling, or see all apps.`;
   }
+  noteMiss(found.length === 0);
   results.hidden = false;
   if (status.textContent !== message) status.textContent = message;
 }

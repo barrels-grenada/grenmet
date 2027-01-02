@@ -905,6 +905,18 @@ export {
   authDescribeStepUpStatus429Schema,
 } from "./authDescribeStepUpSchema.js";
 export {
+  authDownloadClosedAccountDataBodySchema,
+  authDownloadClosedAccountDataErrorSchema,
+  authDownloadClosedAccountDataResponseSchema,
+  authDownloadClosedAccountDataStatus200Schema,
+  authDownloadClosedAccountDataStatus200SchemaHtml,
+  authDownloadClosedAccountDataStatus200SchemaJson,
+  authDownloadClosedAccountDataStatus400Schema,
+  authDownloadClosedAccountDataStatus409Schema,
+  authDownloadClosedAccountDataStatus422Schema,
+  authDownloadClosedAccountDataStatus429Schema,
+} from "./authDownloadClosedAccountDataSchema.js";
+export {
   authDownloadMyDataBodySchema,
   authDownloadMyDataErrorSchema,
   authDownloadMyDataResponseSchema,
@@ -16799,6 +16811,7 @@ export { personalExportNotIncludedSchema } from "./personalExportNotIncludedSche
 export { personalExportRequestPropertiesFormatEnumSchema } from "./personalExportRequestPropertiesFormatEnumSchema.js";
 export { personalExportRequestSchema } from "./personalExportRequestSchema.js";
 export { personalExportSectionSchema } from "./personalExportSectionSchema.js";
+export { personalExportWithProofSchema } from "./personalExportWithProofSchema.js";
 export { personChipSchema } from "./personChipSchema.js";
 export { personnelStatusSchema } from "./personnelStatusSchema.js";
 export { personSuggestionSchema } from "./personSuggestionSchema.js";

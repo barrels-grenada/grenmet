@@ -3,6 +3,7 @@
 from pydantic import EmailStr, Field
 
 from src.auth.app_schemas import CODE_PATTERN
+from src.auth.schemas import PersonalExportRequest
 from src.models import BaseModel, UtcDateTime
 
 
@@ -18,7 +19,7 @@ class ClosedAccountCheck(BaseModel):
 
 
 class ClosedAccountPublic(BaseModel):
-    #: Proves the check above for ten minutes, once: restore or wipe spends it.
+    #: Proves the check above for ten minutes. Only restore or wipe spends it.
     proof: str
     restorable_until: UtcDateTime
 
@@ -31,6 +32,10 @@ class ClosedAccountRestore(BaseModel):
 
 class ClosedAccountWipe(BaseModel):
     proof: str = Field(min_length=32, max_length=256)
+
+
+class PersonalExportWithProof(ClosedAccountWipe, PersonalExportRequest):
+    pass
 
 
 class DeletionTerms(BaseModel):

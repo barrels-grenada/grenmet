@@ -940,12 +940,13 @@ async def _restore_days(session: AsyncSession) -> int:
         },
         status.HTTP_429_TOO_MANY_REQUESTS: {
             "model": RateLimitedBody,
-            "description": "Five downloads in 24 hours are made; try again later",
+            "description": "20 requests in an hour or five downloads in 24 hours",
         },
     },
 )
 async def download_my_data(
     *,
+    request: Request,
     session: SessionDep,
     current_user: OwnAccountUser,
     token: TokenDep,
@@ -957,27 +958,23 @@ async def download_my_data(
     )
     await require_recent_sign_in(session, current_user, token, message=message)
 
-    async def still_signed_in(locked: AsyncSession, user: User) -> None:
+    async def still_authorized(locked: AsyncSession, user: User) -> None:
         await require_recent_sign_in(
             locked, user, token, message=message, read_again=True
         )
 
+    await personal_export.start_download(current_user.id)
     download = await personal_export.make_download(
         session,
         user=current_user,
         file_format=payload.format,
-        still_signed_in=still_signed_in,
+        still_authorized=still_authorized,
+        is_disconnected=request.is_disconnected,
     )
+    if download is None:
+        return Response(status_code=499)
     await session.commit()
-    return Response(
-        content=download.content,
-        media_type=download.media_type,
-        headers={
-            "Content-Disposition": f'attachment; filename="{download.filename}"',
-            "Cache-Control": "no-store",
-            "X-Content-Type-Options": "nosniff",
-        },
-    )
+    return download.response()
 
 
 @router.post(

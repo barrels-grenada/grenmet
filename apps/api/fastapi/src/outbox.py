@@ -30,11 +30,13 @@ import time
 import uuid
 from collections import deque
 from collections.abc import Awaitable, Callable, Collection, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import Enum
 from typing import Any
 
+import sentry_sdk
 import sqlalchemy as sa
 from sqlalchemy import ForeignKey, String, select
 from sqlalchemy.dialects.postgresql import JSONB
@@ -46,6 +48,11 @@ from sqlalchemy.orm.attributes import flag_modified
 from src import email as email_module
 from src import operational_metrics
 from src.orm import Base
+from src.request_context import (
+    bind_request_id,
+    reset_request_id,
+    storable_request_id,
+)
 from src.utils.datetime import utc_now
 from src.utils.retry_state import RetryTable, backoff_seconds, is_exhausted
 
@@ -135,6 +142,11 @@ class Outbox(Base):
     next_attempt_at: Mapped[datetime] = mapped_column(default=utc_now)
     status: Mapped[str] = mapped_column(String(10), default=OutboxStatus.PENDING.value)
     last_error: Mapped[str | None] = mapped_column(String(300))
+    # The request or job that queued the row, so its handler logs the same ID.
+    # Only a random ID is kept (storable_request_id).
+    request_id: Mapped[str | None] = mapped_column(
+        String(64), default=storable_request_id
+    )
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     updated_at: Mapped[datetime] = mapped_column(default=utc_now, onupdate=utc_now)
 
@@ -447,8 +459,16 @@ async def drain(
         .order_by(Outbox.next_attempt_at, Outbox.created_at)
     )
     queues: list[deque[_Candidate]] = [deque(), deque(), deque()]
+    # Keep due order within each group, but create notices before sending mail.
+    warning_mail: deque[_Candidate] = deque()
     for row_id, topic, rank in candidates:
-        queues[rank].append((row_id, topic))
+        queue = (
+            warning_mail
+            if rank == WARNING and topic.startswith("email.")
+            else queues[rank]
+        )
+        queue.append((row_id, topic))
+    queues[WARNING].extend(warning_mail)
     mail_strikes = 0
     finished = attempts = regular = 0
     run = object()
@@ -487,54 +507,79 @@ async def drain(
             message = OutboxMessage.from_row(row)
             policy = _retry_policy(message, rank)
             accepted = email_module.send_counts["accepted"]
-            try:
-                if policy.remember:
-                    row.payload = {**row.payload, **policy.remember}
-                    # Keep the cutoff if the provider accepts and this run crashes.
-                    # Reclaim the row before running the handler.
+            with _logged_as(row.request_id):
+                try:
+                    if policy.remember:
+                        row.payload = {**row.payload, **policy.remember}
+                        # Keep the cutoff if the provider accepts and this run crashes.
+                        # Reclaim the row before running the handler.
+                        await session.commit()
+                        row = await session.scalar(claim)
+                        if row is None:
+                            continue
+                        message = OutboxMessage.from_row(row)
+                        policy = _retry_policy(message, rank)
+                    await _HANDLERS[message.topic](session, message)
+                    STATUS_MOVES.require(row.status, OutboxStatus.DONE)
+                    row.status = OutboxStatus.DONE.value
+                    row.attempts += 1
+                    row.last_error = None
+                    row.payload = {}
+                    row.updated_at = now or utc_now()
+                    # Inside the try: a write that the database refuses only now is a
+                    # failure of this message, not of the run and the messages behind it.
                     await session.commit()
-                    row = await session.scalar(claim)
-                    if row is None:
-                        continue
-                    message = OutboxMessage.from_row(row)
-                    policy = _retry_policy(message, rank)
-                await _HANDLERS[message.topic](session, message)
-                STATUS_MOVES.require(row.status, OutboxStatus.DONE)
-                row.status = OutboxStatus.DONE.value
-                row.attempts += 1
-                row.last_error = None
-                row.payload = {}
-                row.updated_at = now or utc_now()
-                # Inside the try: a write that the database refuses only now is a
-                # failure of this message, not of the run and the messages behind it.
-                await session.commit()
-            except Exception as exc:
-                # Handlers are arbitrary: any failure rolls back and retries. Read
-                # ``message`` here: a refused write leaves ``row`` unreadable.
-                logger.error(
-                    "Outbox handler failed",
-                    **_failure_log(exc, topic=message.topic, attempts=message.attempts),
-                )
-                await session.rollback()
-                _forget_message(session, run_info)
-                await _record_failure(
-                    session,
-                    message,
-                    exc,
-                    now or utc_now(),
-                    warning=rank == WARNING,
-                    policy=policy,
-                )
-                if email_module.is_provider_failure(exc):
-                    mail_strikes += 1
-            else:
-                finished += 1
-                if email_module.send_counts["accepted"] > accepted:
-                    mail_strikes = 0
+                except Exception as exc:
+                    # Handlers are arbitrary: any failure rolls back and retries. Read
+                    # ``message`` here: a refused write leaves ``row`` unreadable.
+                    logger.error(
+                        "Outbox handler failed",
+                        **_failure_log(
+                            exc, topic=message.topic, attempts=message.attempts
+                        ),
+                    )
+                    await session.rollback()
+                    _forget_message(session, run_info)
+                    await _record_failure(
+                        session,
+                        message,
+                        exc,
+                        now or utc_now(),
+                        warning=rank == WARNING,
+                        policy=policy,
+                    )
+                    if email_module.is_provider_failure(exc):
+                        mail_strikes += 1
+                else:
+                    finished += 1
+                    logger.info(
+                        "Outbox message done topic=%s",
+                        message.topic,
+                        extra={"outbox_id": str(message.id)},
+                    )
+                    if email_module.send_counts["accepted"] > accepted:
+                        mail_strikes = 0
     finally:
         _long_runs.discard(run)
         _forget_message(session, run_info)
     return finished
+
+
+@contextmanager
+def _logged_as(request_id: str | None) -> Iterator[None]:
+    """A message's lines and Sentry events carry the ID that queued it.
+
+    A row queued outside a request or job keeps the drain run's own ID."""
+    if not request_id:
+        yield
+        return
+    token = bind_request_id(request_id)
+    try:
+        with sentry_sdk.new_scope() as scope:
+            scope.set_tag("request_id", request_id)
+            yield
+    finally:
+        reset_request_id(token)
 
 
 def _retry_policy(message: OutboxMessage, rank: int) -> RetryPolicy:
@@ -550,10 +595,10 @@ def _forget_message(session: AsyncSession, run_info: dict[Any, Any]) -> None:
 
 
 def _failure_log(error: Exception, **fields: Any) -> dict[str, Any]:
-    """Email errors are logged by class. Provider and database errors can quote mail."""
+    """Log by class where provider or database errors can quote a message."""
     extra = {**fields, "error_type": type(error).__name__}
     if fields.get("topic", "").startswith(
-        "email."
+        ("email.", "event:notifications:aviationmet.")
     ) or email_module.is_mail_provider_error(error):
         return {"extra": extra}
     return {"extra": extra, "exc_info": error}

@@ -114,6 +114,9 @@ INVENTORY: dict[str, str] = {
     "operational_metrics.py": CONFIG,  # WORKER_HEARTBEAT_URL
     # Host api.pwnedpasswords.com, GET /range/{5 hex chars} of a new password's SHA-1
     # (k-anonymity, #2422). Fixed host; no redirects; environment proxies ignored.
+    # PostHog's own API (a fixed list of two hosts): POST persons/bulk_delete for
+    # deleted accounts. The ids are ours; no redirects.
+    "analytics/erasure.py": "fixed PostHog host: erase deleted accounts (ADR-0075)",
     "auth/breached_passwords.py": (
         "fixed host api.pwnedpasswords.com: breached-password range query (#2422)"
     ),

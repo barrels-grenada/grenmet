@@ -119,8 +119,7 @@ not accepted sends page views only (`$pageview`, `$pageleave`, `page_viewed`),
 with the browser type, host and time zone PostHog needs for its one-day hash.
 A Decline does not lapse (an Accept does, after six months), and the EU list
 includes the territories Cloudflare reports under their own codes (2 January
-2027). A signed-in Events member is only counted, until Events can tell who is
-13 or over (ADR-0085). Iceland, Liechtenstein and
+2027). A signed-in Events member is identified under the same choice as anyone else, except one whose recorded date of birth says under 13, who is only counted (ADR-0085 section 5, amended 2 January 2027). Iceland, Liechtenstein and
 Norway start declined too: where this record says "EU and UK" for the starting
 choice, read "EEA and UK".
 

@@ -1745,6 +1745,7 @@ export type { PersonalExportRequest } from "./PersonalExportRequest.js";
 export type { PersonalExportRequestPropertiesFormatEnum } from "./PersonalExportRequestPropertiesFormatEnum.js";
 export { personalExportRequestPropertiesFormatEnum } from "./PersonalExportRequestPropertiesFormatEnum.js";
 export type { PersonalExportSection } from "./PersonalExportSection.js";
+export type { PersonalExportWithProof } from "./PersonalExportWithProof.js";
 export type { PersonChip } from "./PersonChip.js";
 export type { PersonnelStatus } from "./PersonnelStatus.js";
 export { personnelStatus } from "./PersonnelStatus.js";

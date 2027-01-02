@@ -146,13 +146,15 @@ send the version shown on the current page.
 A draft whose send is awaiting an answer asks the person to look for the record
 before sending again. An answer settles the draft even after the person has
 left the page. A form with a request ID keeps that ID, and the time its page was
-opened, for a repeat send. If anything changed after the send, a late "saved"
+opened once it has been sent, for a repeat send. A save closes the sends with no
+answer that were made before it or held the same text. What a part save says, or a save that
+leaves newer text, waits for the person's return. If anything changed after the send, a late "saved"
 leaves the whole form as it is and gives it a new ID, so that no tick or choice
 goes back to its default under the newer text.
 Reading a daily report again after saving it can carry the reason for change.
 Text entered during a save remains in the draft when the form stays open for
 further work, as on Now. Signatures, confirmations, codes and attachments are
-entered afresh. A private note returns with its privacy choice. After a refusal
+entered afresh. A private note returns with its privacy choice, also when no text is written yet. After a refusal
 that clears the note, the form asks the person to write it again and keeps its
 choices. A late "saved" never puts the opened values back into a form that shows
 a record: it keeps what was sent and asks for the page to be read again. An answer that

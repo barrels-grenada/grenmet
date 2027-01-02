@@ -83,8 +83,8 @@ async def test_the_request_log_line_has_fields_and_never_the_path_asked_for(
     assert record.__dict__["route_template"] == "unmatched"
     assert record.__dict__["status"] == 404
     assert record.__dict__["duration_ms"] >= 0
-    assert "typed-text" not in record.getMessage()
-    assert "abc" not in str(record.__dict__.get("route_template"))
+    assert "typed-text" not in str(record.__dict__)
+    assert "token=abc" not in str(record.__dict__)
 
 
 async def test_the_id_does_not_leak_into_the_next_request(

@@ -170,3 +170,36 @@ it("keeps the text and leave warning after a part save", async () => {
     "A later observation"
   );
 });
+
+it("asks for a fresh page after a late save on a form that shows a record", async () => {
+  let finish!: (response: Response) => void;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      () =>
+        new Promise<Response>((done) => {
+          finish = done;
+        })
+    )
+  );
+  const show = () =>
+    render(
+      <WriterProvider id="example-account">
+        <SafetyForm action="/api/example" seen="print">
+          <textarea aria-label="Note" name="note" />
+          <SafetySubmit>Save</SafetySubmit>
+        </SafetyForm>
+      </WriterProvider>
+    );
+  show();
+  type("Note", "Example note");
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  cleanup();
+  show();
+  finish(Response.json({ to: "/example" }, { status: 201 }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Read the page again before you change this."
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(fetch).toHaveBeenCalledOnce();
+});

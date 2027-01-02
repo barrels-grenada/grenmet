@@ -14,8 +14,15 @@ interface Words {
   opened?: string;
   privacy?: boolean;
   request: string | null;
-  sends?: Map<symbol, boolean>;
+  sends?: Map<symbol, Send>;
+  /** A send was started under this request number. */
+  tried?: boolean;
   versions: string;
+}
+
+interface Send {
+  sent: Words;
+  underWay: boolean;
 }
 
 const words = new Map<string, Words>();
@@ -25,6 +32,7 @@ interface Answer {
   message?: string;
 }
 export type SettleSend = (answer?: Answer) => void;
+export const FIRST_SAVED = "The first send was saved.";
 export const PRIVATE_NOTE_REFUSED =
   "The private note was not kept. Write it again.";
 
@@ -250,21 +258,46 @@ function sameWords(a: Words, b: Words) {
   return held(a) === held(b);
 }
 
-/** An answer closes its own send and those that got none; others still wait. */
+/**
+ * An answer closes its own send. A save also closes those with no answer that
+ * were made before it or held the same text; a later one with other text, or
+ * one still under way, stays.
+ */
 function settleSends(
-  sends: Map<symbol, boolean>,
+  sends: Map<symbol, Send>,
   sending: symbol,
   answer?: Answer
 ) {
+  const own = sends.get(sending);
+  if (!own) return;
   if (!answer) {
-    sends.set(sending, false);
+    own.underWay = false;
     return;
   }
-  sends.delete(sending);
-  if (answer.kind === "refused") return;
-  for (const [other, underWay] of sends) {
-    if (!underWay) sends.delete(other);
+  if (answer.kind !== "refused") {
+    let older = true;
+    for (const [other, send] of sends) {
+      if (other === sending) older = false;
+      else if (!send.underWay && (older || sameWords(send.sent, own.sent)))
+        sends.delete(other);
+    }
   }
+  sends.delete(sending);
+}
+
+/** A saved number is used up: the draft gets a new one, never sent under. */
+function renumber(current: Words, answer?: Answer) {
+  if (!(answer?.kind === "saved" && current.request)) return;
+  current.request = crypto.randomUUID();
+  current.opened = undefined;
+  current.tried = false;
+  return current.request;
+}
+
+/** What a late answer still has to say to a person who was away. */
+function untold(answer: Answer | undefined, clear: boolean) {
+  if (answer?.kind === "partial") return answer.message;
+  return answer?.kind === "saved" && !clear ? FIRST_SAVED : undefined;
 }
 
 function removeSavedFields(
@@ -282,6 +315,43 @@ function removeSavedFields(
     return false;
   });
 }
+
+/** Whether the person is in another form of the page, whose focus is theirs. */
+export function typingElsewhere(form: HTMLFormElement | null) {
+  const other = document.activeElement?.closest("form");
+  return Boolean(other && other !== form);
+}
+
+/**
+ * A saved field whose page shows something else again, such as a colleague's
+ * later text, still asks which to use.
+ */
+function leaveContested(
+  saved: Set<string>,
+  groups: Map<string, Field[]>,
+  conflicts: Map<string, unknown>,
+  baseline: Map<string, Values>
+) {
+  for (const name of saved) {
+    const shown = (groups.get(name) ?? []).flatMap(fieldValues);
+    if (conflicts.has(name) && !equal(baseline.get(name) ?? [], shown))
+      saved.delete(name);
+  }
+}
+
+const requestOf = (form: HTMLFormElement) =>
+  form.querySelector<HTMLInputElement>('input[name="request"]')?.value ?? null;
+
+/** The number of a returned draft that was sent under it. */
+const triedNumber = (kept: Words | undefined, returned: boolean) =>
+  returned && kept?.tried ? kept.request : null;
+
+/** A number stays sent under also after its form was emptied by hand. */
+const wasTried = (
+  current: Words | undefined,
+  number: string | null,
+  sentUnder: string | null
+) => Boolean(current?.tried || (number !== null && number === sentUnder));
 
 /** Capture what this render showed, then overlay only the person's edits. */
 export function openWords(form: HTMLFormElement, writer: string) {
@@ -304,6 +374,8 @@ export function openWords(form: HTMLFormElement, writer: string) {
     privacy?.matches(
       'input[type="checkbox"]:enabled[name="private"][value="true"]'
     );
+  /** A choice of Private is kept on its own, before any text. */
+  const ticked = () => Boolean(privacy?.checked && !privacy.defaultChecked);
   const kept = words.get(key);
   const canRestore = kept && (kept.privacy === undefined || canKeepPrivacy());
   const { conflicts, restored, unavailable } = restoreFields(
@@ -314,8 +386,6 @@ export function openWords(form: HTMLFormElement, writer: string) {
   if (canRestore && privacy && kept.privacy !== undefined) {
     privacy.checked = kept.privacy;
   }
-  // The API counts its day for a repeated send from this time.
-  if (canRestore && opening && kept.opened) opening.value = kept.opened;
   const hasWords = restored.size > 0 || unavailable.size > 0;
   let firstVersions = hasWords
     ? (kept?.versions ?? pageVersions)
@@ -336,7 +406,14 @@ export function openWords(form: HTMLFormElement, writer: string) {
         })),
       }
     : undefined;
-  if (kept && !returned) words.delete(key);
+  const late = kept?.late;
+  if (kept) kept.late = undefined;
+  if (kept && !returned && !(canRestore && ticked())) words.delete(key);
+  let sentUnder = triedNumber(kept, Boolean(returned));
+  // The API counts its day for a repeated send from this time. A number never
+  // sent under takes the page's own, so that an old draft can still be sent.
+  if (returned && kept?.tried && opening && kept.opened)
+    opening.value = kept.opened;
 
   /** For a form that gets a new request number: the page's own opening time. */
   function ownOpening() {
@@ -352,11 +429,13 @@ export function openWords(form: HTMLFormElement, writer: string) {
     firstVersions = versionsOf(form);
   }
 
-  /** The opening time stays with its request number. */
-  function openedFor(nextRequest?: string) {
-    const held = nextRequest ? undefined : words.get(key)?.opened;
-    if (opening && held) opening.value = held;
-    return opening?.value;
+  /** What a draft carries over; the opening time stays with its number. */
+  function carried(nextRequest?: string) {
+    const current = words.get(key);
+    const number = requestOf(form);
+    const tried = !nextRequest && wasTried(current, number, sentUnder);
+    if (opening && tried && current?.opened) opening.value = current.opened;
+    return { opened: opening?.value, sends: current?.sends, tried };
   }
 
   function keep(nextRequest?: string) {
@@ -379,7 +458,7 @@ export function openWords(form: HTMLFormElement, writer: string) {
         fields.set(name, { before, start, value, ...currentField(group) });
       }
     }
-    if (![...fields.values()].some(edited)) {
+    if (!(ticked() || [...fields.values()].some(edited))) {
       discard();
       return;
     }
@@ -388,10 +467,9 @@ export function openWords(form: HTMLFormElement, writer: string) {
     );
     words.set(key, {
       fields: [...fields],
-      opened: openedFor(nextRequest),
+      ...carried(nextRequest),
       privacy: privacy?.checked,
       request: nextRequest ?? request?.value ?? null,
-      sends: words.get(key)?.sends,
       versions: firstVersions,
     });
   }
@@ -436,14 +514,7 @@ export function openWords(form: HTMLFormElement, writer: string) {
         savedFields,
         answer?.kind === "partial" ? keepField : undefined
       );
-    const request =
-      answer?.kind === "saved" && current.request
-        ? crypto.randomUUID()
-        : undefined;
-    if (request) {
-      current.request = request;
-      current.opened = undefined;
-    }
+    const request = renumber(current, answer);
     const clear = Boolean(
       (saved || privateRefused) &&
         !current.fields.some(([, change]) => edited(change))
@@ -452,25 +523,45 @@ export function openWords(form: HTMLFormElement, writer: string) {
       tellPrivateRefusal(current, clear, savedFields);
       return;
     }
-    if (clear) words.delete(key);
-    listeners.get(key)?.(clear, savedFields, answer, request);
+    tell(current, clear, savedFields, answer, request);
   }
 
-  function empty(names: Iterable<string>) {
+  function tell(
+    current: Words,
+    clear: boolean,
+    savedFields: Set<string>,
+    answer?: Answer,
+    request?: string
+  ) {
+    const listener = listeners.get(key);
+    const unheard = !listener && untold(answer, clear);
+    // Nobody to tell: the words wait for the person's return.
+    if (unheard) current.late = unheard;
+    else if (clear) words.delete(key);
+    listener?.(clear, savedFields, answer, request);
+  }
+
+  /**
+   * Fields that are saved stop being edits. A form that holds a record keeps
+   * showing them: the page may have been read before the save.
+   */
+  function settleSaved(names: Iterable<string>, holds: boolean) {
     for (const name of names) {
       restored.delete(name);
       conflicts.delete(name);
       unavailable.delete(name);
-      for (const field of groups.get(name) ?? []) {
-        fillField(field, baseline.get(name) ?? []);
-      }
+      const fields = groups.get(name) ?? [];
+      if (holds) baseline.set(name, fields.flatMap(fieldValues));
+      else
+        for (const field of fields) fillField(field, baseline.get(name) ?? []);
     }
   }
 
   return {
     get sendState() {
       const sends = words.get(key)?.sends;
-      if ([...(sends?.values() ?? [])].includes(true)) return "sending";
+      if ([...(sends?.values() ?? [])].some((send) => send.underWay))
+        return "sending";
       return sends?.size ? "unanswered" : undefined;
     },
     begin(keepField?: string): SettleSend | undefined {
@@ -480,7 +571,9 @@ export function openWords(form: HTMLFormElement, writer: string) {
       sent.sends ??= new Map();
       const { sends } = sent;
       const sending = Symbol("form send");
-      sends.set(sending, true);
+      sends.set(sending, { sent, underWay: true });
+      sent.tried = true;
+      sentUnder = sent.request;
       return (answer) => {
         const current = words.get(key);
         if (owner !== writer || current?.sends !== sends || !sends.has(sending))
@@ -498,16 +591,15 @@ export function openWords(form: HTMLFormElement, writer: string) {
     },
     listen(settled: Listener) {
       const active: typeof settled = (clear, saved, answer, request) => {
-        // The page may have been read before the save: its values can be old,
-        // so a form that holds them keeps showing what was sent.
         const holds =
           form.dataset.draftHolds !== undefined && answer?.kind !== "refused";
-        if (!holds) empty(clear ? groups.keys() : saved);
+        if (holds && !clear) leaveContested(saved, groups, conflicts, baseline);
+        settleSaved(clear ? groups.keys() : saved, holds);
         if (request) ownOpening();
         // The private tick is left as it is.
         if (clear) {
           discard();
-          if (holds) baseline = snapshot(groupFields(form));
+          if (ticked()) keep();
         }
         settled(clear, saved, answer, request);
       };
@@ -517,7 +609,7 @@ export function openWords(form: HTMLFormElement, writer: string) {
       };
     },
     returned,
-    late: kept?.late,
+    late,
     request: returned ? kept?.request : null,
     get needsChoice() {
       return conflicts.size > 0;
@@ -539,10 +631,8 @@ export function openWords(form: HTMLFormElement, writer: string) {
       firstVersions = versionsOf(form);
       keep();
     },
-    drop() {
-      discard();
-      ownOpening();
-    },
+    drop: discard,
+    ownOpening,
     restart() {
       if (owner !== writer) return;
       discard();

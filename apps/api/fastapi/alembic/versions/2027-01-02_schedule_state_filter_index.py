@@ -1,7 +1,7 @@
 """schedule state filter index
 
 Revision ID: woschedulestate20270123
-Revises: woschedule20270123
+Revises: woscheduleend20270123
 Create Date: 2027-01-02 00:54:05.122841
 
 """
@@ -13,7 +13,7 @@ from src.migration_indexes import repair_invalid_index
 
 # revision identifiers, used by Alembic.
 revision = "woschedulestate20270123"
-down_revision = "woschedule20270123"
+down_revision = "woscheduleend20270123"
 branch_labels = None
 depends_on = None
 

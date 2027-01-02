@@ -121724,7 +121724,7 @@
           "workorders"
         ],
         "summary": "Edit, pause, resume or end a schedule",
-        "description": "Send version to reject stale edits. Changing first_due, every or unit selects the first occurrence from today in Grenada after all issued dates. Pause and resume keep the due date. Set ended to true to stop permanently.",
+        "description": "Send version to reject stale edits. Changing first_due, every or unit selects the first occurrence from today in Grenada after all issued dates. Pause and resume keep the due date. Set ended to true to stop permanently with workorders.schedules.end. Other edits require workorders.schedules.update.",
         "operationId": "workordersUpdateSchedule",
         "security": [
           {
@@ -267421,7 +267421,6 @@
             "title": "Created At"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "name",
@@ -269419,7 +269418,6 @@
             "title": "Created At"
           }
         },
-        "additionalProperties": false,
         "type": "object",
         "required": [
           "template_id",

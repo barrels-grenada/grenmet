@@ -33,6 +33,25 @@ _MAINTENANCE_OFFICER = frozenset(
 
 ROLE_BUNDLES: MappingProxyType[str, frozenset[str]] = MappingProxyType(
     {
+        "purchasing-preparer": frozenset(
+            {
+                "purchasing.orders.read",
+                "purchasing.orders.write",
+                "purchasing.orders.submit",
+                "purchasing.orders.withdraw",
+            }
+        ),
+        "purchasing-signer": frozenset(
+            {"purchasing.orders.read", "purchasing.orders.decide"}
+        ),
+        "purchasing-policy": frozenset(
+            {
+                "purchasing.settings.manage",
+                "purchasing.orders.read",
+                "purchasing.orders.recover",
+            }
+        ),
+        "purchasing-reader": frozenset({"purchasing.orders.read"}),
         # Events (ADR-0044 decision 3). Refunds and team management are separate
         # roles so a manager can see settlement without issuing refunds.
         # Default for every Bookings member (#3424 B7): the private customer notes, which
@@ -682,6 +701,22 @@ DEFAULT_BUNDLES: MappingProxyType[str, str] = MappingProxyType(
 #: every screen that lists roles; a registry test requires an entry per bundle.
 BUNDLE_COPY: MappingProxyType[str, tuple[str, str]] = MappingProxyType(
     {
+        "purchasing-reader": (
+            "Purchase order reader",
+            "Read department orders and print approved orders.",
+        ),
+        "purchasing-preparer": (
+            "Purchase order preparer",
+            "Prepare, submit and withdraw orders for your department.",
+        ),
+        "purchasing-signer": (
+            "Purchase order signer",
+            "Approve, return or reject orders at your assigned step.",
+        ),
+        "purchasing-policy": (
+            "Purchase policy administrator",
+            "Set department approval levels and return blocked orders for revision.",
+        ),
         "bookings-member": (
             "Customer notes and list",
             "See the customer list and read and write the private notes about customers. "

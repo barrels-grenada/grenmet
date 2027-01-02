@@ -17,7 +17,7 @@ from src.openapi_responses import (
 )
 from src.pagination import PaginationDep
 
-from . import access, budget, service
+from . import access, budget, purchase_router, service
 from .dependencies import BudgetContext, BudgetPageOrganisation, StoresContext
 from .models import BudgetRequestStatus, RequisitionStatus, StoreItem, StoreLocation
 from .schemas import (
@@ -57,6 +57,7 @@ from .schemas import (
 )
 
 router = APIRouter(prefix="/stores", tags=["stores"])
+router.include_router(purchase_router.router)
 
 ERRORS = {**AUTHENTICATED, **NOT_FOUND, **CONFLICT, **BAD_REQUEST}
 
@@ -411,13 +412,19 @@ async def list_stock_movements(
 
 # --- Requisitions --------------------------------------------------------------
 
+REQUISITION_VISIBILITY = (
+    "Requires stores.view. Requesters see their own requisitions. Department approvers "
+    "and managers see non-drafts in scope. With purchase-orders enabled, eligible "
+    "order preparers can also read approved requisitions in their current department."
+)
+
 
 @router.get(
     "/requisitions",
     operation_id="storesListRequisitions",
     response_model=RequisitionListPublic,
     summary="List requisitions",
-    description="The caller's own requisitions plus those of departments where they hold stores.approve or stores.manage. Requires stores.view.",
+    description=REQUISITION_VISIBILITY,
     responses=AUTHENTICATED,
 )
 async def list_requisitions(
@@ -470,7 +477,7 @@ async def create_requisition(
     operation_id="storesGetRequisition",
     response_model=RequisitionPublic,
     summary="Get a requisition",
-    description="Visible to the requester and department approvers or managers; anyone else gets 404.",
+    description=REQUISITION_VISIBILITY + " Other requisitions return 404.",
     responses={**AUTHENTICATED, **NOT_FOUND},
 )
 async def get_requisition(

@@ -66,7 +66,7 @@ def _declared() -> dict[str, FlagDefinition]:
     return {
         switch.key: FlagDefinition(
             key=switch.key,
-            enabled=known,
+            enabled=known and bool(switch.environments),
             exposed=True,
             audience=FeatureFlagAudience(
                 everyone=True, environments=switch.environments

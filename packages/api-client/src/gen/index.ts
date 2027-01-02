@@ -1299,37 +1299,50 @@ export { storageCreateUpload } from "./clients/storageCreateUpload.js";
 export { storageGetFile } from "./clients/storageGetFile.js";
 export { storagePublicFile } from "./clients/storagePublicFile.js";
 export { storesApproveBudgetRequest } from "./clients/storesApproveBudgetRequest.js";
+export { storesApprovePurchaseOrder } from "./clients/storesApprovePurchaseOrder.js";
 export { storesApproveRequisition } from "./clients/storesApproveRequisition.js";
 export { storesCancelBudgetRequest } from "./clients/storesCancelBudgetRequest.js";
 export { storesCancelRequisition } from "./clients/storesCancelRequisition.js";
 export { storesCreateBudgetRequest } from "./clients/storesCreateBudgetRequest.js";
 export { storesCreateItem } from "./clients/storesCreateItem.js";
 export { storesCreateLocation } from "./clients/storesCreateLocation.js";
+export { storesCreatePurchaseOrder } from "./clients/storesCreatePurchaseOrder.js";
 export { storesCreateRequisition } from "./clients/storesCreateRequisition.js";
 export { storesCreateStockMovement } from "./clients/storesCreateStockMovement.js";
 export { storesDeliverRequisition } from "./clients/storesDeliverRequisition.js";
 export { storesGetAccess } from "./clients/storesGetAccess.js";
 export { storesGetBudgetDeputy } from "./clients/storesGetBudgetDeputy.js";
 export { storesGetBudgetRequest } from "./clients/storesGetBudgetRequest.js";
+export { storesGetPurchaseOrder } from "./clients/storesGetPurchaseOrder.js";
+export { storesGetPurchaseSettings } from "./clients/storesGetPurchaseSettings.js";
 export { storesGetRequisition } from "./clients/storesGetRequisition.js";
 export { storesListBudgetRequests } from "./clients/storesListBudgetRequests.js";
 export { storesListItems } from "./clients/storesListItems.js";
 export { storesListLocations } from "./clients/storesListLocations.js";
 export { storesListPossibleBudgetDeputies } from "./clients/storesListPossibleBudgetDeputies.js";
+export { storesListPurchaseOrders } from "./clients/storesListPurchaseOrders.js";
+export { storesListPurchaseSigners } from "./clients/storesListPurchaseSigners.js";
 export { storesListRequisitions } from "./clients/storesListRequisitions.js";
 export { storesListStock } from "./clients/storesListStock.js";
 export { storesListStockMovements } from "./clients/storesListStockMovements.js";
+export { storesPrintPurchaseOrder } from "./clients/storesPrintPurchaseOrder.js";
 export { storesReceiveBudgetRequest } from "./clients/storesReceiveBudgetRequest.js";
 export { storesRejectBudgetRequest } from "./clients/storesRejectBudgetRequest.js";
+export { storesRejectPurchaseOrder } from "./clients/storesRejectPurchaseOrder.js";
 export { storesRejectRequisition } from "./clients/storesRejectRequisition.js";
 export { storesReturnBudgetRequest } from "./clients/storesReturnBudgetRequest.js";
+export { storesReturnPurchaseOrder } from "./clients/storesReturnPurchaseOrder.js";
 export { storesSetBudgetDeputy } from "./clients/storesSetBudgetDeputy.js";
+export { storesSetPurchaseSettings } from "./clients/storesSetPurchaseSettings.js";
 export { storesSubmitBudgetRequest } from "./clients/storesSubmitBudgetRequest.js";
+export { storesSubmitPurchaseOrder } from "./clients/storesSubmitPurchaseOrder.js";
 export { storesSubmitRequisition } from "./clients/storesSubmitRequisition.js";
 export { storesUpdateBudgetRequest } from "./clients/storesUpdateBudgetRequest.js";
 export { storesUpdateItem } from "./clients/storesUpdateItem.js";
 export { storesUpdateLocation } from "./clients/storesUpdateLocation.js";
+export { storesUpdatePurchaseOrder } from "./clients/storesUpdatePurchaseOrder.js";
 export { storesUpdateRequisition } from "./clients/storesUpdateRequisition.js";
+export { storesWithdrawPurchaseOrder } from "./clients/storesWithdrawPurchaseOrder.js";
 export { subscriptionsAdminGetMailingList } from "./clients/subscriptionsAdminGetMailingList.js";
 export { subscriptionsAdminListMailingListSubscribers } from "./clients/subscriptionsAdminListMailingListSubscribers.js";
 export { subscriptionsAdminListMailingLists } from "./clients/subscriptionsAdminListMailingLists.js";
@@ -8495,6 +8508,11 @@ export {
   useStoresApproveBudgetRequest,
 } from "./hooks/useStoresApproveBudgetRequest.js";
 export {
+  storesApprovePurchaseOrderMutationKey,
+  storesApprovePurchaseOrderMutationOptions,
+  useStoresApprovePurchaseOrder,
+} from "./hooks/useStoresApprovePurchaseOrder.js";
+export {
   storesApproveRequisitionMutationKey,
   storesApproveRequisitionMutationOptions,
   useStoresApproveRequisition,
@@ -8524,6 +8542,11 @@ export {
   storesCreateLocationMutationOptions,
   useStoresCreateLocation,
 } from "./hooks/useStoresCreateLocation.js";
+export {
+  storesCreatePurchaseOrderMutationKey,
+  storesCreatePurchaseOrderMutationOptions,
+  useStoresCreatePurchaseOrder,
+} from "./hooks/useStoresCreatePurchaseOrder.js";
 export {
   storesCreateRequisitionMutationKey,
   storesCreateRequisitionMutationOptions,
@@ -8557,6 +8580,18 @@ export {
   storesGetBudgetRequestQueryOptions,
   useStoresGetBudgetRequest,
 } from "./hooks/useStoresGetBudgetRequest.js";
+export type { StoresGetPurchaseOrderQueryKey } from "./hooks/useStoresGetPurchaseOrder.js";
+export {
+  storesGetPurchaseOrderQueryKey,
+  storesGetPurchaseOrderQueryOptions,
+  useStoresGetPurchaseOrder,
+} from "./hooks/useStoresGetPurchaseOrder.js";
+export type { StoresGetPurchaseSettingsQueryKey } from "./hooks/useStoresGetPurchaseSettings.js";
+export {
+  storesGetPurchaseSettingsQueryKey,
+  storesGetPurchaseSettingsQueryOptions,
+  useStoresGetPurchaseSettings,
+} from "./hooks/useStoresGetPurchaseSettings.js";
 export type { StoresGetRequisitionQueryKey } from "./hooks/useStoresGetRequisition.js";
 export {
   storesGetRequisitionQueryKey,
@@ -8587,6 +8622,18 @@ export {
   storesListPossibleBudgetDeputiesQueryOptions,
   useStoresListPossibleBudgetDeputies,
 } from "./hooks/useStoresListPossibleBudgetDeputies.js";
+export type { StoresListPurchaseOrdersQueryKey } from "./hooks/useStoresListPurchaseOrders.js";
+export {
+  storesListPurchaseOrdersQueryKey,
+  storesListPurchaseOrdersQueryOptions,
+  useStoresListPurchaseOrders,
+} from "./hooks/useStoresListPurchaseOrders.js";
+export type { StoresListPurchaseSignersQueryKey } from "./hooks/useStoresListPurchaseSigners.js";
+export {
+  storesListPurchaseSignersQueryKey,
+  storesListPurchaseSignersQueryOptions,
+  useStoresListPurchaseSigners,
+} from "./hooks/useStoresListPurchaseSigners.js";
 export type { StoresListRequisitionsQueryKey } from "./hooks/useStoresListRequisitions.js";
 export {
   storesListRequisitionsQueryKey,
@@ -8605,6 +8652,12 @@ export {
   storesListStockMovementsQueryOptions,
   useStoresListStockMovements,
 } from "./hooks/useStoresListStockMovements.js";
+export type { StoresPrintPurchaseOrderQueryKey } from "./hooks/useStoresPrintPurchaseOrder.js";
+export {
+  storesPrintPurchaseOrderQueryKey,
+  storesPrintPurchaseOrderQueryOptions,
+  useStoresPrintPurchaseOrder,
+} from "./hooks/useStoresPrintPurchaseOrder.js";
 export {
   storesReceiveBudgetRequestMutationKey,
   storesReceiveBudgetRequestMutationOptions,
@@ -8616,6 +8669,11 @@ export {
   useStoresRejectBudgetRequest,
 } from "./hooks/useStoresRejectBudgetRequest.js";
 export {
+  storesRejectPurchaseOrderMutationKey,
+  storesRejectPurchaseOrderMutationOptions,
+  useStoresRejectPurchaseOrder,
+} from "./hooks/useStoresRejectPurchaseOrder.js";
+export {
   storesRejectRequisitionMutationKey,
   storesRejectRequisitionMutationOptions,
   useStoresRejectRequisition,
@@ -8626,15 +8684,30 @@ export {
   useStoresReturnBudgetRequest,
 } from "./hooks/useStoresReturnBudgetRequest.js";
 export {
+  storesReturnPurchaseOrderMutationKey,
+  storesReturnPurchaseOrderMutationOptions,
+  useStoresReturnPurchaseOrder,
+} from "./hooks/useStoresReturnPurchaseOrder.js";
+export {
   storesSetBudgetDeputyMutationKey,
   storesSetBudgetDeputyMutationOptions,
   useStoresSetBudgetDeputy,
 } from "./hooks/useStoresSetBudgetDeputy.js";
 export {
+  storesSetPurchaseSettingsMutationKey,
+  storesSetPurchaseSettingsMutationOptions,
+  useStoresSetPurchaseSettings,
+} from "./hooks/useStoresSetPurchaseSettings.js";
+export {
   storesSubmitBudgetRequestMutationKey,
   storesSubmitBudgetRequestMutationOptions,
   useStoresSubmitBudgetRequest,
 } from "./hooks/useStoresSubmitBudgetRequest.js";
+export {
+  storesSubmitPurchaseOrderMutationKey,
+  storesSubmitPurchaseOrderMutationOptions,
+  useStoresSubmitPurchaseOrder,
+} from "./hooks/useStoresSubmitPurchaseOrder.js";
 export {
   storesSubmitRequisitionMutationKey,
   storesSubmitRequisitionMutationOptions,
@@ -8656,10 +8729,20 @@ export {
   useStoresUpdateLocation,
 } from "./hooks/useStoresUpdateLocation.js";
 export {
+  storesUpdatePurchaseOrderMutationKey,
+  storesUpdatePurchaseOrderMutationOptions,
+  useStoresUpdatePurchaseOrder,
+} from "./hooks/useStoresUpdatePurchaseOrder.js";
+export {
   storesUpdateRequisitionMutationKey,
   storesUpdateRequisitionMutationOptions,
   useStoresUpdateRequisition,
 } from "./hooks/useStoresUpdateRequisition.js";
+export {
+  storesWithdrawPurchaseOrderMutationKey,
+  storesWithdrawPurchaseOrderMutationOptions,
+  useStoresWithdrawPurchaseOrder,
+} from "./hooks/useStoresWithdrawPurchaseOrder.js";
 export type { SubscriptionsAdminGetMailingListQueryKey } from "./hooks/useSubscriptionsAdminGetMailingList.js";
 export {
   subscriptionsAdminGetMailingListQueryKey,
@@ -11648,6 +11731,27 @@ export type { PublicWarningPropertiesColourAnyOfEnum } from "./models/PublicWarn
 export { publicWarningPropertiesColourAnyOfEnum } from "./models/PublicWarningPropertiesColourAnyOfEnum.js";
 export type { PublicWarnings } from "./models/PublicWarnings.js";
 export type { PublishedProducts } from "./models/PublishedProducts.js";
+export type { PurchaseAction } from "./models/PurchaseAction.js";
+export { purchaseAction } from "./models/PurchaseAction.js";
+export type { PurchaseContent } from "./models/PurchaseContent.js";
+export type { PurchaseDecisionPublic } from "./models/PurchaseDecisionPublic.js";
+export type { PurchaseDetail } from "./models/PurchaseDetail.js";
+export type { PurchaseDraft } from "./models/PurchaseDraft.js";
+export type { PurchaseEdit } from "./models/PurchaseEdit.js";
+export type { PurchaseLevel } from "./models/PurchaseLevel.js";
+export type { PurchaseLineInput } from "./models/PurchaseLineInput.js";
+export type { PurchaseLinePublic } from "./models/PurchaseLinePublic.js";
+export type { PurchasePage } from "./models/PurchasePage.js";
+export type { PurchasePerson } from "./models/PurchasePerson.js";
+export type { PurchasePrint } from "./models/PurchasePrint.js";
+export type { PurchaseReason } from "./models/PurchaseReason.js";
+export type { PurchaseRoundPublic } from "./models/PurchaseRoundPublic.js";
+export type { PurchaseSeen } from "./models/PurchaseSeen.js";
+export type { PurchaseSettings } from "./models/PurchaseSettings.js";
+export type { PurchaseStatus } from "./models/PurchaseStatus.js";
+export { purchaseStatus } from "./models/PurchaseStatus.js";
+export type { PurchaseSummary } from "./models/PurchaseSummary.js";
+export type { PurchaseVote } from "./models/PurchaseVote.js";
 export type { PushAccepted } from "./models/PushAccepted.js";
 export type { PushAgentDeviceListPublic } from "./models/PushAgentDeviceListPublic.js";
 export type { PushAgentDevicePublic } from "./models/PushAgentDevicePublic.js";
@@ -29701,6 +29805,25 @@ export { publicWarningPropertiesColourAnyOfEnumSchema } from "./zod/publicWarnin
 export { publicWarningSchema } from "./zod/publicWarningSchema.js";
 export { publicWarningsSchema } from "./zod/publicWarningsSchema.js";
 export { publishedProductsSchema } from "./zod/publishedProductsSchema.js";
+export { purchaseActionSchema } from "./zod/purchaseActionSchema.js";
+export { purchaseContentSchema } from "./zod/purchaseContentSchema.js";
+export { purchaseDecisionPublicSchema } from "./zod/purchaseDecisionPublicSchema.js";
+export { purchaseDetailSchema } from "./zod/purchaseDetailSchema.js";
+export { purchaseDraftSchema } from "./zod/purchaseDraftSchema.js";
+export { purchaseEditSchema } from "./zod/purchaseEditSchema.js";
+export { purchaseLevelSchema } from "./zod/purchaseLevelSchema.js";
+export { purchaseLineInputSchema } from "./zod/purchaseLineInputSchema.js";
+export { purchaseLinePublicSchema } from "./zod/purchaseLinePublicSchema.js";
+export { purchasePageSchema } from "./zod/purchasePageSchema.js";
+export { purchasePersonSchema } from "./zod/purchasePersonSchema.js";
+export { purchasePrintSchema } from "./zod/purchasePrintSchema.js";
+export { purchaseReasonSchema } from "./zod/purchaseReasonSchema.js";
+export { purchaseRoundPublicSchema } from "./zod/purchaseRoundPublicSchema.js";
+export { purchaseSeenSchema } from "./zod/purchaseSeenSchema.js";
+export { purchaseSettingsSchema } from "./zod/purchaseSettingsSchema.js";
+export { purchaseStatusSchema } from "./zod/purchaseStatusSchema.js";
+export { purchaseSummarySchema } from "./zod/purchaseSummarySchema.js";
+export { purchaseVoteSchema } from "./zod/purchaseVoteSchema.js";
 export { pushAcceptedSchema } from "./zod/pushAcceptedSchema.js";
 export { pushAgentDeviceListPublicSchema } from "./zod/pushAgentDeviceListPublicSchema.js";
 export { pushAgentDevicePublicSchema } from "./zod/pushAgentDevicePublicSchema.js";
@@ -31362,6 +31485,23 @@ export {
   storesApproveBudgetRequestStatus422Schema,
 } from "./zod/storesApproveBudgetRequestSchema.js";
 export {
+  storesApprovePurchaseOrderBodySchema,
+  storesApprovePurchaseOrderErrorSchema,
+  storesApprovePurchaseOrderHeaderIdempotencyKeySchema,
+  storesApprovePurchaseOrderHeadersSchema,
+  storesApprovePurchaseOrderHeaderXBarrelsOrganisationSchema,
+  storesApprovePurchaseOrderPathOrderIdSchema,
+  storesApprovePurchaseOrderPathSchema,
+  storesApprovePurchaseOrderResponseSchema,
+  storesApprovePurchaseOrderStatus200Schema,
+  storesApprovePurchaseOrderStatus400Schema,
+  storesApprovePurchaseOrderStatus401Schema,
+  storesApprovePurchaseOrderStatus403Schema,
+  storesApprovePurchaseOrderStatus404Schema,
+  storesApprovePurchaseOrderStatus409Schema,
+  storesApprovePurchaseOrderStatus422Schema,
+} from "./zod/storesApprovePurchaseOrderSchema.js";
+export {
   storesApproveRequisitionBodySchema,
   storesApproveRequisitionErrorSchema,
   storesApproveRequisitionPathRequisitionIdSchema,
@@ -31444,6 +31584,21 @@ export {
   storesCreateLocationStatus422Schema,
 } from "./zod/storesCreateLocationSchema.js";
 export {
+  storesCreatePurchaseOrderBodySchema,
+  storesCreatePurchaseOrderErrorSchema,
+  storesCreatePurchaseOrderHeaderIdempotencyKeySchema,
+  storesCreatePurchaseOrderHeadersSchema,
+  storesCreatePurchaseOrderHeaderXBarrelsOrganisationSchema,
+  storesCreatePurchaseOrderResponseSchema,
+  storesCreatePurchaseOrderStatus200Schema,
+  storesCreatePurchaseOrderStatus400Schema,
+  storesCreatePurchaseOrderStatus401Schema,
+  storesCreatePurchaseOrderStatus403Schema,
+  storesCreatePurchaseOrderStatus404Schema,
+  storesCreatePurchaseOrderStatus409Schema,
+  storesCreatePurchaseOrderStatus422Schema,
+} from "./zod/storesCreatePurchaseOrderSchema.js";
+export {
   storesCreateRequisitionBodySchema,
   storesCreateRequisitionErrorSchema,
   storesCreateRequisitionResponseSchema,
@@ -31522,6 +31677,36 @@ export {
   storesGetBudgetRequestStatus422Schema,
 } from "./zod/storesGetBudgetRequestSchema.js";
 export {
+  storesGetPurchaseOrderErrorSchema,
+  storesGetPurchaseOrderHeadersSchema,
+  storesGetPurchaseOrderHeaderXBarrelsOrganisationSchema,
+  storesGetPurchaseOrderPathOrderIdSchema,
+  storesGetPurchaseOrderPathSchema,
+  storesGetPurchaseOrderResponseSchema,
+  storesGetPurchaseOrderStatus200Schema,
+  storesGetPurchaseOrderStatus400Schema,
+  storesGetPurchaseOrderStatus401Schema,
+  storesGetPurchaseOrderStatus403Schema,
+  storesGetPurchaseOrderStatus404Schema,
+  storesGetPurchaseOrderStatus409Schema,
+  storesGetPurchaseOrderStatus422Schema,
+} from "./zod/storesGetPurchaseOrderSchema.js";
+export {
+  storesGetPurchaseSettingsErrorSchema,
+  storesGetPurchaseSettingsHeadersSchema,
+  storesGetPurchaseSettingsHeaderXBarrelsOrganisationSchema,
+  storesGetPurchaseSettingsQueryCurrencySchema,
+  storesGetPurchaseSettingsQuerySchema,
+  storesGetPurchaseSettingsResponseSchema,
+  storesGetPurchaseSettingsStatus200Schema,
+  storesGetPurchaseSettingsStatus400Schema,
+  storesGetPurchaseSettingsStatus401Schema,
+  storesGetPurchaseSettingsStatus403Schema,
+  storesGetPurchaseSettingsStatus404Schema,
+  storesGetPurchaseSettingsStatus409Schema,
+  storesGetPurchaseSettingsStatus422Schema,
+} from "./zod/storesGetPurchaseSettingsSchema.js";
+export {
   storesGetRequisitionErrorSchema,
   storesGetRequisitionPathRequisitionIdSchema,
   storesGetRequisitionPathSchema,
@@ -31584,6 +31769,41 @@ export {
   storesListPossibleBudgetDeputiesStatus422Schema,
 } from "./zod/storesListPossibleBudgetDeputiesSchema.js";
 export {
+  storesListPurchaseOrdersErrorSchema,
+  storesListPurchaseOrdersHeadersSchema,
+  storesListPurchaseOrdersHeaderXBarrelsOrganisationSchema,
+  storesListPurchaseOrdersQueryAssetIdSchema,
+  storesListPurchaseOrdersQueryBudgetYearSchema,
+  storesListPurchaseOrdersQueryMineSchema,
+  storesListPurchaseOrdersQueryPageSchema,
+  storesListPurchaseOrdersQueryRequisitionIdSchema,
+  storesListPurchaseOrdersQuerySchema,
+  storesListPurchaseOrdersQuerySizeSchema,
+  storesListPurchaseOrdersQueryStatusSchema,
+  storesListPurchaseOrdersQueryWaitingForMeSchema,
+  storesListPurchaseOrdersResponseSchema,
+  storesListPurchaseOrdersStatus200Schema,
+  storesListPurchaseOrdersStatus400Schema,
+  storesListPurchaseOrdersStatus401Schema,
+  storesListPurchaseOrdersStatus403Schema,
+  storesListPurchaseOrdersStatus404Schema,
+  storesListPurchaseOrdersStatus409Schema,
+  storesListPurchaseOrdersStatus422Schema,
+} from "./zod/storesListPurchaseOrdersSchema.js";
+export {
+  storesListPurchaseSignersErrorSchema,
+  storesListPurchaseSignersHeadersSchema,
+  storesListPurchaseSignersHeaderXBarrelsOrganisationSchema,
+  storesListPurchaseSignersResponseSchema,
+  storesListPurchaseSignersStatus200Schema,
+  storesListPurchaseSignersStatus400Schema,
+  storesListPurchaseSignersStatus401Schema,
+  storesListPurchaseSignersStatus403Schema,
+  storesListPurchaseSignersStatus404Schema,
+  storesListPurchaseSignersStatus409Schema,
+  storesListPurchaseSignersStatus422Schema,
+} from "./zod/storesListPurchaseSignersSchema.js";
+export {
   storesListRequisitionsErrorSchema,
   storesListRequisitionsQueryDepartmentIdSchema,
   storesListRequisitionsQueryMineSchema,
@@ -31625,6 +31845,21 @@ export {
   storesListStockStatus422Schema,
 } from "./zod/storesListStockSchema.js";
 export {
+  storesPrintPurchaseOrderErrorSchema,
+  storesPrintPurchaseOrderHeadersSchema,
+  storesPrintPurchaseOrderHeaderXBarrelsOrganisationSchema,
+  storesPrintPurchaseOrderPathOrderIdSchema,
+  storesPrintPurchaseOrderPathSchema,
+  storesPrintPurchaseOrderResponseSchema,
+  storesPrintPurchaseOrderStatus200Schema,
+  storesPrintPurchaseOrderStatus400Schema,
+  storesPrintPurchaseOrderStatus401Schema,
+  storesPrintPurchaseOrderStatus403Schema,
+  storesPrintPurchaseOrderStatus404Schema,
+  storesPrintPurchaseOrderStatus409Schema,
+  storesPrintPurchaseOrderStatus422Schema,
+} from "./zod/storesPrintPurchaseOrderSchema.js";
+export {
   storesReceiveBudgetRequestBodySchema,
   storesReceiveBudgetRequestErrorSchema,
   storesReceiveBudgetRequestHeadersSchema,
@@ -31657,6 +31892,23 @@ export {
   storesRejectBudgetRequestStatus422Schema,
 } from "./zod/storesRejectBudgetRequestSchema.js";
 export {
+  storesRejectPurchaseOrderBodySchema,
+  storesRejectPurchaseOrderErrorSchema,
+  storesRejectPurchaseOrderHeaderIdempotencyKeySchema,
+  storesRejectPurchaseOrderHeadersSchema,
+  storesRejectPurchaseOrderHeaderXBarrelsOrganisationSchema,
+  storesRejectPurchaseOrderPathOrderIdSchema,
+  storesRejectPurchaseOrderPathSchema,
+  storesRejectPurchaseOrderResponseSchema,
+  storesRejectPurchaseOrderStatus200Schema,
+  storesRejectPurchaseOrderStatus400Schema,
+  storesRejectPurchaseOrderStatus401Schema,
+  storesRejectPurchaseOrderStatus403Schema,
+  storesRejectPurchaseOrderStatus404Schema,
+  storesRejectPurchaseOrderStatus409Schema,
+  storesRejectPurchaseOrderStatus422Schema,
+} from "./zod/storesRejectPurchaseOrderSchema.js";
+export {
   storesRejectRequisitionBodySchema,
   storesRejectRequisitionErrorSchema,
   storesRejectRequisitionPathRequisitionIdSchema,
@@ -31687,6 +31939,23 @@ export {
   storesReturnBudgetRequestStatus422Schema,
 } from "./zod/storesReturnBudgetRequestSchema.js";
 export {
+  storesReturnPurchaseOrderBodySchema,
+  storesReturnPurchaseOrderErrorSchema,
+  storesReturnPurchaseOrderHeaderIdempotencyKeySchema,
+  storesReturnPurchaseOrderHeadersSchema,
+  storesReturnPurchaseOrderHeaderXBarrelsOrganisationSchema,
+  storesReturnPurchaseOrderPathOrderIdSchema,
+  storesReturnPurchaseOrderPathSchema,
+  storesReturnPurchaseOrderResponseSchema,
+  storesReturnPurchaseOrderStatus200Schema,
+  storesReturnPurchaseOrderStatus400Schema,
+  storesReturnPurchaseOrderStatus401Schema,
+  storesReturnPurchaseOrderStatus403Schema,
+  storesReturnPurchaseOrderStatus404Schema,
+  storesReturnPurchaseOrderStatus409Schema,
+  storesReturnPurchaseOrderStatus422Schema,
+} from "./zod/storesReturnPurchaseOrderSchema.js";
+export {
   storesSetBudgetDeputyBodySchema,
   storesSetBudgetDeputyErrorSchema,
   storesSetBudgetDeputyHeadersSchema,
@@ -31700,6 +31969,20 @@ export {
   storesSetBudgetDeputyStatus409Schema,
   storesSetBudgetDeputyStatus422Schema,
 } from "./zod/storesSetBudgetDeputySchema.js";
+export {
+  storesSetPurchaseSettingsBodySchema,
+  storesSetPurchaseSettingsErrorSchema,
+  storesSetPurchaseSettingsHeadersSchema,
+  storesSetPurchaseSettingsHeaderXBarrelsOrganisationSchema,
+  storesSetPurchaseSettingsResponseSchema,
+  storesSetPurchaseSettingsStatus200Schema,
+  storesSetPurchaseSettingsStatus400Schema,
+  storesSetPurchaseSettingsStatus401Schema,
+  storesSetPurchaseSettingsStatus403Schema,
+  storesSetPurchaseSettingsStatus404Schema,
+  storesSetPurchaseSettingsStatus409Schema,
+  storesSetPurchaseSettingsStatus422Schema,
+} from "./zod/storesSetPurchaseSettingsSchema.js";
 export {
   storesSubmitBudgetRequestBodySchema,
   storesSubmitBudgetRequestErrorSchema,
@@ -31716,6 +31999,23 @@ export {
   storesSubmitBudgetRequestStatus409Schema,
   storesSubmitBudgetRequestStatus422Schema,
 } from "./zod/storesSubmitBudgetRequestSchema.js";
+export {
+  storesSubmitPurchaseOrderBodySchema,
+  storesSubmitPurchaseOrderErrorSchema,
+  storesSubmitPurchaseOrderHeaderIdempotencyKeySchema,
+  storesSubmitPurchaseOrderHeadersSchema,
+  storesSubmitPurchaseOrderHeaderXBarrelsOrganisationSchema,
+  storesSubmitPurchaseOrderPathOrderIdSchema,
+  storesSubmitPurchaseOrderPathSchema,
+  storesSubmitPurchaseOrderResponseSchema,
+  storesSubmitPurchaseOrderStatus200Schema,
+  storesSubmitPurchaseOrderStatus400Schema,
+  storesSubmitPurchaseOrderStatus401Schema,
+  storesSubmitPurchaseOrderStatus403Schema,
+  storesSubmitPurchaseOrderStatus404Schema,
+  storesSubmitPurchaseOrderStatus409Schema,
+  storesSubmitPurchaseOrderStatus422Schema,
+} from "./zod/storesSubmitPurchaseOrderSchema.js";
 export {
   storesSubmitRequisitionErrorSchema,
   storesSubmitRequisitionPathRequisitionIdSchema,
@@ -31774,6 +32074,23 @@ export {
   storesUpdateLocationStatus422Schema,
 } from "./zod/storesUpdateLocationSchema.js";
 export {
+  storesUpdatePurchaseOrderBodySchema,
+  storesUpdatePurchaseOrderErrorSchema,
+  storesUpdatePurchaseOrderHeaderIdempotencyKeySchema,
+  storesUpdatePurchaseOrderHeadersSchema,
+  storesUpdatePurchaseOrderHeaderXBarrelsOrganisationSchema,
+  storesUpdatePurchaseOrderPathOrderIdSchema,
+  storesUpdatePurchaseOrderPathSchema,
+  storesUpdatePurchaseOrderResponseSchema,
+  storesUpdatePurchaseOrderStatus200Schema,
+  storesUpdatePurchaseOrderStatus400Schema,
+  storesUpdatePurchaseOrderStatus401Schema,
+  storesUpdatePurchaseOrderStatus403Schema,
+  storesUpdatePurchaseOrderStatus404Schema,
+  storesUpdatePurchaseOrderStatus409Schema,
+  storesUpdatePurchaseOrderStatus422Schema,
+} from "./zod/storesUpdatePurchaseOrderSchema.js";
+export {
   storesUpdateRequisitionBodySchema,
   storesUpdateRequisitionErrorSchema,
   storesUpdateRequisitionPathRequisitionIdSchema,
@@ -31787,6 +32104,23 @@ export {
   storesUpdateRequisitionStatus409Schema,
   storesUpdateRequisitionStatus422Schema,
 } from "./zod/storesUpdateRequisitionSchema.js";
+export {
+  storesWithdrawPurchaseOrderBodySchema,
+  storesWithdrawPurchaseOrderErrorSchema,
+  storesWithdrawPurchaseOrderHeaderIdempotencyKeySchema,
+  storesWithdrawPurchaseOrderHeadersSchema,
+  storesWithdrawPurchaseOrderHeaderXBarrelsOrganisationSchema,
+  storesWithdrawPurchaseOrderPathOrderIdSchema,
+  storesWithdrawPurchaseOrderPathSchema,
+  storesWithdrawPurchaseOrderResponseSchema,
+  storesWithdrawPurchaseOrderStatus200Schema,
+  storesWithdrawPurchaseOrderStatus400Schema,
+  storesWithdrawPurchaseOrderStatus401Schema,
+  storesWithdrawPurchaseOrderStatus403Schema,
+  storesWithdrawPurchaseOrderStatus404Schema,
+  storesWithdrawPurchaseOrderStatus409Schema,
+  storesWithdrawPurchaseOrderStatus422Schema,
+} from "./zod/storesWithdrawPurchaseOrderSchema.js";
 export { streakPublicSchema } from "./zod/streakPublicSchema.js";
 export { subjectKindSchema } from "./zod/subjectKindSchema.js";
 export { subjectSchema } from "./zod/subjectSchema.js";

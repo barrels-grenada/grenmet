@@ -6959,6 +6959,11 @@ export {
   useStoresApproveBudgetRequest,
 } from "./useStoresApproveBudgetRequest.js";
 export {
+  storesApprovePurchaseOrderMutationKey,
+  storesApprovePurchaseOrderMutationOptions,
+  useStoresApprovePurchaseOrder,
+} from "./useStoresApprovePurchaseOrder.js";
+export {
   storesApproveRequisitionMutationKey,
   storesApproveRequisitionMutationOptions,
   useStoresApproveRequisition,
@@ -6988,6 +6993,11 @@ export {
   storesCreateLocationMutationOptions,
   useStoresCreateLocation,
 } from "./useStoresCreateLocation.js";
+export {
+  storesCreatePurchaseOrderMutationKey,
+  storesCreatePurchaseOrderMutationOptions,
+  useStoresCreatePurchaseOrder,
+} from "./useStoresCreatePurchaseOrder.js";
 export {
   storesCreateRequisitionMutationKey,
   storesCreateRequisitionMutationOptions,
@@ -7021,6 +7031,18 @@ export {
   storesGetBudgetRequestQueryOptions,
   useStoresGetBudgetRequest,
 } from "./useStoresGetBudgetRequest.js";
+export type { StoresGetPurchaseOrderQueryKey } from "./useStoresGetPurchaseOrder.js";
+export {
+  storesGetPurchaseOrderQueryKey,
+  storesGetPurchaseOrderQueryOptions,
+  useStoresGetPurchaseOrder,
+} from "./useStoresGetPurchaseOrder.js";
+export type { StoresGetPurchaseSettingsQueryKey } from "./useStoresGetPurchaseSettings.js";
+export {
+  storesGetPurchaseSettingsQueryKey,
+  storesGetPurchaseSettingsQueryOptions,
+  useStoresGetPurchaseSettings,
+} from "./useStoresGetPurchaseSettings.js";
 export type { StoresGetRequisitionQueryKey } from "./useStoresGetRequisition.js";
 export {
   storesGetRequisitionQueryKey,
@@ -7051,6 +7073,18 @@ export {
   storesListPossibleBudgetDeputiesQueryOptions,
   useStoresListPossibleBudgetDeputies,
 } from "./useStoresListPossibleBudgetDeputies.js";
+export type { StoresListPurchaseOrdersQueryKey } from "./useStoresListPurchaseOrders.js";
+export {
+  storesListPurchaseOrdersQueryKey,
+  storesListPurchaseOrdersQueryOptions,
+  useStoresListPurchaseOrders,
+} from "./useStoresListPurchaseOrders.js";
+export type { StoresListPurchaseSignersQueryKey } from "./useStoresListPurchaseSigners.js";
+export {
+  storesListPurchaseSignersQueryKey,
+  storesListPurchaseSignersQueryOptions,
+  useStoresListPurchaseSigners,
+} from "./useStoresListPurchaseSigners.js";
 export type { StoresListRequisitionsQueryKey } from "./useStoresListRequisitions.js";
 export {
   storesListRequisitionsQueryKey,
@@ -7069,6 +7103,12 @@ export {
   storesListStockMovementsQueryOptions,
   useStoresListStockMovements,
 } from "./useStoresListStockMovements.js";
+export type { StoresPrintPurchaseOrderQueryKey } from "./useStoresPrintPurchaseOrder.js";
+export {
+  storesPrintPurchaseOrderQueryKey,
+  storesPrintPurchaseOrderQueryOptions,
+  useStoresPrintPurchaseOrder,
+} from "./useStoresPrintPurchaseOrder.js";
 export {
   storesReceiveBudgetRequestMutationKey,
   storesReceiveBudgetRequestMutationOptions,
@@ -7080,6 +7120,11 @@ export {
   useStoresRejectBudgetRequest,
 } from "./useStoresRejectBudgetRequest.js";
 export {
+  storesRejectPurchaseOrderMutationKey,
+  storesRejectPurchaseOrderMutationOptions,
+  useStoresRejectPurchaseOrder,
+} from "./useStoresRejectPurchaseOrder.js";
+export {
   storesRejectRequisitionMutationKey,
   storesRejectRequisitionMutationOptions,
   useStoresRejectRequisition,
@@ -7090,15 +7135,30 @@ export {
   useStoresReturnBudgetRequest,
 } from "./useStoresReturnBudgetRequest.js";
 export {
+  storesReturnPurchaseOrderMutationKey,
+  storesReturnPurchaseOrderMutationOptions,
+  useStoresReturnPurchaseOrder,
+} from "./useStoresReturnPurchaseOrder.js";
+export {
   storesSetBudgetDeputyMutationKey,
   storesSetBudgetDeputyMutationOptions,
   useStoresSetBudgetDeputy,
 } from "./useStoresSetBudgetDeputy.js";
 export {
+  storesSetPurchaseSettingsMutationKey,
+  storesSetPurchaseSettingsMutationOptions,
+  useStoresSetPurchaseSettings,
+} from "./useStoresSetPurchaseSettings.js";
+export {
   storesSubmitBudgetRequestMutationKey,
   storesSubmitBudgetRequestMutationOptions,
   useStoresSubmitBudgetRequest,
 } from "./useStoresSubmitBudgetRequest.js";
+export {
+  storesSubmitPurchaseOrderMutationKey,
+  storesSubmitPurchaseOrderMutationOptions,
+  useStoresSubmitPurchaseOrder,
+} from "./useStoresSubmitPurchaseOrder.js";
 export {
   storesSubmitRequisitionMutationKey,
   storesSubmitRequisitionMutationOptions,
@@ -7120,10 +7180,20 @@ export {
   useStoresUpdateLocation,
 } from "./useStoresUpdateLocation.js";
 export {
+  storesUpdatePurchaseOrderMutationKey,
+  storesUpdatePurchaseOrderMutationOptions,
+  useStoresUpdatePurchaseOrder,
+} from "./useStoresUpdatePurchaseOrder.js";
+export {
   storesUpdateRequisitionMutationKey,
   storesUpdateRequisitionMutationOptions,
   useStoresUpdateRequisition,
 } from "./useStoresUpdateRequisition.js";
+export {
+  storesWithdrawPurchaseOrderMutationKey,
+  storesWithdrawPurchaseOrderMutationOptions,
+  useStoresWithdrawPurchaseOrder,
+} from "./useStoresWithdrawPurchaseOrder.js";
 export type { SubscriptionsAdminGetMailingListQueryKey } from "./useSubscriptionsAdminGetMailingList.js";
 export {
   subscriptionsAdminGetMailingListQueryKey,

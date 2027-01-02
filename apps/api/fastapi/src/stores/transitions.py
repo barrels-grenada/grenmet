@@ -26,7 +26,14 @@ from typing import Any, Literal, NamedTuple
 
 from . import access
 from .exceptions import StoresStateError
-from .models import BudgetRequestStatus, BudgetStep, RequisitionStatus
+from .models import (
+    BudgetRequestStatus,
+    BudgetStep,
+    PurchaseAction,
+    PurchaseOrder,
+    PurchaseStatus,
+    RequisitionStatus,
+)
 
 RequisitionMove = Literal[
     "submit", "cancel", "approve", "reject", "deliver_partly", "deliver_in_full"
@@ -241,3 +248,28 @@ def move_requisition(
             refusal or f"A requisition cannot {move} from status {state.value}"
         )
     requisition.status = TRANSITIONS[move].target
+
+
+PURCHASE_MOVES = {
+    PurchaseAction.SUBMIT: ({PurchaseStatus.DRAFT}, PurchaseStatus.WAITING),
+    PurchaseAction.APPROVE: ({PurchaseStatus.WAITING}, PurchaseStatus.APPROVED),
+    PurchaseAction.RETURN: ({PurchaseStatus.WAITING}, PurchaseStatus.DRAFT),
+    PurchaseAction.REJECT: ({PurchaseStatus.WAITING}, PurchaseStatus.REJECTED),
+    PurchaseAction.WITHDRAW: (
+        {PurchaseStatus.DRAFT, PurchaseStatus.WAITING},
+        PurchaseStatus.WITHDRAWN,
+    ),
+}
+
+
+def move_purchase(
+    order: PurchaseOrder, action: PurchaseAction, *, next_step: int | None = None
+) -> None:
+    allowed, target = PURCHASE_MOVES[action]
+    if order.status not in allowed:
+        raise StoresStateError("The purchase order has moved on")
+    order.status = PurchaseStatus.WAITING if next_step is not None else target
+    order.step = next_step
+    if next_step is None:
+        order.candidates = []
+    order.version += 1

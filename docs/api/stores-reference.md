@@ -6,6 +6,59 @@
 
 How budget requests work, moved out of `apps/api/fastapi/src/stores/AGENTS.md` so agents load it only when they work on that area. The AGENTS.md file keeps the rules, the steps table, the deputy rules and the role table for administrators. Paths are under `apps/api/fastapi/`.
 
+## Purchase orders (#1894)
+
+The `purchase-orders` switch defaults off in every environment. Enabling it still
+requires the organisation's `purchasing` entitlement, explicit role grants and
+current employment in the department. See [access](auth-reference.md#purchase-orders)
+and [routes](contracts.md#stores-purchase-orders). The owner supplies the first
+department, its people and all limits. Nothing is seeded.
+
+- The preparer selects an approved, undelivered, single-line requisition they
+  can read in their department. Only one draft, waiting or approved order
+  can use a requisition at a time. After rejection or withdrawal a new order
+  starts approval from the beginning. `purchases._source` checks it again on edit and submission.
+  The asset must be in service in that organisation. Work Orders checks through
+  `organisations.product_hooks`. The supplier is text. Budget reference, year
+  and equipment identify the cost without posting to stock or a budget ledger.
+- A policy administrator saves ordered levels per organisation, department and
+  currency. Each level has a name, an inclusive minimum, primary signers and
+  optional backups. The first covers every total. Equal minima require separate
+  decisions. The administrator cannot name themselves or supply the policy for
+  an order they requested or prepared.
+- Before submission, each level reached by the total needs a live signer or
+  backup other than the requester and preparer. A refusal names the level
+  in the draft and in the submission error. If a signer loses access later,
+  the submitted order still waits for that step.
+- Submission copies the complete terms and level list into a new
+  `purchase_round` row. Each applicable level needs one approval, in order,
+  based on the full payable line total including charges. All amounts are
+  integer minor units in the order currency. No conversion or multiplication
+  by quantity. Later settings affect future submissions only.
+- Backups can act immediately. The order carries the current candidates for
+  the inbox. Exclude the requester, preparer and previous signers. Check live
+  grants, membership, account and employment again at decision time. If nobody
+  qualifies, restore an eligible signer or have an independent policy administrator
+  return the order with a reason. There is no automatic substitution or skipped step.
+- A return allows editing. Resubmission starts at the first level with a new
+  round and preserves earlier decisions. Rejection and withdrawal end the order.
+  Final approval makes the order immutable and printable. Dispatch is manual.
+- The order row lock serialises decisions. The last approval also locks the
+  organisation and Grenada calendar year's counter with an atomic upsert.
+  Decision, number, history and retry record commit together. Rollback and
+  retries leave no gaps. Numbers restart each year. The fiscal year is separate.
+  No background job or notifications.
+
+**Retention.** Account erasure retains the organisation's orders,
+frozen terms and levels, decision reasons, timestamps and account IDs as a
+business record. Detail resolves all names in one lookup, using account IDs
+from the order, levels and decisions. Names stay out of stored rounds and
+decisions. Erased accounts display “Former staff member”.
+Erasure removes eligibility. Supplier, budget reference, amounts, decisions'
+reasons and the copied terms and levels are sensitive in shared history.
+There is no scheduled purge of these records. Keep personal details out of
+free text.
+
 ## Budget requests (#1894, `src/stores/budget.py`)
 
 A supplied `X-Barrels-Organisation` on a budget request, deputy or Stores access

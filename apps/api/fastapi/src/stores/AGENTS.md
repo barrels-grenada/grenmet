@@ -33,6 +33,16 @@ Roles are seeded (`stores-requester`, `stores-approver`, `stores-keeper`) and no
 
 With no UI: `POST /api/v1/auth/role-assignments` (superuser) with `{"user_id": "<uuid>", "role_id": "<uuid of the stores role>", "scope": "DEPARTMENT", "department_id": "<department id>", "organisation_id": "<org id>"}`; list roles with `GET /api/v1/auth/roles` to find the `role_id`.
 
+## Purchase orders (#1894)
+
+`purchase_router.py` gates every route on `purchase-orders` (off everywhere).
+Use the `purchasing` entitlement and explicit organisation grants, live employment
+for department, Stores access for the source and the registered asset hook.
+`purchases.py` limits drafts to one line. Freeze all terms and levels on each
+submission. Recheck signers live, never skip a step, and issue the number
+inside the last decision transaction. No stock movement, job or notice.
+See `docs/api/stores-reference.md` and `tests/stores/test_purchase_orders.py`.
+
 ## Budget requests (#1894, `budget.py`)
 
 The `ops-budget` release switch gates the signer sweep and transition-time signer notices.

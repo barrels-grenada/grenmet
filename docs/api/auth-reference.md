@@ -61,9 +61,30 @@ again, a sign-in link, a deletion) does not. A held verification link is told to
 - **Own-edit audit (#2906):** `update_account_profile` and `update_user_me` write one `account` audit row per edit in the same transaction (`record_type` `account_profile` for name, middle name, title; `account_email` for the address). `update_user` (administrator edits) writes the same rows under the signed-in actor. Every value is `sensitive`; the phone is never copied (HR audit tracks it). Deletion redacts the values (`redact_account_edit_audit`). Tests `test_account_edit_audit.py`.
 - **Own-edit audit (#2906):** `update_account_profile` and `update_user_me` write one `account` audit row per edit in the same transaction (`record_type` `account_profile` for name, middle name, title; `account_email` for the address). `update_user` (administrator edits) writes the same rows under the signed-in actor. Every value is `sensitive`; the phone is never copied (HR audit tracks it). Deletion redacts the values (`redact_account_edit_audit`) and the phone history in the HR audit rows `account_contact` and `user_profile` (`redact_phone_audit`; HR audit history of cleared profile and address fields is redacted by `hr/account_deletion.py`, #3532). Tests `test_account_edit_audit.py`.
 
+### Purchase orders
+
+No default role grants access to purchase orders. An owner with two-step
+sign-in grants the roles. Neither ownership nor superuser status gives access.
+Every role includes `purchasing.orders.read` for the current department.
+Only the preparer sees an order before first submission. After submission
+department readers can also see returns, revisions and terminal orders.
+
+| Role | Additional keys and limits |
+| --- | --- |
+| `purchasing-reader` | None. Readers may print approved orders. |
+| `purchasing-preparer` | `purchasing.orders.write`, `.submit`, `.withdraw` on own orders. Draft and submit also require source requisition access and `workorders.assets.read`. |
+| `purchasing-signer` | `purchasing.orders.decide` at an assigned step, once per round, never as requester or preparer |
+| `purchasing-policy` | `purchasing.settings.manage` for department setup and `purchasing.orders.recover` for a blocked return only, subject to the same independence rules |
+
+Settings writes and decisions require fresh two-step verification, including
+returns by an administrator. Read flags describe available actions before
+that challenge. The platform gives owners and administrators the team
+management key (`purchasing.team.manage`) when entitled. It opens no orders or
+settings. Only an owner can grant a purchase role.
+
 ### Step-up and reactivation
 
-- **Step-up apps (#3934):** `POST /sessions/me/step-up` steps up a `barrels-admin`, `hr` or `gaa-admin` (GMS portal) session (`step_up.STEP_UP_APP_KEYS`), and an `ops` session for the Janitor access writes alone (#5225), each stamp its own session's; `require_step_up(app_key=)` checks the session's own app. Passkey step-up covers the same three apps (#4185): `two_step._step_up_app_key` takes the app from the caller's own session, the request stores that app's return address (`view_pay` is the action key for pay reads), and redeem stamps only the session that asked; a session of any other app is refused 403. The ceremony, RP ID and origin stay on the auth site, so no env changes. **Stamp bound to its action (#4247):** `session.step_up_action` is `view_pay` or `other_admin` (every other passkey action is stored as `other_admin`; the code step-up takes an optional `action`), NULL when none was named (session-wide, as before); `require_step_up(action=)` refuses a stamp of the other action (pay reads pass `view_pay`). **Role assignments from Barrels HR:** `require_assignment_step_up` also accepts an `hr` session's code on create, update and delete of `/auth/role-assignments`; console roles and role definitions do not. **No portal exemption (#4203):** `require_step_up_on_console` asks a superuser for a fresh step-up on a `barrels-admin` or `gaa-admin` session (`console_only=True`: console alone, for console roles, deletes, access reviews and reactivation); the portal screens show `use-step-up-retry` on 403 `step_up_required`.
+- **Step-up apps (#3934):** `POST /sessions/me/step-up` steps up a `barrels-admin`, `hr` or `gaa-admin` (GMS portal) session (`step_up.STEP_UP_APP_KEYS`), and an `ops` session for Janitor access writes (#5225) and purchase decisions and settings (#1894), each stamp its own session's; `require_step_up(app_key=)` checks the session's own app. Passkey step-up covers the same three apps (#4185): `two_step._step_up_app_key` takes the app from the caller's own session, the request stores that app's return address (`view_pay` is the action key for pay reads), and redeem stamps only the session that asked; a session of any other app is refused 403. The ceremony, RP ID and origin stay on the auth site, so no env changes. **Stamp bound to its action (#4247):** `session.step_up_action` is `view_pay` or `other_admin` (every other passkey action is stored as `other_admin`; the code step-up takes an optional `action`), NULL when none was named (session-wide, as before); `require_step_up(action=)` refuses a stamp of the other action (pay reads pass `view_pay`). **Role assignments from Barrels HR:** `require_assignment_step_up` also accepts an `hr` session's code on create, update and delete of `/auth/role-assignments`; console roles and role definitions do not. **No portal exemption (#4203):** `require_step_up_on_console` asks a superuser for a fresh step-up on a `barrels-admin` or `gaa-admin` session (`console_only=True`: console alone, for console roles, deletes, access reviews and reactivation); the portal screens show `use-step-up-retry` on 403 `step_up_required`.
 - **Reactivation (#3453):** deactivating leaves role assignments and links in place, so `PATCH /auth/users/{id}` with `is_active: true` on an inactive account that holds a console role (`step_up.holds_console_role`) or is a superuser (the flag survives deactivation) needs a real step-up with no GMS portal exception (`require_step_up_to_reactivate`), checked read-only before any lock or write. Employment restore is gated in `hr` (#3347). No other path sets `is_active` true.
 
 ### Profile fields

@@ -14,6 +14,7 @@ from src.organisations import product_hooks
 
 from .models import (
     WorkOrder,
+    WorkOrderAsset,
     WorkOrderCheck,
     WorkOrderEvent,
     WorkOrderLine,
@@ -292,7 +293,23 @@ async def unnamed_work(
     return {source for source in found if source is not None}
 
 
+async def active_asset_exists(
+    session: AsyncSession, organisation_id: str, asset_id: str
+) -> bool:
+    asset = await session.scalar(
+        select(WorkOrderAsset.id)
+        .where(
+            WorkOrderAsset.organisation_id == organisation_id,
+            WorkOrderAsset.id == asset_id,
+            WorkOrderAsset.in_service.is_(True),
+        )
+        .with_for_update(read=True)
+    )
+    return asset is not None
+
+
 def register() -> None:
+    product_hooks.register_asset_check(active_asset_exists)
     product_hooks.register_order_assignment(current_assignment)
     product_hooks.register_order_completion(completed_since)
     product_hooks.register_unnamed_work(unnamed_work)

@@ -3,7 +3,7 @@
 import logging
 import uuid
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.audit import service as audit_service
@@ -347,7 +347,7 @@ async def _authority(session: AsyncSession, ctx: Context) -> tuple[set[str], set
     )
 
 
-def _readable(
+def _visible_for_change(
     ctx: Context, req: Requisition, approve: set[str], manage: set[str]
 ) -> bool:
     if req.organisation_id != ctx.organisation_id:
@@ -364,28 +364,23 @@ async def _load(
     session: AsyncSession,
     ctx: Context,
     requisition_id: uuid.UUID,
-    *,
-    lock: bool = False,
 ) -> tuple[Requisition, set[str], set[str]]:
     access.require(ctx, access.VIEW)
     statement = select(Requisition).where(Requisition.id == requisition_id)
-    if lock:
-        # The accounts before the row, as in a deletion: the notices of a change name
-        # whoever asked, and read the name after this wait. A deleted person changes and
-        # decides nothing.
-        requester_id = await session.scalar(
-            select(Requisition.requester_user_id).where(
-                Requisition.id == requisition_id
-            )
-        )
-        await grants.hold_accounts(session, ctx.user.id, requester_id or ctx.user.id)
-        await grants.refuse_deleted_account(session, ctx.user.id)
-        statement = statement.with_for_update(of=Requisition).execution_options(
-            populate_existing=True
-        )
+    # The accounts before the row, as in a deletion: the notices of a change name
+    # whoever asked, and read the name after this wait. A deleted person changes and
+    # decides nothing.
+    requester_id = await session.scalar(
+        select(Requisition.requester_user_id).where(Requisition.id == requisition_id)
+    )
+    await grants.hold_accounts(session, ctx.user.id, requester_id or ctx.user.id)
+    await grants.refuse_deleted_account(session, ctx.user.id)
+    statement = statement.with_for_update(of=Requisition).execution_options(
+        populate_existing=True
+    )
     req = await session.scalar(statement)
     approve, manage = await _authority(session, ctx)
-    if req is None or not _readable(ctx, req, approve, manage):
+    if req is None or not _visible_for_change(ctx, req, approve, manage):
         raise StoresNotFoundError("Requisition")
     return req, approve, manage
 
@@ -464,7 +459,7 @@ async def update_requisition(
     payload: RequisitionUpdate,
 ) -> Requisition:
     access.require(ctx, access.REQUEST)
-    req, _, _ = await _load(session, ctx, requisition_id, lock=True)
+    req, _, _ = await _load(session, ctx, requisition_id)
     _require_owner(ctx, req)
     if req.status not in transitions.EDITABLE:
         raise StoresStateError("Only a draft requisition can be edited")
@@ -485,7 +480,7 @@ async def submit_requisition(
     session: AsyncSession, ctx: Context, requisition_id: uuid.UUID
 ) -> Requisition:
     access.require(ctx, access.REQUEST)
-    req, _, _ = await _load(session, ctx, requisition_id, lock=True)
+    req, _, _ = await _load(session, ctx, requisition_id)
     _require_owner(ctx, req)
     if not transitions.can_move(req.status, "submit"):
         raise StoresStateError("Only a draft requisition can be submitted")
@@ -501,7 +496,7 @@ async def submit_requisition(
 async def cancel_requisition(
     session: AsyncSession, ctx: Context, requisition_id: uuid.UUID
 ) -> Requisition:
-    req, _, _ = await _load(session, ctx, requisition_id, lock=True)
+    req, _, _ = await _load(session, ctx, requisition_id)
     _require_owner(ctx, req)
     if not transitions.can_move(req.status, "cancel"):
         raise StoresStateError("Only a draft or submitted requisition can be cancelled")
@@ -527,7 +522,7 @@ async def approve_requisition(
     requisition_id: uuid.UUID,
     payload: RequisitionApprove,
 ) -> Requisition:
-    req, approve, _ = await _load(session, ctx, requisition_id, lock=True)
+    req, approve, _ = await _load(session, ctx, requisition_id)
     _require_decider(ctx, req, approve)
     by_id = {line.id: line for line in req.lines}
     overrides = {
@@ -566,7 +561,7 @@ async def reject_requisition(
     requisition_id: uuid.UUID,
     payload: RequisitionReject,
 ) -> Requisition:
-    req, approve, _ = await _load(session, ctx, requisition_id, lock=True)
+    req, approve, _ = await _load(session, ctx, requisition_id)
     _require_decider(ctx, req, approve)
     audit_service.set_actor(session, ctx.user.id)
     transitions.move_requisition(req, "reject")
@@ -585,7 +580,7 @@ async def reject_requisition(
 async def lock_for_delivery(
     session: AsyncSession, ctx: Context, requisition_id: uuid.UUID
 ) -> Requisition:
-    req, _, manage = await _load(session, ctx, requisition_id, lock=True)
+    req, _, manage = await _load(session, ctx, requisition_id)
     if req.department_id not in manage:
         raise StoresPermissionError("No stores authority for this department")
     return req
@@ -650,10 +645,44 @@ async def deliver_requisition(
     return req
 
 
+async def _read_requisition_scope(
+    session: AsyncSession, ctx: Context, *, mine: bool = False
+) -> ColumnElement[bool]:
+    """Read paths only. Changing a requisition still requires the original scope."""
+    from . import purchases  # Purchase drafts read their source through this service.
+
+    access.require(ctx, access.VIEW)
+    visible = Requisition.requester_user_id == ctx.user.id
+    if not mine:
+        approve, manage = await _authority(session, ctx)
+        departments = approve | manage
+        if departments:
+            visible = or_(
+                visible,
+                (Requisition.department_id.in_(departments))
+                & (Requisition.status != RequisitionStatus.DRAFT),
+            )
+        if (
+            ctx.department_id not in departments
+            and await purchases.can_read_approved_sources(session, ctx)
+        ):
+            visible = or_(
+                visible,
+                (Requisition.department_id == ctx.department_id)
+                & (Requisition.status == RequisitionStatus.APPROVED),
+            )
+    return (Requisition.organisation_id == ctx.organisation_id) & visible
+
+
 async def get_requisition(
     session: AsyncSession, ctx: Context, requisition_id: uuid.UUID
 ) -> Requisition:
-    req, _, _ = await _load(session, ctx, requisition_id)
+    visible = await _read_requisition_scope(session, ctx)
+    req = await session.scalar(
+        select(Requisition).where(Requisition.id == requisition_id, visible)
+    )
+    if req is None:
+        raise StoresNotFoundError("Requisition")
     return req
 
 
@@ -667,17 +696,7 @@ async def list_requisitions(
     skip: int,
     limit: int,
 ) -> tuple[list[Requisition], int]:
-    access.require(ctx, access.VIEW)
-    approve, manage = await _authority(session, ctx)
-    readable = approve | manage
-    visible = Requisition.requester_user_id == ctx.user.id
-    if readable and not mine:
-        visible = or_(
-            visible,
-            (Requisition.department_id.in_(readable))
-            & (Requisition.status != RequisitionStatus.DRAFT),
-        )
-    filters = [Requisition.organisation_id == ctx.organisation_id, visible]
+    filters = [await _read_requisition_scope(session, ctx, mine=mine)]
     if statuses:
         filters.append(Requisition.status.in_(statuses))
     if department_id:

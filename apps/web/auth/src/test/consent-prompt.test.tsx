@@ -177,8 +177,7 @@ describe("when it asks", () => {
       expect(readSavedConsent()).toBe(asksAgain ? null : "declined");
       cleanup();
       localStorage.clear();
-      // biome-ignore lint/suspicious/noDocumentCookie: the test clears the shared choice.
-      document.cookie = `${CONSENT_COOKIE}=; Max-Age=0; Path=/`;
+      writeBrowserCookie(`${CONSENT_COOKIE}=; Max-Age=0; Path=/`);
       forgetDeclineInMemory();
     }
   });

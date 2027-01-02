@@ -469,6 +469,7 @@ async def revoke_role_link(
 
 
 async def _hr_admins(session: AsyncSession, org_ids: list[str]) -> set[str]:
+    """The organisations that have an HR administrator for the whole organisation."""
     from src.auth.delegation import valid_delegated_assignments
 
     now = utc_now()
@@ -478,6 +479,7 @@ async def _hr_admins(session: AsyncSession, org_ids: list[str]) -> set[str]:
             UserRoleAssignment.role_id.in_(
                 select(Role.id).where(Role.name == "hr-admin")
             ),
+            UserRoleAssignment.scope == RoleAssignmentScope.ALL,
             UserRoleAssignment.effective_from <= now,
             UserRoleAssignment.effective_to.is_(None)
             | (UserRoleAssignment.effective_to > now),
@@ -495,10 +497,13 @@ async def appoint_first_hr_admin(
 ) -> UserRoleAssignment:
     from src.auth.eligibility import is_staff_eligible
     from src.auth.email_verification import EmailNotVerifiedError
+    from src.organisations import grants
     from src.staff.models import Organisation
 
     if actor.id == user_id:
         raise AuthorizationError("You cannot appoint yourself.")
+    # The account first, as closing an account does, then the organisation.
+    target = await grants.lock_user(session, user_id)
     # Serialize appointments before reading holders. NO KEY UPDATE leaves
     # foreign key checks by ordinary role writers free to take KEY SHARE.
     org = await session.get(
@@ -520,9 +525,6 @@ async def appoint_first_hr_admin(
         )
         conflict.extra = {"code": "hr_admin_exists"}
         raise conflict
-    target = await session.get(User, user_id)
-    if target is None:
-        raise NotFoundError(ERROR_USER_NOT_FOUND)
     if not target.is_active:
         raise AppException("This account is closed or inactive.", 400)
     try:

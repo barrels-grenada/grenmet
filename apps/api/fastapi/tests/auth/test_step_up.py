@@ -2323,8 +2323,110 @@ async def test_first_hr_admin_refusals(
         "inactive": 400,
         "suspended": 400,
     }.get(case, 403), result.text
-    if case == "self":
-        assert "yourself" in result.text
+    reasons = {
+        "self": "appoint yourself",
+        "inactive": "closed or inactive",
+        "pending": "not ready for staff sign-in",
+        "suspended": "organisation is inactive",
+        "no-hr": "does not have HR",
+        "ended": "employment has ended",
+        "unverified": "email_verification_required",
+        "stale": "step_up_required",
+        "no-mfa": "with your authenticator",
+    }
+    assert reasons.get(case, "").lower() in result.text.lower(), result.text
+
+
+@pytest.mark.parametrize("scope", ["DEPARTMENT", "SELF"])
+async def test_first_hr_admin_counts_only_the_whole_organisation(
+    async_client, db_async: AsyncSession, scope: str
+) -> None:
+    from src.auth.models import RoleAssignmentScope
+    from tests.factories import assign_role
+
+    admin = await make_admin(db_async, stepped_up=True)
+    holder = await make_user(db_async)
+    target = await make_user(db_async)
+    role, _ = await make_role_with_permission(db_async, role_name="hr-admin")
+    dept = await make_department(db_async)
+    await make_employee(db_async, user=holder, department_id=dept.id)
+    await assign_role(
+        db_async,
+        user=holder,
+        role=role,
+        scope=RoleAssignmentScope(scope),
+        department_id=dept.id if scope == "DEPARTMENT" else None,
+    )
+    await db_async.commit()
+    options = await async_client.get(
+        "/api/v1/auth/admin/organisations", headers=admin.headers
+    )
+    gaa = next(o for o in options.json()["data"] if o["id"] == "gaa")
+    assert gaa["has_hr_admin"] is False
+    response = await async_client.post(
+        APPOINT, headers=admin.headers, json={"user_id": str(target.id)}
+    )
+    assert response.status_code == 201, response.text
+
+
+async def test_first_hr_admin_reads_the_account_after_its_lock(
+    async_client, db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.auth.models import UserRoleAssignment
+    from src.organisations import grants
+
+    admin = await make_admin(db_async, stepped_up=True)
+    target = await make_user(db_async)
+    await make_role_with_permission(db_async, role_name="hr-admin")
+    await db_async.commit()
+    take = grants._take_account_lock
+
+    async def closed_while_waiting(session: AsyncSession, user_id) -> None:
+        await take(session, user_id)
+        target.is_active = False
+        await db_async.commit()
+
+    monkeypatch.setattr(grants, "_take_account_lock", closed_while_waiting)
+    response = await async_client.post(
+        APPOINT, headers=admin.headers, json={"user_id": str(target.id)}
+    )
+    assert response.status_code == 400, response.text
+    assert "closed or inactive" in response.text
+    assert (
+        await db_async.scalar(
+            select(UserRoleAssignment).where(UserRoleAssignment.user_id == target.id)
+        )
+        is None
+    )
+
+
+async def test_first_hr_admin_is_undone_when_the_audit_fails(
+    async_client, db_async: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.auth import admin_service
+    from src.auth.models import UserRoleAssignment
+
+    admin = await make_admin(db_async, stepped_up=True)
+    target = await make_user(db_async)
+    await make_role_with_permission(db_async, role_name="hr-admin")
+    await db_async.commit()
+    target_id = target.id
+
+    async def fail(*_args: object, **_kwargs: object) -> None:
+        raise RuntimeError("audit")
+
+    monkeypatch.setattr(admin_service, "_audit", fail)
+    with pytest.raises(RuntimeError, match="audit"):
+        await async_client.post(
+            APPOINT, headers=admin.headers, json={"user_id": str(target_id)}
+        )
+    await db_async.rollback()
+    assert (
+        await db_async.scalar(
+            select(UserRoleAssignment).where(UserRoleAssignment.user_id == target_id)
+        )
+        is None
+    )
 
 
 async def test_first_hr_admin_only_once(async_client, db_async: AsyncSession) -> None:

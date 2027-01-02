@@ -54,3 +54,19 @@ it.each([
   await expect(submit()).rejects.toThrow(`notice=${notice}`);
   expect(api.appointFirstHrAdmin).toHaveBeenCalledTimes(1);
 });
+it.each([
+  ["a person who is not a superuser", { isSuperuser: false }],
+  ["somebody who was refused", { status: "refused" }],
+  ["the person themselves", { userId: id }],
+])("does nothing for %s", async (_who, change) => {
+  api.requireGate.mockResolvedValue({
+    status: "staff",
+    isSuperuser: true,
+    userId: "other",
+    accessToken: "token",
+    ...change,
+  });
+  await expect(submit()).rejects.toThrow("/people");
+  expect(api.verifyStepUp).not.toHaveBeenCalled();
+  expect(api.appointFirstHrAdmin).not.toHaveBeenCalled();
+});

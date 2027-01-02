@@ -175,11 +175,9 @@ ALLOWED_POSTGRES_IMAGES = frozenset(
         "postgis/postgis:18-3.7@sha256:c5d1ba4292ff7b4471ff41cd515c677633797b72cdd2a7bb691cadaab91f1a1f",
     }
 )
-# A rehearsal runs on what production runs: the reviewed 17 image of
-# restore-live-rehearsal.sh, until the upgrade (docs/operations/postgres-18-upgrade.md).
-# Only a rehearsal may use it. 17 cannot read a dump of 18, so a forgotten change stops
-# the rehearsal and never passes it.
-REHEARSAL_POSTGRES_IMAGE = "postgres:17@sha256:67f41722b7a8cbdb868a44a4995c846eddfdc2973bccb291ce937dce88ad5675"
+# A rehearsal runs on what production runs: the reviewed 18 image of
+# restore-live-rehearsal.sh. Change both with production's next major.
+REHEARSAL_POSTGRES_IMAGE = "postgres:18@sha256:b9f6b8ff03b62f3cfd9d9ba3fe56226a9991c79d3fb46fd46536263bf02be553"
 
 # The rows of every table, counted one by one. A partitioned table counts its partitions.
 EXACT_COUNTS_SQL = """

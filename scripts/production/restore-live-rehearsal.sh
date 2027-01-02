@@ -15,8 +15,8 @@
 # with the same provisioning scripts), because the real one needs the secrets of a server.
 set -euo pipefail
 name=grenmet-rehearsal
-# What production ran on 22 December 2026 (CORE_POSTGRES_IMAGE in the log of its deploy).
-image=${REHEARSAL_IMAGE:-postgres:17@sha256:67f41722b7a8cbdb868a44a4995c846eddfdc2973bccb291ce937dce88ad5675}
+# What production runs (CORE_POSTGRES_IMAGE, docs/operations/postgres-18-upgrade.md).
+image=${REHEARSAL_IMAGE:-postgres:18@sha256:b9f6b8ff03b62f3cfd9d9ba3fe56226a9991c79d3fb46fd46536263bf02be553}
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 databases="app_prod wxwatch wxproducts eregister janitorial transport gms_cms"
 
@@ -132,7 +132,7 @@ services:
     stop_grace_period: 60s
     env_file: [live.env]
     volumes:
-      - pgdata:${REHEARSAL_MOUNT:-/var/lib/postgresql/data}
+      - pgdata:${REHEARSAL_MOUNT:-/var/lib/postgresql}
       - $here/../../infra/postgres/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
       - $here/../../infra/postgres/grant-api-runtime.sh:/opt/grenmet/grant-api-runtime.sh:ro
       - $here/../../infra/postgres/grant-wxproducts-runtime.sh:/opt/grenmet/grant-wxproducts-runtime.sh:ro
@@ -144,17 +144,17 @@ services:
     image: $image
     restart: always
     environment: { PGHOST: db, PGUSER: app, PGPASSWORD: invented-0, PGDATABASE: app_prod }
-    tmpfs: ["${REHEARSAL_MOUNT:-/var/lib/postgresql/data}"]
+    tmpfs: ["${REHEARSAL_MOUNT:-/var/lib/postgresql}"]
     entrypoint: ["sh", "-c", "while sleep 1; do psql -X -q -c 'INSERT INTO public.rehearsal_writes DEFAULT VALUES'; done"]
   worker:
     image: $image
     restart: on-failure:3
-    tmpfs: ["${REHEARSAL_MOUNT:-/var/lib/postgresql/data}"]
+    tmpfs: ["${REHEARSAL_MOUNT:-/var/lib/postgresql}"]
     entrypoint: ["sleep", "infinity"]
   redis:
     image: $image
     restart: always
-    tmpfs: ["${REHEARSAL_MOUNT:-/var/lib/postgresql/data}"]
+    tmpfs: ["${REHEARSAL_MOUNT:-/var/lib/postgresql}"]
     entrypoint: ["sleep", "infinity"]
 volumes:
   pgdata:

@@ -17,7 +17,7 @@ import {
 } from "./restore-drill-kit.mjs";
 
 const LIVE_REHEARSAL_IMAGE =
-  /^image=\$\{REHEARSAL_IMAGE:-(postgres:17@sha256:[0-9a-f]{64})\}$/mu;
+  /^image=\$\{REHEARSAL_IMAGE:-(postgres:18@sha256:[0-9a-f]{64})\}$/mu;
 const PRESTART_SETTINGS =
   /^ {2}prestart:\n.*?^ {4}environment:\n(.*?)^ {4}\w/msu;
 const SETTING_LINE = /^ {6}([A-Z_]+): (.*)$/gmu;
@@ -45,8 +45,10 @@ test("a rehearsal runs on the PostgreSQL that production runs, and says so", () 
     assert.equal(run.result.rehearsal.postgres_image, image);
     assert.ok(run.stdout.includes(`PostgreSQL: \`${image}\``));
   }
-  // The ordinary drill keeps its own images.
-  const ordinary = drillRun({ flags: ["--image", image] });
+  // The ordinary drill keeps its own list: 17 is no longer on it.
+  const ordinary = drillRun({
+    flags: ["--image", `postgres:17@sha256:${"7".repeat(64)}`],
+  });
   assert.equal(ordinary.code, 2);
   assert.ok(ordinary.stderr.includes("--image must be one of"));
   assert.deepEqual(ordinary.argv, []);

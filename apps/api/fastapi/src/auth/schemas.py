@@ -792,7 +792,9 @@ class SessionLoginResponse(SessionAuthenticationBase):
 
 
 class SessionAccessTokenResponse(SessionAuthenticationBase):
-    pass
+    #: Told to Events only, which then keeps this account out of individual
+    #: analytics. True only for a recorded date of birth that says under 13.
+    recorded_under_13: bool | None = None
 
 
 class NewPassword(BaseModel):

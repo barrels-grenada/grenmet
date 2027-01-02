@@ -171,6 +171,8 @@ describe("when it asks", () => {
       cleanup();
 
       vi.setSystemTime(Date.now() + CONSENT_MAX_AGE_MS);
+      // Only what the browser stored may answer.
+      forgetDeclineInMemory();
       show();
       wait(ASK_AFTER_MS);
       expect(prompt() !== null).toBe(asksAgain);

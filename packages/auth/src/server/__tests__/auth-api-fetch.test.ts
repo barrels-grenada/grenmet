@@ -105,6 +105,15 @@ describe("authApiFetch timeout", () => {
 });
 
 describe("authApiFetch error detail", () => {
+  it("keeps Retry-After for a limited request", async () => {
+    const response = jsonResponse({ detail: "wait" }, 429);
+    response.headers.set("Retry-After", "3600");
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(response);
+    await expect(
+      authApiFetch(config, "/ping", pingParser)
+    ).rejects.toMatchObject({ retryAfter: "3600" });
+  });
+
   it("carries the API's machine-readable code on a 403", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       jsonResponse(

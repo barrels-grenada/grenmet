@@ -103,7 +103,7 @@ src/app/
   notifications/page.tsx       ← notification preferences: server read of `GET /notifications/preferences` (`lib/notification-preferences-api.ts`), then a bell and an email switch per notification that save at once through the generated `useNotificationsUpdateNotificationPreferences` hook (`components/notification-preferences/`); urgent bells and always-emailed notifications are locked
   delete-account/page.tsx      ← delete my account: what is removed and what is kept (`lib/delete-account.ts`), opt-in erase of business contact records, typed `DELETE` confirmation (checked in the browser and in `delete-account/actions.ts`, a `useActionState` form); `DELETE /auth/users/me` through the generated `authDeleteUserMe`, then the cookie is cleared and the action redirects to `/account-deleted`
   your-data/page.tsx           ← Download your data (#2921): what the file holds and what it does not (`FactsList`), then `export-form.tsx` (client): two outline buttons, "Readable page (HTML)" and "File for another service (JSON)", that POST `/api/v1/auth/users/me/export` through the same-origin proxy and save the answer as a download; `actions.ts` `exportProofAction` gives the "Confirm it's you" needs (`lib/account-api-client.ts`); `lib/personal-export.ts` holds the path, the file name and the 429 wording
-  account-deleted/page.tsx     ← public (in `proxy.ts`): "Your account is deleted", or with `?until=<date>` "Your account is closed", the final date and a link to auth `/restore` (#5140); reads nothing of the person
+  account-deleted/page.tsx     ← public (in `proxy.ts`): "Your account is deleted", or with `?until=<date>` "Your account is closed", the final date and a link to auth `/restore` to restore or download data (#5140); reads nothing of the person
   auth/reauth/route.ts         ← POST: reads the posted `returnTo` once, kept only when it is an exact `REAUTH_RETURN_PATHS` entry (`lib/reauth.ts`: `/delete-account`, `/notifications`, `/security`), else `/delete-account`; ends every session, clears the cookie on the 303 and restarts sign-in with that `returnTo`. Not used for delete, email, password or two-step changes any more (#3083: they use the inline `components/confirm-its-you.tsx` through `components/confirm-gate.tsx`); it stays for the staff authenticator check, passkey removal and the notifications gate. If ending the sessions fails (anything but an ended session), it keeps the cookie and returns to that page with `?notice=sign-out-failed` (#2365), which each of the three pages shows. The form names the account it was drawn for: when another one is signed in, nothing ends and that page shows `?notice=account-changed`; auth then gets the same id through `/auth/start`, so it asks who is signing in when somebody else is signed in there. Used for `recent_sign_in_required` and for staff whose session lacks the authenticator check (#2366, `components/sign-in-again-form.tsx`)
   bookings/page.tsx            ← My bookings: Upcoming, Past and Cancelled tabs (?view=), grouped by day, server read; each row links to its manage page
   bookings/claim/page.tsx      ← claim past guest bookings by verified email (ADR-0058, #2225): server read of `GET /bookings/me/claimable` (`lib/claim-bookings-api.ts`), tick rows or "Claim all" (`claim-form.tsx`), server action `actions.ts` posts `POST /bookings/me/claim` through the generated client; one neutral sentence for every `not_claimable`; 403 `email_verification_required` links to auth `/verify-email`, 429 and 401 are explained, other failures throw to `error.tsx`; linked from My bookings
@@ -285,14 +285,15 @@ jsdom file bodies. Run `pnpm exec tsc --noEmit -p apps/web/account` for types.
   reads no data itself: the copy lists are static text that follows the API's
   `NOT_INCLUDED` and the sections of `personal_data` (change both together;
   `tests/auth/test_personal_export_map.py` in the API compares them).
+  Ended roles show their end date. Removed staff roles without dates are missing.
 - The buttons POST `/api/v1/auth/users/me/export` with `{format}` through the
   same-origin proxy, which adds the token; the browser never sees it and no GET
   address makes a file. The answer keeps the API's `Content-Disposition`,
   `Cache-Control: no-store` and `nosniff`; the browser saves the blob and lets go
   of it after ten seconds. Nothing of the body is logged, reported or kept.
 - 403 `recent_sign_in_required`: the inline "Confirm it's you" (`ConfirmItsYou`,
-  the same as deleting the account) and then the file that was asked for. 429:
-  "You can make five downloads a day. The next one is possible in about 3 hours."
+  the same as deleting the account) and then the file that was asked for. A 429
+  explains both limits (20 requests an hour and five downloads a day) and when to try again
   (from `Retry-After`). A staff account that needs two-step sign-in (the API's
   two sentences about it) gets a sentence and, for a sign-in that skipped the authenticator, the sign-in-again form on this page (`SignInAgainForm`, back to `/your-data`, one of `REAUTH_RETURN_PATHS`), or a link to the setup in Security when there is no authenticator; nothing is reported. A
   sign-in that ended, also during the lookup below, is named as that. Any other

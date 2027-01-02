@@ -11,6 +11,7 @@ import {
   dropAllWords,
   PRIVATE_NOTE_REFUSED,
   readFormAnswer,
+  typingElsewhere,
 } from "@/lib/kept-words";
 import { goTo, leaveFor, nextPage, readAgain } from "@/lib/next-page";
 import { SEND_AGAIN } from "@/lib/once";
@@ -330,6 +331,7 @@ export function KeptForm({
     form.reset();
     unsaved.delete(form);
     draft.drop();
+    draft.ownOpening();
     // The page's own id may be used already, and what comes now is a new record.
     if (once) setRequest(crypto.randomUUID());
     // The pressed button goes away: the focus goes on to the first field.
@@ -344,7 +346,10 @@ export function KeptForm({
   // focus brings it into view, as in the safety forms.
   useEffect(() => {
     // Saved in place: the pressed button may be gone, but nothing should move.
-    if (said) words.current?.focus({ preventScroll: said.good });
+    if (!said) return;
+    // A late answer must not pull the person out of another form.
+    if (said === READ_AGAIN && typingElsewhere(own.current)) return;
+    words.current?.focus({ preventScroll: said.good });
   }, [said]);
 
   function notSaved(
@@ -389,6 +394,7 @@ export function KeptForm({
         "[data-draft-privacy]"
       );
       if (choice) choice.checked = true;
+      draft.keep();
       unsaved.delete(form);
       setSaid({ text: PRIVATE_NOTE_REFUSED });
       return false;

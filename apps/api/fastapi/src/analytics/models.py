@@ -6,6 +6,7 @@ values come from a reviewed property list. Rows are upserted on that key, so a
 rerun of the rollup is safe. Kept indefinitely (ADR-0075 decision 3).
 """
 
+import uuid
 from datetime import date, datetime
 from enum import Enum
 
@@ -29,6 +30,20 @@ class CountSourceKind(str, Enum):
 
 def _values(enum: type[Enum]) -> str:
     return ", ".join(f"'{member.value}'" for member in enum)
+
+
+class AccountErasure(Base):
+    """A deleted account whose PostHog record is still to be erased.
+
+    Holds the anonymised account's id and nothing else; the row goes once
+    PostHog accepts the request (``erasure.py``).
+    """
+
+    __tablename__ = "account_erasure"
+    __table_args__ = {"schema": SCHEMA}
+
+    user_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    requested_at: Mapped[datetime]
 
 
 class DailyCount(Base):

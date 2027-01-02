@@ -347,6 +347,7 @@ def _missing_response_models(application: FastAPI) -> list[str]:
         "export_register_observations",
         # Download your data (#2921): the person's own file, JSON or HTML, as an attachment.
         "download_my_data",
+        "download_closed_account_data",
         # A booking's iCalendar file (text/calendar).
         "get_public_booking_ics",
         # A business's subscribed calendar feed (text/calendar, private cache).

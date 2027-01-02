@@ -320,7 +320,7 @@ the API image and the local source mount contain the same migration assets.
 | `AVIATIONMET_REPORT_LOOKUP_ENABLED` | Whether the worker asks aviationweather.gov every ten minutes which METARs, SPECIs and TAFs of our aerodrome it holds (`src/aviationmet/report_lookup.py`; default `true`). No key, public data, nothing about people is sent. Off: the shift page says that it could not check. |
 | `AVIATIONMET_ANTHROPIC_API_KEY` | Secret. Anthropic API key for the plain-language TAF/METAR summary (`src/aviationmet/summary_client.py`). Unset (default): no summary and no call, even with the flag on. Both this and the flag `aviationmet-plain-summary` must be set. Not yet passed through `render-env.py` and `deploy.yml` (owner-merge files); set it in the environment secret store, never in a committed file. Runbook and cost: `docs/operations/aviation-plain-summary.md` |
 | `AVIATIONMET_SUMMARY_DAILY_CALL_CAP` | Hard daily ceiling on billed summary calls (UTC day; default `200`, `0` stops all calls). Past it the summary is null and the reports still show |
-| `NOTIFICATIONS_BATCH_SIZE`, `NOTIFICATIONS_MAX_ATTEMPTS` | Worker email outbox batch size (50) and retry limit (11, about 12 hours; keep the whole time under a day, `src/notifications/retry.py`); also used for the public-flow outbox (subscriptions, contact) |
+| `NOTIFICATIONS_BATCH_SIZE`, `NOTIFICATIONS_MAX_ATTEMPTS` | Batch size (50) and ordinary email attempt limit (11, also used by legacy outbound mail and eRegister). Urgent notifications use 52 attempts. Both notification schedules last about 12 hours and stop before 24 hours. |
 | `MBIA_CONTACT_RECIPIENT` | Inbox that receives MBIA website contact messages (`site: "mbia"`). Unset: messages are stored and logged only, nothing is emailed. Sent through the worker outbox as transactional mail |
 | `BARRELS_CONTACT_RECIPIENT` | Inbox that receives Barrels Grenada website contact messages (`site: "barrels"`). Same behaviour as `MBIA_CONTACT_RECIPIENT`; each site has its own inbox and a message is never sent to another site's inbox |
 | `GMS_DATA_REQUEST_RECIPIENT` | Inbox that receives GMS climate data requests (`POST /api/v1/contact/data-requests`). Unset: requests are stored and logged only; the requester's confirmation email is still queued. Transactional mail through the worker outbox |
@@ -1065,6 +1065,14 @@ credentials into staging.
   (their services receive both names; weather and MBIA wait for the owner's decision on a
   separate project per client); an unset host means the US cloud. See
   `docs/operations/analytics-monitoring.md`, "Consent-gated PostHog".
+- PostHog erasure on account deletion (ADR-0075, worker only): `POSTHOG_PERSONAL_API_KEY`
+  (secret; a PostHog personal API key with only the `person:write` scope) and
+  `POSTHOG_PROJECT_ID` (the project's numeric id) in `production`. `POSTHOG_API_HOST` is the
+  app's default, `https://us.posthog.com`, and is not deployed. `render-env.py` and the compose
+  file pass both names through; `deploy.yml` does not yet pass them to the render step, so the
+  job stays off until the owner adds them there. Until then deleted accounts wait in
+  `analytics.account_erasure` and are sent on the first run after both are set. Leave both unset
+  on staging.
 - Stripe app subscriptions (ADR-0065): `BILLING_STRIPE_SECRET_KEY`,
   `BILLING_STRIPE_WEBHOOK_SECRET` and `BILLING_STRIPE_PRICES` together (the deploy
   refuses a partial set or a malformed price map). `BILLING_STRIPE_PRICE_ID` and

@@ -158,3 +158,79 @@ describe("RestoreForm", () => {
     ).toBeInTheDocument();
   });
 });
+
+it.each([
+  [400, "new code"],
+  [404, "This download is no longer available."],
+  [409, "no longer"],
+  [429, "20 requests an hour"],
+  [500, "could not"],
+] as const)(
+  "explains download refusal %i on the choice step",
+  async (status, words) => {
+    await toChoice();
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValue(
+          new Response(null, { status, headers: { "retry-after": "3600" } })
+        )
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Readable page (HTML)" })
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(words);
+    expect(
+      screen.getByRole("button", { name: "Restore my account" })
+    ).toBeEnabled();
+  }
+);
+it("does not blame the daily limit for too many requests", async () => {
+  await toChoice();
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValue(
+        new Response(null, { status: 429, headers: { "retry-after": "60" } })
+      )
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Readable page (HTML)" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "Too many requests. Try again in a minute."
+  );
+});
+it("downloads JSON without navigating or spending the choice", async () => {
+  await toChoice();
+  const click = vi
+    .spyOn(HTMLAnchorElement.prototype, "click")
+    .mockImplementation(nothing);
+  vi.stubGlobal("URL", {
+    createObjectURL: () => "blob:file",
+    revokeObjectURL: nothing,
+  });
+  const download = vi.fn().mockResolvedValue(
+    new Response("{}", {
+      headers: {
+        "content-type": "application/json",
+        "content-disposition": "attachment",
+      },
+    })
+  );
+  vi.stubGlobal("fetch", download);
+  fireEvent.click(
+    screen.getByRole("button", { name: "File for another service (JSON)" })
+  );
+  await waitFor(() => expect(click).toHaveBeenCalledOnce());
+  expect(JSON.parse(download.mock.calls.at(0)?.[1].body)).toEqual({
+    email: EMAIL,
+    format: "json",
+    restorableUntil: "2027-01-31T02:30:00Z",
+  });
+  expect(
+    screen.getByRole("button", { name: "Restore my account" })
+  ).toBeEnabled();
+  expect(screen.getByText("Delete it now instead")).toBeVisible();
+  click.mockRestore();
+});

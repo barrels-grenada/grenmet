@@ -1104,6 +1104,12 @@ async def test_hr_session_gives_and_ends_a_role_only_with_a_fresh_code(
     given = await give(ordinary, warm)
     assert given.status_code == 201, given.text
     url = f"/api/v1/auth/role-assignments/{given.json()['id']}"
+    change = {"scope": "SELF"}
+    assert _needs_step_up(
+        await async_client.patch(url, json=change, headers=cold.headers)
+    )
+    changed = await async_client.patch(url, json=change, headers=warm.headers)
+    assert changed.status_code == 200, changed.text
     assert _needs_step_up(await async_client.delete(url, headers=cold.headers))
     assert (await async_client.delete(url, headers=warm.headers)).status_code == 204
 
@@ -1114,6 +1120,30 @@ async def test_hr_session_gives_and_ends_a_role_only_with_a_fresh_code(
             headers=warm.headers,
         )
     )
+
+
+async def test_hr_session_never_changes_or_ends_a_held_console_role(
+    async_client, db_async: AsyncSession
+) -> None:
+    from src.auth.models import RoleAssignmentScope, UserRoleAssignment
+
+    console = await _console_role(db_async)
+    admin = await make_admin(db_async, app_name="hr", stepped_up=True)
+    target = await make_user(db_async)
+    held = UserRoleAssignment(
+        organisation_id="gaa",
+        user_id=target.id,
+        role_id=console.id,
+        scope=RoleAssignmentScope.SELF,
+    )
+    db_async.add(held)
+    await db_async.commit()
+    url = f"/api/v1/auth/role-assignments/{held.id}"
+
+    assert _needs_step_up(
+        await async_client.patch(url, json={"scope": "SELF"}, headers=admin.headers)
+    )
+    assert _needs_step_up(await async_client.delete(url, headers=admin.headers))
 
 
 async def test_gms_portal_session_gets_no_exemption_for_console_roles(

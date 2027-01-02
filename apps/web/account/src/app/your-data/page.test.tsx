@@ -62,6 +62,9 @@ describe("YourDataPage", () => {
     expect(within(notIn).getByText(NO_SECRETS)).toBeInTheDocument();
     expect(within(notIn).getByText(EMPLOYER)).toBeInTheDocument();
     expect(within(notIn).getByText(NOT_LINKED)).toBeInTheDocument();
+    expect(notIn).toHaveTextContent(
+      "Ended roles show their end date. Removed staff roles without dates are missing."
+    );
     expect(screen.queryByText(EVERYTHING)).not.toBeInTheDocument();
     expect(
       screen.getByRole("form", { name: "Download form" })

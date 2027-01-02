@@ -366,7 +366,9 @@ src/app/
   cancelled warning would stay. Nor words that people write, which can name one: the forecast
   and all CMS content.
 - **Open pages:** `KeepCurrent` (root layout) asks `/api/alerts/version` about four times a
-  minute and calls `router.refresh()` when the warnings changed, when
+  minute. Askers who arrive while the warnings are being read share the next read
+  (`lib/next-read.ts`), so nothing is kept and no answer comes from a read that began before
+  its question. It calls `router.refresh()` when the warnings changed, when
   the reader comes back to the page, and every two minutes. A page
   with `ReadOften` (the weather and alert layouts, small craft, "Plan your week", `LinkedAlert`)
   refreshes within 30 seconds

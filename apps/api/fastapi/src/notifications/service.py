@@ -121,6 +121,7 @@ async def users_with_roles(
     organisation_id: str | None,
     department_id: str | None = None,
     department_ids: Collection[str] = (),
+    among: Collection[uuid.UUID] | None = None,
 ) -> set[uuid.UUID]:
     """Active holders of any of ``role_names`` whose grant covers the department.
 
@@ -140,7 +141,7 @@ async def users_with_roles(
             (UserRoleAssignment.scope == RoleAssignmentScope.DEPARTMENT)
             & UserRoleAssignment.department_id.in_(covered)
         )
-    result = await session.execute(
+    query = (
         select(UserRoleAssignment)
         .join(Role, Role.id == UserRoleAssignment.role_id)
         .join(User, User.id == UserRoleAssignment.user_id)
@@ -154,7 +155,9 @@ async def users_with_roles(
             User.is_active.is_(True),
         )
     )
-    grants = list(result.scalars().all())
+    if among is not None:
+        query = query.where(UserRoleAssignment.user_id.in_(among))
+    grants = list(await session.scalars(query))
     live_ids = {
         assignment.id
         for assignment in await auth_policy.active_assignments_of(
@@ -177,7 +180,7 @@ async def is_snoozed(
     only that entity. An urgent event is never snoozed: a snooze stored before
     #4207 is ignored.
     """
-    if _is_urgent(event_key):
+    if is_urgent(event_key):
         return False
     statement = select(NotificationSnooze.id).where(
         NotificationSnooze.event_key == event_key,
@@ -213,7 +216,7 @@ async def snoozed_entity_ids(
 
     For a sweep that must leave snoozed items out before it applies a limit.
     """
-    if not entity_ids or _is_urgent(event_key):
+    if not entity_ids or is_urgent(event_key):
         return set()
     rows = await session.execute(
         select(NotificationSnooze.entity_type, NotificationSnooze.entity_id).where(
@@ -256,6 +259,7 @@ async def _active_targets(
         roles,
         organisation_id=organisation_id,
         department_id=department_id,
+        among=among,
     )
     targets -= set(exclude)
     if among is not None:
@@ -311,6 +315,7 @@ async def effective_recipients(
     event_key: str,
     organisation_id: str | None,
     recipients: Iterable[uuid.UUID],
+    among: Collection[uuid.UUID] | None = None,
 ) -> set[uuid.UUID]:
     """Everyone ``notify`` would tell: ``recipients`` plus the configured roles."""
     setting = await effective_setting(session, organisation_id, event_key)
@@ -321,6 +326,7 @@ async def effective_recipients(
         recipients=recipients,
         department_id=None,
         exclude=(),
+        among=among,
     )
 
 
@@ -1041,7 +1047,7 @@ async def update_setting(
             NotificationSetting.event_key == event_key,
         )
     )
-    if event.urgent and not payload.recipient_roles and _effective(event, row).roles:
+    if event.urgent and not payload.recipient_roles and event.default_roles:
         raise SnoozeRefused(
             f"'{event.label}' is urgent and must keep at least one recipient role",
             SNOOZE_URGENT,
@@ -1141,7 +1147,7 @@ async def create_snooze(
     return NotificationSnoozePublic.model_validate(row, from_attributes=True)
 
 
-def _is_urgent(event_key: str) -> bool:
+def is_urgent(event_key: str) -> bool:
     try:
         return events.get(event_key).urgent
     except KeyError:
@@ -1172,7 +1178,7 @@ async def list_snoozes(
     return [
         NotificationSnoozePublic.model_validate(row, from_attributes=True)
         for row in rows
-        if not _is_urgent(row.event_key)
+        if not is_urgent(row.event_key)
     ]
 
 

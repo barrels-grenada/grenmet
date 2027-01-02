@@ -26,6 +26,7 @@ export function NotificationForm({
   setting: NotificationSettingPublic;
 }) {
   const id = useId();
+  const warning = setting.event_key === "aviationmet.warning_changed";
   const [state, action, pending] = useActionState<SetupFormState, FormData>(
     saveNotificationAction.bind(null, orgSlug, setting.event_key),
     SETUP_FORM_IDLE
@@ -65,11 +66,18 @@ export function NotificationForm({
       <label htmlFor={`${id}-roles`}>
         Recipient roles (comma-separated)
         <Input
+          aria-describedby={warning ? `${id}-roles-help` : undefined}
           defaultValue={setting.recipient_roles.join(", ")}
           id={`${id}-roles`}
           name="roles"
         />
       </label>
+      {warning && (
+        <p className="text-muted-foreground text-sm" id={`${id}-roles-help`}>
+          Leave this blank to stop new warnings. Active members who got a
+          warning still hear when it changes or ends, even without the role.
+        </p>
+      )}
       <label htmlFor={`${id}-title`}>
         Title
         <Input

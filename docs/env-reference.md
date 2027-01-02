@@ -24,7 +24,7 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 - **Default**: the value used when unset (`unset` means none; `computed` is worked out in
   code). Readers that disagree are listed separately.
 
-416 variables.
+419 variables.
 
 | Name | Read by | Secret | Required | Default |
 | --- | --- | --- | --- | --- |
@@ -322,6 +322,9 @@ CI when it is out of date. What each variable does, and the deploy-only inputs, 
 | `POSTGRES_PORT` | api: settings | no | no | `5432` |
 | `POSTGRES_SERVER` | api: settings | no | always (api: settings) | — |
 | `POSTGRES_USER` | api: settings | no | always (api: settings); deploy (render-env.py) | — |
+| `POSTHOG_API_HOST` | api: analytics | no | no | `"https://us.posthog.com"` |
+| `POSTHOG_PERSONAL_API_KEY` | api: analytics | yes | no | hidden (secret) |
+| `POSTHOG_PROJECT_ID` | api: analytics | no | no | `""` |
 | `PRINTIX_APP_URL` | api: auth | no | no | `""` |
 | `PROJECT_NAME` | api: email_config, settings | no | always (api: settings) | `"App"` |
 | `PUBLIC_CLIENT_EMAIL_CODE_ENABLED` | api: auth | no | no | `true` |

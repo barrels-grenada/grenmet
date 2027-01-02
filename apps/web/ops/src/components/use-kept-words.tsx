@@ -3,7 +3,7 @@
 import type { RefObject } from "react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useWriter } from "@/components/writer";
-import { openWords } from "@/lib/kept-words";
+import { FIRST_SAVED, openWords } from "@/lib/kept-words";
 
 export function useKeptWords(
   form: RefObject<HTMLFormElement | null>,
@@ -61,7 +61,7 @@ export function useKeptWords(
       if (clear || request) savedAfterLeaving(own, clear, request);
       setLate(
         answer.kind === "saved"
-          ? "The first send was saved."
+          ? FIRST_SAVED
           : (answer.message ?? "The form was refused.")
       );
       setReturned((notice) =>
@@ -110,6 +110,8 @@ export function useKeptWords(
       draft.current?.drop();
       setReturned(undefined);
     },
+    /** For a form that gets a new request number. */
+    ownOpening: () => draft.current?.ownOpening(),
     saved() {
       draft.current?.drop();
       draft.current = undefined;

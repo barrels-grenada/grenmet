@@ -505,6 +505,7 @@ def test_a_sweep_outside_its_domain_fails() -> None:
 
 
 def test_account_deletion_steps_come_from_the_product_manifests() -> None:
+    from src.analytics import erasure as analytics_erasure
     from src.bookings import owner_leaves
     from src.domains import account_deletion_steps
     from src.events import account_deletion as events_deletion
@@ -529,6 +530,7 @@ def test_account_deletion_steps_come_from_the_product_manifests() -> None:
     assert steps == [
         ticketing_deletion.on_account_deleted,
         opslog_deletion.on_account_deleted,
+        analytics_erasure.on_account_deleted,
         workorders_deletion.on_account_deleted,
         inspections_deletion.on_account_deleted,
         tenancies_privacy.on_account_deleted,

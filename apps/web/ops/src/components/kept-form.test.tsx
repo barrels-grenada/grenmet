@@ -825,6 +825,21 @@ describe("a form that comes back", () => {
     expect(opened()).toBe("2");
   });
 
+  it("keeps the number as sent when its form is emptied by hand", () => {
+    answer(502, { kind: "failed" });
+    fireEvent.input(open("ana", "1"), { target: { value: "Words" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    cleanup();
+    const what = open("ana", "2");
+    fireEvent.input(what, { target: { value: "" } });
+    fireEvent.input(what, { target: { value: "Written again" } });
+    cleanup();
+    const back = open("ana", "3");
+    const sent = new FormData(back.form ?? undefined);
+    expect(sent.get("opened_at")).toBe("1");
+    expect(sent.get("request")).toBe("1");
+  });
+
   it("keeps the send notice through editing and a refused retry", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Offline")));
     fill(open("ana", "1"));

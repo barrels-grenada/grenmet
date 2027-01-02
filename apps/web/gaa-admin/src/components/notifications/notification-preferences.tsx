@@ -4,21 +4,26 @@ import {
   notificationsGetNotificationPreferencesQueryKey,
   useNotificationsGetNotificationPreferences,
   useNotificationsUpdateNotificationPreferences,
+  usePushVapidPublicKey,
 } from "@barrelsgd/api-client";
 import { Switch } from "@barrelsgd/ui/components/ui/switch";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { failureText } from "@/lib/page-account";
 
-/** Personal choice per notification: the bell and email. Urgent ones keep the bell. */
+import { DeviceAlerts } from "./device-alerts";
+
+/** Urgent events always reach the bell and any enabled browsers. */
 export function NotificationPreferences() {
+  const config = usePushVapidPublicKey();
+  const key = config.data?.enabled && config.data.public_key;
   const queryClient = useQueryClient();
   const query = useNotificationsGetNotificationPreferences();
   const update = useNotificationsUpdateNotificationPreferences();
 
   async function toggle(
     eventKey: string,
-    channel: "bell_enabled" | "email_enabled",
+    channel: "bell_enabled" | "email_enabled" | "push_enabled",
     enabled: boolean
   ) {
     try {
@@ -49,16 +54,17 @@ export function NotificationPreferences() {
       <div className="flex flex-col gap-1">
         <h2 className="text-lg font-medium">Notifications</h2>
         <p className="text-muted-foreground text-sm">
-          Choose, for each notification, whether it appears under the bell, in
-          your email, or both. Urgent notifications always appear under the
-          bell, and approval requests are always emailed so nothing waits on you
-          unseen. Repeats of the same notification are grouped into one.
+          Choose how you hear about each event. Urgent notifications always
+          appear under the bell, and approval requests are always emailed so
+          nothing waits on you unseen. Repeats of the same notification are
+          grouped into one.
         </p>
       </div>
+      {key && <DeviceAlerts publicKey={key} />}
       <ul className="divide-border flex flex-col divide-y">
         {query.data.map((preference) => (
           <li
-            className="flex items-center justify-between gap-4 py-3"
+            className="flex flex-col gap-3 py-3 md:flex-row md:items-center md:justify-between"
             key={preference.event_key}
           >
             <div className="flex flex-col gap-0.5">
@@ -74,7 +80,7 @@ export function NotificationPreferences() {
                 {preference.description}
               </span>
             </div>
-            <div className="flex shrink-0 items-center gap-4">
+            <div className="flex shrink-0 flex-wrap items-center gap-3">
               <div className="flex items-center gap-2 text-sm">
                 <span aria-hidden>Bell</span>
                 <Switch
@@ -97,6 +103,21 @@ export function NotificationPreferences() {
                   }
                 />
               </div>
+              {key && (
+                <div className="flex items-center gap-2 text-sm">
+                  <span aria-hidden>Push</span>
+                  <Switch
+                    aria-label={`${preference.label}, push`}
+                    checked={Boolean(
+                      preference.urgent || preference.push_enabled
+                    )}
+                    disabled={preference.urgent || update.isPending}
+                    onCheckedChange={(checked) =>
+                      toggle(preference.event_key, "push_enabled", checked)
+                    }
+                  />
+                </div>
+              )}
             </div>
           </li>
         ))}

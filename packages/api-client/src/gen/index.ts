@@ -1205,8 +1205,11 @@ export { profileImagesRemoveMine } from "./clients/profileImagesRemoveMine.js";
 export { profileImagesSetMine } from "./clients/profileImagesSetMine.js";
 export { profileImagesShow } from "./clients/profileImagesShow.js";
 export { profileImagesShowMine } from "./clients/profileImagesShowMine.js";
+export { pushStaffDeviceStatus } from "./clients/pushStaffDeviceStatus.js";
 export { pushSubscribe } from "./clients/pushSubscribe.js";
+export { pushSubscribeStaffDevice } from "./clients/pushSubscribeStaffDevice.js";
 export { pushUnsubscribe } from "./clients/pushUnsubscribe.js";
+export { pushUnsubscribeStaffDevice } from "./clients/pushUnsubscribeStaffDevice.js";
 export { pushVapidPublicKey } from "./clients/pushVapidPublicKey.js";
 export { requestsApproveRequest } from "./clients/requestsApproveRequest.js";
 export { requestsAssignRequest } from "./clients/requestsAssignRequest.js";
@@ -7985,15 +7988,30 @@ export {
   useProfileImagesShowMine,
 } from "./hooks/useProfileImagesShowMine.js";
 export {
+  pushStaffDeviceStatusMutationKey,
+  pushStaffDeviceStatusMutationOptions,
+  usePushStaffDeviceStatus,
+} from "./hooks/usePushStaffDeviceStatus.js";
+export {
   pushSubscribeMutationKey,
   pushSubscribeMutationOptions,
   usePushSubscribe,
 } from "./hooks/usePushSubscribe.js";
 export {
+  pushSubscribeStaffDeviceMutationKey,
+  pushSubscribeStaffDeviceMutationOptions,
+  usePushSubscribeStaffDevice,
+} from "./hooks/usePushSubscribeStaffDevice.js";
+export {
   pushUnsubscribeMutationKey,
   pushUnsubscribeMutationOptions,
   usePushUnsubscribe,
 } from "./hooks/usePushUnsubscribe.js";
+export {
+  pushUnsubscribeStaffDeviceMutationKey,
+  pushUnsubscribeStaffDeviceMutationOptions,
+  usePushUnsubscribeStaffDevice,
+} from "./hooks/usePushUnsubscribeStaffDevice.js";
 export type { PushVapidPublicKeyQueryKey } from "./hooks/usePushVapidPublicKey.js";
 export {
   pushVapidPublicKeyQueryKey,
@@ -10557,6 +10575,9 @@ export type { DepartmentsPublic } from "./models/DepartmentsPublic.js";
 export type { DepartmentUpdate } from "./models/DepartmentUpdate.js";
 export type { DerivationInput } from "./models/DerivationInput.js";
 export type { DerivationResult } from "./models/DerivationResult.js";
+export type { DeviceEndpoint } from "./models/DeviceEndpoint.js";
+export type { DeviceStatus } from "./models/DeviceStatus.js";
+export type { DeviceSubscription } from "./models/DeviceSubscription.js";
 export type { DirectionScores } from "./models/DirectionScores.js";
 export type { DisputeListPublic } from "./models/DisputeListPublic.js";
 export type { DisputePublic } from "./models/DisputePublic.js";
@@ -19303,6 +19324,9 @@ export { departmentsPublicSchema } from "./zod/departmentsPublicSchema.js";
 export { departmentUpdateSchema } from "./zod/departmentUpdateSchema.js";
 export { derivationInputSchema } from "./zod/derivationInputSchema.js";
 export { derivationResultSchema } from "./zod/derivationResultSchema.js";
+export { deviceEndpointSchema } from "./zod/deviceEndpointSchema.js";
+export { deviceStatusSchema } from "./zod/deviceStatusSchema.js";
+export { deviceSubscriptionSchema } from "./zod/deviceSubscriptionSchema.js";
 export { directionScoresSchema } from "./zod/directionScoresSchema.js";
 export { disputeListPublicSchema } from "./zod/disputeListPublicSchema.js";
 export { disputePublicSchema } from "./zod/disputePublicSchema.js";
@@ -29695,6 +29719,15 @@ export { pushAgentPairingCodePublicSchema } from "./zod/pushAgentPairingCodePubl
 export { pushAgentPairingRequestSchema } from "./zod/pushAgentPairingRequestSchema.js";
 export { pushAgentPurposeSchema } from "./zod/pushAgentPurposeSchema.js";
 export { pushKeysSchema } from "./zod/pushKeysSchema.js";
+export {
+  pushStaffDeviceStatusBodySchema,
+  pushStaffDeviceStatusErrorSchema,
+  pushStaffDeviceStatusResponseSchema,
+  pushStaffDeviceStatusStatus200Schema,
+  pushStaffDeviceStatusStatus401Schema,
+  pushStaffDeviceStatusStatus403Schema,
+  pushStaffDeviceStatusStatus422Schema,
+} from "./zod/pushStaffDeviceStatusSchema.js";
 export { pushSubscribeRequestSchema } from "./zod/pushSubscribeRequestSchema.js";
 export {
   pushSubscribeBodySchema,
@@ -29705,6 +29738,15 @@ export {
   pushSubscribeStatus422Schema,
   pushSubscribeStatus503Schema,
 } from "./zod/pushSubscribeSchema.js";
+export {
+  pushSubscribeStaffDeviceBodySchema,
+  pushSubscribeStaffDeviceErrorSchema,
+  pushSubscribeStaffDeviceResponseSchema,
+  pushSubscribeStaffDeviceStatus201Schema,
+  pushSubscribeStaffDeviceStatus401Schema,
+  pushSubscribeStaffDeviceStatus403Schema,
+  pushSubscribeStaffDeviceStatus422Schema,
+} from "./zod/pushSubscribeStaffDeviceSchema.js";
 export { pushUnsubscribeRequestSchema } from "./zod/pushUnsubscribeRequestSchema.js";
 export {
   pushUnsubscribeBodySchema,
@@ -29714,6 +29756,15 @@ export {
   pushUnsubscribeStatus400Schema,
   pushUnsubscribeStatus422Schema,
 } from "./zod/pushUnsubscribeSchema.js";
+export {
+  pushUnsubscribeStaffDeviceBodySchema,
+  pushUnsubscribeStaffDeviceErrorSchema,
+  pushUnsubscribeStaffDeviceResponseSchema,
+  pushUnsubscribeStaffDeviceStatus200Schema,
+  pushUnsubscribeStaffDeviceStatus401Schema,
+  pushUnsubscribeStaffDeviceStatus403Schema,
+  pushUnsubscribeStaffDeviceStatus422Schema,
+} from "./zod/pushUnsubscribeStaffDeviceSchema.js";
 export {
   pushVapidPublicKeyErrorSchema,
   pushVapidPublicKeyResponseSchema,

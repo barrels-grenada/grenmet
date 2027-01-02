@@ -27,3 +27,21 @@ class PushSubscription(Base):
     created_at: Mapped[datetime] = mapped_column(default=utc_now)
     last_success_at: Mapped[datetime | None]
     failure_count: Mapped[int] = mapped_column(default=0, server_default="0")
+
+
+class StaffDevice(Base):
+    """A fresh id on opt-in prevents queued sends following a reassigned endpoint."""
+
+    __tablename__ = "staff_push_subscription"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        sa.ForeignKey("user.id", ondelete="CASCADE"), index=True
+    )
+    browser_id: Mapped[uuid.UUID]
+    endpoint: Mapped[str] = mapped_column(Text, unique=True)
+    p256dh: Mapped[str] = mapped_column(String(255))
+    auth: Mapped[str] = mapped_column(String(255))
+    created_at: Mapped[datetime] = mapped_column(default=utc_now)
+    last_success_at: Mapped[datetime | None]
+    failure_count: Mapped[int] = mapped_column(default=0, server_default="0")

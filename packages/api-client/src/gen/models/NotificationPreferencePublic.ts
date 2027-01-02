@@ -10,6 +10,10 @@ export type NotificationPreferencePublic = {
   email_mutable: boolean;
   email_enabled: boolean;
   /**
+   * @default false
+   */
+  push_enabled?: boolean;
+  /**
    * @default true
    */
   bell_mutable?: boolean;

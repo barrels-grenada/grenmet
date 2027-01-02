@@ -1,9 +1,9 @@
 # push domain — agent context
 
-**Owner:** Barrels platform. Browser Web Push (VAPID, `pywebpush`) for published CAP alerts. Public, no accounts.
+**Owner:** Barrels platform. Browser Web Push (VAPID, `pywebpush`) for public CAP alerts and signed-in staff.
 
 ## Tables
-`push_subscription` (unique `list_key` + `endpoint`; `p256dh`, `auth`, `created_at`, `last_success_at`, `failure_count`). No personal data is stored.
+`push_subscription` (unique `list_key` + `endpoint`; `p256dh`, `auth`, `created_at`, `last_success_at`, `failure_count`). The public list has no account links. `staff_push_subscription` holds each opted-in endpoint, its keys and the account and browser IDs.
 
 ## Flow
 - `GET /api/v1/push/vapid-public-key` returns `enabled` and the key. `POST /api/v1/push/subscriptions` (10/min per IP) upserts a browser; `DELETE` removes it by endpoint. Both answer 503 / no-op safely when keys are unset.
@@ -13,7 +13,8 @@
 - Settings: `WEBPUSH_VAPID_PUBLIC_KEY`, `WEBPUSH_VAPID_PRIVATE_KEY` (secret), `WEBPUSH_CONTACT`. Generate a pair with `python -m src.push.cli generate-vapid` (prints only; never write `.env`).
 
 ## Invariants
-- Push is a copy of CAP, not a source. Never send from a request; background work stays in the ARQ worker.
+- Keep staff consent separate from CAP. Only the same account and endpoint can resume alerts after sign-in. A locked staff session still qualifies (see `docs/api/notifications-reference.md`).
+- Public push is a copy of CAP. Never send from a request; background work stays in the ARQ worker.
 - Never log the private key or endpoints.
 
 ## Tests

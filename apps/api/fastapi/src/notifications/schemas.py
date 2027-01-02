@@ -34,6 +34,7 @@ class NotificationPreferencePublic(BaseModel):
     # False for notifications a person must receive by email (e.g. approvals).
     email_mutable: bool
     email_enabled: bool
+    push_enabled: bool = False
     # False for urgent events: they always appear in the bell.
     bell_mutable: bool = True
     bell_enabled: bool = True
@@ -45,6 +46,7 @@ class NotificationPreferenceUpdate(BaseModel):
 
     event_key: str
     email_enabled: bool | None = None
+    push_enabled: bool | None = None
     bell_enabled: bool | None = None
 
 

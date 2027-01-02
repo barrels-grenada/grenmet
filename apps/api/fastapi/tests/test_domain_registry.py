@@ -514,6 +514,7 @@ def test_account_deletion_steps_come_from_the_product_manifests() -> None:
     from src.inspections import account_deletion as inspections_deletion
     from src.opslog import account_deletion as opslog_deletion
     from src.passes import account_deletion as passes_deletion
+    from src.push import staff as staff_push
     from src.requests import privacy as requests_privacy
     from src.rewards_social import account_deletion as rewards_social_deletion
     from src.stores import account_deletion as stores_deletion
@@ -532,6 +533,7 @@ def test_account_deletion_steps_come_from_the_product_manifests() -> None:
         workorders_deletion.on_account_deleted,
         inspections_deletion.on_account_deleted,
         tenancies_privacy.on_account_deleted,
+        staff_push.on_account_deleted,
         owner_leaves.on_account_deleted,
         events_deletion.on_account_deleted,
         hr_deletion.on_account_deleted,

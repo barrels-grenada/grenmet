@@ -29,6 +29,9 @@ from src.email_colour import CLIENT_ACCENT, DEFAULT_ACCENT
 from src.email_config import email_settings
 from src.organisations import service as organisations
 from src.outbox import Outbox, OutboxStatus
+from src.push import service as push
+from src.push import staff
+from src.push.models import StaffDevice
 from src.subscriptions.constants import NEWSLETTER_KEY_PREFIX, NEWSLETTER_TEMPLATE
 from src.utils.datetime import utc_now
 
@@ -45,6 +48,7 @@ from .config import notification_settings
 from .models import (
     Notification,
     NotificationDelivery,
+    NotificationPreference,
     OutboundEmail,
     OutboundEmailStatus,
 )
@@ -54,8 +58,8 @@ logger = logging.getLogger(__name__)
 Sender = Callable[..., None]
 OUTBOUND_KEY_PREFIX = "outbound-email/"
 
-# A run of the notification drain stops after this many failures in a row: the provider
-# is down, and the mails not tried stay due and spend no attempt.
+# Pause only the failing channel after this many consecutive retries. Other
+# channels keep their place in the queue. Unclaimed rows spend no attempt.
 _STRIKES = 3
 # Covers rendering, the send-slot wait and the bounded provider call.
 _WARNING_SEND_LEASE = timedelta(minutes=5)
@@ -362,6 +366,24 @@ async def render_email(notification: Notification) -> tuple[str, str]:
     return notification.title, html
 
 
+async def _browser_target(
+    session: AsyncSession, notice: Notification, delivery: NotificationDelivery
+) -> push.PushTarget | None:
+    uid = notice.recipient_user_id
+    if notice.organisation_id and not await organisations.find_membership(
+        session, user_id=uid, organisation_id=notice.organisation_id
+    ):
+        return None
+    if not events.get(notice.event_key).urgent and not await session.scalar(
+        select(NotificationPreference.push_enabled).where(
+            NotificationPreference.user_id == uid,
+            NotificationPreference.event_key == notice.event_key,
+        )
+    ):
+        return None
+    return await staff.target(session, uid, delivery.device_id)
+
+
 async def _deliver(
     session: AsyncSession,
     delivery: NotificationDelivery,
@@ -377,6 +399,7 @@ async def _deliver(
         if notification
         else None
     )
+    browser = delivery.channel == "push"
     skip_reason = None
     kind: recipients.EmailKind = "broadcast"
     if notification is not None and recipients.uses_test_list():
@@ -388,13 +411,15 @@ async def _deliver(
         )
     if notification is None or user is None or not user.is_active:
         skip_reason = "Recipient no longer active"
+    elif browser and recipients.held("push"):
+        skip_reason = recipients.HELD
     elif not user.email:
         skip_reason = "No email address"
     elif recipients.held(kind, email=user.email):
         skip_reason = recipients.HELD
     elif not notification_settings.email_allowed(user.email):
         skip_reason = "Email domain not allowed in this environment"
-    elif not email_settings.emails_enabled:
+    elif not browser and not email_settings.emails_enabled:
         skip_reason = "Email is not configured"
     if skip_reason:
         delivery.attempts += 1
@@ -408,16 +433,15 @@ async def _deliver(
     delivery_id = delivery.id
     warning = notification.event_key == aviationmet_handlers.EVENT_KEY
     lease = None
-    if warning:
-        # Keep the row unavailable after releasing its lock. A crashed worker
-        # leaves the same provider key for the next attempt.
+    if warning or browser:
+        # Keep the row unavailable during the send after releasing its lock.
         lease = utc_now() + _WARNING_SEND_LEASE
         delivery.next_retry_at = lease
         await end_transaction(session)
 
     stopped = False
 
-    async def warning_still_wanted() -> bool:
+    async def still_wanted() -> bool:
         nonlocal stopped
         current_address = await session.scalar(
             select(User.email).where(
@@ -437,26 +461,47 @@ async def _deliver(
             or current_address != address
             or recipients.held(kind, email=address)
             or not notification_settings.email_allowed(address)
-            or not await aviationmet_handlers.email_still_wanted(session, notification)
+            or (
+                warning
+                and not await aviationmet_handlers.email_still_wanted(
+                    session, notification
+                )
+            )
+            or (browser and recipients.held("push"))
         )
         await end_transaction(session)
         return not stopped
 
     error = None
+    outcome = None
+    device = None
     try:
-        subject, html = await render_email(notification)
-        await email_module.run_send(
-            sender,
-            before_send=warning_still_wanted if warning else None,
-            email_to=address,
-            kind=kind,
-            subject=subject,
-            html_content=html,
-            idempotency_key=f"notification-delivery/{delivery_id}",
-        )
+        if browser:
+            device = await _browser_target(session, notification, delivery)
+            if device is None:
+                stopped = True
+            elif await still_wanted():
+                # Templates, deep links and even titles may include personal data.
+                title = (
+                    "Aviation warning update" if warning else "New staff notification"
+                )
+                url = link_url("/notifications")
+                assert url is not None
+                outcome = await push.send(device, {"title": title, "url": url})
+        else:
+            subject, html = await render_email(notification)
+            await email_module.run_send(
+                sender,
+                before_send=still_wanted if warning else None,
+                email_to=address,
+                kind=kind,
+                subject=subject,
+                html_content=html,
+                idempotency_key=f"notification-delivery/{delivery_id}",
+            )
     except Exception as exc:
         error = exc
-        if warning:
+        if lease is not None:
             await session.rollback()
 
     if lease is not None:
@@ -476,6 +521,17 @@ async def _deliver(
 
     delivery.attempts += 1
     delivery.updated_at = utc_now()
+    if outcome is not None and device is not None:
+        result = await push.record_outcome(
+            session=session, subscription=device, outcome=outcome, table=StaffDevice
+        )
+        if result == "failed":
+            retry_at = _next_try(delivery, max_attempts)
+            transitions.mark_failed(
+                delivery, "Browser delivery failed", retry_at=retry_at
+            )
+            return retry_at is not None
+        stopped = result != "sent"
     if stopped:
         transitions.mark_skipped(delivery, "Warning or recipient no longer current")
         return False
@@ -514,7 +570,7 @@ async def process_due_deliveries(
     max_attempts: int | None = None,
     sender: Sender | None = None,
 ) -> int:
-    """Send pending emails and due retries. Returns how many were handled."""
+    """Send pending notifications and due retries. Returns how many were handled."""
     limit = limit or notification_settings.NOTIFICATIONS_BATCH_SIZE
     max_attempts = max_attempts or notification_settings.NOTIFICATIONS_MAX_ATTEMPTS
     send = sender or email_module.send_email
@@ -541,19 +597,21 @@ async def process_due_deliveries(
         .with_for_update(skip_locked=True)
         .execution_options(populate_existing=True)
     )
-    handled = strikes = 0
+    handled = 0
+    strikes: dict[str, int] = {}
     while handled < limit:
         delivery = await session.scalar(due)
         if delivery is None:
             break
+        channel = delivery.channel
         waits = await _deliver(session, delivery, send, max_attempts=max_attempts)
         await session.commit()
         handled += 1
-        strikes = strikes + 1 if waits else 0
-        if strikes >= _STRIKES:
-            break
+        strikes[channel] = strikes.get(channel, 0) + 1 if waits else 0
+        if strikes[channel] >= _STRIKES:
+            due = due.where(NotificationDelivery.channel != channel)
     if handled:
-        logger.info("Processed notification emails", extra={"count": handled})
+        logger.info("Processed notification deliveries", extra={"count": handled})
     return handled
 
 

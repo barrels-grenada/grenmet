@@ -48,6 +48,7 @@ const NAMED_WRITE_PATHS = [
   "/api/v1/hr/",
   ESCALATIONS_PATH,
   OWN_NOTIFICATIONS_PATH,
+  "/api/v1/push/me/",
 ] as const;
 
 /** What a page that does not name its account is told to do. */

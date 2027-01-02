@@ -36,6 +36,7 @@ _SECURITY = "a security or delivery record of the platform, not the person's own
 NOT_EXPORTED: dict[str, str] = {
     "user.known_device_keys": "the browsers seen before, kept to notice a new sign-in: a security record; the file lists where the person is signed in now",
     "bookings.provider": "the business's own record of its staff (ADR-0033 amendment 3); the person asks the business",
+    "staff_push_subscription": "Browser delivery endpoints and authentication keys are secret.",
     "notification": "the words of a notice can be about other people or be an employer's record; the file has the kind and the times, and the person reads the words in the app",
     "auth_challenge": "a one-time sign-in token or the address typed before sign-in; never exported",
     "external_identity.subject": "the sign-in provider's id for the person is a credential; the file names the provider only",
@@ -139,6 +140,7 @@ NAMED_IN_THE_FILE: dict[str, tuple[str, ...]] = {
     ),
     "usernames that were given back": ("held_username",),
     "Security and audit records": (
+        "staff_push_subscription",
         "account_closure",
         "audit_entry",
         "baseline_audit",

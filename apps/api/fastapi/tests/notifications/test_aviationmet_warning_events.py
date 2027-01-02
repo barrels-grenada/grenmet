@@ -481,3 +481,48 @@ async def test_warning_email_retry_reuses_provider_key(
     assert sender.call_count == 2
     assert sender.call_args_list[0].kwargs == sender.call_args_list[1].kwargs
     assert delivery.status == DeliveryStatus.SENT
+
+
+@pytest.mark.usefixtures("chosen", "production_delivery")
+@pytest.mark.parametrize("stop", ["none", "membership", "role", "cancel"])
+async def test_browser_warning(async_client, db_async, world, monkeypatch, stop):
+    from sqlalchemy import delete
+
+    from src.auth.models import UserRoleAssignment
+    from src.push import service
+    from src.push.config import PushConfig
+    from tests.push.test_push import _body
+    from tests.push.test_staff import login, subscribe
+
+    monkeypatch.setattr(PushConfig, "enabled", property(lambda _: True))
+    _, headers = await login(db_async, world.plain)
+    await subscribe(async_client, headers, _body())
+    warning_id = await _issued(async_client, world)
+    await outbox.drain(db_async, only_topics=TOPICS)
+    if stop == "membership":
+        await db_async.execute(
+            update(Membership)
+            .where(Membership.user_id == world.plain.id)
+            .values(status=MembershipStatus.REMOVED.value)
+        )
+    elif stop == "role":
+        await db_async.execute(
+            delete(UserRoleAssignment).where(
+                UserRoleAssignment.user_id == world.plain.id
+            )
+        )
+    elif stop == "cancel":
+        await _cancel(async_client, world, warning_id)
+    await db_async.commit()
+    payloads = []
+
+    async def send(_device, payload):
+        assert_no_open_transaction(db_async)
+        payloads.append(payload)
+        return service.SendOutcome(ok=True)
+
+    monkeypatch.setattr(service, "send", send)
+    await dispatch.process_due_deliveries(session=db_async, sender=Mock())
+    assert len(payloads) == int(stop == "none")
+    if payloads:
+        assert set(payloads[0]) == {"title", "url"}

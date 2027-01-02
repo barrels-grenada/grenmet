@@ -20,6 +20,18 @@ The worker job `run_gms_notification_sweeps` runs every 5 minutes. Each sweep li
 
 ## Aerodrome warning notices
 
-`aviationmet.warning_changed` goes to active members who hold a role chosen for it in Barrels HR (Setup, Notifications). Both channels are required for them, with the normal environment email rules, and the email carries no list-unsubscribe headers.
+`aviationmet.warning_changed` goes to active members who hold a role chosen for it in Barrels HR (Setup, Notifications). Bell and email are required for them, with the normal environment email rules, and the email carries no list-unsubscribe headers.
 
-The worker checks the warning's state before it creates a notice, and the state and the recipient's eligibility again before the email. A five-minute delivery lease marks the email as being sent, so the database transaction is released while the email is rendered and sent.
+The worker checks the warning's state before it creates a notice, and the state and the recipient's eligibility again before email and browser delivery. A five-minute delivery lease marks the email as being sent, so the database transaction is released while the email is rendered and sent.
+
+## Staff browser alerts
+
+The device switch is voluntary. When the push keys are configured, staff can enable alerts in Profile → Notifications. Urgent alerts follow the device switch. Other events also need the person's `push_enabled` choice. The public CAP list stays separate.
+
+Turning on replaces any old browser subscription before subscribing with the current key. Turning off removes the account's registration and unsubscribes the browser. The last account to enable an endpoint owns it. A person can keep ten devices. Adding an eleventh replaces the oldest signed-out device, or returns 409 when all ten are signed in.
+
+Signing out stops delivery and preserves the choice. On load, the signed-in shell silently calls `POST /api/v1/push/me/subscriptions/status` only with permission already granted and a subscription present. The endpoint and account must both match to bind the saved choice to the new browser sign-in. The call cannot create consent or transfer it between people.
+
+Queueing, sending and device replacement use the same session rule. At least one unrevoked sign-in for this account and browser must be live or locked and unlockable. A closed page and an idle staff lock still receive alerts. An idle ordinary session and an expired session do not. The worker checks account activity, membership for organisation events and the event choice before delivery.
+
+Each device has its own delivery row and lease. The worker releases the transaction before sending a neutral title and inbox link. A gone endpoint is removed. Each drain counts consecutive retryable failures separately for email and push. After three, it leaves that channel for the next run and continues the other in arrival order.

@@ -387,6 +387,14 @@ member writes under `/{organisation_id}/admin/members` stay superuser-only; orga
   `DELETE /api/v1/push/subscriptions` (`pushSubscribe`, `pushUnsubscribe`):
   browser Web Push for the `gms-alerts` list. Endpoints must belong to a known
   push service; `enabled: false` / 503 until the `WEBPUSH_*` keys are set.
+- Staff turn browser alerts on with `POST /api/v1/push/me/subscriptions`
+  (`endpoint` and `keys`) and off with `DELETE` at the same path (`endpoint`).
+  `POST /api/v1/push/me/subscriptions/status` takes the endpoint in the body
+  and returns only `enabled` for the signed-in account and browser. All three
+  use the same endpoint checks and rate limit as the public list. The two
+  lists are separate. An endpoint belongs to the last account to enable it.
+  Each account can register up to ten devices. In notification preferences,
+  `push_enabled` defaults to false. Urgent events follow the device switch.
 - `POST /api/v1/contact/messages` (`contactSendContactMessage`, **deprecated**; use the site route): stores a
   website message and emails it to the inbox of its `site` (`mbia` by default,
   or `barrels`). `turnstile_token` is verified when `TURNSTILE_ENABLED` (400 "Verification failed").

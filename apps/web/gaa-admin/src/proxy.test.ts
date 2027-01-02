@@ -80,6 +80,9 @@ describe("proxy matcher", () => {
     expect(runsProxyOn("/_next/static/chunk.js")).toBe(false);
     expect(runsProxyOn("/favicon.ico")).toBe(false);
     // The map's web worker: sent to /signin, every map would stay blank.
+    expect(runsProxyOn("/staff-alerts.js")).toBe(false);
+    expect(runsProxyOn("/manifest.webmanifest")).toBe(false);
+    expect(runsProxyOn("/staff-alerts.js/other")).toBe(true);
     expect(runsProxyOn("/maplibre-gl-worker.mjs")).toBe(false);
     expect(runsProxyOn("/images/logo/gms.png")).toBe(false);
   });

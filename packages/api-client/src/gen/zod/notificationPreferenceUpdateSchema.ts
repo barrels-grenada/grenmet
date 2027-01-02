@@ -19,6 +19,10 @@ export const notificationPreferenceUpdateSchema = z.object({
    */
   email_enabled: z.union([z.boolean(), z.null().nullable()]).optional(),
   /**
+   * Push Enabled
+   */
+  push_enabled: z.union([z.boolean(), z.null().nullable()]).optional(),
+  /**
    * Bell Enabled
    */
   bell_enabled: z.union([z.boolean(), z.null().nullable()]).optional(),

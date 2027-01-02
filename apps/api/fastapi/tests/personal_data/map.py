@@ -62,6 +62,7 @@ PERSON: dict[str, tuple[str, ...]] = {
     "platform.idempotency_key": ("response",),
     "list_subscription": ("email", "email_hash"),
     "email_suppression": ("email", "email_hash", "reason"),
+    "staff_push_subscription": ("endpoint", "auth", "p256dh"),
     "notification": ("title", "body"),
     "contact_message": ("name", "email", "subject", "message"),
     "contact_data_request": (

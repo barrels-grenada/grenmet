@@ -31,6 +31,7 @@ async def about(session: AsyncSession, person: Person) -> list[Section]:
         select(
             NotificationPreference.event_key,
             NotificationPreference.email_enabled,
+            NotificationPreference.push_enabled,
             NotificationPreference.bell_enabled,
             NotificationPreference.updated_at,
         )
@@ -58,6 +59,7 @@ async def about(session: AsyncSession, person: Person) -> list[Section]:
                 {
                     "kind": r.event_key,
                     "email": r.email_enabled,
+                    "push": r.push_enabled,
                     "bell": r.bell_enabled,
                     "changed_at": utc_text(r.updated_at),
                 }

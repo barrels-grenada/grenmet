@@ -89,9 +89,10 @@ describe("API proxy route: the download of your data", () => {
   function download(
     pageAccount: string | null,
     path = "export",
-    format = "json"
+    format = "json",
+    upstream = vi.fn().mockResolvedValue(Response.json({ sections: [] })),
+    abort?: AbortSignal
   ) {
-    const upstream = vi.fn().mockResolvedValue(Response.json({ sections: [] }));
     readSessionCookie.mockResolvedValue("session-token");
     exchangeSessionForAccessToken.mockResolvedValue({
       access_token: "access-1",
@@ -105,7 +106,12 @@ describe("API proxy route: the download of your data", () => {
     if (pageAccount !== null) headers.set("x-page-account", pageAccount);
     const incoming = new NextRequest(
       `https://account.test/api/v1/auth/users/me/${path}`,
-      { body: JSON.stringify({ format }), headers, method: "POST" }
+      {
+        body: JSON.stringify({ format }),
+        headers,
+        method: "POST",
+        signal: abort,
+      }
     );
     return { response: POST(incoming), signal: incoming.signal, upstream };
   }
@@ -118,6 +124,25 @@ describe("API proxy route: the download of your data", () => {
     expect(upstream.mock.calls[0]?.[1].headers.has("x-page-account")).toBe(
       false
     );
+  });
+
+  it.each([
+    ["export", "AbortError", true],
+    ["export", "TypeError", false],
+    ["profile", "AbortError", false],
+  ])("browser leaves %s, %s: quiet %s", async (path, name, quiet) => {
+    const browser = new AbortController();
+    const failure = Object.assign(new Error("stopped"), { name });
+    const upstream = vi.fn().mockImplementation(() => {
+      browser.abort();
+      return Promise.reject(failure);
+    });
+    const { response } = download(ANN, path, "json", upstream, browser.signal);
+    if (quiet) {
+      expect((await response).status).toBe(499);
+    } else {
+      await expect(response).rejects.toBe(failure);
+    }
   });
 
   it("only forwards cancellation for the exact export path", async () => {

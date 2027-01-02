@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import Collection
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -110,9 +111,17 @@ class Pilot:
         ).json()
         return settings
 
-    async def body(self, total: int = THRESHOLD) -> dict[str, Any]:
+    async def body(
+        self,
+        total: int = THRESHOLD,
+        *,
+        org: str = "gaa",
+        department: str = DEPT,
+        status: m.RequisitionStatus = m.RequisitionStatus.APPROVED,
+        requester: Admin | None = None,
+    ) -> dict[str, Any]:
         item = m.StoreItem(
-            organisation_id="gaa",
+            organisation_id=org,
             sku=uuid4().hex,
             name="Imaginary wing",
             category="Mooncraft",
@@ -124,10 +133,10 @@ class Pilot:
             item_id=item.id, requested_quantity=5, approved_quantity=3
         )
         req = m.Requisition(
-            organisation_id="gaa",
-            department_id=DEPT,
-            requester_user_id=self.requester.user.id,
-            status=m.RequisitionStatus.APPROVED,
+            organisation_id=org,
+            department_id=department,
+            requester_user_id=(requester or self.requester).user.id,
+            status=status,
             lines=[line],
         )
         self.db.add(req)
@@ -214,6 +223,224 @@ async def pilot(
     return Pilot(
         async_client, db, manager, maker, requester, primary, backup, last, asset
     )
+
+
+REQUISITIONS = "/api/v1/stores/requisitions"
+
+
+async def viewer(p: Pilot, *roles: str) -> Admin:
+    actor = await member(p.db, *roles)
+    role, _ = await make_role_with_permission(p.db, "stores.view")
+    await assign_role(p.db, user=actor.user, role=role, scope=RoleAssignmentScope.ALL)
+    return actor
+
+
+@pytest.fixture
+async def preparer(pilot: Pilot) -> Admin:
+    return await viewer(pilot, "purchasing-preparer", "workorders-auditor")
+
+
+async def check_list(
+    p: Pilot, actor: Admin, expected: list[str], query: str = "?status=APPROVED"
+) -> None:
+    response = await p.client.get(REQUISITIONS + query, headers=actor.headers)
+    assert response.status_code == 200, response.text
+    page = response.json()
+    assert page["count"] == len(expected)
+    assert [row["id"] for row in page["data"]] == expected
+
+
+async def check_hidden(
+    p: Pilot, actor: Admin, body: dict[str, Any], *, order_code: int = 404
+) -> None:
+    await check_list(p, actor, [])
+    await check_list(p, actor, [], "")
+    detail = await p.client.get(
+        f"{REQUISITIONS}/{body['requisition_id']}", headers=actor.headers
+    )
+    assert detail.status_code == 404
+    await p.call(actor, "POST", body=body, code=order_code)
+
+
+async def check_denied(p: Pilot, actor: Admin, body: dict[str, Any], code: int) -> None:
+    for suffix in ("?status=APPROVED", f"/{body['requisition_id']}"):
+        response = await p.client.get(REQUISITIONS + suffix, headers=actor.headers)
+        assert response.status_code == code
+    await p.call(actor, "POST", body=body, code=code)
+
+
+async def test_preparer_reads_source_only(pilot: Pilot, preparer: Admin) -> None:
+    p = pilot
+    body = await p.body()
+    source = body["requisition_id"]
+    url = f"{REQUISITIONS}/{source}"
+    headers = preparer.headers
+    await check_list(p, preparer, [source])
+    await check_list(p, preparer, [], "?mine=true")
+    detail = await p.client.get(url, headers=headers)
+    assert detail.status_code == 200, detail.text
+    row = detail.json()
+    assert row["id"] == source
+    assert not any(
+        row[k] for k in ("can_approve", "can_edit", "can_cancel", "can_deliver")
+    )
+    access = (await p.client.get("/api/v1/stores/access", headers=headers)).json()
+    assert not access["can_approve"]
+    assert not access["can_manage"]
+    assert not access["can_read_budget_requests"]
+    history = await p.client.get(
+        f"/api/v1/audit/stores_requisition/{source}", headers=headers
+    )
+    assert history.status_code == 403
+    line = row["lines"][0]
+    edit = {"lines": [{"item_id": line["item_id"], "quantity": 1}]}
+    assert (await p.client.patch(url, headers=headers, json=edit)).status_code == 403
+    for action, data in (
+        ("approve", {}),
+        ("reject", {"note": "Moon dust"}),
+        ("cancel", {}),
+        (
+            "deliver",
+            {
+                "location_id": str(uuid4()),
+                "lines": [{"line_id": line["id"], "quantity": 1}],
+            },
+        ),
+    ):
+        reply = await p.client.post(f"{url}/{action}", headers=headers, json=data)
+        assert reply.status_code == 404, (action, reply.text)
+
+    await p.setup()
+    draft = (await p.call(preparer, "POST", body=body)).json()
+    assert draft["can_submit"]
+    assert not draft["can_approve"]
+    await check_list(p, preparer, [source])
+    assert (await p.client.get(url, headers=headers)).json() == row
+    await p.call(preparer, "POST", body=body, code=409)
+    await p.call(preparer, "POST", f"/{draft['id']}/submit", {"version": 1})
+    req = await p.db.get_one(m.Requisition, UUID(source))
+    req.status = m.RequisitionStatus.PARTIALLY_DELIVERED
+    await p.db.commit()
+    await check_hidden(p, preparer, body)
+
+
+async def test_preparer_other_department(pilot: Pilot, preparer: Admin) -> None:
+    await make_department(pilot.db, "dept_orbits")
+    body = await pilot.body(department="dept_orbits")
+    await check_list(pilot, preparer, [], "?status=APPROVED&department_id=dept_orbits")
+    await check_hidden(pilot, preparer, body)
+
+
+async def test_preparer_other_organisation(pilot: Pilot, preparer: Admin) -> None:
+    org = "org_asteroid"
+    pilot.db.add(Organisation(id=org, code=org, name="Rocket workshop"))
+    await pilot.db.flush()
+    await make_department(pilot.db, "dept_clouds", organisation_id=org)
+    body = await pilot.body(org=org, department="dept_clouds")
+    await check_hidden(pilot, preparer, body)
+
+
+@pytest.mark.parametrize(
+    "status", [s for s in m.RequisitionStatus if s != m.RequisitionStatus.APPROVED]
+)
+async def test_preparer_other_status(
+    pilot: Pilot, preparer: Admin, status: m.RequisitionStatus
+) -> None:
+    body = await pilot.body(status=status)
+    await check_hidden(pilot, preparer, body)
+
+
+@pytest.mark.parametrize("change", ["revoked", "ended", "moved", "disabled", "removed"])
+async def test_preparer_loses_access(
+    pilot: Pilot, preparer: Admin, change: str
+) -> None:
+    p = pilot
+    body = await p.body()
+    await check_list(p, preparer, [body["requisition_id"]])
+    user_id = preparer.user.id
+    if change == "revoked":
+        await revoke(p, preparer, "purchasing-preparer")
+    elif change == "removed":
+        membership = (
+            await p.db.scalars(select(Membership).where(Membership.user_id == user_id))
+        ).one()
+        membership.status = MembershipStatus.REMOVED.value
+    elif change == "disabled":
+        await service.set_app_enabled(
+            p.db, organisation_id="gaa", app_key="purchasing", enabled=False
+        )
+    else:
+        record = (
+            await p.db.scalars(
+                select(EmploymentRecord).where(EmploymentRecord.user_id == user_id)
+            )
+        ).one()
+        if change == "ended":
+            record.end_date = utc_now().date() - timedelta(days=2)
+        else:
+            await make_department(p.db, "dept_orbits")
+            record.department_id = "dept_orbits"
+    await p.db.commit()
+    if change == "ended":
+        # Ending employment also ends the Stores view grant itself.
+        await check_denied(p, preparer, body, 403)
+    else:
+        await check_hidden(
+            p, preparer, body, order_code=404 if change in {"removed", "moved"} else 403
+        )
+
+
+@pytest.mark.parametrize(
+    "roles", [("purchasing-reader", "workorders-auditor"), ("purchasing-preparer",)]
+)
+async def test_preparer_needs_write_and_assets(
+    pilot: Pilot, roles: tuple[str, ...]
+) -> None:
+    actor = await viewer(pilot, *roles)
+    await check_hidden(pilot, actor, await pilot.body(), order_code=403)
+
+
+@pytest.mark.parametrize("inactive", [False, True])
+async def test_preparer_needs_stores_view_and_active_account(
+    pilot: Pilot, preparer: Admin, inactive: bool
+) -> None:
+    p = pilot
+    if inactive:
+        actor = preparer
+        actor.user.is_active = False
+        await p.db.commit()
+        code = 401
+    else:
+        actor = await member(p.db, "purchasing-preparer", "workorders-auditor")
+        code = 403
+    body = await p.body()
+    await check_denied(p, actor, body, code)
+
+
+async def test_preparer_switch_and_own_requests(pilot: Pilot, preparer: Admin) -> None:
+    p = pilot
+    body = await p.body()
+    own = await p.body(status=m.RequisitionStatus.DRAFT, requester=preparer)
+    source = own["requisition_id"]
+    await check_list(p, preparer, [source], "?mine=true")
+    await check_list(p, preparer, [source, body["requisition_id"]], "")
+    flag = (
+        await p.db.scalars(
+            select(FeatureFlag).where(FeatureFlag.key == PURCHASE_ORDERS.key)
+        )
+    ).one()
+    flag.enabled = False
+    await p.db.commit()
+    flags.clear_cache()
+    await check_list(p, preparer, [])
+    await check_list(p, preparer, [source], "")
+    await check_list(p, p.maker, [body["requisition_id"]])
+    for req, code in ((body, 404), (own, 200)):
+        response = await p.client.get(
+            f"{REQUISITIONS}/{req['requisition_id']}", headers=preparer.headers
+        )
+        assert response.status_code == code
+    await p.call(preparer, "POST", body=body, code=404)
 
 
 FIRST = {"version": 2, "step": 1, "round": 1}
@@ -437,14 +664,14 @@ async def test_scope_and_paging(pilot: Pilot) -> None:
     await p.call(p.maker, "POST", path + "/submit", {"version": 3}, code=409)
 
 
-async def revoke(p: Pilot, actor: Admin) -> None:
+async def revoke(p: Pilot, actor: Admin, role: str = "purchasing-signer") -> None:
     grant = (
         await p.db.scalars(
             select(MembershipGrant)
             .join(Membership, Membership.id == MembershipGrant.membership_id)
             .where(
                 Membership.user_id == actor.user.id,
-                MembershipGrant.role_key == "purchasing-signer",
+                MembershipGrant.role_key == role,
             )
         )
     ).one()

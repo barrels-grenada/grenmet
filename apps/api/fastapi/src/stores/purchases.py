@@ -11,6 +11,8 @@ from sqlalchemy.orm import lazyload
 from src.auth import shown_names
 from src.auth.models import User
 from src.auth.policy import has_permission
+from src.feature_flags import service as flags
+from src.feature_flags.releases import PURCHASE_ORDERS
 from src.organisations import grants, product_hooks
 from src.organisations.dependencies import OrgContext
 from src.organisations.models import (
@@ -49,6 +51,7 @@ from .models import (
     PurchaseStatus as Status,
 )
 
+ASSET_READ = "workorders.assets.read"
 WRITE = "purchasing.orders.write"
 SUBMIT = "purchasing.orders.submit"
 WITHDRAW = "purchasing.orders.withdraw"
@@ -71,7 +74,7 @@ class Desk:
 
     @property
     def can_view_sources(self) -> bool:
-        return "workorders.assets.read" in self.keys and has_permission(
+        return ASSET_READ in self.keys and has_permission(
             current_user=self.user, permission_key=access.VIEW
         )
 
@@ -92,6 +95,22 @@ def _staff(org: str, key: str) -> Select[tuple[UUID]]:
             live_employment_clause(grenada_date()),
         )
     )
+
+
+async def can_read_approved_sources(db: AsyncSession, ctx: access.Context) -> bool:
+    """Stores already checked stores.view. Match the live desk without requiring
+    an organisation header or denying ordinary readers without a purchase desk.
+    """
+    if not await flags.is_enabled(db, PURCHASE_ORDERS.key):
+        return False
+    org = ctx.organisation_id
+    query = _staff(org, READ).where(
+        Membership.user_id == ctx.user.id,
+        EmploymentRecord.department_id == ctx.department_id,
+        grants.holds_key(organisation_id=org, permission_key=WRITE),
+        grants.holds_key(organisation_id=org, permission_key=ASSET_READ),
+    )
+    return await db.scalar(query) is not None
 
 
 async def desk(db: AsyncSession, org: OrgContext, *, writing: bool = False) -> Desk:
@@ -305,7 +324,7 @@ async def _source(
 ) -> Requisition:
     if len(body.lines) != 1:
         raise StoresValidationError("Use exactly one purchase line")
-    if "workorders.assets.read" not in here.keys:
+    if ASSET_READ not in here.keys:
         raise StoresPermissionError("Asset access required")
     if not await product_hooks.active_asset_exists(db, here.org, body.asset_id):
         raise StoresNotFoundError("Active asset")

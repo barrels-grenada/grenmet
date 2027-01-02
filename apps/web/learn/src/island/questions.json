@@ -170,7 +170,7 @@
  {
   "id": "BAR-013",
   "q": "A student wants a computer for editing long videos. Which upgrade matters LEAST?",
-  "a": "A louder keyboard",
+  "a": "A mechanical keyboard",
   "w": [
    "A faster CPU",
    "More RAM",
@@ -859,8 +859,8 @@
   "a": "One-to-many",
   "w": [
    "One-to-one",
-   "Many-to-none",
-   "None"
+   "Many-to-many",
+   "No relationship"
   ],
   "y": "One record in Classes matches many records in Students.",
   "o": "6.3",
@@ -1023,7 +1023,7 @@
  },
  {
   "id": "BAR-074",
-  "q": "A program runs without stopping, but adds the discount instead of subtracting it. What type of error is this?",
+  "q": "A program runs to the end without crashing, but it adds the discount instead of subtracting it. What type of error is this?",
   "a": "Logic error",
   "w": [
    "Syntax error",
@@ -1471,14 +1471,14 @@
  },
  {
   "id": "BAR-106",
-  "q": "A program stores whether a member has paid, as either true or false. Which data type fits best?",
-  "a": "Boolean",
+  "q": "A program stores a student's letter grade, such as A, B or C, as a single letter. Which data type fits best?",
+  "a": "Character",
   "w": [
-   "String",
    "Integer",
-   "Real"
+   "Real",
+   "Boolean"
   ],
-  "y": "A Boolean holds one of two values: true or false.",
+  "y": "A character holds one letter, digit or symbol. A string holds a sequence of them.",
   "o": "7.4",
   "b": 0,
   "c": "Barrels original"
@@ -2806,7 +2806,7 @@
   "w": [
    "Currency",
    "Relevance",
-   "Length"
+   "Bias"
   ],
   "y": "Authentic means it really comes from who it says it does. A misspelled address is a strong warning sign.",
   "o": "1.12",
@@ -2941,7 +2941,7 @@
  },
  {
   "id": "BAR-211",
-  "q": "Ria types a report, saves it, then types one more paragraph. The program does not save automatically. The power fails. What can she open afterwards?",
+  "q": "A student types a report, saves it, then types one more paragraph. The program does not save automatically. The power fails. What can the student open afterwards?",
   "a": "The report without the last paragraph",
   "w": [
    "The report with the last paragraph",

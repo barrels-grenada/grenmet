@@ -52,7 +52,7 @@ Import modules, not symbols, across and within domains (`from . import service`,
 
 ## Observability
 
-Structured JSON logging (`src/logging_config.py`; `LOG_FORMAT=text` locally). Every service file has `logger = logging.getLogger(__name__)`; log business events at `INFO` with `extra={}`, permission denials at `WARNING`. Never swallow an unexpected exception: log or re-raise (`logger.error`/`exception` reach Sentry). No APM agent (ddtrace): uptime is Better Stack, errors and cron check-ins are Sentry, counters are `src/operational_metrics.py` (`docs/operations/analytics-monitoring.md`).
+Structured JSON logging (`src/logging_config.py`; `LOG_FORMAT=text` locally). Never log passwords, codes, tokens, typed text, or HR and security report contents; name people by internal ID. Every service file has `logger = logging.getLogger(__name__)`; log business events at `INFO` with `extra={}`, permission denials at `WARNING`. Never swallow an unexpected exception: log or re-raise (`logger.error`/`exception` reach Sentry). No APM agent (ddtrace): uptime is Better Stack, errors and cron check-ins are Sentry, counters are `src/operational_metrics.py` (`docs/operations/analytics-monitoring.md`).
 
 Sentry content is minimised by `src/telemetry.py`; only `area`, `digest` and `request_id` tags survive. `WARNING` and above also go to Sentry Logs: pass values as `%s` arguments, never f-strings (text arguments become `<text>`; emails and long numbers are redacted). From `extra=` only `user_id`, `organisation_id`, `actor_id`, `subject_id`, `target_id`, `request_id`, `area` and `error_type` survive; put a technical value in one of those (`error_type` for an exception class name).
 

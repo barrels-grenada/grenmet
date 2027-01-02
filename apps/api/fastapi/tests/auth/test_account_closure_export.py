@@ -1,5 +1,6 @@
 """Download during the restore window (#5140)."""
 
+import asyncio
 from datetime import timedelta
 
 import httpx
@@ -18,6 +19,7 @@ from src.events.models import MemberProfile
 from src.feature_flags import service as feature_flag_service
 from src.feature_flags.models import FeatureFlag
 from src.feature_flags.releases import ACCOUNT_RESTORE
+from src.main import app
 from src.notifications import dispatch
 from src.subscriptions.constants import NEWSLETTER_LIST_KEY
 from src.utils.datetime import utc_now
@@ -156,7 +158,77 @@ async def test_shared_limit(
     assert len(await _notices(db_async, user.email)) == 5
 
 
-async def test_address_changed_during_file_creation(
+@pytest.mark.parametrize("case", ["restore", "wipe", "address", "failed", "gone"])
+async def test_no_delivery(
+    async_client: httpx.AsyncClient,
+    db_async: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    case: str,
+) -> None:
+    user = await make_user(db_async)
+    email = user.email
+    await close(async_client, user)
+    body = {"proof": await proof_of(async_client, email)}
+    original = personal_export.run_in_threadpool
+
+    async def render(*args, **kwargs):
+        if case == "failed":
+            raise RuntimeError("render failed")
+        file = await original(*args, **kwargs)
+        if case == "address":
+            await db_async.execute(
+                update(User).where(User.id == user.id).values(email="new@example.com")
+            )
+            await db_async.commit()
+        elif case in ("restore", "wipe"):
+            assert (
+                await async_client.post(f"{CLOSED}/{case}", json=body)
+            ).status_code == 200
+        return file
+
+    async def disconnected(scope, receive, send):
+        complete = False
+
+        async def receive_then_leave():
+            nonlocal complete
+            if complete:
+                return {"type": "http.disconnect"}
+            message = await receive()
+            complete = not message.get("more_body", False)
+            return message
+
+        await app(scope, receive_then_leave, send)
+
+    monkeypatch.setattr(personal_export, "run_in_threadpool", render)
+    if case == "failed":
+        with pytest.raises(RuntimeError, match="render failed"):
+            await async_client.post(EXPORT, json=body)
+    elif case == "gone":
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=disconnected), base_url="http://test"
+        ) as client:
+            response = await client.post(EXPORT, json=body)
+            assert response.status_code == 499
+            assert not response.content
+    else:
+        response = await async_client.post(EXPORT, json=body)
+        assert (
+            response.status_code == {"address": 409, "restore": 400, "wipe": 404}[case]
+        )
+        assert "content-disposition" not in response.headers
+    assert not await _notices(db_async, email)
+    assert (
+        await db_async.scalar(
+            select(AuditEntry).where(
+                AuditEntry.entity_id == str(user.id),
+                AuditEntry.record_type == "personal_export",
+            )
+        )
+        is None
+    )
+
+
+async def test_only_one_fifth_download(
     async_client: httpx.AsyncClient,
     db_async: AsyncSession,
     monkeypatch: pytest.MonkeyPatch,
@@ -164,18 +236,30 @@ async def test_address_changed_during_file_creation(
     user = await make_user(db_async)
     await close(async_client, user)
     body = {"proof": await proof_of(async_client, user.email)}
-    original = personal_export.make_download
+    for _ in range(4):
+        assert (await async_client.post(EXPORT, json=body)).status_code == 200
+    ready = asyncio.Barrier(2)
+    original = personal_export.run_in_threadpool
 
-    async def moved(*args, **kwargs):
+    async def render(*args, **kwargs):
         file = await original(*args, **kwargs)
-        await db_async.execute(
-            update(User).where(User.id == user.id).values(email="new@example.com")
-        )
-        await db_async.commit()
+        await asyncio.wait_for(ready.wait(), timeout=5)
         return file
 
-    monkeypatch.setattr(personal_export, "make_download", moved)
-    assert (await async_client.post(EXPORT, json=body)).status_code == 409
+    monkeypatch.setattr(personal_export, "run_in_threadpool", render)
+    results = await asyncio.gather(
+        *(async_client.post(EXPORT, json=body) for _ in range(2))
+    )
+    assert sorted(r.status_code for r in results) == [200, 429]
+    assert sum("content-disposition" in r.headers for r in results) == 1
+    audits = await db_async.scalars(
+        select(AuditEntry.id).where(
+            AuditEntry.entity_id == str(user.id),
+            AuditEntry.record_type == "personal_export",
+        )
+    )
+    assert len(audits.all()) == 5
+    assert len(await _notices(db_async, user.email)) == 5
 
 
 async def test_switch_off_keeps_an_existing_window_and_unverified_lists_private(

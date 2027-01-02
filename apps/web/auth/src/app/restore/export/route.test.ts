@@ -2,9 +2,10 @@ import { AuthApiError } from "@barrelsgd/auth";
 import { beforeEach, expect, it, vi } from "vitest";
 import { POST } from "./route";
 
-const { readProof, api } = vi.hoisted(() => ({
+const { readProof, api, reportError } = vi.hoisted(() => ({
   readProof: vi.fn(),
   api: vi.fn(),
+  reportError: vi.fn(),
 }));
 vi.mock("@/lib/closed-account-cookie", () => ({ readProof }));
 vi.mock("@/lib/auth-config", () => ({ getAuthConfig: () => ({}) }));
@@ -12,6 +13,7 @@ vi.mock("@barrelsgd/auth/server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@barrelsgd/auth/server")>()),
   authApiFetchResponse: api,
 }));
+vi.mock("@/lib/report-error", () => ({ reportError }));
 const closing = {
   email: "ann@example.com",
   restorableUntil: "2027-01-31T02:30:00Z",
@@ -78,3 +80,47 @@ it("keeps the wait but drops the error body", async () => {
   expect(result.headers.get("retry-after")).toBe("3600");
   expect(await result.text()).toBe("");
 });
+it.each([4096, 4097])(
+  "counts streamed bytes with a short declared length (%i)",
+  async (size) => {
+    const body = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array(4095));
+        controller.enqueue(new Uint8Array(size - 4095));
+        controller.close();
+      },
+    });
+    const init = {
+      method: "POST",
+      headers: { origin, host: "auth.example.com", "content-length": "1" },
+      body,
+      duplex: "half",
+    };
+    expect((await POST(new Request(origin, init))).status).toBe(
+      size === 4096 ? 422 : 413
+    );
+    expect(readProof).not.toHaveBeenCalled();
+  }
+);
+
+it.each([400, 409, 429])("does not report refusal %i", async (status) => {
+  api.mockRejectedValue(new AuthApiError(status, "private"));
+  expect((await post()).status).toBe(status);
+  expect(reportError).not.toHaveBeenCalled();
+});
+
+it.each(["failure", "wrong type"])(
+  "reports %s without the address or proof",
+  async (kind) => {
+    const secret = `${closing.email} cookie-proof`;
+    if (kind === "failure") api.mockRejectedValue(new Error(secret));
+    else api.mockResolvedValue(new Response(secret));
+    expect((await post()).status).toBe(502);
+    expect(reportError).toHaveBeenCalledTimes(1);
+    const report = JSON.stringify(reportError.mock.calls, (_, value) =>
+      value instanceof Error ? { ...value, message: value.message } : value
+    );
+    expect(report).not.toContain(closing.email);
+    expect(report).not.toContain("cookie-proof");
+  }
+);

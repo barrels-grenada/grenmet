@@ -30,6 +30,7 @@ from src.auth.models import User
 from src.auth.personal_data import Person, Section, utc_text
 from src.auth.placeholders import is_placeholder_email
 from src.db_io import end_transaction
+from src.organisations import grants
 from src.utils.datetime import utc_now
 
 __all__ = ["NOT_INCLUDED", "NoExportForDeletedAccountError", "build_export"]
@@ -275,18 +276,22 @@ async def make_download(
     user: User,
     file_format: Literal["json", "html"],
     still_authorized: Callable[[AsyncSession, User], Awaitable[None]],
-) -> Download:
-    """Build the file, write one audit line (who, when, which form) and queue the notice
-    to the person. Neither holds the content or a count per section.
+    is_disconnected: Callable[[], Awaitable[bool]],
+) -> Download | None:
+    """Check under lock before reading and again after rendering without a lock.
 
-    Both are staged right after the count, before the file is made: reading the photo
-    ends the transaction (and with it the account lock), and they are committed with it,
-    so the next request counts this download. A download that breaks off still counts as
-    one of the five. The transaction ends before the file is written out.
+    A disconnected caller gets no file. The route commits the audit and notice
+    together before returning any bytes.
+    """
+    await require_download_allowed(session, user)
+    await still_authorized(session, user)
+    made = await build_export(session, user_id=user.id)
+    await end_transaction(session)
+    download = await run_in_threadpool(_written, made, file_format)
+    if await is_disconnected():
+        return None
 
-    ``still_authorized`` runs once the account is locked and read again, before the audit
-    line and the notice: a sign-in that ended or aged while this request waited for the
-    lock (an email change on another device ends the other sessions) refuses it."""
+    await grants.hold_accounts(session, user.id)
     await require_download_allowed(session, user)
     await still_authorized(session, user)
     stage_entry(
@@ -306,6 +311,4 @@ async def make_download(
         closed=not user.is_active,
         kind="requested",
     )
-    made = await build_export(session, user_id=user.id)
-    await end_transaction(session)
-    return await run_in_threadpool(_written, made, file_format)
+    return download

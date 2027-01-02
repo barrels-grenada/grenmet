@@ -946,6 +946,7 @@ async def _restore_days(session: AsyncSession) -> int:
 )
 async def download_my_data(
     *,
+    request: Request,
     session: SessionDep,
     current_user: OwnAccountUser,
     token: TokenDep,
@@ -967,7 +968,10 @@ async def download_my_data(
         user=current_user,
         file_format=payload.format,
         still_authorized=still_authorized,
+        is_disconnected=request.is_disconnected,
     )
+    if download is None:
+        return Response(status_code=499)
     await session.commit()
     return download.response()
 

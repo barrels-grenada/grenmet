@@ -4,6 +4,8 @@ import { authApiFetchResponse, isSameOrigin } from "@barrelsgd/auth/server";
 import { z } from "zod";
 import { getAuthConfig } from "@/lib/auth-config";
 import { readProof } from "@/lib/closed-account-cookie";
+import { readCapped } from "@/lib/read-capped";
+import { reportError } from "@/lib/report-error";
 
 const choice = z.object({
   email: z.string().max(255),
@@ -19,12 +21,20 @@ function refusal(status: number, retryAfter?: string) {
 
 export async function POST(request: Request) {
   if (!isSameOrigin(request.headers)) return refusal(403);
-  const input = choice.safeParse(await request.json().catch(() => null));
+  const raw = await readCapped(request, 4096);
+  if (raw === null) return refusal(413);
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return refusal(422);
+  }
+  const input = choice.safeParse(body);
   if (!input.success) return refusal(422);
   const { email, restorableUntil, format } = input.data;
-  const proof = await readProof({ email, restorableUntil });
-  if (!proof) return refusal(400);
   try {
+    const proof = await readProof({ email, restorableUntil });
+    if (!proof) return refusal(400);
     const file = await authApiFetchResponse(
       getAuthConfig(),
       "/auth/closed-account/export",
@@ -38,8 +48,10 @@ export async function POST(request: Request) {
     if (
       file.headers.get("content-type")?.split(";")[0] !== type ||
       !file.headers.get("content-disposition")?.startsWith("attachment;")
-    )
+    ) {
+      reportError(new Error("Invalid attachment"), "auth-restore-export");
       return refusal(502);
+    }
     // Read whole first: the time limit must not cut off a slow phone's download.
     return new Response(await file.arrayBuffer(), {
       headers: {
@@ -52,6 +64,10 @@ export async function POST(request: Request) {
   } catch (error) {
     if (isAuthApiError(error) && [400, 409, 429].includes(error.status))
       return refusal(error.status, error.retryAfter);
+    reportError(
+      new Error("Closed account download failed"),
+      "auth-restore-export"
+    );
     return refusal(502);
   }
 }

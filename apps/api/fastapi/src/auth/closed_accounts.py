@@ -7,6 +7,7 @@ an address gets the same reply whether it has a closed account, an open one or n
 
 import asyncio
 import logging
+from collections.abc import Awaitable, Callable
 from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -127,8 +128,11 @@ async def check(
 
 
 async def export(
-    session: AsyncSession, body: PersonalExportWithProof
-) -> personal_export.Download:
+    session: AsyncSession,
+    body: PersonalExportWithProof,
+    *,
+    is_disconnected: Callable[[], Awaitable[bool]],
+) -> personal_export.Download | None:
     """A download leaves the proof usable until its original deadline."""
     user_id = await _owner(session, body.proof)
 
@@ -145,16 +149,13 @@ async def export(
             raise closures.NotRestorableError()
 
     user = await grants.lock_user(session, user_id, refuse_deleted=False)
-    await check_owner(session, user)
-    download = await personal_export.make_download(
-        session, user=user, file_format=body.format, still_authorized=check_owner
+    return await personal_export.make_download(
+        session,
+        user=user,
+        file_format=body.format,
+        still_authorized=check_owner,
+        is_disconnected=is_disconnected,
     )
-    # The photo read and file rendering run without locks. A restore, wipe,
-    # address change or expiry in that gap must stop delivery.
-    await check_owner(
-        session, await grants.lock_user(session, user_id, refuse_deleted=False)
-    )
-    return download
 
 
 async def restore(

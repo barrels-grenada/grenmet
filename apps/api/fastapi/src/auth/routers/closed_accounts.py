@@ -167,7 +167,10 @@ async def wipe_closed_account(
 async def download_closed_account_data(
     request: Request, session: SessionDep, body: PersonalExportWithProof
 ) -> Response:
-    del request
-    download = await closed_accounts.export(session, body)
+    download = await closed_accounts.export(
+        session, body, is_disconnected=request.is_disconnected
+    )
+    if download is None:
+        return Response(status_code=499)
     await session.commit()
     return download.response()

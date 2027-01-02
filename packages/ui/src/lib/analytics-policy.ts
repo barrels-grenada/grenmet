@@ -195,6 +195,8 @@ const EVENTS = {
     destination: ["personal", "official", "other"],
   },
   units_switched: { to: ["metric", "imperial"] },
+  // A count only: the words typed into the search are never sent.
+  search_found_nothing: {},
 } as const;
 export type AnalyticsEvent = keyof typeof EVENTS;
 export type EventProperties<E extends AnalyticsEvent> = {
@@ -204,7 +206,7 @@ export type EventProperties<E extends AnalyticsEvent> = {
 };
 const APP_EVENTS: Record<PublicApp, readonly AnalyticsEvent[]> = {
   events: ["page_viewed"],
-  barrels: ["page_viewed"],
+  barrels: ["page_viewed", "search_found_nothing"],
   elections: [
     "page_viewed",
     "year_selected",

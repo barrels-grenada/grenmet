@@ -2981,6 +2981,31 @@ test("Accept writes the shared cookie, starts analytics, and the footer link reo
   });
 });
 
+test("a search that finds nothing is counted only after Accept, with no words", async () => {
+  const sent = (page) =>
+    (page.window.dataLayer ?? [])
+      .map((entry) => Array.from(entry))
+      .filter((command) => command[1] === "search_found_nothing");
+  await withStandInPage("", ({ page, windowEvents }) => {
+    windowEvents["barrels:search-empty"]();
+    assert.equal(sent(page).length, 0, "nothing before a choice");
+  });
+  await withStandInPage(sharedCookie("accepted"), ({ page, windowEvents }) => {
+    windowEvents["barrels:search-empty"]();
+    assert.equal(sent(page).length, 1);
+    assert.deepEqual(Object.keys(sent(page)[0][2]).sort(), [
+      "app",
+      "environment",
+      "page_location",
+      "page_referrer",
+      "page_title",
+      "release",
+      "schema_version",
+      "send_to",
+    ]);
+  });
+});
+
 test("Do Not Track in any form beats a shared Accept cookie: no Google Analytics", async () => {
   for (const navigator of [
     { doNotTrack: "yes" },

@@ -54,15 +54,16 @@ export default function PrivacyPage() {
         </p>
         <p className="text-body-base text-muted-foreground">
           Further analytics is yours to accept or decline. Outside the European
-          Union, Iceland, Liechtenstein, Norway and the United Kingdom it is on
-          until you decline; inside them, or where we cannot tell, it is off
-          until you accept. It runs only on the home page and the event and
-          group pages. While it is on, Google Analytics and PostHog count which
-          section of the site was opened and the version of the site. PostHog
-          also receives a random visit id and tab id, and the time you leave the
-          page. If you are signed in, none of this further analytics runs,
-          whatever you chose: your visit is only counted as described above, and
-          your account is not identified to either service. Neither service
+          Union, Iceland, Liechtenstein, Norway, the United Kingdom, Gibraltar,
+          Jersey, Guernsey and the Isle of Man it is on until you decline;
+          inside them, or where we cannot tell, it is off until you accept. It
+          runs only on the home page and the event and group pages. While it is
+          on, Google Analytics and PostHog count which section of the site was
+          opened and the version of the site. PostHog also receives a random
+          visit id and tab id, and the time you leave the page. If you are
+          signed in when a page loads, none of this further analytics runs on
+          it, whatever you chose: your visit is only counted as described above,
+          and your account is not identified to either service. Neither service
           receives your name, your email address or anything you type, and
           member and organiser pages are left out.
         </p>
@@ -74,7 +75,7 @@ export default function PrivacyPage() {
           recording of your screen. You can change your choice at any time with
           &ldquo;Privacy choices&rdquo; at the bottom of the page; declining
           removes those cookies and the identifier. A Decline is kept until you
-          change it.
+          change it or your browser clears it.
         </p>
         <p className="text-body-base text-muted-foreground">
           Separately, event pages, ticket checkout and order confirmation send

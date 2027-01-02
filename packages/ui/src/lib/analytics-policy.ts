@@ -102,38 +102,6 @@ export function configForOrigin(
   }
   return null;
 }
-export function browserOptOut(): boolean {
-  return (
-    navigator.doNotTrack === "1" ||
-    (navigator as Navigator & { globalPrivacyControl?: boolean })
-      .globalPrivacyControl === true
-  );
-}
-export function readConsent(now = Date.now()): "accepted" | "declined" | null {
-  return browserOptOut() ? "declined" : readSavedConsent(now);
-}
-/** An explicit choice, separate from the browser's automatic opt-out signal. */
-export function readSavedConsent(
-  now = Date.now()
-): "accepted" | "declined" | null {
-  try {
-    const stored = JSON.parse(localStorage.getItem(CONSENT_KEY) ?? "null");
-    if (
-      stored &&
-      typeof stored === "object" &&
-      "expires" in stored &&
-      typeof stored.expires === "number" &&
-      "value" in stored &&
-      (stored.value === "accepted" || stored.value === "declined") &&
-      stored.expires > now &&
-      stored.expires <= now + CONSENT_MS
-    )
-      return stored.value;
-  } catch {
-    /* Storage unavailable: optional collection stays off. */
-  }
-  return null;
-}
 const SECTIONS = [
   "home",
   "events",

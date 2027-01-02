@@ -724,3 +724,13 @@ it("clears a stored identifier on a Decline made on a member page", () => {
   expect(localStorage.getItem("ph_test")).toBeNull();
   expect(posthog.capture).not.toHaveBeenCalled();
 });
+
+it("keeps the opt-in after a sign-out resets the identity", async () => {
+  accept();
+  await startAnalytics(config);
+  posthog.get_property.mockReturnValue("identified");
+  posthog.opt_in_capturing.mockClear();
+  resetIdentity();
+  expect(posthog.reset).toHaveBeenCalled();
+  expect(posthog.opt_in_capturing).toHaveBeenCalled();
+});

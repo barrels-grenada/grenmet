@@ -1,3 +1,5 @@
+import { carriesSignIn } from "./web-address";
+
 interface LexicalNode {
   children?: LexicalNode[];
   fields?: { url?: string };
@@ -15,7 +17,7 @@ const MARKUP = /[\\`*_[\]<>!]/gu;
 /** Marks that only mean something where a line starts: headings and lists. */
 const LINE_START = /^(\s*)(#{1,6}(?=\s)|[-+](?=\s))/u;
 const NUMBERED_START = /^(\s*\d+)([.)])(?=\s)/u;
-const SAFE_URL = /^(?:https?:\/\/|mailto:|tel:|\/(?!\/)|#)[^\s()<>]*$/iu;
+const SAFE_URL = /^(?:https?:\/\/|mailto:|tel:|\/(?![/\\])|#)[^\s()<>]*$/iu;
 
 const nodesOf = (node: LexicalNode) =>
   Array.isArray(node.children) ? node.children : [];
@@ -59,10 +61,15 @@ function inline(node: LexicalNode): string {
   const content = nodesOf(node).map(inline).join("");
   // A bracket would end the link early, so it travels in its coded form.
   const url = node.fields?.url?.replaceAll("(", "%28").replaceAll(")", "%29");
+  // What the page will read: a backslash would escape the character after it.
+  const read = url?.replaceAll("\\", "%5C");
   return (node.type === "link" || node.type === "autolink") &&
     url &&
-    SAFE_URL.test(url)
-    ? `[${content}](${url})`
+    SAFE_URL.test(url) &&
+    read &&
+    !carriesSignIn(read)
+    ? // Markdown decodes character codes, so "&" is written as one itself.
+      `[${content}](${read.replaceAll("&", "&amp;")})`
     : content;
 }
 

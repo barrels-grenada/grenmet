@@ -147,6 +147,7 @@ export default async function LogEntryPage({
         </section>
         <KeptForm
           action={`/api/org/${encodeURIComponent(org)}/log/entries/${encodeURIComponent(id)}/comment`}
+          adds
           className="bg-card space-y-2 rounded-md border p-4"
           comesBack
         >

@@ -2327,7 +2327,7 @@ test("the fixed privacy bar offsets by the safe-area insets", () => {
 const LEGAL_PAGES = ["terms/index.html", "privacy/index.html"];
 const LEGAL_UPDATED = {
   "terms/index.html": "Last updated 1 December 2026",
-  "privacy/index.html": "Last updated 13 December 2026",
+  "privacy/index.html": "Last updated 2 January 2027",
 };
 const FOOTER = /<footer class="site-footer">[\s\S]*?<\/footer>/u;
 const LOCAL_LINK = /\s(?:href|src)="(\/[^"#?]*)(?:[#?][^"]*)?"/gu;
@@ -2938,8 +2938,9 @@ test("Decline writes the shared cookie with the shared attributes", async () => 
     const maxAge = Number(
       attributes.find((a) => a.startsWith("Max-Age=")).slice(8)
     );
-    const sixMonths = 183 * 24 * 60 * 60;
-    assert.ok(maxAge > sixMonths - 5 && maxAge <= sixMonths, "six months");
+    // A Decline does not lapse, so its cookie asks for a browser's longest.
+    const longest = 400 * 24 * 60 * 60;
+    assert.ok(maxAge > longest - 5 && maxAge <= longest, "400 days");
     for (const attribute of [
       "Path=/",
       "SameSite=Lax",
@@ -2977,6 +2978,31 @@ test("Accept writes the shared cookie, starts analytics, and the footer link reo
       written.some((value) => value.startsWith("barrels_consent=1.declined.")),
       "withdrawing is one tap"
     );
+  });
+});
+
+test("a search that finds nothing is counted only after Accept, with no words", async () => {
+  const sent = (page) =>
+    (page.window.dataLayer ?? [])
+      .map((entry) => Array.from(entry))
+      .filter((command) => command[1] === "search_found_nothing");
+  await withStandInPage("", ({ page, windowEvents }) => {
+    windowEvents["barrels:search-empty"]();
+    assert.equal(sent(page).length, 0, "nothing before a choice");
+  });
+  await withStandInPage(sharedCookie("accepted"), ({ page, windowEvents }) => {
+    windowEvents["barrels:search-empty"]();
+    assert.equal(sent(page).length, 1);
+    assert.deepEqual(Object.keys(sent(page)[0][2]).sort(), [
+      "app",
+      "environment",
+      "page_location",
+      "page_referrer",
+      "page_title",
+      "release",
+      "schema_version",
+      "send_to",
+    ]);
   });
 });
 

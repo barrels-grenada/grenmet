@@ -5,7 +5,6 @@ import { scriptNonceFromHeaders } from "@barrelsgd/ui/lib/content-security-polic
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { headers } from "next/headers";
-import { env } from "@/lib/env";
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -60,12 +59,7 @@ export default async function RootLayout({
       <body>
         <PublicEnvScript />
         <SkipLink />
-        <Providers
-          apiHost={env.NEXT_PUBLIC_POSTHOG_HOST}
-          apiKey={env.NEXT_PUBLIC_POSTHOG_KEY}
-          nonce={nonce}
-          regionDefault={regionDefault}
-        >
+        <Providers nonce={nonce} regionDefault={regionDefault}>
           {children}
         </Providers>
       </body>

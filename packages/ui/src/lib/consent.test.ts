@@ -11,6 +11,7 @@ import {
   consentScope,
   cookielessCountingAllowed,
   cookieValues,
+  DECLINE_COOKIE_MAX_AGE_MS,
   defaultConsentForCountry,
   effectiveConsent,
   OPT_IN_COUNTRIES,
@@ -25,7 +26,6 @@ import {
 
 const NOW = Date.UTC(2026, 11, 5, 12);
 const DAY = 24 * 60 * 60 * 1000;
-const SIX_MONTHS_SECONDS = 183 * 24 * 60 * 60;
 
 describe("where a choice applies", () => {
   it("shares one choice across every production Barrels site", () => {
@@ -84,7 +84,7 @@ describe("the cookie", () => {
     );
     expect(cookie.split("; ")).toEqual([
       `${CONSENT_COOKIE}=${CONSENT_VERSION}.declined.${NOW}`,
-      `Max-Age=${SIX_MONTHS_SECONDS}`,
+      `Max-Age=${DECLINE_COOKIE_MAX_AGE_MS / 1000}`,
       "Path=/",
       "SameSite=Lax",
       "Domain=.barrels.gd",
@@ -438,8 +438,26 @@ describe("the starting point by country (#3995)", () => {
     }
   );
 
-  it("covers all 27 EU members and the UK", () => {
-    expect(OPT_IN_COUNTRIES.size).toBe(28);
+  it("covers the EEA, the UK, Gibraltar and the Crown dependencies", () => {
+    expect(OPT_IN_COUNTRIES.size).toBe(43);
+    for (const code of [
+      "AX",
+      "GF",
+      "GP",
+      "MF",
+      "MQ",
+      "RE",
+      "YT",
+      "IS",
+      "LI",
+      "NO",
+      "SJ",
+      "GI",
+      "GG",
+      "IM",
+      "JE",
+    ])
+      expect(defaultConsentForCountry(code)).toBe("declined");
   });
 });
 
@@ -459,5 +477,28 @@ describe("purposes and cookieless counting (#3995)", () => {
 
   it("always allows cookieless counting", () => {
     expect(cookielessCountingAllowed()).toBe(true);
+  });
+});
+
+describe("a Decline does not lapse", () => {
+  const later = NOW + 5 * CONSENT_MAX_AGE_MS;
+
+  it("is still read from the local key years later", () => {
+    expect(
+      parseLocalConsent(
+        serializeLocalConsent({ choice: "declined", decidedAt: NOW }),
+        later
+      )
+    ).toEqual({ choice: "declined", decidedAt: NOW });
+  });
+
+  it("asks the browser to keep its cookie as long as it will", () => {
+    expect(
+      consentCookie(
+        { choice: "declined", decidedAt: NOW },
+        { hostname: "events.barrels.gd", protocol: "https:" },
+        NOW
+      )
+    ).toContain(`Max-Age=${DECLINE_COOKIE_MAX_AGE_MS / 1000}`);
   });
 });

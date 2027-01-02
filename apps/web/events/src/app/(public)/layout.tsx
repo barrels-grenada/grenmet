@@ -1,4 +1,6 @@
 import { PostHogProvider } from "@barrelsgd/ui/components/posthog-provider";
+import { defaultConsentForCountry } from "@barrelsgd/ui/lib/consent";
+import { headers } from "next/headers";
 import { BUY_BAR_SPACE_CLASS } from "@/components/discovery/buy-bar-space";
 import {
   SiteBottomNav,
@@ -13,10 +15,17 @@ export default async function PublicLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   const viewer = await getViewer();
   const session = await getSession();
-  // The opaque Barrels user ID only (#3999); null when signed out.
+  // A member recorded as under 13 is counted and never identified (ADR-0085).
+  const under13 = session?.recordedUnder13 === true;
   const analytics = {
     privacyHref: "/privacy",
-    userId: session?.userId ?? null,
+    // The opaque Barrels user ID only (#3999); null when signed out.
+    userId: under13 ? null : (session?.userId ?? null),
+    countOnly: under13,
+    // On until declined outside the EU and UK (ADR-0075 decision 12).
+    regionDefault: defaultConsentForCountry(
+      (await headers()).get("cf-ipcountry")
+    ),
   };
 
   return (

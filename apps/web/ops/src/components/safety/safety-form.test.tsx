@@ -200,4 +200,6 @@ it("asks for a fresh page after a late save on a form that shows a record", asyn
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Read the page again before you change this."
   );
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(fetch).toHaveBeenCalledOnce();
 });

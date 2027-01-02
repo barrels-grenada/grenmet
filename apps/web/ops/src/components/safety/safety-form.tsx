@@ -15,7 +15,7 @@ import {
 import { KeptWordsNotice, useKeptWords } from "@/components/use-kept-words";
 import { WriterField } from "@/components/writer";
 
-import { readFormAnswer } from "@/lib/kept-words";
+import { readFormAnswer, typingElsewhere } from "@/lib/kept-words";
 import { goTo, readAgain } from "@/lib/next-page";
 import { SEND_AGAIN } from "@/lib/once";
 
@@ -32,7 +32,12 @@ interface Answer {
 type State =
   | { kind: "busy" }
   | { kind: "idle" }
-  | { kind: "kept"; next?: "look" | "sign-in"; now?: Now; text: string }
+  | {
+      kind: "kept";
+      next?: "look" | "reload" | "sign-in";
+      now?: Now;
+      text: string;
+    }
   | { kind: "saved" };
 
 const FormState = createContext<State["kind"]>("idle");
@@ -49,6 +54,70 @@ const UNSURE =
 
 const OTHERS_FIRST =
   "Nothing was sent yet. Another part of this page has text that is not saved, and it could not be saved after this step. Save that text first, or reload the page to drop it.";
+
+/** Nothing more goes in while it saves, once it has, or from an old page. */
+const closed = (state: State) =>
+  state.kind === "busy" ||
+  state.kind === "saved" ||
+  (state.kind === "kept" && state.next === "reload");
+
+/** The fields are locked while the form saves, so the focus moves to what is said. */
+function focusSaid(
+  state: State,
+  form: HTMLFormElement | null,
+  problem: HTMLDivElement | null,
+  progress: HTMLParagraphElement | null
+) {
+  if (state.kind === "idle") return;
+  if (state.kind !== "kept") {
+    progress?.focus();
+    return;
+  }
+  // A late answer must not pull the person out of another form.
+  if (!(state.next === "reload" && typingElsewhere(form))) problem?.focus();
+}
+
+/** What the person can do about a form that was not saved. */
+function NextStep({ next }: { next?: "look" | "reload" | "sign-in" }) {
+  return (
+    <>
+      {next === "sign-in" ? (
+        <p className="mt-1">
+          <a
+            className="font-medium underline underline-offset-4"
+            href="/signin"
+            rel="noopener"
+            target="_blank"
+          >
+            Sign in in a new tab
+          </a>
+          , then send this again.
+        </p>
+      ) : null}
+      {next === "reload" ? (
+        <button
+          className="inline-flex min-h-11 items-center font-medium underline underline-offset-4"
+          onClick={readAgain}
+          type="button"
+        >
+          Read the page again
+        </button>
+      ) : null}
+      {next === "look" ? (
+        <p className="mt-1">
+          <a
+            className="font-medium underline underline-offset-4"
+            href={window.location.pathname}
+            rel="noopener"
+            target="_blank"
+          >
+            See the issue as it is now, in a new tab
+          </a>
+        </p>
+      ) : null}
+    </>
+  );
+}
 
 /**
  * A real HTML form: with scripts off it posts to its route, which answers by
@@ -98,11 +167,13 @@ export function SafetyForm({
     (own, clear, id) => {
       if (clear) unsaved.delete(own);
       // It may show a record, which the late save has made old.
-      if (clear && !once)
+      if (clear && !once) {
         setState({
           kind: "kept",
+          next: "reload",
           text: "Read the page again before you change this.",
         });
+      }
       if (id) setRequest(id);
     }
   );
@@ -128,11 +199,10 @@ export function SafetyForm({
     };
   }, []);
 
-  useEffect(() => {
-    // The fields are locked while the form saves, so the focus moves to what is said.
-    if (state.kind === "kept") problem.current?.focus();
-    else if (state.kind !== "idle") progress.current?.focus();
-  }, [state]);
+  useEffect(
+    () => focusSaid(state, form.current, problem.current, progress.current),
+    [state]
+  );
 
   function refused({ again, kind, message }: Answer, status: number) {
     if (status === 401) {
@@ -170,7 +240,7 @@ export function SafetyForm({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!draft.allowsSubmit()) return;
-    if (state.kind === "busy" || state.kind === "saved") return;
+    if (closed(state)) return;
     const own = event.currentTarget;
     if (afterOthers && [...unsaved].some((other) => other !== own)) {
       setState({ kind: "kept", text: OTHERS_FIRST });
@@ -245,31 +315,7 @@ export function SafetyForm({
               ))}
             </dl>
           ) : null}
-          {state.next === "sign-in" ? (
-            <p className="mt-1">
-              <a
-                className="font-medium underline underline-offset-4"
-                href="/signin"
-                rel="noopener"
-                target="_blank"
-              >
-                Sign in in a new tab
-              </a>
-              , then send this again.
-            </p>
-          ) : null}
-          {state.next === "look" ? (
-            <p className="mt-1">
-              <a
-                className="font-medium underline underline-offset-4"
-                href={window.location.pathname}
-                rel="noopener"
-                target="_blank"
-              >
-                See the issue as it is now, in a new tab
-              </a>
-            </p>
-          ) : null}
+          <NextStep next={state.next} />
         </div>
       ) : null}
       <div role="status">

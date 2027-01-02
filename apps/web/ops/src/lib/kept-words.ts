@@ -316,6 +316,43 @@ function removeSavedFields(
   });
 }
 
+/** Whether the person is in another form of the page, whose focus is theirs. */
+export function typingElsewhere(form: HTMLFormElement | null) {
+  const other = document.activeElement?.closest("form");
+  return Boolean(other && other !== form);
+}
+
+/**
+ * A saved field whose page shows something else again, such as a colleague's
+ * later text, still asks which to use.
+ */
+function leaveContested(
+  saved: Set<string>,
+  groups: Map<string, Field[]>,
+  conflicts: Map<string, unknown>,
+  baseline: Map<string, Values>
+) {
+  for (const name of saved) {
+    const shown = (groups.get(name) ?? []).flatMap(fieldValues);
+    if (conflicts.has(name) && !equal(baseline.get(name) ?? [], shown))
+      saved.delete(name);
+  }
+}
+
+const requestOf = (form: HTMLFormElement) =>
+  form.querySelector<HTMLInputElement>('input[name="request"]')?.value ?? null;
+
+/** The number of a returned draft that was sent under it. */
+const triedNumber = (kept: Words | undefined, returned: boolean) =>
+  returned && kept?.tried ? kept.request : null;
+
+/** A number stays sent under also after its form was emptied by hand. */
+const wasTried = (
+  current: Words | undefined,
+  number: string | null,
+  sentUnder: string | null
+) => Boolean(current?.tried || (number !== null && number === sentUnder));
+
 /** Capture what this render showed, then overlay only the person's edits. */
 export function openWords(form: HTMLFormElement, writer: string) {
   keepFor(writer);
@@ -372,6 +409,7 @@ export function openWords(form: HTMLFormElement, writer: string) {
   const late = kept?.late;
   if (kept) kept.late = undefined;
   if (kept && !returned && !(canRestore && ticked())) words.delete(key);
+  let sentUnder = triedNumber(kept, Boolean(returned));
   // The API counts its day for a repeated send from this time. A number never
   // sent under takes the page's own, so that an old draft can still be sent.
   if (returned && kept?.tried && opening && kept.opened)
@@ -394,7 +432,8 @@ export function openWords(form: HTMLFormElement, writer: string) {
   /** What a draft carries over; the opening time stays with its number. */
   function carried(nextRequest?: string) {
     const current = words.get(key);
-    const tried = nextRequest ? false : current?.tried;
+    const number = requestOf(form);
+    const tried = !nextRequest && wasTried(current, number, sentUnder);
     if (opening && tried && current?.opened) opening.value = current.opened;
     return { opened: opening?.value, sends: current?.sends, tried };
   }
@@ -534,6 +573,7 @@ export function openWords(form: HTMLFormElement, writer: string) {
       const sending = Symbol("form send");
       sends.set(sending, { sent, underWay: true });
       sent.tried = true;
+      sentUnder = sent.request;
       return (answer) => {
         const current = words.get(key);
         if (owner !== writer || current?.sends !== sends || !sends.has(sending))
@@ -553,6 +593,7 @@ export function openWords(form: HTMLFormElement, writer: string) {
       const active: typeof settled = (clear, saved, answer, request) => {
         const holds =
           form.dataset.draftHolds !== undefined && answer?.kind !== "refused";
+        if (holds && !clear) leaveContested(saved, groups, conflicts, baseline);
         settleSaved(clear ? groups.keys() : saved, holds);
         if (request) ownOpening();
         // The private tick is left as it is.

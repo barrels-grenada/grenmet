@@ -11,6 +11,7 @@ import {
   dropAllWords,
   PRIVATE_NOTE_REFUSED,
   readFormAnswer,
+  typingElsewhere,
 } from "@/lib/kept-words";
 import { goTo, leaveFor, nextPage, readAgain } from "@/lib/next-page";
 import { SEND_AGAIN } from "@/lib/once";
@@ -208,11 +209,6 @@ function Way({
  * reason beside the buttons, leaves the text where it is and warns before the
  * page is left with text that is not saved.
  */
-function typingElsewhere(form: HTMLFormElement | null) {
-  const other = document.activeElement?.closest("form");
-  return Boolean(other && other !== form);
-}
-
 export function KeptForm({
   action,
   children,

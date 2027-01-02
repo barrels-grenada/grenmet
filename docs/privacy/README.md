@@ -26,7 +26,7 @@ One short statement per product: who is responsible for the data, what is stored
 | Better Stack | Uptime checks | None by design |
 | Resend | Recipient address and text of each email we send | Yes, to deliver the email |
 | Stripe, WiPay | Payment details typed on their pages and payment status; we keep ids, amounts and dates, never card numbers | Yes, only where a product takes payment |
-| PostHog | Without asking: cookieless funnel events from the Bookings flow, the Events ticket claim and checkout, and account sign-in (`packages/ui/src/lib/funnel-analytics.ts`). Only allow-listed ids and event names, a random id kept in memory for one page load, no cookie or storage, GeoIP off; Do Not Track and Global Privacy Control switch it off. After consent only: the PostHog provider on public sites | No profile of a person |
+| PostHog | Without asking: cookieless funnel events from the Bookings flow, the Events ticket claim and checkout, and account sign-in (`packages/ui/src/lib/funnel-analytics.ts`). Only allow-listed ids and event names, a random id kept in memory for one page load, no cookie or storage, GeoIP off; Do Not Track and Global Privacy Control switch it off. The PostHog provider on public sites: a count without cookies or id; identified events after consent, or by default outside the opt-in countries (ADR-0075) | Yes on Events for a signed-in account (internal id only, never one recorded as under 13); otherwise no |
 | Google Analytics | Page views on public sites (Barrels, GMS), only after consent | No |
 | Cloudflare | Visitor network address and request details for every proxied request; spam check on forms | Yes, as host and proxy |
 

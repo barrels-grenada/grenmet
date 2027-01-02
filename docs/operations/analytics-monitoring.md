@@ -251,6 +251,14 @@ prefix (for example a personal API key set by mistake) is never served in
 visitor's IP address; the owner can turn on "Discard client IP data" in the
 PostHog project settings.
 
+### Erasing a deleted account
+
+Account deletion queues the account id, and an hourly worker job asks PostHog to
+delete that person and their events. The job is off until `POSTHOG_PERSONAL_API_KEY`
+and `POSTHOG_PROJECT_ID` are set (`docs/env.md`); requests wait in the queue
+meanwhile. Until then, delete by hand: in PostHog open People, search the account
+id, and delete the person together with their events.
+
 ## Signed-in funnels (cookieless PostHog)
 
 Owner decision, 22 Nov 2026: the signed-in funnels in bookings, events and

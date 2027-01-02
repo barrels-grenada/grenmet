@@ -90,6 +90,21 @@ describe("saveNotificationAction", () => {
     );
   });
 
+  it("sends an empty list when the last role is cleared", async () => {
+    await saveNotificationAction(
+      "gaa",
+      "leave.pending",
+      IDLE,
+      form({ ...FIELDS, roles: "" })
+    );
+    expect(saveNotificationSetting).toHaveBeenCalledWith(
+      "tok-1",
+      "org-1",
+      "leave.pending",
+      expect.objectContaining({ recipientRoles: [] })
+    );
+  });
+
   it("refuses a foreign slug, reading and saving nothing", async () => {
     vi.mocked(resolveOrganisationAccess).mockResolvedValue({
       state: "not-granted",

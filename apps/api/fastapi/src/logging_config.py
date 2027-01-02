@@ -29,10 +29,15 @@ _RECORD_ATTRS = frozenset(logging.LogRecord("", 0, "", 0, "", None, None).__dict
 }
 _BASE_FIELDS = ("asctime", "levelname", "name", "message")
 # A safety net for `extra=` fields and dict messages, by field name. It does not
-# read message text or traceback text, so callers still never pass those values.
+# read message text, traceback text, or the inside of a dataclass or set, so
+# callers still never pass those values.
 # Numbers stay under the second pattern, because they are counts
 # (`booking_tokens`, `phone_requests_removed`).
-_SECRET_KEY = re.compile(r"otp|passcode|reset_?code|(^|[_-])pin($|[_-])")
+# Codes are named one by one: `status_code` or a station code must stay.
+_SECRET_KEY = re.compile(
+    r"(^|[_-])(otp|pin)($|[_-])|passcode|passphrase|private_?key"
+    r"|(reset|verification|access|login|sign_?in|recovery|backup)[_-]?code"
+)
 _SENSITIVE_KEY = re.compile(
     r"password|passwd|secret|token|authorization|cookie|credential|api[_-]?key"
     r"|email|phone|body|payload"

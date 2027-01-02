@@ -71,7 +71,12 @@ def render_warning(warning: AviationWarning) -> str:
         parts.append(f"WIND {direction}{warning.wind_speed_kt:02d}KT")
     if warning.gust_kt is not None:
         parts.append(f"GUST {warning.gust_kt:02d}KT")
-    parts.append(TREND_CODE[warning.trend])
+    parts.append(trend_and_remarks(warning))
+    return " ".join(parts)
+
+
+def trend_and_remarks(warning: AviationWarning) -> str:
+    parts = [TREND_CODE[warning.trend]]
     if warning.remarks:
         parts.append(f"RMK {warning.remarks.upper()}")
     return " ".join(parts)

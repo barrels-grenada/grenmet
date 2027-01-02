@@ -6,7 +6,8 @@ const WEB_ADDRESS = /^https?:\/\/\S+$/u;
 export function carriesSignIn(value: string): boolean {
   // The base only lets a path or a //host link be read; it has no sign-in.
   const base = "https://base.invalid";
-  if (!URL.canParse(value, base)) return false;
+  // An address nothing can read is treated as unsafe.
+  if (!URL.canParse(value, base)) return true;
   const { username, password } = new URL(value, base);
   return Boolean(username || password);
 }

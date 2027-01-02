@@ -2,7 +2,7 @@
 
 import asyncio
 import uuid
-from collections.abc import Generator
+from collections.abc import Awaitable, Callable, Generator
 from urllib.parse import parse_qs, urlparse
 
 import httpx
@@ -32,6 +32,7 @@ from src.subscriptions.constants import (
 from src.subscriptions.models import ListSubscription, SubscriptionStatus
 from src.utils.datetime import utc_now
 from src.utils.email_hash import hash_email
+from tests.utils.lock_waits import wait_until_blocked
 
 _URL = "/api/v1/subscriptions"
 _ALERTS = "gms-alerts"
@@ -361,7 +362,7 @@ async def test_stop_by_an_old_link_waits_for_a_sign_up_being_saved(
         held.requested_at = utc_now()  # a new sign-up, not yet committed
         await signing_up.flush()
         stopping = asyncio.create_task(stop())
-        await asyncio.sleep(0.5)
+        await wait_until_blocked()
         assert not stopping.done()
         await signing_up.commit()
     await stopping
@@ -417,10 +418,12 @@ async def test_note_is_dropped_when_the_reader_returns_while_it_waits_to_be_sent
             row.email, row.status = address, SubscriptionStatus.CONFIRMED.value
             await session.commit()
 
-    async def slow_slot(_send: object, *, before_send: object, **kw: object) -> None:
+    async def slow_slot(
+        _send: object, *, before_send: Callable[[], Awaitable[bool]], **kw: object
+    ) -> None:
         if kw["email_to"] == address and kw["subject"] == _STOPPED:
             await rejoin()
-        if await before_send():  # type: ignore[operator]
+        if await before_send():
             sent.append(str(kw["subject"]))
 
     monkeypatch.setattr(email_module, "run_send", slow_slot)
